@@ -1,37 +1,57 @@
 """
 FastAPI application entrypoint.
 
-Prompt 1 scope only: app scaffold, health check, CORS. Auth, the real
-data model, and IndianAPI ingestion land in Prompts 2 and 3 — don't add
-them here, add them in those prompts' own modules.
+Prompt 1: app scaffold, health check, CORS. Prompt 2 adds: the full
+schema (app/models/*, imported via app/db/base.py), auth (app/api/routers
+/auth.py), DPDP export/deletion (.../account.py), a minimal watchlist for
+verifying per-user isolation (.../watchlist.py), security headers, and
+rate limiting. IndianAPI ingestion is still Prompt 3 — not here.
 """
 
 from collections.abc import Generator
 from contextlib import contextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from starlette.responses import JSONResponse
 
+from app.api.routers import account, auth, watchlist
 from app.core.config import settings
 from app.db.session import SessionLocal
+from app.middleware.security_headers import SecurityHeadersMiddleware
+from app.services.rate_limit import limiter
 
 app = FastAPI(title="IndiScreener API", version="0.1.0")
 
-# CORS: explicit allow-list only. Update this list as real frontend
-# origins are known — never widen this to "*".
-ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-]
+app.state.limiter = limiter
 
+
+def _rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+    return JSONResponse(status_code=429, content={"detail": "Too many requests"})
+
+
+app.add_exception_handler(RateLimitExceeded, _rate_limit_handler)
+app.add_middleware(SlowAPIMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
+
+# CORS: explicit allow-list only, from settings — never widen to "*".
+# allow_credentials=True is required for the httpOnly auth cookies to be
+# sent cross-origin (frontend on :3000, backend on :8000 in dev).
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=ALLOWED_ORIGINS,
+    allow_origins=settings.allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(auth.router)
+app.include_router(account.router)
+app.include_router(watchlist.router)
 
 
 @contextmanager
@@ -69,4 +89,4 @@ def health() -> dict:
 
 @app.get("/")
 def root() -> dict:
-    return {"service": "indiscreener-api", "hot_reload_test": True}
+    return {"service": "indiscreener-api"}

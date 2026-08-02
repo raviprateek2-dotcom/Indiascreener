@@ -11,5 +11,18 @@ class Base(DeclarativeBase):
     pass
 
 
-# Prompt 2: import schema modules here once they exist, e.g.:
-# from app.models import core, market_data, fundamentals, users, ops  # noqa
+# Imported for its side effect: pulling every model module into
+# Base.metadata so Alembic's autogenerate (and `Base.metadata.create_all`
+# in tests) sees the full schema. Import placed at the bottom to avoid a
+# circular import (app.models.* imports Base from this module).
+from app.models import (  # noqa: E402,F401
+    content,
+    core,
+    fundamentals,
+    funds,
+    market_data,
+    market_pulse,
+    ops,
+    portfolio,
+    users,
+)

@@ -4,6 +4,12 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+# B008 (function call in argument default) flags FastAPI's own idiomatic
+# `= Depends(...)` pattern as if it were a bug — it isn't; FastAPI calls
+# Depends() at request time via its dependency-injection system, not once
+# at import time the way a real B008 footgun would. Standard, documented
+# exception for FastAPI codebases.
+ignore = ["B008"]
 
 [tool.mypy]
 python_version = "3.12"

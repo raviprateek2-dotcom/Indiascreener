@@ -139,3 +139,165 @@ things flagged above are now confirmed; two remain open.
   (`data-new-gr-c-s-check-loaded`, `data-gr-ext-installed`) were
   confirmed to be the Grammarly browser extension patching the DOM
   before React hydrates — not an app bug, no code change needed.
+
+## Session: Prompt 2 (Database Schema & Security Architecture)
+
+Built in a sandboxed environment with no live Postgres/Redis available —
+same constraint as Prompt 1's first session. Everything below is real,
+not self-reported, **for what a sandbox without Docker can actually
+prove**: syntax-checked (`py_compile`), lint-checked (`ruff check`,
+clean), and type-checked (`mypy`, clean) with real command output. What
+it can *not* prove — migrations actually applying, tests actually passing
+against a real DB, headers/isolation/export/deletion working end-to-end —
+is listed under "Still open" below and needs to be run for real on the
+dev machine, the same way Prompt 1's Docker layer did.
+
+### Built
+- **Schema** (`app/models/*.py`, imported via `app/db/base.py`): all 9
+  Postgres schemas (`core`, `market_data`, `fundamentals`, `content`,
+  `funds`, `market_pulse`, `users`, `portfolio`, `ops`) and every table
+  from docs/BUILD_PLAN.md Prompt 2's spec, via SQLAlchemy 2.0 typed
+  models. UUID PKs on `users.*`/`portfolio.*`, composite `(symbol, date)`
+  indexes on time-series tables.
+- **Migrations**: `alembic/versions/0001_create_schemas.py` (hand-written
+  — Alembic's autogenerate doesn't emit `CREATE SCHEMA` even with
+  `include_schemas=True`, so this has to be its own first migration).
+  `env.py` updated with `include_schemas=True` so autogenerate can see
+  non-`public`-schema tables. **The actual table-creation migration
+  (0002) has NOT been generated yet** — that needs `alembic
+  revision --autogenerate` run against a real Postgres, which this
+  sandbox doesn't have. See "Still open."
+- **Auth** (`app/api/routers/auth.py`, `app/core/security.py`,
+  `app/core/cookies.py`): signup, login, logout, refresh (with rotation
+  — the presented refresh token is revoked and a new one issued on every
+  use), email verification, password-reset request/confirm. Argon2id
+  password hashing (per your choice), opaque high-entropy tokens for
+  refresh/reset (SHA-256 hashed at rest, never stored raw), JWT access
+  tokens. All delivered via httpOnly secure cookies — never
+  `localStorage` (CLAUDE.md rule 6). Rate limiting on
+  login/signup/password-reset via slowapi backed by Redis.
+- **Email** (`app/services/email.py`): Resend integration, with a loud
+  dev-only console fallback when `RESEND_API_KEY` is unset (refuses to
+  silently no-op in production).
+- **DPDP scaffolding** (`app/services/export.py`, `deletion.py`,
+  `app/api/routers/account.py`): `POST /account/export` returns a
+  complete structured JSON export of everything tied to the account
+  (password hash deliberately excluded). `POST /account/deletion`
+  genuinely deletes rows across every referencing table (watchlist,
+  alerts+triggers, learning progress, portfolio holdings/transactions,
+  refresh/reset tokens, owned screens) and anonymizes the `accounts` row
+  itself rather than hard-deleting it — hard-deleting would violate a
+  NOT NULL FK from `account_deletion_requests`, which is the audit record
+  proving the deletion happened.
+- **Security hardening**: CSRF via double-submit cookie
+  (`app/api/deps.py::verify_csrf`) on every state-changing authenticated
+  endpoint; security headers middleware (CSP, X-Frame-Options, HSTS when
+  HTTPS, X-Content-Type-Options, Referrer-Policy); CORS allow-list moved
+  to `settings.allowed_origins` (still just `localhost:3000`, unchanged
+  behavior, now configurable); audit logging (`app/services/audit.py`)
+  with a queryable failed-login threshold flag — **no notification
+  delivery**, per your "log + flag only" choice, that part is Prompt
+  9/11 scope; markdown sanitizer (`app/services/sanitize.py`) via an
+  explicit tag/attribute allow-list (bleach), ready for Prompt 8's
+  Learning layer. Admin `is_admin` flag exists on `accounts`; 2FA
+  deferred to Prompt 11 per your choice.
+- **Per-user isolation demonstrated**: a minimal watchlist CRUD
+  (`app/api/routers/watchlist.py`) exists specifically so the isolation
+  pattern (query-level `.where(user_id == ...)`, not UI hiding) has
+  something real to be tested against — the full watchlist feature is
+  still Prompt 7.
+- **Tests written** (`backend/tests/`): `test_auth.py` (signup, login
+  success/failure, duplicate signup, rate limiting, refresh rotation,
+  logout, email verification token rejection, password reset),
+  `test_isolation.py` (two real accounts, cross-user watchlist
+  read/delete confirmed rejected), `test_security_headers.py`,
+  `test_sanitize.py` (script tag, `onerror`, `javascript:` href all
+  confirmed stripped), `test_dpdp.py` (export contents, deletion removes
+  + anonymizes, deleted account can't log in). `conftest.py` runs each
+  test in a rolled-back savepoint against the real configured Postgres,
+  flushes Redis before each test so rate limits don't bleed across tests.
+  **None of these have been run yet** — see "Still open."
+- **Lint/type-check — actually run, clean**: `ruff check app tests` →
+  `All checks passed!`. `mypy app --ignore-missing-imports` → `Success:
+  no issues found in 36 source files`. Two real issues fixed along the
+  way, not assumed clean: B008 false-positives on FastAPI's own
+  `Depends()` pattern (added a documented ignore to `pyproject.toml`),
+  and three `no-any-return` errors from argon2-cffi's loosely-typed
+  stubs (explicit `str()`/`bool()` wraps). `types-bleach`/`types-Markdown`
+  added to requirements-dev.txt for clean stubs on the sanitizer.
+- `.env` / `.env.example`: `JWT_SECRET` added (required — the app now
+  refuses to start without a real value; a real one was generated and
+  written to the actual `.env`, not left as a placeholder).
+  `RESEND_API_KEY` documented as optional-in-dev.
+
+### Explicitly not built this prompt
+Frontend auth pages (login/signup forms) — docs/BUILD_PLAN.md Prompt 2 is
+scoped as "Database Schema & Security Architecture" with entirely
+backend/API-level verification steps; no frontend UI was requested by the
+plan text itself, so none was built. Worth confirming this reading is
+right before Prompt 3.
+
+### Verified for real on the dev machine (this closes out everything listed above)
+- **Migration 0002 generated, reviewed, and applied.** Autogenerate
+  detected all 36 tables (matches the model count exactly), correct
+  composite indexes with correct `unique=True/False` per table, correct
+  schema-qualified FKs. Reviewed by reading the actual generated file
+  before applying — no corrections needed.
+- **Full test suite: 26/26 passing, 95% coverage**, run for real against
+  the dev Postgres/Redis via `docker compose exec backend pytest
+  --cov=app --cov-report=term-missing`.
+- **Security headers confirmed on a real HTTP response**
+  (`curl.exe -i http://localhost:8000/health`): `x-frame-options: DENY`,
+  `x-content-type-options: nosniff`, the full CSP, `referrer-policy`
+  all present.
+- **Password hashing confirmed by direct DB inspection** after a real
+  signup through the real running API (not the test client):
+  `$argon2id$v=19$m=65536,t=3,p=4$...` in `users.accounts.password_hash`.
+
+### Real bugs found and fixed getting here (three rounds, not one)
+1. **`Dockerfile.dev` didn't pick up new deps.** `docker-compose.dev.yml`
+   mounts a *named volume* over `/usr/local/lib/python3.12/site-packages`
+   for hot-reload purposes — that volume persists across image rebuilds,
+   so a rebuilt image's fresh `pip install` never reached the running
+   container. Fixed by dropping the stale volume
+   (`docker volume rm fp_backend_site_packages`) so it repopulates from
+   the new image. Not a code bug, but a real deploy-mechanics trap worth
+   remembering for any future dependency change.
+2. **FastAPI + `status_code=204` + inferred `response_model`.**
+   `watchlist.py`'s `DELETE /watchlist/{item_id}` had `-> None` as its
+   return annotation; FastAPI infers a `response_model=NoneType` from
+   that unless told otherwise, and asserts that's incompatible with 204
+   (which must have zero body). Crashed the whole app at import time.
+   Fixed with an explicit `response_model=None` on that route.
+3. **`slowapi`'s `@limiter.limit(...)` broke body-parameter detection —
+   the highest-value catch of the three.** Every `@limiter.limit`-
+   decorated endpoint (signup, login, password-reset/request) returned
+   422 "field required" for a param literally named `body`, even though
+   the JSON was well-formed. Root cause: `auth.py` had `from __future__
+   import annotations`, which stringifies annotations; `functools.wraps`
+   (used internally by slowapi) copies that stringified annotation onto
+   a wrapper function living in *slowapi's own module*, so when FastAPI
+   tried to resolve `'SignupRequest'` back to the real class, it looked
+   in the wrong module's namespace, failed silently, and fell back to
+   treating the param as a query parameter. Fixed by dropping the
+   future-annotations import from `auth.py` specifically (documented
+   inline as a known footgun for that file). Confirmed independently in
+   a sandbox (no DB needed): the request got past body validation
+   entirely and reached real rate-limiter logic before failing only on
+   missing Redis.
+4. **Test fixtures referenced `symbol='TCS'`/`'INFY'` with no
+   `core.companies` row to back them.** The real foreign key correctly
+   rejected the insert — this is the schema doing its job, not a schema
+   bug. Fixed with an autouse `_seed_test_companies` fixture in
+   `conftest.py`.
+5. **One test asserted more than the sanitizer was designed to
+   guarantee.** `test_script_tag_is_stripped` checked that the literal
+   text `alert('xss')` was gone entirely; `bleach.clean(strip=True)`
+   correctly strips the `<script>` tag itself (the actual XSS vector)
+   but leaves inert leftover text, which is fine — text outside a
+   `<script>` tag can't execute. Fixed the assertion to check for the
+   tag, which is the real security property.
+
+Codecov token / CI still not set up (unchanged from prior sessions) —
+the only item from this project's original open list still genuinely
+outstanding.

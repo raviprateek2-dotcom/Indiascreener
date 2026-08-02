@@ -1,10 +1,8 @@
 """
 Application configuration, loaded from environment variables.
 
-This is intentionally minimal for the foundation (Prompt 1) scope — it
-grows as later prompts add real dependencies (IndianAPI key, JWT secret,
-email provider key, etc.). Don't hardcode any of those here; add them as
-typed fields when the prompt that needs them actually runs.
+Grows as later prompts add real dependencies. Prompt 2 adds auth/security/
+email settings — IndianAPI's key etc. still wait for Prompt 3.
 """
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -16,6 +14,47 @@ class Settings(BaseSettings):
     environment: str = "development"
     database_url: str = "postgresql+psycopg://indiscreener:indiscreener@localhost:5432/indiscreener"
     redis_url: str = "redis://localhost:6379/0"
+
+    # --- Prompt 2: auth ---
+    # No default on purpose — a real secret must come from .env; see
+    # .env.example. Settings() raises at startup if it's genuinely unset,
+    # which is the point: never silently run with a placeholder secret.
+    jwt_secret: str
+    jwt_algorithm: str = "HS256"
+    access_token_ttl_minutes: int = 15
+    refresh_token_ttl_days: int = 30
+    password_reset_token_ttl_minutes: int = 30
+    email_verification_token_ttl_hours: int = 24
+
+    # Cookie flags for the httpOnly auth cookies (never localStorage, per
+    # CLAUDE.md rule 6). `secure` should only be false in local dev over
+    # plain http; anywhere else this must be true.
+    cookie_secure: bool = False
+    cookie_domain: str | None = None
+
+    # --- Prompt 2: email (Resend) ---
+    # Left unset in dev on purpose: app/services/email.py falls back to a
+    # clearly-logged console printout when this is empty, so local dev
+    # isn't blocked on a provider being configured. Must be set in any
+    # non-dev environment or startup should be treated as misconfigured.
+    resend_api_key: str | None = None
+    email_from_address: str = "noreply@indiscreener.local"
+
+    # --- Prompt 2: CORS ---
+    # Explicit allow-list only — never widen to "*". Extend this, don't
+    # replace it, as real deployed frontend origins are added in Prompt 9.
+    allowed_origins: list[str] = ["http://localhost:3000"]
+
+    # --- Prompt 2: rate limiting (auth endpoints specifically) ---
+    rate_limit_login: str = "5/minute"
+    rate_limit_signup: str = "3/minute"
+    rate_limit_password_reset: str = "3/minute"
+
+    # --- Prompt 2: audit / suspicious-pattern flagging ---
+    # See app/services/audit.py — log+flag only in this prompt, no
+    # notification delivery yet (that's Prompt 9/11 scope).
+    failed_login_threshold: int = 5
+    failed_login_window_minutes: int = 15
 
     @property
     def is_production(self) -> bool:

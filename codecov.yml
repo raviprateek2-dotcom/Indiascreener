@@ -1,0 +1,21 @@
+# This is the actual mechanism behind CLAUDE.md's coverage-diff rule:
+# `patch` coverage applies only to new/changed lines in a PR, which is
+# what catches undertested code landing during fast iteration — a
+# project-wide aggregate number would let this hide.
+
+coverage:
+  status:
+    project:
+      default:
+        target: auto
+        threshold: 2%
+        informational: true # don't block merges on the aggregate number
+    patch:
+      default:
+        target: 80%
+        threshold: 0%
+        informational: false # this one blocks merges — the real gate
+
+comment:
+  layout: "diff, flags, files"
+  require_changes: true

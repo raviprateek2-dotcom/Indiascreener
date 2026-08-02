@@ -1,0 +1,49 @@
+services:
+  postgres:
+    ports:
+      - "5432:5432"
+
+  redis:
+    ports:
+      - "6379:6379"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    environment:
+      ENVIRONMENT: development
+      # Docker Desktop on Windows doesn't propagate inotify events across
+      # the bind-mount boundary, so watchfiles (uvicorn --reload) never
+      # sees edits unless it's forced to poll instead.
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      # Hot reload: source is mounted live. The named volume for
+      # site-packages avoids the local /backend dir's absence of
+      # installed deps shadowing what the image already installed.
+      - ./backend:/app
+      - backend_site_packages:/usr/local/lib/python3.12/site-packages
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    # Turbopack's file watcher doesn't see changes across a Windows
+    # bind mount (unresolved upstream: vercel/next.js#80665,
+    # vercel/next.js#68255) — fall back to webpack + forced polling for
+    # the containerized dev server. `next dev` (Turbopack) is untouched
+    # for anyone running it natively outside Docker.
+    command: npm run dev -- --webpack
+    environment:
+      NODE_ENV: development
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+      - frontend_next_cache:/app/.next
+
+volumes:
+  backend_site_packages:
+  frontend_node_modules:
+  frontend_next_cache:

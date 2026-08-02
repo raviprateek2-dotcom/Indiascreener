@@ -120,13 +120,19 @@ things flagged above are now confirmed; two remain open.
    `WATCHFILES_FORCE_POLLING=true` was added there too pre-emptively
    (not yet independently hit as a bug, but same root cause).
 
+### Closed out after the above
+- **Git**: root commit made (`235e8ab`, then amended to `da570f8` after
+  removing four stray empty test files that got swept into `git add .`
+  by accident). 46 files, clean.
+- **`docker compose down` / `up` data persistence — confirmed for
+  real.** Created a real table + row in Postgres
+  (`persistence_check`), ran `docker compose down` (no `-v`) then
+  `up -d`, and `SELECT * FROM persistence_check` still returned the
+  row. The named `postgres_data` volume genuinely survives a
+  down/up cycle. Test table dropped afterward — not part of the real
+  schema.
+
 ### Still open
-- **Git**: `git init` + `git add .` were run, but the initial commit
-  itself has not been made yet — do
-  `git commit -m "Prompt 1: foundation scaffold"` locally to close this
-  out.
-- **`docker compose down && docker compose up` (without `-v`) data
-  persistence** — not yet tested this session.
 - **Codecov token / CI** — still not set up (unchanged from prior
   session).
 - Hydration console warnings seen during this session

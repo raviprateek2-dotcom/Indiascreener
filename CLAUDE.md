@@ -35,9 +35,19 @@ investment advice.
 2. **Field-strip, allowlist not denylist**: `/stock` → drop `analystView`,
    `recosBar`, `riskMeter`, `futureExpiryDates`, `futureOverviewData`.
    `/industry_search` → drop `activeStockTrends`. `/trending` → drop
-   `overall_rating`, `short_term_trends`, `long_term_trends`. Parse only
-   named allowed fields into the internal model — anything new IndianAPI
-   adds later must be excluded by default.
+   `overall_rating`, `short_term_trends`, `long_term_trends`.
+   `/NSE_most_active`, `/BSE_most_active`, `/price_shockers` → drop the
+   same category under their camelCase spellings: `overallRating`,
+   `shortTermTrends`, `longTermTrends` (these three weren't in the
+   original list; confirmed 2026-08-03 after real inspection found they
+   carry identical content — see docs/PROMPT3_DATA_DICTIONARY.md).
+   Parse only named allowed fields into the internal model — anything new
+   IndianAPI adds later must be excluded by default.
+   **Stripping happens before storage, never at read time**: filtering on
+   the way out is a denylist, which is the thing this rule exists to
+   prevent. A response that reaches the database unstripped has already
+   broken the rule, even if nothing displays it. Cached endpoints route
+   through `parsers.SNAPSHOT_PARSERS`; see `tests/test_snapshot_stripping.py`.
 3. **No `eval`/`exec`** on any user-influenced input, ever — the screener
    query evaluator is a whitelisted structured interpreter only.
 4. Every screening/signal-showing page displays the informational-only

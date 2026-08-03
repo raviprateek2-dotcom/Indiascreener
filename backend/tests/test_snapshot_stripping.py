@@ -138,6 +138,10 @@ def test_most_active_strips_camelcase_rating_fields() -> None:
     assert item["open"] == 247.5
     assert item["high"] == 257.06
     assert item["low"] == 247.0
+    # This endpoint spells 52-week context as `52_week_low`/`52_week_high`;
+    # it was being dropped before the allowlist learned that spelling.
+    assert item["year_low"] == 223.3
+    assert item["year_high"] == 338.6
 
 
 def test_price_shockers_strips_rating_fields_on_both_exchanges() -> None:

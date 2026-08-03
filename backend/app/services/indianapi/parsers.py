@@ -169,8 +169,14 @@ def _parse_trend_item(raw: dict) -> dict:
         "low": raw.get("low"),
         "open": raw.get("open"),
         "close": raw.get("close"),
-        "year_low": raw.get("year_low") or raw.get("ylow"),
-        "year_high": raw.get("year_high") or raw.get("yhigh"),
+        # `52_week_low`/`52_week_high` are the most-active endpoints'
+        # spelling for the same figure. Without them those two endpoints
+        # silently dropped their 52-week context, which Prompt 6's home
+        # page wants. Adding a known field to an allowlist is the
+        # sanctioned way to widen it; the excluded rating fields below
+        # stay excluded.
+        "year_low": raw.get("year_low") or raw.get("ylow") or raw.get("52_week_low"),
+        "year_high": raw.get("year_high") or raw.get("yhigh") or raw.get("52_week_high"),
         # overall_rating / overallRating, short_term_trend(s) / shortTermTrends,
         # long_term_trend(s) / longTermTrends — deliberately excluded on
         # all four endpoints. See module docstring.

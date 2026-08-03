@@ -17,6 +17,7 @@ import type { Metadata } from "next";
 import { Disclaimer } from "@/components/Disclaimer";
 import { DuPontBreakdown } from "@/components/DuPontBreakdown";
 import { FinancialsTable } from "@/components/FinancialsTable";
+import { ShareholdingTrend } from "@/components/ShareholdingTrend";
 import { SnapshotHeader } from "@/components/SnapshotHeader";
 import { fetchCompanyDetail } from "@/lib/api";
 
@@ -70,6 +71,7 @@ export default async function CompanyDetailPage({ params }: PageProps) {
       <SnapshotHeader company={company} />
       <FinancialsTable financials={company.financials} />
       <DuPontBreakdown dupont={company.dupont} />
+      <ShareholdingTrend shareholding={company.shareholding} />
       <Disclaimer />
     </main>
   );

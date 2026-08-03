@@ -84,6 +84,29 @@ otherwise "green" stops reliably meaning "price went up."
   `table-cell`, `label`) exist so components pick by intent, not by
   guessing a pixel value per usage.
 
+## Chart series colours
+
+The `series-1..4` tokens are ordered by **descending luminance**
+(13.40 / 10.38 / 5.98 / 4.56 against `base`), not chosen by hue. This was
+a real correction: the first palette tried had amber `#F0B429` and teal
+`#2DD4BF` at a contrast ratio of **1.00** — literally identical in
+greyscale, so a stacked chart using both would have been unreadable to
+anyone with colour blindness. A monotonic luminance ramp keeps stack
+layers ordered and distinguishable with no colour perception at all.
+
+Even so, adjacent-pair separation only reaches ~1.3:1, which is not
+enough on its own. So the same rule as `Delta` applies to charts:
+**colour is never the only carrier of meaning.** Every chart must also
+
+- label each series with its current value (see `ShareholdingTrend`'s
+  legend), and
+- provide a real text alternative — a `sr-only` table carrying the full
+  series, satisfying WCAG 1.1.1.
+
+Charts are styled from these tokens, never left on Recharts' default
+theming (BUILD_PLAN Prompt 8). Recharts itself is a fixed stack decision
+in CLAUDE.md and isn't re-litigated per chart.
+
 ## Motion
 
 "Purposeful only" per BUILD_PLAN: numbers animate on change, skeleton

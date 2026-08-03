@@ -17,6 +17,8 @@ import type {
   DuPont,
   Financials,
   QuarterlyPeriod,
+  Shareholding,
+  ShareholdingPoint,
   Snapshot,
 } from "@/lib/types";
 
@@ -102,6 +104,34 @@ export function makeDuPont(overrides: Partial<DuPont> = {}): DuPont {
   };
 }
 
+export function makeShareholdingPoint(
+  overrides: Partial<ShareholdingPoint> = {},
+): ShareholdingPoint {
+  return {
+    as_of_date: "2026-06-30",
+    promoter_pct: 45.0,
+    promoter_pledge_pct: 0.0,
+    fii_pct: 22.0,
+    dii_pct: 18.0,
+    public_pct: 15.0,
+    ...overrides,
+  };
+}
+
+export function makeShareholding(
+  overrides: Partial<Shareholding> = {},
+): Shareholding {
+  return {
+    trend: [
+      makeShareholdingPoint({ as_of_date: "2026-03-31" }),
+      makeShareholdingPoint({ as_of_date: "2026-06-30" }),
+    ],
+    promoter_pledge_flagged: false,
+    promoter_pledge_flag_threshold_pct: 10.0,
+    ...overrides,
+  };
+}
+
 export function makeCompany(
   overrides: Partial<CompanyDetail> = {},
 ): CompanyDetail {
@@ -117,6 +147,7 @@ export function makeCompany(
     snapshot: makeSnapshot(),
     financials: makeFinancials(),
     dupont: makeDuPont(),
+    shareholding: makeShareholding(),
     ...overrides,
   };
 }

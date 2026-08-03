@@ -1329,3 +1329,50 @@ server-rendered on demand.
 **Verified for real**: `npm test` 32/32 across 6 files; production image
 build succeeded with TypeScript clean and the company route still
 server-rendered on demand.
+
+### Prompt 5 frontend -- shareholding trend (section 4)
+
+`frontend/src/components/ShareholdingTrend.tsx`, first section to use
+Recharts, plus `series-1..4` tokens and a `ResizeObserver` test polyfill.
+
+**Real accessibility bug caught before shipping.** The first series
+palette had amber `#F0B429` and teal `#2DD4BF` at a contrast ratio of
+**1.00** -- identical luminance, so those two bands of a stacked area
+chart would have been indistinguishable to anyone with colour blindness.
+Replaced with a monotonic descending-luminance ramp (13.40 / 10.38 /
+5.98 / 4.56 against `base`), so the stack stays ordered in greyscale.
+Adjacent pairs still only separate at ~1.3:1, so the standing rule is
+now documented in DESIGN_SYSTEM.md: **colour is never the only carrier**
+-- every chart must also label each series with its current value and
+provide a real text alternative (`sr-only` table, WCAG 1.1.1). Both are
+tested.
+
+Other decisions:
+- Pledge notice uses `warning` (amber), never `loss` (red) -- red and
+  green stay reserved for gain/loss, so a risk flag borrowing red would
+  erode that meaning. This is why the token set has a separate semantic
+  lane.
+- Pledge wording states the percentage and the mechanism (lenders can
+  sell pledged shares if value falls) and explicitly says it is not an
+  assessment of the company. High pledging is a legitimate disclosure;
+  calling it a red flag would be advice. Tested on that sentence.
+
+**Two test failures worth recording, both mine, both real:**
+1. `ResizeObserver is not defined` -- jsdom doesn't implement it and
+   Recharts' ResponsiveContainer constructs one on mount. Fixed in
+   `vitest.setup.ts` with a deliberately inert polyfill (`??=`, so a real
+   implementation is never clobbered). Nothing asserts on chart geometry
+   by design; charts are verified through their text alternatives, which
+   is more meaningful and far more stable than measuring SVG in a
+   headless DOM. The empty-state test passing while the other five failed
+   pinpointed the diagnosis exactly.
+2. `getByRole("term", { name: "Promoter" })` could never match -- `<dt>`
+   doesn't compute an accessible name from its contents. Fixed in the
+   *component*, not the test: the legend is now wrapped in
+   `role="group"` with an aria-label, which is real semantics (it names
+   the cluster for screen readers and distinguishes it from the
+   identical series labels in the text-alternative table below).
+
+**Verified for real**: 38/38 tests across 7 files, `tsc --noEmit` clean,
+production image build succeeded with the company route still
+server-rendered on demand. Recharts under SSR was a non-issue.

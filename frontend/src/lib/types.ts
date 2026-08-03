@@ -85,6 +85,22 @@ export type DuPont = {
   computed_roe: number;
 };
 
+export type ShareholdingPoint = {
+  as_of_date: string;
+  promoter_pct: number | null;
+  promoter_pledge_pct: number | null;
+  fii_pct: number | null;
+  dii_pct: number | null;
+  public_pct: number | null;
+};
+
+export type Shareholding = {
+  trend: ShareholdingPoint[];
+  /** Backend-computed: latest promoter pledge above the threshold below. */
+  promoter_pledge_flagged: boolean;
+  promoter_pledge_flag_threshold_pct: number;
+};
+
 export type CompanyDetail = {
   symbol: string;
   name: string;
@@ -96,9 +112,9 @@ export type CompanyDetail = {
   snapshot: Snapshot;
   financials: Financials;
   dupont: DuPont | null;
+  shareholding: Shareholding;
   disclaimer: string;
-  // Remaining sections (shareholding, valuation_history,
-  // corporate_actions, news, peers) are returned by the API already but
-  // are typed as each section's component is built, rather than guessed
-  // at up front.
+  // Remaining sections (valuation_history, corporate_actions, news,
+  // peers) are returned by the API already but are typed as each
+  // section's component is built, rather than guessed at up front.
 };

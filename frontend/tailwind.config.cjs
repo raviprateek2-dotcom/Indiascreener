@@ -76,6 +76,24 @@ module.exports = {
           DEFAULT: "#F87171",
           strong: "#EF4444",
         },
+
+        // Categorical chart series. Deliberately ordered by *descending
+        // luminance* (13.40 / 10.38 / 5.98 / 4.56 against `base`), not
+        // just by hue: a stacked chart coloured on hue alone is
+        // unreadable to anyone with colour blindness, and the first
+        // palette tried here had amber and teal at a 1.00 contrast ratio
+        // — identical in greyscale. This ramp keeps stack layers ordered
+        // even with no colour perception at all.
+        //
+        // Colour is still never the only carrier: any chart using these
+        // must also label its series with values (see
+        // ShareholdingTrend's legend) and provide a text alternative.
+        series: {
+          1: "#FCD34D",
+          2: "#2DD4BF",
+          3: "#5B8DEF",
+          4: "#8B5CF6",
+        },
       },
       fontFamily: {
         // Wired to CSS variables set by next/font in layout.tsx.

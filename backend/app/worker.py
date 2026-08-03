@@ -59,17 +59,23 @@ from app.models.content import IpoData, NewsArticle
 from app.models.core import Company, IndexMembership
 from app.models.fundamentals import Annual, Quarterly, ShareholdingPattern
 from app.models.funds import MutualFund, NavHistory, Returns
-from app.models.market_data import CorporateAction, PriceHistory, TechnicalIndicators, ValuationHistory
+from app.models.market_data import (
+    CorporateAction,
+    DividendRecord,
+    PriceHistory,
+    TechnicalIndicators,
+    ValuationHistory,
+)
 from app.models.market_pulse import Commodity, SnapshotCache
 from app.models.ops import JobRun
 from app.services.bhavcopy import validation as bhavcopy_validation
 from app.services.bhavcopy.client import BhavcopyClient
 from app.services.bhavcopy.parser import parse_bhavcopy_ohlc
 from app.services.indianapi import parsers, technicals, validation
-from app.services.screener.snapshot import refresh_snapshot_cache
 from app.services.indianapi.budget import Priority, record_call, should_allow
 from app.services.indianapi.client import CircuitOpenError, ForbiddenEndpointError, IndianApiClient
 from app.services.indianapi.locking import JobAlreadyRunningError, job_lock
+from app.services.screener.snapshot import refresh_snapshot_cache
 
 logger = logging.getLogger("indianapi.worker")
 
@@ -120,6 +126,7 @@ def _finish_job_run(db: Session, run: JobRun, succeeded: int, failed: int, notes
 # Market-wide snapshots — cheap, single calls regardless of company count.
 # --------------------------------------------------------------------------
 
+
 async def ingest_market_wide(ctx: dict[str, Any]) -> None:
     job_type = "ingest_market_wide"
     try:
@@ -158,7 +165,9 @@ async def _do_ingest_market_wide(db: Session, client: IndianApiClient) -> tuple[
         try:
             raw = await client.get(path)
             record_call(db, path)
-            existing = db.query(SnapshotCache).filter(SnapshotCache.type == cache_type).one_or_none()
+            existing = (
+                db.query(SnapshotCache).filter(SnapshotCache.type == cache_type).one_or_none()
+            )
             payload = {"raw": raw}  # parsed shape varies per endpoint; store raw + refreshed_at,
             # full-fidelity parsing happens at read time in Prompt 4/5 —
             # exclusion still applies (nothing here is analyst/forecast data).
@@ -181,16 +190,16 @@ async def _do_ingest_market_wide(db: Session, client: IndianApiClient) -> tuple[
         record_call(db, "/ipo")
         existing_symbols = {s for (s,) in db.query(Company.symbol).all()}
         for bucket in ("upcoming", "listed"):
-            for item in (raw.get(bucket) or []):
+            for item in raw.get(bucket) or []:
                 parsed = parsers.parse_ipo_item(item)
                 symbol = parsed["symbol"] if parsed["symbol"] in existing_symbols else None
-                row = (
-                    db.query(IpoData)
-                    .filter(IpoData.company_name == parsed["name"])
-                    .one_or_none()
-                )
+                row = db.query(IpoData).filter(IpoData.company_name == parsed["name"]).one_or_none()
                 if row is None:
-                    row = IpoData(company_name=parsed["name"] or "Unknown", symbol=symbol, status=parsed["status"] or bucket)
+                    row = IpoData(
+                        company_name=parsed["name"] or "Unknown",
+                        symbol=symbol,
+                        status=parsed["status"] or bucket,
+                    )
                     db.add(row)
                 else:
                     row.status = parsed["status"] or bucket
@@ -257,6 +266,7 @@ def _parse_iso_datetime(value: str | None) -> dt.datetime | None:
 # Per-company: /stock (shareholding + news) — daily, business days.
 # --------------------------------------------------------------------------
 
+
 async def ingest_stock_daily(ctx: dict[str, Any]) -> None:
     job_type = "ingest_stock_daily"
     if not _is_business_day():
@@ -322,6 +332,30 @@ def _quarterly_label(end_date_str: str) -> str | None:
     return f"Q{quarter}FY{str(fy_end_year)[-2:]}"
 
 
+def _write_dividends(db: Session, symbol: str, raw: dict) -> None:
+    """Full refresh per symbol, same pattern and same reasoning as
+    _ingest_corporate_actions_one's delete-and-reinsert: no established
+    unique key across repeated /stock calls, and simplest to just replace
+    the set each time rather than build a dedup key that might not hold
+    in practice (this project has been burned by that assumption once
+    already -- see this function's sibling's own docstring)."""
+    dividends = parsers.parse_stock_dividends(raw)
+    db.query(DividendRecord).filter(DividendRecord.symbol == symbol).delete()
+    for item in dividends:
+        try:
+            ex_date = dt.date.fromisoformat(item["ex_date"])
+        except (TypeError, ValueError):
+            continue
+        db.add(
+            DividendRecord(
+                symbol=symbol,
+                ex_date=ex_date,
+                amount_per_share=item["amount_per_share"],
+                dividend_type=item["dividend_type"],
+            )
+        )
+
+
 def _write_fundamentals(db: Session, symbol: str, raw: dict) -> None:
     for period in parsers.parse_stock_financials(raw):
         end_date = dt.date.fromisoformat(period["end_date"])
@@ -347,6 +381,8 @@ def _write_fundamentals(db: Session, symbol: str, raw: dict) -> None:
             row.net_margin = period["net_margin"]
             row.asset_turnover = period["asset_turnover"]
             row.equity_multiplier = period["equity_multiplier"]
+            row.operating_profit = period["operating_profit"]
+            row.opm_pct = period["opm_pct"]
         else:  # Interim -> quarterly
             q = _quarterly_label(period["end_date"])
             if q is None:
@@ -363,6 +399,8 @@ def _write_fundamentals(db: Session, symbol: str, raw: dict) -> None:
             qrow.revenue = period["revenue"]
             qrow.net_profit = period["net_profit"]
             qrow.eps = period["eps"]
+            qrow.operating_profit = period["operating_profit"]
+            qrow.opm_pct = period["opm_pct"]
 
 
 _SHAREHOLDING_CATEGORY_MAP = {
@@ -392,6 +430,13 @@ async def _ingest_one_stock(db: Session, client: IndianApiClient, symbol: str) -
     # docs/PROMPT3_DATA_DICTIONARY.md) rather than guessed at, which is
     # why this was deferred out of the original Prompt 3 pass.
     _write_fundamentals(db, symbol, raw)
+
+    # Dividend records (for Prompt 5's dividend yield) — same /stock
+    # response's embedded stockCorporateActionData.dividend[], no extra
+    # API call. See parsers.parse_stock_dividends' and
+    # market_data.DividendRecord's docstrings for why this is a separate
+    # source/table from the general CorporateAction timeline.
+    _write_dividends(db, symbol, raw)
 
     # Valuation (pe/ptb/market_cap) — same response's keyMetrics, no
     # extra API call. ev_ebitda deliberately left null, no verified
@@ -485,6 +530,7 @@ def _to_float(value: Any) -> float | None:
 # Per-company: price + technicals — daily, business days.
 # --------------------------------------------------------------------------
 
+
 async def ingest_price_technicals_daily(ctx: dict[str, Any]) -> None:
     job_type = "ingest_price_technicals_daily"
     if not _is_business_day():
@@ -534,7 +580,9 @@ async def _ingest_price_technicals_one(db: Session, client: IndianApiClient, sym
     # slow EMA (found via a real smoke test: macd came back None for
     # every row with period=1m). period=3yr+ is weekly, not daily. See
     # docs/PROMPT3_DATA_DICTIONARY.md.
-    raw = await client.get("/historical_data", {"stock_name": symbol, "period": "6m", "filter": "price"})
+    raw = await client.get(
+        "/historical_data", {"stock_name": symbol, "period": "6m", "filter": "price"}
+    )
     record_call(db, "/historical_data")
     parsed = parsers.parse_historical_data(raw)
 
@@ -656,7 +704,11 @@ async def ingest_bhavcopy_ohlc_daily(ctx: dict[str, Any]) -> None:
                             continue
                         our_close = float(price_row.close) if price_row.close is not None else None
                         flags = bhavcopy_validation.check_ohlc_row(
-                            row_data["open"], row_data["high"], row_data["low"], row_data["close"], our_close
+                            row_data["open"],
+                            row_data["high"],
+                            row_data["low"],
+                            row_data["close"],
+                            our_close,
                         )
                         if flags:
                             validation.write_flags(db, symbol, target_date, flags)
@@ -743,16 +795,22 @@ async def _ingest_corporate_actions_one(db: Session, client: IndianApiClient, sy
     # than trying to guess a dedup key that doesn't hold in practice.
     db.query(CorporateAction).filter(CorporateAction.symbol == symbol).delete()
 
-    table_to_type = {"splits": "split", "bonus": "bonus", "dividends": "dividend", "rights": "rights"}
+    table_to_type = {
+        "splits": "split",
+        "bonus": "bonus",
+        "dividends": "dividend",
+        "rights": "rights",
+    }
     for table_name, action_type in table_to_type.items():
         table = parsed.get(table_name) or {}
+        header = table.get("header") or []
         for row in table.get("data") or []:
             if not row or not row[0]:
                 continue
             action_date = _parse_action_date(row[0])
             if action_date is None:
                 continue
-            ratio_or_amount = row[-1] if len(row) > 1 else None
+            ratio_or_amount = _extract_ratio_or_amount(header, row)
             db.add(
                 CorporateAction(
                     symbol=symbol,
@@ -764,9 +822,49 @@ async def _ingest_corporate_actions_one(db: Session, client: IndianApiClient, sy
     db.commit()
 
 
+def _extract_ratio_or_amount(header: list, row: list) -> str | None:
+    """Picks the ratio/amount column out of a /corporate_actions table
+    row, not just the last column.
+
+    Real bug caught this session: the previous code took `row[-1]`
+    unconditionally, which is correct only if the last column happens to
+    be the ratio -- for `dividends`, a real captured header is
+    `['Record Date', 'Ex-Date', 'Dividend Percentage', 'Details']`
+    (confirmed via scripts/verify_dividend_data.py against real
+    BAJFINANCE/ITC data), so `row[-1]` was actually storing the long
+    free-text `Details` column, silently truncated to 64 characters by
+    `CorporateAction.ratio_or_amount`'s column width -- a size that only
+    makes sense for a short value like "600%", not a paragraph. This was
+    never caught by a unit test (no test exercised a realistic
+    multi-column fixture) or by the smoke test (which never asserted the
+    stored value's content, only that ingestion ran).
+
+    `splits`/`bonus`/`rights` headers were NOT independently verified
+    this session -- only `dividends` was. This function is written
+    defensively rather than assuming the same layout: it looks for a
+    header column whose name suggests a ratio/percentage/amount value,
+    and only falls back to a positional guess (second-to-last column,
+    since `Details` appears to always be last) if no such header name is
+    found. If that fallback is ever wrong for splits/bonus/rights, it
+    fails toward a wrong-but-short string, not a silently-truncated
+    paragraph.
+    """
+    if len(row) < 2:
+        return None
+    for keyword in ("percentage", "ratio", "amount"):
+        for idx, col_name in enumerate(header):
+            if keyword in (col_name or "").lower() and idx < len(row):
+                return row[idx]
+    # No matching header name -- assume the last column is free-text
+    # "Details" (true for the one table type verified this session) and
+    # take the second-to-last column instead of blindly taking the last.
+    return row[-2] if len(row) >= 2 else row[-1]
+
+
 # --------------------------------------------------------------------------
 # Mutual funds — daily (NAVs settle once a day).
 # --------------------------------------------------------------------------
+
 
 async def ingest_mutual_funds(ctx: dict[str, Any]) -> None:
     job_type = "ingest_mutual_funds"
@@ -854,6 +952,7 @@ def _write_mutual_funds(db: Session, raw: dict) -> tuple[int, int]:
 # Commodities — daily.
 # --------------------------------------------------------------------------
 
+
 async def ingest_commodities(ctx: dict[str, Any]) -> None:
     job_type = "ingest_commodities"
     try:
@@ -899,6 +998,7 @@ async def ingest_commodities(ctx: dict[str, Any]) -> None:
 # --------------------------------------------------------------------------
 # arq wiring
 # --------------------------------------------------------------------------
+
 
 class WorkerSettings:
     functions = [

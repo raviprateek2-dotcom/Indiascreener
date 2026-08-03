@@ -104,6 +104,40 @@ def parse_stock(raw: dict) -> dict:
     }
 
 
+def parse_stock_dividends(raw: dict) -> list[dict]:
+    """Dividend records from /stock's embedded
+    `stockCorporateActionData.dividend[]` -- real field names confirmed
+    via scripts/verify_dividend_data.py against BAJFINANCE and ITC's
+    actual responses. Deliberately not the /corporate_actions endpoint
+    used for the general CorporateAction timeline: that table's dividend
+    rows are a percent-of-face-value string that real data showed can be
+    split across multiple same-date rows needing to be summed (and would
+    also need face value, not ingested anywhere, to convert to rupees).
+    This embedded field gives a direct rupee-per-share `value` instead --
+    see market_data.py's DividendRecord docstring for the full reasoning.
+    """
+    results: list[dict] = []
+    for item in _get(raw, "stockCorporateActionData", "dividend") or []:
+        if not isinstance(item, dict):
+            continue
+        ex_date = item.get("xdDate")
+        amount = item.get("value")
+        if not ex_date or amount is None:
+            continue
+        try:
+            amount_f = float(amount)
+        except (TypeError, ValueError):
+            continue
+        results.append(
+            {
+                "ex_date": ex_date,
+                "amount_per_share": amount_f,
+                "dividend_type": item.get("interimOrFinal"),
+            }
+        )
+    return results
+
+
 def parse_industry_search_item(raw: dict) -> dict:
     return {
         "id": raw.get("id"),
@@ -295,14 +329,29 @@ def parse_stock_financials(raw: dict) -> list[dict]:
         roe = (net_profit / total_equity * 100) if net_profit is not None and total_equity else None
         roce = (
             (operating_income / (total_assets - total_current_liabilities) * 100)
-            if operating_income is not None and total_assets is not None and total_current_liabilities is not None
+            if operating_income is not None
+            and total_assets is not None
+            and total_current_liabilities is not None
             and (total_assets - total_current_liabilities) != 0
             else None
         )
-        debt_to_equity = (total_debt / total_equity) if total_debt is not None and total_equity else None
+        debt_to_equity = (
+            (total_debt / total_equity) if total_debt is not None and total_equity else None
+        )
         net_margin = (net_profit / revenue * 100) if net_profit is not None and revenue else None
         asset_turnover = (revenue / total_assets) if revenue is not None and total_assets else None
-        equity_multiplier = (total_assets / total_equity) if total_assets is not None and total_equity else None
+        equity_multiplier = (
+            (total_assets / total_equity) if total_assets is not None and total_equity else None
+        )
+        # Prompt 5: OperatingIncome was already fetched for the ROCE calc
+        # above but discarded afterward -- persist it directly as
+        # Operating Profit, plus the derived OPM% (Operating Profit /
+        # Revenue), for the quarterly financial trend chart. No new field
+        # name to verify -- OperatingIncome is the same real, already-
+        # confirmed key used in roce's numerator.
+        opm_pct = (
+            (operating_income / revenue * 100) if operating_income is not None and revenue else None
+        )
 
         results.append(
             {
@@ -317,6 +366,8 @@ def parse_stock_financials(raw: dict) -> list[dict]:
                 "net_margin": net_margin,
                 "asset_turnover": asset_turnover,
                 "equity_multiplier": equity_multiplier,
+                "operating_profit": operating_income,
+                "opm_pct": opm_pct,
             }
         )
     return results

@@ -19,7 +19,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from starlette.responses import JSONResponse
 
-from app.api.routers import account, auth, screener, technical_screener, watchlist
+from app.api.routers import account, auth, companies, screener, technical_screener, watchlist
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.middleware.security_headers import SecurityHeadersMiddleware
@@ -54,6 +54,7 @@ app.include_router(account.router)
 app.include_router(watchlist.router)
 app.include_router(screener.router)
 app.include_router(technical_screener.router)
+app.include_router(companies.router)
 
 
 @contextmanager

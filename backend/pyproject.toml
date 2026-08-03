@@ -16,3 +16,12 @@ python_version = "3.12"
 disallow_untyped_defs = true
 warn_return_any = true
 warn_unused_ignores = true
+# Without this, mypy treats `Settings()` (app/core/config.py) like a
+# plain constructor call missing its required, no-default fields
+# (jwt_secret, indianapi_key) -- it doesn't know pydantic-settings fills
+# those from environment variables at runtime, which is exactly how this
+# app already runs for real (confirmed: the app starts and serves real
+# requests with these unset as Python defaults, sourced from .env). Not
+# a real bug; the plugin teaches mypy pydantic's actual semantics
+# instead of silencing the symptom with a per-call ignore.
+plugins = ["pydantic.mypy"]

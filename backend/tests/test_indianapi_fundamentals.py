@@ -57,10 +57,28 @@ def test_parse_stock_financials_computes_ratios() -> None:
     assert round(r["debt_to_equity"], 4) == round(398000.00 / 904030.00, 4)
     # net margin = net_profit / revenue * 100
     assert round(r["net_margin"], 2) == round(80775.00 / 1075675.00 * 100, 2)
+    # operating_profit is OperatingIncome persisted as-is (already fetched
+    # for the ROCE calc above, previously discarded afterward)
+    assert r["operating_profit"] == 121342.00
+    # opm_pct = operating_profit / revenue * 100
+    assert round(r["opm_pct"], 2) == round(121342.00 / 1075675.00 * 100, 2)
+
+
+def test_parse_stock_financials_opm_pct_none_when_operating_income_missing() -> None:
+    period = _period("Annual", "2026-03-31")
+    period["stockFinancialMap"]["INC"] = [
+        item for item in period["stockFinancialMap"]["INC"] if item["key"] != "OperatingIncome"
+    ]
+    raw = {"financials": [period]}
+    r = parse_stock_financials(raw)[0]
+    assert r["operating_profit"] is None
+    assert r["opm_pct"] is None
 
 
 def test_parse_stock_financials_skips_unknown_period_types() -> None:
-    raw = {"financials": [{"Type": "SomethingElse", "EndDate": "2026-03-31", "stockFinancialMap": {}}]}
+    raw = {
+        "financials": [{"Type": "SomethingElse", "EndDate": "2026-03-31", "stockFinancialMap": {}}]
+    }
     assert parse_stock_financials(raw) == []
 
 

@@ -34,10 +34,15 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user_optional, get_db
 from app.core.disclaimers import SCREENING_DISCLAIMER
 from app.models.users import Account, Screen
-from app.services.screener.export import build_csv_bytes, build_xlsx_bytes
 from app.services.screener.evaluator import run_screen
+from app.services.screener.export import build_csv_bytes, build_xlsx_bytes
 from app.services.screener.presets import PRESETS
-from app.services.screener.query import QueryTooComplexError, UnknownMetricError, parse_query
+from app.services.screener.query import (
+    QueryNode,
+    QueryTooComplexError,
+    UnknownMetricError,
+    parse_query,
+)
 from app.services.screener.snapshot import get_cached_snapshot
 from app.services.screener.sorting import sort_results
 
@@ -46,7 +51,7 @@ router = APIRouter(prefix="/screener", tags=["screener"])
 _QUERY_ERRORS = (QueryTooComplexError, UnknownMetricError, ValidationError, ValueError)
 
 
-def _parse_or_400(raw_query: dict):
+def _parse_or_400(raw_query: dict) -> QueryNode:
     try:
         return parse_query(raw_query)
     except _QUERY_ERRORS as exc:
@@ -106,7 +111,9 @@ def list_presets() -> list[PresetPublic]:
 
 
 @router.post("/run", response_model=ScreenerRunResponse)
-def run_screen_endpoint(body: ScreenerRunRequest, db: Session = Depends(get_db)) -> ScreenerRunResponse:
+def run_screen_endpoint(
+    body: ScreenerRunRequest, db: Session = Depends(get_db)
+) -> ScreenerRunResponse:
     query = _parse_or_400(body.query)
     rows, refreshed_at = get_cached_snapshot(db)
     matched = run_screen(query, rows)
@@ -115,7 +122,11 @@ def run_screen_endpoint(body: ScreenerRunRequest, db: Session = Depends(get_db))
         matched = sort_results(matched, body.sort_by, body.sort_dir)
 
     total_matched = len(matched)
-    page = matched[body.offset : body.offset + body.limit] if body.limit is not None else matched[body.offset :]
+    page = (
+        matched[body.offset : body.offset + body.limit]
+        if body.limit is not None
+        else matched[body.offset :]
+    )
 
     return ScreenerRunResponse(
         results=page,
@@ -132,7 +143,8 @@ def _generate_unique_share_slug(db: Session) -> str:
         if db.query(Screen).filter(Screen.share_slug == slug).first() is None:
             return slug
     raise HTTPException(
-        status.HTTP_500_INTERNAL_SERVER_ERROR, "Could not generate a unique share link, please retry"
+        status.HTTP_500_INTERNAL_SERVER_ERROR,
+        "Could not generate a unique share link, please retry",
     )
 
 
@@ -142,7 +154,9 @@ def create_share(
     db: Session = Depends(get_db),
     user: Account | None = Depends(get_current_user_optional),
 ) -> ShareCreateResponse:
-    _parse_or_400(body.query)  # validated, but the raw dict is what's stored -- round-trips byte-for-byte
+    _parse_or_400(
+        body.query
+    )  # validated, but the raw dict is what's stored -- round-trips byte-for-byte
 
     slug = _generate_unique_share_slug(db)
     screen = Screen(

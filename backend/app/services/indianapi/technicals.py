@@ -88,7 +88,12 @@ def compute_macd(
         return macd_line, [None] * len(closes)
 
     macd_values = [v for v in macd_line[first_valid:] if v is not None]
-    signal_tail = _ema_series(macd_values, signal)  # type: ignore[arg-type]
-    signal_line: list[float | None] = [None] * first_valid + signal_tail
+    signal_tail = _ema_series(macd_values, signal)
+    # Explicit `list[float | None]` annotation on the padding, not just
+    # on the final `signal_line` -- mypy infers a bare `[None] * n` as
+    # `list[None]`, and `list` is invariant, so `list[None] + list[float
+    # | None]` doesn't typecheck even though it's correct at runtime.
+    padding: list[float | None] = [None] * first_valid
+    signal_line: list[float | None] = padding + signal_tail
 
     return macd_line, signal_line

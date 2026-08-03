@@ -90,11 +90,58 @@ class CorporateAction(Base):
     ratio_or_amount: Mapped[str | None] = mapped_column(String(64))
 
 
+class DividendRecord(Base):
+    """
+    Clean, numeric per-share dividend records for yield calculations —
+    deliberately separate from CorporateAction, and fed from a different
+    source. Prompt 5 needed a numeric per-share rupee amount to compute
+    dividend yield; the only other ingested dividend data
+    (CorporateAction rows of type="dividend", from /corporate_actions)
+    stores a percent-of-face-value string (e.g. "600%"), and real
+    verification (scripts/verify_dividend_data.py, against BAJFINANCE and
+    ITC) showed that table can split one announcement across multiple
+    same-date rows that must be summed to get the true total — a real
+    double-counting risk — while also needing face value (not ingested
+    anywhere) to convert a percentage into rupees.
+
+    /stock's embedded `stockCorporateActionData.dividend[]` field sidesteps
+    both problems: each entry already carries a direct rupee-per-share
+    `value` (confirmed real via the same verification script) with no
+    face-value conversion needed, and (per the same real data) one entry
+    already represents one full announcement, not a split component.
+    Traded off against depth (CorporateAction's /corporate_actions source
+    goes back further) since depth doesn't matter for a trailing-12-month
+    yield calculation.
+    """
+
+    __tablename__ = "dividend_records"
+    __table_args__ = (
+        Index("ix_dividend_records_symbol_ex_date", "symbol", "ex_date"),
+        {"schema": "market_data"},
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(ForeignKey("core.companies.symbol"), nullable=False)
+    ex_date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    amount_per_share: Mapped[float] = mapped_column(Numeric(12, 4), nullable=False)
+    # "Final" | "Interim" | "Special" -- real observed values from
+    # /stock's interimOrFinal field (see scripts/verify_dividend_data.py).
+    dividend_type: Mapped[str | None] = mapped_column(String(32))
+
+
 class IndexHistory(Base):
     """
-    Whether IndianAPI actually provides genuine index-level data at all is
-    an open question for Prompt 3 — this table exists to receive that data
-    if a real source is found, per BUILD_PLAN.md's note on this table.
+    Resolved in Prompt 3 (docs/PROMPT3_DATA_DICTIONARY.md): IndianAPI has
+    no Nifty 100 index-level benchmark endpoint of any kind. No ingestion
+    code writes to this table and none is planned — a synthetic benchmark
+    computed from already-ingested constituent stocks was chosen instead
+    of a real index series (see PROJECT_STATUS.md, Prompt 3 session).
+
+    Left in the schema rather than dropped, in case IndianAPI adds a real
+    index endpoint later, but currently and intentionally empty. Per
+    BUILD_PLAN.md Prompt 5's own instruction ("if not [a genuine
+    index-level source], don't fake it with a proxy — omit the feature
+    and note why"), no page should read from this table expecting data.
     """
 
     __tablename__ = "index_history"

@@ -31,6 +31,13 @@ class Annual(Base):
     net_margin: Mapped[float | None] = mapped_column(Numeric(9, 4))
     asset_turnover: Mapped[float | None] = mapped_column(Numeric(9, 4))
     equity_multiplier: Mapped[float | None] = mapped_column(Numeric(9, 4))
+    # Added for Prompt 5 (quarterly financial trend chart needs Operating
+    # Profit/OPM%, not just revenue/net_profit/eps) -- OperatingIncome was
+    # already being fetched from /stock's stockFinancialMap for the ROCE
+    # calc (see parsers.py::parse_stock_financials) but never persisted.
+    # No new API call, just capturing more of an already-fetched response.
+    operating_profit: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    opm_pct: Mapped[float | None] = mapped_column(Numeric(9, 4))
 
 
 class Quarterly(Base):
@@ -48,6 +55,9 @@ class Quarterly(Base):
     revenue: Mapped[float | None] = mapped_column(Numeric(20, 2))
     net_profit: Mapped[float | None] = mapped_column(Numeric(20, 2))
     eps: Mapped[float | None] = mapped_column(Numeric(12, 4))
+    # See Annual.operating_profit/opm_pct above -- same reasoning.
+    operating_profit: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    opm_pct: Mapped[float | None] = mapped_column(Numeric(9, 4))
 
 
 class ShareholdingPattern(Base):

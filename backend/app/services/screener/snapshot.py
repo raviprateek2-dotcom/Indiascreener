@@ -138,7 +138,7 @@ def build_snapshot(db: Session) -> list[dict]:
     technicals_2 = _latest_two_per_symbol(
         db, TechnicalIndicators, "date", symbols, ["sma_50", "sma_200", "rsi_14", "macd", "macd_signal"]
     )
-    price_2 = _latest_two_per_symbol(db, PriceHistory, "date", symbols, ["close", "volume"])
+    price_2 = _latest_two_per_symbol(db, PriceHistory, "date", symbols, ["open", "high", "low", "close", "volume"])
     shareholding = _latest_per_symbol(db, ShareholdingPattern, "as_of_date", symbols)
     hi_lo_52wk = _high_low_52wk(db, symbols)
 
@@ -177,8 +177,12 @@ def build_snapshot(db: Session) -> list[dict]:
                 "pe": _num(v, "pe"),
                 "ptb": _num(v, "ptb"),
                 "market_cap": _num(v, "market_cap"),
+                "open": p.get("open"),
+                "high": p.get("high"),
+                "low": p.get("low"),
                 "close": p.get("close"),
                 "volume": p.get("volume"),
+                "prev_open": p_prev.get("open"),
                 "prev_close": p_prev.get("close"),
                 "prev_volume": p_prev.get("volume"),
                 "sma_50": t.get("sma_50"),

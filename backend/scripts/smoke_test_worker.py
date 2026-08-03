@@ -12,6 +12,7 @@ Run: docker compose exec backend env PYTHONPATH=/app python scripts/smoke_test_w
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 
 from app import worker
 from app.db.session import SessionLocal
@@ -58,6 +59,16 @@ async def main() -> None:
             await worker._ingest_corporate_actions_one(db, client, symbol)
             print(f"  ingested corporate actions for {symbol}")
     db.close()
+
+    print("\n=== ingest_bhavcopy_ohlc_daily (real, whole cron job) ===")
+    bhav_target_date = worker._previous_business_day(dt.date.today())
+    print(
+        f"Targets the most recent business day before today ({bhav_target_date}) -- "
+        "the price/technicals ingestion just above should have written that "
+        "same day's close, so this is a real end-to-end test of the "
+        "'update existing row's open/high/low' path, not just a no-op skip."
+    )
+    await worker.ingest_bhavcopy_ohlc_daily({})
 
     print("\n=== Evidence ===")
     db = SessionLocal()
@@ -108,7 +119,23 @@ async def main() -> None:
             .first()
         )
         if sample:
-            print(f"  latest price_history row: date={sample.date} close={sample.close} volume={sample.volume} open={sample.open}")
+            print(
+                f"  latest price_history row: date={sample.date} close={sample.close} "
+                f"volume={sample.volume} open={sample.open} high={sample.high} low={sample.low}"
+            )
+        bhav_row = (
+            db.query(PriceHistory)
+            .filter(PriceHistory.symbol == symbol, PriceHistory.date == bhav_target_date)
+            .one_or_none()
+        )
+        if bhav_row:
+            print(
+                f"  Bhavcopy target date ({bhav_target_date}) row: close={bhav_row.close} "
+                f"open={bhav_row.open} high={bhav_row.high} low={bhav_row.low} "
+                f"(open/high/low should now be real numbers, not None, if Bhavcopy was published)"
+            )
+        else:
+            print(f"  no price_history row for {symbol} on {bhav_target_date} (IndianAPI hasn't ingested it)")
         tech_sample = (
             db.query(TechnicalIndicators)
             .filter(TechnicalIndicators.symbol == symbol)

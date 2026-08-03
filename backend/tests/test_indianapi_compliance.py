@@ -57,6 +57,22 @@ def test_routers_never_import_indianapi_client() -> None:
         )
 
 
+def test_routers_never_import_bhavcopy_client() -> None:
+    """Same rule-5 spirit extended to the one other external data source
+    CLAUDE.md permits (amended 2026-08-03, Bhavcopy for OHLC only) --
+    fetching a day's Bhavcopy is a real network call same as IndianAPI,
+    so it belongs in the worker, never a live request path."""
+    if not ROUTERS_DIR.exists():
+        return
+    pattern = re.compile(r"(from|import)\s+app\.services\.bhavcopy")
+    for path in ROUTERS_DIR.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        assert not pattern.search(text), (
+            f"{path} imports app.services.bhavcopy — routers must never fetch Bhavcopy "
+            "directly; route through the worker instead"
+        )
+
+
 def test_client_hard_refuses_forbidden_endpoints() -> None:
     """Defense-in-depth: even if something did try to call one of these,
     the client itself refuses before making a request."""

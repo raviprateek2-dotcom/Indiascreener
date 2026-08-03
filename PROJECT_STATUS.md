@@ -639,13 +639,115 @@ entirely (CLAUDE.md rule 3) rather than carefully guarding against it.
   breakouts, volume spikes) — needs a different architecture than the
   fundamental screener's latest-snapshot-only evaluation, since a
   crossover requires comparing at least two days of `TechnicalIndicators`.
-- Candlestick pattern detection (Doji, Engulfing, Hammer) — blocked.
-  `market_data.price_history.open/high/low` are deliberately `NULL` (no
-  verified IndianAPI OHLC source, per Prompt 3's data dictionary).
-  Flagged to user, no resolution decided yet: skip and document why, find
-  an alternative OHLC source, or some approximation.
 - Debounced query building on the frontend — not reachable yet, backend
   is still first per the user's confirmed sequencing.
 - Frontend entirely: the visual rule builder UI, presets browsing,
   share-link UI, export buttons — none of it built yet, backend-first by
   design.
+
+## Session: Prompt 4 close-out — NSE Bhavcopy for OHLC, candlestick patterns
+
+Candlestick detection (Doji, Engulfing, Hammer) was flagged blocked at
+the end of the prior session: `market_data.price_history.open/high/low`
+were deliberately `NULL`, since IndianAPI has no OHLC endpoint of any
+kind (confirmed, not assumed — docs/PROMPT3_DATA_DICTIONARY.md).
+CLAUDE.md's data-source rule was also fixed to "IndianAPI only," so the
+options were narrow: skip the feature, or amend the rule. After
+discussing the real trade-offs (a second ingestion pipeline, and the
+risk that IndianAPI's split-adjusted close and Bhavcopy's raw daily
+prices could disagree in scale for historical dates), the user chose to
+amend CLAUDE.md with one narrow, explicit exception: **NSE Bhavcopy is
+now permitted, but only for OHLC** — close/volume stay IndianAPI-only,
+and ingestion is forward-only with no historical backfill, specifically
+to sidestep the split-adjustment mismatch risk entirely rather than
+build reconciliation logic for it.
+
+**Verified for real before writing any parser** (this project's
+established discipline — Prompt 3's split-date correction is a direct
+precedent for not trusting a remembered/assumed external format):
+- `scripts/verify_bhavcopy.py` — probed both NSE's legacy
+  `archives.nseindia.com` per-day path (confirmed dead, 404) and the
+  newer UDiFF bulk format at `nsearchives.nseindia.com` (confirmed
+  live, HTTP 200, real zip) across 5 real weekday dates. Also confirmed
+  same-day fetches consistently 404 — Bhavcopy lags by at least one
+  business day.
+- `scripts/verify_bhavcopy_followup.py` — the first script's one sample
+  row happened to be a Sovereign Gold Bond, not equity, so this filtered
+  to real Nifty 100 symbols and confirmed: all 100 current NIFTY100
+  members present as `SctySrs == "EQ"` rows (100/100, no symbol-mapping
+  table needed — NSE's `TckrSymb` matches `core.companies.symbol`
+  exactly), and real OHLC values in sane, expected ranges for
+  TCS/RELIANCE/INFY/HDFCBANK/TATASTEEL.
+
+**Built:**
+- `app/services/bhavcopy/client.py` — async httpx client (test-injectable
+  transport, same pattern as `IndianApiClient`), browser-like
+  User-Agent + Referer (NSE rejects non-browser requests, confirmed via
+  a real 403), returns `None` on 404 (not-yet-published — expected, not
+  an error) vs raising `BhavcopyFetchError` on genuine failures.
+- `app/services/bhavcopy/parser.py` — parses the real confirmed 34-column
+  UDiFF layout, filters to `SctySrs == "EQ"` (`FinInstrmTp` is
+  useless as a filter — always `"STK"` regardless of instrument).
+- `app/services/bhavcopy/validation.py` — internal OHLC consistency
+  checks plus a cross-source reconciliation check (Bhavcopy's close vs
+  IndianAPI's already-ingested close, >2% disagreement flagged to
+  `ops.data_quality_flags` for review — row still gets written, same
+  "flag not reject" philosophy as `indianapi/validation.py`).
+- `worker.py::ingest_bhavcopy_ohlc_daily` — new cron job (03:00 UTC,
+  ~08:30 IST, giving NSE overnight to publish), targets the most recent
+  business day *before* today via new `_previous_business_day()` helper,
+  UPDATEs the existing `PriceHistory` row's open/high/low only (never
+  creates a row, never touches close/volume), refreshes the screener
+  snapshot cache afterward (same best-effort pattern as the price/
+  technicals job).
+- `app/services/screener/snapshot.py` extended: `open`/`high`/`low`/
+  `prev_open` fields (PriceHistory's "latest two" query extended from
+  close/volume to also carry these).
+- `app/services/screener/technical_scanners.py`: 4 new candlestick
+  scanners (Doji, Bullish Engulfing, Bearish Engulfing, Hammer) — shape-
+  only heuristics on a single session's OHLC (Engulfing also uses the
+  prior session), explicitly documented as NOT checking trend context
+  (a textbook Hammer requires a prior downtrend, not checked here).
+  Technical screener now has 11 total scanners.
+
+**Verified for real, not self-reported:**
+- 146/146 tests passing (47 new/changed this session), 83% coverage.
+- **Real end-to-end smoke test** (`scripts/smoke_test_worker.py`,
+  extended with a Bhavcopy section): ran the actual
+  `ingest_bhavcopy_ohlc_daily` cron job function against the real NSE
+  endpoint and real Postgres, immediately after real IndianAPI ingestion
+  for the same 2 companies/date. Confirmed real values landed correctly
+  — ABB's 2026-07-31 row: `open=7350.50 high=7485.00 low=7201.50`
+  (Bhavcopy-sourced, newly written) alongside `close=7284.50`
+  (IndianAPI-sourced, untouched by the Bhavcopy job). Same for
+  ADANIENSOL. `ops.job_runs` shows `ingest_bhavcopy_ohlc_daily:
+  status=success succeeded=2 failed=0`.
+
+**Real bugs/gotchas hit this session:**
+- First cross-source verification attempt showed "Our DB close: None"
+  for all 5 checked symbols — not a bug, just confirmed the dev
+  environment's worker hadn't been continuously running on schedule
+  (expected, already flagged in an earlier session), resolved by running
+  the real smoke test to populate that day's data first.
+- `docker volume rm <placeholder text>` isn't valid PowerShell (`<` is
+  reserved) — needed the actual resolved volume names, not a literal
+  placeholder, when clearing `backend_site_packages`/
+  `worker_site_packages` after adding `openpyxl` earlier this prompt.
+
+**Prompt 4 (Core Screening: Fundamental & Technical) is now fully
+complete** per docs/BUILD_PLAN.md's spec — query DSL, whitelisted
+evaluator, Redis-cached snapshot, fundamental screener (8 presets,
+CSV/Excel export, shareable URLs with the exact "non-preset query
+round-trips" behavior BUILD_PLAN calls out), technical screener (11
+preset scanners spanning crossovers/RSI/breakouts/volume/candlesticks).
+All three of BUILD_PLAN's explicit verify requirements confirmed with
+real evidence: deeply nested query rejected cleanly, unknown metric
+rejected cleanly, shared non-preset query round-trips through a
+shareable URL.
+
+**Explicitly still not built** (out of Prompt 4's own scope, by design):
+frontend entirely (visual rule builder, presets browsing, share-link UI,
+export buttons, debounced query building) — backend-first sequencing,
+confirmed with user before Prompt 4 started. "My saved screens"
+list/rename/delete CRUD for logged-in users — confirmed with user as
+deferred, not called for by Prompt 4's own spec.

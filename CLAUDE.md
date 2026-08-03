@@ -11,7 +11,16 @@ investment advice.
 - Backend: FastAPI, Python 3.11+, pip + `requirements.txt` (not poetry)
 - Data: PostgreSQL (schema-namespaced: `core`, `market_data`,
   `fundamentals`, `content`, `users`, `ops`, etc.), Redis
-- Data source: **IndianAPI only** — no Bhavcopy, no Angel One, no yfinance
+- Data source: **IndianAPI**, with one narrow, deliberate exception —
+  **NSE Bhavcopy is additionally permitted, but only to source OHLC
+  (open/high/low) price data**, since IndianAPI has no OHLC endpoint of
+  any kind (confirmed via real captured responses, not assumed — see
+  docs/PROMPT3_DATA_DICTIONARY.md). Close/volume and everything else
+  stay IndianAPI-only; Bhavcopy must never overwrite IndianAPI's close
+  or volume. Decided 2026-08-03, specifically to unblock candlestick
+  pattern detection (BUILD_PLAN.md Prompt 4) after confirming no other
+  option existed within the original IndianAPI-only rule. Still no
+  Angel One, no yfinance, no other source of any kind.
 - Deploy: Docker Compose (`docker-compose.yml` prod, `docker-compose.dev.yml` dev)
 
 ## Commands

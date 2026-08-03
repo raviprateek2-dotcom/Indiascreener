@@ -1,6 +1,7 @@
 """
 Technical screener preset scanners — BUILD_PLAN.md Prompt 4: "Technical
-screener: preset scanners (crossovers, RSI, breakouts, volume spikes)".
+screener: preset scanners (crossovers, RSI, breakouts, volume spikes),
+candlestick pattern detection (Doji, Engulfing, Hammer)".
 
 Deliberately NOT expressed through the fundamental screener's
 Condition/QueryGroup DSL (app/services/screener/query.py) -- a crossover
@@ -16,7 +17,20 @@ just via plain Python functions instead of the DSL.
 
 Every predicate treats missing/None inputs as "doesn't match" (never a
 crash, never a false positive) -- same discipline as
-evaluator.py::_evaluate_condition.
+evaluator.py::_evaluate_condition. This matters especially for the
+candlestick scanners below: open/high/low are only populated from the
+day CLAUDE.md's amended data-source rule shipped (2026-08-03) onward --
+see snapshot.py's `open`/`high`/`low`/`prev_open` fields, sourced from
+NSE Bhavcopy (worker.py::ingest_bhavcopy_ohlc_daily), forward-only, no
+historical backfill. Older rows simply have None there, so candlestick
+scanners correctly find nothing for them rather than crashing or
+guessing.
+
+The candlestick predicates below are shape-only heuristics on a single
+session's OHLC (Engulfing also looks at the prior session) -- they do
+NOT check trend context (e.g. a textbook Hammer is specifically defined
+as appearing after a downtrend, which isn't checked here). Documented
+as a real scope boundary, not silently assumed away.
 """
 
 from __future__ import annotations
@@ -32,6 +46,14 @@ _BREAKOUT_BAND_PCT = 0.02
 # snapshot.py's _latest_two_per_symbol). Documented here rather than
 # silently treated as a true statistical outlier detector.
 _VOLUME_SPIKE_MULTIPLE = 2.0
+# Doji: the body (|close-open|) is at most this fraction of the day's
+# full range (high-low) -- a small, commonly-used threshold, not a
+# universal standard (different sources use 5-10%).
+_DOJI_BODY_TO_RANGE_MAX = 0.1
+# Hammer: lower wick must be at least this many times the body, and the
+# upper wick at most this many times the body -- standard shape ratios.
+_HAMMER_MIN_LOWER_WICK_MULTIPLE = 2.0
+_HAMMER_MAX_UPPER_WICK_MULTIPLE = 0.3
 
 
 def _golden_cross(row: dict) -> bool:
@@ -81,12 +103,60 @@ def _near_52wk_low(row: dict) -> bool:
     return close <= (1 + _BREAKOUT_BAND_PCT) * low
 
 
+def _doji(row: dict) -> bool:
+    open_, close, high, low = row.get("open"), row.get("close"), row.get("high"), row.get("low")
+    if None in (open_, close, high, low):
+        return False
+    day_range = high - low
+    if day_range <= 0:
+        return False
+    body = abs(close - open_)
+    return body <= _DOJI_BODY_TO_RANGE_MAX * day_range
+
+
+def _bullish_engulfing(row: dict) -> bool:
+    open_, close = row.get("open"), row.get("close")
+    prev_open, prev_close = row.get("prev_open"), row.get("prev_close")
+    if None in (open_, close, prev_open, prev_close):
+        return False
+    yesterday_red = prev_close < prev_open
+    today_green = close > open_
+    todays_body_engulfs_yesterdays = open_ <= prev_close and close >= prev_open
+    return yesterday_red and today_green and todays_body_engulfs_yesterdays
+
+
+def _bearish_engulfing(row: dict) -> bool:
+    open_, close = row.get("open"), row.get("close")
+    prev_open, prev_close = row.get("prev_open"), row.get("prev_close")
+    if None in (open_, close, prev_open, prev_close):
+        return False
+    yesterday_green = prev_close > prev_open
+    today_red = close < open_
+    todays_body_engulfs_yesterdays = open_ >= prev_close and close <= prev_open
+    return yesterday_green and today_red and todays_body_engulfs_yesterdays
+
+
+def _hammer(row: dict) -> bool:
+    open_, close, high, low = row.get("open"), row.get("close"), row.get("high"), row.get("low")
+    if None in (open_, close, high, low):
+        return False
+    body = abs(close - open_)
+    if body <= 0:
+        return False
+    lower_wick = min(open_, close) - low
+    upper_wick = high - max(open_, close)
+    return (
+        lower_wick >= _HAMMER_MIN_LOWER_WICK_MULTIPLE * body
+        and upper_wick <= _HAMMER_MAX_UPPER_WICK_MULTIPLE * body
+    )
+
+
 @dataclass(frozen=True)
 class ScannerDef:
     slug: str
     name: str
     description: str
-    category: str  # crossover | rsi | breakout | volume
+    category: str  # crossover | rsi | breakout | volume | candlestick
     predicate: Callable[[dict], bool]
 
 
@@ -139,6 +209,34 @@ SCANNERS: list[ScannerDef] = [
         "Price is within 2% of its 52-week low.",
         "breakout",
         _near_52wk_low,
+    ),
+    ScannerDef(
+        "doji",
+        "Doji",
+        "Today's open and close are nearly equal relative to the day's trading range -- signals indecision.",
+        "candlestick",
+        _doji,
+    ),
+    ScannerDef(
+        "bullish-engulfing",
+        "Bullish Engulfing",
+        "Today's green candle body fully engulfs yesterday's red candle body -- a potential bullish reversal.",
+        "candlestick",
+        _bullish_engulfing,
+    ),
+    ScannerDef(
+        "bearish-engulfing",
+        "Bearish Engulfing",
+        "Today's red candle body fully engulfs yesterday's green candle body -- a potential bearish reversal.",
+        "candlestick",
+        _bearish_engulfing,
+    ),
+    ScannerDef(
+        "hammer",
+        "Hammer",
+        "A small body near the top of the day's range with a long lower wick -- a potential bullish reversal shape.",
+        "candlestick",
+        _hammer,
     ),
 ]
 

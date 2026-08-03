@@ -73,8 +73,21 @@ def _seed_two_companies(db: Session) -> None:
             ValuationHistory(symbol=SYM_A, date=dt.date(2026, 8, 1), pe=28.0, ptb=13.0, market_cap=1_600_000),
             TechnicalIndicators(symbol=SYM_A, date=dt.date(2026, 7, 1), rsi_14=50.0, sma_50=3900.0),
             TechnicalIndicators(symbol=SYM_A, date=dt.date(2026, 8, 1), rsi_14=65.0, sma_50=4050.0),
+            # open/high/low populated on only the 2026-08-01 row -- mirrors
+            # reality: these come from the Bhavcopy job (forward-only, see
+            # worker.py::ingest_bhavcopy_ohlc_daily), so an older row can
+            # legitimately have close/volume from IndianAPI but still be
+            # missing OHLC if it predates that feature shipping.
             PriceHistory(symbol=SYM_A, date=dt.date(2026, 7, 1), close=3900.0, volume=1_000_000),
-            PriceHistory(symbol=SYM_A, date=dt.date(2026, 8, 1), close=4100.0, volume=1_200_000),
+            PriceHistory(
+                symbol=SYM_A,
+                date=dt.date(2026, 8, 1),
+                open=4050.0,
+                high=4150.0,
+                low=4020.0,
+                close=4100.0,
+                volume=1_200_000,
+            ),
             ShareholdingPattern(symbol=SYM_A, as_of_date=dt.date(2026, 6, 30), promoter_pct=72.3, fii_pct=12.1),
             ShareholdingPattern(symbol=SYM_A, as_of_date=dt.date(2026, 7, 31), promoter_pct=72.3, fii_pct=13.5),
         ]
@@ -117,6 +130,13 @@ def test_build_snapshot_picks_latest_row_per_symbol_and_table(db: Session) -> No
     assert a["prev_close"] == 3900.0
     assert a["prev_volume"] == 1_000_000
     assert a["prev_sma_50"] == 3900.0
+    # open/high/low from the latest row (Bhavcopy-sourced, forward-only).
+    assert a["open"] == 4050.0
+    assert a["high"] == 4150.0
+    assert a["low"] == 4020.0
+    # The 2026-07-01 row never had open/high/low -- prev_open is None,
+    # not a crash and not a fabricated value.
+    assert a["prev_open"] is None
 
     b = by_symbol[SYM_B]
     assert b["pe"] == 22.0

@@ -74,14 +74,66 @@ def test_near_52wk_high_and_low_bands() -> None:
     assert near_low({"close": 101, "low_52wk": 0}) is False  # no div-by-zero crash
 
 
-def test_all_seven_scanners_registered_with_unique_slugs() -> None:
-    assert len(SCANNERS) == 7
+def test_doji_matches_small_body_relative_to_range() -> None:
+    predicate = SCANNERS_BY_SLUG["doji"].predicate
+    assert predicate({"open": 100, "close": 100.5, "high": 105, "low": 95}) is True  # body=0.5, range=10
+    assert predicate({"open": 100, "close": 104, "high": 105, "low": 95}) is False  # body=4, too big
+    assert predicate({"open": 100, "close": 100, "high": 100, "low": 100}) is False  # zero range, no crash
+    assert predicate({"open": 100, "close": 100.5}) is False  # missing high/low
+
+
+def test_bullish_engulfing_requires_red_then_engulfing_green() -> None:
+    predicate = SCANNERS_BY_SLUG["bullish-engulfing"].predicate
+    # Yesterday red (105->100), today green (99->107) engulfing it.
+    row = {"open": 99, "close": 107, "prev_open": 105, "prev_close": 100}
+    assert predicate(row) is True
+
+    # Green today but doesn't fully engulf yesterday's body.
+    row = {"open": 101, "close": 103, "prev_open": 105, "prev_close": 100}
+    assert predicate(row) is False
+
+    # Yesterday was green, not red -- can't be a bullish engulfing.
+    row = {"open": 99, "close": 107, "prev_open": 100, "prev_close": 105}
+    assert predicate(row) is False
+
+    assert predicate({"open": 99, "close": 107}) is False  # missing prev data
+
+
+def test_bearish_engulfing_requires_green_then_engulfing_red() -> None:
+    predicate = SCANNERS_BY_SLUG["bearish-engulfing"].predicate
+    # Yesterday green (100->105), today red (106->98) engulfing it.
+    row = {"open": 106, "close": 98, "prev_open": 100, "prev_close": 105}
+    assert predicate(row) is True
+
+    row = {"open": 106, "close": 98, "prev_open": 105, "prev_close": 100}  # yesterday was red
+    assert predicate(row) is False
+
+
+def test_hammer_requires_long_lower_wick_and_small_upper_wick() -> None:
+    predicate = SCANNERS_BY_SLUG["hammer"].predicate
+    # body=2 (100->102), lower_wick=10 (>=2x body), upper_wick=0.5 (<=0.3x body)
+    assert predicate({"open": 100, "close": 102, "high": 102.5, "low": 90}) is True
+
+    # Same body/lower wick, but a large upper wick -- not a hammer shape.
+    assert predicate({"open": 100, "close": 102, "high": 110, "low": 90}) is False
+
+    # Same body, but lower wick too short.
+    assert predicate({"open": 100, "close": 102, "high": 102.5, "low": 99}) is False
+
+    # Zero body -- guarded, not a crash.
+    assert predicate({"open": 100, "close": 100, "high": 105, "low": 95}) is False
+
+    assert predicate({"open": 100, "close": 102}) is False  # missing high/low
+
+
+def test_all_eleven_scanners_registered_with_unique_slugs() -> None:
+    assert len(SCANNERS) == 11
     slugs = [s.slug for s in SCANNERS]
     assert len(slugs) == len(set(slugs))
     assert set(slugs) == set(SCANNERS_BY_SLUG)
 
 
 def test_every_scanner_has_a_category() -> None:
-    valid_categories = {"crossover", "rsi", "breakout", "volume"}
+    valid_categories = {"crossover", "rsi", "breakout", "volume", "candlestick"}
     for scanner in SCANNERS:
         assert scanner.category in valid_categories

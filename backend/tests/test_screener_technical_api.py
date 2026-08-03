@@ -16,10 +16,11 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.core import Company, IndexMembership
-from app.models.market_data import TechnicalIndicators
+from app.models.market_data import PriceHistory, TechnicalIndicators
 from app.services.screener.snapshot import CACHE_KEY
 
 SYM = "ZQTECHAPI"
+SYM_CANDLE = "ZQCANDLEAPI"
 
 
 def _flush_snapshot_cache() -> None:
@@ -44,15 +45,48 @@ def _seed_golden_cross_company(db: Session) -> None:
     db.commit()
 
 
-def test_list_scanners_returns_all_seven(client: TestClient) -> None:
+def _seed_bullish_engulfing_company(db: Session) -> None:
+    db.add(Company(symbol=SYM_CANDLE, name="ZQ Candle API Test Co", sector="IT"))
+    db.add(
+        IndexMembership(
+            symbol=SYM_CANDLE, index_name="NIFTY100", effective_from=dt.date(2020, 1, 1), effective_to=None
+        )
+    )
+    # Yesterday: red candle (105 -> 100). Today: green candle (99 -> 107)
+    # that fully engulfs it -- a genuine bullish engulfing.
+    db.add(
+        PriceHistory(symbol=SYM_CANDLE, date=dt.date(2026, 7, 1), open=105, high=106, low=99, close=100, volume=500_000)
+    )
+    db.add(
+        PriceHistory(symbol=SYM_CANDLE, date=dt.date(2026, 8, 1), open=99, high=108, low=98, close=107, volume=900_000)
+    )
+    db.commit()
+
+
+def test_run_bullish_engulfing_finds_seeded_company(client: TestClient, db: Session) -> None:
+    _flush_snapshot_cache()
+    _seed_bullish_engulfing_company(db)
+    try:
+        response = client.post("/screener/technical/run", json={"slug": "bullish-engulfing"})
+        assert response.status_code == 200
+        body = response.json()
+        assert SYM_CANDLE in {r["symbol"] for r in body["results"]}
+    finally:
+        _flush_snapshot_cache()
+
+
+def test_list_scanners_returns_all_eleven(client: TestClient) -> None:
     response = client.get("/screener/technical/scanners")
     assert response.status_code == 200
     scanners = response.json()
-    assert len(scanners) == 7
+    assert len(scanners) == 11
     slugs = {s["slug"] for s in scanners}
     assert "golden-cross" in slugs
     assert "rsi-oversold" in slugs
     assert "near-52wk-high" in slugs
+    assert "doji" in slugs
+    assert "bullish-engulfing" in slugs
+    assert "hammer" in slugs
 
 
 def test_run_unknown_scanner_returns_404(client: TestClient) -> None:

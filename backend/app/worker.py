@@ -62,6 +62,9 @@ from app.models.funds import MutualFund, NavHistory, Returns
 from app.models.market_data import CorporateAction, PriceHistory, TechnicalIndicators, ValuationHistory
 from app.models.market_pulse import Commodity, SnapshotCache
 from app.models.ops import JobRun
+from app.services.bhavcopy import validation as bhavcopy_validation
+from app.services.bhavcopy.client import BhavcopyClient
+from app.services.bhavcopy.parser import parse_bhavcopy_ohlc
 from app.services.indianapi import parsers, technicals, validation
 from app.services.screener.snapshot import refresh_snapshot_cache
 from app.services.indianapi.budget import Priority, record_call, should_allow
@@ -76,6 +79,15 @@ INDEX_NAME = "NIFTY100"
 def _is_business_day(today: dt.date | None = None) -> bool:
     today = today or dt.date.today()
     return today.weekday() < 5  # Mon-Fri; doesn't account for NSE holidays yet
+
+
+def _previous_business_day(before: dt.date) -> dt.date:
+    """The most recent Mon-Fri date strictly before `before` -- doesn't
+    account for NSE holidays yet, same limitation as _is_business_day."""
+    cursor = before - dt.timedelta(days=1)
+    while cursor.weekday() >= 5:
+        cursor -= dt.timedelta(days=1)
+    return cursor
 
 
 def _active_symbols(db: Session) -> list[str]:
@@ -588,6 +600,89 @@ async def _ingest_price_technicals_one(db: Session, client: IndianApiClient, sym
 
 
 # --------------------------------------------------------------------------
+# Bhavcopy: daily OHLC fill-in — CLAUDE.md's amended data-source rule
+# (2026-08-03), narrow exception to IndianAPI-only, only for open/high/low.
+# --------------------------------------------------------------------------
+
+
+async def ingest_bhavcopy_ohlc_daily(ctx: dict[str, Any]) -> None:
+    """
+    Fetches NSE's Bhavcopy for the most recent business day BEFORE today
+    (never today's own session — Bhavcopy publication lags by at least a
+    day; scripts/verify_bhavcopy.py confirmed today's file consistently
+    404s while the prior trading day's is already available) and fills
+    in open/high/low on that day's EXISTING market_data.price_history
+    row — never creates a new row, and never touches close/volume
+    (CLAUDE.md's amended rule). If IndianAPI hasn't ingested that day's
+    row yet, the symbol is simply skipped this run rather than writing a
+    partial row from Bhavcopy alone — forward-only by design, no
+    historical backfill (IndianAPI's close is confirmed split/bonus-
+    adjusted, Bhavcopy's raw daily prices are not, so backfilling old
+    dates would mix price scales — see PROJECT_STATUS.md).
+    """
+    job_type = "ingest_bhavcopy_ohlc_daily"
+    if not _is_business_day():
+        logger.info("%s skipped — not a business day", job_type)
+        return
+    target_date = _previous_business_day(dt.date.today())
+    try:
+        with job_lock(job_type, ttl_seconds=1800):
+            db = SessionLocal()
+            run = _start_job_run(db, job_type)
+            succeeded = failed = 0
+            notes = ""
+            try:
+                async with BhavcopyClient() as client:
+                    raw = await client.fetch_bhavcopy_zip(target_date)
+
+                if raw is None:
+                    notes = f"Bhavcopy not yet published for {target_date}"
+                    logger.info("%s: %s", job_type, notes)
+                else:
+                    ohlc_by_symbol = parse_bhavcopy_ohlc(raw)
+                    symbols = _active_symbols(db)
+                    for symbol in symbols:
+                        row_data = ohlc_by_symbol.get(symbol)
+                        if row_data is None:
+                            continue  # not in this file (delisted/newly listed) — not an error
+                        price_row = (
+                            db.query(PriceHistory)
+                            .filter(PriceHistory.symbol == symbol, PriceHistory.date == target_date)
+                            .one_or_none()
+                        )
+                        if price_row is None:
+                            # IndianAPI hasn't ingested this day's close yet
+                            # — never create a row from Bhavcopy alone.
+                            continue
+                        our_close = float(price_row.close) if price_row.close is not None else None
+                        flags = bhavcopy_validation.check_ohlc_row(
+                            row_data["open"], row_data["high"], row_data["low"], row_data["close"], our_close
+                        )
+                        if flags:
+                            validation.write_flags(db, symbol, target_date, flags)
+                        price_row.open = row_data["open"]
+                        price_row.high = row_data["high"]
+                        price_row.low = row_data["low"]
+                        succeeded += 1
+                    db.commit()
+                    notes = f"target_date={target_date}, {succeeded} symbols updated"
+
+                try:
+                    refresh_snapshot_cache(db)
+                except Exception:  # noqa: BLE001
+                    logger.exception("screener snapshot refresh failed after %s", job_type)
+
+                _finish_job_run(db, run, succeeded, failed, notes=notes[:255])
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("%s failed", job_type)
+                _finish_job_run(db, run, succeeded, failed, notes=str(exc)[:255])
+            finally:
+                db.close()
+    except JobAlreadyRunningError:
+        logger.info("%s already running, skipping this tick", job_type)
+
+
+# --------------------------------------------------------------------------
 # Per-company: corporate actions — weekly (rare events).
 # --------------------------------------------------------------------------
 
@@ -810,6 +905,7 @@ class WorkerSettings:
         ingest_market_wide,
         ingest_stock_daily,
         ingest_price_technicals_daily,
+        ingest_bhavcopy_ohlc_daily,
         ingest_corporate_actions_weekly,
         ingest_mutual_funds,
         ingest_commodities,
@@ -818,6 +914,11 @@ class WorkerSettings:
         cron(ingest_market_wide, hour={0, 6, 12, 18}, minute=5),
         cron(ingest_stock_daily, hour=13, minute=0),  # ~18:30 IST, after close
         cron(ingest_price_technicals_daily, hour=13, minute=30),
+        # ~8:30 IST the *next* morning, targeting the PRIOR business
+        # day's Bhavcopy (never today's own session) -- gives NSE
+        # overnight to publish it. See scripts/verify_bhavcopy.py: same-day
+        # fetches consistently 404, the prior trading day's is reliable.
+        cron(ingest_bhavcopy_ohlc_daily, hour=3, minute=0),
         cron(ingest_corporate_actions_weekly, hour=2, minute=0, weekday=6),  # Sunday
         cron(ingest_mutual_funds, hour=14, minute=0),
         cron(ingest_commodities, hour=14, minute=15),

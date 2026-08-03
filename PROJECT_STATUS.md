@@ -542,3 +542,110 @@ same prompt, on top of the tickerId one found earlier.
 
 Committed as a follow-up to the Prompt 3 Step 1-2 commit. Step 3
 (ingestion pipeline) still not started.
+
+## Session: Prompt 4 (Core Screening) — query DSL, evaluator, snapshot, fundamental screener API
+
+Backend-first, per plan confirmed with user before starting. Presented
+and got sign-off on architecture up front: in-memory tree-walking
+evaluator over a Redis-cached flat snapshot (not dynamic SQL), chosen
+specifically because the whole Nifty 100 universe is only ~100
+companies — sidesteps the eval/exec and SQL-injection risk class
+entirely (CLAUDE.md rule 3) rather than carefully guarding against it.
+
+**Built and verified (commits `b824757`, `44eb9ed`):**
+- `market_cap` column added to `market_data.valuation_history` +
+  ingestion wired in (`parse_stock_valuation`), applied via Alembic.
+- **Query DSL** (`app/services/screener/query.py`): Pydantic
+  discriminated-union `Condition`/`QueryGroup`. Two-phase validation —
+  an iterative, stack-based (non-recursive) raw-JSON depth/node-count
+  check runs *before* Pydantic's own recursive model validation, so a
+  250-level adversarial payload is rejected cleanly (`QueryTooComplexError`)
+  rather than risking a Python `RecursionError` inside Pydantic itself.
+  `MAX_DEPTH=8`, `MAX_NODES=40`.
+- **Metrics registry** (`metrics.py`): whitelist of 22 real, populated
+  fields across fundamentals/valuation/technical/shareholding.
+  `ev_ebitda` deliberately excluded — no verified IndianAPI source,
+  would be a broken metric, not a real one.
+- **Evaluator** (`evaluator.py`): plain tree-walking interpreter, no
+  eval/exec, no dynamic SQL, no getattr-by-string. Missing snapshot data
+  never matches (excluded from results, not a crash or false positive).
+- **Snapshot builder** (`snapshot.py`): latest-row-per-symbol per source
+  table (correlated subquery), joined in Python, cached in Redis
+  (`screener:snapshot`, 12h TTL). Wired into `ingest_price_technicals_daily`
+  (the last job in the daily pipeline) as a best-effort refresh — a
+  cache-refresh failure never fails the ingestion job itself.
+  `get_cached_snapshot()` rebuilds on a cold cache rather than returning
+  nothing.
+- **Fundamental screener API** (`app/api/routers/screener.py`):
+  `GET /screener/presets` (8 built-in presets — Quality Compounders,
+  Value Picks, Low Debt, High Promoter Confidence, Strong Margins, Large
+  Cap Leaders, High FII Interest, Efficient Operators — seeded into the
+  pre-existing `users.screens` table via `scripts/seed_presets.py`,
+  validated through the same `parse_query()` path as any user query, no
+  special trust). `POST /screener/run` (sort/limit/offset over the
+  cached snapshot, every response carries the CLAUDE.md rule 4
+  disclaimer, centralized in `app/core/disclaimers.py`). `POST
+  /screener/share` + `GET /screener/share/{slug}` (anonymous-friendly by
+  design — user confirmed skipping CSRF here, since it must work
+  logged-out per BUILD_PLAN's "shareable URLs that work for user-built
+  queries, not only presets," and the blast radius of a forged
+  share-create is a spurious public row, not privileged data). `POST
+  /screener/export` (CSV via stdlib, XLSX via new `openpyxl` dependency).
+- `app/api/deps.py::get_current_user_optional` — new dependency for
+  optional share attribution without gating access on login.
+- **106 tests passing, 81% coverage** — includes the two explicit
+  BUILD_PLAN Prompt 4 verify requirements confirmed at both the DSL
+  layer and the real HTTP layer: a 250-level nested query and an unknown
+  metric name are each rejected cleanly (400, not a crash); a shared,
+  non-preset query round-trips byte-for-byte through `POST
+  /screener/share` → `GET /screener/share/{slug}`.
+
+**Real bugs found and fixed getting here:**
+1. Two rounds of test data collided with already-seeded real data: first
+   used real tickers (`TCS`/`INFY`) in `test_screener_snapshot.py`,
+   which collided with `scripts/seed_nifty100.py`'s already-committed
+   rows (`UniqueViolation` on `companies_pkey` — the test transaction's
+   savepoint rollback only undoes what the test itself writes, it can't
+   let you insert a duplicate PK that's already committed outside the
+   transaction). Fixed with synthetic `ZQTEST*` symbols, and loosened
+   assertions that wrongly assumed the snapshot would contain *only* the
+   test's own rows (it contains all ~100 real seeded companies too).
+2. `docker volume rm` with a shell-quoted placeholder (`<paste ... name>`)
+   is not valid PowerShell syntax (`<` is reserved) — real command with
+   the actual volume names (`fp_backend_site_packages`,
+   `fp_worker_site_packages`) needed instead.
+3. Same named-volume-shadows-rebuilt-image trap as Prompt 2's Session 1
+   bug #1, recurring for a new dependency (`openpyxl`): `--force-recreate`
+   alone is not enough, since the named volume itself (not just the
+   container) has to be removed for a rebuilt image's fresh
+   `pip install` to actually reach the running container.
+4. Running a script directly (`python scripts/seed_presets.py`) needs
+   `PYTHONPATH=/app` explicitly — unlike pytest, which resolves `rootdir`
+   via `pyproject.toml`, a plain script invocation only gets its own
+   directory on `sys.path`, not the app root.
+
+**Scope decisions confirmed with user before building, not assumed:**
+- `users.screens` schema was already fully specified in
+  `docs/BUILD_PLAN.md`'s schema listing (line 122) — no new design
+  needed, just implementation.
+- POST /screener/share skips CSRF verification (anonymous sharing must
+  work; low blast radius).
+- Full CRUD for a logged-in user's saved screens (list/rename/delete) is
+  explicitly deferred — not called for by Prompt 4's own spec, would be
+  a Prompt 5+ account feature.
+
+**Still open (tracked in the todo list, not started):**
+- Technical screener preset scanners (crossovers, RSI thresholds,
+  breakouts, volume spikes) — needs a different architecture than the
+  fundamental screener's latest-snapshot-only evaluation, since a
+  crossover requires comparing at least two days of `TechnicalIndicators`.
+- Candlestick pattern detection (Doji, Engulfing, Hammer) — blocked.
+  `market_data.price_history.open/high/low` are deliberately `NULL` (no
+  verified IndianAPI OHLC source, per Prompt 3's data dictionary).
+  Flagged to user, no resolution decided yet: skip and document why, find
+  an alternative OHLC source, or some approximation.
+- Debounced query building on the frontend — not reachable yet, backend
+  is still first per the user's confirmed sequencing.
+- Frontend entirely: the visual rule builder UI, presets browsing,
+  share-link UI, export buttons — none of it built yet, backend-first by
+  design.

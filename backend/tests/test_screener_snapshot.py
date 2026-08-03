@@ -112,6 +112,11 @@ def test_build_snapshot_picks_latest_row_per_symbol_and_table(db: Session) -> No
     # (fiscal_year string, not a Date) — revenue/roe still resolve to a
     # single row, not a crash from two matches.
     assert a["revenue"] in (200000, 225000)
+    # The second-most-recent row per table -- what technical_scanners.py's
+    # crossover/volume-spike predicates compare "today" against.
+    assert a["prev_close"] == 3900.0
+    assert a["prev_volume"] == 1_000_000
+    assert a["prev_sma_50"] == 3900.0
 
     b = by_symbol[SYM_B]
     assert b["pe"] == 22.0
@@ -122,6 +127,9 @@ def test_build_snapshot_picks_latest_row_per_symbol_and_table(db: Session) -> No
     assert b["rsi_14"] is None
     assert b["sma_50"] is None
     assert b["promoter_pct"] is None
+    # Only one PriceHistory row for SYM_B -- no second row to be "prev".
+    assert b["prev_close"] is None
+    assert b["prev_volume"] is None
 
 
 def test_company_outside_nifty100_membership_is_excluded(db: Session) -> None:
@@ -150,6 +158,31 @@ def test_refresh_snapshot_cache_writes_to_redis_and_get_cached_reads_it(db: Sess
     assert SYM_B in symbols
 
     redis_client.delete(CACHE_KEY)
+
+
+def test_high_low_52wk_reflects_a_full_year_not_just_the_latest_two_rows(db: Session) -> None:
+    """high_52wk/low_52wk are a real MAX/MIN aggregate over the trailing
+    year (snapshot.py::_high_low_52wk), a genuinely different query from
+    _latest_two_per_symbol's "top 2 rows" -- this seeds a third, older
+    PriceHistory row with a more extreme close than either of the two
+    latest rows, and confirms the aggregate picks it up while prev_close
+    (which only looks at the second-latest row) does not."""
+    _seed_two_companies(db)
+    today = dt.date.today()
+    old_but_within_year = today - dt.timedelta(days=300)
+    db.add(
+        PriceHistory(symbol=SYM_A, date=old_but_within_year, close=4500.0, volume=900_000)
+    )
+    db.commit()
+
+    snapshot = build_snapshot(db)
+    a = next(row for row in snapshot if row["symbol"] == SYM_A)
+
+    assert a["high_52wk"] == 4500.0  # from the 300-day-old row, not the latest two
+    assert a["low_52wk"] == 3900.0  # the lowest of all three seeded closes
+    # prev_close is unaffected -- it's still the second-most-recent row
+    # (2026-07-01, close=3900.0), not this older one.
+    assert a["prev_close"] == 3900.0
 
 
 def test_get_cached_snapshot_rebuilds_on_cold_cache(db: Session) -> None:

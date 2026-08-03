@@ -1,0 +1,86 @@
+"""
+Technical screener API -- BUILD_PLAN.md Prompt 4: "Technical screener:
+preset scanners (crossovers, RSI, breakouts, volume spikes)".
+
+A separate router from screener.py (the fundamental screener) because
+these results come from fixed Python predicates
+(app/services/screener/technical_scanners.py), not from the
+Condition/QueryGroup DSL -- see that module's docstring for why a
+crossover can't be expressed as a single-row DSL condition. Same
+public-read, no-CSRF-needed posture as the fundamental screener: nothing
+here mutates state or exposes per-user data, and rule 5 (IndianAPI only
+from background jobs) is satisfied by construction -- only the
+Redis-cached snapshot is read.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_db
+from app.core.disclaimers import SCREENING_DISCLAIMER
+from app.services.screener.snapshot import get_cached_snapshot
+from app.services.screener.sorting import sort_results
+from app.services.screener.technical_scanners import SCANNERS, SCANNERS_BY_SLUG
+
+router = APIRouter(prefix="/screener/technical", tags=["screener"])
+
+
+class ScannerPublic(BaseModel):
+    slug: str
+    name: str
+    description: str
+    category: str
+
+
+class ScannerRunRequest(BaseModel):
+    slug: str
+    sort_by: str | None = None
+    sort_dir: Literal["asc", "desc"] = "asc"
+    limit: int | None = Field(default=None, ge=1, le=100)
+    offset: int = Field(default=0, ge=0)
+
+
+class ScannerRunResponse(BaseModel):
+    scanner: ScannerPublic
+    results: list[dict]
+    total_matched: int
+    returned: int
+    snapshot_refreshed_at: str | None
+    disclaimer: str
+
+
+@router.get("/scanners", response_model=list[ScannerPublic])
+def list_scanners() -> list[ScannerPublic]:
+    return [ScannerPublic(slug=s.slug, name=s.name, description=s.description, category=s.category) for s in SCANNERS]
+
+
+@router.post("/run", response_model=ScannerRunResponse)
+def run_scanner(body: ScannerRunRequest, db: Session = Depends(get_db)) -> ScannerRunResponse:
+    scanner = SCANNERS_BY_SLUG.get(body.slug)
+    if scanner is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown scanner: {body.slug!r}")
+
+    rows, refreshed_at = get_cached_snapshot(db)
+    matched = [row for row in rows if scanner.predicate(row)]
+
+    if body.sort_by is not None:
+        matched = sort_results(matched, body.sort_by, body.sort_dir)
+
+    total_matched = len(matched)
+    page = matched[body.offset : body.offset + body.limit] if body.limit is not None else matched[body.offset :]
+
+    return ScannerRunResponse(
+        scanner=ScannerPublic(
+            slug=scanner.slug, name=scanner.name, description=scanner.description, category=scanner.category
+        ),
+        results=page,
+        total_matched=total_matched,
+        returned=len(page),
+        snapshot_refreshed_at=refreshed_at,
+        disclaimer=SCREENING_DISCLAIMER,
+    )

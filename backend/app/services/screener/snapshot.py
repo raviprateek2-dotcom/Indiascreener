@@ -13,10 +13,20 @@ source table (window function), then a Python-side join by symbol into
 one dict per company — no query construction from user input happens
 anywhere in this module; the SQL here is fixed, not templated from a
 request.
+
+Also carries `prev_*` fields (the second-most-recent
+TechnicalIndicators/PriceHistory row per symbol) and `high_52wk`/
+`low_52wk` (a real MAX/MIN aggregate over the trailing year, not just
+another single row) — these exist specifically for
+app/services/screener/technical_scanners.py's crossover/volume-spike/
+breakout scanners, which need to compare today's value against a prior
+point, not just filter on today's value the way the fundamental
+screener's DSL does.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 from datetime import UTC, datetime
 
@@ -57,6 +67,61 @@ def _latest_per_symbol(db: Session, model: type, date_field: str, symbols: list[
     return {row.symbol: row for row in rows}
 
 
+def _latest_two_per_symbol(
+    db: Session, model: type, date_field: str, symbols: list[str], fields: list[str]
+) -> dict[str, list[dict]]:
+    """Returns {symbol: [today_dict, yesterday_dict]} (second element
+    omitted if there's only one row) using a row_number() window
+    function partitioned by symbol, ordered by date descending, limited
+    to the top 2 per symbol — a real "top-N per group" query, not a full
+    table scan filtered in Python, since these time-series tables grow
+    without bound. Fixed, not templated from user input, same as
+    _latest_per_symbol above."""
+    date_col = getattr(model, date_field)
+    columns = [model.symbol, date_col, *(getattr(model, f) for f in fields)]
+    row_number = func.row_number().over(partition_by=model.symbol, order_by=date_col.desc()).label("rn")
+    subq = select(*columns, row_number).where(model.symbol.in_(symbols)).subquery()
+
+    result = db.execute(select(subq).where(subq.c.rn <= 2).order_by(subq.c.symbol, subq.c.rn)).all()
+
+    by_symbol: dict[str, list[dict]] = {}
+    for row in result:
+        mapping = dict(row._mapping)  # noqa: SLF001 -- SQLAlchemy's documented Row->dict pattern
+        symbol = mapping["symbol"]
+        clean = {field: _coerce(mapping[field]) for field in fields}
+        by_symbol.setdefault(symbol, []).append(clean)
+    return by_symbol
+
+
+def _high_low_52wk(db: Session, symbols: list[str]) -> dict[str, tuple[float | None, float | None]]:
+    """A real MAX/MIN aggregate over the trailing year's close prices
+    per symbol -- not "the latest row" like everything else in this
+    module, since a 52-week high/low is inherently a range aggregate,
+    not a point-in-time value."""
+    cutoff = dt.date.today() - dt.timedelta(days=365)
+    rows = (
+        db.query(
+            PriceHistory.symbol,
+            func.max(PriceHistory.close).label("high"),
+            func.min(PriceHistory.close).label("low"),
+        )
+        .filter(
+            PriceHistory.symbol.in_(symbols),
+            PriceHistory.date >= cutoff,
+            PriceHistory.close.is_not(None),
+        )
+        .group_by(PriceHistory.symbol)
+        .all()
+    )
+    return {
+        row.symbol: (
+            float(row.high) if row.high is not None else None,
+            float(row.low) if row.low is not None else None,
+        )
+        for row in rows
+    }
+
+
 def build_snapshot(db: Session) -> list[dict]:
     symbols = [
         s
@@ -70,9 +135,12 @@ def build_snapshot(db: Session) -> list[dict]:
     companies = {c.symbol: c for c in db.query(Company).filter(Company.symbol.in_(symbols)).all()}
     annual = _latest_per_symbol(db, Annual, "fiscal_year", symbols)
     valuation = _latest_per_symbol(db, ValuationHistory, "date", symbols)
-    technicals = _latest_per_symbol(db, TechnicalIndicators, "date", symbols)
-    price = _latest_per_symbol(db, PriceHistory, "date", symbols)
+    technicals_2 = _latest_two_per_symbol(
+        db, TechnicalIndicators, "date", symbols, ["sma_50", "sma_200", "rsi_14", "macd", "macd_signal"]
+    )
+    price_2 = _latest_two_per_symbol(db, PriceHistory, "date", symbols, ["close", "volume"])
     shareholding = _latest_per_symbol(db, ShareholdingPattern, "as_of_date", symbols)
+    hi_lo_52wk = _high_low_52wk(db, symbols)
 
     snapshot: list[dict] = []
     for symbol in symbols:
@@ -81,9 +149,15 @@ def build_snapshot(db: Session) -> list[dict]:
             continue
         a = annual.get(symbol)
         v = valuation.get(symbol)
-        t = technicals.get(symbol)
-        p = price.get(symbol)
         s = shareholding.get(symbol)
+
+        t_rows = technicals_2.get(symbol, [])
+        t = t_rows[0] if len(t_rows) > 0 else {}
+        t_prev = t_rows[1] if len(t_rows) > 1 else {}
+        p_rows = price_2.get(symbol, [])
+        p = p_rows[0] if len(p_rows) > 0 else {}
+        p_prev = p_rows[1] if len(p_rows) > 1 else {}
+        high_52wk, low_52wk = hi_lo_52wk.get(symbol, (None, None))
 
         snapshot.append(
             {
@@ -103,13 +177,19 @@ def build_snapshot(db: Session) -> list[dict]:
                 "pe": _num(v, "pe"),
                 "ptb": _num(v, "ptb"),
                 "market_cap": _num(v, "market_cap"),
-                "close": _num(p, "close"),
-                "volume": _num(p, "volume"),
-                "sma_50": _num(t, "sma_50"),
-                "sma_200": _num(t, "sma_200"),
-                "rsi_14": _num(t, "rsi_14"),
-                "macd": _num(t, "macd"),
-                "macd_signal": _num(t, "macd_signal"),
+                "close": p.get("close"),
+                "volume": p.get("volume"),
+                "prev_close": p_prev.get("close"),
+                "prev_volume": p_prev.get("volume"),
+                "sma_50": t.get("sma_50"),
+                "sma_200": t.get("sma_200"),
+                "rsi_14": t.get("rsi_14"),
+                "macd": t.get("macd"),
+                "macd_signal": t.get("macd_signal"),
+                "prev_sma_50": t_prev.get("sma_50"),
+                "prev_sma_200": t_prev.get("sma_200"),
+                "high_52wk": high_52wk,
+                "low_52wk": low_52wk,
                 "promoter_pct": _num(s, "promoter_pct"),
                 "promoter_pledge_pct": _num(s, "promoter_pledge_pct"),
                 "fii_pct": _num(s, "fii_pct"),
@@ -120,13 +200,16 @@ def build_snapshot(db: Session) -> list[dict]:
     return snapshot
 
 
-def _num(obj: object, field: str) -> float | int | None:
-    if obj is None:
-        return None
-    value = getattr(obj, field, None)
+def _coerce(value: object) -> float | int | None:
     if value is None:
         return None
     return float(value) if not isinstance(value, int) else value
+
+
+def _num(obj: object, field: str) -> float | int | None:
+    if obj is None:
+        return None
+    return _coerce(getattr(obj, field, None))
 
 
 def refresh_snapshot_cache(db: Session) -> int:

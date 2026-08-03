@@ -36,10 +36,10 @@ from app.core.disclaimers import SCREENING_DISCLAIMER
 from app.models.users import Account, Screen
 from app.services.screener.export import build_csv_bytes, build_xlsx_bytes
 from app.services.screener.evaluator import run_screen
-from app.services.screener.metrics import METRICS
 from app.services.screener.presets import PRESETS
 from app.services.screener.query import QueryTooComplexError, UnknownMetricError, parse_query
 from app.services.screener.snapshot import get_cached_snapshot
+from app.services.screener.sorting import sort_results
 
 router = APIRouter(prefix="/screener", tags=["screener"])
 
@@ -100,20 +100,6 @@ class ExportRequest(BaseModel):
     format: Literal["csv", "xlsx"] = "csv"
 
 
-def _sort_results(rows: list[dict], sort_by: str, sort_dir: str) -> list[dict]:
-    if sort_by not in METRICS and sort_by not in {"symbol", "name"}:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Unknown sort_by metric: {sort_by!r}")
-    field = METRICS[sort_by].snapshot_field if sort_by in METRICS else sort_by
-
-    # None values always sort last regardless of direction -- naive
-    # reverse=True on a single sorted() call would put them first
-    # instead, which isn't what "sort descending" means to a user.
-    with_value = [r for r in rows if r.get(field) is not None]
-    without_value = [r for r in rows if r.get(field) is None]
-    with_value.sort(key=lambda r: r[field], reverse=(sort_dir == "desc"))
-    return with_value + without_value
-
-
 @router.get("/presets", response_model=list[PresetPublic])
 def list_presets() -> list[PresetPublic]:
     return [PresetPublic(slug=p.slug, name=p.name, description=p.description) for p in PRESETS]
@@ -126,7 +112,7 @@ def run_screen_endpoint(body: ScreenerRunRequest, db: Session = Depends(get_db))
     matched = run_screen(query, rows)
 
     if body.sort_by is not None:
-        matched = _sort_results(matched, body.sort_by, body.sort_dir)
+        matched = sort_results(matched, body.sort_by, body.sort_dir)
 
     total_matched = len(matched)
     page = matched[body.offset : body.offset + body.limit] if body.limit is not None else matched[body.offset :]

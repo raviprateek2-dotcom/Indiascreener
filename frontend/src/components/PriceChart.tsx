@@ -1,0 +1,329 @@
+"use client";
+
+/**
+ * Price chart — BUILD_PLAN.md Prompt 5, final section.
+ *
+ * **The defining constraint: the series is two-part.** Historical rows
+ * carry close only (IndianAPI has no OHLC source; Bhavcopy fills
+ * open/high/low forward-only, because its raw prices can't be mixed with
+ * IndianAPI's split-adjusted ones). So this renders *candles where true
+ * OHLC exists and a close line where it doesn't*, with the handover
+ * labelled.
+ *
+ * Synthesising candles from close (open = high = low = close) would have
+ * been one line of code and would have produced a chart of flat doji
+ * bars that look like real market data and are entirely fabricated —
+ * the exact thing BUILD_PLAN's "don't fake it" rule forbids, and it
+ * would visually corrupt Prompt 4's pattern detection too.
+ *
+ * lightweight-charts v5 API, verified against the shipped bundle rather
+ * than assumed: series are created with `addSeries(CandlestickSeries)`
+ * (v4's `addCandlestickSeries()` is gone) and markers are attached with
+ * the standalone `createSeriesMarkers`, not a method on the series.
+ *
+ * On the accessibility rule (docs/DESIGN_SYSTEM.md): every chart needs a
+ * text alternative, but a table of 1,200 daily bars is not one — nobody
+ * can read it, and it would bloat the DOM for the screen-reader users
+ * it's meant to serve. This provides a *summary* instead: period, range
+ * high and low, latest close, and how much of the window has true
+ * candles. That's the honest reading of WCAG 1.1.1 for a dense series.
+ */
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  CandlestickSeries,
+  ColorType,
+  CrosshairMode,
+  LineSeries,
+  createChart,
+  createSeriesMarkers,
+  type IChartApi,
+  type Time,
+} from "lightweight-charts";
+
+import { EM_DASH, formatCurrency, formatDate } from "@/lib/format";
+import type { PriceRange, PriceSeries } from "@/lib/types";
+
+const RANGES: { key: PriceRange; label: string }[] = [
+  { key: "1m", label: "1M" },
+  { key: "6m", label: "6M" },
+  { key: "1y", label: "1Y" },
+  { key: "5y", label: "5Y" },
+  { key: "max", label: "Max" },
+];
+
+// Token values, hardcoded because lightweight-charts draws to canvas and
+// can't read CSS custom properties. Keep in sync with
+// tailwind.config.cjs -- gain/loss here are the *saturated* pair, which
+// the design system reserves for fills rather than text.
+const COLORS = {
+  background: "#0B0E14",
+  text: "#9BA1AE",
+  grid: "#2D3644",
+  border: "#566173",
+  up: "#22C55E",
+  down: "#EF4444",
+  closeLine: "#9BA1AE",
+  marker: "#F0B429",
+};
+
+function summarise(series: PriceSeries) {
+  const withClose = series.prices.filter((p) => p.close !== null);
+  if (withClose.length === 0) return null;
+
+  const closes = withClose.map((p) => p.close as number);
+  const highs = series.prices.map((p) => p.high ?? p.close).filter((v): v is number => v !== null);
+  const lows = series.prices.map((p) => p.low ?? p.close).filter((v): v is number => v !== null);
+
+  return {
+    from: withClose[0].date,
+    to: withClose[withClose.length - 1].date,
+    latestClose: closes[closes.length - 1],
+    high: Math.max(...highs),
+    low: Math.min(...lows),
+  };
+}
+
+export function PriceChart({
+  symbol,
+  initialSeries,
+}: {
+  symbol: string;
+  initialSeries: PriceSeries | null;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<IChartApi | null>(null);
+
+  const [range, setRange] = useState<PriceRange>("1y");
+  const [series, setSeries] = useState<PriceSeries | null>(initialSeries);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  // Range changes refetch through the same-origin proxy; the first
+  // render uses the server-fetched series so the page is complete
+  // without waiting on the client.
+  useEffect(() => {
+    if (range === "1y" && series === initialSeries) return;
+
+    let cancelled = false;
+    setLoading(true);
+    setFailed(false);
+
+    fetch(`/api/companies/${encodeURIComponent(symbol)}/prices?range=${range}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
+      .then((data: PriceSeries) => {
+        if (!cancelled) setSeries(data);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+    // `series`/`initialSeries` are intentionally excluded: including them
+    // would refetch every time the fetch itself sets state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [symbol, range]);
+
+  const summary = useMemo(() => (series ? summarise(series) : null), [series]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || !series) return;
+
+    const chart = createChart(container, {
+      layout: {
+        background: { type: ColorType.Solid, color: COLORS.background },
+        textColor: COLORS.text,
+        attributionLogo: false,
+      },
+      grid: {
+        vertLines: { color: COLORS.grid },
+        horzLines: { color: COLORS.grid },
+      },
+      rightPriceScale: { borderColor: COLORS.border },
+      timeScale: { borderColor: COLORS.border, timeVisible: false },
+      crosshair: { mode: CrosshairMode.Normal },
+      autoSize: true,
+    });
+    chartRef.current = chart;
+
+    // Two series, never one: rows without true OHLC are drawn as a line
+    // so the difference in what's known is visible rather than hidden.
+    const candles = series.prices
+      .filter((p) => p.has_ohlc)
+      .map((p) => ({
+        time: p.date as Time,
+        open: p.open as number,
+        high: p.high as number,
+        low: p.low as number,
+        close: p.close as number,
+      }));
+
+    const closeOnly = series.prices
+      .filter((p) => !p.has_ohlc && p.close !== null)
+      .map((p) => ({ time: p.date as Time, value: p.close as number }));
+
+    if (closeOnly.length > 0) {
+      const lineSeries = chart.addSeries(LineSeries, {
+        color: COLORS.closeLine,
+        lineWidth: 2,
+        priceLineVisible: false,
+        lastValueVisible: candles.length === 0,
+      });
+      lineSeries.setData(closeOnly);
+    }
+
+    if (candles.length > 0) {
+      const candleSeries = chart.addSeries(CandlestickSeries, {
+        upColor: COLORS.up,
+        downColor: COLORS.down,
+        wickUpColor: COLORS.up,
+        wickDownColor: COLORS.down,
+        borderVisible: false,
+      });
+      candleSeries.setData(candles);
+
+      if (series.corporate_actions.length > 0) {
+        createSeriesMarkers(
+          candleSeries,
+          series.corporate_actions.map((action) => ({
+            time: action.action_date as Time,
+            position: "belowBar" as const,
+            color: COLORS.marker,
+            shape: "arrowUp" as const,
+            text: action.type,
+          })),
+        );
+      }
+    }
+
+    chart.timeScale().fitContent();
+
+    return () => {
+      chart.remove();
+      chartRef.current = null;
+    };
+  }, [series]);
+
+  return (
+    <section className="flex flex-col gap-5 pt-10" aria-labelledby="price-chart-heading">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2
+          id="price-chart-heading"
+          className="font-display text-section-heading text-text-primary"
+        >
+          Price
+        </h2>
+        <div role="tablist" aria-label="Chart period" className="flex gap-1">
+          {RANGES.map((option) => {
+            const selected = option.key === range;
+            return (
+              <button
+                key={option.key}
+                role="tab"
+                type="button"
+                aria-selected={selected}
+                onClick={() => setRange(option.key)}
+                className={[
+                  "rounded px-3 py-1.5 text-label uppercase transition-colors",
+                  selected
+                    ? "bg-elevated text-text-primary"
+                    : "text-text-secondary hover:text-text-primary",
+                ].join(" ")}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {series === null || series.points === 0 ? (
+        <p className="rounded-md border border-border bg-surface px-4 py-6 text-body text-text-secondary">
+          No price history has been ingested for this company yet.
+        </p>
+      ) : (
+        <>
+          <div
+            role="group"
+            aria-label="Price summary for the selected period"
+            className="flex flex-wrap gap-x-6 gap-y-2"
+          >
+            <span className="text-label uppercase text-text-secondary">
+              Latest{" "}
+              <span className="text-body tabular-nums text-text-primary">
+                {formatCurrency(summary?.latestClose ?? null)}
+              </span>
+            </span>
+            <span className="text-label uppercase text-text-secondary">
+              Period high{" "}
+              <span className="text-body tabular-nums text-text-primary">
+                {formatCurrency(summary?.high ?? null)}
+              </span>
+            </span>
+            <span className="text-label uppercase text-text-secondary">
+              Period low{" "}
+              <span className="text-body tabular-nums text-text-primary">
+                {formatCurrency(summary?.low ?? null)}
+              </span>
+            </span>
+          </div>
+
+          <div className="relative">
+            <div
+              ref={containerRef}
+              className="h-96 w-full"
+              aria-hidden="true"
+              data-testid="price-chart-canvas"
+            />
+            {loading ? (
+              <p className="absolute right-2 top-2 text-label uppercase text-text-secondary">
+                Loading…
+              </p>
+            ) : null}
+          </div>
+
+          {failed ? (
+            <p className="rounded-md border-l-4 border-warning bg-surface px-4 py-3 text-body text-text-secondary">
+              That period couldn&apos;t be loaded. The chart still shows the last
+              period that did.
+            </p>
+          ) : null}
+
+          {/* The handover between line and candles, said out loud. A
+              reader who sees the chart change shape partway along
+              deserves to know why rather than guess at it. */}
+          {!series.ohlc_complete ? (
+            <p className="text-body text-text-secondary">
+              {series.ohlc_points === 0
+                ? "Shown as a closing-price line: daily open, high and low aren't available for this period."
+                : `Daily open, high and low are available from ${formatDate(
+                    series.ohlc_from,
+                  )}; earlier dates are shown as a closing-price line. Candles aren't drawn where those values don't exist.`}
+            </p>
+          ) : null}
+
+          {/* Text alternative: a summary, not 1,200 rows. See the file
+              docstring for why a full table would be worse for the users
+              it's supposed to help. */}
+          <p className="sr-only">
+            {summary
+              ? `Price series for ${symbol} from ${formatDate(summary.from)} to ${formatDate(
+                  summary.to,
+                )}. ${series.points} trading days. Period high ${formatCurrency(
+                  summary.high,
+                )}, period low ${formatCurrency(summary.low)}, latest close ${formatCurrency(
+                  summary.latestClose,
+                )}. ${series.ohlc_points} of ${series.points} days have full open, high and low data.`
+              : EM_DASH}
+          </p>
+        </>
+      )}
+    </section>
+  );
+}

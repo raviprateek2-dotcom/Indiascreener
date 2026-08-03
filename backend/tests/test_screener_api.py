@@ -42,7 +42,9 @@ def _seed_one_company(db: Session) -> None:
             symbol=SYM, index_name="NIFTY100", effective_from=dt.date(2020, 1, 1), effective_to=None
         )
     )
-    db.add(ValuationHistory(symbol=SYM, date=dt.date(2026, 8, 1), pe=10.0, ptb=2.0, market_cap=50000))
+    db.add(
+        ValuationHistory(symbol=SYM, date=dt.date(2026, 8, 1), pe=10.0, ptb=2.0, market_cap=50000)
+    )
     db.commit()
 
 
@@ -59,7 +61,14 @@ def test_list_presets_returns_all_eight(client: TestClient) -> None:
 def test_run_rejects_unknown_metric_cleanly(client: TestClient) -> None:
     response = client.post(
         "/screener/run",
-        json={"query": {"type": "condition", "metric": "not_a_real_metric", "operator": "lt", "value": 1}},
+        json={
+            "query": {
+                "type": "condition",
+                "metric": "not_a_real_metric",
+                "operator": "lt",
+                "value": 1,
+            }
+        },
     )
     assert response.status_code == 400
 
@@ -98,26 +107,45 @@ def test_run_sort_and_pagination(client: TestClient, db: Session) -> None:
     db.add(Company(symbol="ZQAPITEST2", name="ZQ API Test Co 2", sector="IT"))
     db.add(
         IndexMembership(
-            symbol="ZQAPITEST2", index_name="NIFTY100", effective_from=dt.date(2020, 1, 1), effective_to=None
+            symbol="ZQAPITEST2",
+            index_name="NIFTY100",
+            effective_from=dt.date(2020, 1, 1),
+            effective_to=None,
         )
     )
-    db.add(ValuationHistory(symbol="ZQAPITEST2", date=dt.date(2026, 8, 1), pe=5.0, ptb=1.0, market_cap=20000))
-    db.commit()
-    try:
-        response = client.post(
-            "/screener/run",
-            json={
-                "query": {"type": "condition", "metric": "pe", "operator": "lt", "value": 20},
-                "sort_by": "pe",
-                "sort_dir": "asc",
-                "limit": 1,
-            },
+    db.add(
+        ValuationHistory(
+            symbol="ZQAPITEST2", date=dt.date(2026, 8, 1), pe=5.0, ptb=1.0, market_cap=20000
         )
-        assert response.status_code == 200
-        body = response.json()
-        assert body["returned"] == 1
-        assert body["total_matched"] >= 2
-        assert body["results"][0]["symbol"] == "ZQAPITEST2"  # pe=5.0, the lower of the two
+    )
+    db.commit()
+    query = {"type": "condition", "metric": "pe", "operator": "lt", "value": 20}
+    try:
+        # Pagination: the limit is honoured.
+        paged = client.post(
+            "/screener/run",
+            json={"query": query, "sort_by": "pe", "sort_dir": "asc", "limit": 1},
+        )
+        assert paged.status_code == 200
+        assert paged.json()["returned"] == 1
+        assert paged.json()["total_matched"] >= 2
+
+        # Sorting: asserted as the *relative* order of the two synthetic
+        # symbols, not as global first place.
+        #
+        # This previously asserted results[0] was ZQAPITEST2, which
+        # quietly depended on no real Nifty 100 constituent having a P/E
+        # below 5.0. That held until IOC's real ingested P/E dropped
+        # under it, at which point a correct sort failed the test. The
+        # snapshot is built from live data, so any assertion about
+        # absolute position is a time bomb.
+        ordered = client.post(
+            "/screener/run",
+            json={"query": query, "sort_by": "pe", "sort_dir": "asc"},
+        )
+        assert ordered.status_code == 200
+        symbols = [row["symbol"] for row in ordered.json()["results"]]
+        assert symbols.index("ZQAPITEST2") < symbols.index(SYM)  # pe 5.0 before pe 10.0
     finally:
         _flush_snapshot_cache()
 

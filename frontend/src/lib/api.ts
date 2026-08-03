@@ -13,7 +13,7 @@
  * "use client" module.
  */
 
-import type { CompanyDetail } from "./types";
+import type { CompanyDetail, CustomCompare, PriceSeries } from "./types";
 
 function apiBaseUrl(): string {
   const url = process.env.INTERNAL_API_URL;
@@ -52,4 +52,56 @@ export async function fetchCompanyDetail(
   }
 
   return (await res.json()) as CompanyDetail;
+}
+
+/**
+ * Returns null for 404 (unknown company) and 400 (unknown range) — both
+ * are "that series doesn't exist", which the caller renders as an empty
+ * chart rather than an error page. Other failures throw.
+ */
+export async function fetchPriceSeries(
+  symbol: string,
+  range?: string,
+): Promise<PriceSeries | null> {
+  const query = range ? `?range=${encodeURIComponent(range)}` : "";
+  const res = await fetch(
+    `${apiBaseUrl()}/companies/${encodeURIComponent(symbol.toUpperCase())}/prices${query}`,
+    { next: { revalidate: 300 } },
+  );
+
+  if (res.status === 404 || res.status === 400) return null;
+  if (!res.ok) {
+    throw new Error(
+      `Price series request failed for ${symbol}: ${res.status} ${res.statusText}`,
+    );
+  }
+
+  return (await res.json()) as PriceSeries;
+}
+
+export const MIN_COMPARE_SYMBOLS = 2;
+export const MAX_COMPARE_SYMBOLS = 4;
+
+/**
+ * Returns null for a 400 — the backend rejects anything outside 2-4
+ * distinct symbols, and that's a user-correctable input problem, not a
+ * server failure worth an error page. Any other non-OK status still
+ * throws.
+ */
+export async function fetchCustomCompare(
+  symbols: string[],
+): Promise<CustomCompare | null> {
+  const query = encodeURIComponent(symbols.join(","));
+  const res = await fetch(`${apiBaseUrl()}/companies/compare/custom?symbols=${query}`, {
+    next: { revalidate: 300 },
+  });
+
+  if (res.status === 400) return null;
+  if (!res.ok) {
+    throw new Error(
+      `Custom compare request failed for ${symbols.join(",")}: ${res.status} ${res.statusText}`,
+    );
+  }
+
+  return (await res.json()) as CustomCompare;
 }

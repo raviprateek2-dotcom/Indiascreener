@@ -17,6 +17,9 @@ import type {
   CorporateAction,
   DuPont,
   NewsArticle,
+  Peer,
+  PricePoint,
+  PriceSeries,
   Financials,
   QuarterlyPeriod,
   Shareholding,
@@ -178,6 +181,68 @@ export function makeNewsArticle(overrides: Partial<NewsArticle> = {}): NewsArtic
   };
 }
 
+export function makePeer(overrides: Partial<Peer> = {}): Peer {
+  return {
+    symbol: "ZQPEER",
+    name: "ZQ Peer Industries",
+    market_cap: 8.4e12,
+    pe: 24.1,
+    ptb: 9.8,
+    ...overrides,
+  };
+}
+
+/** A historical row as IndianAPI ingestion actually leaves it. */
+export function makeCloseOnlyPoint(
+  overrides: Partial<PricePoint> = {},
+): PricePoint {
+  return {
+    date: "2026-07-01",
+    open: null,
+    high: null,
+    low: null,
+    close: 100,
+    volume: 1000,
+    has_ohlc: false,
+    ...overrides,
+  };
+}
+
+/** A row after the Bhavcopy job has filled open/high/low. */
+export function makeCandlePoint(overrides: Partial<PricePoint> = {}): PricePoint {
+  return {
+    date: "2026-07-03",
+    open: 100,
+    high: 105,
+    low: 98,
+    close: 102,
+    volume: 2000,
+    has_ohlc: true,
+    ...overrides,
+  };
+}
+
+export function makePriceSeries(overrides: Partial<PriceSeries> = {}): PriceSeries {
+  const prices = [
+    makeCloseOnlyPoint({ date: "2026-07-01", close: 100 }),
+    makeCloseOnlyPoint({ date: "2026-07-02", close: 101 }),
+    makeCandlePoint({ date: "2026-07-03" }),
+  ];
+  return {
+    symbol: "ZQTEST",
+    range: "1y",
+    prices,
+    indicators: [],
+    corporate_actions: [],
+    points: prices.length,
+    ohlc_points: 1,
+    ohlc_from: "2026-07-03",
+    ohlc_complete: false,
+    disclaimer: "Informational only.",
+    ...overrides,
+  };
+}
+
 export function makeCompany(
   overrides: Partial<CompanyDetail> = {},
 ): CompanyDetail {
@@ -197,6 +262,7 @@ export function makeCompany(
     valuation_history: makeValuationHistory(),
     corporate_actions: [makeCorporateAction()],
     news: [makeNewsArticle()],
+    peers: [makePeer()],
     ...overrides,
   };
 }

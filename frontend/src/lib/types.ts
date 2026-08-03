@@ -132,6 +132,20 @@ export type NewsArticle = {
   source_name: string | null;
 };
 
+/**
+ * Sector peers within the Nifty 100, ranked by market cap descending
+ * (companies with no market cap sort last, not as zero). Empty when the
+ * company has no sector recorded or no other Nifty 100 company shares
+ * it — an absence of peers, not an error.
+ */
+export type Peer = {
+  symbol: string;
+  name: string;
+  market_cap: number | null;
+  pe: number | null;
+  ptb: number | null;
+};
+
 export type CompanyDetail = {
   symbol: string;
   name: string;
@@ -147,7 +161,69 @@ export type CompanyDetail = {
   valuation_history: ValuationPoint[];
   corporate_actions: CorporateAction[];
   news: NewsArticle[];
+  peers: Peer[];
   disclaimer: string;
-  // The peers section is returned by the API already but is typed as its
-  // component is built, rather than guessed at up front.
+};
+
+export type PricePoint = {
+  date: string;
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  close: number | null;
+  volume: number | null;
+  /**
+   * True only when open, high AND low are all present. Historical rows
+   * carry close alone — IndianAPI has no OHLC source, and Bhavcopy (the
+   * one narrow exception) is ingested forward-only because its raw
+   * prices can't be mixed with IndianAPI's adjusted ones. Candles are
+   * drawn only where this is true; everything else renders as a close
+   * line, never as a synthesised flat candle.
+   */
+  has_ohlc: boolean;
+};
+
+export type IndicatorPoint = {
+  date: string;
+  sma_50: number | null;
+  sma_200: number | null;
+  rsi_14: number | null;
+  macd: number | null;
+  macd_signal: number | null;
+};
+
+export type PriceRange = "1m" | "6m" | "1y" | "5y" | "max";
+
+export type PriceSeries = {
+  symbol: string;
+  range: string;
+  prices: PricePoint[];
+  indicators: IndicatorPoint[];
+  corporate_actions: CorporateAction[];
+  points: number;
+  ohlc_points: number;
+  /** First date with true OHLC, so the UI can say where candles begin. */
+  ohlc_from: string | null;
+  ohlc_complete: boolean;
+  disclaimer: string;
+};
+
+/** One row of GET /companies/compare/custom. */
+export type CompareRow = {
+  symbol: string;
+  name: string;
+  sector: string | null;
+  cmp: number | null;
+  market_cap: number | null;
+  pe: number | null;
+  ptb: number | null;
+  roe: number | null;
+  roce: number | null;
+  debt_to_equity: number | null;
+};
+
+export type CustomCompare = {
+  requested: string[];
+  results: CompareRow[];
+  disclaimer: string;
 };

@@ -1462,3 +1462,148 @@ but self-consistent source tree produces an identical one.
 **Verified for real**: 57/57 tests across 10 files, `tsc --noEmit`
 clean, `--no-cache` production image build succeeded, and the image
 confirmed to contain this round's code by direct grep.
+
+### Prompt 5 frontend -- peers + custom compare (section 8, final section)
+
+`PeerComparison.tsx`, `CompareTable.tsx`, `app/compare/page.tsx`, plus
+`fetchCustomCompare` in the API client, types and 14 tests.
+
+- **Compare uses companies-as-columns, the opposite orientation to the
+  financials table.** Different shape, different answer: 2-4 companies
+  against 8 metrics stays narrow that way, and each metric's values sit
+  side by side on one line -- the comparison the reader actually came
+  for. The financials table has the inverse ratio, hence the inverse
+  layout.
+- **Unrecognised symbols are named, not silently dropped.** The backend
+  deliberately returns whatever real companies matched so one bad symbol
+  doesn't break the rest (good behaviour), but the reader still needs to
+  know their request wasn't fully honoured. Tested in both directions.
+- **No scoring, no per-row winner, no colour coding of best/worst
+  values** in either component. A lower P/E than a peer is a fact; what
+  it means is a judgement.
+- **The limits of sector-based peer selection are stated under the
+  table** -- a conglomerate's listed sector often doesn't describe what
+  it actually competes in, and leaving that to be inferred would be
+  quietly misleading.
+- `/compare` is driven entirely by the `symbols` query parameter, so
+  every comparison is a shareable URL with no client state to
+  reconstruct -- the same property that makes the screener's share links
+  work. Invalid input explains itself rather than 404ing, since it's
+  user-correctable.
+
+**Verified for real**: 71/71 tests across 12 files, `tsc --noEmit`
+clean, `--no-cache` production build succeeded, route table showing both
+`/company/[symbol]` and `/compare` as server-rendered on demand.
+
+**Prompt 5's company detail page is now feature-complete except the
+candlestick chart**, which needs `lightweight-charts` -- the only new
+dependency, requiring the documented Docker named-volume rebuild.
+
+### Prompt 5 -- price chart (final section) -- IN PROGRESS, UNCOMMITTED
+
+**Written and on disk, backend fully verified, frontend not yet re-run
+after the last fix.**
+
+Backend (verified: 194/194 pytest, `price_series.py` at 100% coverage,
+ruff clean):
+- `app/services/price_series.py` + `GET /companies/{symbol}/prices`
+  (range-filtered OHLCV, indicators, corporate actions), 12 tests.
+- Kept separate from `GET /companies/{symbol}`: the detail payload is
+  already large and the range selector must refetch only the series.
+
+Frontend (written, awaiting a clean test/tsc run):
+- `components/PriceChart.tsx`, `app/api/companies/[symbol]/prices/route.ts`
+  (same-origin proxy), types, fixtures, 9 tests.
+- `lightweight-charts@5.2.0` added; `package-lock.json` updated.
+
+**The OHLC decision, settled.** IndianAPI re-probed for real: all 11
+speculative `/historical_data` filters return HTTP 422, so
+`price/pe/sm/evebitda/ptb/mcs` is the complete set and there is no
+historical OHLC source. Chosen approach (option 3): render candles where
+true OHLC exists and a close line where it doesn't, with the handover
+labelled. Synthesising `open = high = low = close` was rejected --
+fabricated data that looks real, and it would visually corrupt Prompt 4's
+pattern detection.
+
+**Probe found something worth following up**: `/stock` returns
+`stockDetailsReusableData.high` / `.low` -- the *current day's* range,
+per company, from an endpoint ingestion already calls daily.
+`/NSE_most_active` and `/price_shockers` carry full open/high/low but
+only for those subsets. If `/stock` also carries an open, daily OHLC
+could come from IndianAPI directly and the Bhavcopy dependency becomes
+redundant going forward. **The probe's regex was itself buggy** (required
+a separator, so it silently missed every camelCase key like `openPrice`)
+-- now fixed to a substring match and dumping `stockDetailsReusableData`
+verbatim. **Re-run `scripts/verify_ohlc_sources.py` to answer this.**
+
+**Also fixed**: `test_screener_api.py::test_run_sort_and_pagination` was
+asserting the *globally* lowest-P/E company is the synthetic test symbol,
+which quietly assumed no real Nifty 100 constituent has a P/E below 5.
+IOC's real P/E dropped under it and a correct sort failed the test. Now
+asserts relative order of the two synthetic symbols. Any assertion about
+absolute position against a live-data snapshot is a time bomb.
+
+**Second verification trap recorded**: the production image build never
+typechecks test files -- `.dockerignore` excludes `src/**/__tests__`
+(correct; tests shouldn't ship). So a green build does *not* imply tests
+typecheck. `tsc --noEmit` is load-bearing, not redundant.
+
+**Docker friction, for the record**: adding a frontend dependency here
+has an ordering hazard -- code importing the new package lands before the
+package exists, so `next dev` crash-loops and `docker compose exec`
+becomes impossible. Correct sequence is: update package.json, then
+`docker compose down` + `docker volume rm fp_frontend_node_modules` +
+rebuild the dev image + `up` (Docker seeds a fresh named volume from the
+image). Running `npm install` into an *already-populated* volume left it
+half-broken and cost a full rebuild -- don't.
+
+**Next session, in order:**
+1. `docker compose exec frontend npx tsc --noEmit` (mock signature fix
+   applied, previously 2 errors)
+2. `docker compose exec frontend npm test` (expect 80 across 13 files)
+3. `docker compose -f docker-compose.yml build --no-cache frontend`
+4. Commit backend + frontend together; `package.json` and
+   `package-lock.json` must go in the same commit
+5. Re-run the OHLC probe and decide on the `/stock` daily-OHLC question
+
+### Prompt 5 -- COMPLETE (price chart verified)
+
+**Verified**: backend 194/194 (`price_series.py` 100% coverage),
+frontend 80/80 across 13 files, `tsc --noEmit` clean, production image
+build succeeded with routes `/company/[symbol]`, `/compare` and
+`/api/companies/[symbol]/prices` all server-rendered on demand.
+
+**A corrupted generated file, and the wrong first diagnosis.** After the
+container churn from adding the dependency, `tsc` failed on
+`.next/dev/types/validator.ts`. First call was "transient, re-run it" --
+wrong; it reproduced. Reading the actual file showed the `/company/
+[symbol]` validation block was missing its first three lines and began
+mid-token at `PageConfig<`, while the neighbouring `/compare` block was
+well formed. A truncated write from the dev server being killed
+mid-generation, cached in the `frontend_next_cache` volume so restarts
+never rewrote it. Fixed by `rm -rf /app/.next/dev` + restart + one page
+request to regenerate. **Lesson: read the artefact before theorising
+about it -- the guess cost two round trips, the file read cost one.**
+
+**Docker dependency-addition hazard, now understood end to end:**
+1. `package.json` edited without `package-lock.json` -> `npm ci` refuses
+   (correctly; a drifting lockfile is what makes builds irreproducible).
+2. Code importing the new package lands before the package exists ->
+   `next dev` crash-loops -> `docker compose exec` becomes impossible.
+3. `npm install` into an *already-populated* named volume left it
+   half-broken (React's own cjs files missing), costing a full image
+   rebuild. Correct route: `down` + `docker volume rm
+   fp_frontend_node_modules` + rebuild dev image + `up`, since Docker
+   seeds a fresh named volume from the image.
+
+**Follow-ups, unchanged and still owed:**
+- Re-run `scripts/verify_ohlc_sources.py` (regex bug fixed) to settle
+  whether `/stock` carries a daily *open* alongside the confirmed
+  high/low. If it does, daily OHLC could come from IndianAPI directly
+  and the Bhavcopy dependency becomes redundant going forward.
+- The `--no-verify` debt: repo-wide `ruff format` (40 files), the mypy
+  backlog, and the `IndianApiClient.get() -> dict | list` design
+  question.
+- Recharts 2.x is on a no-longer-maintained branch, now backing five
+  charts.
+- No `.gitattributes`, hence the CRLF warnings on every `git add`.

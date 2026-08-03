@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
 from app.core.disclaimers import SCREENING_DISCLAIMER
-from app.services import company_detail
+from app.services import company_detail, price_series
 
 router = APIRouter(prefix="/companies", tags=["companies"])
 
@@ -34,6 +34,33 @@ def get_company_detail(symbol: str, db: Session = Depends(get_db)) -> dict:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown company: {symbol!r}")
     detail["disclaimer"] = SCREENING_DISCLAIMER
     return detail
+
+
+@router.get("/{symbol}/prices")
+def get_company_prices(
+    symbol: str,
+    range: str = Query(
+        price_series.DEFAULT_RANGE,
+        description=f"One of {sorted(price_series.RANGE_DAYS)}",
+    ),
+    db: Session = Depends(get_db),
+) -> dict:
+    """
+    Price series for the chart. Separate from GET /companies/{symbol}
+    deliberately: the detail payload is already large, and the chart's
+    range selector needs to re-fetch just this part rather than the
+    whole page's data on every range change.
+    """
+    try:
+        series = price_series.build_price_series(db, symbol.upper(), range)
+    except price_series.UnknownRangeError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+
+    if series is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown company: {symbol!r}")
+
+    series["disclaimer"] = SCREENING_DISCLAIMER
+    return series
 
 
 @router.get("/compare/custom")

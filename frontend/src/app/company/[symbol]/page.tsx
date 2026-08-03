@@ -18,11 +18,13 @@ import { CorporateActionsTimeline } from "@/components/CorporateActionsTimeline"
 import { Disclaimer } from "@/components/Disclaimer";
 import { DuPontBreakdown } from "@/components/DuPontBreakdown";
 import { NewsFeed } from "@/components/NewsFeed";
+import { PeerComparison } from "@/components/PeerComparison";
+import { PriceChart } from "@/components/PriceChart";
 import { FinancialsTable } from "@/components/FinancialsTable";
 import { ShareholdingTrend } from "@/components/ShareholdingTrend";
 import { SnapshotHeader } from "@/components/SnapshotHeader";
 import { ValuationHistory } from "@/components/ValuationHistory";
-import { fetchCompanyDetail } from "@/lib/api";
+import { fetchCompanyDetail, fetchPriceSeries } from "@/lib/api";
 
 type PageProps = {
   params: Promise<{ symbol: string }>;
@@ -63,7 +65,12 @@ export async function generateMetadata({
 
 export default async function CompanyDetailPage({ params }: PageProps) {
   const { symbol } = await params;
-  const company = await fetchCompanyDetail(symbol);
+  // Fetched together rather than sequentially -- the chart's first
+  // render shouldn't wait on the detail request to finish.
+  const [company, priceSeries] = await Promise.all([
+    fetchCompanyDetail(symbol),
+    fetchPriceSeries(symbol, "1y"),
+  ]);
 
   if (!company) {
     notFound();
@@ -72,11 +79,13 @@ export default async function CompanyDetailPage({ params }: PageProps) {
   return (
     <main className="mx-auto max-w-6xl px-6 py-10 lg:px-8 lg:py-14">
       <SnapshotHeader company={company} />
+      <PriceChart symbol={company.symbol} initialSeries={priceSeries} />
       <FinancialsTable financials={company.financials} />
       <DuPontBreakdown dupont={company.dupont} />
       <ShareholdingTrend shareholding={company.shareholding} />
       <ValuationHistory history={company.valuation_history} />
       <CorporateActionsTimeline actions={company.corporate_actions} />
+      <PeerComparison peers={company.peers} sector={company.sector} />
       <NewsFeed news={company.news} />
       <Disclaimer />
     </main>

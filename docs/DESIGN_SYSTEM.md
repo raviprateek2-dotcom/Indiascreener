@@ -107,6 +107,22 @@ Charts are styled from these tokens, never left on Recharts' default
 theming (BUILD_PLAN Prompt 8). Recharts itself is a fixed stack decision
 in CLAUDE.md and isn't re-litigated per chart.
 
+**Corollary — every section carrying an sr-only text alternative must
+wrap its on-screen readings in a labelled `role="group"`.** The text
+alternative necessarily repeats the same labels and values, so without a
+named region the on-screen figures aren't distinguishable from their
+duplicates — for screen reader users navigating by region first, and for
+tests as a direct consequence. This was learned twice (`ShareholdingTrend`,
+then `ValuationHistory`) before being written down; apply it up front.
+
+**Don't mislead with axes.** Metrics on different scales get separate
+charts, never one chart with two Y axes: dual axes let lines cross and
+diverge purely as an artefact of independently chosen ranges, inventing a
+relationship that isn't in the data. And gaps stay gaps — `connectNulls`
+must be `false`, so a missing reading is never interpolated into a line
+implying data we don't have. This is the chart equivalent of the em-dash
+rule.
+
 ## Motion
 
 "Purposeful only" per BUILD_PLAN: numbers animate on change, skeleton

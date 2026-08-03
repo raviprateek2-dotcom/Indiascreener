@@ -14,11 +14,14 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
+import { CorporateActionsTimeline } from "@/components/CorporateActionsTimeline";
 import { Disclaimer } from "@/components/Disclaimer";
 import { DuPontBreakdown } from "@/components/DuPontBreakdown";
+import { NewsFeed } from "@/components/NewsFeed";
 import { FinancialsTable } from "@/components/FinancialsTable";
 import { ShareholdingTrend } from "@/components/ShareholdingTrend";
 import { SnapshotHeader } from "@/components/SnapshotHeader";
+import { ValuationHistory } from "@/components/ValuationHistory";
 import { fetchCompanyDetail } from "@/lib/api";
 
 type PageProps = {
@@ -72,6 +75,9 @@ export default async function CompanyDetailPage({ params }: PageProps) {
       <FinancialsTable financials={company.financials} />
       <DuPontBreakdown dupont={company.dupont} />
       <ShareholdingTrend shareholding={company.shareholding} />
+      <ValuationHistory history={company.valuation_history} />
+      <CorporateActionsTimeline actions={company.corporate_actions} />
+      <NewsFeed news={company.news} />
       <Disclaimer />
     </main>
   );

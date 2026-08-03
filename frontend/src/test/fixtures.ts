@@ -14,12 +14,15 @@
 import type {
   AnnualPeriod,
   CompanyDetail,
+  CorporateAction,
   DuPont,
+  NewsArticle,
   Financials,
   QuarterlyPeriod,
   Shareholding,
   ShareholdingPoint,
   Snapshot,
+  ValuationPoint,
 } from "@/lib/types";
 
 export function makeSnapshot(overrides: Partial<Snapshot> = {}): Snapshot {
@@ -132,6 +135,49 @@ export function makeShareholding(
   };
 }
 
+export function makeValuationPoint(
+  overrides: Partial<ValuationPoint> = {},
+): ValuationPoint {
+  return {
+    date: "2026-06-30",
+    pe: 28.4,
+    // Always null upstream — no verified source. Kept null here so tests
+    // exercise the same reality the app actually sees.
+    ev_ebitda: null,
+    ptb: 12.1,
+    ...overrides,
+  };
+}
+
+export function makeValuationHistory(): ValuationPoint[] {
+  return [
+    makeValuationPoint({ date: "2026-03-31", pe: 26.2, ptb: 11.4 }),
+    makeValuationPoint({ date: "2026-06-30" }),
+  ];
+}
+
+export function makeCorporateAction(
+  overrides: Partial<CorporateAction> = {},
+): CorporateAction {
+  return {
+    action_date: "2026-05-20",
+    type: "Dividend",
+    ratio_or_amount: "1200%",
+    ...overrides,
+  };
+}
+
+export function makeNewsArticle(overrides: Partial<NewsArticle> = {}): NewsArticle {
+  return {
+    published_at: "2026-07-15T09:30:00",
+    title: "ZQ Test Industries reports Q1 results",
+    summary: "Revenue rose year on year, according to the company's filing.",
+    source_url: "https://example.com/zqtest-q1",
+    source_name: "Example Wire",
+    ...overrides,
+  };
+}
+
 export function makeCompany(
   overrides: Partial<CompanyDetail> = {},
 ): CompanyDetail {
@@ -148,6 +194,9 @@ export function makeCompany(
     financials: makeFinancials(),
     dupont: makeDuPont(),
     shareholding: makeShareholding(),
+    valuation_history: makeValuationHistory(),
+    corporate_actions: [makeCorporateAction()],
+    news: [makeNewsArticle()],
     ...overrides,
   };
 }

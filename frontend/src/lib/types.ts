@@ -101,6 +101,37 @@ export type Shareholding = {
   promoter_pledge_flag_threshold_pct: number;
 };
 
+export type ValuationPoint = {
+  date: string;
+  pe: number | null;
+  /**
+   * Always null: there is no verified IndianAPI source for EV/EBITDA, so
+   * the backend returns null rather than estimating one. The UI says so
+   * explicitly instead of silently omitting a metric people expect.
+   */
+  ev_ebitda: number | null;
+  ptb: number | null;
+};
+
+export type CorporateAction = {
+  action_date: string;
+  type: string;
+  /**
+   * Free-text as reported (a ratio like "1:1", or an amount/percentage).
+   * Deliberately not parsed into a number: the source mixes formats, and
+   * coercing them would invent precision that isn't there.
+   */
+  ratio_or_amount: string | null;
+};
+
+export type NewsArticle = {
+  published_at: string;
+  title: string;
+  summary: string | null;
+  source_url: string | null;
+  source_name: string | null;
+};
+
 export type CompanyDetail = {
   symbol: string;
   name: string;
@@ -113,8 +144,10 @@ export type CompanyDetail = {
   financials: Financials;
   dupont: DuPont | null;
   shareholding: Shareholding;
+  valuation_history: ValuationPoint[];
+  corporate_actions: CorporateAction[];
+  news: NewsArticle[];
   disclaimer: string;
-  // Remaining sections (valuation_history, corporate_actions, news,
-  // peers) are returned by the API already but are typed as each
-  // section's component is built, rather than guessed at up front.
+  // The peers section is returned by the API already but is typed as its
+  // component is built, rather than guessed at up front.
 };

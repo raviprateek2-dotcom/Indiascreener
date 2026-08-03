@@ -1376,3 +1376,89 @@ Other decisions:
 **Verified for real**: 38/38 tests across 7 files, `tsc --noEmit` clean,
 production image build succeeded with the company route still
 server-rendered on demand. Recharts under SSR was a non-issue.
+
+### Prompt 5 frontend -- valuation history (section 5)
+
+`frontend/src/components/ValuationHistory.tsx` plus types, fixtures,
+7 tests.
+
+Decisions, mostly about what *not* to do:
+- **Two separate charts, never one with dual Y axes.** P/E and P/B are on
+  different scales; dual axes let lines cross and diverge purely as an
+  artefact of independently chosen ranges, inventing a relationship that
+  isn't in the data. On a tool whose purpose is helping people read
+  financial data correctly, that isn't a stylistic preference.
+- **Gaps stay gaps** (`connectNulls={false}`) -- a missing reading is
+  never interpolated into a line implying data we don't have. The chart
+  equivalent of the em-dash rule.
+- **EV/EBITDA's absence is explained, not hidden.** It's always null
+  upstream (no verified source). Anyone arriving from screener.in expects
+  it, so a missing row reads as an oversight. The note is computed from
+  the data, so if a verified source ever lands the note disappears on its
+  own rather than becoming a stale lie -- tested in both directions.
+- **No cheap/expensive framing, no fair-value band** -- judgements, not
+  information.
+- Current reading walks back to the most recent *present* value, so a
+  null in the newest row doesn't blank a metric with real earlier data.
+
+**Repeated mistake, now written down.** Three test failures, all from
+unscoped `getByText` matching both the on-screen reading and its
+duplicate in the sr-only table -- the exact failure already solved in
+`ShareholdingTrend` one section earlier, and not carried over. Fixed the
+same way (labelled `role="group"` around the on-screen readings) and the
+rule is now in DESIGN_SYSTEM.md, along with the dual-axis and
+`connectNulls` rules, so the remaining charts start from them instead of
+rediscovering them.
+
+**Verified for real**: 45/45 tests across 8 files, `tsc --noEmit` clean,
+production image build succeeded with the company route still
+server-rendered on demand.
+
+### Prompt 5 frontend -- corporate actions + news (sections 6 and 7)
+
+`CorporateActionsTimeline.tsx` and `NewsFeed.tsx`, both server
+components (no interactivity, no chart), plus types, fixtures and 12
+tests.
+
+- Corporate actions: dated timeline grouped by year, newest first
+  (inverting the backend's ascending order -- a display choice; a reader
+  arriving at this section wants the most recent action first).
+  `ratio_or_amount` renders **exactly as reported**: the source mixes
+  ratios ("1:1"), percentages and rupee figures, and coercing them into
+  one numeric type would invent precision. This is the same field whose
+  ingestion bug was fixed earlier this session, so fidelity matters.
+- Year grouping slices the ISO string rather than using
+  `new Date().getFullYear()` -- parsing a plain ISO date can shift across
+  a timezone boundary and move a 1 January action into the previous year.
+  Test pins that exact case.
+- News: **no sentiment scoring, ranking or impact labelling**, and
+  headlines/summaries rendered verbatim rather than rewritten. The first
+  is the advice line; the second is a copyright and fidelity line.
+  Attribution plus an outbound link instead, with `rel="noopener"`
+  (tested -- a real security measure denying the opened page a handle
+  back to this window).
+
+### Docker build caching: a verification trap worth remembering
+
+The first production build this round returned **every layer CACHED,
+including `RUN npm run build`**, and printed no route table at all --
+`next build` never re-ran. It would have been easy to read
+"Image Built" as verification when nothing had been compiled.
+
+Ordinary `docker compose build` is therefore **not sufficient evidence**
+that current source compiles. Two things that are:
+1. `--no-cache`, and confirm the route table actually prints.
+2. Grep the built image for a string unique to the newest code:
+   `docker run --rm --entrypoint sh fp-frontend:latest -c "grep -rl '<new string>' . | head -3"`
+   -- done this round, matched
+   `./.next/server/chunks/ssr/_0r3e6d9._.js`, confirming the image is
+   genuinely current.
+
+Note `transferring context: 1.48kB` is a red herring: buildx reports the
+incremental delta against its snapshot, not the full context size. And
+the route table alone doesn't prove freshness either -- a wholly stale
+but self-consistent source tree produces an identical one.
+
+**Verified for real**: 57/57 tests across 10 files, `tsc --noEmit`
+clean, `--no-cache` production image build succeeded, and the image
+confirmed to contain this round's code by direct grep.

@@ -1,0 +1,166 @@
+"""
+Per-endpoint allowlist exclusion tests — per BUILD_PLAN.md Prompt 3
+Step 2: "Add a test per filtered endpoint asserting the internal model
+has no path to any excluded field."
+
+Fixtures below mirror the real response shapes captured in
+docs/PROMPT3_DATA_DICTIONARY.md (field names, nesting), not guesses —
+including the analyst-opinion fields that turned out to be nested rather
+than only top-level (companyProfile.peerCompanyList[].overallRating,
+stockDetailsReusableData.*).
+"""
+
+from __future__ import annotations
+
+import json
+
+from app.services.indianapi import parsers
+
+EXCLUDED_STRINGS = [
+    "analystView",
+    "recosBar",
+    "riskMeter",
+    "futureExpiryDates",
+    "futureOverviewData",
+    "activeStockTrends",
+    "overall_rating",
+    "overallRating",
+    "short_term_trend",
+    "shortTermTrends",
+    "long_term_trend",
+    "longTermTrends",
+    "Strong Buy",  # a real analystView.ratingName value seen live
+    "Bearish",  # a real overallRating value seen live
+]
+
+
+def _assert_no_excluded_content(parsed: dict) -> None:
+    dumped = json.dumps(parsed, default=str)
+    for excluded in EXCLUDED_STRINGS:
+        assert excluded not in dumped, f"excluded field/value '{excluded}' leaked into parsed output"
+
+
+def test_parse_stock_excludes_analyst_fields() -> None:
+    raw = {
+        "companyName": "Reliance Industries",
+        "industry": "Oil & Gas Operations",
+        "companyProfile": {
+            "companyDescription": "desc",
+            "isInId": "INE002A01018",
+            "exchangeCodeBse": "500325",
+            "exchangeCodeNse": "RELIANCE",
+            "peerCompanyList": [{"companyName": "ONGC", "overallRating": "Bearish"}],
+        },
+        "currentPrice": {"BSE": "1307.30", "NSE": "1307.80"},
+        "percentChange": "1.00",
+        "yearHigh": "1611.20",
+        "yearLow": "1250.55",
+        "stockTechnicalData": [{"days": 5, "bsePrice": "1285.14"}],
+        "financials": {"stockFinancialMap": {}},
+        "keyMetrics": {},
+        "futureExpiryDates": ["2024-06-28"],
+        "futureOverviewData": {"some": "data"},
+        "analystView": {"ratingName": "Strong Buy", "ratingValue": 1},
+        "recosBar": {"tickerRatingValue": 1},
+        "riskMeter": {"categoryName": "Moderate risk"},
+        "shareholding": [{"categoryName": "Promoter", "categories": [{"percentage": "50.01"}]}],
+        "stockCorporateActionData": {"bonus": [], "dividend": [], "splits": []},
+        "stockDetailsReusableData": {
+            "averageRating": "Strong Buy",
+            "stockAnalyst": [{"ratingName": "Strong Buy"}],
+            "peerCompanyList": [{"overallRating": "Bearish"}],
+        },
+        "recentNews": [{"headline": "h", "url": "u", "date": "2026-01-01", "summary": "s"}],
+    }
+
+    parsed = parsers.parse_stock(raw)
+
+    assert "analyst_view" not in parsed and "analystView" not in parsed
+    assert "reco" not in json.dumps(parsed).lower() or "recosBar" not in json.dumps(parsed)
+    _assert_no_excluded_content(parsed)
+    # Confirm the real, useful fields still made it through.
+    assert parsed["company_name"] == "Reliance Industries"
+    assert parsed["exchange_code_nse"] == "RELIANCE"
+
+
+def test_parse_industry_search_excludes_active_stock_trends() -> None:
+    raw = {
+        "id": "S0003051",
+        "commonName": "Tata Consultancy Services",
+        "mgIndustry": "Software & Programming",
+        "mgSector": "Technology",
+        "stockType": "Equity",
+        "exchangeCodeBse": "532540",
+        "exchangeCodeNsi": "TCS",
+        "bseRic": "TCS.BO",
+        "nseRic": "TCS.NS",
+        "activeStockTrends": {
+            "shortTermTrends": "Bearish",
+            "longTermTrends": "Moderately Bearish",
+            "overallRating": "Moderately Bearish",
+        },
+    }
+    parsed = parsers.parse_industry_search_item(raw)
+    _assert_no_excluded_content(parsed)
+    assert parsed["common_name"] == "Tata Consultancy Services"
+
+
+def test_parse_trending_item_excludes_rating_fields() -> None:
+    raw = {
+        "ticker_id": "S0003015",
+        "company_name": "Bajaj Finance",
+        "price": "1141.20",
+        "percent_change": "8.32",
+        "overall_rating": "Bullish",
+        "short_term_trends": "Bullish",
+        "long_term_trends": "Bullish",
+        "year_low": "787.42",
+        "year_high": "1101.83",
+    }
+    parsed = parsers.parse_trending_item(raw)
+    _assert_no_excluded_content(parsed)
+    assert parsed["company_name"] == "Bajaj Finance"
+
+
+def test_parse_most_active_item_excludes_rating_fields() -> None:
+    """/NSE_most_active and /BSE_most_active weren't in CLAUDE.md's
+    original list but carry the same fields — decision recorded in
+    docs/PROMPT3_DATA_DICTIONARY.md to exclude them the same way."""
+    raw = {
+        "ticker": "RELIANCE.NS",
+        "company": "Reliance Industries",
+        "price": 2200.55,
+        "percent_change": 0.70,
+        "overall_rating": "Bullish",
+        "short_term_trend": "Bullish",
+        "long_term_trend": "Bullish",
+    }
+    parsed = parsers.parse_most_active_item(raw)
+    _assert_no_excluded_content(parsed)
+
+
+def test_parse_price_shocker_item_excludes_rating_fields() -> None:
+    raw = {
+        "tickerId": "X",
+        "displayName": "Some Co",
+        "price": 100.0,
+        "percentChange": 5.0,
+        "shortTermTrends": "Bullish",
+        "longTermTrends": "Bearish",
+        "overallRating": "Neutral",
+    }
+    parsed = parsers.parse_price_shocker_item(raw)
+    _assert_no_excluded_content(parsed)
+
+
+def test_parse_mutual_fund_item_keeps_star_rating() -> None:
+    """Decided with user: star_rating is quantitative (NAV/returns-
+    derived), not an analyst opinion — kept, not excluded."""
+    raw = {
+        "fund_name": "Axis Floater Fund",
+        "latest_nav": 1393.72,
+        "1_month_return": 0.33,
+        "star_rating": 4,
+    }
+    parsed = parsers.parse_mutual_fund_item(raw)
+    assert parsed["star_rating"] == 4

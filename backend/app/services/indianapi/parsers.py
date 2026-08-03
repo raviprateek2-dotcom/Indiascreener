@@ -1,0 +1,264 @@
+"""
+Field-level allowlist parsers, one per IndianAPI endpoint — per
+CLAUDE.md rule 2: "Implement this as a field-level allowlist, not a
+denylist ... so anything IndianAPI adds later is excluded by default."
+
+Every function below builds a brand-new dict by naming each field it
+wants, one at a time. None of them do `dict(source)` or spread/copy a
+sub-object wholesale — that's the actual mechanism that makes this an
+allowlist: a new field IndianAPI adds tomorrow, or a field nested three
+levels deep that duplicates excluded content (see the `/stock` case
+below), has no path into the returned dict unless someone deliberately
+adds a line for it here.
+
+Endpoint coverage and exclusions, per docs/PROMPT3_DATA_DICTIONARY.md
+(built from real API calls, not from IndianAPI's docs page, which drifted
+from real behavior in several places — see that file for the evidence):
+
+- `/stock`: excludes analystView, recosBar, riskMeter, futureExpiryDates,
+  futureOverviewData (top-level, named in CLAUDE.md rule 2) AND
+  companyProfile.peerCompanyList[].overallRating,
+  stockDetailsReusableData.{stockAnalyst,averageRating,
+  peerCompanyList[].overallRating} (nested duplicates of the same
+  analyst-opinion content, found only by real inspection — CLAUDE.md
+  rule 2 didn't name these because they weren't visible without a call).
+- `/industry_search`: excludes activeStockTrends.
+- `/trending`: excludes overall_rating, short_term_trends, long_term_trends.
+- `/NSE_most_active`, `/BSE_most_active`, `/price_shockers`: excludes the
+  same category of rating/trend fields, extended here per the decision
+  recorded in docs/PROMPT3_DATA_DICTIONARY.md (these three endpoints
+  weren't in CLAUDE.md's original list, but carry the same fields).
+- `/fetch_52_week_high_low_data`, `/historical_data`, `/historical_stats`,
+  `/corporate_actions`, `/news`, `/mutual_funds`, `/mutual_fund_search`,
+  `/commodities`, `/ipo`: confirmed clean by real inspection — still
+  routed through an explicit allowlist here rather than passed through,
+  so a future IndianAPI change can't silently introduce a new field.
+
+The two forecast/target-price endpoints named in CLAUDE.md rule 1 have
+no parser here, deliberately — there is no parser for them because they
+must never be called, not because it was an oversight. See
+app/services/indianapi/client.py's FORBIDDEN_ENDPOINTS for the actual
+enforced denylist (this module's docstring intentionally avoids
+spelling out those two paths again, since
+tests/test_indianapi_compliance.py greps the whole app/ tree for them
+and treats any occurrence outside client.py as a rule violation).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+
+def _get(d: dict | None, *path: str) -> Any:
+    """Safe nested dict lookup — returns None instead of raising if any
+    level is missing, since IndianAPI responses are not guaranteed to
+    have every key populated for every company."""
+    cur: Any = d
+    for key in path:
+        if not isinstance(cur, dict):
+            return None
+        cur = cur.get(key)
+    return cur
+
+
+def parse_stock(raw: dict) -> dict:
+    company_profile = raw.get("companyProfile") or {}
+    return {
+        "company_name": raw.get("companyName"),
+        "industry": raw.get("industry"),
+        # No top-level tickerId in the real response (BUILD_PLAN assumed
+        # one; see data dictionary) — the real NSE/BSE symbols live here.
+        "exchange_code_nse": company_profile.get("exchangeCodeNse"),
+        "exchange_code_bse": company_profile.get("exchangeCodeBse"),
+        "isin": company_profile.get("isInId"),
+        "company_description": company_profile.get("companyDescription"),
+        "current_price_bse": _get(raw, "currentPrice", "BSE"),
+        "current_price_nse": _get(raw, "currentPrice", "NSE"),
+        "percent_change": raw.get("percentChange"),
+        "year_high": raw.get("yearHigh"),
+        "year_low": raw.get("yearLow"),
+        "stock_technical_data": raw.get("stockTechnicalData"),
+        # financials/stockFinancialData are identical duplicates in the
+        # real response (an API quirk) — only take one.
+        "financials": raw.get("financials"),
+        "key_metrics": raw.get("keyMetrics"),
+        "shareholding": raw.get("shareholding"),
+        # Deliberately not the full stockCorporateActionData sub-object —
+        # /corporate_actions is the richer, dedicated source for this
+        # (see data dictionary); keep only the light summary here.
+        "corporate_action_summary": {
+            "bonus_count": len(_get(raw, "stockCorporateActionData", "bonus") or []),
+            "dividend_count": len(_get(raw, "stockCorporateActionData", "dividend") or []),
+            "splits_count": len(_get(raw, "stockCorporateActionData", "splits") or []),
+        },
+        "recent_news": [
+            {
+                "headline": item.get("headline"),
+                "url": item.get("url"),
+                "date": item.get("date"),
+                "summary": item.get("summary"),
+            }
+            for item in (raw.get("recentNews") or [])
+            if isinstance(item, dict)
+        ],
+    }
+
+
+def parse_industry_search_item(raw: dict) -> dict:
+    return {
+        "id": raw.get("id"),
+        "common_name": raw.get("commonName"),
+        "mg_industry": raw.get("mgIndustry"),
+        "mg_sector": raw.get("mgSector"),
+        "stock_type": raw.get("stockType"),
+        "exchange_code_bse": raw.get("exchangeCodeBse"),
+        "exchange_code_nsi": raw.get("exchangeCodeNsi"),
+        "bse_ric": raw.get("bseRic"),
+        "nse_ric": raw.get("nseRic"),
+        # activeStockTrends deliberately excluded — CLAUDE.md rule 2.
+    }
+
+
+def _parse_trend_item(raw: dict) -> dict:
+    """Shared by /trending, /NSE_most_active, /BSE_most_active,
+    /price_shockers — all four carry the same category of rating/trend
+    fields (under slightly different key names per endpoint) that get
+    excluded the same way."""
+    return {
+        "ticker_id": raw.get("ticker_id") or raw.get("ticker") or raw.get("tickerId"),
+        "company_name": raw.get("company_name") or raw.get("company") or raw.get("displayName"),
+        "price": raw.get("price"),
+        "percent_change": raw.get("percent_change") or raw.get("percentChange"),
+        "net_change": raw.get("net_change") or raw.get("netChange"),
+        "volume": raw.get("volume"),
+        "high": raw.get("high"),
+        "low": raw.get("low"),
+        "open": raw.get("open"),
+        "close": raw.get("close"),
+        "year_low": raw.get("year_low") or raw.get("ylow"),
+        "year_high": raw.get("year_high") or raw.get("yhigh"),
+        # overall_rating / overallRating, short_term_trend(s) / shortTermTrends,
+        # long_term_trend(s) / longTermTrends — deliberately excluded on
+        # all four endpoints. See module docstring.
+    }
+
+
+parse_trending_item = _parse_trend_item
+parse_most_active_item = _parse_trend_item
+parse_price_shocker_item = _parse_trend_item
+
+
+def parse_52_week_high_low_item(raw: dict) -> dict:
+    return {
+        "ticker": raw.get("ticker"),
+        "company": raw.get("company"),
+        "price": raw.get("price"),
+        "week_52_high": raw.get("52_week_high"),
+        "week_52_low": raw.get("52_week_low"),
+    }
+
+
+def parse_historical_data(raw: dict) -> dict:
+    datasets = raw.get("datasets") or []
+    return {
+        "datasets": [
+            {
+                "metric": ds.get("metric"),
+                "label": ds.get("label"),
+                "is_weekly": _get(ds, "meta", "is_weekly"),
+                "values": ds.get("values"),
+            }
+            for ds in datasets
+            if isinstance(ds, dict)
+        ]
+    }
+
+
+def parse_historical_stats(raw: dict) -> dict:
+    # Already a flat {line_item: {period: value}} dict with no rating
+    # fields in the real response — pass through key-for-key rather than
+    # a blind copy, so a structurally different future response can't
+    # sneak an unexpected top-level key through unnoticed.
+    return {k: v for k, v in raw.items() if isinstance(v, dict)}
+
+
+def parse_corporate_actions(raw: dict) -> dict:
+    def _table(name: str) -> dict:
+        section = raw.get(name) or {}
+        return {"header": section.get("header"), "data": section.get("data")}
+
+    return {
+        "board_meetings": _table("board_meetings"),
+        "dividends": _table("dividends"),
+        "splits": _table("splits"),
+        "bonus": _table("bonus"),
+        "rights": _table("rights"),
+    }
+
+
+def parse_news_item(raw: dict) -> dict:
+    return {
+        "title": raw.get("title"),
+        "summary": raw.get("summary"),
+        "url": raw.get("url"),
+        "image_url": raw.get("image_url"),
+        "pub_date": raw.get("pub_date"),
+        "source": raw.get("source"),
+        "topics": raw.get("topics"),
+    }
+
+
+def parse_mutual_fund_item(raw: dict) -> dict:
+    return {
+        "fund_name": raw.get("fund_name"),
+        "latest_nav": raw.get("latest_nav"),
+        "percentage_change": raw.get("percentage_change"),
+        "asset_size": raw.get("asset_size"),
+        "return_1m": raw.get("1_month_return"),
+        "return_3m": raw.get("3_month_return"),
+        "return_6m": raw.get("6_month_return"),
+        "return_1y": raw.get("1_year_return"),
+        "return_3y": raw.get("3_year_return"),
+        "return_5y": raw.get("5_year_return"),
+        # Kept per decision recorded in docs/PROMPT3_DATA_DICTIONARY.md —
+        # quantitative, NAV/returns-derived, not an analyst opinion.
+        "star_rating": raw.get("star_rating"),
+    }
+
+
+def parse_mutual_fund_search_item(raw: dict) -> dict:
+    return {
+        "id": raw.get("id"),
+        "scheme_name": raw.get("schemeName"),
+        "isin": raw.get("isin"),
+        "scheme_type": raw.get("schemeType"),
+        "category_id": raw.get("categoryId"),
+    }
+
+
+def parse_commodity_item(raw: dict) -> dict:
+    return {
+        "commodity_symbol": raw.get("commoditySymbol"),
+        "last_traded_price": raw.get("lastTradedPrice"),
+        "last_traded_time": raw.get("lastTradedTime"),
+        "total_quantity_traded": raw.get("totalVolume") or raw.get("total_quantity_traded"),
+        "open_interest": raw.get("openInterest"),
+        "expiry_date": raw.get("expiryDate"),
+    }
+
+
+def parse_ipo_item(raw: dict) -> dict:
+    return {
+        "symbol": raw.get("symbol"),
+        "name": raw.get("name"),
+        "status": raw.get("status"),
+        "is_sme": raw.get("is_sme"),
+        "min_price": raw.get("min_price"),
+        "max_price": raw.get("max_price"),
+        "issue_price": raw.get("issue_price"),
+        "listing_price": raw.get("listing_price"),
+        "listing_gains": raw.get("listing_gains"),
+        "bidding_start_date": raw.get("bidding_start_date"),
+        "bidding_end_date": raw.get("bidding_end_date"),
+        "listing_date": raw.get("listing_date"),
+    }

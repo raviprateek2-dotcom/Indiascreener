@@ -56,6 +56,26 @@ class Settings(BaseSettings):
     failed_login_threshold: int = 5
     failed_login_window_minutes: int = 15
 
+    # --- Prompt 3: IndianAPI ---
+    # No default on purpose, same reasoning as jwt_secret. Base URL is the
+    # free/hobby-tier host, confirmed for real in
+    # docs/PROMPT3_DATA_DICTIONARY.md — do not change without re-verifying
+    # against the actual subscribed plan (paid tiers use different hosts).
+    indianapi_key: str
+    indianapi_base_url: str = "https://stock.indianapi.in"
+    # Assumed monthly reset, matching the "~50,000 requests" the plan was
+    # described as — IndianAPI's dashboard doesn't document the reset
+    # cadence anywhere we've found yet. Flagged as an assumption, not a
+    # verified fact, in docs/PROMPT3_DATA_DICTIONARY.md.
+    indianapi_monthly_budget: int = 50_000
+    # Governor starts skipping lowest-priority refreshes once cumulative
+    # usage this month crosses this fraction of the budget.
+    indianapi_budget_soft_limit_pct: float = 0.85
+    # Circuit breaker: consecutive failures before opening, and how long
+    # to stay open before allowing a probe request through again.
+    indianapi_circuit_breaker_threshold: int = 3
+    indianapi_circuit_breaker_cooldown_seconds: int = 300
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"

@@ -153,10 +153,30 @@ No rating fields, nothing to strip.
 ### `/historical_data`
 
 Params: `stock_name`, `period` (1m/6m/1yr/3yr/5yr/10yr/max), `filter`
-(price/pe/sm/evebitda/ptb/mcs). Response is a list of named datasets
-(`Price`, `DMA50`, `DMA200`, `Volume` when `filter=price`), each a
-`[date, value]` array, weekly granularity (`is_weekly: true`) at longer
-periods. Already split/bonus-adjusted — see headline finding.
+(price/pe/sm/evebitda/ptb/mcs). Response is a list of named datasets,
+each a `[date, value]` array (Volume rows have a 3rd element,
+`{"delivery": <pct>}`). Already split/bonus-adjusted — see headline
+finding.
+
+**Two more real corrections, found only by calling short-period and
+non-price filters directly (not assumed):**
+
+- `period=1m` gives **daily** granularity (`is_weekly: false`); `period=
+  3yr` and longer give weekly. So daily ingestion needs a short period,
+  not the long window used for the split-adjustment check.
+- `filter=price` gives `Price`, `DMA50`, `DMA200`, `Volume` datasets —
+  **`Price` is a single value per date (close-style), not full OHLC**.
+  There is no open/high/low anywhere in this response. Decided with
+  user: leave `market_data.price_history.open/high/low` null rather than
+  fabricate them from close.
+- `filter=sm` is **not** SMA/technical data as its name suggests — it
+  returns `GPM`, `OPM`, `NPM` (gross/operating/net profit margin,
+  quarterly) and `Quarter Sales`, i.e. fundamentals, not technicals. No
+  filter value tested returns RSI or MACD. DMA50/DMA200 (available via
+  `filter=price`) cover `technical_indicators.sma_50`/`sma_200`; RSI/MACD
+  have no verified IndianAPI source anywhere. Decided with user: compute
+  RSI-14/MACD ourselves from ingested close prices rather than leave
+  them null or guess at another filter value.
 
 ### `/historical_stats`
 

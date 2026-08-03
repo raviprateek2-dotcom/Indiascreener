@@ -363,10 +363,108 @@ were made by the user running the verification scripts inside the actual
 `backend` Docker container, not by Claude directly. Raw responses were
 then read back from the repo.
 
-**Open / next:** Prompt 3 Step 3 (ingestion pipeline: request-budget
-governor, circuit breaker/retry with backoff, job locking, sanity-bound
-validation to `ops.data_quality_flags`) not yet started — paused here at
-user's request due to session usage limit; pick up fresh next session.
+**Open / next:** Prompt 3 Step 3 (ingestion pipeline) — see below, now
+built and verified in the same session after all.
+
+## Session (same day): Prompt 3 Step 1 & Step 3 — Nifty 100 seed + ingestion pipeline
+
+**Step 1, actually completed:** `core.companies`/`core.index_membership`
+were empty — Step 1's prerequisite had been skipped when Step 2 started
+directly. Downloaded NSE's real published Nifty 100 sheet
+(niftyindices.com — not reachable from this sandbox's network, so
+downloaded via the user's own PowerShell) and seeded via
+`backend/scripts/seed_nifty100.py` (idempotent, closes out membership
+rather than deleting on rebalance). 100 real companies now in
+`core.companies`, real ISIN/industry from NSE's own sheet.
+
+**Step 3 built:**
+- `app/services/indianapi/client.py` — async httpx client. Hard-refuses
+  `/stock_forecasts`/`/stock_target_price` in code (not just by
+  omission). Circuit breaker (opens after N consecutive failures, cools
+  down, allows a probe). Retry with backoff on 5xx/timeouts only, not
+  4xx.
+- `app/services/indianapi/parsers.py` — one allowlist function per
+  endpoint, extending the exclusion to `/NSE_most_active`,
+  `/BSE_most_active`, `/price_shockers` and to the nested
+  `companyProfile.peerCompanyList[].overallRating` /
+  `stockDetailsReusableData.*` fields found during Step 2.
+- `app/services/indianapi/budget.py` — monthly usage governor
+  (`ops.api_usage_log`), degrades by priority (LOW cut immediately past
+  the soft limit, MARKET_WIDE at 50% overage, STANDARD at 85%, CRITICAL
+  never auto-cut).
+- `app/services/indianapi/locking.py` — Redis `SET NX EX` job lock.
+- `app/services/indianapi/validation.py` — sanity bounds on
+  price/volume/year-range, writes to `ops.data_quality_flags`.
+- `app/services/indianapi/technicals.py` — RSI-14 (Wilder's smoothing)
+  and MACD (EMA-12/26, signal EMA-9), computed locally — decided with
+  user, since no IndianAPI endpoint verified to provide either (the
+  `sm` filter looked like "SMA" from its name but is margin data).
+- `app/worker.py` — arq worker, 6 job types, cron schedule, `ops.job_runs`
+  tracking. New `worker` service in docker-compose.yml/dev.yml (arq
+  `--watch` for dev hot-reload, separate `worker_site_packages` volume).
+- 6 new test files, 61/61 passing, 95% coverage — exclusion tests (grep-
+  based, catches forbidden-endpoint strings anywhere outside
+  `client.py`; catches routers importing the IndianAPI client at all),
+  parser exclusion tests using real captured field shapes, budget
+  governor priority-degradation tests, circuit breaker tests against
+  `httpx.MockTransport`, locking tests against real Redis, technicals
+  tests against known RSI/MACD reference behavior.
+
+**Real bugs found via end-to-end smoke testing** (`scripts/smoke_test_worker.py`
+— ran real jobs against the real API and real DB; unit tests alone
+wouldn't have caught any of these three):
+
+1. **MACD always came back `None`.** Root cause: price ingestion used
+   `period=1m` (~21 daily points), but MACD's slow EMA needs 26. Checked
+   `period=6m` for real (confirmed still daily, ~121 points) before
+   switching to it — fixed, MACD now computes real values.
+2. **`_ingest_corporate_actions_one` crashed on its second run**
+   (`MultipleResultsFound`). The dedup key `(symbol, action_date, type)`
+   assumed uniqueness that real data disproves — BAJFINANCE's own
+   `/corporate_actions` response (captured during Step 2) had two
+   dividend rows on the same date with different percentages. Combined
+   with the app's `autoflush=False` session config, this let duplicates
+   through undetected on the first run and then broke the lookup query
+   on the second. Fixed by switching to full delete-and-reinsert per
+   symbol, since `/corporate_actions` always returns a complete history,
+   not a delta — sidesteps the whole "what's actually unique" question.
+3. **Budget governor tests became flaky after the smoke test ran.**
+   Tests assumed `ops.api_usage_log` started at zero for real endpoint
+   names like `/stock`, but the smoke test had just written real,
+   committed rows there this month. Fixed by using a synthetic
+   `/__test_endpoint__` key and computing every target as baseline +
+   delta instead of an absolute value.
+4. **Budget degradation curve didn't actually cut LOW-priority calls
+   until usage was almost at the hard budget**, not right after the
+   soft limit — a logic bug caught by the budget test itself before any
+   smoke testing, fixed same session.
+
+**Verified with real evidence, not self-report:** ran
+`scripts/smoke_test_worker.py` twice (before and after the MACD/corporate-
+actions fixes) against the real IndianAPI and real Postgres — confirmed
+`ops.job_runs`, `ops.api_usage_log`, `market_pulse.snapshot_cache`,
+`market_data.price_history` (121 rows/company, `open=None` as decided,
+`split_adjusted=True`), `market_data.technical_indicators` (real
+sma_50/sma_200/rsi_14/macd values), and `market_data.corporate_actions`
+all populated correctly for 2 real Nifty 100 companies.
+
+**Not yet done, flagged rather than silently skipped:**
+- `fundamentals.Annual`/`Quarterly` (full financial statements from
+  `/stock`'s `financials.stockFinancialMap.{CAS,BAL,INC}`) — the real
+  field names inside those arrays were never individually verified, so
+  no parser/ingestion was written against a guess. Needs one more
+  verification pass before Prompt 4 needs this data.
+- Nifty 100 membership refresh is still a manual script
+  (`seed_nifty100.py`), not a cron job — NSE's site wasn't reliably
+  reachable without a browser-like User-Agent from this sandbox, and the
+  index only rebalances twice a year, so full automation was deferred
+  rather than built against an unreliable fetch path.
+- Cron times are UTC and haven't been checked against real NSE
+  market-hours behavior in an actual running deployment yet.
+- The still-open item from BUILD_PLAN's own verification checklist:
+  measuring real IndianAPI usage after a full week against the
+  recalculated budget estimate — can't be done until the worker has
+  actually run on its real schedule for that long.
 
 ## Session (same day): data dictionary corrections — a real catch, not just polish
 

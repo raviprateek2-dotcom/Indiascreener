@@ -1,0 +1,720 @@
+"""
+arq background worker — the ONLY place IndianAPI is ever called from
+(CLAUDE.md rule 5). Nothing under app/api/routers/ imports
+app.services.indianapi.client — see
+tests/test_indianapi_compliance.py::test_routers_never_import_indianapi_client,
+which enforces that by grepping the routers directory.
+
+Run: `arq app.worker.WorkerSettings` (see docker-compose.yml's `worker`
+service).
+
+Each job:
+  1. Acquires a Redis lock for its job_type (skips this tick if a
+     previous run is still in progress — see indianapi/locking.py).
+  2. Records a JobRun row (ops.job_runs) at start and completion.
+  3. Checks the budget governor before each IndianAPI call at its
+     priority tier, and records usage after.
+  4. Runs sanity-bound validation on ingested values, flagging (not
+     silently dropping) anomalies to ops.data_quality_flags.
+
+Cadence (per docs/BUILD_PLAN.md Prompt 3 Step 3, corrected where real
+verification changed it — see docs/PROMPT3_DATA_DICTIONARY.md):
+  - stock + price/technicals: daily, business days, per company
+  - corporate actions: weekly, per company (these are rare events)
+  - market-wide snapshots (trending/shockers/most-active/52wk/ipo/news):
+    4x/day, single calls regardless of company count
+  - mutual funds / commodities: daily (NAVs and futures settle once a
+    day; more frequent isn't meaningful for either)
+
+Cron times are UTC (container default) and have NOT been verified
+against real NSE market-hours behavior in a live deployment — treat as a
+reasonable first pass, not a tuned production schedule.
+
+Nifty 100 membership itself is NOT ingested here — NSE's constituent
+sheet isn't reachable from environments this project has tested against
+without a browser-like User-Agent, and the index only rebalances
+semi-annually anyway. See scripts/seed_nifty100.py, run manually.
+
+NOT YET IMPLEMENTED (flagged rather than guessed at): full annual/
+quarterly financial-statement ingestion from /stock's
+`financials.stockFinancialMap.{CAS,BAL,INC}` arrays — the real field
+names inside those arrays haven't been individually verified yet, so
+fundamentals.Annual/Quarterly are not populated by this worker. Only
+shareholding pattern (which was fully inspected) is ingested.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import logging
+from typing import Any
+
+from arq.connections import RedisSettings
+from arq.cron import cron
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.db.session import SessionLocal
+from app.models.content import IpoData, NewsArticle
+from app.models.core import Company, IndexMembership
+from app.models.fundamentals import ShareholdingPattern
+from app.models.funds import MutualFund, NavHistory, Returns
+from app.models.market_data import CorporateAction, PriceHistory, TechnicalIndicators
+from app.models.market_pulse import Commodity, SnapshotCache
+from app.models.ops import JobRun
+from app.services.indianapi import parsers, technicals, validation
+from app.services.indianapi.budget import Priority, record_call, should_allow
+from app.services.indianapi.client import CircuitOpenError, ForbiddenEndpointError, IndianApiClient
+from app.services.indianapi.locking import JobAlreadyRunningError, job_lock
+
+logger = logging.getLogger("indianapi.worker")
+
+INDEX_NAME = "NIFTY100"
+
+
+def _is_business_day(today: dt.date | None = None) -> bool:
+    today = today or dt.date.today()
+    return today.weekday() < 5  # Mon-Fri; doesn't account for NSE holidays yet
+
+
+def _active_symbols(db: Session) -> list[str]:
+    rows = (
+        db.query(IndexMembership.symbol)
+        .filter(IndexMembership.index_name == INDEX_NAME, IndexMembership.effective_to.is_(None))
+        .all()
+    )
+    return [r[0] for r in rows]
+
+
+def _start_job_run(db: Session, job_type: str) -> JobRun:
+    run = JobRun(job_type=job_type, started_at=dt.datetime.now(dt.UTC), status="running")
+    db.add(run)
+    db.commit()
+    db.refresh(run)
+    return run
+
+
+def _finish_job_run(db: Session, run: JobRun, succeeded: int, failed: int, notes: str = "") -> None:
+    run.completed_at = dt.datetime.now(dt.UTC)
+    run.status = "failed" if failed and not succeeded else "success"
+    run.tickers_succeeded = succeeded
+    run.tickers_failed = failed
+    run.notes = notes
+    db.commit()
+
+
+# --------------------------------------------------------------------------
+# Market-wide snapshots — cheap, single calls regardless of company count.
+# --------------------------------------------------------------------------
+
+async def ingest_market_wide(ctx: dict[str, Any]) -> None:
+    job_type = "ingest_market_wide"
+    try:
+        with job_lock(job_type, ttl_seconds=600):
+            db = SessionLocal()
+            run = _start_job_run(db, job_type)
+            succeeded = failed = 0
+            try:
+                async with IndianApiClient() as client:
+                    succeeded, failed = await _do_ingest_market_wide(db, client)
+                _finish_job_run(db, run, succeeded, failed)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("ingest_market_wide failed")
+                _finish_job_run(db, run, succeeded, failed, notes=str(exc)[:255])
+            finally:
+                db.close()
+    except JobAlreadyRunningError:
+        logger.info("%s already running, skipping this tick", job_type)
+
+
+async def _do_ingest_market_wide(db: Session, client: IndianApiClient) -> tuple[int, int]:
+    if not should_allow(db, Priority.MARKET_WIDE):
+        return 0, 0
+
+    succeeded = failed = 0
+    now = dt.datetime.now(dt.UTC)
+
+    snapshot_endpoints = [
+        ("trending", "/trending"),
+        ("shockers", "/price_shockers"),
+        ("most_active_nse", "/NSE_most_active"),
+        ("most_active_bse", "/BSE_most_active"),
+        ("52wk_hilo", "/fetch_52_week_high_low_data"),
+    ]
+    for cache_type, path in snapshot_endpoints:
+        try:
+            raw = await client.get(path)
+            record_call(db, path)
+            existing = db.query(SnapshotCache).filter(SnapshotCache.type == cache_type).one_or_none()
+            payload = {"raw": raw}  # parsed shape varies per endpoint; store raw + refreshed_at,
+            # full-fidelity parsing happens at read time in Prompt 4/5 —
+            # exclusion still applies (nothing here is analyst/forecast data).
+            if existing is None:
+                db.add(SnapshotCache(type=cache_type, data_json=payload, refreshed_at=now))
+            else:
+                existing.data_json = payload
+                existing.refreshed_at = now
+            db.commit()
+            succeeded += 1
+        except (ForbiddenEndpointError, CircuitOpenError):
+            raise
+        except Exception:  # noqa: BLE001
+            logger.exception("market-wide snapshot failed: %s", path)
+            failed += 1
+
+    # /ipo -> content.ipo_data
+    try:
+        raw = await client.get("/ipo")
+        record_call(db, "/ipo")
+        existing_symbols = {s for (s,) in db.query(Company.symbol).all()}
+        for bucket in ("upcoming", "listed"):
+            for item in (raw.get(bucket) or []):
+                parsed = parsers.parse_ipo_item(item)
+                symbol = parsed["symbol"] if parsed["symbol"] in existing_symbols else None
+                row = (
+                    db.query(IpoData)
+                    .filter(IpoData.company_name == parsed["name"])
+                    .one_or_none()
+                )
+                if row is None:
+                    row = IpoData(company_name=parsed["name"] or "Unknown", symbol=symbol, status=parsed["status"] or bucket)
+                    db.add(row)
+                else:
+                    row.status = parsed["status"] or bucket
+                    row.symbol = symbol
+                row.price_band = (
+                    f"{parsed['min_price']}-{parsed['max_price']}"
+                    if parsed["min_price"] and parsed["max_price"]
+                    else None
+                )
+        db.commit()
+        succeeded += 1
+    except (ForbiddenEndpointError, CircuitOpenError):
+        raise
+    except Exception:  # noqa: BLE001
+        logger.exception("ipo ingestion failed")
+        failed += 1
+
+    # /news -> content.news_articles (market-wide, symbol=None)
+    try:
+        raw = await client.get("/news")
+        record_call(db, "/news")
+        items = raw if isinstance(raw, list) else []
+        existing_urls = {u for (u,) in db.query(NewsArticle.source_url).all()}
+        for item in items:
+            parsed = parsers.parse_news_item(item)
+            if not parsed["url"] or parsed["url"] in existing_urls:
+                continue
+            published_at = _parse_iso_datetime(parsed["pub_date"])
+            if published_at is None:
+                continue
+            db.add(
+                NewsArticle(
+                    symbol=None,
+                    published_at=published_at,
+                    title=(parsed["title"] or "")[:512],
+                    summary=parsed["summary"],
+                    source_url=parsed["url"][:1024],
+                    source_name=parsed["source"],
+                )
+            )
+            existing_urls.add(parsed["url"])
+        db.commit()
+        succeeded += 1
+    except (ForbiddenEndpointError, CircuitOpenError):
+        raise
+    except Exception:  # noqa: BLE001
+        logger.exception("news ingestion failed")
+        failed += 1
+
+    return succeeded, failed
+
+
+def _parse_iso_datetime(value: str | None) -> dt.datetime | None:
+    if not value:
+        return None
+    try:
+        parsed = dt.datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=dt.UTC)
+
+
+# --------------------------------------------------------------------------
+# Per-company: /stock (shareholding + news) — daily, business days.
+# --------------------------------------------------------------------------
+
+async def ingest_stock_daily(ctx: dict[str, Any]) -> None:
+    job_type = "ingest_stock_daily"
+    if not _is_business_day():
+        logger.info("%s skipped — not a business day", job_type)
+        return
+    try:
+        with job_lock(job_type, ttl_seconds=3600):
+            db = SessionLocal()
+            run = _start_job_run(db, job_type)
+            succeeded = failed = 0
+            try:
+                symbols = _active_symbols(db)
+                async with IndianApiClient() as client:
+                    for symbol in symbols:
+                        if not should_allow(db, Priority.CRITICAL):
+                            break
+                        try:
+                            await _ingest_one_stock(db, client, symbol)
+                            succeeded += 1
+                        except (ForbiddenEndpointError, CircuitOpenError):
+                            raise
+                        except Exception:  # noqa: BLE001
+                            logger.exception("stock ingestion failed for %s", symbol)
+                            failed += 1
+                _finish_job_run(db, run, succeeded, failed)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("ingest_stock_daily failed")
+                _finish_job_run(db, run, succeeded, failed, notes=str(exc)[:255])
+            finally:
+                db.close()
+    except JobAlreadyRunningError:
+        logger.info("%s already running, skipping this tick", job_type)
+
+
+_SHAREHOLDING_CATEGORY_MAP = {
+    "promoter": "promoter_pct",
+    "foreign": "fii_pct",
+    "fii": "fii_pct",
+    "domestic": "dii_pct",
+    "dii": "dii_pct",
+    "public": "public_pct",
+}
+
+
+async def _ingest_one_stock(db: Session, client: IndianApiClient, symbol: str) -> None:
+    raw = await client.get("/stock", {"name": symbol})
+    record_call(db, "/stock")
+    parsed = parsers.parse_stock(raw)
+
+    company = db.get(Company, symbol)
+    if company is not None and not company.exchange_bse and parsed["exchange_code_bse"]:
+        company.exchange_bse = parsed["exchange_code_bse"]
+
+    # Shareholding pattern.
+    today = dt.date.today()
+    shareholding_raw = raw.get("shareholding") or []
+    fields: dict[str, float] = {}
+    for category in shareholding_raw:
+        name = (category.get("categoryName") or "").lower()
+        latest = None
+        for entry in category.get("categories") or []:
+            if entry.get("percentage") is not None:
+                latest = entry
+        if latest is None:
+            continue
+        for keyword, field_name in _SHAREHOLDING_CATEGORY_MAP.items():
+            if keyword in name:
+                try:
+                    fields[field_name] = float(latest["percentage"])
+                except (TypeError, ValueError):
+                    pass
+                break
+    if fields:
+        existing = (
+            db.query(ShareholdingPattern)
+            .filter(ShareholdingPattern.symbol == symbol, ShareholdingPattern.as_of_date == today)
+            .one_or_none()
+        )
+        if existing is None:
+            existing = ShareholdingPattern(symbol=symbol, as_of_date=today)
+            db.add(existing)
+        for field_name, value in fields.items():
+            setattr(existing, field_name, value)
+
+    # Per-company news.
+    existing_urls = {
+        u for (u,) in db.query(NewsArticle.source_url).filter(NewsArticle.symbol == symbol).all()
+    }
+    for item in parsed["recent_news"]:
+        url = item.get("url")
+        if not url or url in existing_urls:
+            continue
+        published_at = _parse_iso_datetime(item.get("date"))
+        if published_at is None:
+            continue
+        db.add(
+            NewsArticle(
+                symbol=symbol,
+                published_at=published_at,
+                title=(item.get("headline") or "")[:512],
+                summary=item.get("summary"),
+                source_url=str(url)[:1024],
+                source_name="IndianAPI",
+            )
+        )
+        existing_urls.add(url)
+
+    # Sanity check against IndianAPI's own cached yearHigh/yearLow — cheap,
+    # doesn't need our own price history yet.
+    current_price = parsed["current_price_nse"] or parsed["current_price_bse"]
+    flags = validation.check_year_range(
+        _to_float(current_price), _to_float(parsed["year_high"]), _to_float(parsed["year_low"])
+    )
+    validation.write_flags(db, symbol, today, flags)
+
+    db.commit()
+
+
+def _to_float(value: Any) -> float | None:
+    try:
+        return float(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+# --------------------------------------------------------------------------
+# Per-company: price + technicals — daily, business days.
+# --------------------------------------------------------------------------
+
+async def ingest_price_technicals_daily(ctx: dict[str, Any]) -> None:
+    job_type = "ingest_price_technicals_daily"
+    if not _is_business_day():
+        logger.info("%s skipped — not a business day", job_type)
+        return
+    try:
+        with job_lock(job_type, ttl_seconds=3600):
+            db = SessionLocal()
+            run = _start_job_run(db, job_type)
+            succeeded = failed = 0
+            try:
+                symbols = _active_symbols(db)
+                async with IndianApiClient() as client:
+                    for symbol in symbols:
+                        if not should_allow(db, Priority.CRITICAL):
+                            break
+                        try:
+                            await _ingest_price_technicals_one(db, client, symbol)
+                            succeeded += 1
+                        except (ForbiddenEndpointError, CircuitOpenError):
+                            raise
+                        except Exception:  # noqa: BLE001
+                            logger.exception("price/technicals ingestion failed for %s", symbol)
+                            failed += 1
+                _finish_job_run(db, run, succeeded, failed)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("ingest_price_technicals_daily failed")
+                _finish_job_run(db, run, succeeded, failed, notes=str(exc)[:255])
+            finally:
+                db.close()
+    except JobAlreadyRunningError:
+        logger.info("%s already running, skipping this tick", job_type)
+
+
+async def _ingest_price_technicals_one(db: Session, client: IndianApiClient, symbol: str) -> None:
+    # period=6m confirmed daily granularity (~121 points) — period=1m is
+    # also daily but only ~21 points, not enough for MACD's 26-period
+    # slow EMA (found via a real smoke test: macd came back None for
+    # every row with period=1m). period=3yr+ is weekly, not daily. See
+    # docs/PROMPT3_DATA_DICTIONARY.md.
+    raw = await client.get("/historical_data", {"stock_name": symbol, "period": "6m", "filter": "price"})
+    record_call(db, "/historical_data")
+    parsed = parsers.parse_historical_data(raw)
+
+    by_metric = {ds["metric"]: ds["values"] for ds in parsed["datasets"] if ds.get("values")}
+    price_points = by_metric.get("Price") or []
+    dma50_points = {v[0]: v[1] for v in (by_metric.get("DMA50") or [])}
+    dma200_points = {v[0]: v[1] for v in (by_metric.get("DMA200") or [])}
+    volume_points = {v[0]: v[1] for v in (by_metric.get("Volume") or [])}
+
+    if not price_points:
+        return
+
+    dates = [p[0] for p in price_points]
+    closes = [_to_float(p[1]) for p in price_points]
+    if any(c is None for c in closes):
+        # Don't silently compute technicals over a series with holes.
+        return
+    closes_f: list[float] = closes  # type: ignore[assignment]
+
+    rsi_series = technicals.compute_rsi_14(closes_f)
+    macd_series, signal_series = technicals.compute_macd(closes_f)
+
+    prev_close: float | None = None
+    for i, date_str in enumerate(dates):
+        row_date = dt.date.fromisoformat(date_str)
+        close = closes_f[i]
+        volume_raw = volume_points.get(date_str)
+        volume = int(volume_raw) if isinstance(volume_raw, int | float) else None
+
+        existing = (
+            db.query(PriceHistory)
+            .filter(PriceHistory.symbol == symbol, PriceHistory.date == row_date)
+            .one_or_none()
+        )
+        if existing is None:
+            existing = PriceHistory(symbol=symbol, date=row_date)
+            db.add(existing)
+        # open/high/low deliberately left null — decided with user, see
+        # docs/PROMPT3_DATA_DICTIONARY.md: no verified IndianAPI source.
+        existing.close = close
+        existing.volume = volume
+        existing.split_adjusted = True  # confirmed in the headline finding
+
+        flags = validation.check_price_history_row(close, prev_close, volume)
+        validation.write_flags(db, symbol, row_date, flags)
+        prev_close = close
+
+        tech_existing = (
+            db.query(TechnicalIndicators)
+            .filter(TechnicalIndicators.symbol == symbol, TechnicalIndicators.date == row_date)
+            .one_or_none()
+        )
+        if tech_existing is None:
+            tech_existing = TechnicalIndicators(symbol=symbol, date=row_date)
+            db.add(tech_existing)
+        tech_existing.sma_50 = _to_float(dma50_points.get(date_str))
+        tech_existing.sma_200 = _to_float(dma200_points.get(date_str))
+        tech_existing.rsi_14 = rsi_series[i]
+        tech_existing.macd = macd_series[i]
+        tech_existing.macd_signal = signal_series[i]
+
+    db.commit()
+
+
+# --------------------------------------------------------------------------
+# Per-company: corporate actions — weekly (rare events).
+# --------------------------------------------------------------------------
+
+_ACTION_DATE_FORMATS = ("%d-%m-%Y",)
+
+
+def _parse_action_date(value: str) -> dt.date | None:
+    for fmt in _ACTION_DATE_FORMATS:
+        try:
+            return dt.datetime.strptime(value, fmt).date()
+        except (ValueError, TypeError):
+            continue
+    return None
+
+
+async def ingest_corporate_actions_weekly(ctx: dict[str, Any]) -> None:
+    job_type = "ingest_corporate_actions_weekly"
+    try:
+        with job_lock(job_type, ttl_seconds=3600):
+            db = SessionLocal()
+            run = _start_job_run(db, job_type)
+            succeeded = failed = 0
+            try:
+                symbols = _active_symbols(db)
+                async with IndianApiClient() as client:
+                    for symbol in symbols:
+                        if not should_allow(db, Priority.STANDARD):
+                            break
+                        try:
+                            await _ingest_corporate_actions_one(db, client, symbol)
+                            succeeded += 1
+                        except (ForbiddenEndpointError, CircuitOpenError):
+                            raise
+                        except Exception:  # noqa: BLE001
+                            logger.exception("corporate actions ingestion failed for %s", symbol)
+                            failed += 1
+                _finish_job_run(db, run, succeeded, failed)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("ingest_corporate_actions_weekly failed")
+                _finish_job_run(db, run, succeeded, failed, notes=str(exc)[:255])
+            finally:
+                db.close()
+    except JobAlreadyRunningError:
+        logger.info("%s already running, skipping this tick", job_type)
+
+
+async def _ingest_corporate_actions_one(db: Session, client: IndianApiClient, symbol: str) -> None:
+    raw = await client.get("/corporate_actions", {"stock_name": symbol})
+    record_call(db, "/corporate_actions")
+    parsed = parsers.parse_corporate_actions(raw)
+
+    # Full refresh per symbol rather than row-level dedup: real data
+    # showed (symbol, action_date, type) is NOT a reliable unique key —
+    # e.g. a single company can have two dividend rows on the same date
+    # with different percentages (interim + final, or a re-announcement).
+    # /corporate_actions always returns the complete history, not a
+    # delta, so delete-and-reinsert is both simpler and more correct
+    # than trying to guess a dedup key that doesn't hold in practice.
+    db.query(CorporateAction).filter(CorporateAction.symbol == symbol).delete()
+
+    table_to_type = {"splits": "split", "bonus": "bonus", "dividends": "dividend", "rights": "rights"}
+    for table_name, action_type in table_to_type.items():
+        table = parsed.get(table_name) or {}
+        for row in table.get("data") or []:
+            if not row or not row[0]:
+                continue
+            action_date = _parse_action_date(row[0])
+            if action_date is None:
+                continue
+            ratio_or_amount = row[-1] if len(row) > 1 else None
+            db.add(
+                CorporateAction(
+                    symbol=symbol,
+                    action_date=action_date,
+                    type=action_type,
+                    ratio_or_amount=str(ratio_or_amount)[:64] if ratio_or_amount else None,
+                )
+            )
+    db.commit()
+
+
+# --------------------------------------------------------------------------
+# Mutual funds — daily (NAVs settle once a day).
+# --------------------------------------------------------------------------
+
+async def ingest_mutual_funds(ctx: dict[str, Any]) -> None:
+    job_type = "ingest_mutual_funds"
+    try:
+        with job_lock(job_type, ttl_seconds=1800):
+            db = SessionLocal()
+            run = _start_job_run(db, job_type)
+            succeeded = failed = 0
+            try:
+                if should_allow(db, Priority.LOW):
+                    async with IndianApiClient() as client:
+                        raw = await client.get("/mutual_funds")
+                        record_call(db, "/mutual_funds")
+                    succeeded, failed = _write_mutual_funds(db, raw)
+                _finish_job_run(db, run, succeeded, failed)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("ingest_mutual_funds failed")
+                _finish_job_run(db, run, succeeded, failed, notes=str(exc)[:255])
+            finally:
+                db.close()
+    except JobAlreadyRunningError:
+        logger.info("%s already running, skipping this tick", job_type)
+
+
+def _write_mutual_funds(db: Session, raw: dict) -> tuple[int, int]:
+    succeeded = failed = 0
+    today = dt.date.today()
+    for _category, subcategories in raw.items():
+        if not isinstance(subcategories, dict):
+            continue
+        for _subcat, items in subcategories.items():
+            if not isinstance(items, list):
+                continue
+            for item in items:
+                try:
+                    parsed = parsers.parse_mutual_fund_item(item)
+                    if not parsed["fund_name"]:
+                        continue
+                    fund = (
+                        db.query(MutualFund)
+                        .filter(MutualFund.scheme_name == parsed["fund_name"])
+                        .one_or_none()
+                    )
+                    if fund is None:
+                        fund = MutualFund(scheme_name=parsed["fund_name"])
+                        db.add(fund)
+                        db.flush()
+
+                    nav = _to_float(parsed["latest_nav"])
+                    if nav is not None:
+                        nav_row = (
+                            db.query(NavHistory)
+                            .filter(NavHistory.fund_id == fund.id, NavHistory.date == today)
+                            .one_or_none()
+                        )
+                        if nav_row is None:
+                            db.add(NavHistory(fund_id=fund.id, date=today, nav=nav))
+                        else:
+                            nav_row.nav = nav
+
+                    returns = (
+                        db.query(Returns)
+                        .filter(Returns.fund_id == fund.id, Returns.as_of_date == today)
+                        .one_or_none()
+                    )
+                    if returns is None:
+                        returns = Returns(fund_id=fund.id, as_of_date=today)
+                        db.add(returns)
+                    returns.return_1m = _to_float(parsed["return_1m"])
+                    returns.return_3m = _to_float(parsed["return_3m"])
+                    returns.return_6m = _to_float(parsed["return_6m"])
+                    returns.return_1y = _to_float(parsed["return_1y"])
+                    returns.return_3y = _to_float(parsed["return_3y"])
+                    returns.return_5y = _to_float(parsed["return_5y"])
+                    returns.star_rating = parsed["star_rating"]
+                    succeeded += 1
+                except Exception:  # noqa: BLE001
+                    logger.exception("mutual fund row failed")
+                    failed += 1
+    db.commit()
+    return succeeded, failed
+
+
+# --------------------------------------------------------------------------
+# Commodities — daily.
+# --------------------------------------------------------------------------
+
+async def ingest_commodities(ctx: dict[str, Any]) -> None:
+    job_type = "ingest_commodities"
+    try:
+        with job_lock(job_type, ttl_seconds=1800):
+            db = SessionLocal()
+            run = _start_job_run(db, job_type)
+            succeeded = failed = 0
+            try:
+                if should_allow(db, Priority.LOW):
+                    async with IndianApiClient() as client:
+                        raw = await client.get("/commodities")
+                        record_call(db, "/commodities")
+                    now = dt.datetime.now(dt.UTC)
+                    for item in raw if isinstance(raw, list) else []:
+                        try:
+                            parsed = parsers.parse_commodity_item(item)
+                            if not parsed["commodity_symbol"]:
+                                continue
+                            db.add(
+                                Commodity(
+                                    commodity_symbol=parsed["commodity_symbol"],
+                                    timestamp=now,
+                                    price=_to_float(parsed["last_traded_price"]),
+                                    volume=int(parsed["total_quantity_traded"])
+                                    if parsed["total_quantity_traded"]
+                                    else None,
+                                )
+                            )
+                            succeeded += 1
+                        except Exception:  # noqa: BLE001
+                            failed += 1
+                    db.commit()
+                _finish_job_run(db, run, succeeded, failed)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("ingest_commodities failed")
+                _finish_job_run(db, run, succeeded, failed, notes=str(exc)[:255])
+            finally:
+                db.close()
+    except JobAlreadyRunningError:
+        logger.info("%s already running, skipping this tick", job_type)
+
+
+# --------------------------------------------------------------------------
+# arq wiring
+# --------------------------------------------------------------------------
+
+class WorkerSettings:
+    functions = [
+        ingest_market_wide,
+        ingest_stock_daily,
+        ingest_price_technicals_daily,
+        ingest_corporate_actions_weekly,
+        ingest_mutual_funds,
+        ingest_commodities,
+    ]
+    cron_jobs = [
+        cron(ingest_market_wide, hour={0, 6, 12, 18}, minute=5),
+        cron(ingest_stock_daily, hour=13, minute=0),  # ~18:30 IST, after close
+        cron(ingest_price_technicals_daily, hour=13, minute=30),
+        cron(ingest_corporate_actions_weekly, hour=2, minute=0, weekday=6),  # Sunday
+        cron(ingest_mutual_funds, hour=14, minute=0),
+        cron(ingest_commodities, hour=14, minute=15),
+    ]
+    redis_settings = RedisSettings.from_dsn(settings.redis_url)
+    # Generous but bounded — a full Nifty 100 pass making a real network
+    # call per company shouldn't be treated as stuck at 1x the naive
+    # estimate.
+    job_timeout = 1800

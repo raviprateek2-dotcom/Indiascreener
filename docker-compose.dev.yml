@@ -24,6 +24,21 @@ services:
       - ./backend:/app
       - backend_site_packages:/usr/local/lib/python3.12/site-packages
 
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    environment:
+      ENVIRONMENT: development
+      WATCHFILES_FORCE_POLLING: "true"
+    # arq's own --watch flag (analogous to uvicorn --reload) restarts the
+    # worker on source changes — same Windows bind-mount inotify gap as
+    # backend, so it's paired with polling env vars above.
+    command: arq app.worker.WorkerSettings --watch .
+    volumes:
+      - ./backend:/app
+      - worker_site_packages:/usr/local/lib/python3.12/site-packages
+
   frontend:
     build:
       context: ./frontend
@@ -45,5 +60,6 @@ services:
 
 volumes:
   backend_site_packages:
+  worker_site_packages:
   frontend_node_modules:
   frontend_next_cache:

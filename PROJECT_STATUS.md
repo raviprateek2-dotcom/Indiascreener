@@ -1227,3 +1227,105 @@ dedicated session that (a) commits a repo-wide `ruff format` on its own,
 (c) clears the remaining mypy backlog, then (d) confirms
 `pre-commit run --all-files` passes. Until that lands, the toolchain
 gate is decorative, and that should be uncomfortable.
+
+### Prompt 5 frontend — snapshot header (section 1 of the company detail page)
+
+Built: `frontend/src/lib/{api,types,format}.ts`,
+`frontend/src/components/SnapshotHeader.tsx`,
+`frontend/src/app/company/[symbol]/page.tsx`, plus tests for the
+formatters and the header.
+
+Decisions worth keeping:
+- **Missing data renders as an em-dash, never a fabricated `0.00`.** The
+  backend deliberately returns null rather than zero; a user reading
+  "P/E 0.00" would take it as a real extreme valuation. There is an
+  explicit test that a *verified* zero still renders as `0.00`, so
+  absence and zero never collapse into each other.
+- **Dividend yield reads the backend's `dividend_yield_available` flag**,
+  not `dividend_yield === null` -- inferring from the null would conflate
+  "not ingested" with "pays nothing", which matters to income screening.
+- **The OG/meta description carries the informational-only language**,
+  since link previews are exactly where the on-page disclaimer isn't
+  visible (CLAUDE.md rule 4).
+- Formatting follows Indian conventions (lakh/crore scale, en-IN digit
+  grouping). Every expected test value was checked against real Node ICU
+  output before being written into an assertion, not assumed.
+
+**Verified for real** (captured output): `npm test` 20/20 passed across
+4 files, `npx tsc --noEmit` clean, and
+`docker compose -f docker-compose.yml build frontend` succeeded with the
+route table showing the company page as server-rendered on demand,
+confirming BUILD_PLAN's SSR requirement is actually met rather than
+assumed.
+
+**Next**: financials table (section 2).
+
+### Prompt 5 frontend -- financials table (section 2)
+
+`frontend/src/components/FinancialsTable.tsx` plus types, tests, and a
+shared fixtures module.
+
+- **Metrics as rows, periods as columns**, oldest to newest -- the
+  annual-report convention, and the layout that lets a single metric's
+  trend be read along one line rather than down a column.
+- **Client component, SSR unaffected.** `"use client"` exists only for
+  the annual/quarterly toggle; data arrives as props from the
+  server-rendered page and nothing is fetched client-side. Confirmed by
+  the build's route table still showing the company page as dynamic /
+  server-rendered on demand.
+- **Reporting basis is displayed, not implied** -- the backend returns
+  `basis_available: ["consolidated"]` and it is rendered above the
+  table, so someone cross-checking against a standalone-basis source
+  isn't silently misled.
+- Quarterly toggle disables itself when no quarterly rows exist rather
+  than switching to an empty table; annual-only metrics (ROCE, net
+  margin, debt/equity) never leak into the quarterly view, and there's a
+  test asserting that.
+- Horizontal scroll with a sticky metric column, chosen over shrinking
+  or truncating figures.
+
+**Structural fix prompted by a real `tsc` failure**: adding `financials`
+to `CompanyDetail` broke `SnapshotHeader.test.tsx`, because each test
+file carried its own inline factory for the full type. That would have
+recurred for all seven remaining sections. Fixtures now live once in
+`frontend/src/test/fixtures.ts` (deliberately not named `*.test.ts`, so
+vitest's default include pattern doesn't run it as a suite). Caught by
+`tsc --noEmit` before the code ever ran -- the tests would have passed
+at runtime; only the types knew.
+
+**Avoided**: reached for `@testing-library/user-event` for the toggle
+test, then backed it out -- it isn't a dependency, and adding one means
+the documented Docker named-volume rebuild. `fireEvent` (already
+available) does the job.
+
+**Verified for real**: `tsc --noEmit` clean, `npm test` 26/26 across 5
+files, production image build succeeded with the company route still
+server-rendered on demand.
+
+### Prompt 5 frontend -- DuPont breakdown (section 3)
+
+`frontend/src/components/DuPontBreakdown.tsx` plus types, fixtures and
+6 tests.
+
+- Renders ROE = net margin x asset turnover x equity multiplier as a
+  literal multiplication rather than three more table rows: the
+  *structure* is the point, since the same ROE reached via margin,
+  efficiency or leverage describes very different businesses.
+- **The reconciliation gap is surfaced, not hidden.** The backend
+  computes ROE two ways (reported = net_profit/equity; implied = the
+  three factors multiplied) as a deliberate cross-check. Divergence
+  beyond 1 percentage point is stated plainly instead of quietly showing
+  two different numbers for one concept. Rounding-scale differences are
+  expected and stay quiet -- there are tests for both directions, plus
+  one asserting no divergence is claimed when `reported_roe` is null.
+- Each factor carries a plain-English hint ("profit per rupee of
+  sales"). Prompt 8's Learning Layer will formalise this properly.
+- **No judgement about which route to a given ROE is preferable** --
+  that would be investment advice. The decomposition is presented and
+  the component stops there.
+- Null section renders an explanation of which inputs are missing, not
+  an empty box.
+
+**Verified for real**: `npm test` 32/32 across 6 files; production image
+build succeeded with TypeScript clean and the company route still
+server-rendered on demand.

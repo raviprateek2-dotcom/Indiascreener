@@ -1,0 +1,76 @@
+/**
+ * Company detail page — BUILD_PLAN.md Prompt 5.
+ *
+ * Server-rendered, per BUILD_PLAN's explicit instruction: this is the
+ * page most likely to be linked and shared, so it needs real HTML and
+ * real meta/OG tags rather than a client-side fetch behind a spinner.
+ *
+ * Sections land one at a time (snapshot header first). The remaining
+ * ones — financials, DuPont, shareholding, valuation history, corporate
+ * actions, news, peers, custom compare, candlestick chart — are already
+ * served by the API and get added with their own components.
+ */
+
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+
+import { Disclaimer } from "@/components/Disclaimer";
+import { DuPontBreakdown } from "@/components/DuPontBreakdown";
+import { FinancialsTable } from "@/components/FinancialsTable";
+import { SnapshotHeader } from "@/components/SnapshotHeader";
+import { fetchCompanyDetail } from "@/lib/api";
+
+type PageProps = {
+  params: Promise<{ symbol: string }>;
+};
+
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
+  const { symbol } = await params;
+  const company = await fetchCompanyDetail(symbol);
+
+  if (!company) {
+    return { title: "Company not found · IndiScreener" };
+  }
+
+  // Deliberately factual and free of any signal language — this text is
+  // what gets syndicated into link previews, and CLAUDE.md rule 4's
+  // informational-only posture has to hold there too, where the on-page
+  // disclaimer isn't visible.
+  const description = [
+    `${company.name} (${company.symbol})`,
+    company.sector,
+    "fundamentals, financials and shareholding data. Informational only — not investment advice.",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return {
+    title: `${company.name} (${company.symbol}) · IndiScreener`,
+    description,
+    openGraph: {
+      title: `${company.name} (${company.symbol})`,
+      description,
+      type: "website",
+    },
+  };
+}
+
+export default async function CompanyDetailPage({ params }: PageProps) {
+  const { symbol } = await params;
+  const company = await fetchCompanyDetail(symbol);
+
+  if (!company) {
+    notFound();
+  }
+
+  return (
+    <main className="mx-auto max-w-6xl px-6 py-10 lg:px-8 lg:py-14">
+      <SnapshotHeader company={company} />
+      <FinancialsTable financials={company.financials} />
+      <DuPontBreakdown dupont={company.dupont} />
+      <Disclaimer />
+    </main>
+  );
+}

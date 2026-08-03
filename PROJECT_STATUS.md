@@ -1665,3 +1665,46 @@ to name them**, so the next reader doesn't have to rediscover this.
 `test_snapshot_stripping.py` at 100% coverage, ruff clean. All five
 endpoints confirmed clean by running the real worker path against
 real-shaped fixtures.
+
+### Prompt 6 backend -- market discovery API
+
+`app/services/market_pulse.py`, `app/api/routers/market.py` (5
+endpoints), 11 tests. All verified: 211/211 pytest, `market_pulse.py` and
+`market.py` both at 100% coverage, ruff clean.
+
+- **Heatmap and movers reuse the screener's Redis snapshot** rather than
+  re-querying prices. It already holds symbol/name/sector/close/
+  prev_close/market_cap for every constituent and is rebuilt after
+  ingestion; a second set of latest-price-per-symbol queries would
+  duplicate the most expensive query in the codebase to produce identical
+  numbers, and would let the home page and screener disagree.
+- **An unpriced tile is `None`, never `0`.** On a heatmap an unknown day
+  and a flat day are both grey unless the code distinguishes them.
+  Unpriced companies still get a tile (dropping them would show 97 where
+  100 is expected), and the endpoint reports `priced` alongside `count`.
+  Movers exclude unrankable rows rather than sorting them as zero into
+  the middle of a leaderboard.
+- **Market Pulse does no filtering of its own** -- the cache holds only
+  allowlist-parsed payloads since migration c3d9e15a7b84, and
+  re-filtering here would imply the stored data can't be trusted, which
+  is the denylist mindset rule 2 exists to prevent. Each section reports
+  its own `refreshed_at`, since one job ingests all five but they can
+  fail individually.
+- Five endpoints rather than one home-page payload: different refresh
+  cadences and failure modes, and one slow or empty section shouldn't
+  degrade the whole page.
+
+**Scope limit found by checking the model instead of assuming**: I first
+wrote `build_ipos` against `parse_ipo_item`'s output. `content.ipo_data`
+stores far less -- issue_price, listing_price, listing_gains,
+listing_date and is_sme are all dropped at ingestion, with min/max folded
+into a `price_band` string. **Listing gains can't be shown without a
+schema change.** The IPO section is scoped to what's stored.
+
+**Repeated mistake, same session**: `test_ipos_split_by_stored_status`
+asserted an absolute list against a DB that already holds 33 real
+ingested IPO rows -- the exact failure fixed in `test_screener_api.py`
+two commits earlier. Now asserts by membership. **The rule: pure
+functions may assert exact output; anything touching the database may
+only assert membership**, because the test DB carries real seeded data
+committed outside the test transaction.

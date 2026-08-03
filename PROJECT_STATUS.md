@@ -367,3 +367,51 @@ then read back from the repo.
 governor, circuit breaker/retry with backoff, job locking, sanity-bound
 validation to `ops.data_quality_flags`) not yet started — paused here at
 user's request due to session usage limit; pick up fresh next session.
+
+## Session (same day): data dictionary corrections — a real catch, not just polish
+
+Before starting Step 3, went back to verify two more endpoints
+BUILD_PLAN.md assumed existed (`/ipo`, `/corporate_actions`, `/news`) —
+they weren't in the original docs page fetched earlier, so needed a real
+call to confirm rather than trusting the plan's assumption.
+
+**This surfaced a genuine error in the already-committed split-adjustment
+finding**: the original verification checked BAJFINANCE around an
+assumed June 2023 split date. That date was wrong — no split happened
+then. Calling `/corporate_actions?stock_name=BAJFINANCE` for real (a
+separate endpoint from `/stock`'s embedded corporate action data)
+returned the actual dated records: **1:2 split + 4:1 bonus, both on
+2025-06-16**, and an earlier **2:10 split + 1:1 bonus, both on
+2016-09-10**. Re-checked the historical price series against the correct
+dates — still smooth, no discontinuity, so the underlying conclusion
+(prices are split/bonus-adjusted) holds, and holds more strongly now:
+the 2025-06-16 combined action was roughly a 10x share-count increase,
+and the price series shows nothing but normal weekly noise through it.
+But the originally-cited evidence (the June 2023 date) was wrong and has
+been corrected in `docs/PROMPT3_DATA_DICTIONARY.md` — this is exactly
+the "docs/assumptions can drift from real behavior" risk the prompt
+warned about, and it would have shipped uncaught if not for going back
+to check `/ipo` and `/corporate_actions` for unrelated reasons.
+
+**Other real corrections to the data dictionary:**
+- `/corporate_actions` is a real, separate, richer endpoint (needs
+  `stock_name` param — confirmed by inspecting a real 422 error body,
+  which named the missing param directly). Recommended as the primary
+  corporate-action source over `/stock`'s thinner embedded field.
+- `/news` is a real, separate market-wide endpoint (general financial
+  news, not per-company) — corrects an earlier wrong conclusion in this
+  same document that no separate `/news` endpoint existed.
+- `/ipo` is real but every example is outside the Nifty 100 (newly-listed
+  companies, not existing constituents). Decided with user: include it
+  in ingestion anyway, per BUILD_PLAN's cadence.
+- `/stock`'s real response has no top-level `tickerId` field, contrary
+  to BUILD_PLAN.md's assumption — the real NSE symbol is at
+  `companyProfile.exchangeCodeNse`.
+
+**Lesson for Step 3**: verify each endpoint BUILD_PLAN references
+actually exists and matches its assumed shape before building ingestion
+logic against it — two more assumptions turned out to be off in this
+same prompt, on top of the tickerId one found earlier.
+
+Committed as a follow-up to the Prompt 3 Step 1-2 commit. Step 3
+(ingestion pipeline) still not started.

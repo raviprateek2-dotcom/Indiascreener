@@ -10,15 +10,31 @@ rule 1).
 ## Headline finding: split/bonus adjustment
 
 **`/historical_data` returns split- and bonus-adjusted prices, not raw
-exchange prices.** Evidence:
+exchange prices.** Evidence — corrected once, see note below:
 
-- BAJFINANCE did a real 1:2 stock split around June 28, 2023. The weekly
-  price series shows no discontinuity across that date — `2023-06-23:
-  698.97` → `2023-06-30: 716.06` → `2023-07-07: 762.24`, a smooth
-  progression. A raw series would show the price roughly halve between
-  those two points.
-- INFY had a 1:1 bonus in September 2018. Same check, same result — no
-  jump across `2018-09-14` → `2018-09-28`.
+- **Correction made during verification**: the first pass checked
+  BAJFINANCE around an assumed June 2023 split date, which turned out to
+  be wrong — no actual split happened then. The real corporate-action
+  dates only became known after calling `/corporate_actions?stock_name=
+  BAJFINANCE` directly (a separate real endpoint, see below), which
+  returned actual dated records: a **1:2 split + 4:1 bonus, both on
+  2025-06-16**, and an earlier **2:10 split + 1:1 bonus, both on
+  2016-09-10**. This is exactly the "docs/assumptions can drift from
+  real behavior" risk this prompt warns about — re-verified against the
+  real dates rather than leaving the earlier, coincidentally-clean
+  wrong-date check as the answer.
+- **2025-06-16** (1:2 split *and* 4:1 bonus simultaneously — combined,
+  roughly a 10x increase in share count): weekly price series is
+  perfectly smooth through the date — `2025-06-06: 937.15` →
+  `2025-06-13: 933.10` → `2025-06-20: 905.00` → `2025-06-27: 947.00`. A
+  raw series would show the price crater to roughly 1/10th between two
+  adjacent points here; instead it doesn't move outside normal weekly
+  noise.
+- **2016-09-10** (2:10 split + 1:1 bonus, combined ~10x): same check,
+  same result — `2016-09-02: 111.40` → `2016-09-09: 115.36` →
+  `2016-09-16: 108.79`, smooth.
+- INFY had a 1:1 bonus in September 2018 (this date confirmed correct
+  independently). No jump across `2018-09-14` → `2018-09-28`.
 - The `period=max` BAJFINANCE series starts 2005-04-01 at **₹1.51**. That
   number only makes sense as a price retroactively adjusted for every
   split/bonus since 2005 — BAJFINANCE never traded at that level in
@@ -54,6 +70,13 @@ CLAUDE.md rule 2 names `analystView`, `recosBar`, `riskMeter`,
 `futureExpiryDates`, `futureOverviewData` for exclusion — all five
 confirmed present in the real response, so the rule targets real fields
 correctly.
+
+**Real discrepancy vs. BUILD_PLAN.md's assumed shape**: BUILD_PLAN.md
+says to keep a top-level `tickerId` field from `/stock`. There isn't
+one — confirmed absent from the real response for all 5 sample tickers.
+The actual NSE symbol lives at `companyProfile.exchangeCodeNse` (BSE
+code at `companyProfile.exchangeCodeBse`). Use that field to join back
+to `core.companies.symbol`, not a nonexistent `tickerId`.
 
 **New finding beyond CLAUDE.md's explicit list:** analyst-opinion-style
 data also appears nested, not just at the excluded top-level keys:
@@ -156,6 +179,41 @@ Clean. Futures contract data (gold, aluminium, etc.) — no rating fields.
 Not Nifty-100-relevant on its own; only worth ingesting if commodities
 are in this sprint's scope.
 
+### `/corporate_actions` — real, separate endpoint, not in the original docs page
+
+Requires `stock_name` (confirmed via a real 422: `{"detail":[{"type":
+"missing","loc":["query","stock_name"],...}]}` — the error body itself
+named the required param). Returns four/five clean tables —
+`board_meetings`, `dividends`, `splits`, `bonus`, `rights` — each shaped
+as `{title, header: [...column names], data: [[...row values], ...]}`,
+going back to the company's listing (BAJFINANCE's goes back to 2006).
+This is materially richer and more structured than `/stock`'s embedded
+`stockCorporateActionData` (which only returned 1 bonus + 6 dividends +
+0 splits + 0 rights for Reliance in the same call). **Recommendation:
+use `/corporate_actions` as the primary source for corporate-action
+ingestion, not the embedded field in `/stock`.**
+
+### `/news` — real, separate market-wide endpoint, not in the original docs page
+
+Called with no params, returns a flat list of 20 general financial news
+items (`title`, `summary`, `url`, `image_url`, `pub_date`, `source`,
+`topics`) — this is market-wide news, not scoped to a company. Different
+from `/stock`'s embedded `recentNews`, which *is* per-company. Both are
+real and both exist: `/news` for a general market news feed section,
+`/stock`'s `recentNews` for a per-company news tab. My original
+conclusion (in the first draft of this document) that no separate
+`/news` endpoint exists was wrong — corrected here after a direct call.
+
+### `/ipo` — real endpoint, likely out of scope
+
+Returns `upcoming`/`listed` IPO lists with pricing/subscription data.
+Every example seen (FabIndia, OYO, boAt, Zepto, PhonePe, various SME
+listings) is outside the Nifty 100 universe — IPOs are by definition
+newly-listed companies, not existing Nifty 100 constituents. BUILD_PLAN's
+ingestion cadence mentions `/ipo` for market-wide refreshes, but nothing
+in this endpoint's data is Nifty-100-scoped. Flagging as an open question
+below rather than silently including or excluding it.
+
 ## No index-level benchmark endpoint found
 
 None of the endpoints above return Nifty 100 (or Nifty 50) index-level
@@ -177,3 +235,6 @@ question rather than assuming it doesn't exist anywhere in the API.
 3. **No index-level benchmark endpoint exists.** Compute a synthetic
    Nifty 100 benchmark ourselves from the constituent stocks already
    being ingested, rather than sourcing it externally or deferring it.
+4. **Include `/ipo`** in the ingestion pipeline per BUILD_PLAN's cadence,
+   even though nothing in its current data maps to an existing Nifty 100
+   constituent today.

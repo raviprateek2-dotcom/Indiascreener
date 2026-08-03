@@ -19,6 +19,9 @@ __pycache__/
 htmlcov/
 .coverage
 
+# Scratch: raw verification dumps, not source
+backend/scripts/output/
+
 # OS
 .DS_Store
 

@@ -301,3 +301,69 @@ right before Prompt 3.
 Codecov token / CI still not set up (unchanged from prior sessions) —
 the only item from this project's original open list still genuinely
 outstanding.
+
+## Session: Prompt 3, Step 1–2 (IndianAPI verification & data dictionary)
+
+**Built:**
+- `INDIANAPI_KEY` added to `.env` (free/hobby tier, ~50,000 requests).
+- `backend/scripts/verify_indianapi.py` — stdlib-only, one-time manual
+  verification script (not imported by the app, never on a live request
+  path). Probes auth header conventions for real, then calls every
+  planned endpoint once or twice with real Nifty 100 tickers. Never
+  references `/stock_forecasts` or `/stock_target_price`.
+- `backend/scripts/verify_split_followup.py` — same pattern, targeted at
+  the split-adjustment question specifically (longer historical windows
+  for BAJFINANCE and INFY).
+- `docs/PROMPT3_DATA_DICTIONARY.md` — full field dictionary built from
+  21 real API calls (not from docs alone — docs and live responses
+  differed in places).
+
+**Verified for real (not assumed):**
+- Auth: `X-Api-Key` header, `https://stock.indianapi.in` base URL —
+  determined by probing 3 candidate header names, not by guessing.
+- CLAUDE.md rule 2's strip list (`analystView`, `recosBar`, `riskMeter`,
+  `futureExpiryDates`, `futureOverviewData` on `/stock`;
+  `activeStockTrends` on `/industry_search`; `overall_rating`/
+  `short_term_trends`/`long_term_trends` on `/trending`) — all confirmed
+  present in live responses, targeting real fields correctly.
+- **Split-adjustment (the highest-stakes question in this prompt):**
+  `/historical_data` returns split/bonus-adjusted prices. Confirmed via
+  two independent real cases — BAJFINANCE's June 2023 1:2 split and
+  INFY's September 2018 1:1 bonus — neither shows a price discontinuity
+  in the weekly series, and BAJFINANCE's `period=max` series only makes
+  sense (₹1.51 in 2005) as cumulatively adjusted. Ingestion must store
+  these prices as-is and never re-adjust.
+
+**New findings not in the original CLAUDE.md rule 2 (decided this
+session, not silently assumed):**
+- `/NSE_most_active`, `/BSE_most_active`, `/price_shockers` also carry
+  analyst-rating/trend fields (`overall_rating`, `short_term_trend(s)`,
+  `long_term_trend(s)`) even though CLAUDE.md's original rule only named
+  three endpoints. Decision: extend the same strip treatment to these
+  two — confirmed with you via AskUserQuestion.
+- `/stock`'s analyst-opinion content also appears *nested*, not just at
+  the five named top-level keys — inside `companyProfile.peerCompanyList[]
+  .overallRating` and `stockDetailsReusableData.{stockAnalyst,
+  averageRating,peerCompanyList[].overallRating}`. The allowlist parser
+  (building the internal model field-by-field, never copying
+  `companyProfile`/`stockDetailsReusableData` wholesale) excludes these
+  automatically — noted so it's a deliberate design choice, not luck.
+- `/mutual_funds`' `star_rating` (NAV/returns-derived, not analyst
+  opinion) — decided to keep it.
+- No Nifty 100 index-level benchmark endpoint exists anywhere in this
+  API — decided to compute a synthetic benchmark from the constituent
+  stocks we're already ingesting, rather than sourcing externally.
+- No separate `/news` endpoint exists — news lives inside `/stock`'s
+  `recentNews` field, so BUILD_PLAN's "daily news per company" cadence
+  means re-pulling `/stock` and diffing, not a distinct endpoint.
+
+**Environment note:** this session's own sandbox network proxy blocks
+`stock.indianapi.in` (`403 blocked-by-allowlist`), so all real API calls
+were made by the user running the verification scripts inside the actual
+`backend` Docker container, not by Claude directly. Raw responses were
+then read back from the repo.
+
+**Open / next:** Prompt 3 Step 3 (ingestion pipeline: request-budget
+governor, circuit breaker/retry with backoff, job locking, sanity-bound
+validation to `ops.data_quality_flags`) not yet started — paused here at
+user's request due to session usage limit; pick up fresh next session.

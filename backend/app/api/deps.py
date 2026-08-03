@@ -18,7 +18,14 @@ from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models.users import Account
 
-__all__ = ["get_db", "get_current_user", "get_current_admin", "verify_csrf", "get_client_ip"]
+__all__ = [
+    "get_db",
+    "get_current_user",
+    "get_current_user_optional",
+    "get_current_admin",
+    "verify_csrf",
+    "get_client_ip",
+]
 
 
 def get_client_ip(request: Request) -> str | None:
@@ -45,6 +52,27 @@ def get_current_user(
     user: Account | None = db.get(Account, user_id)
     if user is None or not user.is_active:
         raise unauthorized
+    return user
+
+
+def get_current_user_optional(
+    access_token: str | None = Cookie(default=None, alias=ACCESS_TOKEN_COOKIE),
+    db: Session = Depends(get_db),
+) -> Account | None:
+    """Same lookup as get_current_user, but returns None instead of
+    raising when there's no session — for endpoints usable both logged
+    out and logged in (e.g. sharing a screener query), where being
+    logged in only changes attribution, not access."""
+    if not access_token:
+        return None
+    try:
+        payload = decode_access_token(access_token)
+        user_id = uuid.UUID(payload["sub"])
+    except (jwt.PyJWTError, KeyError, ValueError):
+        return None
+    user: Account | None = db.get(Account, user_id)
+    if user is None or not user.is_active:
+        return None
     return user
 
 

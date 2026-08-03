@@ -1,0 +1,205 @@
+"""
+Screener API router — endpoint-level tests using the real Postgres/Redis
+test fixture (see conftest.py). Covers BUILD_PLAN.md Prompt 4's explicit
+verify requirements: a deeply nested query is rejected cleanly, an
+unknown metric name is rejected cleanly (re-verified through the actual
+HTTP surface here, not just the DSL layer already covered in
+test_screener_query.py -- a query-layer exception must actually map to a
+clean 400, not an unhandled 500), and a shared, non-preset query
+round-trips correctly through a shareable URL.
+
+Screener snapshot data lives in Redis, not inside the test's rolled-back
+Postgres transaction -- CACHE_KEY is explicitly flushed before/after any
+test that touches it, same discipline as test_screener_snapshot.py, so a
+synthetic row seeded in one test's transaction can never leak into Redis
+and bleed into another test or real usage.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+
+import redis as redis_lib
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.models.core import Company, IndexMembership
+from app.models.market_data import ValuationHistory
+from app.services.screener.snapshot import CACHE_KEY
+
+SYM = "ZQAPITEST"
+
+
+def _flush_snapshot_cache() -> None:
+    redis_lib.from_url(settings.redis_url).delete(CACHE_KEY)
+
+
+def _seed_one_company(db: Session) -> None:
+    db.add(Company(symbol=SYM, name="ZQ API Test Co", sector="IT"))
+    db.add(
+        IndexMembership(
+            symbol=SYM, index_name="NIFTY100", effective_from=dt.date(2020, 1, 1), effective_to=None
+        )
+    )
+    db.add(ValuationHistory(symbol=SYM, date=dt.date(2026, 8, 1), pe=10.0, ptb=2.0, market_cap=50000))
+    db.commit()
+
+
+def test_list_presets_returns_all_eight(client: TestClient) -> None:
+    response = client.get("/screener/presets")
+    assert response.status_code == 200
+    presets = response.json()
+    assert len(presets) == 8
+    slugs = {p["slug"] for p in presets}
+    assert "quality-compounders" in slugs
+    assert "value-picks" in slugs
+
+
+def test_run_rejects_unknown_metric_cleanly(client: TestClient) -> None:
+    response = client.post(
+        "/screener/run",
+        json={"query": {"type": "condition", "metric": "not_a_real_metric", "operator": "lt", "value": 1}},
+    )
+    assert response.status_code == 400
+
+
+def test_run_rejects_deeply_nested_query_cleanly(client: TestClient) -> None:
+    def _build_nested(depth: int) -> dict:
+        node = {"type": "condition", "metric": "pe", "operator": "lt", "value": 1}
+        for _ in range(depth):
+            node = {"type": "group", "logic": "AND", "conditions": [node]}
+        return node
+
+    response = client.post("/screener/run", json={"query": _build_nested(250)})
+    assert response.status_code == 400
+
+
+def test_run_finds_seeded_company_and_includes_disclaimer(client: TestClient, db: Session) -> None:
+    _flush_snapshot_cache()
+    _seed_one_company(db)
+    try:
+        response = client.post(
+            "/screener/run",
+            json={"query": {"type": "condition", "metric": "pe", "operator": "lt", "value": 20}},
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert SYM in {r["symbol"] for r in body["results"]}
+        assert body["disclaimer"]  # non-empty -- CLAUDE.md rule 4
+        assert body["snapshot_refreshed_at"] is not None
+    finally:
+        _flush_snapshot_cache()
+
+
+def test_run_sort_and_pagination(client: TestClient, db: Session) -> None:
+    _flush_snapshot_cache()
+    _seed_one_company(db)
+    db.add(Company(symbol="ZQAPITEST2", name="ZQ API Test Co 2", sector="IT"))
+    db.add(
+        IndexMembership(
+            symbol="ZQAPITEST2", index_name="NIFTY100", effective_from=dt.date(2020, 1, 1), effective_to=None
+        )
+    )
+    db.add(ValuationHistory(symbol="ZQAPITEST2", date=dt.date(2026, 8, 1), pe=5.0, ptb=1.0, market_cap=20000))
+    db.commit()
+    try:
+        response = client.post(
+            "/screener/run",
+            json={
+                "query": {"type": "condition", "metric": "pe", "operator": "lt", "value": 20},
+                "sort_by": "pe",
+                "sort_dir": "asc",
+                "limit": 1,
+            },
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["returned"] == 1
+        assert body["total_matched"] >= 2
+        assert body["results"][0]["symbol"] == "ZQAPITEST2"  # pe=5.0, the lower of the two
+    finally:
+        _flush_snapshot_cache()
+
+
+def test_export_csv_returns_matching_rows(client: TestClient, db: Session) -> None:
+    _flush_snapshot_cache()
+    _seed_one_company(db)
+    try:
+        response = client.post(
+            "/screener/export",
+            json={
+                "query": {"type": "condition", "metric": "pe", "operator": "lt", "value": 20},
+                "format": "csv",
+            },
+        )
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/csv")
+        assert SYM in response.text
+    finally:
+        _flush_snapshot_cache()
+
+
+def test_export_xlsx_returns_a_real_workbook(client: TestClient, db: Session) -> None:
+    _flush_snapshot_cache()
+    _seed_one_company(db)
+    try:
+        response = client.post(
+            "/screener/export",
+            json={
+                "query": {"type": "condition", "metric": "pe", "operator": "lt", "value": 20},
+                "format": "xlsx",
+            },
+        )
+        assert response.status_code == 200
+        assert response.headers["content-type"] == (
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+        # A real xlsx is a zip archive -- starts with the PK signature.
+        assert response.content[:2] == b"PK"
+    finally:
+        _flush_snapshot_cache()
+
+
+def test_share_and_retrieve_round_trips_a_custom_query(client: TestClient) -> None:
+    """The explicit BUILD_PLAN.md Prompt 4 verify requirement: 'a shared,
+    non-preset query round-trips correctly through a shareable URL.'"""
+    custom_query = {
+        "type": "group",
+        "logic": "OR",
+        "conditions": [
+            {"type": "condition", "metric": "roe", "operator": "gte", "value": 22},
+            {"type": "condition", "metric": "pe", "operator": "lt", "value": 9},
+        ],
+    }
+    create_response = client.post(
+        "/screener/share",
+        json={"name": "My custom screen", "type": "fundamental", "query": custom_query},
+    )
+    assert create_response.status_code == 201
+    slug = create_response.json()["share_slug"]
+    assert create_response.json()["name"] == "My custom screen"
+
+    get_response = client.get(f"/screener/share/{slug}")
+    assert get_response.status_code == 200
+    body = get_response.json()
+    assert body["query"] == custom_query  # byte-for-byte round trip
+    assert body["is_preset"] is False
+    assert body["name"] == "My custom screen"
+
+
+def test_share_unknown_slug_returns_404(client: TestClient) -> None:
+    response = client.get("/screener/share/does-not-exist")
+    assert response.status_code == 404
+
+
+def test_share_rejects_invalid_query(client: TestClient) -> None:
+    response = client.post(
+        "/screener/share",
+        json={
+            "name": "Bad screen",
+            "type": "fundamental",
+            "query": {"type": "condition", "metric": "not_real", "operator": "lt", "value": 1},
+        },
+    )
+    assert response.status_code == 400

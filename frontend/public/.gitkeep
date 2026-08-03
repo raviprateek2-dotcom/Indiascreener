@@ -1,0 +1,8 @@
+# This directory must exist even while empty.
+#
+# frontend/Dockerfile's runner stage does
+# `COPY --from=builder /app/public ./public`, which fails the whole
+# production image build if `public/` is absent. Next.js also treats this
+# as the static-asset root (favicon, og images), so it will be populated
+# for real soon enough — but it needs to exist now so the production
+# build isn't broken in the meantime.

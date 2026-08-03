@@ -9,7 +9,16 @@ RUN npm ci
 FROM node:20-slim AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
+# Relies on .dockerignore excluding node_modules/.next — without it this
+# line overwrites the clean `npm ci` tree above with the host's.
 COPY . .
+# Explicit, not incidental. Next infers production for `next build` when
+# NODE_ENV is unset, but building with NODE_ENV=development actively
+# breaks it: React's dev and production bundles get mixed and the hook
+# dispatcher ends up null, surfacing as `Cannot read properties of null
+# (reading 'useContext')` during prerender. Pinning it here means the
+# image build can't inherit a bad value from the environment.
+ENV NODE_ENV=production
 RUN npm run build
 
 FROM node:20-slim AS runner

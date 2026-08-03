@@ -2,7 +2,23 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  background-color: #0a0a0a;
-  color: #ededed;
+/*
+ * Base tokens are applied via Tailwind classes on <body> in layout.tsx
+ * (bg-base / text-text-primary / font-sans) rather than raw CSS here, so
+ * there's one source of truth (tailwind.config.cjs) instead of two.
+ */
+
+/* BUILD_PLAN Prompt 8: "purposeful [motion] only". This is also a real
+   WCAG 2.3.3 (Animation from Interactions) concern, not just a style
+   preference -- users who set prefers-reduced-motion get essentially
+   instant transitions instead of being overridden. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

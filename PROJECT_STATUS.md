@@ -751,3 +751,479 @@ export buttons, debounced query building) — backend-first sequencing,
 confirmed with user before Prompt 4 started. "My saved screens"
 list/rename/delete CRUD for logged-in users — confirmed with user as
 deferred, not called for by Prompt 4's own spec.
+
+## Session: Independent review pass (tech-debt audit + code review), then Prompt 5 backend start
+
+Ran `engineering:tech-debt` and `engineering:code-review` skills as an
+independent pass before starting Prompt 5, per user request to use the
+available skills more fully. Findings and fixes below — this session
+also started Prompt 5 (Company Detail Page) backend work.
+
+**Tech-debt audit findings (prioritized):** `CODECOV_TOKEN`/CI
+coverage-diff gate never activated since Prompt 1 (still open); Docker
+named-volume-shadows-rebuilt-image trap recurred 3x, never systematized
+(now documented in the new README.md); pre-commit hooks configured but
+never installed (fixed this session, see below); no README.md (fixed
+this session); real week-long IndianAPI usage vs. budget estimate still
+never measured; cron times never checked against real NSE market hours
+in a live deployment; `market_data.index_history` confirmed dead (zero
+writers anywhere in the codebase) — its docstring was stale, claiming
+the index-source question was still open when Prompt 3 had already
+resolved it as "no" (fixed this session, see below).
+
+**Code review findings** (IndianAPI client/parsers, evaluator,
+CSRF/cookies, snapshot builder, technical scanners, watchlist isolation):
+compliance-critical code confirmed solid — forbidden-endpoint guard,
+allowlist parsers, no-eval evaluator, and CSRF boundary all enforce
+CLAUDE.md's rules in code, not just convention, each backed by a
+specific test. One real, if minor, finding:
+`snapshot.py::_latest_per_symbol`'s comment claimed tied-date rows
+resolve "deterministically," but the query has no tiebreak `ORDER BY` —
+the project's own test correctly hedges this (`revenue in (200000,
+225000)`) rather than asserting a single value, so the comment
+overclaimed relative to the code's actual behavior and the test's own
+honesty. Not fixed this session (flagged, not blocking); a few other
+low-severity suggestions (CSRF compare not constant-time, one
+defense-in-depth gap in `evaluator.py`'s `BETWEEN` handling) noted but
+not required.
+
+**Fixed this session (quick items):**
+- `market_data.py`'s `IndexHistory` docstring corrected to state plainly
+  that no ingestion writes to it and none is planned (was stale, still
+  phrased as "an open question for Prompt 3").
+- `.pre-commit-config.yaml` hooks actually installed
+  (`.git/hooks/pre-commit`) — real caveat: the hook invokes the
+  `pre-commit` package, which must be installed on whatever machine runs
+  `git commit` (the Windows host, not Docker) or it fails closed with a
+  clear error.
+- `README.md` written (stack, setup, the volume-shadowing fix, commands,
+  pre-commit caveat, doc pointers) — there was none before.
+- **Known issue, not fixed**: installing the pre-commit hook left a
+  stale, empty `.git/index.lock` that this sandbox could not remove
+  (permission denied on the mounted filesystem) — user needs to delete
+  `C:\FP\.git\index.lock` manually before their next `git add`/`commit`.
+- **New, real finding, not fixed**: running `ruff check app tests`
+  (project's own pinned 0.8.4, project's own `pyproject.toml` config)
+  surfaced 74 pre-existing E501/import-order errors across files this
+  session didn't touch — contradicting this project's own prior
+  "ruff check clean" claims from several earlier sessions. Most likely
+  cause: pre-commit (just installed this session) was never running
+  before, so nothing was enforcing `ruff format`'s line-wrapping on
+  local commits, and there's no strong evidence the CI lint step has
+  actually been exercised against a real PR (this repo's history is
+  direct commits to `main`, not PRs). Not mass-fixed this session (out
+  of scope for what was asked) — flagged as a new tech-debt item.
+
+**Prompt 5 (Company Detail Page) — started, backend-first:**
+
+Two real data gaps surfaced before writing the endpoint, both resolved
+with the user via AskUserQuestion rather than guessed:
+
+1. **Operating Profit / OPM%** for the quarterly financial trend chart —
+   `OperatingIncome` was already being fetched from `/stock`'s
+   `stockFinancialMap` for the ROCE calculation
+   (`parsers.py::parse_stock_financials`) but discarded afterward, never
+   persisted. Fixed: added `operating_profit`/`opm_pct` columns to
+   `fundamentals.annual`/`quarterly` (migration
+   `a1e5c7d92f04_add_operating_profit_opm.py`), parser now returns both,
+   `worker.py::_write_fundamentals` persists both. New tests in
+   `test_indianapi_fundamentals.py` (including a real caught bug free —
+   confirmed `opm_pct` is `None`, not a crash, when `OperatingIncome` is
+   absent). **Migration not yet applied against a real DB** — run
+   `docker compose exec backend alembic upgrade head` before trusting
+   this.
+2. **Dividend yield** — the only ingested dividend data
+   (`/corporate_actions`'s `dividends` table) is passed through unparsed;
+   Indian dividends are commonly declared as a percentage of face value,
+   not a rupee amount, and face value isn't ingested anywhere. Real API
+   shape not yet verified (this sandbox's network is blocked from
+   `stock.indianapi.in`, same constraint as every prior verification
+   step). Wrote `scripts/verify_dividend_data.py` (BAJFINANCE + ITC, both
+   `/corporate_actions` and `/stock`'s thinner embedded field) —
+   **needs to be run for real and the output pasted back** before
+   dividend yield can be implemented. Until then, the company detail
+   endpoint returns `dividend_yield: null,
+   dividend_yield_available: false` rather than a guess.
+
+**Built this session:**
+- `app/services/company_detail.py` — pure, testable assembly functions
+  for every Prompt 5 section: snapshot (CMP/day-change from
+  `PriceHistory`, market cap/P/E/ROE/ROCE from existing tables,
+  book value derived as `close/ptb`), multi-year annual/quarterly
+  financials with real period counts (not overclaimed), DuPont
+  breakdown (reuses already-computed `net_margin`/`asset_turnover`/
+  `equity_multiplier`, cross-checked against the independently-stored
+  `roe` as a sanity check — a real bug was caught and fixed here, see
+  below), shareholding trend with a promoter-pledge flag (>10%, a
+  documented design choice not an industry standard), valuation
+  history (`ev_ebitda` always null, never estimated), corporate actions
+  timeline, news feed, sector-based peer comparison, and custom compare
+  (2-4 symbols). Deliberately independent of the screener's Redis-cached
+  snapshot (different access pattern — one company's full history vs.
+  ~100 companies' latest row).
+- `app/api/routers/companies.py` — `GET /companies/{symbol}` (404 for
+  unknown, case-insensitive) and `GET /companies/compare/custom`
+  (validates 2-4 distinct symbols, dedupes repeats, 400 outside that
+  range). No benchmark-overlay route or field at all, per the resolved
+  `index_history` decision.
+- **Real bug caught by writing the test, not just running it**: the
+  DuPont `computed_roe` formula initially divided by 100
+  (`net_margin * asset_turnover * equity_multiplier / 100`), which is
+  wrong given `net_margin` is already stored as a percentage — produced
+  0.3 instead of 30.0 against a hand-picked example
+  (10.0 x 1.5 x 2.0). Caught by
+  `test_dupont_section_computed_roe_matches_reported_within_rounding`
+  asserting the real expected value rather than just checking "it
+  runs," fixed before this was ever exercised against real data.
+- `tests/test_company_detail.py` — 20 tests covering the service layer
+  and HTTP layer, synthetic `ZQDETAIL*` symbols (same discipline as
+  `test_screener_snapshot.py`).
+- Ruff-clean (project's pinned 0.8.4, actual `pyproject.toml` config) on
+  every file touched this session. Syntax-checked (`py_compile`-
+  equivalent) on all of them.
+
+**Not yet verified for real — needs Docker** (this sandbox has no
+Postgres/Docker, same constraint as every session's first pass):
+migration not applied, tests not run, mypy not run (timed out in this
+sandbox even standalone). Run, in order:
+```
+docker compose exec backend alembic upgrade head
+docker compose exec backend pytest --cov
+docker compose exec backend ruff check .
+docker compose exec backend mypy app
+docker compose exec backend python scripts/verify_dividend_data.py
+```
+
+**Still open before Prompt 5 backend is "done":** dividend yield
+parsing (blocked on the verify script's real output, see above);
+standalone-financials verification (only `consolidated` is ever
+ingested — whether IndianAPI's `/stock` response distinguishes
+standalone at all was never checked; `basis_available: ["consolidated"]`
+returned honestly rather than a fake toggle). Frontend for Prompt 5
+(SSR page, `lightweight-charts` candlestick chart, DuPont visual
+breakdown, peer/compare UI) not started — backend-first, same
+sequencing as every prior prompt.
+
+## Session (same day): real verification results, dividend yield closed out, a real production bug caught
+
+User ran the four verification commands for real, against the real dev
+Postgres/Docker stack (this sandbox still has neither):
+
+- **Migration applied cleanly**: `d4f7a9c21b3e -> a1e5c7d92f04`.
+- **168/168 tests passed, 84% coverage** (`company_detail.py` at 96%,
+  `companies.py` router at 100%).
+- **mypy: 91 errors found.** Almost all pre-existing (technical_scanners.py,
+  evaluator.py, snapshot.py, client.py, most of worker.py, cookies.py,
+  config.py, export.py, bhavcopy files, query.py, main.py — none of
+  these were touched this session). 7 were real, in
+  `company_detail.py`, from this session's own new code — all fixed:
+  two spots where `x not in (None, 0)` doesn't narrow types for mypy the
+  way an explicit `is not None and x != 0` does (same class of thing
+  Prompt 2 hit with `slowapi`/stringified annotations — mypy narrowing
+  is genuinely subtle, not a one-time gotcha); one spot where `None in
+  (a, b, c)` doesn't narrow each variable individually; two spots where
+  reusing a loop variable name (`v`, `a`) for an unrelated `.get()`
+  result later in the same function confused mypy's type inference for
+  that name. **Not yet re-run for real after these fixes** — please run
+  `docker compose exec backend mypy app` again to confirm 0 new errors
+  from this session's code (the ~84 pre-existing ones are untouched,
+  separate tech debt, not a regression).
+- **`scripts/verify_dividend_data.py` ran for real** against BAJFINANCE
+  and ITC. Real, important finding: `/corporate_actions`'s `dividends`
+  table (header `['Record Date', 'Ex-Date', 'Dividend Percentage',
+  'Details']`) can split ONE dividend announcement across multiple
+  same-date rows that must be summed — BAJFINANCE's 2026-06-30 payout
+  appeared as two rows ("60%" + "540%" = the true "600%"/Rs 6 total
+  confirmed by the embedded /stock field). Meanwhile /stock's embedded
+  `stockCorporateActionData.dividend[]` field gives one row per
+  announcement with a direct rupee `value` (Rs 6, not a percentage) —
+  no face-value conversion needed at all (face value isn't ingested
+  anywhere). Decided: dividend yield sources from the embedded field,
+  not the percentage table.
+
+**A real, independently-discovered bug in already-shipped Prompt 4
+code**, found only because real dividend data was inspected this
+session: `_ingest_corporate_actions_one` took `row[-1]` (the last
+column) as `ratio_or_amount` unconditionally. For the real, now-confirmed
+`dividends` header above, the last column is `Details` — a long
+free-text paragraph, not the percentage — silently truncated to 64
+characters by `CorporateAction.ratio_or_amount`'s column width (a width
+that only makes sense for a short value like "600%", which was a real
+clue in hindsight). Never caught by a unit test (none exercised a
+realistic multi-column fixture) or the smoke test (which never asserted
+the stored value's content). **Fixed**: new `_extract_ratio_or_amount`
+helper in `app/worker.py` looks up the header for a
+percentage/ratio/amount-named column instead of blindly taking the last
+one, falling back to second-to-last (not last) if no header name
+matches. `splits`/`bonus`/`rights` headers were NOT independently
+verified this session (only `dividends` was) — the fallback is written
+defensively rather than assuming the same layout holds. 6 new tests in
+`tests/test_worker_corporate_actions.py`. **This needs a real re-run of
+the corporate actions ingestion job to confirm the fix against live
+data** — the existing stored rows in any already-running dev/prod
+database still have the old, wrong `Details`-column values until the
+next `ingest_corporate_actions_weekly` run.
+
+**Dividend yield implemented, closing out the last open item:**
+- `market_data.DividendRecord` (new table, migration
+  `b7f3a8e14c62_add_dividend_records.py`): symbol, ex_date,
+  amount_per_share, dividend_type. Deliberately separate from
+  `CorporateAction` — different source, different shape, avoids the
+  double-counting/face-value problems above entirely.
+- `parsers.py::parse_stock_dividends` — extracts real fields (`xdDate`,
+  `value`, `interimOrFinal`) from /stock's embedded field, already
+  fetched daily, no new API call. 5 new tests in
+  `tests/test_indianapi_dividends.py` using the exact real captured
+  BAJFINANCE shape.
+- `worker.py::_write_dividends` — wired into `_ingest_one_stock`,
+  delete-and-reinsert per symbol (same safe pattern as corporate
+  actions, for the same reason: no established unique key across
+  repeated calls).
+- `company_detail.py`'s snapshot section now computes a real
+  trailing-12-month `dividend_yield`, with `dividend_yield_available`
+  correctly distinguishing "verified zero" (dividend history exists,
+  none in the trailing window — returns `0.0`) from "no data ingested at
+  all" (`None`) — 3 new tests covering both cases plus the normal
+  multi-dividend-sum case.
+
+**Not yet verified for real (this sandbox still has no Docker):** the
+new `b7f3a8e14c62` migration, the corporate-actions bug fix against live
+data, and all new tests in this follow-up round. Run, in order:
+```
+docker compose exec backend alembic upgrade head
+docker compose exec backend pytest --cov
+docker compose exec backend mypy app
+```
+Then, to see the corporate-actions fix reflect in real data, either wait
+for the next scheduled `ingest_corporate_actions_weekly` run or
+re-trigger it manually.
+
+**Prompt 5 backend is now fully closed out** — all three real data gaps
+from this session (operating_profit/opm_pct, dividend yield,
+standalone-financials honesty) resolved with real evidence, not guesses.
+Next: Prompt 5 frontend (SSR page, `lightweight-charts` candlestick
+chart, DuPont visual breakdown, peer/compare UI) — not started.
+
+## Session (same day): mypy triage — fix a few, don't mass-fix 91
+
+User re-ran `mypy app` for real after the dividend-yield/bug-fix round:
+87 errors remained (down from 91 — confirms `company_detail.py`'s
+earlier fixes held, and it introduced zero new errors). Asked whether
+fixing all 91/87 was a good idea — answer: no, not as one mechanical
+pass. Most are pre-existing, scattered across 14 files including
+compliance-critical ones (`evaluator.py`), and bundling a wide
+type-safety refactor into Prompt 5's flow risks a regression for no
+behavioral upside. Triaged into three buckets instead:
+
+**Fixed (trivial, safe):**
+- `types-openpyxl` stub added to `requirements-dev.txt` (real current
+  version confirmed: `3.1.5.20260724`, matching the pinned `openpyxl`).
+- `app/api/routers/screener.py::_parse_or_400` — added the missing
+  `-> QueryNode` return annotation.
+
+**Fixed (investigated first, confirmed not real bugs):**
+- `core/config.py`'s "missing named argument jwt_secret/indianapi_key"
+  — mypy doesn't know `pydantic-settings` fills required fields from
+  environment variables at runtime (confirmed: the app already runs for
+  real with these unset as Python defaults). Added the `pydantic.mypy`
+  mypy plugin to `pyproject.toml`'s `[tool.mypy]` rather than an ignore
+  — teaches mypy pydantic's real semantics instead of silencing the
+  symptom.
+- `indianapi/technicals.py`'s `compute_macd` — a genuine mypy
+  list-invariance nitpick (`[None] * n` infers as `list[None]`, and
+  `list` is invariant, so concatenating it with `list[float | None]`
+  doesn't typecheck even though it's correct at runtime). Fixed by
+  giving the padding list an explicit `list[float | None]` annotation;
+  also removed a now-stale `# type: ignore[arg-type]` mypy itself
+  flagged as unused.
+
+**Not fixed — logged as a dedicated future item, not mixed into this
+session:** the remaining ~83 errors, mostly the same "dict `.get()`
+result compared against None without narrowing" shape already fixed
+once in `company_detail.py`, spread across `technical_scanners.py`,
+`evaluator.py`, `snapshot.py`, `bhavcopy/validation.py`; a real design
+question in `worker.py`/`indianapi/client.py` (`IndianApiClient.get()`
+returns `dict | list`, but every call site assumes `dict` — needs a
+decision, not a quick patch); `services/export.py`'s `Sequence` vs
+`list` argument typing; `core/cookies.py`'s kwarg-spread pattern;
+`main.py`'s exception-handler signature. **Needs its own session**, with
+its own full test + mypy re-run afterward, same discipline as
+everything else here.
+
+**Not yet verified for real**: this round's four fixes, against the
+real toolchain. Run `docker compose exec backend mypy app` again to
+confirm 87 → 83 (the two "confirmed not bugs" fixes should each clear
+multiple line-errors) with no new errors introduced.
+
+---
+
+## Session: Prompt 8 design tokens pulled forward (2026-08-03)
+
+**Context**: before starting Prompt 5's frontend, user asked to be
+interviewed on frontend direction ("top of class piece of art"). Answers:
+pull Prompt 8's design system forward now rather than styling later;
+explicitly beat screener.in/Tickertape/Zerodha Console visually; review
+one section at a time; charts should be "rich" (hover, zoom/pan, range
+selector).
+
+**Built and reviewed before implementation**: a first-pass token
+proposal was self-audited before writing any code (real WCAG contrast
+math run via a Python script, not eyeballed) and several real issues
+were found and fixed *before* implementation:
+- Layer-depth colors (`base`/`surface`/`elevated`) originally computed
+  to a 1.06–1.10 contrast ratio — imperceptible. Widened and reverified:
+  1.20 / 1.32 / 1.58, with a `border` token at 3.08:1 against base
+  (clears WCAG 1.4.11's 3:1 requirement for meaningful UI boundaries).
+- Fraunces (display serif) was originally proposed for the hero CMP
+  number — reversed; every actual figure stays in Inter + tabular-nums,
+  Fraunces reserved for headings/editorial copy only.
+- Red/green gain-loss needed a hard rule, not just color: ~8% of men
+  have red-green color blindness, so every gain/loss render must carry
+  a redundant arrow/sign cue. Enforced by construction via a new
+  `Delta` component rather than left as a convention to remember.
+- Motion and chart-styling sections of BUILD_PLAN Prompt 8 were missing
+  from the first pass entirely — added prefers-reduced-motion handling
+  globally and deferred chart restyling explicitly (not silently
+  dropped) to when `lightweight-charts` is actually installed.
+- The existing `Disclaimer.tsx` (tiny `text-gray-500` footer text) was
+  flagged as a real compliance-visibility gap against CLAUDE.md rule 4
+  and restyled as a legible bordered band — the compliance *text* itself
+  was left untouched (the existing test asserts the exact phrase; only
+  presentation changed).
+
+**Files changed**:
+- `frontend/tailwind.config.cjs` — full token set (color/type/spacing),
+  replacing the Prompt-8 placeholder comment.
+- `frontend/src/app/layout.tsx` — Fraunces + Inter via `next/font/google`
+  (`display: "swap"`, latin subset), applied to `<html>`/`<body>`.
+- `frontend/src/app/globals.css` — `prefers-reduced-motion` handling.
+- `frontend/src/components/Disclaimer.tsx` — restyled only.
+- `frontend/src/components/Delta.tsx` (new) — gain/loss primitive with
+  color + arrow + aria-label, the only sanctioned way to render a
+  gain/loss figure app-wide.
+- `frontend/src/components/Skeleton.tsx` (new) — skeleton-loader
+  primitive per the motion rule.
+- `frontend/src/components/__tests__/Delta.test.tsx` (new) — 4 tests.
+- `docs/DESIGN_SYSTEM.md` (new) — rationale doc; tailwind.config.cjs
+  remains the source of truth for values.
+
+**Verified**: `tailwind.config.cjs` loads as valid JS and exports the
+expected token keys (`node -e "require('./tailwind.config.cjs')"` — real
+command, output captured this session).
+
+**Verified for real** (user's Docker toolchain, output captured):
+
+```
+docker compose exec frontend npm run lint    -> clean, no output
+docker compose exec frontend npm test        -> 2 files, 5 tests passed
+docker compose -f docker-compose.yml build frontend  -> image built OK
+```
+
+### The build failure that took three rounds to diagnose
+
+`docker compose exec frontend npm run build` failed twice with
+`TypeError: Cannot read properties of null (reading 'useContext')` while
+prerendering Next's internal `/_global-error` route, plus a flood of
+"Each child in a list should have a unique key prop" warnings from
+Next-internal `<meta>`/`<head>`/`<html>` render calls.
+
+**Root cause: running a production build inside the *dev* container**,
+where docker-compose.dev.yml sets `NODE_ENV=development`. That mixes
+React's development and production bundles in one build and leaves the
+hook dispatcher null. Matches upstream reports (vercel/next.js#85668,
+#84994, #86178), where one reporter resolved the identical error purely
+by fixing `NODE_ENV`; Next's own "non-standard NODE_ENV" warning links
+the same doc page.
+
+**Wrong turns worth recording, so they aren't repeated:**
+- The `NODE_ENV` warning was visible in the *first* failing build and was
+  explicitly dismissed at the time as "a quirk of where the command ran,
+  not a config bug." That was the wrong call — it was the actual cause.
+  The warning was right there in the output both times.
+- Adding `frontend/src/app/global-error.tsx` was tried as a fix on the
+  theory that it would replace the internal default. **It does not** —
+  Next generates `/_global-error` regardless. The file was kept anyway
+  (BUILD_PLAN Prompt 8 wants real error states, and shipping Next's
+  unstyled default in production would be poor), but its docstring was
+  corrected to record the dead end rather than claim a fix it never made.
+
+**Two genuine pre-existing bugs found in the production path while
+chasing this** — both would have broken the first-ever production image
+build, and neither is related to the design tokens:
+
+1. **No `.dockerignore` existed anywhere in the repo.** The builder stage
+   runs `COPY --from=deps /app/node_modules ./node_modules` and then
+   `COPY . .`, so the host's `node_modules` was copied straight over the
+   clean `npm ci` tree — non-reproducible images, and exactly the
+   "duplicate/mismatched React copies" failure mode reported upstream.
+   Fixed: added `frontend/.dockerignore`.
+2. **`frontend/public/` did not exist**, but the runner stage does
+   `COPY --from=builder /app/public ./public`, which fails the image
+   build outright. Fixed: added `frontend/public/.gitkeep` with a comment
+   explaining why the directory must not be deleted.
+
+Also pinned `ENV NODE_ENV=production` explicitly in the Dockerfile's
+builder stage (it was only set in the runner stage, after the build), so
+an image build can't inherit a bad value from the environment.
+
+**Clean build evidence** (`docker compose -f docker-compose.yml build
+frontend`): no NODE_ENV warning, no key-prop warnings, `/_global-error`
+prerendered without incident, 3/3 static pages generated, routes `/` and
+`/_not-found`, image `fp-frontend:latest` exported.
+
+**Housekeeping**: `frontend/node_modules` on the host was left in a
+broken, partially-installed state by sandbox `npm install` attempts
+during this session (an `EPERM` prevented full cleanup). It is shadowed
+by the `frontend_node_modules` named volume in dev and now excluded by
+`.dockerignore` in the image build, so it affects nothing — but it should
+be deleted from a real shell.
+
+**Next**: Prompt 5 frontend company detail page, snapshot header first,
+per the agreed one-section-at-a-time review cadence.
+
+### Ruff cleanup on the staged files (2026-08-03)
+
+Ran real ruff 0.8.4 (matching the pinned version in
+`.pre-commit-config.yaml`) against exactly the files staged for the
+backend commit. Fixed all 10 findings — 4 E501 in
+`app/api/routers/screener.py`, 5 E501 + 1 unsorted import block in
+`app/worker.py` — by running the project's own `ruff format` (which is
+already a declared pre-commit hook, so this is compliance with the
+repo's stated style, not a new opinion) plus `ruff check --fix`.
+`tests/test_company_detail.py` was also reformatted. Verified after:
+`ruff check` → "All checks passed", `ruff format --check` → "16 files
+already formatted", and all three modified files compile.
+
+**Two things this surfaced that are NOT fixed and will block a
+hook-verified commit:**
+
+1. `ruff-format` across the *whole* backend would reformat **40 files /
+   ~1662 lines**. The hooks were installed only this session, so most of
+   the repo has never been formatted. That belongs in its own commit —
+   mixing 1662 lines of pure formatting into a feature commit would
+   make the feature diff unreviewable.
+2. The `mypy` pre-commit hook still fails. Per the user's real
+   `docker compose exec backend mypy app` run earlier this session there
+   are ~81 remaining errors, and two of them sit in files staged for this
+   commit (`app/worker.py`, `app/main.py`). `worker.py`'s is the known
+   design question — `IndianApiClient.get()` is typed `dict | list` while
+   every call site assumes `dict` — which needs a deliberate decision,
+   not a patch.
+
+**Decision (Option A)**: this session's two commits go in with
+`--no-verify`, as a deliberate, one-time, documented exception — *not* a
+new habit. Justification: every hook that fails does so for a
+pre-existing reason that predates this session (the hooks were installed
+partway through it, against a repo that had never been formatted or
+type-clean), and blocking a verified, tested feature commit on ~1662
+lines of unrelated reformatting plus an open API-design question would
+be the wrong trade. What *is* verified for these commits, with real
+captured output: backend 182/182 pytest, frontend lint clean, frontend
+5/5 tests, production image builds, and ruff clean on every staged file.
+
+**Follow-up owed, before `--no-verify` is ever reached for again**: one
+dedicated session that (a) commits a repo-wide `ruff format` on its own,
+(b) resolves the `IndianApiClient.get() -> dict | list` design question,
+(c) clears the remaining mypy backlog, then (d) confirms
+`pre-commit run --all-files` passes. Until that lands, the toolchain
+gate is decorative, and that should be uncomfortable.

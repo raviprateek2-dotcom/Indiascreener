@@ -1,0 +1,22 @@
+# Without this file, the production Dockerfile's `COPY . .` (builder
+# stage) copies the *host* node_modules straight over the clean
+# `npm ci` tree copied from the deps stage the line before — silently
+# replacing a verified dependency install with whatever happens to be on
+# the developer's machine. That's the documented cause of the
+# "duplicate/mismatched React copies" class of build failure
+# (vercel/next.js#85668), and it also makes the image build
+# non-reproducible and needlessly slow.
+node_modules
+.next
+npm-debug.log*
+
+# Dev-only tooling that has no business in a production image.
+Dockerfile
+Dockerfile.dev
+.dockerignore
+vitest.config.ts
+vitest.setup.ts
+src/**/__tests__
+coverage
+.env
+.env.*

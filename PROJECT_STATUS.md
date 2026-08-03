@@ -1607,3 +1607,61 @@ about it -- the guess cost two round trips, the file read cost one.**
 - Recharts 2.x is on a no-longer-maintained branch, now backing five
   charts.
 - No `.gitattributes`, hence the CRLF warnings on every `git add`.
+
+### CLAUDE.md rule 2 violation at the storage layer -- found and fixed
+
+Found while reading the market-pulse data **before** starting Prompt 6,
+which reads exactly this cache.
+
+`_do_ingest_market_wide` stored `{"raw": <full IndianAPI response>}` into
+`market_pulse.snapshot_cache` for all five cached endpoints, carrying a
+comment asserting "nothing here is analyst/forecast data". That comment
+was wrong: `/trending` carries `overall_rating`, `short_term_trends` and
+`long_term_trends` -- the exact fields rule 2 names -- and
+`/NSE_most_active`, `/BSE_most_active` and `/price_shockers` carry the
+same category under camelCase keys. Both facts were already recorded in
+docs/PROMPT3_DATA_DICTIONARY.md and re-confirmed by this session's OHLC
+probe.
+
+**My first diagnosis was wrong in an instructive way.** I reported the
+allowlist parsers as missing for these endpoints. They weren't --
+`_parse_trend_item` already existed, with a comment stating the rating
+fields are excluded on all four. Ruff rejected my duplicate definitions
+and forced a proper look. The real gap was narrower and worse: **the
+parsers existed and the storage path simply never called them.** Someone
+did the compliance work; the worker bypassed it.
+
+Fixed:
+- Container-level parsers in `parsers.py` unwrapping each endpoint's
+  envelope and delegating to the existing item allowlists, plus
+  `SNAPSHOT_PARSERS` mapping cache type -> parser.
+- `worker.py` stores `SNAPSHOT_PARSERS[cache_type](raw)`. The endpoint
+  list is now the module-level `_MARKET_WIDE_SNAPSHOT_ENDPOINTS`, so a
+  new cached endpoint without a parser fails a test rather than silently
+  storing raw.
+- Migration `c3d9e15a7b84` deletes existing `snapshot_cache` rows, which
+  contained the excluded fields. A migration, not a script, because the
+  purge must happen in every environment; safe because the table is a
+  pure cache the worker repopulates. `downgrade()` is deliberately a
+  no-op -- restoring that data would be the bug.
+- `tests/test_snapshot_stripping.py`, 6 tests. The assertion serialises
+  the payload and scans for `rating`/`trend` rather than checking known
+  key names, so a field IndianAPI adds tomorrow fails too. Fixtures use
+  the real camelCase spellings, since a snake_case-only strip would pass
+  a naive test and still leak.
+
+**Why the existing tests missed it**: `test_indianapi_compliance.py` is
+entirely client-layer (forbidden endpoints never called, routers never
+import the client). Nothing asserted what reaches the database. That is
+now covered.
+
+**Scope decision confirmed with the user (2026-08-03)**: the strip list
+extends to `/NSE_most_active`, `/BSE_most_active` and `/price_shockers`,
+which CLAUDE.md doesn't enumerate but which carry the same category of
+content the rule exists to exclude. **CLAUDE.md rule 2 should be updated
+to name them**, so the next reader doesn't have to rediscover this.
+
+**Verified**: `alembic upgrade head` applied, 200/200 pytest,
+`test_snapshot_stripping.py` at 100% coverage, ruff clean. All five
+endpoints confirmed clean by running the real worker path against
+real-shaped fixtures.

@@ -147,6 +147,19 @@ async def ingest_market_wide(ctx: dict[str, Any]) -> None:
         logger.info("%s already running, skipping this tick", job_type)
 
 
+# (market_pulse.snapshot_cache.type, IndianAPI path). Module-level so
+# tests can assert every cached endpoint has an allowlist parser in
+# parsers.SNAPSHOT_PARSERS -- adding one here without a parser now fails
+# a test instead of silently storing an unstripped response.
+_MARKET_WIDE_SNAPSHOT_ENDPOINTS: list[tuple[str, str]] = [
+    ("trending", "/trending"),
+    ("shockers", "/price_shockers"),
+    ("most_active_nse", "/NSE_most_active"),
+    ("most_active_bse", "/BSE_most_active"),
+    ("52wk_hilo", "/fetch_52_week_high_low_data"),
+]
+
+
 async def _do_ingest_market_wide(db: Session, client: IndianApiClient) -> tuple[int, int]:
     if not should_allow(db, Priority.MARKET_WIDE):
         return 0, 0
@@ -154,23 +167,23 @@ async def _do_ingest_market_wide(db: Session, client: IndianApiClient) -> tuple[
     succeeded = failed = 0
     now = dt.datetime.now(dt.UTC)
 
-    snapshot_endpoints = [
-        ("trending", "/trending"),
-        ("shockers", "/price_shockers"),
-        ("most_active_nse", "/NSE_most_active"),
-        ("most_active_bse", "/BSE_most_active"),
-        ("52wk_hilo", "/fetch_52_week_high_low_data"),
-    ]
-    for cache_type, path in snapshot_endpoints:
+    for cache_type, path in _MARKET_WIDE_SNAPSHOT_ENDPOINTS:
         try:
             raw = await client.get(path)
             record_call(db, path)
             existing = (
                 db.query(SnapshotCache).filter(SnapshotCache.type == cache_type).one_or_none()
             )
-            payload = {"raw": raw}  # parsed shape varies per endpoint; store raw + refreshed_at,
-            # full-fidelity parsing happens at read time in Prompt 4/5 —
-            # exclusion still applies (nothing here is analyst/forecast data).
+            # Parsed through the endpoint's allowlist BEFORE storage, not
+            # at read time. This previously stored `{"raw": raw}` with a
+            # comment claiming "nothing here is analyst/forecast data" —
+            # that was wrong: /trending carries overall_rating,
+            # short_term_trends and long_term_trends (the exact fields
+            # CLAUDE.md rule 2 names), and the most-active and shocker
+            # endpoints carry the same category under camelCase keys.
+            # Filtering on the way out would be a denylist; rule 2
+            # requires the allowlist to run before the data lands.
+            payload = parsers.SNAPSHOT_PARSERS[cache_type](raw)
             if existing is None:
                 db.add(SnapshotCache(type=cache_type, data_json=payload, refreshed_at=now))
             else:

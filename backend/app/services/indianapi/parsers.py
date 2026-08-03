@@ -413,3 +413,89 @@ def parse_ipo_item(raw: dict) -> dict:
         "bidding_end_date": raw.get("bidding_end_date"),
         "listing_date": raw.get("listing_date"),
     }
+
+
+# ---------------------------------------------------------------------------
+# Market-pulse snapshot parsers -- CLAUDE.md rule 2.
+#
+# The item-level allowlists these call (_parse_trend_item and
+# parse_52_week_high_low_item) already existed and already excluded the
+# rating/trend fields correctly. What was missing was the container
+# level: _do_ingest_market_wide stored `{"raw": <full response>}` and
+# never called them, so the excluded fields reached the database anyway.
+# These unwrap each endpoint's envelope so the worker has something to
+# call.
+#
+# Allowlist, not denylist: every field in the output is named here, so
+# anything IndianAPI adds later is excluded by default. Filtering at
+# read time would be a denylist -- exactly what rule 2 prevents.
+#
+# Extending the exclusion to /NSE_most_active, /BSE_most_active and
+# /price_shockers (which CLAUDE.md doesn't enumerate) was confirmed with
+# the user on 2026-08-03: they carry the same category of content under
+# camelCase names, as recorded in docs/PROMPT3_DATA_DICTIONARY.md.
+# ---------------------------------------------------------------------------
+
+
+def _parse_trend_items(items: object) -> list[dict]:
+    if not isinstance(items, list):
+        return []
+    return [_parse_trend_item(item) for item in items if isinstance(item, dict)]
+
+
+def parse_trending(raw: dict) -> dict:
+    """/trending -> {"trending_stocks": {"top_gainers": [...], "top_losers": [...]}}"""
+    trending = raw.get("trending_stocks") or {}
+    return {
+        "top_gainers": _parse_trend_items(trending.get("top_gainers")),
+        "top_losers": _parse_trend_items(trending.get("top_losers")),
+    }
+
+
+def parse_most_active(raw: object) -> dict:
+    """/NSE_most_active and /BSE_most_active -> a bare list of items."""
+    return {"items": _parse_trend_items(raw)}
+
+
+def parse_price_shockers(raw: dict) -> dict:
+    return {
+        "nse": _parse_trend_items(raw.get("NSE_PriceShocker")),
+        "bse": _parse_trend_items(raw.get("BSE_PriceShocker")),
+    }
+
+
+def parse_52_week_high_low(raw: dict) -> dict:
+    """
+    Already clean upstream (no rating fields -- see the data dictionary),
+    but routed through an allowlist anyway so every cached endpoint is
+    protected by construction rather than by its current shape happening
+    to be harmless.
+    """
+    out: dict = {}
+    for envelope_key, out_key in (("NSE_52WeekHighLow", "nse"), ("BSE_52WeekHighLow", "bse")):
+        block = raw.get(envelope_key) or {}
+        out[out_key] = {
+            "high": [
+                parse_52_week_high_low_item(item)
+                for item in (block.get("high52Week") or [])
+                if isinstance(item, dict)
+            ],
+            "low": [
+                parse_52_week_high_low_item(item)
+                for item in (block.get("low52Week") or [])
+                if isinstance(item, dict)
+            ],
+        }
+    return out
+
+
+# Maps market_pulse.snapshot_cache.type -> the parser for that endpoint.
+# The worker iterates this rather than carrying its own branching, so a
+# new cached endpoint cannot be added without choosing a parser for it.
+SNAPSHOT_PARSERS = {
+    "trending": parse_trending,
+    "shockers": parse_price_shockers,
+    "most_active_nse": parse_most_active,
+    "most_active_bse": parse_most_active,
+    "52wk_hilo": parse_52_week_high_low,
+}

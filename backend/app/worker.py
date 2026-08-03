@@ -59,10 +59,11 @@ from app.models.content import IpoData, NewsArticle
 from app.models.core import Company, IndexMembership
 from app.models.fundamentals import Annual, Quarterly, ShareholdingPattern
 from app.models.funds import MutualFund, NavHistory, Returns
-from app.models.market_data import CorporateAction, PriceHistory, TechnicalIndicators
+from app.models.market_data import CorporateAction, PriceHistory, TechnicalIndicators, ValuationHistory
 from app.models.market_pulse import Commodity, SnapshotCache
 from app.models.ops import JobRun
 from app.services.indianapi import parsers, technicals, validation
+from app.services.screener.snapshot import refresh_snapshot_cache
 from app.services.indianapi.budget import Priority, record_call, should_allow
 from app.services.indianapi.client import CircuitOpenError, ForbiddenEndpointError, IndianApiClient
 from app.services.indianapi.locking import JobAlreadyRunningError, job_lock
@@ -367,6 +368,8 @@ async def _ingest_one_stock(db: Session, client: IndianApiClient, symbol: str) -
     record_call(db, "/stock")
     parsed = parsers.parse_stock(raw)
 
+    today = dt.date.today()
+
     company = db.get(Company, symbol)
     if company is not None and not company.exchange_bse and parsed["exchange_code_bse"]:
         company.exchange_bse = parsed["exchange_code_bse"]
@@ -378,8 +381,24 @@ async def _ingest_one_stock(db: Session, client: IndianApiClient, symbol: str) -
     # why this was deferred out of the original Prompt 3 pass.
     _write_fundamentals(db, symbol, raw)
 
+    # Valuation (pe/ptb/market_cap) — same response's keyMetrics, no
+    # extra API call. ev_ebitda deliberately left null, no verified
+    # source (see parsers.parse_stock_valuation's docstring).
+    valuation = parsers.parse_stock_valuation(raw)
+    if any(v is not None for v in valuation.values()):
+        val_row = (
+            db.query(ValuationHistory)
+            .filter(ValuationHistory.symbol == symbol, ValuationHistory.date == today)
+            .one_or_none()
+        )
+        if val_row is None:
+            val_row = ValuationHistory(symbol=symbol, date=today)
+            db.add(val_row)
+        val_row.pe = valuation["pe"]
+        val_row.ptb = valuation["ptb"]
+        val_row.market_cap = valuation["market_cap"]
+
     # Shareholding pattern.
-    today = dt.date.today()
     shareholding_raw = raw.get("shareholding") or []
     fields: dict[str, float] = {}
     for category in shareholding_raw:
@@ -478,6 +497,15 @@ async def ingest_price_technicals_daily(ctx: dict[str, Any]) -> None:
                         except Exception:  # noqa: BLE001
                             logger.exception("price/technicals ingestion failed for %s", symbol)
                             failed += 1
+                try:
+                    refresh_snapshot_cache(db)
+                except Exception:  # noqa: BLE001
+                    # Screener snapshot refresh is best-effort — a failure
+                    # here must not mark the whole ingestion job as failed,
+                    # since price/technicals data has already landed
+                    # successfully. get_cached_snapshot() falls back to a
+                    # cold-cache rebuild on the next screener request.
+                    logger.exception("screener snapshot refresh failed after %s", job_type)
                 _finish_job_run(db, run, succeeded, failed)
             except Exception as exc:  # noqa: BLE001
                 logger.exception("ingest_price_technicals_daily failed")

@@ -322,6 +322,31 @@ def parse_stock_financials(raw: dict) -> list[dict]:
     return results
 
 
+def parse_stock_valuation(raw: dict) -> dict:
+    """pe/ptb/market_cap from /stock's keyMetrics — real field names
+    confirmed from a captured Reliance response (see
+    docs/PROMPT3_DATA_DICTIONARY.md), not guessed at. No verified field
+    for EV/EBITDA anywhere in keyMetrics, so it's not extracted here —
+    left null downstream rather than estimated from unrelated figures."""
+    km = raw.get("keyMetrics") or {}
+
+    def _find(category: str, key: str) -> float | None:
+        for item in km.get(category) or []:
+            if item.get("key") == key:
+                value = item.get("value")
+                try:
+                    return float(value) if value is not None else None
+                except (TypeError, ValueError):
+                    return None
+        return None
+
+    return {
+        "pe": _find("valuation", "pPerEExcludingExtraordinaryItemsMostRecentFiscalYear"),
+        "ptb": _find("valuation", "priceToBookMostRecentFiscalYear"),
+        "market_cap": _find("priceandVolume", "marketCap"),
+    }
+
+
 def parse_ipo_item(raw: dict) -> dict:
     return {
         "symbol": raw.get("symbol"),

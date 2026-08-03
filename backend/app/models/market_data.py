@@ -65,8 +65,15 @@ class ValuationHistory(Base):
     symbol: Mapped[str] = mapped_column(ForeignKey("core.companies.symbol"), nullable=False)
     date: Mapped[dt.date] = mapped_column(Date, nullable=False)
     pe: Mapped[float | None] = mapped_column(Numeric(12, 4))
+    # No verified IndianAPI field for EV/EBITDA (no direct field, and
+    # estimating it from net-debt + per-share EBITDA figures would be a
+    # fabrication rather than a real number) — left null rather than
+    # guessed at. See docs/PROMPT3_DATA_DICTIONARY.md.
     ev_ebitda: Mapped[float | None] = mapped_column(Numeric(12, 4))
     ptb: Mapped[float | None] = mapped_column(Numeric(12, 4))
+    # Added for Prompt 4 (screening needs a market-cap filter) — real
+    # field confirmed at /stock's keyMetrics.priceandVolume.marketCap.
+    market_cap: Mapped[float | None] = mapped_column(Numeric(20, 2))
 
 
 class CorporateAction(Base):

@@ -17,7 +17,7 @@ from app import worker
 from app.db.session import SessionLocal
 from app.models.core import IndexMembership
 from app.models.fundamentals import Annual, Quarterly
-from app.models.market_data import CorporateAction, PriceHistory, TechnicalIndicators
+from app.models.market_data import CorporateAction, PriceHistory, TechnicalIndicators, ValuationHistory
 from app.models.market_pulse import SnapshotCache
 from app.models.ops import ApiUsageLog, JobRun
 
@@ -89,6 +89,17 @@ async def main() -> None:
                 f"  latest annual row: FY={annual_sample.fiscal_year} revenue={annual_sample.revenue} "
                 f"net_profit={annual_sample.net_profit} eps={annual_sample.eps} roe={annual_sample.roe} "
                 f"roce={annual_sample.roce} debt_to_equity={annual_sample.debt_to_equity}"
+            )
+        val_sample = (
+            db.query(ValuationHistory)
+            .filter(ValuationHistory.symbol == symbol)
+            .order_by(ValuationHistory.date.desc())
+            .first()
+        )
+        if val_sample:
+            print(
+                f"  latest valuation row: date={val_sample.date} pe={val_sample.pe} "
+                f"ptb={val_sample.ptb} market_cap={val_sample.market_cap} ev_ebitda={val_sample.ev_ebitda}"
             )
         sample = (
             db.query(PriceHistory)

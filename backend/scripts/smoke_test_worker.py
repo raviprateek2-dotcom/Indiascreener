@@ -16,6 +16,7 @@ import asyncio
 from app import worker
 from app.db.session import SessionLocal
 from app.models.core import IndexMembership
+from app.models.fundamentals import Annual, Quarterly
 from app.models.market_data import CorporateAction, PriceHistory, TechnicalIndicators
 from app.models.market_pulse import SnapshotCache
 from app.models.ops import ApiUsageLog, JobRun
@@ -76,7 +77,19 @@ async def main() -> None:
         ph_count = db.query(PriceHistory).filter(PriceHistory.symbol == symbol).count()
         ti_count = db.query(TechnicalIndicators).filter(TechnicalIndicators.symbol == symbol).count()
         ca_count = db.query(CorporateAction).filter(CorporateAction.symbol == symbol).count()
-        print(f"{symbol}: price_history={ph_count} technical_indicators={ti_count} corporate_actions={ca_count}")
+        annual_count = db.query(Annual).filter(Annual.symbol == symbol).count()
+        quarterly_count = db.query(Quarterly).filter(Quarterly.symbol == symbol).count()
+        print(
+            f"{symbol}: price_history={ph_count} technical_indicators={ti_count} "
+            f"corporate_actions={ca_count} annual={annual_count} quarterly={quarterly_count}"
+        )
+        annual_sample = db.query(Annual).filter(Annual.symbol == symbol).order_by(Annual.fiscal_year.desc()).first()
+        if annual_sample:
+            print(
+                f"  latest annual row: FY={annual_sample.fiscal_year} revenue={annual_sample.revenue} "
+                f"net_profit={annual_sample.net_profit} eps={annual_sample.eps} roe={annual_sample.roe} "
+                f"roce={annual_sample.roce} debt_to_equity={annual_sample.debt_to_equity}"
+            )
         sample = (
             db.query(PriceHistory)
             .filter(PriceHistory.symbol == symbol)

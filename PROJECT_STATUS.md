@@ -449,11 +449,6 @@ sma_50/sma_200/rsi_14/macd values), and `market_data.corporate_actions`
 all populated correctly for 2 real Nifty 100 companies.
 
 **Not yet done, flagged rather than silently skipped:**
-- `fundamentals.Annual`/`Quarterly` (full financial statements from
-  `/stock`'s `financials.stockFinancialMap.{CAS,BAL,INC}`) — the real
-  field names inside those arrays were never individually verified, so
-  no parser/ingestion was written against a guess. Needs one more
-  verification pass before Prompt 4 needs this data.
 - Nifty 100 membership refresh is still a manual script
   (`seed_nifty100.py`), not a cron job — NSE's site wasn't reliably
   reachable without a browser-like User-Agent from this sandbox, and the
@@ -465,6 +460,40 @@ all populated correctly for 2 real Nifty 100 companies.
   measuring real IndianAPI usage after a full week against the
   recalculated budget estimate — can't be done until the worker has
   actually run on its real schedule for that long.
+
+## Session (same day): fundamentals backfill (closes the Prompt 3 gap, ahead of Prompt 4)
+
+While scoping Prompt 4 (Core Screening), confirmed with the user that
+the fundamentals gap above needed closing first — a fundamental screener
+can't screen on P/E/ROE/ROCE/debt-equity fields that are still empty.
+
+Resolved without any new API call — the real field names inside
+`/stock`'s `financials[].stockFinancialMap.{INC,BAL,CAS}` were sitting in
+data already captured during Prompt 3 Step 2
+(`backend/scripts/output/prompt3_raw_responses.json`), just never
+inspected at that depth. Added `parse_stock_financials` (computes
+ROE/ROCE/debt-to-equity/net margin/asset turnover/equity multiplier from
+the raw INC/BAL figures — none of these are direct fields) and wired it
+into the existing `_ingest_one_stock` job, which already fetches
+`/stock` daily — no extra API budget spent. Added
+`_annual_fiscal_year_label`/`_quarterly_label` helpers for the Indian
+Apr-Mar fiscal convention, verified against a real observed
+`EndDate`/`FiscalYear` pair rather than assumed. 7 new tests
+(`tests/test_indianapi_fundamentals.py`), 66/66 passing.
+
+**Verified with real evidence:** reran `scripts/smoke_test_worker.py` —
+`fundamentals.Annual` now has 7 rows and `Quarterly` 10 rows per company,
+with plausible real values (ABB's debt_to_equity=0.01, consistent with
+it being a famously low-debt company; Adani Energy Solutions'
+debt_to_equity=1.93, consistent with a capital-intensive power/infra
+business) — a sanity check on the computed ratios themselves, not just
+"the code ran."
+
+**Next:** Prompt 4 itself (query builder, whitelisted evaluator, screener
+API/UI, technical pattern detection) hasn't been started — this session
+only closed its main data dependency. User decided: shareable URLs via
+server-side storage (not URL-encoded), and to do this backfill before
+building the screener.
 
 ## Session (same day): data dictionary corrections — a real catch, not just polish
 

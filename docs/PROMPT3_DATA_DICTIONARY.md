@@ -185,6 +185,27 @@ cashflow/ratios/shareholding_pattern_quarterly/shareholding_pattern_yearly).
 Response is a flat dict of line-item → {period: value}. Clean, nothing to
 strip.
 
+### `/stock`'s `financials[]` — fundamentals, resolved (was deferred)
+
+Originally deferred out of Prompt 3 because the real field names inside
+`financials[].stockFinancialMap.{INC,BAL,CAS}` hadn't been verified.
+Resolved using a captured Reliance `/stock` response already on hand —
+no new API call needed. Real structure: `financials` is a list of period
+records, each with `Type` (`"Annual"` or `"Interim"`), `EndDate`, and
+`stockFinancialMap.{INC,BAL,CAS}` — each section a list of `{key,
+displayName, value}` items (e.g. `NetIncome`, `TotalRevenue`,
+`TotalEquity`, `TotalDebt`, `TotalAssets`, `TotalCurrentLiabilities`,
+`OperatingIncome`, `DilutedNormalizedEPS`). ROE, ROCE, debt/equity, net
+margin, asset turnover, and equity multiplier are NOT direct fields —
+computed from the raw INC/BAL numbers (see
+`app/services/indianapi/parsers.py::parse_stock_financials`).
+
+Real observation used to confirm the fiscal-quarter labeling convention
+rather than assume it: a period with `EndDate: "2026-06-30"` carried
+`FiscalYear: "2027"` in the raw response, confirming Q1 (Apr-Jun) belongs
+to the FY that *ends* the following March, not the calendar year it
+falls in.
+
 ### `/mutual_funds`, `/mutual_fund_search`
 
 Clean. `/mutual_funds` items include a `star_rating` (1–5, NAV/returns-

@@ -57,7 +57,7 @@ from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.content import IpoData, NewsArticle
 from app.models.core import Company, IndexMembership
-from app.models.fundamentals import ShareholdingPattern
+from app.models.fundamentals import Annual, Quarterly, ShareholdingPattern
 from app.models.funds import MutualFund, NavHistory, Returns
 from app.models.market_data import CorporateAction, PriceHistory, TechnicalIndicators
 from app.models.market_pulse import Commodity, SnapshotCache
@@ -278,6 +278,80 @@ async def ingest_stock_daily(ctx: dict[str, Any]) -> None:
         logger.info("%s already running, skipping this tick", job_type)
 
 
+def _annual_fiscal_year_label(end_date_str: str) -> str | None:
+    """Indian FY runs April-March; annual EndDate is always the closing
+    March 31. FY2025-2026 ends 2026-03-31."""
+    try:
+        end = dt.date.fromisoformat(end_date_str)
+    except ValueError:
+        return None
+    return f"{end.year - 1}-{end.year}"
+
+
+def _quarterly_label(end_date_str: str) -> str | None:
+    """Indian fiscal quarters: Q1=Apr-Jun, Q2=Jul-Sep, Q3=Oct-Dec,
+    Q4=Jan-Mar. Verified against real data: EndDate 2026-06-30 carried
+    FiscalYear=2027 in the raw response (Q1 of the FY that *ends* the
+    following March), confirming the +1 year rule below rather than
+    guessing at the convention."""
+    try:
+        end = dt.date.fromisoformat(end_date_str)
+    except ValueError:
+        return None
+    if end.month in (4, 5, 6):
+        quarter, fy_end_year = 1, end.year + 1
+    elif end.month in (7, 8, 9):
+        quarter, fy_end_year = 2, end.year + 1
+    elif end.month in (10, 11, 12):
+        quarter, fy_end_year = 3, end.year + 1
+    else:
+        quarter, fy_end_year = 4, end.year
+    return f"Q{quarter}FY{str(fy_end_year)[-2:]}"
+
+
+def _write_fundamentals(db: Session, symbol: str, raw: dict) -> None:
+    for period in parsers.parse_stock_financials(raw):
+        end_date = dt.date.fromisoformat(period["end_date"])
+        if period["period_type"] == "Annual":
+            fy = _annual_fiscal_year_label(period["end_date"])
+            if fy is None:
+                continue
+            row = (
+                db.query(Annual)
+                .filter(Annual.symbol == symbol, Annual.fiscal_year == fy)
+                .one_or_none()
+            )
+            if row is None:
+                row = Annual(symbol=symbol, fiscal_year=fy, basis="consolidated")
+                db.add(row)
+            row.reported_date = end_date
+            row.revenue = period["revenue"]
+            row.net_profit = period["net_profit"]
+            row.eps = period["eps"]
+            row.roe = period["roe"]
+            row.roce = period["roce"]
+            row.debt_to_equity = period["debt_to_equity"]
+            row.net_margin = period["net_margin"]
+            row.asset_turnover = period["asset_turnover"]
+            row.equity_multiplier = period["equity_multiplier"]
+        else:  # Interim -> quarterly
+            q = _quarterly_label(period["end_date"])
+            if q is None:
+                continue
+            qrow = (
+                db.query(Quarterly)
+                .filter(Quarterly.symbol == symbol, Quarterly.quarter == q)
+                .one_or_none()
+            )
+            if qrow is None:
+                qrow = Quarterly(symbol=symbol, quarter=q, basis="consolidated")
+                db.add(qrow)
+            qrow.reported_date = end_date
+            qrow.revenue = period["revenue"]
+            qrow.net_profit = period["net_profit"]
+            qrow.eps = period["eps"]
+
+
 _SHAREHOLDING_CATEGORY_MAP = {
     "promoter": "promoter_pct",
     "foreign": "fii_pct",
@@ -296,6 +370,13 @@ async def _ingest_one_stock(db: Session, client: IndianApiClient, symbol: str) -
     company = db.get(Company, symbol)
     if company is not None and not company.exchange_bse and parsed["exchange_code_bse"]:
         company.exchange_bse = parsed["exchange_code_bse"]
+
+    # Fundamentals — reuses this same /stock response's financials[]
+    # array, no extra API call. Field names verified for real against a
+    # captured Reliance response before this was written (see
+    # docs/PROMPT3_DATA_DICTIONARY.md) rather than guessed at, which is
+    # why this was deferred out of the original Prompt 3 pass.
+    _write_fundamentals(db, symbol, raw)
 
     # Shareholding pattern.
     today = dt.date.today()

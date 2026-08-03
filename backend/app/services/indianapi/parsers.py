@@ -247,6 +247,81 @@ def parse_commodity_item(raw: dict) -> dict:
     }
 
 
+def _fin_map(raw_period: dict) -> dict[str, float]:
+    """Flattens one /stock financials[] period record's
+    stockFinancialMap.{INC,BAL,CAS} into a single {key: float} lookup.
+    Real field names confirmed from a captured Reliance /stock response
+    (docs/PROMPT3_DATA_DICTIONARY.md) — this was NOT guessed at; the
+    original plan deferred fundamentals ingestion specifically because
+    these names hadn't been verified yet."""
+    out: dict[str, float] = {}
+    fm = raw_period.get("stockFinancialMap") or {}
+    for section in ("INC", "BAL", "CAS"):
+        for item in fm.get(section) or []:
+            key = item.get("key")
+            value = item.get("value")
+            if key is None or value is None:
+                continue
+            try:
+                out[key] = float(value)
+            except (TypeError, ValueError):
+                continue
+    return out
+
+
+def parse_stock_financials(raw: dict) -> list[dict]:
+    """One entry per period (Annual and Interim/quarterly both present in
+    the same /stock response) with the raw figures needed plus a few
+    computed ratios (ROE, ROCE, debt/equity, net margin, asset turnover,
+    equity multiplier) that have no single direct field — IndianAPI gives
+    the underlying INC/BAL numbers, not the ratios themselves."""
+    results: list[dict] = []
+    for period in raw.get("financials") or []:
+        period_type = period.get("Type")  # "Annual" or "Interim"
+        end_date = period.get("EndDate")
+        if period_type not in ("Annual", "Interim") or not end_date:
+            continue
+
+        fm = _fin_map(period)
+        revenue = fm.get("Revenue") or fm.get("TotalRevenue")
+        net_profit = fm.get("NetIncome")
+        eps = fm.get("DilutedNormalizedEPS")
+        total_equity = fm.get("TotalEquity")
+        total_debt = fm.get("TotalDebt")
+        total_assets = fm.get("TotalAssets")
+        total_current_liabilities = fm.get("TotalCurrentLiabilities")
+        operating_income = fm.get("OperatingIncome")
+
+        roe = (net_profit / total_equity * 100) if net_profit is not None and total_equity else None
+        roce = (
+            (operating_income / (total_assets - total_current_liabilities) * 100)
+            if operating_income is not None and total_assets is not None and total_current_liabilities is not None
+            and (total_assets - total_current_liabilities) != 0
+            else None
+        )
+        debt_to_equity = (total_debt / total_equity) if total_debt is not None and total_equity else None
+        net_margin = (net_profit / revenue * 100) if net_profit is not None and revenue else None
+        asset_turnover = (revenue / total_assets) if revenue is not None and total_assets else None
+        equity_multiplier = (total_assets / total_equity) if total_assets is not None and total_equity else None
+
+        results.append(
+            {
+                "period_type": period_type,
+                "end_date": end_date,
+                "revenue": revenue,
+                "net_profit": net_profit,
+                "eps": eps,
+                "roe": roe,
+                "roce": roce,
+                "debt_to_equity": debt_to_equity,
+                "net_margin": net_margin,
+                "asset_turnover": asset_turnover,
+                "equity_multiplier": equity_multiplier,
+            }
+        )
+    return results
+
+
 def parse_ipo_item(raw: dict) -> dict:
     return {
         "symbol": raw.get("symbol"),

@@ -1,0 +1,159 @@
+/**
+ * Nifty 100 heatmap -- BUILD_PLAN.md Prompt 6.
+ *
+ * **The hardest case for the "colour is never the only carrier" rule.**
+ * A tile grid is close to pure colour by nature, and a diverging
+ * red/green scale genuinely cannot be made greyscale-distinguishable
+ * without destroying the diverging metaphor: measured against `base`,
+ * the mid-loss tile (#592024, luminance 0.033) and the flat tile
+ * (#2D3644, 0.036) are effectively identical in greyscale.
+ *
+ * So the number is on every tile. Colour is a scanning aid, never the
+ * information -- each tile states its symbol and its signed change, and
+ * the sign carries direction the way `Delta`'s arrow does. Somebody who
+ * sees no colour at all still reads the grid correctly, just more
+ * slowly.
+ *
+ * Tiles are uniform rather than market-cap weighted. Weighting is the
+ * conventional treatment, but it makes a small company's large move
+ * visually negligible, and this is a screening tool where that move is
+ * often the point. Market cap is available on hover instead.
+ *
+ * Every tile background clears 4.5:1 against `text-primary` (verified,
+ * not assumed), so the figure stays legible at every intensity.
+ *
+ * Server component: a static grid needs no client JavaScript, and this
+ * page is server-rendered for SEO.
+ */
+
+import Link from "next/link";
+
+import { EM_DASH, formatIndianCurrencyScaled, formatPercent } from "@/lib/format";
+import type { HeatmapTile } from "@/lib/types";
+
+// Diverging scale, verified for text contrast against #F0F1F3.
+// Thresholds are in percent and deliberately coarse: finer buckets imply
+// a precision the eye can't read off a 60px tile anyway.
+const BUCKETS: { limit: number; className: string }[] = [
+  { limit: -3, className: "bg-[#882C2E]" },
+  { limit: -1, className: "bg-[#592024]" },
+  { limit: 0, className: "bg-[#2F171C]" },
+  { limit: 1, className: "bg-[#0F2B20]" },
+  { limit: 3, className: "bg-[#134C2D]" },
+  { limit: Infinity, className: "bg-[#18733D]" },
+];
+
+const FLAT_CLASS = "bg-[#2D3644]";
+// Outlined rather than filled, so "we don't know" is visually a
+// different kind of thing from "it didn't move" -- not just a paler
+// version of it.
+const UNKNOWN_CLASS = "border border-dashed border-border bg-transparent";
+
+function tileClass(change: number | null): string {
+  if (change === null) return UNKNOWN_CLASS;
+  if (change === 0) return FLAT_CLASS;
+  return BUCKETS.find((b) => change < b.limit)?.className ?? FLAT_CLASS;
+}
+
+/** Signed, so direction survives with no colour perception at all. */
+function signedChange(change: number | null): string {
+  if (change === null) return EM_DASH;
+  const sign = change > 0 ? "+" : "";
+  return `${sign}${formatPercent(change, 1)}`;
+}
+
+function groupBySector(tiles: HeatmapTile[]): { sector: string; tiles: HeatmapTile[] }[] {
+  const groups = new Map<string, HeatmapTile[]>();
+  for (const tile of tiles) {
+    // A missing sector is its own group rather than being dropped or
+    // silently folded into another one.
+    const key = tile.sector ?? "Sector not recorded";
+    const existing = groups.get(key);
+    if (existing) existing.push(tile);
+    else groups.set(key, [tile]);
+  }
+  return [...groups.entries()]
+    .map(([sector, sectorTiles]) => ({ sector, tiles: sectorTiles }))
+    .sort((a, b) => b.tiles.length - a.tiles.length);
+}
+
+function Tile({ tile }: { tile: HeatmapTile }) {
+  const change = tile.day_change_pct;
+  const label =
+    change === null
+      ? `${tile.name}, day change unavailable`
+      : `${tile.name}, ${change > 0 ? "up" : change < 0 ? "down" : "unchanged"} ${Math.abs(
+          change,
+        ).toFixed(1)} percent`;
+
+  return (
+    <Link
+      href={`/company/${tile.symbol}`}
+      aria-label={label}
+      title={`${tile.name} · ${formatIndianCurrencyScaled(tile.market_cap)}`}
+      className={[
+        "flex flex-col justify-between rounded-sm px-2 py-1.5 transition-opacity hover:opacity-80",
+        tileClass(change),
+      ].join(" ")}
+    >
+      <span className="truncate text-label uppercase tabular-nums text-text-primary">
+        {tile.symbol}
+      </span>
+      <span
+        className={[
+          "text-label tabular-nums",
+          change === null ? "text-text-secondary" : "text-text-primary",
+        ].join(" ")}
+      >
+        {signedChange(change)}
+      </span>
+    </Link>
+  );
+}
+
+export function MarketHeatmap({
+  tiles,
+  priced,
+  count,
+}: {
+  tiles: HeatmapTile[];
+  priced: number;
+  count: number;
+}) {
+  const groups = groupBySector(tiles);
+
+  return (
+    <section className="flex flex-col gap-5 pt-10" aria-labelledby="heatmap-heading">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 id="heatmap-heading" className="font-display text-section-heading text-text-primary">
+          Nifty 100 today
+        </h2>
+        {/* Said plainly rather than leaving dashed tiles unexplained. */}
+        {priced < count ? (
+          <span className="text-label uppercase text-text-secondary">
+            {priced} of {count} priced
+          </span>
+        ) : null}
+      </div>
+
+      {tiles.length === 0 ? (
+        <p className="rounded-md border border-border bg-surface px-4 py-6 text-body text-text-secondary">
+          No index constituents have been ingested yet.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-5">
+          {groups.map((group) => (
+            <div key={group.sector} className="flex flex-col gap-2">
+              <h3 className="text-label uppercase text-text-secondary">{group.sector}</h3>
+              <div className="grid grid-cols-3 gap-1 sm:grid-cols-5 lg:grid-cols-8">
+                {group.tiles.map((tile) => (
+                  <Tile key={tile.symbol} tile={tile} />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

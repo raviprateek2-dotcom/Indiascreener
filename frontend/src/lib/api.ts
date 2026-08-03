@@ -13,7 +13,7 @@
  * "use client" module.
  */
 
-import type { CompanyDetail, CustomCompare, PriceSeries } from "./types";
+import type { CompanyDetail, CustomCompare, Heatmap, Movers, PriceSeries } from "./types";
 
 function apiBaseUrl(): string {
   const url = process.env.INTERNAL_API_URL;
@@ -77,6 +77,28 @@ export async function fetchPriceSeries(
   }
 
   return (await res.json()) as PriceSeries;
+}
+
+/**
+ * Home-page sections are fetched independently and each may fail on its
+ * own: they have different refresh cadences and ingestion paths, so one
+ * empty section shouldn't blank the page. Callers use Promise.allSettled
+ * and render what resolved.
+ */
+async function fetchSection<T>(path: string, label: string): Promise<T> {
+  const res = await fetch(`${apiBaseUrl()}${path}`, { next: { revalidate: 300 } });
+  if (!res.ok) {
+    throw new Error(`${label} request failed: ${res.status} ${res.statusText}`);
+  }
+  return (await res.json()) as T;
+}
+
+export function fetchHeatmap(): Promise<Heatmap> {
+  return fetchSection<Heatmap>("/market/heatmap", "Heatmap");
+}
+
+export function fetchMovers(): Promise<Movers> {
+  return fetchSection<Movers>("/market/movers", "Movers");
 }
 
 export const MIN_COMPARE_SYMBOLS = 2;

@@ -165,6 +165,109 @@ export type CompanyDetail = {
   disclaimer: string;
 };
 
+export type HeatmapTile = {
+  symbol: string;
+  name: string;
+  sector: string | null;
+  close: number | null;
+  /** Null when the change can't be computed — never coerced to 0. */
+  day_change_pct: number | null;
+  market_cap: number | null;
+};
+
+export type Heatmap = {
+  tiles: HeatmapTile[];
+  count: number;
+  /** How many tiles have a real day change, so the UI can say so. */
+  priced: number;
+  snapshot_refreshed_at: string | null;
+  disclaimer: string;
+};
+
+export type Mover = {
+  symbol: string;
+  name: string;
+  close: number | null;
+  day_change_pct: number;
+};
+
+export type Movers = {
+  gainers: Mover[];
+  losers: Mover[];
+  /** Companies with a computable change; the rest are ranked in neither. */
+  ranked_from: number;
+  total: number;
+  snapshot_refreshed_at: string | null;
+  disclaimer: string;
+};
+
+/**
+ * One entry of any market-pulse list. All four endpoints are normalised
+ * onto this shape by the backend's shared item allowlist, so the UI
+ * renders one component rather than four near-identical ones.
+ *
+ * Rating and trend fields are absent by construction — stripped before
+ * storage per CLAUDE.md rule 2, not filtered here.
+ */
+export type PulseItem = {
+  ticker_id: string | null;
+  company_name: string | null;
+  price: number | string | null;
+  percent_change: number | string | null;
+  net_change: number | string | null;
+  volume: number | string | null;
+  open: number | string | null;
+  high: number | string | null;
+  low: number | string | null;
+  close: number | string | null;
+  year_low: number | string | null;
+  year_high: number | string | null;
+};
+
+/** A section that may never have been ingested, stated rather than implied. */
+export type PulseSection<T> = {
+  available: boolean;
+  refreshed_at: string | null;
+  data: T | null;
+};
+
+export type MarketPulse = {
+  trending: PulseSection<{ top_gainers: PulseItem[]; top_losers: PulseItem[] }>;
+  shockers: PulseSection<{ nse: PulseItem[]; bse: PulseItem[] }>;
+  most_active_nse: PulseSection<{ items: PulseItem[] }>;
+  most_active_bse: PulseSection<{ items: PulseItem[] }>;
+  disclaimer: string;
+};
+
+export type Ipo = {
+  company_name: string;
+  /** Null unless the company exists in core.companies, so links are real. */
+  symbol: string | null;
+  status: string;
+  price_band: string | null;
+  issue_size: string | null;
+  open_date: string | null;
+  close_date: string | null;
+};
+
+export type Ipos = {
+  upcoming: Ipo[];
+  listed: Ipo[];
+  disclaimer: string;
+};
+
+export type CommodityQuote = {
+  symbol: string;
+  price: number | null;
+  volume: number | null;
+  as_of: string;
+};
+
+export type Commodities = {
+  commodities: CommodityQuote[];
+  disclaimer: string;
+};
+
 export type PricePoint = {
   date: string;
   open: number | null;

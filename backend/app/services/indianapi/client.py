@@ -53,6 +53,17 @@ class CircuitOpenError(Exception):
     """Raised when the circuit breaker is open and a call is refused."""
 
 
+class UnexpectedShapeError(Exception):
+    """
+    Raised when an endpoint returns a different JSON shape than the one
+    it is documented (and verified) to return.
+
+    Deliberately loud. The vendor changing an object to an array is a
+    real event that should reach ops.job_runs and the logs, not be
+    absorbed as an empty result.
+    """
+
+
 @dataclass
 class _CircuitState:
     consecutive_failures: int = 0
@@ -105,7 +116,44 @@ class IndianApiClient:
                 self._circuit.consecutive_failures,
             )
 
+    async def get_object(self, path: str, params: dict | None = None) -> dict:
+        """
+        For endpoints that return a JSON object.
+
+        Most of IndianAPI does. Asserting it here rather than at each call
+        site means a vendor that starts returning an array fails at the
+        boundary, naming the endpoint, instead of surfacing as an
+        AttributeError deep inside a parser where the cause isn't obvious.
+        """
+        raw = await self.get(path, params)
+        if not isinstance(raw, dict):
+            raise UnexpectedShapeError(f"{path} returned {type(raw).__name__}, expected an object")
+        return raw
+
+    async def get_list(self, path: str, params: dict | None = None) -> list:
+        """
+        For the endpoints that return a JSON array -- /news and
+        /commodities, confirmed against real responses (see
+        docs/PROMPT3_DATA_DICTIONARY.md).
+
+        Previously these were handled with `raw if isinstance(raw, list)
+        else []` at the call site, which silently swallowed a shape change
+        as "no items today" -- indistinguishable from a genuinely empty
+        feed, and exactly the kind of quiet failure this codebase avoids
+        elsewhere.
+        """
+        raw = await self.get(path, params)
+        if not isinstance(raw, list):
+            raise UnexpectedShapeError(f"{path} returned {type(raw).__name__}, expected an array")
+        return raw
+
     async def get(self, path: str, params: dict | None = None, max_retries: int = 3) -> dict | list:
+        """
+        The shared transport: forbidden-endpoint check, circuit breaker,
+        retries. Prefer `get_object` or `get_list` -- they say which shape
+        the endpoint actually returns, which is what removes the
+        `dict | list` ambiguity from every caller.
+        """
         if path in FORBIDDEN_ENDPOINTS:
             raise ForbiddenEndpointError(
                 f"{path} is forbidden by CLAUDE.md rule 1 and must never be called"
@@ -141,7 +189,16 @@ class IndianApiClient:
                 break
 
             self._record_success()
-            return resp.json()
+            payload = resp.json()
+            # The declared return type is only true if this holds. A bare
+            # string or number from an endpoint would otherwise be handed
+            # to a parser expecting a mapping, and the traceback would
+            # point at the parser rather than at the vendor.
+            if not isinstance(payload, dict | list):
+                raise UnexpectedShapeError(
+                    f"{path} returned {type(payload).__name__}, expected an object or array"
+                )
+            return payload
 
         self._record_failure()
         assert last_exc is not None

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from collections.abc import Sequence
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
@@ -33,7 +34,7 @@ def _json_default(value: Any) -> Any:
     raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
 
 
-def _rows_as_dicts(rows: list[Any], exclude: set[str]) -> list[dict[str, Any]]:
+def _rows_as_dicts(rows: Sequence[Any], exclude: set[str]) -> list[dict[str, Any]]:
     return [
         {c.name: getattr(row, c.name) for c in row.__table__.columns if c.name not in exclude}
         for row in rows
@@ -43,15 +44,13 @@ def _rows_as_dicts(rows: list[Any], exclude: set[str]) -> list[dict[str, Any]]:
 def build_export(db: Session, account: Account) -> dict[str, Any]:
     """Returns a JSON-serializable dict with everything tied to this
     account across every table that references user_id."""
-    watchlist = db.execute(
-        select(WatchlistItem).where(WatchlistItem.user_id == account.id)
-    ).scalars().all()
+    watchlist = (
+        db.execute(select(WatchlistItem).where(WatchlistItem.user_id == account.id)).scalars().all()
+    )
     alerts = db.execute(select(Alert).where(Alert.user_id == account.id)).scalars().all()
     alert_ids = [a.id for a in alerts]
     alert_triggers = (
-        db.execute(select(AlertTrigger).where(AlertTrigger.alert_id.in_(alert_ids)))
-        .scalars()
-        .all()
+        db.execute(select(AlertTrigger).where(AlertTrigger.alert_id.in_(alert_ids))).scalars().all()
         if alert_ids
         else []
     )

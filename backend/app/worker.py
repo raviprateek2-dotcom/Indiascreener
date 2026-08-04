@@ -171,7 +171,7 @@ async def _do_ingest_market_wide(db: Session, client: IndianApiClient) -> tuple[
 
     for cache_type, path in _MARKET_WIDE_SNAPSHOT_ENDPOINTS:
         try:
-            raw = await client.get(path)
+            raw = await client.get_object(path)
             record_call(db, path)
             existing = (
                 db.query(SnapshotCache).filter(SnapshotCache.type == cache_type).one_or_none()
@@ -201,7 +201,7 @@ async def _do_ingest_market_wide(db: Session, client: IndianApiClient) -> tuple[
 
     # /ipo -> content.ipo_data
     try:
-        raw = await client.get("/ipo")
+        raw = await client.get_object("/ipo")
         record_call(db, "/ipo")
         existing_symbols = {s for (s,) in db.query(Company.symbol).all()}
         for bucket in ("upcoming", "listed"):
@@ -234,9 +234,8 @@ async def _do_ingest_market_wide(db: Session, client: IndianApiClient) -> tuple[
 
     # /news -> content.news_articles (market-wide, symbol=None)
     try:
-        raw = await client.get("/news")
+        items = await client.get_list("/news")
         record_call(db, "/news")
-        items = raw if isinstance(raw, list) else []
         existing_urls = {u for (u,) in db.query(NewsArticle.source_url).all()}
         for item in items:
             parsed = parsers.parse_news_item(item)
@@ -429,7 +428,7 @@ _SHAREHOLDING_CATEGORY_MAP = {
 
 
 async def _ingest_one_stock(db: Session, client: IndianApiClient, symbol: str) -> None:
-    raw = await client.get("/stock", {"name": symbol})
+    raw = await client.get_object("/stock", {"name": symbol})
     record_call(db, "/stock")
     parsed = parsers.parse_stock(raw)
 
@@ -595,7 +594,7 @@ async def _ingest_price_technicals_one(db: Session, client: IndianApiClient, sym
     # slow EMA (found via a real smoke test: macd came back None for
     # every row with period=1m). period=3yr+ is weekly, not daily. See
     # docs/PROMPT3_DATA_DICTIONARY.md.
-    raw = await client.get(
+    raw = await client.get_object(
         "/historical_data", {"stock_name": symbol, "period": "6m", "filter": "price"}
     )
     record_call(db, "/historical_data")
@@ -797,7 +796,7 @@ async def ingest_corporate_actions_weekly(ctx: dict[str, Any]) -> None:
 
 
 async def _ingest_corporate_actions_one(db: Session, client: IndianApiClient, symbol: str) -> None:
-    raw = await client.get("/corporate_actions", {"stock_name": symbol})
+    raw = await client.get_object("/corporate_actions", {"stock_name": symbol})
     record_call(db, "/corporate_actions")
     parsed = parsers.parse_corporate_actions(raw)
 
@@ -864,16 +863,24 @@ def _extract_ratio_or_amount(header: list, row: list) -> str | None:
     fails toward a wrong-but-short string, not a silently-truncated
     paragraph.
     """
+
+    # Cells come from vendor JSON and are typed Any, so the declared
+    # `str | None` return is only true if this coerces. corporate_actions
+    # .ratio_or_amount is a String(64) column -- a stray number would
+    # otherwise fail at insert, further from the cause.
+    def cell(value: object) -> str | None:
+        return None if value is None else str(value)
+
     if len(row) < 2:
         return None
     for keyword in ("percentage", "ratio", "amount"):
         for idx, col_name in enumerate(header):
             if keyword in (col_name or "").lower() and idx < len(row):
-                return row[idx]
+                return cell(row[idx])
     # No matching header name -- assume the last column is free-text
     # "Details" (true for the one table type verified this session) and
     # take the second-to-last column instead of blindly taking the last.
-    return row[-2] if len(row) >= 2 else row[-1]
+    return cell(row[-2] if len(row) >= 2 else row[-1])
 
 
 # --------------------------------------------------------------------------
@@ -891,7 +898,7 @@ async def ingest_mutual_funds(ctx: dict[str, Any]) -> None:
             try:
                 if should_allow(db, Priority.LOW):
                     async with IndianApiClient() as client:
-                        raw = await client.get("/mutual_funds")
+                        raw = await client.get_object("/mutual_funds")
                         record_call(db, "/mutual_funds")
                     succeeded, failed = _write_mutual_funds(db, raw)
                 _finish_job_run(db, run, succeeded, failed)
@@ -978,10 +985,10 @@ async def ingest_commodities(ctx: dict[str, Any]) -> None:
             try:
                 if should_allow(db, Priority.LOW):
                     async with IndianApiClient() as client:
-                        raw = await client.get("/commodities")
+                        items = await client.get_list("/commodities")
                         record_call(db, "/commodities")
                     now = dt.datetime.now(dt.UTC)
-                    for item in raw if isinstance(raw, list) else []:
+                    for item in items:
                         try:
                             parsed = parsers.parse_commodity_item(item)
                             if not parsed["commodity_symbol"]:

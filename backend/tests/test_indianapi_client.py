@@ -5,11 +5,15 @@ no real network calls, no dependency on IndianAPI actually being up.
 
 from __future__ import annotations
 
-import pytest
 import httpx
+import pytest
 
 from app.core.config import settings
-from app.services.indianapi.client import CircuitOpenError, IndianApiClient
+from app.services.indianapi.client import (
+    CircuitOpenError,
+    IndianApiClient,
+    UnexpectedShapeError,
+)
 
 
 def _always_500_transport() -> httpx.MockTransport:
@@ -73,5 +77,82 @@ async def test_success_resets_failure_count() -> None:
             await client.get("/trending", max_retries=1)
         result = await client.get("/trending", max_retries=1)
         assert result == {"ok": True}
+    finally:
+        await client.aclose()
+
+
+# --------------------------------------------------------------------------
+# Shape guards
+# --------------------------------------------------------------------------
+#
+# `get()` returns dict | list because IndianAPI genuinely does both:
+# /news and /commodities are arrays, everything else is an object. That
+# union used to propagate into every caller, which is where most of the
+# worker's mypy errors came from. `get_object` and `get_list` say which
+# shape an endpoint returns and enforce it at the boundary.
+
+
+def _json_transport(payload: object) -> httpx.MockTransport:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=payload)
+
+    return httpx.MockTransport(handler)
+
+
+@pytest.mark.asyncio
+async def test_get_object_returns_a_dict() -> None:
+    client = IndianApiClient(transport=_json_transport({"ok": True}))
+    try:
+        assert await client.get_object("/trending") == {"ok": True}
+    finally:
+        await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_get_object_rejects_an_array_naming_the_endpoint() -> None:
+    # The failure a caller can act on: without this the list would reach
+    # a parser and surface as an AttributeError with no mention of which
+    # endpoint changed shape.
+    client = IndianApiClient(transport=_json_transport([1, 2, 3]))
+    try:
+        with pytest.raises(UnexpectedShapeError, match="/trending"):
+            await client.get_object("/trending")
+    finally:
+        await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_get_list_returns_a_list() -> None:
+    client = IndianApiClient(transport=_json_transport([{"a": 1}]))
+    try:
+        assert await client.get_list("/news") == [{"a": 1}]
+    finally:
+        await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_get_list_raises_rather_than_returning_empty() -> None:
+    # The old call-site guard was `raw if isinstance(raw, list) else []`,
+    # which turned a vendor shape change into "no news today" -- silently
+    # indistinguishable from a genuinely quiet feed.
+    client = IndianApiClient(transport=_json_transport({"items": []}))
+    try:
+        with pytest.raises(UnexpectedShapeError, match="/news"):
+            await client.get_list("/news")
+    finally:
+        await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_shape_helpers_still_refuse_forbidden_endpoints() -> None:
+    # Rule 1 is enforced on the shared transport, so it must hold however
+    # the endpoint is reached.
+    from app.services.indianapi.client import ForbiddenEndpointError
+
+    client = IndianApiClient(transport=_json_transport({}))
+    try:
+        for call in (client.get_object, client.get_list):
+            with pytest.raises(ForbiddenEndpointError):
+                await call("/stock_forecasts")
     finally:
         await client.aclose()

@@ -29,6 +29,8 @@ from __future__ import annotations
 import datetime as dt
 import json
 from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
 
 import redis
 from sqlalchemy import func, select
@@ -44,10 +46,20 @@ CACHE_TTL_SECONDS = 60 * 60 * 12  # rebuilt after ingestion; 12h is just a safet
 INDEX_NAME = "NIFTY100"
 
 
-def _latest_per_symbol(db: Session, model: type, date_field: str, symbols: list[str]) -> dict[str, object]:
+def _latest_per_symbol(
+    db: Session, model: type[Any], date_field: str, symbols: list[str]
+) -> dict[str, Any]:
     """Returns {symbol: row_object} using each row's most recent
     date/fiscal_year per symbol. A plain correlated subquery, not
-    anything built from user input."""
+    anything built from user input.
+
+    `model` is deliberately `type[Any]`: this is one helper over several
+    unrelated SQLAlchemy models that happen to share `symbol` and a date
+    column, and that shared shape isn't expressible in the type system
+    without a Protocol the ORM's instrumented attributes wouldn't satisfy
+    anyway. The alternative was a per-model copy of this query, which is
+    a worse trade than an honest `Any` with a comment saying why.
+    """
     date_col = getattr(model, date_field)
     subq = (
         select(model.symbol, func.max(date_col).label("max_date"))
@@ -68,7 +80,7 @@ def _latest_per_symbol(db: Session, model: type, date_field: str, symbols: list[
 
 
 def _latest_two_per_symbol(
-    db: Session, model: type, date_field: str, symbols: list[str], fields: list[str]
+    db: Session, model: type[Any], date_field: str, symbols: list[str], fields: list[str]
 ) -> dict[str, list[dict]]:
     """Returns {symbol: [today_dict, yesterday_dict]} (second element
     omitted if there's only one row) using a row_number() window
@@ -79,7 +91,9 @@ def _latest_two_per_symbol(
     _latest_per_symbol above."""
     date_col = getattr(model, date_field)
     columns = [model.symbol, date_col, *(getattr(model, f) for f in fields)]
-    row_number = func.row_number().over(partition_by=model.symbol, order_by=date_col.desc()).label("rn")
+    row_number = (
+        func.row_number().over(partition_by=model.symbol, order_by=date_col.desc()).label("rn")
+    )
     subq = select(*columns, row_number).where(model.symbol.in_(symbols)).subquery()
 
     result = db.execute(select(subq).where(subq.c.rn <= 2).order_by(subq.c.symbol, subq.c.rn)).all()
@@ -136,9 +150,15 @@ def build_snapshot(db: Session) -> list[dict]:
     annual = _latest_per_symbol(db, Annual, "fiscal_year", symbols)
     valuation = _latest_per_symbol(db, ValuationHistory, "date", symbols)
     technicals_2 = _latest_two_per_symbol(
-        db, TechnicalIndicators, "date", symbols, ["sma_50", "sma_200", "rsi_14", "macd", "macd_signal"]
+        db,
+        TechnicalIndicators,
+        "date",
+        symbols,
+        ["sma_50", "sma_200", "rsi_14", "macd", "macd_signal"],
     )
-    price_2 = _latest_two_per_symbol(db, PriceHistory, "date", symbols, ["open", "high", "low", "close", "volume"])
+    price_2 = _latest_two_per_symbol(
+        db, PriceHistory, "date", symbols, ["open", "high", "low", "close", "volume"]
+    )
     shareholding = _latest_per_symbol(db, ShareholdingPattern, "as_of_date", symbols)
     hi_lo_52wk = _high_low_52wk(db, symbols)
 
@@ -205,9 +225,20 @@ def build_snapshot(db: Session) -> list[dict]:
 
 
 def _coerce(value: object) -> float | int | None:
+    """
+    Numeric columns arrive as Decimal, int, float or None depending on
+    the column type. Anything else would be a schema surprise, so it is
+    narrowed explicitly rather than passed to float() and trusted --
+    float(object) is exactly the call mypy was objecting to, and it would
+    raise at runtime on a str the same way.
+    """
     if value is None:
         return None
-    return float(value) if not isinstance(value, int) else value
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float | Decimal):
+        return float(value)
+    raise TypeError(f"unexpected numeric column value: {type(value).__name__}")
 
 
 def _num(obj: object, field: str) -> float | int | None:

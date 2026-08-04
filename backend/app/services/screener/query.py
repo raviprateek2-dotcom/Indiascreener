@@ -85,7 +85,9 @@ class QueryGroup(BaseModel):
 
 QueryNode = Annotated[Union[Condition, QueryGroup], Field(discriminator="type")]
 QueryGroup.model_rebuild()
-_QUERY_NODE_ADAPTER: TypeAdapter = TypeAdapter(QueryNode)
+# Parameterised, so parse_query's declared return type is real rather
+# than an unchecked Any escaping from validate_python.
+_QUERY_NODE_ADAPTER: TypeAdapter[QueryNode] = TypeAdapter(QueryNode)
 
 
 def _check_raw_depth_and_size(node: Any) -> None:

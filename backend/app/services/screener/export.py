@@ -44,6 +44,12 @@ def build_xlsx_bytes(rows: list[dict]) -> bytes:
 
     wb = Workbook()
     ws = wb.active
+    # A freshly constructed Workbook always has an active sheet, but the
+    # stubs type it Optional because a loaded one may not. Asserting is
+    # honest; reaching through with `# type: ignore` would hide a real
+    # None if this ever moved to load_workbook.
+    if ws is None:  # pragma: no cover -- unreachable for a new Workbook
+        raise RuntimeError("new Workbook unexpectedly has no active sheet")
     ws.title = "Screener Results"
     ws.append([header for _, header in _COLUMNS])
     for row in rows:

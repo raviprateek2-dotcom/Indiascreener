@@ -35,13 +35,26 @@ def check_ohlc_row(
 ) -> list[dict[str, Any]]:
     flags: list[dict[str, Any]] = []
 
-    if None in (open_, high, low):
-        flags.append({"field": "open/high/low", "issue": "missing OHLC value from Bhavcopy", "raw_value": None})
+    # Written as explicit `is None` checks rather than `None in (...)`:
+    # only the former narrows the types for the comparisons below, and
+    # those comparisons are the whole point of this function.
+    if open_ is None or high is None or low is None:
+        flags.append(
+            {
+                "field": "open/high/low",
+                "issue": "missing OHLC value from Bhavcopy",
+                "raw_value": None,
+            }
+        )
         return flags
 
     if low > high:
         flags.append(
-            {"field": "low/high", "issue": f"low ({low}) > high ({high})", "raw_value": f"{low}/{high}"}
+            {
+                "field": "low/high",
+                "issue": f"low ({low}) > high ({high})",
+                "raw_value": f"{low}/{high}",
+            }
         )
     elif not (low <= open_ <= high):
         flags.append(

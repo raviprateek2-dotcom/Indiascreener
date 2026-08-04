@@ -97,7 +97,10 @@ def build_movers(snapshot_rows: list[dict], limit: int = MOVERS_LIMIT) -> dict:
         for row in snapshot_rows
         if (change := _day_change_pct(row.get("close"), row.get("prev_close"))) is not None
     ]
-    ranked.sort(key=lambda r: r["day_change_pct"], reverse=True)
+    # Every row in `ranked` was built with a non-None change (the
+    # walrus filter above), but the dict's value type is wider than
+    # that. float() states the invariant instead of asserting it.
+    ranked.sort(key=lambda r: float(r["day_change_pct"] or 0.0), reverse=True)
 
     return {
         "gainers": ranked[:limit],

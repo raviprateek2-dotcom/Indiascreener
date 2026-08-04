@@ -44,20 +44,24 @@ def _evaluate_condition(node: Condition, row: dict) -> bool:
     value = node.value
 
     if op == Operator.LT:
-        return row_value < value
+        return bool(row_value < value)
     if op == Operator.LTE:
-        return row_value <= value
+        return bool(row_value <= value)
     if op == Operator.GT:
-        return row_value > value
+        return bool(row_value > value)
     if op == Operator.GTE:
-        return row_value >= value
+        return bool(row_value >= value)
     if op == Operator.EQ:
-        return row_value == value
+        return bool(row_value == value)
     if op == Operator.NEQ:
-        return row_value != value
+        return bool(row_value != value)
     if op == Operator.BETWEEN:
-        lo, hi = value  # Condition's validator guarantees a 2-element list here
-        return lo <= row_value <= hi
+        # Condition's validator guarantees a 2-element list for BETWEEN.
+        # That is a cross-field invariant Pydantic enforces and the type
+        # system cannot express, so it is asserted here rather than
+        # re-checked -- same treatment as alerts.py::_compare.
+        lo, hi = value  # type: ignore[misc]
+        return bool(lo <= row_value <= hi)
 
     # Unreachable: Operator is an exhaustive enum and every member is
     # handled above. Explicit rather than silently falling through.

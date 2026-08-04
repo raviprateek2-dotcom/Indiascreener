@@ -59,93 +59,93 @@ _HAMMER_MAX_UPPER_WICK_MULTIPLE = 0.3
 def _golden_cross(row: dict) -> bool:
     sma50, sma200 = row.get("sma_50"), row.get("sma_200")
     prev_sma50, prev_sma200 = row.get("prev_sma_50"), row.get("prev_sma_200")
-    if None in (sma50, sma200, prev_sma50, prev_sma200):
+    if sma50 is None or sma200 is None or prev_sma50 is None or prev_sma200 is None:
         return False
-    return prev_sma50 <= prev_sma200 and sma50 > sma200
+    return bool(prev_sma50 <= prev_sma200 and sma50 > sma200)
 
 
 def _death_cross(row: dict) -> bool:
     sma50, sma200 = row.get("sma_50"), row.get("sma_200")
     prev_sma50, prev_sma200 = row.get("prev_sma_50"), row.get("prev_sma_200")
-    if None in (sma50, sma200, prev_sma50, prev_sma200):
+    if sma50 is None or sma200 is None or prev_sma50 is None or prev_sma200 is None:
         return False
-    return prev_sma50 >= prev_sma200 and sma50 < sma200
+    return bool(prev_sma50 >= prev_sma200 and sma50 < sma200)
 
 
 def _rsi_oversold(row: dict) -> bool:
     rsi = row.get("rsi_14")
-    return rsi is not None and rsi < 30
+    return bool(rsi is not None and rsi < 30)
 
 
 def _rsi_overbought(row: dict) -> bool:
     rsi = row.get("rsi_14")
-    return rsi is not None and rsi > 70
+    return bool(rsi is not None and rsi > 70)
 
 
 def _volume_spike(row: dict) -> bool:
     volume, prev_volume = row.get("volume"), row.get("prev_volume")
     if not volume or not prev_volume:
         return False
-    return volume >= _VOLUME_SPIKE_MULTIPLE * prev_volume
+    return bool(volume >= _VOLUME_SPIKE_MULTIPLE * prev_volume)
 
 
 def _near_52wk_high(row: dict) -> bool:
     close, high = row.get("close"), row.get("high_52wk")
     if not close or not high:
         return False
-    return close >= (1 - _BREAKOUT_BAND_PCT) * high
+    return bool(close >= (1 - _BREAKOUT_BAND_PCT) * high)
 
 
 def _near_52wk_low(row: dict) -> bool:
     close, low = row.get("close"), row.get("low_52wk")
     if not close or not low:
         return False
-    return close <= (1 + _BREAKOUT_BAND_PCT) * low
+    return bool(close <= (1 + _BREAKOUT_BAND_PCT) * low)
 
 
 def _doji(row: dict) -> bool:
     open_, close, high, low = row.get("open"), row.get("close"), row.get("high"), row.get("low")
-    if None in (open_, close, high, low):
+    if open_ is None or close is None or high is None or low is None:
         return False
     day_range = high - low
     if day_range <= 0:
         return False
     body = abs(close - open_)
-    return body <= _DOJI_BODY_TO_RANGE_MAX * day_range
+    return bool(body <= _DOJI_BODY_TO_RANGE_MAX * day_range)
 
 
 def _bullish_engulfing(row: dict) -> bool:
     open_, close = row.get("open"), row.get("close")
     prev_open, prev_close = row.get("prev_open"), row.get("prev_close")
-    if None in (open_, close, prev_open, prev_close):
+    if open_ is None or close is None or prev_open is None or prev_close is None:
         return False
     yesterday_red = prev_close < prev_open
     today_green = close > open_
     todays_body_engulfs_yesterdays = open_ <= prev_close and close >= prev_open
-    return yesterday_red and today_green and todays_body_engulfs_yesterdays
+    return bool(yesterday_red and today_green and todays_body_engulfs_yesterdays)
 
 
 def _bearish_engulfing(row: dict) -> bool:
     open_, close = row.get("open"), row.get("close")
     prev_open, prev_close = row.get("prev_open"), row.get("prev_close")
-    if None in (open_, close, prev_open, prev_close):
+    if open_ is None or close is None or prev_open is None or prev_close is None:
         return False
     yesterday_green = prev_close > prev_open
     today_red = close < open_
     todays_body_engulfs_yesterdays = open_ >= prev_close and close <= prev_open
-    return yesterday_green and today_red and todays_body_engulfs_yesterdays
+    return bool(yesterday_green and today_red and todays_body_engulfs_yesterdays)
 
 
 def _hammer(row: dict) -> bool:
     open_, close, high, low = row.get("open"), row.get("close"), row.get("high"), row.get("low")
-    if None in (open_, close, high, low):
+    if open_ is None or close is None or high is None or low is None:
         return False
     body = abs(close - open_)
     if body <= 0:
         return False
     lower_wick = min(open_, close) - low
     upper_wick = high - max(open_, close)
-    return (
+    return bool(
         lower_wick >= _HAMMER_MIN_LOWER_WICK_MULTIPLE * body
         and upper_wick <= _HAMMER_MAX_UPPER_WICK_MULTIPLE * body
     )

@@ -34,6 +34,10 @@ def test_parse_stock_valuation_handles_missing_keymetrics() -> None:
 
 
 def test_parse_stock_valuation_handles_null_value() -> None:
-    raw = {"keyMetrics": {"valuation": [_km_item("pPerEExcludingExtraordinaryItemsMostRecentFiscalYear", None)]}}
+    raw = {
+        "keyMetrics": {
+            "valuation": [_km_item("pPerEExcludingExtraordinaryItemsMostRecentFiscalYear", None)]
+        }
+    }
     result = parse_stock_valuation(raw)
     assert result["pe"] is None

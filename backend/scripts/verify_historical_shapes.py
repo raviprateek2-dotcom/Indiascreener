@@ -8,6 +8,7 @@ prompt warns against.
 
 Run: docker compose exec backend env PYTHONPATH=/app python scripts/verify_historical_shapes.py
 """
+
 from __future__ import annotations
 
 import json
@@ -46,8 +47,16 @@ def get(path: str, params: dict) -> tuple[int, object]:
 
 results = []
 checks = [
-    ("historical_data:TCS_1m_price", "/historical_data", {"stock_name": "TCS", "period": "1m", "filter": "price"}),
-    ("historical_data:TCS_1yr_sm", "/historical_data", {"stock_name": "TCS", "period": "1yr", "filter": "sm"}),
+    (
+        "historical_data:TCS_1m_price",
+        "/historical_data",
+        {"stock_name": "TCS", "period": "1m", "filter": "price"},
+    ),
+    (
+        "historical_data:TCS_1yr_sm",
+        "/historical_data",
+        {"stock_name": "TCS", "period": "1yr", "filter": "sm"},
+    ),
 ]
 for label, path, params in checks:
     status, body = get(path, params)

@@ -44,9 +44,7 @@ def request_account_deletion(
     db: Session = Depends(get_db), user: Account = Depends(get_current_user)
 ) -> dict[str, str]:
     now = datetime.now(UTC)
-    deletion_request = AccountDeletionRequest(
-        user_id=user.id, requested_at=now, status="pending"
-    )
+    deletion_request = AccountDeletionRequest(user_id=user.id, requested_at=now, status="pending")
     db.add(deletion_request)
     db.commit()
 

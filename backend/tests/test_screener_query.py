@@ -74,7 +74,8 @@ def test_query_at_max_depth_is_allowed() -> None:
 def test_too_many_nodes_rejected_even_if_shallow() -> None:
     # Wide, not deep — MAX_NODES should catch this independent of depth.
     conditions = [
-        {"type": "condition", "metric": "pe", "operator": "lt", "value": i} for i in range(MAX_NODES + 10)
+        {"type": "condition", "metric": "pe", "operator": "lt", "value": i}
+        for i in range(MAX_NODES + 10)
     ]
     raw = {"type": "group", "logic": "OR", "conditions": conditions}
     with pytest.raises(QueryTooComplexError):

@@ -43,9 +43,7 @@ def test_signup_creates_account_and_sets_httponly_cookies(client: TestClient) ->
 
 def test_signup_password_is_actually_hashed_in_db(client: TestClient, db: Session) -> None:
     _signup(client)
-    account = db.execute(
-        select(Account).where(Account.email == SIGNUP_BODY["email"])
-    ).scalar_one()
+    account = db.execute(select(Account).where(Account.email == SIGNUP_BODY["email"])).scalar_one()
     assert account.password_hash != SIGNUP_BODY["password"]
     assert account.password_hash.startswith("$argon2id$")
 
@@ -154,16 +152,12 @@ def test_email_verification_flow(client: TestClient, db: Session) -> None:
 def test_password_reset_request_always_returns_200(client: TestClient) -> None:
     # Same response whether or not the email exists — enumeration
     # resistance, see app/api/routers/auth.py's comment on this.
-    response = client.post(
-        "/auth/password-reset/request", json={"email": "nobody@example.com"}
-    )
+    response = client.post("/auth/password-reset/request", json={"email": "nobody@example.com"})
     assert response.status_code == 200
 
     _signup(client)
     client.cookies.clear()
-    response2 = client.post(
-        "/auth/password-reset/request", json={"email": SIGNUP_BODY["email"]}
-    )
+    response2 = client.post("/auth/password-reset/request", json={"email": SIGNUP_BODY["email"]})
     assert response2.status_code == 200
 
 

@@ -4,6 +4,7 @@ skipped before building the pipeline against an empty table.
 
 Run: docker compose exec backend python scripts/check_companies.py
 """
+
 from __future__ import annotations
 
 from app.db.session import SessionLocal

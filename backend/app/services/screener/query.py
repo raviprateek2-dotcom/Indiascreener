@@ -23,7 +23,7 @@ user-supplied JSON. It does two passes on purpose, in this order:
 from __future__ import annotations
 
 from enum import Enum
-from typing import Annotated, Any, Literal, Union
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, TypeAdapter, model_validator
 
@@ -83,7 +83,7 @@ class QueryGroup(BaseModel):
         return self
 
 
-QueryNode = Annotated[Union[Condition, QueryGroup], Field(discriminator="type")]
+QueryNode = Annotated[Condition | QueryGroup, Field(discriminator="type")]
 QueryGroup.model_rebuild()
 # Parameterised, so parse_query's declared return type is real rather
 # than an unchecked Any escaping from validate_python.

@@ -31,7 +31,9 @@ def test_javascript_href_is_stripped() -> None:
 
 
 def test_legitimate_markdown_still_renders() -> None:
-    rendered = render_markdown_safe("# Title\n\nSome **bold** text and a [link](https://example.com).")
+    rendered = render_markdown_safe(
+        "# Title\n\nSome **bold** text and a [link](https://example.com)."
+    )
     assert "<h1>Title</h1>" in rendered
     assert "<strong>bold</strong>" in rendered
     assert 'href="https://example.com"' in rendered

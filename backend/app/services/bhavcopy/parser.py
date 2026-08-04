@@ -48,7 +48,11 @@ def parse_bhavcopy_ohlc(raw_zip_bytes: bytes) -> dict[str, dict[str, float | int
         raise BhavcopyParseError(f"not a valid zip file: {exc}") from exc
 
     reader = csv.DictReader(io.StringIO(text))
-    if reader.fieldnames is None or "SctySrs" not in reader.fieldnames or "TckrSymb" not in reader.fieldnames:
+    if (
+        reader.fieldnames is None
+        or "SctySrs" not in reader.fieldnames
+        or "TckrSymb" not in reader.fieldnames
+    ):
         raise BhavcopyParseError(f"unexpected column layout: {reader.fieldnames}")
 
     result: dict[str, dict[str, float | int]] = {}

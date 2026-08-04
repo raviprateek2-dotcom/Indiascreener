@@ -32,7 +32,7 @@ PRESETS: list[PresetDef] = [
     PresetDef(
         slug="quality-compounders",
         name="Quality Compounders",
-        description="High, capital-efficient returns with conservative leverage: ROE >= 15%, ROCE >= 15%, Debt/Equity < 0.5.",
+        description="High, capital-efficient returns with conservative leverage: ROE >= 15%, ROCE >= 15%, Debt/Equity < 0.5.",  # noqa: E501 -- user-facing prose; wrapping fragments it for no reader benefit
         query={
             "type": "group",
             "logic": "AND",
@@ -65,13 +65,18 @@ PRESETS: list[PresetDef] = [
     PresetDef(
         slug="high-promoter-confidence",
         name="High Promoter Confidence",
-        description="Promoters hold a majority stake with minimal pledging: Promoter holding >= 50%, pledge < 1%.",
+        description="Promoters hold a majority stake with minimal pledging: Promoter holding >= 50%, pledge < 1%.",  # noqa: E501 -- user-facing prose; wrapping fragments it for no reader benefit
         query={
             "type": "group",
             "logic": "AND",
             "conditions": [
                 {"type": "condition", "metric": "promoter_pct", "operator": "gte", "value": 50},
-                {"type": "condition", "metric": "promoter_pledge_pct", "operator": "lt", "value": 1},
+                {
+                    "type": "condition",
+                    "metric": "promoter_pledge_pct",
+                    "operator": "lt",
+                    "value": 1,
+                },  # noqa: E501 -- user-facing prose; wrapping fragments it for no reader benefit
             ],
         },
     ),
@@ -96,7 +101,7 @@ PRESETS: list[PresetDef] = [
     PresetDef(
         slug="efficient-operators",
         name="Efficient Operators",
-        description="Assets put to productive use without excess leverage: Asset turnover >= 1.0, Equity multiplier < 3.",
+        description="Assets put to productive use without excess leverage: Asset turnover >= 1.0, Equity multiplier < 3.",  # noqa: E501 -- user-facing prose; wrapping fragments it for no reader benefit
         query={
             "type": "group",
             "logic": "AND",

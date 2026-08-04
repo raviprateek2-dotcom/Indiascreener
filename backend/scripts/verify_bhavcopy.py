@@ -39,7 +39,18 @@ USER_AGENT = (
 )
 
 MONTH_ABBR_UPPER = [
-    "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
+    "JAN",
+    "FEB",
+    "MAR",
+    "APR",
+    "MAY",
+    "JUN",
+    "JUL",
+    "AUG",
+    "SEP",
+    "OCT",
+    "NOV",
+    "DEC",
 ]
 
 
@@ -88,7 +99,9 @@ def _try_url(opener: urllib.request.OpenerDirector, label: str, url: str) -> Non
         req = urllib.request.Request(url, headers={"Referer": "https://www.nseindia.com/"})
         resp = opener.open(req, timeout=20)
         raw = resp.read()
-        print(f"    HTTP {resp.status}, {len(raw)} bytes, content-type={resp.headers.get('Content-Type')}")
+        print(
+            f"    HTTP {resp.status}, {len(raw)} bytes, content-type={resp.headers.get('Content-Type')}"
+        )
         if url.endswith(".zip"):
             try:
                 with zipfile.ZipFile(io.BytesIO(raw)) as zf:
@@ -99,7 +112,9 @@ def _try_url(opener: urllib.request.OpenerDirector, label: str, url: str) -> Non
                             lines = f.read().decode("utf-8", errors="replace").splitlines()
                             print(f"    {names[0]}: {len(lines)} lines")
                             print(f"    header: {lines[0] if lines else '(empty)'}")
-                            print(f"    sample row: {lines[1] if len(lines) > 1 else '(no data rows)'}")
+                            print(
+                                f"    sample row: {lines[1] if len(lines) > 1 else '(no data rows)'}"
+                            )
             except zipfile.BadZipFile:
                 print(f"    NOT a valid zip -- first 200 bytes: {raw[:200]!r}")
     except urllib.error.HTTPError as exc:

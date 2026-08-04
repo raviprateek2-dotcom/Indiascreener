@@ -95,7 +95,9 @@ def find_working_auth() -> dict[str, str]:
 def call(label: str, path: str, params: dict | None, headers: dict[str, str]) -> None:
     try:
         status, body = _get(path, params, headers)
-        results.append({"label": label, "path": path, "params": params, "status_code": status, "body": body})
+        results.append(
+            {"label": label, "path": path, "params": params, "status_code": status, "body": body}
+        )
         print(f"[{label}] {status}")
     except Exception as exc:  # noqa: BLE001 - record and keep going
         results.append({"label": label, "path": path, "params": params, "error": str(exc)})

@@ -45,10 +45,16 @@ METRICS: dict[str, MetricDef] = {
     "eps": MetricDef("eps", MetricCategory.FUNDAMENTAL, "EPS", "₹"),
     "roe": MetricDef("roe", MetricCategory.FUNDAMENTAL, "ROE", "%"),
     "roce": MetricDef("roce", MetricCategory.FUNDAMENTAL, "ROCE", "%"),
-    "debt_to_equity": MetricDef("debt_to_equity", MetricCategory.FUNDAMENTAL, "Debt to Equity", "x"),
+    "debt_to_equity": MetricDef(
+        "debt_to_equity", MetricCategory.FUNDAMENTAL, "Debt to Equity", "x"
+    ),
     "net_margin": MetricDef("net_margin", MetricCategory.FUNDAMENTAL, "Net Margin", "%"),
-    "asset_turnover": MetricDef("asset_turnover", MetricCategory.FUNDAMENTAL, "Asset Turnover", "x"),
-    "equity_multiplier": MetricDef("equity_multiplier", MetricCategory.FUNDAMENTAL, "Equity Multiplier", "x"),
+    "asset_turnover": MetricDef(
+        "asset_turnover", MetricCategory.FUNDAMENTAL, "Asset Turnover", "x"
+    ),
+    "equity_multiplier": MetricDef(
+        "equity_multiplier", MetricCategory.FUNDAMENTAL, "Equity Multiplier", "x"
+    ),
     # Valuation
     "pe": MetricDef("pe", MetricCategory.VALUATION, "P/E", "x"),
     "ptb": MetricDef("ptb", MetricCategory.VALUATION, "P/B", "x"),

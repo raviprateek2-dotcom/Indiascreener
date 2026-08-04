@@ -47,9 +47,13 @@ def get(path: str, params: dict) -> tuple[int, object]:
 
 results = []
 for period in ["5yr", "10yr", "max"]:
-    status, body = get("/historical_data", {"stock_name": "BAJFINANCE", "period": period, "filter": "price"})
+    status, body = get(
+        "/historical_data", {"stock_name": "BAJFINANCE", "period": period, "filter": "price"}
+    )
     print(f"BAJFINANCE period={period} -> {status}")
-    results.append({"label": f"historical_data:BAJFINANCE_price_{period}", "status_code": status, "body": body})
+    results.append(
+        {"label": f"historical_data:BAJFINANCE_price_{period}", "status_code": status, "body": body}
+    )
 
 # Second corroborating case: INFY has a well-documented history of splits
 # and bonuses (most recently a 1:1 bonus in Sept 2018). Same check.

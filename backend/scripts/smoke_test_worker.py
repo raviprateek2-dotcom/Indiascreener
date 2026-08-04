@@ -18,7 +18,12 @@ from app import worker
 from app.db.session import SessionLocal
 from app.models.core import IndexMembership
 from app.models.fundamentals import Annual, Quarterly
-from app.models.market_data import CorporateAction, PriceHistory, TechnicalIndicators, ValuationHistory
+from app.models.market_data import (
+    CorporateAction,
+    PriceHistory,
+    TechnicalIndicators,
+    ValuationHistory,
+)
 from app.models.market_pulse import SnapshotCache
 from app.models.ops import ApiUsageLog, JobRun
 
@@ -74,7 +79,9 @@ async def main() -> None:
     db = SessionLocal()
     print("ops.job_runs:", db.query(JobRun).count())
     for run in db.query(JobRun).order_by(JobRun.id.desc()).limit(3):
-        print(f"  {run.job_type}: status={run.status} succeeded={run.tickers_succeeded} failed={run.tickers_failed}")
+        print(
+            f"  {run.job_type}: status={run.status} succeeded={run.tickers_succeeded} failed={run.tickers_failed}"
+        )
 
     print("ops.api_usage_log rows:")
     for row in db.query(ApiUsageLog).all():
@@ -86,7 +93,9 @@ async def main() -> None:
 
     for symbol in symbols:
         ph_count = db.query(PriceHistory).filter(PriceHistory.symbol == symbol).count()
-        ti_count = db.query(TechnicalIndicators).filter(TechnicalIndicators.symbol == symbol).count()
+        ti_count = (
+            db.query(TechnicalIndicators).filter(TechnicalIndicators.symbol == symbol).count()
+        )
         ca_count = db.query(CorporateAction).filter(CorporateAction.symbol == symbol).count()
         annual_count = db.query(Annual).filter(Annual.symbol == symbol).count()
         quarterly_count = db.query(Quarterly).filter(Quarterly.symbol == symbol).count()
@@ -94,7 +103,12 @@ async def main() -> None:
             f"{symbol}: price_history={ph_count} technical_indicators={ti_count} "
             f"corporate_actions={ca_count} annual={annual_count} quarterly={quarterly_count}"
         )
-        annual_sample = db.query(Annual).filter(Annual.symbol == symbol).order_by(Annual.fiscal_year.desc()).first()
+        annual_sample = (
+            db.query(Annual)
+            .filter(Annual.symbol == symbol)
+            .order_by(Annual.fiscal_year.desc())
+            .first()
+        )
         if annual_sample:
             print(
                 f"  latest annual row: FY={annual_sample.fiscal_year} revenue={annual_sample.revenue} "
@@ -135,7 +149,9 @@ async def main() -> None:
                 f"(open/high/low should now be real numbers, not None, if Bhavcopy was published)"
             )
         else:
-            print(f"  no price_history row for {symbol} on {bhav_target_date} (IndianAPI hasn't ingested it)")
+            print(
+                f"  no price_history row for {symbol} on {bhav_target_date} (IndianAPI hasn't ingested it)"
+            )
         tech_sample = (
             db.query(TechnicalIndicators)
             .filter(TechnicalIndicators.symbol == symbol)

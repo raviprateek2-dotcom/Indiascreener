@@ -31,7 +31,11 @@ from app.models.core import Company, IndexMembership
 
 INDEX_NAME = "NIFTY100"
 
-csv_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent / "output" / "nifty100_official.csv"
+csv_path = (
+    Path(sys.argv[1])
+    if len(sys.argv) > 1
+    else Path(__file__).parent / "output" / "nifty100_official.csv"
+)
 if not csv_path.exists():
     print(f"CSV not found: {csv_path}", file=sys.stderr)
     sys.exit(1)
@@ -45,7 +49,9 @@ if len(rows) < 90 or len(rows) > 110:
     # Sanity bound on the seed data itself, not just ingested API values —
     # a Nifty *100* index with far fewer/more rows means the wrong file
     # was downloaded (e.g. Nifty 50) or NSE changed the CSV format.
-    print(f"Expected ~100 rows, got {len(rows)}. Refusing to seed — check the CSV.", file=sys.stderr)
+    print(
+        f"Expected ~100 rows, got {len(rows)}. Refusing to seed — check the CSV.", file=sys.stderr
+    )
     sys.exit(1)
 
 db = SessionLocal()
@@ -98,5 +104,7 @@ final_count = (
     .filter(IndexMembership.index_name == INDEX_NAME, IndexMembership.effective_to.is_(None))
     .count()
 )
-print(f"Seeded/updated {len(rows)} companies. Current NIFTY100 active membership count: {final_count}")
+print(
+    f"Seeded/updated {len(rows)} companies. Current NIFTY100 active membership count: {final_count}"
+)
 db.close()

@@ -50,11 +50,19 @@ def test_parses_real_equity_rows() -> None:
     result = parse_bhavcopy_ohlc(_make_zip(csv_text))
 
     assert "TCS" in result
-    assert result["TCS"] == {"open": 4090.0, "high": 4130.0, "low": 4080.0, "close": 4111.0, "volume": 1000000}
+    assert result["TCS"] == {
+        "open": 4090.0,
+        "high": 4130.0,
+        "low": 4080.0,
+        "close": 4111.0,
+        "volume": 1000000,
+    }
 
 
 def test_non_equity_series_excluded() -> None:
-    csv_text = "\n".join([_HEADER, _eq_row("TCS", 4090, 4130, 4080, 4111, 1000000), _bond_row("SGBJUN28")])
+    csv_text = "\n".join(
+        [_HEADER, _eq_row("TCS", 4090, 4130, 4080, 4111, 1000000), _bond_row("SGBJUN28")]
+    )
     result = parse_bhavcopy_ohlc(_make_zip(csv_text))
     assert "SGBJUN28" not in result
 

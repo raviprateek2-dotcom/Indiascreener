@@ -56,7 +56,10 @@ class ScannerRunResponse(BaseModel):
 
 @router.get("/scanners", response_model=list[ScannerPublic])
 def list_scanners() -> list[ScannerPublic]:
-    return [ScannerPublic(slug=s.slug, name=s.name, description=s.description, category=s.category) for s in SCANNERS]
+    return [
+        ScannerPublic(slug=s.slug, name=s.name, description=s.description, category=s.category)
+        for s in SCANNERS
+    ]
 
 
 @router.post("/run", response_model=ScannerRunResponse)
@@ -72,11 +75,18 @@ def run_scanner(body: ScannerRunRequest, db: Session = Depends(get_db)) -> Scann
         matched = sort_results(matched, body.sort_by, body.sort_dir)
 
     total_matched = len(matched)
-    page = matched[body.offset : body.offset + body.limit] if body.limit is not None else matched[body.offset :]
+    page = (
+        matched[body.offset : body.offset + body.limit]
+        if body.limit is not None
+        else matched[body.offset :]
+    )
 
     return ScannerRunResponse(
         scanner=ScannerPublic(
-            slug=scanner.slug, name=scanner.name, description=scanner.description, category=scanner.category
+            slug=scanner.slug,
+            name=scanner.name,
+            description=scanner.description,
+            category=scanner.category,
         ),
         results=page,
         total_matched=total_matched,

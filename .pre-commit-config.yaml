@@ -1,3 +1,32 @@
+# NOT ACTIVE ON THE PRIMARY DEV MACHINE. See verify.ps1.
+#
+# This config has never run on the Windows host this project is developed
+# on. Two reasons, both structural rather than fixable by editing hooks:
+#
+#   1. The framework itself needs `pre-commit` on PATH. The Python
+#      toolchain here lives inside the backend container, not on the host.
+#   2. The mypy hook installs its own isolated venv with only
+#      `additional_dependencies`, so it cannot resolve fastapi, arq,
+#      redis or httpx. It reports import errors that say nothing about
+#      this code. `docker compose exec backend mypy app` -- which
+#      verify.ps1 runs -- checks against the real installed dependencies
+#      and is strictly more useful.
+#   3. The two frontend hooks shell out through `bash -c`, which does not
+#      exist in PowerShell.
+#
+# The result was that every commit used --no-verify, so the checks were
+# configured and never enforced. That is worse than having none: a
+# verification step that cannot run still reads like coverage to anyone
+# looking at the repo.
+#
+# Kept, rather than deleted, for two situations where it does work:
+#   - CI on Linux, where `pre-commit run --all-files` is a reasonable gate
+#   - a contributor on macOS/Linux with pre-commit installed
+#
+# On Windows, run `.\verify.ps1` before committing instead. It executes
+# the same checks inside the containers, plus pytest and vitest, which
+# this config never covered at all.
+
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.8.4
@@ -8,12 +37,10 @@ repos:
       - id: ruff-format
         files: ^backend/
 
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v1.14.0
-    hooks:
-      - id: mypy
-        files: ^backend/app/
-        additional_dependencies: [pydantic, sqlalchemy]
+  # Deliberately NOT the mirrors-mypy hook: its isolated venv can't see
+  # this project's real dependencies, so it reports missing-import noise
+  # rather than type errors. Run mypy through the container instead
+  # (verify.ps1 does), where the dependencies are actually installed.
 
   - repo: local
     hooks:

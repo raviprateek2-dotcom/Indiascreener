@@ -76,9 +76,15 @@ def test_near_52wk_high_and_low_bands() -> None:
 
 def test_doji_matches_small_body_relative_to_range() -> None:
     predicate = SCANNERS_BY_SLUG["doji"].predicate
-    assert predicate({"open": 100, "close": 100.5, "high": 105, "low": 95}) is True  # body=0.5, range=10
-    assert predicate({"open": 100, "close": 104, "high": 105, "low": 95}) is False  # body=4, too big
-    assert predicate({"open": 100, "close": 100, "high": 100, "low": 100}) is False  # zero range, no crash
+    assert (
+        predicate({"open": 100, "close": 100.5, "high": 105, "low": 95}) is True
+    )  # body=0.5, range=10
+    assert (
+        predicate({"open": 100, "close": 104, "high": 105, "low": 95}) is False
+    )  # body=4, too big
+    assert (
+        predicate({"open": 100, "close": 100, "high": 100, "low": 100}) is False
+    )  # zero range, no crash
     assert predicate({"open": 100, "close": 100.5}) is False  # missing high/low
 
 

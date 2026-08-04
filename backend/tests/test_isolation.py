@@ -35,9 +35,7 @@ def _signup_and_add_watchlist_item(client: TestClient, email: str, symbol: str) 
     assert signup_response.status_code == 201, signup_response.text
 
     csrf = client.cookies.get(CSRF_COOKIE)
-    add_response = client.post(
-        "/watchlist", json={"symbol": symbol}, headers={CSRF_HEADER: csrf}
-    )
+    add_response = client.post("/watchlist", json={"symbol": symbol}, headers={CSRF_HEADER: csrf})
     assert add_response.status_code == 201, add_response.text
     return add_response.json()["id"]
 

@@ -5,6 +5,7 @@ all period=1m provides) without guessing.
 
 Run: docker compose exec backend env PYTHONPATH=/app python scripts/verify_6m_granularity.py
 """
+
 from __future__ import annotations
 
 import json

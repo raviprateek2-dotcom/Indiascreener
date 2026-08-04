@@ -164,14 +164,14 @@ SCANNERS: list[ScannerDef] = [
     ScannerDef(
         "golden-cross",
         "Golden Cross",
-        "The 50-day moving average has just crossed above the 200-day moving average -- a classic bullish trend-change signal.",
+        "The 50-day moving average has just crossed above the 200-day moving average -- a classic bullish trend-change signal.",  # noqa: E501 -- user-facing prose; wrapping fragments it for no reader benefit
         "crossover",
         _golden_cross,
     ),
     ScannerDef(
         "death-cross",
         "Death Cross",
-        "The 50-day moving average has just crossed below the 200-day moving average -- a classic bearish trend-change signal.",
+        "The 50-day moving average has just crossed below the 200-day moving average -- a classic bearish trend-change signal.",  # noqa: E501 -- user-facing prose; wrapping fragments it for no reader benefit
         "crossover",
         _death_cross,
     ),
@@ -213,28 +213,28 @@ SCANNERS: list[ScannerDef] = [
     ScannerDef(
         "doji",
         "Doji",
-        "Today's open and close are nearly equal relative to the day's trading range -- signals indecision.",
+        "Today's open and close are nearly equal relative to the day's trading range -- signals indecision.",  # noqa: E501 -- user-facing prose; wrapping fragments it for no reader benefit
         "candlestick",
         _doji,
     ),
     ScannerDef(
         "bullish-engulfing",
         "Bullish Engulfing",
-        "Today's green candle body fully engulfs yesterday's red candle body -- a potential bullish reversal.",
+        "Today's green candle body fully engulfs yesterday's red candle body -- a potential bullish reversal.",  # noqa: E501 -- user-facing prose; wrapping fragments it for no reader benefit
         "candlestick",
         _bullish_engulfing,
     ),
     ScannerDef(
         "bearish-engulfing",
         "Bearish Engulfing",
-        "Today's red candle body fully engulfs yesterday's green candle body -- a potential bearish reversal.",
+        "Today's red candle body fully engulfs yesterday's green candle body -- a potential bearish reversal.",  # noqa: E501 -- user-facing prose; wrapping fragments it for no reader benefit
         "candlestick",
         _bearish_engulfing,
     ),
     ScannerDef(
         "hammer",
         "Hammer",
-        "A small body near the top of the day's range with a long lower wick -- a potential bullish reversal shape.",
+        "A small body near the top of the day's range with a long lower wick -- a potential bullish reversal shape.",  # noqa: E501 -- user-facing prose; wrapping fragments it for no reader benefit
         "candlestick",
         _hammer,
     ),

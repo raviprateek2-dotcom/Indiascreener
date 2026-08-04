@@ -1,0 +1,34 @@
+# Normalise line endings so the repo stores LF regardless of who commits.
+#
+# Without this, committing from Windows produces a "LF will be replaced by
+# CRLF" warning for every file in the tree on every `git add`, which is
+# noise loud enough that real warnings get scrolled past. It also risks a
+# whole-file diff the first time a Windows checkout rewrites a file.
+#
+# Everything that isn't explicitly binary below is text, stored LF in git
+# and checked out however the platform prefers.
+* text=auto eol=lf
+
+# Files that must keep LF even in the working tree: these run inside the
+# Linux containers, where a CRLF shebang or line ending breaks execution.
+*.sh text eol=lf
+Dockerfile text eol=lf
+Dockerfile.* text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+
+# Windows-only helpers, which need CRLF.
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary: never normalise, never diff as text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.xlsx binary
+*.pdf binary

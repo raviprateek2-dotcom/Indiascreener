@@ -120,7 +120,7 @@ def should_allow(db: Session, priority: int) -> bool:
 
     if not allow:
         logger.warning(
-            "IndianAPI usage %d/%d over soft limit (%.0f%%) — skipping priority=%d refresh this run",
+            "IndianAPI usage %d/%d over soft limit (%.0f%%) — skipping priority=%d refresh this run",  # noqa: E501 -- user-facing prose; wrapping fragments it for no reader benefit
             used,
             budget,
             overage_fraction * 100,

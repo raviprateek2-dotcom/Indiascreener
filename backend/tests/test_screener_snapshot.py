@@ -54,10 +54,16 @@ def _seed_two_companies(db: Session) -> None:
     db.add_all(
         [
             IndexMembership(
-                symbol=SYM_A, index_name="NIFTY100", effective_from=dt.date(2020, 1, 1), effective_to=None
+                symbol=SYM_A,
+                index_name="NIFTY100",
+                effective_from=dt.date(2020, 1, 1),
+                effective_to=None,
             ),
             IndexMembership(
-                symbol=SYM_B, index_name="NIFTY100", effective_from=dt.date(2020, 1, 1), effective_to=None
+                symbol=SYM_B,
+                index_name="NIFTY100",
+                effective_from=dt.date(2020, 1, 1),
+                effective_to=None,
             ),
         ]
     )
@@ -67,10 +73,26 @@ def _seed_two_companies(db: Session) -> None:
     # the snapshot.
     db.add_all(
         [
-            Annual(symbol=SYM_A, fiscal_year="2023-2024", basis="consolidated", revenue=200000, roe=40.0),
-            Annual(symbol=SYM_A, fiscal_year="2024-2025", basis="consolidated", revenue=225000, roe=45.0),
-            ValuationHistory(symbol=SYM_A, date=dt.date(2026, 7, 1), pe=25.0, ptb=12.0, market_cap=1_500_000),
-            ValuationHistory(symbol=SYM_A, date=dt.date(2026, 8, 1), pe=28.0, ptb=13.0, market_cap=1_600_000),
+            Annual(
+                symbol=SYM_A,
+                fiscal_year="2023-2024",
+                basis="consolidated",
+                revenue=200000,
+                roe=40.0,
+            ),
+            Annual(
+                symbol=SYM_A,
+                fiscal_year="2024-2025",
+                basis="consolidated",
+                revenue=225000,
+                roe=45.0,
+            ),
+            ValuationHistory(
+                symbol=SYM_A, date=dt.date(2026, 7, 1), pe=25.0, ptb=12.0, market_cap=1_500_000
+            ),
+            ValuationHistory(
+                symbol=SYM_A, date=dt.date(2026, 8, 1), pe=28.0, ptb=13.0, market_cap=1_600_000
+            ),
             TechnicalIndicators(symbol=SYM_A, date=dt.date(2026, 7, 1), rsi_14=50.0, sma_50=3900.0),
             TechnicalIndicators(symbol=SYM_A, date=dt.date(2026, 8, 1), rsi_14=65.0, sma_50=4050.0),
             # open/high/low populated on only the 2026-08-01 row -- mirrors
@@ -88,8 +110,12 @@ def _seed_two_companies(db: Session) -> None:
                 close=4100.0,
                 volume=1_200_000,
             ),
-            ShareholdingPattern(symbol=SYM_A, as_of_date=dt.date(2026, 6, 30), promoter_pct=72.3, fii_pct=12.1),
-            ShareholdingPattern(symbol=SYM_A, as_of_date=dt.date(2026, 7, 31), promoter_pct=72.3, fii_pct=13.5),
+            ShareholdingPattern(
+                symbol=SYM_A, as_of_date=dt.date(2026, 6, 30), promoter_pct=72.3, fii_pct=12.1
+            ),
+            ShareholdingPattern(
+                symbol=SYM_A, as_of_date=dt.date(2026, 7, 31), promoter_pct=72.3, fii_pct=13.5
+            ),
         ]
     )
 
@@ -98,8 +124,16 @@ def _seed_two_companies(db: Session) -> None:
     # None for anything genuinely missing rather than crashing.
     db.add_all(
         [
-            Annual(symbol=SYM_B, fiscal_year="2024-2025", basis="consolidated", revenue=153000, roe=30.0),
-            ValuationHistory(symbol=SYM_B, date=dt.date(2026, 8, 1), pe=22.0, ptb=8.0, market_cap=600_000),
+            Annual(
+                symbol=SYM_B,
+                fiscal_year="2024-2025",
+                basis="consolidated",
+                revenue=153000,
+                roe=30.0,
+            ),
+            ValuationHistory(
+                symbol=SYM_B, date=dt.date(2026, 8, 1), pe=22.0, ptb=8.0, market_cap=600_000
+            ),
             PriceHistory(symbol=SYM_B, date=dt.date(2026, 8, 1), close=1550.0, volume=800_000),
         ]
     )
@@ -190,9 +224,7 @@ def test_high_low_52wk_reflects_a_full_year_not_just_the_latest_two_rows(db: Ses
     _seed_two_companies(db)
     today = dt.date.today()
     old_but_within_year = today - dt.timedelta(days=300)
-    db.add(
-        PriceHistory(symbol=SYM_A, date=old_but_within_year, close=4500.0, volume=900_000)
-    )
+    db.add(PriceHistory(symbol=SYM_A, date=old_but_within_year, close=4500.0, volume=900_000))
     db.commit()
 
     snapshot = build_snapshot(db)

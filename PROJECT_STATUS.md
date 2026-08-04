@@ -1834,3 +1834,101 @@ line on `RUN npm run build`; a plain `docker compose build` is otherwise
 sufficient. Never `docker system prune --volumes` or `docker volume
 prune` with the stack down -- `postgres_data` holds ingested market data
 that costs paid IndianAPI quota to rebuild.
+
+---
+
+## Session 2026-08-04 (later): Prompt 7, and the frontend debt it exposed
+
+### Built
+
+**Prompt 7 backend** (`c8ed264`). Alerts with edge-triggered evaluation,
+watchlist enrichment, a stateless weekly digest, and the home briefing.
+
+- Alert conditions reuse the screener's `Operator` enum and `METRICS`
+  registry rather than a second interpreter (rule 3). Corporate-action
+  conditions are a separate condition *type*, not a synthetic metric,
+  because they describe a date approaching rather than a value crossing.
+- `AlertTrigger` has no `user_id`, so trigger history is reached by
+  joining through `Alert.user_id`. Not-yours and not-real return the same
+  answer at both layers, so the endpoints can't enumerate ids (rule 7).
+- Firing is edge-triggered via `users.alerts.last_state_key` (migration
+  `e2b6c04f8a17`). Text, not boolean: corporate-action conditions key on
+  the action date, so two dividends with overlapping windows stay
+  distinct events. An unevaluable alert leaves the stored state
+  untouched -- overwriting with "unknown" would make the next successful
+  evaluation look like a transition and send a duplicate.
+- The digest is stateless by construction: fixed 7-day window, no
+  last-seen timestamp, so there is no unread count that could later be
+  badged. That was a deliberate choice over "since your last visit".
+- The briefing orders by recency only. Any relevance score would be an
+  editorial opinion about securities dressed as arithmetic.
+
+**Two prompts of missing frontend.** Prompt 2's auth UI and Prompt 4's
+screener UI had never been built -- discovered when the Prompt 7 pages
+turned out to be unreachable. Now: sign in/up/verify/reset, site
+navigation (there was none at all), watchlist, alerts, screener with a
+shared rule builder, and Add-to-Watchlist / Set-Alert on the company page
+(the last Prompt 5 item).
+
+- `GET /screener/metrics` exposes the evaluator's own registry so the
+  rule builder is generated from it rather than a hand-maintained copy.
+  Rule 3's "one whitelist, in one place" applied to the interface.
+- Private pages are client-rendered through an **allowlisted same-origin
+  proxy** (`/api/backend/[...path]`). The browser never talks to the
+  backend directly; a blanket proxy would republish every backend route
+  through an origin carrying the user's session.
+
+### Verified
+
+- Backend 280, frontend 161, ruff format + check clean, mypy 57 -> 9.
+- `scripts/smoke_proxy.py` -- 22/22 through the real browser path
+  (backend -> frontend:3000/api/backend/* -> backend:8000). Covers the
+  cookie relay, CSRF in both directions, the allowlist, per-user
+  isolation over HTTP, and xlsx bytes surviving the proxy.
+
+### Habit changes
+
+**A verification step that cannot run is worse than none.** Every commit
+in this repo used `--no-verify` because `.pre-commit-config.yaml` needs
+`pre-commit` on PATH and shells out through `bash` -- neither exists on
+this Windows host. So the checks were configured and never once
+executed, while reading as coverage. `verify.ps1` runs them in the
+containers; it found 31 unformatted files and 100 ruff errors on its
+first run. The config is kept for Linux CI with a header explaining it
+is dormant here.
+
+**Never bulk-rewrite string literals.** A regex that split long strings
+across four production files orphaned an `f` prefix. The syntax error was
+the lucky outcome -- had it parsed, `{year_high}` would have rendered
+literally inside a data-quality flag. Recovery worked only because the
+previous commit happened to exist. The replacement appends `# noqa`
+instead (a trailing comment sits outside the literal, so the value
+provably cannot change) and compares every string constant via AST before
+and after.
+
+**Don't treat an error count as a score.** The mypy backlog was quoted as
+"81" from an old summary, then reported as "44 -> 16" from a two-file run
+that wasn't measuring the whole. The real trajectory was 57 -> 9. Four of
+those fixes were genuine: `get()` not validating its own return shape,
+`float()` on a bare `object`, vendor cells returned as `str` without
+coercion, and an unparameterised `TypeAdapter` making `parse_query`'s
+return an unchecked `Any`. The rest was narrowing and stub friction.
+
+**Derived state beats parallel flags.** `react-hooks/set-state-in-effect`
+fired four times, and each time the honest fix was to compute the value
+rather than store it. The `PriceChart` rewrite deleted a lint suppression
+and fixed two uncovered bugs at once. `useAsyncResource` now encodes the
+shape for every page that fetches.
+
+### Open
+
+- mypy baseline 9: `cookies.py` (`**kwargs` vs Starlette's `set_cookie`
+  overloads) and `main.py` (slowapi handler signature). Working code
+  disagreeing with third-party stubs; complying would make both worse.
+- Screener page's own logic (`queryToRules`, preset loading,
+  export-uses-ran-query) has no tests. `RuleBuilder` does.
+- `scripts/verify_ohlc_sources.py` still unrun since its regex fix --
+  could retire the Bhavcopy dependency if `/stock` carries a daily open.
+- Next's `.next/dev/types` corrupt periodically and break `tsc`.
+  `rm -rf .next/dev` and reload a page. `verify.ps1` now distinguishes
+  this from real source errors.

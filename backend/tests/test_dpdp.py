@@ -29,9 +29,7 @@ def _signup_with_watchlist_item(client: TestClient) -> str:
     user_id = signup_response.json()["id"]
 
     csrf = client.cookies.get(CSRF_COOKIE)
-    add_response = client.post(
-        "/watchlist", json={"symbol": "TCS"}, headers={CSRF_HEADER: csrf}
-    )
+    add_response = client.post("/watchlist", json={"symbol": "TCS"}, headers={CSRF_HEADER: csrf})
     assert add_response.status_code == 201
     return user_id
 
@@ -60,9 +58,9 @@ def test_account_deletion_removes_watchlist_and_anonymizes_account(
     response = client.post("/account/deletion", headers={CSRF_HEADER: csrf})
     assert response.status_code == 200
 
-    remaining_items = db.execute(
-        select(WatchlistItem).where(WatchlistItem.user_id == user_id)
-    ).scalars().all()
+    remaining_items = (
+        db.execute(select(WatchlistItem).where(WatchlistItem.user_id == user_id)).scalars().all()
+    )
     assert remaining_items == []
 
     account = db.get(Account, user_id)

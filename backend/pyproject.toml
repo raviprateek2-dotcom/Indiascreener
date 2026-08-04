@@ -11,6 +11,21 @@ select = ["E", "F", "I", "UP", "B"]
 # exception for FastAPI codebases.
 ignore = ["B008"]
 
+[tool.ruff.lint.per-file-ignores]
+# Alembic writes these from its own template: `Union[str, None]`,
+# `typing.Sequence`, and one-line op.create_index() calls well past 100
+# characters. Reformatting generated migrations by hand means the next
+# `alembic revision --autogenerate` reintroduces every violation, so the
+# lint would never stay green. Migrations are also append-only history --
+# rewriting them for style is churn on files that must not change.
+"alembic/versions/*.py" = ["E501", "UP007", "UP035", "I001"]
+
+# One-off verification scripts (scripts/verify_*.py) exist to print real
+# captured API responses while answering a specific question, and are
+# kept as evidence of what was checked. They are print-heavy by nature
+# and not imported by anything.
+"scripts/*.py" = ["E501"]
+
 [tool.mypy]
 python_version = "3.12"
 disallow_untyped_defs = true

@@ -59,7 +59,12 @@ def test_nested_group_logic() -> None:
                 "logic": "AND",
                 "conditions": [
                     {"type": "condition", "metric": "roe", "operator": "gte", "value": 15},
-                    {"type": "condition", "metric": "debt_to_equity", "operator": "lt", "value": 0.5},
+                    {
+                        "type": "condition",
+                        "metric": "debt_to_equity",
+                        "operator": "lt",
+                        "value": 0.5,
+                    },
                 ],
             },
             {"type": "condition", "metric": "pe", "operator": "lt", "value": 8},
@@ -72,7 +77,9 @@ def test_nested_group_logic() -> None:
 
 
 def test_between_operator() -> None:
-    query = parse_query({"type": "condition", "metric": "pe", "operator": "between", "value": [10, 20]})
+    query = parse_query(
+        {"type": "condition", "metric": "pe", "operator": "between", "value": [10, 20]}
+    )
     assert evaluate(query, {"pe": 15}) is True
     assert evaluate(query, {"pe": 9}) is False
     assert evaluate(query, {"pe": 21}) is False

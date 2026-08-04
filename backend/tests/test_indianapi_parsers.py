@@ -37,7 +37,9 @@ EXCLUDED_STRINGS = [
 def _assert_no_excluded_content(parsed: dict) -> None:
     dumped = json.dumps(parsed, default=str)
     for excluded in EXCLUDED_STRINGS:
-        assert excluded not in dumped, f"excluded field/value '{excluded}' leaked into parsed output"
+        assert (
+            excluded not in dumped
+        ), f"excluded field/value '{excluded}' leaked into parsed output"
 
 
 def test_parse_stock_excludes_analyst_fields() -> None:

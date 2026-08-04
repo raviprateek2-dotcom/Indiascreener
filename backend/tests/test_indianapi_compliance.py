@@ -25,15 +25,12 @@ def _all_python_source() -> str:
 
 
 def test_forbidden_endpoints_never_referenced_in_codebase() -> None:
-    source = _all_python_source()
     for endpoint in FORBIDDEN_ENDPOINTS:
         # The client module's own FORBIDDEN_ENDPOINTS constant is the one
         # legitimate place these strings appear — everywhere else would
         # mean something is calling them.
         occurrences = [
-            path
-            for path in APP_DIR.rglob("*.py")
-            if endpoint in path.read_text(encoding="utf-8")
+            path for path in APP_DIR.rglob("*.py") if endpoint in path.read_text(encoding="utf-8")
         ]
         unexpected = [p for p in occurrences if p.name != "client.py"]
         assert not unexpected, (

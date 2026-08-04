@@ -29,7 +29,7 @@ import urllib.request
 import zipfile
 
 from app.db.session import SessionLocal
-from app.models.core import Company, IndexMembership
+from app.models.core import IndexMembership
 from app.models.market_data import PriceHistory
 
 USER_AGENT = (
@@ -95,7 +95,9 @@ print(f"\nRows with SctySrs == 'EQ': {len(eq_rows)} of {len(rows)} total")
 by_symbol = {r["TckrSymb"]: r for r in eq_rows}
 
 db = SessionLocal()
-print(f"\nCross-checking {len(CHECK_SYMBOLS)} known Nifty 100 symbols against market_data.price_history ({bhav_date}):\n")
+print(
+    f"\nCross-checking {len(CHECK_SYMBOLS)} known Nifty 100 symbols against market_data.price_history ({bhav_date}):\n"
+)
 for symbol in CHECK_SYMBOLS:
     bhav_row = by_symbol.get(symbol)
     if bhav_row is None:
@@ -122,11 +124,14 @@ for symbol in CHECK_SYMBOLS:
 # Also confirm real NIFTY100 membership symbols show up in this file at
 # all, beyond the 5 hand-picked ones above.
 symbols_in_index = {
-    s for (s,) in db.query(IndexMembership.symbol).filter(
-        IndexMembership.index_name == "NIFTY100", IndexMembership.effective_to.is_(None)
-    ).all()
+    s
+    for (s,) in db.query(IndexMembership.symbol)
+    .filter(IndexMembership.index_name == "NIFTY100", IndexMembership.effective_to.is_(None))
+    .all()
 }
 found_count = len(symbols_in_index & set(by_symbol))
-print(f"\n{found_count} of {len(symbols_in_index)} current NIFTY100 members found as EQ rows in this Bhavcopy file.")
+print(
+    f"\n{found_count} of {len(symbols_in_index)} current NIFTY100 members found as EQ rows in this Bhavcopy file."
+)
 
 db.close()

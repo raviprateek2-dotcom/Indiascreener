@@ -46,9 +46,7 @@ def recent_failed_login_count(db: Session, *, ip_address: str | None, email: str
     suspicious (a single account being hammered from many IPs, or a
     single IP hammering many accounts, are both the pattern this is meant
     to catch)."""
-    window_start = datetime.now(UTC) - timedelta(
-        minutes=settings.failed_login_window_minutes
-    )
+    window_start = datetime.now(UTC) - timedelta(minutes=settings.failed_login_window_minutes)
     stmt = select(AuditLog).where(
         AuditLog.event_type == "failed_login",
         AuditLog.occurred_at >= window_start,

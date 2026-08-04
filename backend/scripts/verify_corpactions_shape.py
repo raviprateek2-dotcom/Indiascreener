@@ -4,6 +4,7 @@ embedded stockCorporateActionData to see if it's the same data or richer.
 
 Run: docker compose exec backend python scripts/verify_corpactions_shape.py
 """
+
 from __future__ import annotations
 
 import json

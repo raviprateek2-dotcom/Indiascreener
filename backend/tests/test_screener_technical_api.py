@@ -37,10 +37,14 @@ def _seed_golden_cross_company(db: Session) -> None:
     # Yesterday: sma_50 below sma_200. Today: sma_50 above -- a genuine
     # golden cross.
     db.add(
-        TechnicalIndicators(symbol=SYM, date=dt.date(2026, 7, 1), sma_50=95.0, sma_200=100.0, rsi_14=55.0)
+        TechnicalIndicators(
+            symbol=SYM, date=dt.date(2026, 7, 1), sma_50=95.0, sma_200=100.0, rsi_14=55.0
+        )
     )
     db.add(
-        TechnicalIndicators(symbol=SYM, date=dt.date(2026, 8, 1), sma_50=105.0, sma_200=100.0, rsi_14=60.0)
+        TechnicalIndicators(
+            symbol=SYM, date=dt.date(2026, 8, 1), sma_50=105.0, sma_200=100.0, rsi_14=60.0
+        )
     )
     db.commit()
 
@@ -49,16 +53,35 @@ def _seed_bullish_engulfing_company(db: Session) -> None:
     db.add(Company(symbol=SYM_CANDLE, name="ZQ Candle API Test Co", sector="IT"))
     db.add(
         IndexMembership(
-            symbol=SYM_CANDLE, index_name="NIFTY100", effective_from=dt.date(2020, 1, 1), effective_to=None
+            symbol=SYM_CANDLE,
+            index_name="NIFTY100",
+            effective_from=dt.date(2020, 1, 1),
+            effective_to=None,
         )
     )
     # Yesterday: red candle (105 -> 100). Today: green candle (99 -> 107)
     # that fully engulfs it -- a genuine bullish engulfing.
     db.add(
-        PriceHistory(symbol=SYM_CANDLE, date=dt.date(2026, 7, 1), open=105, high=106, low=99, close=100, volume=500_000)
+        PriceHistory(
+            symbol=SYM_CANDLE,
+            date=dt.date(2026, 7, 1),
+            open=105,
+            high=106,
+            low=99,
+            close=100,
+            volume=500_000,
+        )
     )
     db.add(
-        PriceHistory(symbol=SYM_CANDLE, date=dt.date(2026, 8, 1), open=99, high=108, low=98, close=107, volume=900_000)
+        PriceHistory(
+            symbol=SYM_CANDLE,
+            date=dt.date(2026, 8, 1),
+            open=99,
+            high=108,
+            low=98,
+            close=107,
+            volume=900_000,
+        )
     )
     db.commit()
 
@@ -109,7 +132,9 @@ def test_run_golden_cross_finds_seeded_company(client: TestClient, db: Session) 
         _flush_snapshot_cache()
 
 
-def test_run_death_cross_does_not_match_a_golden_cross_company(client: TestClient, db: Session) -> None:
+def test_run_death_cross_does_not_match_a_golden_cross_company(
+    client: TestClient, db: Session
+) -> None:
     _flush_snapshot_cache()
     _seed_golden_cross_company(db)
     try:

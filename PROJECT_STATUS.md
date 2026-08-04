@@ -1779,3 +1779,58 @@ is *correct*, only that it compiled. For SSR pages, check the route table
 for the rendering mode you actually intended. This is the third
 verification trap this project has hit (after the cached-build no-op and
 tests not being typechecked in the image).
+
+### Prompt 6 COMPLETE -- mutual funds
+
+Backend `app/services/funds.py` + `/funds` router (search, categories,
+by-category, detail), 14 tests. Frontend `PastPerformanceRating`,
+`FundReturns`, `/funds`, `/funds/[id]`, 8 tests.
+
+**The star rating deliberately does not render stars.** BUILD_PLAN
+requires it be labelled everywhere as backward-looking rather than a
+recommendation, and a caption can't carry that: star glyphs are
+culturally loaded (hotels, reviews, products), so five gold stars *read*
+as endorsement no matter what sits beneath them, and people trust the
+picture over the footnote. It renders as "Past performance · 4 of 5" in
+neutral text. Tests assert no star glyph appears at all.
+
+Supporting decisions:
+- **The rating is a structured object, not an integer.** The API returns
+  `{value, max, basis}` so the qualification travels with the number and
+  a second frontend or an export inherits it automatically. A bare
+  integer would make the label a convention, and conventions get
+  dropped.
+- The basis is **visible text** on the detail page, not a tooltip --
+  hover doesn't exist on touch and isn't announced by screen readers. In
+  lists it travels as the accessible name.
+- **Unrated is "Not rated", never zero.** A 1-star fund is classified as
+  poor; an unrated fund is unmeasured.
+- Returns comparison is bars-plus-numbers, no chart library: six values
+  isn't a time series, so the numbers are the content and there's no
+  text-alternative problem. Periods with no data keep their row -- a
+  fund missing 5-year history is young, and dropping the row would make
+  it look established.
+- **No derived metrics** anywhere: no risk-adjusted returns, no peer
+  percentiles, no consistency scoring. Each is an opinion dressed as
+  arithmetic.
+
+**Verified**: backend 224/224, frontend 120/120 across 18 files, tsc
+clean, production build with `/funds` and `/funds/[id]` server-rendered.
+
+### Docker disk exhaustion (2026-08-04)
+
+Eight `--no-cache` builds accumulated **20.11 GB** of build cache and
+filled the C: drive. `docker builder prune -f` reclaimed all of it.
+
+**The non-obvious part**: on Docker Desktop with WSL2, freeing space
+*inside* Docker doesn't shrink the VHDX -- Windows sees no change until
+the virtual disk is compacted (`wsl --shutdown`, then diskpart
+`compact vdisk` from an elevated prompt). Pruning alone looked like it
+had done nothing.
+
+**Habit change**: `--no-cache` is only for when the layer cache is
+genuinely suspect. The tell for a silently-skipped build is a `CACHED`
+line on `RUN npm run build`; a plain `docker compose build` is otherwise
+sufficient. Never `docker system prune --volumes` or `docker volume
+prune` with the stack down -- `postgres_data` holds ingested market data
+that costs paid IndianAPI quota to rebuild.

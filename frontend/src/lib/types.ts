@@ -268,6 +268,56 @@ export type Commodities = {
   disclaimer: string;
 };
 
+/**
+ * The rating arrives as an object rather than a bare integer, so its
+ * qualification travels with it. See app/services/funds.py — the label
+ * is structural precisely so no consumer can render the number without
+ * it.
+ */
+export type StarRating = {
+  value: number;
+  max: number;
+  basis: string;
+};
+
+export type FundSummary = {
+  id: number;
+  scheme_name: string;
+  isin: string | null;
+  scheme_type: string | null;
+  category_id: number | null;
+  as_of_date: string | null;
+  return_1m: number | null;
+  return_3m: number | null;
+  return_6m: number | null;
+  return_1y: number | null;
+  return_3y: number | null;
+  return_5y: number | null;
+  /** Null when unrated — distinct from a real 1-star classification. */
+  star_rating: StarRating | null;
+};
+
+export type FundSearchResult = {
+  query: string;
+  results: FundSummary[];
+  returned: number;
+  disclaimer: string;
+};
+
+export type FundCategories = {
+  categories: { scheme_type: string; count: number }[];
+  /** Funds with no scheme type — unreachable by browsing alone. */
+  unclassified: number;
+  total: number;
+  disclaimer: string;
+};
+
+export type FundDetail = FundSummary & {
+  nav_history: { date: string; nav: number }[];
+  nav_points: number;
+  disclaimer: string;
+};
+
 export type PricePoint = {
   date: string;
   open: number | null;

@@ -17,6 +17,9 @@ import type {
   Commodities,
   CompanyDetail,
   CustomCompare,
+  FundCategories,
+  FundDetail,
+  FundSearchResult,
   Heatmap,
   Ipos,
   MarketPulse,
@@ -120,6 +123,29 @@ export function fetchIpos(): Promise<Ipos> {
 
 export function fetchCommodities(): Promise<Commodities> {
   return fetchSection<Commodities>("/market/commodities", "Commodities");
+}
+
+export function fetchFundSearch(query: string): Promise<FundSearchResult> {
+  return fetchSection<FundSearchResult>(
+    `/funds/search?q=${encodeURIComponent(query)}`,
+    "Fund search",
+  );
+}
+
+export function fetchFundCategories(): Promise<FundCategories> {
+  return fetchSection<FundCategories>("/funds/categories", "Fund categories");
+}
+
+/** Null for an unknown fund id, so the caller can render notFound(). */
+export async function fetchFundDetail(fundId: string): Promise<FundDetail | null> {
+  const res = await fetch(`${apiBaseUrl()}/funds/${encodeURIComponent(fundId)}`, {
+    next: { revalidate: 300 },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    throw new Error(`Fund request failed for ${fundId}: ${res.status} ${res.statusText}`);
+  }
+  return (await res.json()) as FundDetail;
 }
 
 export const MIN_COMPARE_SYMBOLS = 2;

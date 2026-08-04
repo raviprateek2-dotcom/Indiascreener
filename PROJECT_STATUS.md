@@ -2003,6 +2003,8 @@ nothing.
   said `pe`, so a screen would run on a metric the page isn't showing.
   Fix is defaulting to `registry.metrics[0].name`; touches three call
   sites.
-- Full frontend suite not re-run after adding the 17 tests — only the
-  `src/app/screener` subset was. Expect 178.
+- Recharts prints a `width(0) and height(0)` warning per chart render
+  under jsdom, because the `ResizeObserver` stub in `vitest.setup.ts` is
+  deliberately inert. Harmless, but it buries real stderr in the run
+  output. Silenceable by giving the containers explicit test dimensions.
 - Next's `.next/dev/types` still corrupt periodically.

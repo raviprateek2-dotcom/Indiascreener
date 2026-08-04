@@ -263,6 +263,54 @@ benchmark comparison is needed, it likely has to be computed from
 constituent stocks ourselves, or sourced elsewhere. Flagging as an open
 question rather than assuming it doesn't exist anywhere in the API.
 
+## OHLC re-verification (probe run 2026-08-03 22:19)
+
+CLAUDE.md permits NSE Bhavcopy as a narrow exception, solely for
+open/high/low, on the grounds that IndianAPI has no OHLC endpoint. That
+is a load-bearing claim — it is the only reason a second data source
+exists — so `backend/scripts/verify_ohlc_sources.py` re-tested it
+against the live API rather than against Prompt 3's notes. Raw output:
+`backend/scripts/output/prompt5_ohlc_probe.json`.
+
+**Verdict: the exception stands. Bhavcopy cannot be retired.**
+
+1. **No historical OHLC series anywhere.** `/historical_data?filter=price`
+   returns exactly four datasets — `Price`, `DMA50`, `DMA200`, `Volume` —
+   each a `[date, value]` pair. Ten guessed filter values (`ohlc`,
+   `candle`, `candles`, `candlestick`, `intraday`, `daily`, `open`,
+   `high`, `low`, `volume`) all return **HTTP 422**. There is no
+   parameter that yields candles.
+
+2. **`/stock` carries a day high and low but no open.**
+   `stockDetailsReusableData` has `high`, `low`, `close` — and no `open`
+   at any nesting depth. It is also an intraday snapshot
+   (`date: "03 Aug 2026", time: "10:29:42"`), so `high`/`low` are the
+   range *so far today*, not a settled daily bar. The captured values are
+   mutually inconsistent besides: `high` 1177.60 exceeds `yhigh` 1151.20
+   (the 52-week high), and `close` 1141.70, `price` 1140.90 and
+   `currentPrice.NSE` 1153 disagree with each other. Not a basis for
+   candles even if an open appeared.
+
+3. **`/NSE_most_active`, `/BSE_most_active` and `/price_shockers` do
+   carry true `open`/`high`/`low`** — the only IndianAPI endpoints that
+   do. They are unusable as a source anyway: each returns whichever
+   handful of stocks qualified as most-active or shocking that day, so
+   coverage is arbitrary, rotating, and never the Nifty 100. Note these
+   are also the three endpoints under the extended strip rule below;
+   their OHLC fields are not currently allowlisted and would have to be
+   added deliberately if this ever changed.
+
+**A flaw in the probe itself, found reading the output.** In the 22:19
+run the control case (`filter=price`) came back HTTP 200 with an
+`{"error": ...}` body, which the script recorded as `ok: True` with zero
+OHLC hits — identical in the output to a real "looked, found nothing".
+All eleven `/historical_data` rows in that run are therefore
+uninformative, and the script still printed its reassuring "Prompt 3's
+conclusion holds" summary line. Conclusion 1 above rests on Prompt 3's
+own status-200 capture in `prompt3_historical_shapes.json`, not on that
+run. The script now treats an `error` body as a failure and refuses to
+print the all-clear when the control case fails.
+
 ## Decisions (confirmed 2026-08-03)
 
 1. **Extend the field-strip exclusion** to `/NSE_most_active`,

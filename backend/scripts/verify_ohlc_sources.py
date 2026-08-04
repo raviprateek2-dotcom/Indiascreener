@@ -85,6 +85,20 @@ ENDPOINTS: list[tuple[str, dict]] = [
 ]
 
 
+def is_error_body(raw: object) -> bool:
+    """
+    IndianAPI answers some bad requests with HTTP 200 and an `error` key
+    rather than a status code. Treating those as successes is how a probe
+    reports "no OHLC found here" about a response it never actually got.
+
+    The 2026-08-03 run hit exactly this: `filter=price` -- the control
+    case, known to return four real series -- came back `{"error": ...}`,
+    and the script recorded ok=True with zero hits, indistinguishable in
+    the output from a genuine "looked, found nothing".
+    """
+    return isinstance(raw, dict) and "error" in raw
+
+
 def get(path: str, params: dict) -> object:
     url = f"{BASE}{path}"
     if params:
@@ -147,7 +161,9 @@ def main() -> None:
         entry: dict = {"params": params}
         try:
             raw = get("/historical_data", params)
-            entry["ok"] = True
+            entry["ok"] = not is_error_body(raw)
+            if not entry["ok"]:
+                entry["error"] = f"200 with error body: {raw}"
             entry["shape"] = top_level_shape(raw)
             if isinstance(raw, dict) and "datasets" in raw:
                 entry["dataset_names"] = [
@@ -200,7 +216,20 @@ def main() -> None:
                 print(f"\n{group} :: {name}")
                 for hit in hits[:20]:
                     print(f"  {hit}")
-    if not found_any:
+    # `filter=price` is the control: Prompt 3 captured it returning four
+    # real series (Price/DMA50/DMA200/Volume), so if it fails here the
+    # whole /historical_data half of this run tested nothing. Without this
+    # check a totally failed run prints the same reassuring last line as a
+    # successful one -- which is the failure mode this script exists to
+    # avoid, reproduced inside the script itself.
+    control = results["historical_data_filters"].get("price", {})
+    if not control.get("ok"):
+        print(
+            "\n!! CONTROL FAILED: /historical_data?filter=price did not return data"
+            f" ({control.get('error')}). The filter probes below prove nothing --"
+            " rerun before drawing any conclusion from them."
+        )
+    elif not found_any:
         print("None. Prompt 3's conclusion holds: no OHLC source in IndianAPI.")
     print(f"\nFull output: {out_path}")
 

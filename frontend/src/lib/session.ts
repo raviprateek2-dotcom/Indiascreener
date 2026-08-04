@@ -1,0 +1,169 @@
+/**
+ * Client-side access to authenticated endpoints.
+ *
+ * Every call goes through the same-origin proxy at /api/backend/*, never
+ * to the backend directly — see that route handler for why.
+ *
+ * **No token is ever stored or read here.** `access_token` and
+ * `refresh_token` are httpOnly, so this module could not read them if it
+ * wanted to; `credentials: "same-origin"` lets the browser attach them
+ * without JavaScript ever seeing the values. That is CLAUDE.md rule 6
+ * enforced by the platform rather than by our own discipline.
+ *
+ * The one cookie this file does read is `csrf_token`, which is
+ * deliberately not httpOnly. Echoing it into the X-CSRF-Token header is
+ * the client half of the backend's double-submit check: a cross-site
+ * request can send the cookie but cannot read it, so it cannot produce
+ * the matching header.
+ */
+
+import type { Alert, AlertTriggers, EnrichedWatchlist, User, WatchlistDigest } from "./types";
+
+const BASE = "/api/backend";
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+function csrfToken(): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]*)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+async function request<T>(
+  path: string,
+  init: { method?: string; body?: unknown } = {},
+): Promise<T> {
+  const method = init.method ?? "GET";
+  const headers: Record<string, string> = {};
+
+  if (init.body !== undefined) headers["Content-Type"] = "application/json";
+  if (method !== "GET") {
+    const token = csrfToken();
+    if (token) headers["X-CSRF-Token"] = token;
+  }
+
+  const res = await fetch(`${BASE}/${path}`, {
+    method,
+    headers,
+    credentials: "same-origin",
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+
+  if (res.status === 204) return undefined as T;
+
+  const text = await res.text();
+  const payload = text ? JSON.parse(text) : null;
+
+  if (!res.ok) {
+    // FastAPI puts the human-readable reason in `detail`. Surfacing it
+    // matters here: "Unknown symbol: 'ZZZ'" and "At the limit of 100
+    // alerts" are both things the person can act on, and collapsing them
+    // into "Something went wrong" would hide the fix.
+    const detail =
+      payload && typeof payload.detail === "string"
+        ? payload.detail
+        : `Request failed (${res.status})`;
+    throw new ApiError(res.status, detail);
+  }
+
+  return payload as T;
+}
+
+// --- auth ---------------------------------------------------------------
+
+export function signup(input: {
+  email: string;
+  password: string;
+  consent_given: boolean;
+  consent_version: string;
+}): Promise<User> {
+  return request<User>("auth/signup", { method: "POST", body: input });
+}
+
+export function login(email: string, password: string): Promise<User> {
+  return request<User>("auth/login", { method: "POST", body: { email, password } });
+}
+
+export function logout(): Promise<{ message: string }> {
+  return request("auth/logout", { method: "POST" });
+}
+
+/**
+ * Returns null when signed out rather than throwing. "Not logged in" is
+ * the expected state for most visitors, not an error condition, and
+ * making callers try/catch it would push that mistake into every page.
+ */
+export async function fetchCurrentUser(): Promise<User | null> {
+  try {
+    return await request<User>("auth/me");
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null;
+    throw error;
+  }
+}
+
+export function requestPasswordReset(email: string): Promise<{ message: string }> {
+  return request("auth/password-reset/request", { method: "POST", body: { email } });
+}
+
+export function confirmPasswordReset(
+  token: string,
+  newPassword: string,
+): Promise<{ message: string }> {
+  return request("auth/password-reset/confirm", {
+    method: "POST",
+    body: { token, new_password: newPassword },
+  });
+}
+
+export function verifyEmail(token: string): Promise<{ message: string }> {
+  return request(`auth/verify-email?token=${encodeURIComponent(token)}`);
+}
+
+// --- watchlist ----------------------------------------------------------
+
+export function fetchEnrichedWatchlist(): Promise<EnrichedWatchlist> {
+  return request("watchlist/enriched");
+}
+
+export function fetchWatchlistDigest(): Promise<WatchlistDigest> {
+  return request("watchlist/digest");
+}
+
+export function addToWatchlist(symbol: string): Promise<{ id: number; symbol: string }> {
+  return request("watchlist", { method: "POST", body: { symbol } });
+}
+
+export function removeFromWatchlist(itemId: number): Promise<void> {
+  return request(`watchlist/${itemId}`, { method: "DELETE" });
+}
+
+// --- alerts -------------------------------------------------------------
+
+export function fetchAlerts(): Promise<{ alerts: Alert[]; disclaimer: string }> {
+  return request("alerts");
+}
+
+export function createAlert(input: {
+  symbol: string;
+  condition: Record<string, unknown>;
+  notify_email: boolean;
+}): Promise<{ alert: Alert; disclaimer: string }> {
+  return request("alerts", { method: "POST", body: input });
+}
+
+export function deleteAlert(alertId: string): Promise<void> {
+  return request(`alerts/${alertId}`, { method: "DELETE" });
+}
+
+export function fetchAlertTriggers(alertId: string): Promise<AlertTriggers> {
+  return request(`alerts/${alertId}/triggers`);
+}

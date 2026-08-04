@@ -1,0 +1,130 @@
+/**
+ * Same-origin proxy for authenticated backend calls.
+ *
+ * Extends the reasoning already documented in
+ * app/api/companies/[symbol]/prices/route.ts: the browser never talks to
+ * the backend directly, so there is no second credentialled origin and
+ * the backend's published port stays optional for Prompt 9's hardening.
+ * For authenticated traffic that matters more, not less.
+ *
+ * It also puts the auth cookies on the *app's* own origin. The backend
+ * sets them with no Domain attribute (settings.cookie_domain is None), so
+ * relaying Set-Cookie through here scopes them to the frontend host —
+ * which is the only origin the browser ever sees. CLAUDE.md rule 6 holds
+ * by construction: access_token and refresh_token stay httpOnly the whole
+ * way through and no JavaScript in this app ever reads them.
+ *
+ * **The allowlist is the point.** A blanket path proxy would republish
+ * every backend route — including Prompt 11's admin routes, which do not
+ * exist yet — through an origin that carries the user's session. So
+ * paths are matched against explicit anchored patterns with an explicit
+ * method list, and anything unlisted is refused. This is the same
+ * allowlist-not-denylist rule as CLAUDE.md rule 2, applied to routing:
+ * a backend endpoint added later must be named here deliberately before
+ * the browser can reach it.
+ */
+
+import { NextResponse } from "next/server";
+
+type Rule = { pattern: RegExp; methods: string[] };
+
+const UUID = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+
+const ALLOWED: Rule[] = [
+  { pattern: /^auth\/signup$/, methods: ["POST"] },
+  { pattern: /^auth\/login$/, methods: ["POST"] },
+  { pattern: /^auth\/logout$/, methods: ["POST"] },
+  { pattern: /^auth\/refresh$/, methods: ["POST"] },
+  { pattern: /^auth\/me$/, methods: ["GET"] },
+  { pattern: /^auth\/verify-email$/, methods: ["GET"] },
+  { pattern: /^auth\/password-reset\/request$/, methods: ["POST"] },
+  { pattern: /^auth\/password-reset\/confirm$/, methods: ["POST"] },
+  { pattern: /^watchlist$/, methods: ["GET", "POST"] },
+  { pattern: /^watchlist\/enriched$/, methods: ["GET"] },
+  { pattern: /^watchlist\/digest$/, methods: ["GET"] },
+  { pattern: /^watchlist\/\d+$/, methods: ["DELETE"] },
+  { pattern: /^alerts$/, methods: ["GET", "POST"] },
+  { pattern: new RegExp(`^alerts/${UUID}$`), methods: ["DELETE"] },
+  { pattern: new RegExp(`^alerts/${UUID}/triggers$`), methods: ["GET"] },
+];
+
+// Headers worth passing upstream. Everything else is dropped rather than
+// forwarded — a proxy that relays arbitrary client headers is a way to
+// smuggle things past the backend's own expectations.
+const FORWARDED_REQUEST_HEADERS = ["cookie", "content-type", "x-csrf-token"];
+
+function isAllowed(path: string, method: string): boolean {
+  return ALLOWED.some(
+    (rule) => rule.pattern.test(path) && rule.methods.includes(method),
+  );
+}
+
+function apiBaseUrl(): string {
+  const url = process.env.INTERNAL_API_URL;
+  if (!url) {
+    throw new Error("INTERNAL_API_URL is not set — cannot reach the backend.");
+  }
+  return url.replace(/\/$/, "");
+}
+
+async function proxy(
+  request: Request,
+  context: { params: Promise<{ path: string[] }> },
+): Promise<Response> {
+  const { path: segments } = await context.params;
+  const path = segments.join("/");
+
+  // Anchored patterns already prevent traversal, but a segment
+  // containing ".." would be a bug worth failing loudly on rather than
+  // normalising away.
+  if (segments.some((s) => s === "." || s === "..")) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
+  if (!isAllowed(path, request.method)) {
+    // 404 rather than 403: an unlisted path should look like it doesn't
+    // exist, not like something guarded worth probing.
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
+  const search = new URL(request.url).search;
+  const headers = new Headers();
+  for (const name of FORWARDED_REQUEST_HEADERS) {
+    const value = request.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+
+  let upstream: Response;
+  try {
+    upstream = await fetch(`${apiBaseUrl()}/${path}${search}`, {
+      method: request.method,
+      headers,
+      body: request.method === "GET" ? undefined : await request.text(),
+      redirect: "manual",
+    });
+  } catch {
+    // The upstream error may carry internal hostnames; don't forward it.
+    return NextResponse.json({ error: "Service unavailable" }, { status: 502 });
+  }
+
+  const body = await upstream.text();
+  const response = new NextResponse(body || null, {
+    status: upstream.status,
+    headers: {
+      "content-type": upstream.headers.get("content-type") ?? "application/json",
+    },
+  });
+
+  // Login, signup, refresh and logout all set or clear cookies, and there
+  // are three of them per response — getSetCookie is the only accessor
+  // that doesn't fold multiple Set-Cookie headers into one string.
+  for (const cookie of upstream.headers.getSetCookie()) {
+    response.headers.append("set-cookie", cookie);
+  }
+
+  return response;
+}
+
+export const GET = proxy;
+export const POST = proxy;
+export const DELETE = proxy;

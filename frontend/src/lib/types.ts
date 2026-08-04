@@ -380,3 +380,118 @@ export type CustomCompare = {
   results: CompareRow[];
   disclaimer: string;
 };
+
+// --------------------------------------------------------------------
+// Per-user types -- Prompt 7. These are the first types describing data
+// that belongs to one person rather than to the market.
+// --------------------------------------------------------------------
+
+/** GET /auth/me, and the body of signup and login. */
+export type User = {
+  id: string;
+  email: string;
+  is_active: boolean;
+  email_verified: boolean;
+  is_admin: boolean;
+  created_at: string;
+};
+
+export type WatchlistRow = {
+  symbol: string;
+  name: string | null;
+  sector: string | null;
+  day_change_pct: number | null;
+  /**
+   * False when the company has no row in the screener snapshot. The row
+   * is still returned -- the user added it, so it must not silently
+   * vanish -- but every number on it will be null.
+   */
+  data_available: boolean;
+  close: number | null;
+  pe: number | null;
+  roe: number | null;
+  market_cap: number | null;
+  rsi_14: number | null;
+  sma_50: number | null;
+  sma_200: number | null;
+};
+
+export type EnrichedWatchlist = {
+  items: WatchlistRow[];
+  count: number;
+  priced?: number;
+  snapshot_refreshed_at: string | null;
+  disclaimer: string;
+};
+
+export type WatchlistMove = {
+  symbol: string;
+  from_close: number;
+  to_close: number;
+  from_date: string;
+  to_date: string;
+  change_pct: number;
+};
+
+export type DigestNews = {
+  symbol: string;
+  title: string;
+  published_at: string;
+  source_name: string | null;
+  source_url: string;
+};
+
+export type DigestAction = {
+  symbol: string;
+  type: string;
+  action_date: string;
+  ratio_or_amount: string | null;
+};
+
+export type WatchlistDigest = {
+  window_days: number;
+  since: string;
+  moves: WatchlistMove[];
+  news: DigestNews[];
+  upcoming_actions: DigestAction[];
+  /**
+   * "no_watchlist" and "nothing_changed" are different states and need
+   * different words -- a single generic empty state would make a working
+   * feature look broken.
+   */
+  empty_reason: "no_watchlist" | "nothing_changed" | null;
+  disclaimer: string;
+};
+
+export type Alert = {
+  id: string;
+  symbol: string;
+  condition: Record<string, unknown>;
+  notify_email: boolean;
+  last_triggered_at: string | null;
+};
+
+export type AlertTriggers = {
+  alert_id: string;
+  triggers: { triggered_at: string; snapshot_value: string | null }[];
+  disclaimer: string;
+};
+
+export type BriefingArticle = {
+  symbol: string | null;
+  title: string;
+  summary: string | null;
+  published_at: string;
+  source_name: string | null;
+  source_url: string;
+};
+
+export type Briefing = {
+  market: BriefingArticle[];
+  company: BriefingArticle[];
+  window_days: number;
+  newest_published_at: string | null;
+  /** True when nothing fell inside the window and older items are shown. */
+  stale: boolean;
+  disclaimer: string;
+};

@@ -58,6 +58,28 @@ def test_list_presets_returns_all_eight(client: TestClient) -> None:
     assert "value-picks" in slugs
 
 
+def test_metrics_endpoint_exposes_exactly_the_evaluator_registry(client: TestClient) -> None:
+    """
+    The rule builder is generated from this, so it must match METRICS
+    exactly. A drifting copy would offer a metric the evaluator rejects,
+    or hide one that works -- rule 3's "one whitelist, in one place"
+    applied to the interface, not just the parser.
+    """
+    from app.services.screener.metrics import METRICS
+    from app.services.screener.query import Operator
+
+    body = client.get("/screener/metrics").json()
+    assert {m["name"] for m in body["metrics"]} == set(METRICS)
+    assert set(body["operators"]) == {op.value for op in Operator}
+    # Display names travel with the metric so the UI never invents its own.
+    assert all(m["display_name"] for m in body["metrics"])
+
+
+def test_metrics_endpoint_needs_no_login(client: TestClient) -> None:
+    # Screening is the public part of the product.
+    assert client.get("/screener/metrics").status_code == 200
+
+
 def test_run_rejects_unknown_metric_cleanly(client: TestClient) -> None:
     response = client.post(
         "/screener/run",

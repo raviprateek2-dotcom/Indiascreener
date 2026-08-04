@@ -497,3 +497,16 @@ export type Briefing = {
   stale: boolean;
   disclaimer: string;
 };
+
+/** One entry of GET /screener/metrics -- the evaluator's own registry. */
+export type ScreenerMetric = {
+  name: string;
+  display_name: string;
+  unit: string;
+  category: string;
+};
+
+export type ScreenerMetrics = {
+  metrics: ScreenerMetric[];
+  operators: string[];
+};

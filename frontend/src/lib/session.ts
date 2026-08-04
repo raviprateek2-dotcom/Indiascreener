@@ -17,7 +17,14 @@
  * the matching header.
  */
 
-import type { Alert, AlertTriggers, EnrichedWatchlist, User, WatchlistDigest } from "./types";
+import type {
+  Alert,
+  AlertTriggers,
+  EnrichedWatchlist,
+  ScreenerMetrics,
+  User,
+  WatchlistDigest,
+} from "./types";
 
 const BASE = "/api/backend";
 
@@ -166,4 +173,15 @@ export function deleteAlert(alertId: string): Promise<void> {
 
 export function fetchAlertTriggers(alertId: string): Promise<AlertTriggers> {
   return request(`alerts/${alertId}/triggers`);
+}
+
+// --- screener metadata --------------------------------------------------
+
+/**
+ * The evaluator's own metric registry, used to generate the rule
+ * builder. Public, but routed through the same proxy as everything else
+ * so there is exactly one path from the browser to the backend.
+ */
+export function fetchScreenerMetrics(): Promise<ScreenerMetrics> {
+  return request("screener/metrics");
 }

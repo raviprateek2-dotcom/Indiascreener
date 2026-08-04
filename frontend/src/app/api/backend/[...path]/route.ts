@@ -43,6 +43,9 @@ const ALLOWED: Rule[] = [
   { pattern: /^watchlist\/enriched$/, methods: ["GET"] },
   { pattern: /^watchlist\/digest$/, methods: ["GET"] },
   { pattern: /^watchlist\/\d+$/, methods: ["DELETE"] },
+  // Public, but proxied like everything else so the browser has exactly
+  // one path to the backend rather than two conventions to keep straight.
+  { pattern: /^screener\/metrics$/, methods: ["GET"] },
   { pattern: /^alerts$/, methods: ["GET", "POST"] },
   { pattern: new RegExp(`^alerts/${UUID}$`), methods: ["DELETE"] },
   { pattern: new RegExp(`^alerts/${UUID}/triggers$`), methods: ["GET"] },

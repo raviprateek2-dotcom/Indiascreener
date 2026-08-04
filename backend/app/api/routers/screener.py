@@ -36,8 +36,10 @@ from app.core.disclaimers import SCREENING_DISCLAIMER
 from app.models.users import Account, Screen
 from app.services.screener.evaluator import run_screen
 from app.services.screener.export import build_csv_bytes, build_xlsx_bytes
+from app.services.screener.metrics import METRICS
 from app.services.screener.presets import PRESETS
 from app.services.screener.query import (
+    Operator,
     QueryNode,
     QueryTooComplexError,
     UnknownMetricError,
@@ -103,6 +105,35 @@ class PresetPublic(BaseModel):
 class ExportRequest(BaseModel):
     query: dict
     format: Literal["csv", "xlsx"] = "csv"
+
+
+@router.get("/metrics")
+def list_metrics() -> dict:
+    """
+    The whitelisted metric registry and operator vocabulary, as data.
+
+    Exists so the rule builder in the UI is generated from the same
+    registry the evaluator enforces, rather than a hand-maintained copy.
+    A duplicated list would drift the moment a metric is added or
+    retired: the UI would either offer something the evaluator rejects
+    with a 422, or silently hide something that works. Rule 3's whole
+    point is one whitelist, in one place -- that applies to what the
+    interface offers as much as to what the parser accepts.
+
+    Public and unauthenticated, like the rest of screening.
+    """
+    return {
+        "metrics": [
+            {
+                "name": name,
+                "display_name": definition.display_name,
+                "unit": definition.unit,
+                "category": definition.category.value,
+            }
+            for name, definition in METRICS.items()
+        ],
+        "operators": [operator.value for operator in Operator],
+    }
 
 
 @router.get("/presets", response_model=list[PresetPublic])

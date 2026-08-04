@@ -1932,3 +1932,77 @@ shape for every page that fetches.
 - Next's `.next/dev/types` corrupt periodically and break `tsc`.
   `rm -rf .next/dev` and reload a page. `verify.ps1` now distinguishes
   this from real source errors.
+
+---
+
+## 2026-08-05 — Screener page tests; the Bhavcopy exception verified
+
+### Built
+
+**`frontend/src/app/screener/__tests__/page.test.tsx`** (17 tests, commit
+`49619c0`). Closes the gap listed as open in the previous entry. The
+load-bearing case is `ranQuery`: export and share send a query to the
+server, which re-runs it, so if the page sent the *current* form rather
+than the one that produced the visible rows, someone would look at a
+table of 12 companies, press Export, and open a file listing a different
+40. Both queries are valid, so nothing would ever error. Two tests now
+edit a rule after running and assert the pre-edit query is what gets
+sent. Also covers `queryToRules` (the `between` round-trip and the
+deliberate refusal to flatten a nested preset), the shared-link auto-run,
+four failure paths, and rule 4's disclaimer.
+
+### Verified
+
+**The Bhavcopy exception stands** (commit `a060048`, recorded in
+`docs/PROMPT3_DATA_DICTIONARY.md`). CLAUDE.md permits NSE Bhavcopy solely
+for OHLC because IndianAPI has none — the only reason a second data
+source exists, so it should not rest on notes. Re-read from the probe
+output at `backend/scripts/output/prompt5_ohlc_probe.json`:
+
+- `/historical_data?filter=price` returns four series (Price, DMA50,
+  DMA200, Volume), each `[date, value]`. Ten guessed OHLC filter values
+  all return HTTP 422. No parameter yields candles.
+- `/stock` carries a day high and low but **no open** at any depth, and
+  is an intraday snapshot (`time: "10:29:42"`) whose fields contradict
+  each other — `high` 1177.60 exceeds the 52-week `yhigh` of 1151.20.
+- `/NSE_most_active`, `/BSE_most_active`, `/price_shockers` do carry true
+  open/high/low, but cover whichever handful of stocks qualified that
+  day. Arbitrary, rotating, never the Nifty 100.
+
+**Cost nothing.** The previous entry called this script "unrun since its
+regex fix"; the output file is timestamped two minutes *after* the
+script's own mtime. It had run. Reading the artifact answered the
+question without spending paid, rate-limited quota.
+
+### Learned
+
+**Three failures this session were silent and looked like success.** The
+pre-commit config that never ran; a probe that scored an HTTP 200
+`{"error": ...}` body as a clean negative and then printed "conclusion
+holds"; and a `git commit` whose long multi-`-m` invocation was mangled
+by PowerShell wrapping, leaving the work staged and indistinguishable
+from committed unless `git log` was checked. The common shape is that
+absence of an error message is not evidence of effect. Fixes: the probe
+now treats an error body as failure and withholds its all-clear when the
+control case fails; commit messages go through `COMMIT_MSG.txt` and
+`-F`, now gitignored.
+
+**A tool written to prevent a failure mode can contain it.**
+`verify_ohlc_sources.py` exists specifically to avoid false negatives
+about OHLC — its regex was widened once already for exactly that reason —
+and it was scoring a failed control case as a successful look that found
+nothing.
+
+### Open
+
+- mypy baseline 9 (`cookies.py`, `main.py`) — unchanged, deliberate.
+- `emptyRule()` in the screener page hardcodes `metric: "pe"` while the
+  server registry is meant to be the single authority, contradicting
+  `RuleBuilder`'s docstring. Latent, not live: if `pe` were retired
+  backend-side the select would show the first option while state still
+  said `pe`, so a screen would run on a metric the page isn't showing.
+  Fix is defaulting to `registry.metrics[0].name`; touches three call
+  sites.
+- Full frontend suite not re-run after adding the 17 tests — only the
+  `src/app/screener` subset was. Expect 178.
+- Next's `.next/dev/types` still corrupt periodically.

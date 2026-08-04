@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { PriceChart } from "../PriceChart";
 import { makeCandlePoint, makeCloseOnlyPoint, makePriceSeries } from "@/test/fixtures";
 
@@ -132,5 +132,60 @@ describe("PriceChart", () => {
   it("renders an empty state when no price history exists", () => {
     render(<PriceChart symbol="ZQTEST" initialSeries={null} />);
     expect(screen.getByText(/no price history/i)).toBeInTheDocument();
+  });
+
+  /**
+   * The two bugs that fell out of deriving `loading` instead of setting
+   * it synchronously in the effect. Both were reachable before that
+   * change and neither was covered, so they're pinned here rather than
+   * left to the next refactor to rediscover.
+   */
+  describe("refetch keying", () => {
+    it("refetches when the company changes, not only when the range does", async () => {
+      // The old guard was `range === "1y" && series === initialSeries`,
+      // with no symbol in it: navigating between two company pages with
+      // the component still mounted showed the previous company's prices
+      // indefinitely.
+      // Parameters declared for the same reason as `addSeries` above:
+      // vi.fn with no declared signature infers zero arity, so
+      // mock.calls types as [] and reading call[0] fails to compile.
+      const fetchMock = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) =>
+        Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve(makePriceSeries()),
+        } as Response),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { rerender } = render(
+        <PriceChart symbol="ZQONE" initialSeries={makePriceSeries()} />,
+      );
+      expect(fetchMock).not.toHaveBeenCalled(); // server data is enough
+
+      rerender(<PriceChart symbol="ZQTWO" initialSeries={makePriceSeries()} />);
+      // Testing Library's waitFor, not vitest's: this one wraps the
+      // resulting state update in act(), which the fetch resolution
+      // triggers.
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      expect(String(fetchMock.mock.calls[0][0])).toContain("ZQTWO");
+
+      vi.unstubAllGlobals();
+    });
+
+    it("does not refetch on an unrelated re-render", async () => {
+      // `loading` is derived, so a re-render that changes nothing about
+      // the symbol or range must not look like a new request.
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+
+      const series = makePriceSeries();
+      const { rerender } = render(
+        <PriceChart symbol="ZQTEST" initialSeries={series} />,
+      );
+      rerender(<PriceChart symbol="ZQTEST" initialSeries={series} />);
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      vi.unstubAllGlobals();
+    });
   });
 });

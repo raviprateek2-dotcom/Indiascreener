@@ -95,39 +95,58 @@ export function PriceChart({
   const chartRef = useRef<IChartApi | null>(null);
 
   const [range, setRange] = useState<PriceRange>("1y");
-  const [series, setSeries] = useState<PriceSeries | null>(initialSeries);
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
+
+  /**
+   * One settled result rather than three loosely-coupled flags.
+   *
+   * `loading` is *derived* — "what's displayed isn't what's selected" —
+   * instead of being its own boolean set at the top of the effect. That
+   * removes the synchronous setState the effect used to do on every
+   * range change, which React flags (react-hooks/set-state-in-effect)
+   * because it triggers a cascading render.
+   *
+   * It also makes two previously-representable wrong states impossible:
+   * loading while already showing the selected range, and a stale
+   * `failed` left over from a period the reader has since switched away
+   * from. The symbol is part of the key so a navigation between company
+   * pages refetches rather than showing the previous company's prices.
+   */
+  const [settled, setSettled] = useState<{
+    symbol: string;
+    range: PriceRange;
+    series: PriceSeries | null;
+    failed: boolean;
+  }>({ symbol, range: "1y", series: initialSeries, failed: false });
+
+  const series = settled.series;
+  const failed = settled.failed;
+  const loading = settled.symbol !== symbol || settled.range !== range;
 
   // Range changes refetch through the same-origin proxy; the first
   // render uses the server-fetched series so the page is complete
   // without waiting on the client.
   useEffect(() => {
-    if (range === "1y" && series === initialSeries) return;
+    if (!loading) return;
 
     let cancelled = false;
-    setLoading(true);
-    setFailed(false);
-
     fetch(`/api/companies/${encodeURIComponent(symbol)}/prices?range=${range}`)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
       .then((data: PriceSeries) => {
-        if (!cancelled) setSeries(data);
+        if (!cancelled) setSettled({ symbol, range, series: data, failed: false });
       })
       .catch(() => {
-        if (!cancelled) setFailed(true);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        // Keep whatever last loaded. Blanking the chart would take away
+        // context the reader already had, to report a failure the
+        // message below already states.
+        if (!cancelled) {
+          setSettled((prev) => ({ symbol, range, series: prev.series, failed: true }));
+        }
       });
 
     return () => {
       cancelled = true;
     };
-    // `series`/`initialSeries` are intentionally excluded: including them
-    // would refetch every time the fetch itself sets state.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [symbol, range]);
+  }, [symbol, range, loading]);
 
   const summary = useMemo(() => (series ? summarise(series) : null), [series]);
 

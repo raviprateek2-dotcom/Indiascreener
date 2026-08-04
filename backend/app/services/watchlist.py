@@ -68,20 +68,31 @@ def _day_change_pct(close: object, prev_close: object) -> float | None:
     return (close - prev_close) / prev_close * 100
 
 
-def _watchlist_symbols(db: Session, user_id: uuid_module.UUID) -> list[str]:
+def _watchlist_entries(db: Session, user_id: uuid_module.UUID) -> list[tuple[int, str]]:
     """
+    (item id, symbol) for one user, oldest first.
+
     Filtered by user_id in the query -- CLAUDE.md rule 7. Every function
     in this module routes through here rather than accepting a symbol
     list from the caller, so no future endpoint can enrich or digest a
     watchlist that isn't the authenticated user's.
+
+    The id travels with the symbol because removal addresses the item,
+    not the company: without it the UI would have to fetch the plain list
+    a second time just to translate a symbol back into something
+    deletable.
     """
     rows = (
-        db.query(WatchlistItem.symbol)
+        db.query(WatchlistItem.id, WatchlistItem.symbol)
         .filter(WatchlistItem.user_id == user_id)
         .order_by(WatchlistItem.added_at.asc())
         .all()
     )
-    return [r[0] for r in rows]
+    return [(row[0], row[1]) for row in rows]
+
+
+def _watchlist_symbols(db: Session, user_id: uuid_module.UUID) -> list[str]:
+    return [symbol for _id, symbol in _watchlist_entries(db, user_id)]
 
 
 def build_watchlist(db: Session, user_id: uuid_module.UUID) -> dict:
@@ -93,19 +104,20 @@ def build_watchlist(db: Session, user_id: uuid_module.UUID) -> dict:
     silently vanish from a list the user built themselves, which is worse
     than showing it as unpriced.
     """
-    symbols = _watchlist_symbols(db, user_id)
-    if not symbols:
+    entries = _watchlist_entries(db, user_id)
+    if not entries:
         return {"items": [], "count": 0, "snapshot_refreshed_at": None}
 
     rows, refreshed_at = get_cached_snapshot(db)
     by_symbol = {row["symbol"]: row for row in rows}
 
     items: list[dict[str, object]] = []
-    for symbol in symbols:
+    for item_id, symbol in entries:
         row = by_symbol.get(symbol)
         if row is None:
             items.append(
                 {
+                    "id": item_id,
                     "symbol": symbol,
                     "name": None,
                     "sector": None,
@@ -117,6 +129,7 @@ def build_watchlist(db: Session, user_id: uuid_module.UUID) -> dict:
             continue
         items.append(
             {
+                "id": item_id,
                 "symbol": symbol,
                 "name": row.get("name"),
                 "sector": row.get("sector"),

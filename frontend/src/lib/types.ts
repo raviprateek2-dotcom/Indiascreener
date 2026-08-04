@@ -397,6 +397,8 @@ export type User = {
 };
 
 export type WatchlistRow = {
+  /** The watchlist item's own id -- what DELETE /watchlist/{id} takes. */
+  id: number;
   symbol: string;
   name: string | null;
   sector: string | null;

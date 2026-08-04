@@ -41,7 +41,18 @@ export default function AlertsPage() {
   const metrics = useAsyncResource(loadMetrics);
 
   const [kind, setKind] = useState<"metric" | "corporate_action">("metric");
-  const [symbol, setSymbol] = useState("");
+
+  // Pre-filled from ?symbol=, which the company page's "Set an alert"
+  // link carries. Read once at initialisation rather than in an effect:
+  // it's knowable at first render, and writing it from an effect would
+  // render an empty field for a frame and clobber anything typed if the
+  // effect ever re-ran. The window guard is for the server pass of this
+  // client component.
+  const [symbol, setSymbol] = useState(() =>
+    typeof window === "undefined"
+      ? ""
+      : (new URLSearchParams(window.location.search).get("symbol") ?? "").toUpperCase(),
+  );
   const [rule, setRule] = useState<Rule>({
     metric: "close",
     operator: "lt",

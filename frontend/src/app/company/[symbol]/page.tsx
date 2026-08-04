@@ -14,6 +14,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
+import { CompanyActions } from "@/components/CompanyActions";
 import { CorporateActionsTimeline } from "@/components/CorporateActionsTimeline";
 import { Disclaimer } from "@/components/Disclaimer";
 import { DuPontBreakdown } from "@/components/DuPontBreakdown";
@@ -79,6 +80,12 @@ export default async function CompanyDetailPage({ params }: PageProps) {
   return (
     <main className="mx-auto max-w-6xl px-6 py-10 lg:px-8 lg:py-14">
       <SnapshotHeader company={company} />
+
+      {/* A client island on a server-rendered page: only this strip is
+          interactive, so the HTML a crawler receives is unchanged. */}
+      <div className="pt-6">
+        <CompanyActions symbol={company.symbol} name={company.name} />
+      </div>
       <PriceChart symbol={company.symbol} initialSeries={priceSeries} />
       <FinancialsTable financials={company.financials} />
       <DuPontBreakdown dupont={company.dupont} />

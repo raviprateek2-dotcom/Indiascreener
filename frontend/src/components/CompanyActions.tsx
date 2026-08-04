@@ -1,0 +1,132 @@
+"use client";
+
+/**
+ * Add-to-Watchlist and Set-Alert on the company page -- the last item of
+ * BUILD_PLAN.md Prompt 5, which needed Prompt 7's endpoints and an auth
+ * UI before it could exist.
+ *
+ * A client island on an otherwise server-rendered page. The page stays
+ * SSR for the SEO reasons BUILD_PLAN spells out; only this strip is
+ * interactive, so the HTML a crawler sees is unaffected.
+ *
+ * Signed-out visitors see the buttons, disabled, with a sign-in link
+ * rather than nothing at all. Hiding them would leave no trace that the
+ * feature exists; showing them without explanation would be a dead
+ * click. Saying "sign in to keep a watchlist" tells someone what an
+ * account is *for*, which is more honest than a generic prompt.
+ */
+
+import Link from "next/link";
+import { useCallback, useState } from "react";
+
+import { useSession } from "./SessionProvider";
+import { addToWatchlist, fetchEnrichedWatchlist, removeFromWatchlist } from "@/lib/session";
+import { useAsyncResource } from "@/lib/useAsyncResource";
+
+export function CompanyActions({ symbol, name }: { symbol: string; name: string }) {
+  const { status } = useSession();
+  const loadWatchlist = useCallback(() => fetchEnrichedWatchlist(), []);
+  const watchlist = useAsyncResource(loadWatchlist);
+
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Derived from the loaded list rather than tracked separately, so the
+  // button can't disagree with what the watchlist page would show.
+  const entry =
+    status === "signed-in"
+      ? (watchlist.data?.items.find((item) => item.symbol === symbol) ?? null)
+      : null;
+
+  async function toggle() {
+    setPending(true);
+    setError(null);
+    try {
+      if (entry) {
+        await removeFromWatchlist(entry.id);
+      } else {
+        await addToWatchlist(symbol);
+      }
+      watchlist.reload();
+    } catch (caught) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "That couldn't be saved. Nothing has changed.",
+      );
+    }
+    setPending(false);
+  }
+
+  if (status === "checking") {
+    // Nothing rather than a disabled placeholder: the check resolves in
+    // milliseconds and a flash of the wrong affordance is worse than a
+    // brief absence.
+    return null;
+  }
+
+  if (status === "signed-out") {
+    return (
+      <p className="text-body text-text-secondary">
+        <Link
+          href="/login"
+          className="text-text-primary underline decoration-border underline-offset-4 hover:decoration-accent"
+        >
+          Sign in
+        </Link>{" "}
+        to keep {name} on a watchlist or set a price alert for it.
+      </p>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-3">
+        <button
+          type="button"
+          onClick={toggle}
+          disabled={pending || watchlist.loading}
+          // The label states the action, not the state: "Watching" alone
+          // would leave a screen-reader user unsure whether pressing it
+          // adds or removes.
+          aria-label={
+            entry
+              ? `Remove ${name} from your watchlist`
+              : `Add ${name} to your watchlist`
+          }
+          className={[
+            "rounded-md px-4 py-2 text-body transition-colors",
+            entry
+              ? "border border-border text-text-primary hover:bg-elevated"
+              : "bg-accent font-medium text-[color:theme(colors.base)] hover:opacity-90",
+            "disabled:opacity-60",
+          ].join(" ")}
+        >
+          {pending
+            ? "Saving…"
+            : entry
+              ? "On your watchlist · Remove"
+              : "Add to watchlist"}
+        </button>
+
+        {/* A link, not an inline form: an alert needs a metric, an
+            operator and a threshold, and reproducing the rule builder
+            here would be a second copy of the thing that exists to be
+            shared. The symbol is carried so the alerts page can
+            pre-fill it. */}
+        <Link
+          href={`/alerts?symbol=${encodeURIComponent(symbol)}`}
+          className="rounded-md border border-border px-4 py-2 text-body text-text-primary transition-colors hover:bg-elevated"
+        >
+          Set an alert
+        </Link>
+      </div>
+
+      {error ? (
+        <p role="alert" className="text-body text-loss">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}

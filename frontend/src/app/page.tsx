@@ -27,6 +27,23 @@ import {
   fetchMovers,
 } from "@/lib/api";
 
+/**
+ * Rendered per request, not prerendered at build time.
+ *
+ * Without this the page builds as static (ISR). During `docker build`
+ * the backend isn't running, so every section's fetch rejects,
+ * `allSettled` catches them, and the HTML baked into the image is one
+ * where all five sections read "couldn't be loaded" -- served to the
+ * first visitors after each deploy until revalidation replaces it. The
+ * build passes precisely *because* the error handling works, which is
+ * what makes it easy to miss.
+ *
+ * This is live market data on the page most likely to be a first
+ * impression, so per-request is correct anyway. The upstream calls keep
+ * their own `revalidate: 300`, so the backend isn't hit on every view.
+ */
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "IndiScreener — Nifty 100 stock screening",
   description:

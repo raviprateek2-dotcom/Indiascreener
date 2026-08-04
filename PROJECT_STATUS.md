@@ -1749,3 +1749,33 @@ category browsing, fund detail with a returns-comparison chart). Its own
 session -- and note BUILD_PLAN's explicit requirement that `star_rating`
 be labelled everywhere as a backward-looking performance classification,
 not a recommendation.
+
+### Home page was silently prerendering a failed page -- fixed
+
+Caught by reading the build's route table rather than trusting the green
+tick: the home page built as `○ /` (static) while `/company/[symbol]`
+and `/compare` were `ƒ` (dynamic).
+
+Static meant Next prerendered it during `docker build`, when the backend
+container isn't running. Every section's fetch rejected,
+`Promise.allSettled` caught them, and the HTML baked into the image was
+one where all five sections read "couldn't be loaded" -- which ISR would
+serve to the first visitors after each deploy until revalidation
+replaced it.
+
+**The build passed precisely because the error handling worked.** Good
+resilience design hid a real deployment bug, and no test would have
+found it: the components render correctly, the fetches are correctly
+guarded, and the failure only exists in the interaction between
+build-time prerendering and a backend that isn't up yet.
+
+Fixed with `export const dynamic = "force-dynamic"`. Per-request is the
+right call regardless -- this is live market data on the page most likely
+to be a first impression -- and the individual fetches keep
+`revalidate: 300`, so the backend isn't hit on every view.
+
+**Generalised lesson**: a green build is not evidence the built artefact
+is *correct*, only that it compiled. For SSR pages, check the route table
+for the rendering mode you actually intended. This is the third
+verification trap this project has hit (after the cached-build no-op and
+tests not being typechecked in the image).

@@ -13,7 +13,16 @@
  * "use client" module.
  */
 
-import type { CompanyDetail, CustomCompare, Heatmap, Movers, PriceSeries } from "./types";
+import type {
+  Commodities,
+  CompanyDetail,
+  CustomCompare,
+  Heatmap,
+  Ipos,
+  MarketPulse,
+  Movers,
+  PriceSeries,
+} from "./types";
 
 function apiBaseUrl(): string {
   const url = process.env.INTERNAL_API_URL;
@@ -99,6 +108,18 @@ export function fetchHeatmap(): Promise<Heatmap> {
 
 export function fetchMovers(): Promise<Movers> {
   return fetchSection<Movers>("/market/movers", "Movers");
+}
+
+export function fetchMarketPulse(): Promise<MarketPulse> {
+  return fetchSection<MarketPulse>("/market/pulse", "Market pulse");
+}
+
+export function fetchIpos(): Promise<Ipos> {
+  return fetchSection<Ipos>("/market/ipos", "IPOs");
+}
+
+export function fetchCommodities(): Promise<Commodities> {
+  return fetchSection<Commodities>("/market/commodities", "Commodities");
 }
 
 export const MIN_COMPARE_SYMBOLS = 2;

@@ -13,10 +13,19 @@
 
 import type { Metadata } from "next";
 
+import { CommoditiesWidget } from "@/components/CommoditiesWidget";
 import { Disclaimer } from "@/components/Disclaimer";
+import { IpoTracker } from "@/components/IpoTracker";
 import { MarketHeatmap } from "@/components/MarketHeatmap";
+import { MarketPulse } from "@/components/MarketPulse";
 import { MoversList } from "@/components/MoversList";
-import { fetchHeatmap, fetchMovers } from "@/lib/api";
+import {
+  fetchCommodities,
+  fetchHeatmap,
+  fetchIpos,
+  fetchMarketPulse,
+  fetchMovers,
+} from "@/lib/api";
 
 export const metadata: Metadata = {
   title: "IndiScreener — Nifty 100 stock screening",
@@ -36,7 +45,13 @@ function SectionUnavailable({ label }: { label: string }) {
 }
 
 export default async function Home() {
-  const [heatmap, movers] = await Promise.allSettled([fetchHeatmap(), fetchMovers()]);
+  const [heatmap, movers, pulse, ipos, commodities] = await Promise.allSettled([
+    fetchHeatmap(),
+    fetchMovers(),
+    fetchMarketPulse(),
+    fetchIpos(),
+    fetchCommodities(),
+  ]);
 
   return (
     <main className="mx-auto max-w-6xl px-6 py-10 lg:px-8 lg:py-14">
@@ -66,6 +81,24 @@ export default async function Home() {
         />
       ) : (
         <SectionUnavailable label="Today's movers" />
+      )}
+
+      {pulse.status === "fulfilled" ? (
+        <MarketPulse pulse={pulse.value} />
+      ) : (
+        <SectionUnavailable label="Market pulse" />
+      )}
+
+      {ipos.status === "fulfilled" ? (
+        <IpoTracker upcoming={ipos.value.upcoming} listed={ipos.value.listed} />
+      ) : (
+        <SectionUnavailable label="The IPO tracker" />
+      )}
+
+      {commodities.status === "fulfilled" ? (
+        <CommoditiesWidget commodities={commodities.value.commodities} />
+      ) : (
+        <SectionUnavailable label="Commodities" />
       )}
 
       <Disclaimer />

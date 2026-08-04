@@ -1708,3 +1708,44 @@ two commits earlier. Now asserts by membership. **The rule: pure
 functions may assert exact output; anything touching the database may
 only assert membership**, because the test DB carries real seeded data
 committed outside the test transaction.
+
+### Prompt 6 frontend -- home page complete
+
+`MarketHeatmap`, `MoversList`, `MarketPulse`, `IpoTracker`,
+`CommoditiesWidget`, and a server-rendered `app/page.tsx`. 112/112 tests
+across 17 files, `tsc --noEmit` clean.
+
+**The heatmap was the hardest test of the colour rule so far.** All seven
+tile backgrounds were measured to clear 4.5:1 against `text-primary`, but
+the greyscale luminances prove a diverging red/green scale *cannot* be
+made greyscale-readable and still diverge: mid-loss (#592024, 0.033) and
+flat (#2D3644, 0.036) are indistinguishable without colour. Resolution:
+the number is on every tile, signed, with a spoken aria-label. Colour
+became a scanning aid rather than the information.
+
+Other decisions:
+- **Uniform tiles, not market-cap weighted.** Weighting is conventional
+  but makes a small company's large move visually negligible, and in a
+  screening tool that move is often the point. Market cap on hover.
+- **Unknown tiles are outlined, not a paler fill** -- "we don't know" is
+  a different kind of thing from "it didn't move", not a shade of it.
+- **Market Pulse attributes its lists to the data provider.** Every other
+  number on the site is computed from our own ingested prices; these four
+  are IndianAPI's own selection of what counts as trending or shocking,
+  and presenting them unlabelled would imply we vouch for the selection.
+- **Vendor percent changes are parsed, not trusted** -- they arrive as
+  strings on some endpoints and numbers on others; unparseable renders as
+  absent, never zero.
+- **IPO listing gains are absent deliberately** (not stored -- schema
+  change needed), and there is no "hot IPO" framing or ordering by
+  excitement, which would be a recommendation.
+- **Commodities carry per-quote timestamps** -- they ingest on a
+  different cadence and must not inherit the equity data's freshness.
+- Sections use `Promise.allSettled`, so one failed section renders its
+  own message and the rest of the page stands.
+
+**Still outstanding in Prompt 6**: the mutual funds section (search,
+category browsing, fund detail with a returns-comparison chart). Its own
+session -- and note BUILD_PLAN's explicit requirement that `star_rating`
+be labelled everywhere as a backward-looking performance classification,
+not a recommendation.

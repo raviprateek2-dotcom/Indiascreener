@@ -510,3 +510,24 @@ export type ScreenerMetrics = {
   metrics: ScreenerMetric[];
   operators: string[];
 };
+
+/** POST /screener/run. Rows are flat snapshot dicts keyed by metric name. */
+export type ScreenerRunResult = {
+  results: Record<string, string | number | null>[];
+  total_matched: number;
+  returned: number;
+  snapshot_refreshed_at: string | null;
+  disclaimer: string;
+};
+
+/**
+ * A built-in screener preset. The query comes with it so the UI can load
+ * it into the rule builder rather than run an opaque named filter.
+ */
+export type ScreenerPreset = {
+  slug: string;
+  name: string;
+  description: string;
+  type: string;
+  query: Record<string, unknown>;
+};

@@ -100,6 +100,9 @@ class PresetPublic(BaseModel):
     name: str
     description: str
     type: str = "fundamental"
+    # The preset's actual query, so the UI can load it into the rule
+    # builder and let the reader see and edit what it filters on.
+    query: dict
 
 
 class ExportRequest(BaseModel):
@@ -138,7 +141,20 @@ def list_metrics() -> dict:
 
 @router.get("/presets", response_model=list[PresetPublic])
 def list_presets() -> list[PresetPublic]:
-    return [PresetPublic(slug=p.slug, name=p.name, description=p.description) for p in PRESETS]
+    """
+    Presets with their queries attached.
+
+    The query travels with the preset so the UI can *load it into the
+    rule builder* rather than run an opaque named thing. That matters
+    beyond convenience: a preset the user can see and then edit teaches
+    what the rules mean, while a button that silently produces a list
+    asks to be trusted. Presets get no special trust here either -- the
+    same query goes through the same parse_query() on the way back in.
+    """
+    return [
+        PresetPublic(slug=p.slug, name=p.name, description=p.description, query=p.query)
+        for p in PRESETS
+    ]
 
 
 @router.post("/run", response_model=ScreenerRunResponse)

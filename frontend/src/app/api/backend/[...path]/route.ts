@@ -46,6 +46,11 @@ const ALLOWED: Rule[] = [
   // Public, but proxied like everything else so the browser has exactly
   // one path to the backend rather than two conventions to keep straight.
   { pattern: /^screener\/metrics$/, methods: ["GET"] },
+  { pattern: /^screener\/presets$/, methods: ["GET"] },
+  { pattern: /^screener\/run$/, methods: ["POST"] },
+  { pattern: /^screener\/export$/, methods: ["POST"] },
+  { pattern: /^screener\/share$/, methods: ["POST"] },
+  { pattern: /^screener\/share\/[A-Za-z0-9_-]{1,32}$/, methods: ["GET"] },
   { pattern: /^alerts$/, methods: ["GET", "POST"] },
   { pattern: new RegExp(`^alerts/${UUID}$`), methods: ["DELETE"] },
   { pattern: new RegExp(`^alerts/${UUID}/triggers$`), methods: ["GET"] },
@@ -91,17 +96,17 @@ async function proxy(
   }
 
   const search = new URL(request.url).search;
-  const headers = new Headers();
+  const requestHeaders = new Headers();
   for (const name of FORWARDED_REQUEST_HEADERS) {
     const value = request.headers.get(name);
-    if (value) headers.set(name, value);
+    if (value) requestHeaders.set(name, value);
   }
 
   let upstream: Response;
   try {
     upstream = await fetch(`${apiBaseUrl()}/${path}${search}`, {
       method: request.method,
-      headers,
+      headers: requestHeaders,
       body: request.method === "GET" ? undefined : await request.text(),
       redirect: "manual",
     });
@@ -110,12 +115,21 @@ async function proxy(
     return NextResponse.json({ error: "Service unavailable" }, { status: 502 });
   }
 
-  const body = await upstream.text();
-  const response = new NextResponse(body || null, {
+  // arrayBuffer, not text: /screener/export returns a real xlsx, and
+  // decoding a binary body as UTF-8 and re-encoding it silently corrupts
+  // the file. Text responses survive this path unchanged.
+  const body = await upstream.arrayBuffer();
+  const headers = new Headers({
+    "content-type": upstream.headers.get("content-type") ?? "application/json",
+  });
+  // Carried through so a download keeps its filename rather than
+  // arriving as "backend".
+  const disposition = upstream.headers.get("content-disposition");
+  if (disposition) headers.set("content-disposition", disposition);
+
+  const response = new NextResponse(body.byteLength > 0 ? body : null, {
     status: upstream.status,
-    headers: {
-      "content-type": upstream.headers.get("content-type") ?? "application/json",
-    },
+    headers,
   });
 
   // Login, signup, refresh and logout all set or clear cookies, and there

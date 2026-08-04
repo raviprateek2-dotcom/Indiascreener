@@ -22,6 +22,8 @@ import type {
   AlertTriggers,
   EnrichedWatchlist,
   ScreenerMetrics,
+  ScreenerPreset,
+  ScreenerRunResult,
   User,
   WatchlistDigest,
 } from "./types";
@@ -184,4 +186,55 @@ export function fetchAlertTriggers(alertId: string): Promise<AlertTriggers> {
  */
 export function fetchScreenerMetrics(): Promise<ScreenerMetrics> {
   return request("screener/metrics");
+}
+
+export function fetchScreenerPresets(): Promise<ScreenerPreset[]> {
+  return request("screener/presets");
+}
+
+export function runScreen(input: {
+  query: object;
+  sort_by?: string | null;
+  sort_dir?: "asc" | "desc";
+  limit?: number;
+  offset?: number;
+}): Promise<ScreenerRunResult> {
+  return request("screener/run", { method: "POST", body: input });
+}
+
+export function shareScreen(input: {
+  name: string;
+  type: "fundamental" | "technical";
+  query: object;
+}): Promise<{ share_slug: string; name: string; type: string }> {
+  return request("screener/share", { method: "POST", body: input });
+}
+
+export function fetchSharedScreen(
+  slug: string,
+): Promise<{ name: string; type: string; query: Record<string, unknown>; is_preset: boolean }> {
+  return request(`screener/share/${encodeURIComponent(slug)}`);
+}
+
+/**
+ * Export is a file download, not JSON, so it bypasses `request` and
+ * reads the response as a blob. The proxy passes the body through as
+ * bytes for exactly this case.
+ */
+export async function exportScreen(
+  query: object,
+  format: "csv" | "xlsx",
+): Promise<Blob> {
+  const token = csrfToken();
+  const res = await fetch(`${BASE}/screener/export`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { "X-CSRF-Token": token } : {}),
+    },
+    credentials: "same-origin",
+    body: JSON.stringify({ query, format }),
+  });
+  if (!res.ok) throw new ApiError(res.status, "The export couldn't be generated.");
+  return res.blob();
 }

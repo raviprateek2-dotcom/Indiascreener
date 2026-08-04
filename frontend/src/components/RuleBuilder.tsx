@@ -144,12 +144,25 @@ export function RuleBuilder({
 }
 
 /**
- * Turns a rule into the condition shape the backend parses, or returns a
- * reason it can't. Validation happens here *and* on the server; this
- * copy exists to give immediate feedback, never to be the only check —
- * `alerts_service.parse_condition` remains the authority.
+ * Turns a rule into the node shape the backend parses, or returns a
+ * reason it can't.
+ *
+ * `nodeType` is the one place the two DSLs differ. The alerts parser
+ * discriminates on `type: "metric"` (because it also accepts
+ * `"corporate_action"`), while the screener's uses `type: "condition"`
+ * (because it also accepts `"group"`). Metric names, operators and value
+ * shapes are identical, which is why one builder serves both — but the
+ * wrapper is not, and silently emitting the wrong one produces a 422
+ * that reads like a validation bug.
+ *
+ * Validation happens here *and* on the server. This copy exists to give
+ * immediate feedback, never to be the only check: `parse_condition` and
+ * `parse_query` remain the authorities.
  */
-export function ruleToCondition(rule: Rule): { condition: object } | { error: string } {
+export function ruleToCondition(
+  rule: Rule,
+  nodeType: "metric" | "condition" = "metric",
+): { condition: object } | { error: string } {
   const value = Number(rule.value);
   if (rule.value.trim() === "" || Number.isNaN(value)) {
     return { error: "Enter a number to compare against." };
@@ -165,7 +178,7 @@ export function ruleToCondition(rule: Rule): { condition: object } | { error: st
     }
     return {
       condition: {
-        type: "metric",
+        type: nodeType,
         metric: rule.metric,
         operator: "between",
         value: [value, upper],
@@ -175,7 +188,7 @@ export function ruleToCondition(rule: Rule): { condition: object } | { error: st
 
   return {
     condition: {
-      type: "metric",
+      type: nodeType,
       metric: rule.metric,
       operator: rule.operator,
       value,

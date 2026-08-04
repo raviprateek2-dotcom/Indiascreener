@@ -17,6 +17,22 @@ Redis is flushed before every test since it's currently only used for
 rate limiting (app/services/rate_limit.py) — without this, a rate limit
 tripped by one test would bleed into the next one and cause flaky
 failures unrelated to what that test is actually checking.
+
+**The database is real and already populated.** Ingested market data
+(Nifty 100 constituents, IPOs, price history, market-pulse snapshots) is
+committed outside the test transaction and grows between runs, so a test
+that assumes it owns a table passes today and fails after the next
+ingestion. Two consequences, both learned the hard way:
+
+1. *Reading* — assert by membership, never by equality against a whole
+   list. `assert "ZQ Thing" in results` survives; `assert results == [...]`
+   is a time bomb (broke test_screener_api.py, then test_market_pulse.py).
+2. *Writing* — a table with a UNIQUE column whose values ingestion also
+   produces cannot simply be inserted into. `market_pulse.snapshot_cache`
+   is keyed on a five-value vocabulary the worker writes, so the test
+   clears the table inside its transaction first and the rollback puts
+   the real rows back. Tests elsewhere avoid this by keying on synthetic
+   `ZQ`-prefixed symbols and emails that ingestion never generates.
 """
 
 from __future__ import annotations

@@ -67,6 +67,13 @@ def get_ipos(db: Session = Depends(get_db)) -> dict:
     return ipos
 
 
+@router.get("/briefing")
+def get_briefing(db: Session = Depends(get_db)) -> dict:
+    briefing = market_pulse.build_briefing(db)
+    briefing["disclaimer"] = SCREENING_DISCLAIMER
+    return briefing
+
+
 @router.get("/commodities")
 def get_commodities(db: Session = Depends(get_db)) -> dict:
     return {

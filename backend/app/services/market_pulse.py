@@ -26,14 +26,22 @@ would produce a heatmap that disagrees with the company page's Delta.
 
 from __future__ import annotations
 
+import datetime as dt
+
 from sqlalchemy.orm import Session
 
-from app.models.content import IpoData
+from app.models.content import IpoData, NewsArticle
 from app.models.market_pulse import Commodity, SnapshotCache
 
 # Deliberately small: the home page shows leaders, not a ranking of
 # everything. The full list is the screener's job.
 MOVERS_LIMIT = 10
+
+# Briefing sizing. Short enough to read standing up -- a home page
+# briefing that needs scrolling is a news site, and this isn't one.
+BRIEFING_WINDOW_DAYS = 3
+BRIEFING_MARKET_LIMIT = 5
+BRIEFING_COMPANY_LIMIT = 5
 
 
 def _day_change_pct(close: object, prev_close: object) -> float | None:
@@ -164,6 +172,91 @@ def build_ipos(db: Session) -> dict:
         (upcoming if (row.status or "").lower() == "upcoming" else listed).append(item)
 
     return {"upcoming": upcoming, "listed": listed}
+
+
+def _article(row: NewsArticle) -> dict:
+    return {
+        "symbol": row.symbol,
+        "title": row.title,
+        "summary": row.summary,
+        "published_at": row.published_at.isoformat(),
+        "source_name": row.source_name,
+        "source_url": row.source_url,
+    }
+
+
+def build_briefing(db: Session, now: dt.datetime | None = None) -> dict:
+    """
+    The market-wide briefing atop the home page -- BUILD_PLAN Prompt 7.
+
+    **Ordered by recency and nothing else.** "Most relevant" is the words
+    BUILD_PLAN uses, and the temptation is to rank by some importance or
+    sentiment score. Every such score would be an editorial opinion about
+    securities dressed as arithmetic, which is exactly what this product
+    must not emit. Recency is a fact about an article; relevance is a
+    judgement about a stock.
+
+    Market-wide items (`symbol IS NULL`, from /news) and company items are
+    returned as separate lists rather than interleaved, so the page can
+    label them honestly instead of implying a single ranked feed. Company
+    items are capped at one per symbol: without that, one company having a
+    busy day would fill the whole briefing.
+
+    If nothing was published inside the window, the most recent items are
+    returned anyway with `stale: True` and their real dates. An empty
+    briefing looks like a broken page; a briefing that says "the latest we
+    have is from Thursday" is just true.
+    """
+    now = now or dt.datetime.now(dt.UTC)
+    cutoff = now - dt.timedelta(days=BRIEFING_WINDOW_DAYS)
+
+    def _recent(market_wide: bool, since: dt.datetime | None) -> list[NewsArticle]:
+        query = db.query(NewsArticle)
+        query = (
+            query.filter(NewsArticle.symbol.is_(None))
+            if market_wide
+            else query.filter(NewsArticle.symbol.is_not(None))
+        )
+        if since is not None:
+            query = query.filter(NewsArticle.published_at >= since)
+        limit = BRIEFING_MARKET_LIMIT if market_wide else BRIEFING_COMPANY_LIMIT * 4
+        return query.order_by(NewsArticle.published_at.desc()).limit(limit).all()
+
+    market_rows = _recent(True, cutoff)
+    company_rows = _recent(False, cutoff)
+    stale = False
+    if not market_rows and not company_rows:
+        market_rows = _recent(True, None)
+        company_rows = _recent(False, None)
+        stale = bool(market_rows or company_rows)
+
+    # One article per company, newest kept, so a single busy stock can't
+    # crowd out the rest of the market.
+    seen: set[str] = set()
+    company: list[dict] = []
+    for row in company_rows:
+        # Nullable column; the query excludes nulls, but without this a
+        # loosened filter would let every market-wide item collapse into
+        # one "company" bucket.
+        if row.symbol is None:
+            continue
+        if row.symbol in seen or len(company) >= BRIEFING_COMPANY_LIMIT:
+            continue
+        seen.add(row.symbol)
+        company.append(_article(row))
+
+    market = [_article(row) for row in market_rows]
+    published = [a["published_at"] for a in market + company]
+
+    return {
+        "market": market,
+        "company": company,
+        "window_days": BRIEFING_WINDOW_DAYS,
+        # Lets the page say how old this is rather than presenting
+        # week-old headlines as this morning's.
+        "newest_published_at": max(published) if published else None,
+        "stale": stale,
+    }
 
 
 def build_commodities(db: Session) -> list[dict]:

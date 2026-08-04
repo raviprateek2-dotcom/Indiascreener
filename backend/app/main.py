@@ -21,6 +21,7 @@ from starlette.responses import JSONResponse
 
 from app.api.routers import (
     account,
+    alerts,
     auth,
     companies,
     funds,
@@ -61,6 +62,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(account.router)
 app.include_router(watchlist.router)
+app.include_router(alerts.router)
 app.include_router(screener.router)
 app.include_router(technical_screener.router)
 app.include_router(companies.router)

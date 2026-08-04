@@ -14,7 +14,8 @@ import datetime as dt
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.models.content import IpoData
+from app.models.content import IpoData, NewsArticle
+from app.models.core import Company
 from app.models.market_pulse import Commodity, SnapshotCache
 from app.services import market_pulse
 
@@ -92,6 +93,16 @@ def test_movers_on_empty_snapshot_returns_empty_lists() -> None:
 def test_pulse_reports_each_section_separately(db: Session) -> None:
     # One job ingests all five, but they can fail individually -- a
     # single page-level timestamp would overstate freshness.
+    #
+    # This test owns the table for its duration. `snapshot_cache.type` is
+    # UNIQUE and the worker ingests exactly these type values, so a bare
+    # insert collides the moment a real ingestion run has happened, and
+    # asserting a section is *absent* only holds while nothing has
+    # ingested it. Clearing first makes both halves depend on what this
+    # test put there rather than on what the live database happens to
+    # hold; the fixture's savepoint rollback restores the real rows.
+    db.query(SnapshotCache).delete()
+
     now = dt.datetime.now(dt.UTC)
     db.add(
         SnapshotCache(
@@ -155,6 +166,99 @@ def test_commodities_return_only_the_latest_row_per_symbol(db: Session) -> None:
     commodities = {c["symbol"]: c for c in market_pulse.build_commodities(db)}
     assert commodities["ZQGOLD"]["price"] == 105.0
     assert commodities["ZQGOLD"]["as_of"].startswith("2026-08-03")
+
+
+# Briefing fixtures are dated ahead of real ingested news on purpose.
+# content.news_articles holds genuinely recent rows committed outside the
+# test transaction, and the briefing returns only the newest few -- so
+# fixtures dated "now" would be crowded out by real headlines and the
+# test would fail on a day the ingestion job ran well. Dating them into
+# the future puts the real rows outside the window entirely, which is the
+# writing form of conftest.py's rule about not assuming you own a table.
+BRIEF_NOW = dt.datetime(2027, 1, 15, 12, tzinfo=dt.UTC)
+
+
+def _news(db: Session, symbol: str | None, when: dt.datetime, title: str) -> None:
+    db.add(
+        NewsArticle(
+            symbol=symbol,
+            published_at=when,
+            title=title,
+            source_url=f"https://example.com/{title.replace(' ', '-')}",
+            source_name="ZQ Wire",
+        )
+    )
+
+
+def test_briefing_separates_market_wide_from_company_news(db: Session) -> None:
+    # Interleaving them would imply a single ranked feed. They're
+    # different kinds of thing and the page labels them differently.
+    db.add(Company(symbol="ZQBRIEF", name="ZQ Brief Co", sector="IT"))
+    db.commit()
+    _news(db, None, BRIEF_NOW - dt.timedelta(hours=2), "ZQ Nifty ends higher")
+    _news(db, "ZQBRIEF", BRIEF_NOW - dt.timedelta(hours=1), "ZQ Brief Co wins order")
+    db.commit()
+
+    briefing = market_pulse.build_briefing(db, now=BRIEF_NOW)
+    assert [a["title"] for a in briefing["market"]] == ["ZQ Nifty ends higher"]
+    assert [a["title"] for a in briefing["company"]] == ["ZQ Brief Co wins order"]
+    # A market-wide item carries no symbol; that's what makes it one.
+    assert briefing["market"][0]["symbol"] is None
+    assert briefing["stale"] is False
+
+
+def test_briefing_orders_by_recency_only(db: Session) -> None:
+    """
+    "Most relevant" must not become a scored ranking. Any importance or
+    sentiment score would be an editorial opinion about securities.
+    Recency is a fact about an article.
+    """
+    _news(db, None, BRIEF_NOW - dt.timedelta(hours=5), "ZQ older market item")
+    _news(db, None, BRIEF_NOW - dt.timedelta(hours=1), "ZQ newer market item")
+    db.commit()
+
+    titles = [a["title"] for a in market_pulse.build_briefing(db, now=BRIEF_NOW)["market"]]
+    assert titles == ["ZQ newer market item", "ZQ older market item"]
+
+
+def test_briefing_shows_one_article_per_company(db: Session) -> None:
+    # Otherwise one company having a busy day fills the whole briefing.
+    db.add_all(
+        [
+            Company(symbol="ZQLOUD", name="ZQ Loud Co", sector="IT"),
+            Company(symbol="ZQQUIET", name="ZQ Quiet Co", sector="IT"),
+        ]
+    )
+    db.commit()
+    for n in range(4):
+        _news(db, "ZQLOUD", BRIEF_NOW - dt.timedelta(minutes=n), f"ZQ loud story {n}")
+    _news(db, "ZQQUIET", BRIEF_NOW - dt.timedelta(hours=3), "ZQ quiet story")
+    db.commit()
+
+    company = market_pulse.build_briefing(db, now=BRIEF_NOW)["company"]
+    assert len([a for a in company if a["symbol"] == "ZQLOUD"]) == 1
+    assert "ZQ quiet story" in [a["title"] for a in company]
+
+
+def test_briefing_falls_back_to_older_news_and_says_so(db: Session) -> None:
+    """
+    An empty briefing looks like a broken page. Showing the latest we
+    have, labelled with its real date, is just true.
+    """
+    _news(db, None, BRIEF_NOW, "ZQ stale market item")
+    db.commit()
+
+    # Far enough ahead that nothing at all -- real or fixture -- is
+    # inside the three-day window.
+    briefing = market_pulse.build_briefing(db, now=BRIEF_NOW + dt.timedelta(days=400))
+    assert briefing["stale"] is True
+    assert briefing["market"][0]["title"] == "ZQ stale market item"
+
+
+def test_briefing_endpoint_carries_the_disclaimer(client: TestClient) -> None:
+    resp = client.get("/market/briefing")
+    assert resp.status_code == 200
+    assert resp.json()["disclaimer"]  # CLAUDE.md rule 4
 
 
 def test_heatmap_endpoint_reports_how_many_tiles_are_priced(client: TestClient) -> None:

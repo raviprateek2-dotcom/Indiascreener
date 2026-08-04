@@ -65,8 +65,7 @@ def _issue_session(db: Session, response: Response, account: Account) -> None:
         RefreshToken(
             user_id=account.id,
             token_hash=hash_opaque_token(raw_refresh),
-            expires_at=datetime.now(UTC)
-            + timedelta(days=settings.refresh_token_ttl_days),
+            expires_at=datetime.now(UTC) + timedelta(days=settings.refresh_token_ttl_days),
         )
     )
     db.commit()
@@ -126,7 +125,7 @@ def signup(
         ip_address=get_client_ip(request),
     )
 
-    verify_url = f"http://localhost:3000/verify-email?token={verify_token}"
+    verify_url = f"{settings.frontend_base_url}/verify-email?token={verify_token}"
     email.send_verification_email(to=account.email, verify_url=verify_url)
 
     return account
@@ -190,16 +189,12 @@ def logout(
             db.commit()
 
     clear_auth_cookies(response)
-    audit.record_event(
-        db, event_type="logout", user_id=user.id, ip_address=get_client_ip(request)
-    )
+    audit.record_event(db, event_type="logout", user_id=user.id, ip_address=get_client_ip(request))
     return MessageResponse(message="Logged out")
 
 
 @router.post("/refresh", response_model=UserPublic, dependencies=[Depends(verify_csrf)])
-def refresh(
-    request: Request, response: Response, db: Session = Depends(get_db)
-) -> Account:
+def refresh(request: Request, response: Response, db: Session = Depends(get_db)) -> Account:
     unauthorized = HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired refresh token")
     raw_refresh = request.cookies.get(REFRESH_TOKEN_COOKIE)
     if not raw_refresh:
@@ -238,11 +233,7 @@ def verify_email(token: str, db: Session = Depends(get_db)) -> MessageResponse:
     ).scalar_one_or_none()
 
     now = datetime.now(UTC)
-    if (
-        row is None
-        or row.used_at is not None
-        or row.expires_at.replace(tzinfo=UTC) < now
-    ):
+    if row is None or row.used_at is not None or row.expires_at.replace(tzinfo=UTC) < now:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired verification link")
 
     account = db.get(Account, row.user_id)
@@ -277,7 +268,7 @@ def request_password_reset(
             )
         )
         db.commit()
-        reset_url = f"http://localhost:3000/reset-password?token={raw_token}"
+        reset_url = f"{settings.frontend_base_url}/reset-password?token={raw_token}"
         email.send_password_reset_email(to=account.email, reset_url=reset_url)
         audit.record_event(
             db,
@@ -301,11 +292,7 @@ def confirm_password_reset(
     ).scalar_one_or_none()
 
     now = datetime.now(UTC)
-    if (
-        row is None
-        or row.used_at is not None
-        or row.expires_at.replace(tzinfo=UTC) < now
-    ):
+    if row is None or row.used_at is not None or row.expires_at.replace(tzinfo=UTC) < now:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired reset link")
 
     account = db.get(Account, row.user_id)

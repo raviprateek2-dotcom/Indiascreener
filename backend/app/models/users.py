@@ -103,6 +103,12 @@ class Alert(Base):
     condition_json: Mapped[dict] = mapped_column(JSONB, nullable=False)
     last_triggered_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     notify_email: Mapped[bool] = mapped_column(Boolean, default=False)
+    # What this alert last evaluated to, so the job can fire on the
+    # *transition* into being met rather than on every run -- a condition
+    # like "close < 1000" stays true for days, and re-notifying daily
+    # would make alerts noise. NULL means never evaluated or not
+    # evaluable; see app/services/alerts.py::state_key.
+    last_state_key: Mapped[str | None] = mapped_column(String(64))
 
 
 class AlertTrigger(Base):

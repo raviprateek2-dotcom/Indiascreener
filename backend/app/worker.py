@@ -68,6 +68,8 @@ from app.models.market_data import (
 )
 from app.models.market_pulse import Commodity, SnapshotCache
 from app.models.ops import JobRun
+from app.services import alerts as alerts_service
+from app.services import email as email_service
 from app.services.bhavcopy import validation as bhavcopy_validation
 from app.services.bhavcopy.client import BhavcopyClient
 from app.services.bhavcopy.parser import parse_bhavcopy_ohlc
@@ -75,7 +77,7 @@ from app.services.indianapi import parsers, technicals, validation
 from app.services.indianapi.budget import Priority, record_call, should_allow
 from app.services.indianapi.client import CircuitOpenError, ForbiddenEndpointError, IndianApiClient
 from app.services.indianapi.locking import JobAlreadyRunningError, job_lock
-from app.services.screener.snapshot import refresh_snapshot_cache
+from app.services.screener.snapshot import get_cached_snapshot, refresh_snapshot_cache
 
 logger = logging.getLogger("indianapi.worker")
 
@@ -1009,6 +1011,97 @@ async def ingest_commodities(ctx: dict[str, Any]) -> None:
 
 
 # --------------------------------------------------------------------------
+# Alert evaluation — BUILD_PLAN.md Prompt 7.
+#
+# The only job here that makes no vendor call of any kind. It reads the
+# screener's already-built snapshot and the already-ingested corporate
+# actions, so it costs nothing against the IndianAPI budget and cannot
+# breach rule 5 even by accident.
+#
+# Scheduled after ingest_price_technicals_daily, which is what refreshes
+# the snapshot — evaluating before it would test today's conditions
+# against yesterday's prices and fire a day late.
+# --------------------------------------------------------------------------
+
+
+def _evaluate_alerts(db: Session) -> tuple[int, int]:
+    """
+    Returns (fired, skipped). Split out from the arq entrypoint so it can
+    be tested against a real session without a Redis lock or a job run.
+    """
+    rows, _ = get_cached_snapshot(db)
+    by_symbol = {row["symbol"]: row for row in rows}
+    today = dt.date.today()
+    now = dt.datetime.now(dt.UTC)
+
+    fired = skipped = 0
+    # Grouped per user so a volatile day produces one email, not twenty.
+    per_user: dict[str, list[str]] = {}
+    recipients: dict[str, str] = {}
+
+    for alert, account in alerts_service.alerts_for_evaluation(db):
+        try:
+            condition = alerts_service.parse_condition(alert.condition_json)
+        except alerts_service.InvalidConditionError:
+            # Stored conditions are validated on the way in, so this means
+            # the row was edited outside the API or a metric was retired
+            # from the registry. Skip it loudly rather than letting one
+            # bad row abort the whole run.
+            logger.warning("alert %s has an unparseable condition, skipping", alert.id)
+            skipped += 1
+            continue
+
+        evaluation = alerts_service.evaluate_alert(
+            db, condition, alert.symbol, by_symbol.get(alert.symbol), today=today
+        )
+        if not alerts_service.apply_evaluation(db, alert, evaluation, now=now):
+            continue
+
+        fired += 1
+        if alert.notify_email and account.email_verified:
+            # Unverified addresses are never mailed: we don't know the
+            # person who owns that inbox asked for it.
+            key = str(account.id)
+            per_user.setdefault(key, []).append(
+                alerts_service.describe_condition(condition, alert.symbol)
+            )
+            recipients[key] = account.email
+
+    db.commit()
+
+    # Sent after the commit, deliberately. If delivery raises, the
+    # triggers are already durable and the edge state has advanced, so a
+    # retry can't double-record history -- the failure mode is a missed
+    # email, not a duplicated one or a lost trigger.
+    for user_key, lines in per_user.items():
+        try:
+            email_service.send_alert_digest_email(to=recipients[user_key], lines=lines)
+        except Exception:  # noqa: BLE001
+            logger.exception("alert digest delivery failed for one user")
+
+    return fired, skipped
+
+
+async def evaluate_alerts(ctx: dict[str, Any]) -> None:
+    job_type = "evaluate_alerts"
+    try:
+        with job_lock(job_type, ttl_seconds=600):
+            db = SessionLocal()
+            run = _start_job_run(db, job_type)
+            fired = skipped = 0
+            try:
+                fired, skipped = _evaluate_alerts(db)
+                _finish_job_run(db, run, fired, skipped, notes=f"{fired} fired")
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("evaluate_alerts failed")
+                _finish_job_run(db, run, fired, skipped, notes=str(exc)[:255])
+            finally:
+                db.close()
+    except JobAlreadyRunningError:
+        logger.info("%s already running, skipping this tick", job_type)
+
+
+# --------------------------------------------------------------------------
 # arq wiring
 # --------------------------------------------------------------------------
 
@@ -1022,6 +1115,7 @@ class WorkerSettings:
         ingest_corporate_actions_weekly,
         ingest_mutual_funds,
         ingest_commodities,
+        evaluate_alerts,
     ]
     cron_jobs = [
         cron(ingest_market_wide, hour={0, 6, 12, 18}, minute=5),
@@ -1035,6 +1129,12 @@ class WorkerSettings:
         cron(ingest_corporate_actions_weekly, hour=2, minute=0, weekday=6),  # Sunday
         cron(ingest_mutual_funds, hour=14, minute=0),
         cron(ingest_commodities, hour=14, minute=15),
+        # After ingest_price_technicals_daily (13:30) has refreshed the
+        # screener snapshot this reads. Once daily, not hourly: these are
+        # end-of-day figures, so re-evaluating intraday would compare the
+        # same numbers to themselves and, because firing is edge-
+        # triggered, produce nothing but load.
+        cron(evaluate_alerts, hour=14, minute=30),
     ]
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
     # Generous but bounded — a full Nifty 100 pass making a real network

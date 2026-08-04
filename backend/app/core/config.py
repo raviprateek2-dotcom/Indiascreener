@@ -40,6 +40,14 @@ class Settings(BaseSettings):
     resend_api_key: str | None = None
     email_from_address: str = "noreply@indiscreener.local"
 
+    # Where links in outbound email point. Was hardcoded to
+    # http://localhost:3000 inside auth.py; hoisted here when Prompt 7's
+    # alert notifications became the third sender, since three copies of
+    # a deployment-specific URL buried in handlers is how a production
+    # email ends up linking to localhost. Must be set for real in
+    # Prompt 9's deployment.
+    frontend_base_url: str = "http://localhost:3000"
+
     # --- Prompt 2: CORS ---
     # Explicit allow-list only — never widen to "*". Extend this, don't
     # replace it, as real deployed frontend origins are added in Prompt 9.

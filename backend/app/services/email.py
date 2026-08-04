@@ -13,6 +13,7 @@ import logging
 import resend
 
 from app.core.config import settings
+from app.core.disclaimers import SCREENING_DISCLAIMER
 
 logger = logging.getLogger("app.email")
 
@@ -57,6 +58,41 @@ def send_verification_email(*, to: str, verify_url: str) -> None:
             f"this account, ignore this email.</p>"
         ),
         text=f"Confirm your email: {verify_url}",
+    )
+
+
+def send_alert_digest_email(*, to: str, lines: list[str], manage_url: str | None = None) -> None:
+    """
+    One email per user per run, listing everything that fired -- not one
+    email per alert. A user watching twenty companies on a volatile day
+    would otherwise get twenty separate emails, which is the kind of
+    volume that trains people to filter the sender.
+
+    The body states what happened and stops. No "act now", no countdown,
+    no "you're missing out" -- BUILD_PLAN Prompt 7 rules out
+    compulsive-engagement patterns, and an alert email is where they
+    would be most tempting. `disclaimers.SCREENING_DISCLAIMER` travels
+    with it for the same reason it's on every screening page: this is a
+    signal about a security leaving our system.
+    """
+    manage_url = manage_url or f"{settings.frontend_base_url}/alerts"
+    count = len(lines)
+    subject = f"{count} IndiScreener alert{'s' if count != 1 else ''}"
+    items = "".join(f"<li>{line}</li>" for line in lines)
+    send_email(
+        to=to,
+        subject=subject,
+        html=(
+            f"<p>These alerts you set have been met:</p>"
+            f"<ul>{items}</ul>"
+            f'<p><a href="{manage_url}">Manage or remove these alerts</a></p>'
+            f"<p style='color:#666;font-size:12px'>{SCREENING_DISCLAIMER}</p>"
+        ),
+        text=(
+            "These alerts you set have been met:\n\n"
+            + "\n".join(f"- {line}" for line in lines)
+            + f"\n\nManage or remove these alerts: {manage_url}\n\n{SCREENING_DISCLAIMER}"
+        ),
     )
 
 

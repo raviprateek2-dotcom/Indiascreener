@@ -33,7 +33,14 @@
  * (and getting only approximately right).
  */
 
-import { createContext, useCallback, useContext, useEffect, useSyncExternalStore } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useSyncExternalStore,
+} from "react";
 import type { ReactNode } from "react";
 
 import {
@@ -58,6 +65,14 @@ type ThemeValue = {
 
 const ThemeContext = createContext<ThemeValue | null>(null);
 
+/**
+ * `useLayoutEffect` on the client, `useEffect` on the server (a no-op
+ * there either way) -- the standard guard for calling `useLayoutEffect`
+ * in code that Next.js also renders on the server, where it would
+ * otherwise log "useLayoutEffect does nothing on the server".
+ */
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const preference = useSyncExternalStore(
     subscribeToStoredPreference,
@@ -79,7 +94,28 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // DOM, which is exactly the case react-hooks/set-state-in-effect's own
   // message endorses ("update external systems with the latest state
   // from React").
-  useEffect(() => {
+  //
+  // **`useLayoutEffect`, not `useEffect`** -- found by actually looking at
+  // rendered pages (BUILD_PLAN Prompt 8's visual pass), not by a test.
+  // `PriceChart` reads the CSS custom properties synchronously inside its
+  // own `useEffect` to build a canvas config lightweight-charts can't
+  // otherwise consume. React runs passive effects (`useEffect`)
+  // child-before-parent within a commit, and `PriceChart` is a descendant
+  // of this provider, so with a plain `useEffect` here, `PriceChart`'s
+  // effect ran *before* this one -- it always read the class this effect
+  // was about to set, not the one it just did, landing every chart one
+  // toggle behind the rest of the page (and, on first mount, on the
+  // server's assumed-dark default instead of the real client theme).
+  // `useLayoutEffect` closes that off by construction: React guarantees
+  // every layout effect in the whole tree finishes before any passive
+  // effect anywhere in the tree begins, regardless of parent/child
+  // position, so the class is always on `<html>` before a descendant's
+  // `useEffect` can read it. `useThemeColors` (used by the Recharts
+  // components) doesn't have this problem because it defers its own read
+  // into a microtask, which happens to land after this effect too -- but
+  // that was incidental, not a guarantee, which is why PriceChart's more
+  // direct synchronous read exposed the ordering bug first.
+  useIsomorphicLayoutEffect(() => {
     applyTheme(resolved);
   }, [resolved]);
 

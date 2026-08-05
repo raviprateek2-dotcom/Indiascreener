@@ -2008,3 +2008,128 @@ nothing.
   deliberately inert. Harmless, but it buries real stderr in the run
   output. Silenceable by giving the containers explicit test dimensions.
 - Next's `.next/dev/types` still corrupt periodically.
+
+## Session: Prompt 8 Slice A — visual verification pass, two real bugs found
+
+Slice A's mechanism (dual CSS-token palettes, `ThemeProvider`,
+`ThemeToggle`, WCAG-checked light palette, `useThemeColors`/`tokenColor`
+for the canvas-based charts) had already been built and unit-tested
+(197/197 passing) in the prior session. User chose to actually load the
+dev server and look at both themes across real pages before calling it
+done, rather than trusting the test suite alone — this session is that
+pass, using the Claude in Chrome tools.
+
+### A real environment bug, found and fixed before any theme bugs were visible
+
+The dev server was reloading the whole page every 1-5 seconds, silently,
+the entire session — every click, `find`/`ref` lookup, and `navigate`
+call was racing against it. Root cause: a service worker
+(`alohomora-pwa-v1`, scope `http://localhost:3000/`) left registered
+from an unrelated prior project that had been served on this same port
+before the frontend container was fixed earlier in the project's
+history. Confirmed via `navigator.serviceWorker.getRegistrations()`,
+unregistered, cleared its cache. No app code was involved (checked: no
+`location.reload`/`setInterval`/meta-refresh anywhere in `frontend/src`)
+— this was purely leftover browser state from a previous, unrelated app
+on the same origin. Not something `docker compose restart` or any repo
+change could have fixed; needed a manual service-worker unregister.
+Nothing to change in the repo for this one, but recording it because it
+cost most of this session's early time and will recur for anyone reusing
+this port with a stale browser profile.
+
+### Real bug #1 — fixed and verified: `PriceChart` one theme-toggle behind
+
+Found on `/company/INFY`: the price chart's canvas colors always lagged
+the rest of the page by one toggle (and were wrong on a fresh hard-mount
+load too, even though the header and every Tailwind-token-driven element
+were already correctly themed). Root cause: `ThemeProvider` applied the
+`light`/`dark` class to `<html>` inside a plain `useEffect`. React runs
+passive effects child-before-parent within a commit; `PriceChart` is a
+descendant that reads the CSS custom properties synchronously inside its
+own `useEffect` (`chartColors()` → `tokenColor()`, needed because
+lightweight-charts draws to canvas and can't consume `var()`). So
+`PriceChart`'s effect always ran and read the DOM class *before*
+`ThemeProvider`'s effect had updated it for the current render — one
+step stale, forever, until a later re-render papered over it by
+coincidence. `useThemeColors` (used by the two Recharts components)
+doesn't have this problem, but only because it defers its own read into
+a microtask, which incidentally lands after `ThemeProvider`'s effect too
+— not because of any real guarantee.
+
+**Fix** (`frontend/src/components/ThemeProvider.tsx`): switched the
+class-sync effect to an isomorphic `useLayoutEffect` (`useLayoutEffect`
+on the client, `useEffect` on the server, the standard SSR guard).
+React guarantees every layout effect in the whole tree completes before
+any passive effect anywhere begins, regardless of parent/child position
+— this closes the ordering gap by construction rather than by luck.
+**Verified visually**, not just by inspection: reloaded `/company/INFY`
+fresh (chart matched dark immediately, no lag) and toggled Dark → Light
+interactively (chart canvas updated in the same click, no stale frame).
+**Full test suite re-run for real after this fix, user confirmed: all
+passed** — no regression from the `useLayoutEffect` change.
+
+### Real bug #2 — found, not yet fixed (user chose to log and move on)
+
+On some fresh hard page loads with a preference already stored (e.g.
+`localStorage` genuinely holds `"dark"`, confirmed by reading it
+directly), the applied theme is correct (`<html>` gets the right class,
+colors render right) but the `ThemeToggle` radio group itself visually
+shows **System** as selected instead of the real stored value, for
+several seconds at least (observed, not timed out). Two candidate causes,
+neither confirmed: `useSyncExternalStore`'s documented
+hydration-mismatch self-correction (client snapshot differs from
+`getServerSnapshot`, should force an immediate re-render) not actually
+firing here; or Chrome's form-state restoration overriding the radio
+inputs' visual `checked` state independently of React after paint, since
+`ThemeToggle`'s `<input type="radio">` elements don't set
+`autoComplete="off"` and use a `useId()`-generated `name` that's likely
+identical across page loads of the same layout. Impact: cosmetic when the
+browser's OS-level preference happens to match the stored choice (the
+common case in this session, since the test browser prefers dark);
+correctness-affecting if they differ, since the *toggle's displayed
+state* would be wrong even though the applied colors are currently
+correct via the bug #1 fix. **Not fixed this session** — flagged to the
+user, who chose to log it and finish the visual pass rather than dig in
+now.
+
+### Visual pass results (Light and Dark, Claude in Chrome tools)
+
+Checked: `/` (home heatmap), `/screener`, `/compare` (both empty and
+with real `?symbols=` query), `/funds`, `/company/INFY` (snapshot,
+price chart, financials, DuPont, shareholding, valuation history, news),
+`/login`, `/signup`. All correctly themed in both modes after the
+`PriceChart` fix — WCAG-checked light palette reads as intended in
+practice, not just by computed contrast ratio: heatmap tiles, series
+charts, form inputs, disclaimers all legible in both themes. Informational
+disclaimer (CLAUDE.md rule 4) present on every screening/signal page
+checked.
+
+**Unrelated finding, not part of Slice A, not fixed**: `/company/INFY`'s
+news feed renders raw unescaped markup from the ingested content in at
+least two places — a literal `&amp;` in a headline, and a literal
+`<span class='webrupee'>₹</span>` in a summary body, both printed as
+text rather than decoded/stripped. Likely needs sanitizing at ingestion
+or render time, same general area as the existing `sanitize.py` bleach
+allowlist used for the Learning layer. Flagging for a future session,
+not investigated further here.
+
+### Still open
+
+- Real bug #2 above (`ThemeToggle` display state, not the applied theme)
+  — needs isolating which of the two candidate causes it actually is
+  before fixing.
+- `frontend/src/lib/useTheme.ts` — the superseded per-call-site hook,
+  contents already erased to a stub pointing at its replacement. Still
+  cannot be deleted from this sandbox (same mounted-filesystem permission
+  gap as the `.git/index.lock` issue earlier in this project). Needs
+  `Remove-Item frontend\src\lib\useTheme.ts` run by the user directly —
+  asked for twice now across two sessions, not yet confirmed done.
+- The unescaped-HTML news-content finding above.
+- `useThemeColors`'s act() warnings in `ShareholdingTrend.test.tsx`/
+  `ValuationHistory.test.tsx` (documented as known, deliberately
+  unaddressed noise in the prior session) — still open, unchanged.
+
+Slice A is functionally verified across both themes and every page
+checked, with one real bug fixed and confirmed, one logged for later.
+Not yet moving to Slice B (learning backend) — that's still pending per
+`docs/PROMPT8_PLAN.md`, no work done on it this session.

@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { ShareholdingTrend } from "../ShareholdingTrend";
+import { ThemeProvider } from "../ThemeProvider";
 import { makeShareholding, makeShareholdingPoint } from "@/test/fixtures";
+
+// ShareholdingTrend reads the theme via useThemeColors -> useTheme, which
+// throws outside a ThemeProvider (see ThemeProvider's docstring for why a
+// shared provider replaced a per-call-site hook).
+function renderChart(ui: Parameters<typeof render>[0]) {
+  return render(<ThemeProvider>{ui}</ThemeProvider>);
+}
 
 describe("ShareholdingTrend", () => {
   it("states each series' current value, so the chart doesn't rely on colour", () => {
-    render(<ShareholdingTrend shareholding={makeShareholding()} />);
+    renderChart(<ShareholdingTrend shareholding={makeShareholding()} />);
     const legend = screen.getByRole("group", {
       name: /current shareholding composition/i,
     });
@@ -17,7 +25,7 @@ describe("ShareholdingTrend", () => {
   });
 
   it("provides the full series as a text alternative to the chart", () => {
-    render(<ShareholdingTrend shareholding={makeShareholding()} />);
+    renderChart(<ShareholdingTrend shareholding={makeShareholding()} />);
     const table = screen.getByRole("table", {
       name: /shareholding pattern by reporting date/i,
     });
@@ -29,12 +37,12 @@ describe("ShareholdingTrend", () => {
   });
 
   it("stays silent about pledging when the backend hasn't flagged it", () => {
-    render(<ShareholdingTrend shareholding={makeShareholding()} />);
+    renderChart(<ShareholdingTrend shareholding={makeShareholding()} />);
     expect(screen.queryByText(/promoter pledging is/i)).not.toBeInTheDocument();
   });
 
   it("discloses promoter pledging as fact, without assessing the company", () => {
-    render(
+    renderChart(
       <ShareholdingTrend
         shareholding={makeShareholding({
           promoter_pledge_flagged: true,
@@ -47,13 +55,13 @@ describe("ShareholdingTrend", () => {
   });
 
   it("renders an empty state rather than an axis with no data", () => {
-    render(<ShareholdingTrend shareholding={makeShareholding({ trend: [] })} />);
+    renderChart(<ShareholdingTrend shareholding={makeShareholding({ trend: [] })} />);
     expect(screen.getByText(/no shareholding pattern data/i)).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
   it("renders an absent series value as an em-dash, not a zero", () => {
-    render(
+    renderChart(
       <ShareholdingTrend
         shareholding={makeShareholding({
           trend: [makeShareholdingPoint({ fii_pct: null })],

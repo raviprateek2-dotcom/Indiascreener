@@ -1,108 +1,102 @@
 /** @type {import('tailwindcss').Config} */
 //
-// IndiScreener design tokens — BUILD_PLAN.md Prompt 8, pulled forward to
-// precede Prompt 5's frontend work per explicit decision.
+// IndiScreener design tokens — BUILD_PLAN.md Prompt 8.
 //
-// This file is the single source of truth for color/type/spacing tokens.
-// Full rationale (contrast-ratio math, colorblind-safety rule, why the
-// layer steps are sized the way they are) lives in
-// docs/DESIGN_SYSTEM.md — read that before changing any value here.
+// Colour values live in `src/app/globals.css` as CSS custom properties,
+// two palettes deep (dark and light); this file maps them onto Tailwind
+// names. Full rationale — contrast-ratio math for both palettes, the
+// colourblind-safety rule, why the layer steps are sized the way they
+// are — lives in docs/DESIGN_SYSTEM.md. Read that before changing a
+// value there.
+//
+// **Why `rgb(var(--x) / <alpha-value>)` and not a custom property
+// holding a hex.** Tailwind's opacity modifiers (`border-border/40`,
+// already used in the screener results table) compile to
+// `rgb(<channels> / 0.4)`. A property holding `#566173` cannot take an
+// alpha that way — the utility produces an invalid colour and the border
+// silently disappears. Storing space-separated channels keeps every
+// existing `/nn` modifier working.
 //
 // Hard rules encoded below, do not violate silently:
-//   1. `gain`/`loss` colors are reserved exclusively for gain/loss data
-//      (CLAUDE.md-adjacent design rule). Never reuse them for generic
-//      success/error UI state — use `warning`/`info`/`accent` instead.
+//   1. `gain`/`loss` colours are reserved exclusively for gain/loss data.
+//      Never reuse them for generic success/error UI state — use
+//      `warning`/`info`/`accent` instead.
 //   2. Every actual number (price, ratio, table cell) renders in the
-//      `sans` family with `tabular-nums` (a built-in Tailwind utility) —
-//      never in `display`. The `display` family (Fraunces) is for
-//      headings, company names, and editorial copy only.
-//   3. Every gain/loss color pairing must ship with a redundant
-//      non-color cue (arrow/sign) — see src/components/Delta.tsx, which
-//      is the only sanctioned way to render a gain/loss figure.
+//      `sans` family with `tabular-nums` — never in `display`.
+//   3. Every gain/loss colour pairing must ship with a redundant
+//      non-colour cue (arrow/sign) — see src/components/Delta.tsx, the
+//      only sanctioned way to render a gain/loss figure.
+//   4. No raw hex in components. Thirteen accumulated unchallenged and
+//      are the reason light mode was a palette-derivation job rather
+//      than a one-line job.
+const token = (name) => `rgb(var(${name}) / <alpha-value>)`;
+
 module.exports = {
-  content: [
-    "./src/**/*.{js,ts,jsx,tsx,mdx}",
-  ],
+  content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
     extend: {
       colors: {
-        // Base surfaces — dark-first. Steps verified via WCAG relative
-        // luminance to actually be perceptible (see DESIGN_SYSTEM.md):
-        // surface/base = 1.20:1, elevated/surface = 1.32:1,
-        // border/base = 3.08:1 (clears WCAG 1.4.11's 3:1 for meaningful
-        // UI-component boundaries).
-        base: "#0B0E14",
-        surface: "#1B212C",
-        elevated: "#2D3644",
-        border: "#566173",
+        // Layer depth. In dark mode these carry the perceptible fill
+        // steps documented in DESIGN_SYSTEM.md (1.20 / 1.32). In light
+        // mode they cannot: the top of the luminance range is compressed,
+        // so off-white to white spans only 1.22 end to end. Light mode
+        // therefore leans on `border` for separation — which is what the
+        // design doc already said the fills were, a supplementary depth
+        // cue rather than the primary boundary mechanism.
+        base: token("--color-base"),
+        surface: token("--color-surface"),
+        elevated: token("--color-elevated"),
+        border: token("--color-border"),
 
-        // Light-mode mirror (same structure, inverted). Applied via a
-        // `.light` class / `prefers-color-scheme`, wired up when light
-        // mode is actually implemented — tokens defined now so nothing
-        // downstream hardcodes a dark-only value.
-        "base-light": "#F7F7F5",
-        "surface-light": "#FFFFFF",
-        "elevated-light": "#EDEEF0",
-        "border-light": "#C7CCD3",
+        "text-primary": token("--color-text-primary"),
+        "text-secondary": token("--color-text-secondary"),
 
-        // Text
-        "text-primary": "#F0F1F3",
-        "text-secondary": "#9BA1AE",
-        "text-primary-light": "#14161A",
-        "text-secondary-light": "#5B6472",
-
-        // Signature accent (amber/gold) — primary actions, links, focus
-        // rings, and doubles as the "warning" semantic state. Verified
-        // 10.36:1 against `base`.
         accent: {
-          DEFAULT: "#F0B429",
-          muted: "#D4A017",
+          DEFAULT: token("--color-accent"),
+          muted: token("--color-accent-muted"),
         },
 
-        // Semantic states that are NOT gain/loss, so they never collide
-        // with "price moved" meaning.
-        info: "#5B8DEF",
-        warning: "#F0B429", // same as accent by design — one fewer hue to track
+        info: token("--color-info"),
+        warning: token("--color-accent"), // same as accent by design
 
-        // Gain/loss — reserved exclusively for this. Lighter pair used
-        // for text (7-10:1 contrast, visually balanced weight between
-        // red and green); saturated pair reserved for badge/chip fills
-        // only. Always pair with Delta's arrow/sign, never color alone.
         gain: {
-          DEFAULT: "#34D399",
-          strong: "#22C55E",
+          DEFAULT: token("--color-gain"),
+          strong: token("--color-gain-strong"),
         },
         loss: {
-          DEFAULT: "#F87171",
-          strong: "#EF4444",
+          DEFAULT: token("--color-loss"),
+          strong: token("--color-loss-strong"),
         },
 
-        // Categorical chart series. Deliberately ordered by *descending
-        // luminance* (13.40 / 10.38 / 5.98 / 4.56 against `base`), not
-        // just by hue: a stacked chart coloured on hue alone is
-        // unreadable to anyone with colour blindness, and the first
-        // palette tried here had amber and teal at a 1.00 contrast ratio
-        // — identical in greyscale. This ramp keeps stack layers ordered
-        // even with no colour perception at all.
-        //
-        // Colour is still never the only carrier: any chart using these
-        // must also label its series with values (see
-        // ShareholdingTrend's legend) and provide a text alternative.
+        // Categorical chart series, ordered by monotonic luminance so a
+        // stacked chart stays readable with no colour perception at all.
         series: {
-          1: "#FCD34D",
-          2: "#2DD4BF",
-          3: "#5B8DEF",
-          4: "#8B5CF6",
+          1: token("--color-series-1"),
+          2: token("--color-series-2"),
+          3: token("--color-series-3"),
+          4: token("--color-series-4"),
+        },
+
+        // Market heatmap diverging scale. Luminance encodes magnitude,
+        // hue encodes direction, and the sign is carried by the number
+        // printed on every tile — colour is a scanning aid there, never
+        // the information. Tokenised so the scale is themed alongside
+        // everything else instead of living as raw hex in the component.
+        heat: {
+          "loss-3": token("--color-heat-loss-3"),
+          "loss-2": token("--color-heat-loss-2"),
+          "loss-1": token("--color-heat-loss-1"),
+          flat: token("--color-heat-flat"),
+          "gain-1": token("--color-heat-gain-1"),
+          "gain-2": token("--color-heat-gain-2"),
+          "gain-3": token("--color-heat-gain-3"),
         },
       },
       fontFamily: {
-        // Wired to CSS variables set by next/font in layout.tsx.
         display: ["var(--font-fraunces)", "Georgia", "serif"],
         sans: ["var(--font-inter)", "system-ui", "sans-serif"],
       },
       fontSize: {
-        // Named roles, not just sizes — so a component picks by intent
-        // ("hero", "table-cell") not by guessing a pixel value.
         hero: ["2.5rem", { lineHeight: "1.1", letterSpacing: "-0.01em" }],
         "section-heading": ["1.5rem", { lineHeight: "1.25" }],
         "card-heading": ["1.125rem", { lineHeight: "1.3" }],
@@ -111,8 +105,6 @@ module.exports = {
         label: ["0.75rem", { lineHeight: "1.3", letterSpacing: "0.02em" }],
       },
       spacing: {
-        // Extends Tailwind's default 4px scale with the wider steps the
-        // editorial layout goal needs at desktop breakpoints.
         18: "4.5rem",
         22: "5.5rem",
         30: "7.5rem",

@@ -33,18 +33,29 @@ import {
 
 import { formatDate, formatPercent } from "@/lib/format";
 import type { Shareholding, ShareholdingPoint } from "@/lib/types";
+import { useThemeColors } from "@/lib/useThemeColors";
 
 type SeriesKey = "promoter_pct" | "fii_pct" | "dii_pct" | "public_pct";
 
-const SERIES: { key: SeriesKey; label: string; color: string }[] = [
-  { key: "promoter_pct", label: "Promoter", color: "#FCD34D" },
-  { key: "fii_pct", label: "FII", color: "#2DD4BF" },
-  { key: "dii_pct", label: "DII", color: "#5B8DEF" },
-  { key: "public_pct", label: "Public", color: "#8B5CF6" },
+// Token names, not colours -- resolved per-render by useThemeColors so
+// the chart repaints on a theme change. Module-level, so the array is a
+// stable reference across renders (see useThemeColors's docstring for
+// why that matters).
+const SERIES: { key: SeriesKey; label: string; token: string }[] = [
+  { key: "promoter_pct", label: "Promoter", token: "--color-series-1" },
+  { key: "fii_pct", label: "FII", token: "--color-series-2" },
+  { key: "dii_pct", label: "DII", token: "--color-series-3" },
+  { key: "public_pct", label: "Public", token: "--color-series-4" },
 ];
 
-const AXIS_COLOR = "#9BA1AE";
-const GRID_COLOR = "#2D3644";
+const TOKENS = [
+  ...SERIES.map((s) => s.token),
+  "--color-text-secondary",
+  "--color-elevated",
+  "--color-surface",
+  "--color-border",
+  "--color-text-primary",
+] as const;
 
 function PledgeNotice({ threshold, pledgePct }: { threshold: number; pledgePct: number | null }) {
   return (
@@ -110,6 +121,7 @@ function AccessibleTable({ trend }: { trend: ShareholdingPoint[] }) {
 }
 
 export function ShareholdingTrend({ shareholding }: { shareholding: Shareholding }) {
+  const colors = useThemeColors(TOKENS);
   const { trend } = shareholding;
   const latest = trend.length > 0 ? trend[trend.length - 1] : null;
 
@@ -161,7 +173,7 @@ export function ShareholdingTrend({ shareholding }: { shareholding: Shareholding
                   <span
                     aria-hidden="true"
                     className="h-2.5 w-2.5 shrink-0 rounded-sm"
-                    style={{ backgroundColor: s.color }}
+                    style={{ backgroundColor: colors[s.token] }}
                   />
                   <dt className="text-label uppercase text-text-secondary">
                     {s.label}
@@ -177,32 +189,36 @@ export function ShareholdingTrend({ shareholding }: { shareholding: Shareholding
           <div className="h-72 w-full" aria-hidden="true">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={chartData} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-                <CartesianGrid stroke={GRID_COLOR} strokeDasharray="2 4" vertical={false} />
+                <CartesianGrid
+                  stroke={colors["--color-elevated"]}
+                  strokeDasharray="2 4"
+                  vertical={false}
+                />
                 <XAxis
                   dataKey="label"
-                  stroke={AXIS_COLOR}
-                  tick={{ fill: AXIS_COLOR, fontSize: 11 }}
+                  stroke={colors["--color-text-secondary"]}
+                  tick={{ fill: colors["--color-text-secondary"], fontSize: 11 }}
                   tickLine={false}
-                  axisLine={{ stroke: GRID_COLOR }}
+                  axisLine={{ stroke: colors["--color-elevated"] }}
                 />
                 <YAxis
                   unit="%"
                   domain={[0, 100]}
-                  stroke={AXIS_COLOR}
-                  tick={{ fill: AXIS_COLOR, fontSize: 11 }}
+                  stroke={colors["--color-text-secondary"]}
+                  tick={{ fill: colors["--color-text-secondary"], fontSize: 11 }}
                   tickLine={false}
                   axisLine={false}
                   width={44}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: "#1B212C",
-                    border: "1px solid #566173",
+                    backgroundColor: colors["--color-surface"],
+                    border: `1px solid ${colors["--color-border"]}`,
                     borderRadius: "6px",
                     fontSize: "13px",
                   }}
-                  labelStyle={{ color: "#F0F1F3" }}
-                  itemStyle={{ color: "#9BA1AE" }}
+                  labelStyle={{ color: colors["--color-text-primary"] }}
+                  itemStyle={{ color: colors["--color-text-secondary"] }}
                   formatter={(value: number | string) =>
                     formatPercent(typeof value === "number" ? value : null)
                   }
@@ -214,8 +230,8 @@ export function ShareholdingTrend({ shareholding }: { shareholding: Shareholding
                     dataKey={s.key}
                     name={s.label}
                     stackId="shareholding"
-                    stroke={s.color}
-                    fill={s.color}
+                    stroke={colors[s.token]}
+                    fill={colors[s.token]}
                     fillOpacity={0.7}
                     isAnimationActive={false}
                   />

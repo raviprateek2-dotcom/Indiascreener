@@ -31,16 +31,26 @@ import {
 
 import { formatDate, formatRatio } from "@/lib/format";
 import type { ValuationPoint } from "@/lib/types";
+import { useThemeColors } from "@/lib/useThemeColors";
 
 type MetricKey = "pe" | "ptb";
 
-const METRICS: { key: MetricKey; label: string; color: string }[] = [
-  { key: "pe", label: "P/E", color: "#FCD34D" },
-  { key: "ptb", label: "P/B", color: "#5B8DEF" },
+// Token names, resolved per-render by useThemeColors -- see
+// ShareholdingTrend for the same pattern and why Recharts needs it
+// rather than a plain `var(--color-x)` string.
+const METRICS: { key: MetricKey; label: string; token: string }[] = [
+  { key: "pe", label: "P/E", token: "--color-series-1" },
+  { key: "ptb", label: "P/B", token: "--color-series-3" },
 ];
 
-const AXIS_COLOR = "#9BA1AE";
-const GRID_COLOR = "#2D3644";
+const TOKENS = [
+  ...METRICS.map((m) => m.token),
+  "--color-text-secondary",
+  "--color-elevated",
+  "--color-surface",
+  "--color-border",
+  "--color-text-primary",
+] as const;
 
 function latestValue(history: ValuationPoint[], key: MetricKey): number | null {
   // Walk backwards to the most recent *present* value — the newest row
@@ -59,12 +69,14 @@ function MetricChart({
   dataKey,
   data,
   current,
+  colors,
 }: {
   label: string;
   color: string;
   dataKey: MetricKey;
   data: (ValuationPoint & { label: string })[];
   current: number | null;
+  colors: Record<string, string>;
 }) {
   return (
     <div className="flex flex-1 flex-col gap-3">
@@ -78,31 +90,35 @@ function MetricChart({
       <div className="h-56 w-full" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
-            <CartesianGrid stroke={GRID_COLOR} strokeDasharray="2 4" vertical={false} />
+            <CartesianGrid
+              stroke={colors["--color-elevated"]}
+              strokeDasharray="2 4"
+              vertical={false}
+            />
             <XAxis
               dataKey="label"
-              stroke={AXIS_COLOR}
-              tick={{ fill: AXIS_COLOR, fontSize: 11 }}
+              stroke={colors["--color-text-secondary"]}
+              tick={{ fill: colors["--color-text-secondary"], fontSize: 11 }}
               tickLine={false}
-              axisLine={{ stroke: GRID_COLOR }}
+              axisLine={{ stroke: colors["--color-elevated"] }}
               minTickGap={24}
             />
             <YAxis
-              stroke={AXIS_COLOR}
-              tick={{ fill: AXIS_COLOR, fontSize: 11 }}
+              stroke={colors["--color-text-secondary"]}
+              tick={{ fill: colors["--color-text-secondary"], fontSize: 11 }}
               tickLine={false}
               axisLine={false}
               width={44}
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: "#1B212C",
-                border: "1px solid #566173",
+                backgroundColor: colors["--color-surface"],
+                border: `1px solid ${colors["--color-border"]}`,
                 borderRadius: "6px",
                 fontSize: "13px",
               }}
-              labelStyle={{ color: "#F0F1F3" }}
-              itemStyle={{ color: "#9BA1AE" }}
+              labelStyle={{ color: colors["--color-text-primary"] }}
+              itemStyle={{ color: colors["--color-text-secondary"] }}
               formatter={(value: number | string) =>
                 formatRatio(typeof value === "number" ? value : null)
               }
@@ -155,6 +171,7 @@ function AccessibleTable({ history }: { history: ValuationPoint[] }) {
 }
 
 export function ValuationHistory({ history }: { history: ValuationPoint[] }) {
+  const colors = useThemeColors(TOKENS);
   const chartData = history.map((point) => ({
     ...point,
     label: formatDate(point.date),
@@ -195,10 +212,11 @@ export function ValuationHistory({ history }: { history: ValuationPoint[] }) {
               <MetricChart
                 key={m.key}
                 label={m.label}
-                color={m.color}
+                color={colors[m.token]}
                 dataKey={m.key}
                 data={chartData}
                 current={latestValue(history, m.key)}
+                colors={colors}
               />
             ))}
           </div>

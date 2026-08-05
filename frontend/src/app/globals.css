@@ -3,10 +3,119 @@
 @tailwind utilities;
 
 /*
- * Base tokens are applied via Tailwind classes on <body> in layout.tsx
- * (bg-base / text-text-primary / font-sans) rather than raw CSS here, so
- * there's one source of truth (tailwind.config.cjs) instead of two.
+ * Colour palettes — BUILD_PLAN.md Prompt 8.
+ *
+ * Two complete palettes. `tailwind.config.cjs` maps these onto token
+ * names, so a component writes `bg-base` and gets whichever palette is
+ * active without knowing a theme exists. Values are space-separated RGB
+ * channels rather than hex, so Tailwind's opacity modifiers
+ * (`border-border/40`) still compile — see the config for why.
+ *
+ * Contrast math for both palettes is in docs/DESIGN_SYSTEM.md. Every
+ * value below was computed against its own background, never derived by
+ * inverting the other palette. Inversion does not work: `gain` at
+ * #34D399 measures 10.05:1 on the dark base and 1.79:1 on the light one,
+ * which is invisible.
+ *
+ * **The light palette is declared once, not duplicated into a
+ * prefers-color-scheme block.** The inline script in layout.tsx always
+ * resolves a theme before first paint and puts an explicit class on
+ * <html>, so the OS preference is read in one place (JavaScript, where
+ * the toggle also lives) instead of two. With JS disabled no class is
+ * set and dark applies, which is the design default rather than a
+ * degraded state.
  */
+
+:root {
+  /* ---- Dark (default) ---- */
+  --color-base: 11 14 20; /* #0B0E14 */
+  --color-surface: 27 33 44; /* #1B212C — 1.20:1 on base */
+  --color-elevated: 45 54 68; /* #2D3644 — 1.32:1 on surface */
+  --color-border: 86 97 115; /* #566173 — 3.08:1, clears WCAG 1.4.11 */
+
+  --color-text-primary: 240 241 243; /* #F0F1F3 — 17.09:1 */
+  --color-text-secondary: 155 161 174; /* #9BA1AE — 7.45:1 */
+
+  --color-accent: 240 180 41; /* #F0B429 — 10.36:1 */
+  --color-accent-muted: 212 160 23; /* #D4A017 */
+  --color-info: 91 141 239; /* #5B8DEF */
+
+  --color-gain: 52 211 153; /* #34D399 — 10.05:1, text */
+  --color-gain-strong: 34 197 94; /* #22C55E — fills only */
+  --color-loss: 248 113 113; /* #F87171 — 6.98:1, text */
+  --color-loss-strong: 239 68 68; /* #EF4444 — fills only */
+
+  --color-series-1: 252 211 77; /* #FCD34D — 13.40:1 */
+  --color-series-2: 45 212 191; /* #2DD4BF — 10.38:1 */
+  --color-series-3: 91 141 239; /* #5B8DEF — 5.98:1 */
+  --color-series-4: 139 92 246; /* #8B5CF6 — 4.56:1 */
+
+  --color-heat-loss-3: 136 44 46; /* #882C2E */
+  --color-heat-loss-2: 89 32 36; /* #592024 */
+  --color-heat-loss-1: 47 23 28; /* #2F171C */
+  --color-heat-flat: 45 54 68; /* #2D3644 */
+  --color-heat-gain-1: 15 43 32; /* #0F2B20 */
+  --color-heat-gain-2: 19 76 45; /* #134C2D */
+  --color-heat-gain-3: 24 115 61; /* #18733D */
+
+  color-scheme: dark;
+}
+
+/*
+ * Light palette. Derived, not inverted — every value recomputed against
+ * base-light to the same targets the dark palette was held to.
+ *
+ * base is #E8E9E5 rather than the near-white #F7F7F5 originally guessed:
+ * against a white surface the layer step measured 1.07, repeating the
+ * "imperceptible layers" mistake DESIGN_SYSTEM.md records fixing in dark
+ * mode. Even at #E8E9E5 the ramp only reaches 1.14 / 1.22, because the
+ * top of the luminance range is compressed and no choice of off-white
+ * gets there. Light mode leans on `border` for separation instead —
+ * which is what the design doc already said the fills were, a
+ * supplementary depth cue rather than the primary boundary mechanism.
+ */
+:root.light {
+  --color-base: 232 233 229; /* #E8E9E5 */
+  --color-surface: 247 247 245; /* #F7F7F5 — 1.14:1 on base */
+  --color-elevated: 255 255 255; /* #FFFFFF — 1.22:1 on base */
+  --color-border: 123 134 151; /* #7B8697 — 3.02:1, clears WCAG 1.4.11 */
+
+  --color-text-primary: 20 22 26; /* #14161A — 14.85:1 */
+  --color-text-secondary: 78 85 99; /* #4E5563 — 6.14:1 */
+
+  --color-accent: 137 98 10; /* #89620A — 4.51:1 */
+  --color-accent-muted: 110 78 8; /* #6E4E08 — 6.25:1 */
+  --color-info: 24 94 232; /* #185EE8 — 4.52:1 */
+
+  --color-gain: 26 119 85; /* #1A7755 — 4.51:1 */
+  --color-gain-strong: 21 128 61; /* #15803D — fills only */
+  --color-loss: 185 28 28; /* #B91C1C — 5.30:1 */
+  --color-loss-strong: 153 27 27; /* #991B1B — fills only */
+
+  /* Same monotonic-luminance discipline as dark, recomputed: darkening
+     each hue only until it passed 3:1 put all four within 0.02 luminance
+     of each other — a 1.0 adjacent ratio, which is exactly the
+     amber/teal collision the dark ramp was rebuilt to avoid. These sit
+     on a deliberate ladder instead, separating at 1.45 / 1.46 / 1.42. */
+  --color-series-1: 71 54 1; /* #473601 — 9.59:1 */
+  --color-series-2: 18 90 81; /* #125A51 — 6.60:1 */
+  --color-series-3: 23 94 232; /* #175EE8 — 4.53:1 */
+  --color-series-4: 145 101 246; /* #9165F6 — 3.19:1 */
+
+  /* Tints, so the tile carries dark text. Every one clears 8:1 against
+     text-primary. Magnitude bands separate at 1.22 / 1.28 in greyscale;
+     the ± pair at each magnitude is deliberately equal in luminance,
+     because direction is carried by the signed number on the tile. */
+  --color-heat-loss-3: 223 156 158; /* #DF9C9E */
+  --color-heat-loss-2: 228 186 184; /* #E4BAB8 */
+  --color-heat-loss-1: 240 208 204; /* #F0D0CC */
+  --color-heat-flat: 202 207 214; /* #CACFD6 */
+  --color-heat-gain-1: 185 224 200; /* #B9E0C8 */
+  --color-heat-gain-2: 143 210 169; /* #8FD2A9 */
+  --color-heat-gain-3: 95 191 134; /* #5FBF86 */
+
+  color-scheme: light;
+}
 
 /* BUILD_PLAN Prompt 8: "purposeful [motion] only". This is also a real
    WCAG 2.3.3 (Animation from Interactions) concern, not just a style

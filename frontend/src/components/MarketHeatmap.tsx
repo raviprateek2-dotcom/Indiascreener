@@ -8,6 +8,11 @@
  * the mid-loss tile (#592024, luminance 0.033) and the flat tile
  * (#2D3644, 0.036) are effectively identical in greyscale.
  *
+ * That is not a flaw to be fixed but the structure of the scale:
+ * luminance encodes *magnitude* and hue encodes *direction*, so the two
+ * tiles at ±1% are equally light on purpose. It is only survivable
+ * because of the paragraph below.
+ *
  * So the number is on every tile. Colour is a scanning aid, never the
  * information -- each tile states its symbol and its signed change, and
  * the sign carries direction the way `Delta`'s arrow does. Somebody who
@@ -31,19 +36,24 @@ import Link from "next/link";
 import { EM_DASH, formatIndianCurrencyScaled, formatPercent } from "@/lib/format";
 import type { HeatmapTile } from "@/lib/types";
 
-// Diverging scale, verified for text contrast against #F0F1F3.
+// Diverging scale, themed. Both palettes are verified for text contrast
+// against `text-primary` in their own mode — see docs/DESIGN_SYSTEM.md.
+// The light scale is a set of tints carrying dark text, not an inversion
+// of the dark one; inverting would have produced tiles a light-mode
+// reader couldn't read the number off.
+//
 // Thresholds are in percent and deliberately coarse: finer buckets imply
 // a precision the eye can't read off a 60px tile anyway.
 const BUCKETS: { limit: number; className: string }[] = [
-  { limit: -3, className: "bg-[#882C2E]" },
-  { limit: -1, className: "bg-[#592024]" },
-  { limit: 0, className: "bg-[#2F171C]" },
-  { limit: 1, className: "bg-[#0F2B20]" },
-  { limit: 3, className: "bg-[#134C2D]" },
-  { limit: Infinity, className: "bg-[#18733D]" },
+  { limit: -3, className: "bg-heat-loss-3" },
+  { limit: -1, className: "bg-heat-loss-2" },
+  { limit: 0, className: "bg-heat-loss-1" },
+  { limit: 1, className: "bg-heat-gain-1" },
+  { limit: 3, className: "bg-heat-gain-2" },
+  { limit: Infinity, className: "bg-heat-gain-3" },
 ];
 
-const FLAT_CLASS = "bg-[#2D3644]";
+const FLAT_CLASS = "bg-heat-flat";
 // Outlined rather than filled, so "we don't know" is visually a
 // different kind of thing from "it didn't move" -- not just a paler
 // version of it.

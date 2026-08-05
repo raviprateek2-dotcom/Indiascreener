@@ -41,7 +41,9 @@ import {
   type Time,
 } from "lightweight-charts";
 
+import { useTheme } from "@/components/ThemeProvider";
 import { EM_DASH, formatCurrency, formatDate } from "@/lib/format";
+import { tokenColor } from "@/lib/theme";
 import type { PriceRange, PriceSeries } from "@/lib/types";
 
 const RANGES: { key: PriceRange; label: string }[] = [
@@ -52,20 +54,29 @@ const RANGES: { key: PriceRange; label: string }[] = [
   { key: "max", label: "Max" },
 ];
 
-// Token values, hardcoded because lightweight-charts draws to canvas and
-// can't read CSS custom properties. Keep in sync with
-// tailwind.config.cjs -- gain/loss here are the *saturated* pair, which
-// the design system reserves for fills rather than text.
-const COLORS = {
-  background: "#0B0E14",
-  text: "#9BA1AE",
-  grid: "#2D3644",
-  border: "#566173",
-  up: "#22C55E",
-  down: "#EF4444",
-  closeLine: "#9BA1AE",
-  marker: "#F0B429",
-};
+/**
+ * lightweight-charts draws to canvas and takes colours as JavaScript
+ * strings, so it cannot consume the CSS custom properties every other
+ * component uses. It resolves them at runtime instead of holding copies:
+ * the six hardcoded hex values that used to live here were already
+ * "keep in sync with tailwind.config.cjs" by comment only, which is the
+ * kind of sync that holds right up until it doesn't.
+ *
+ * `gain-strong`/`loss-strong` are the saturated pair the design system
+ * reserves for fills — correct for candle bodies, which are fills.
+ */
+function chartColors() {
+  return {
+    background: tokenColor("--color-base"),
+    text: tokenColor("--color-text-secondary"),
+    grid: tokenColor("--color-elevated"),
+    border: tokenColor("--color-border"),
+    up: tokenColor("--color-gain-strong"),
+    down: tokenColor("--color-loss-strong"),
+    closeLine: tokenColor("--color-text-secondary"),
+    marker: tokenColor("--color-accent"),
+  };
+}
 
 function summarise(series: PriceSeries) {
   const withClose = series.prices.filter((p) => p.close !== null);
@@ -93,6 +104,7 @@ export function PriceChart({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
+  const { resolved } = useTheme();
 
   const [range, setRange] = useState<PriceRange>("1y");
 
@@ -153,6 +165,12 @@ export function PriceChart({
   useEffect(() => {
     const container = containerRef.current;
     if (!container || !series) return;
+
+    // Resolved here, not at module scope: the values depend on which
+    // theme class is on <html>, and `resolved` in the dependency list
+    // rebuilds the chart when that changes. Without it, switching to
+    // light mode leaves a dark chart on a white page until reload.
+    const COLORS = chartColors();
 
     const chart = createChart(container, {
       layout: {
@@ -227,7 +245,7 @@ export function PriceChart({
       chart.remove();
       chartRef.current = null;
     };
-  }, [series]);
+  }, [series, resolved]);
 
   return (
     <section className="flex flex-col gap-5 pt-10" aria-labelledby="price-chart-heading">

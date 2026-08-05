@@ -4,6 +4,8 @@ import "./globals.css";
 
 import { SessionProvider } from "@/components/SessionProvider";
 import { SiteHeader } from "@/components/SiteHeader";
+import { ThemeProvider } from "@/components/ThemeProvider";
+import { themeInitScript } from "@/lib/theme";
 
 // Design system typography — see tailwind.config.cjs and
 // docs/DESIGN_SYSTEM.md. `display` (Fraunces) is headings/editorial only;
@@ -35,15 +37,29 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${fraunces.variable} ${inter.variable}`}>
-      {/* SessionProvider is a client component wrapping server-rendered
-          children — the pages themselves stay server components and keep
-          their SSR/SEO behaviour. Only the header and the private pages
-          are client-side. */}
+      <head>
+        {/* Resolves the theme before first paint. Without it, a
+            light-mode reader gets a full-screen flash of dark on every
+            navigation, because the class can only be applied after
+            hydration otherwise. Content is a fixed string from our own
+            module — no user input reaches it. */}
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      {/* SessionProvider and ThemeProvider are client components wrapping
+          server-rendered children — the pages themselves stay server
+          components and keep their SSR/SEO behaviour. Only the header,
+          the theme machinery, and the private pages are client-side.
+          ThemeProvider is the single owner of `resolved`; every consumer
+          (ThemeToggle, PriceChart, the Recharts components) reads the
+          same context value rather than computing its own, which is the
+          only way they stay in sync with each other. */}
       <body className="bg-base text-text-primary font-sans">
-        <SessionProvider>
-          <SiteHeader />
-          {children}
-        </SessionProvider>
+        <ThemeProvider>
+          <SessionProvider>
+            <SiteHeader />
+            {children}
+          </SessionProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

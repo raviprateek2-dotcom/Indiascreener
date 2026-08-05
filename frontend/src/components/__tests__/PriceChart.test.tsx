@@ -1,7 +1,25 @@
+import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { PriceChart } from "../PriceChart";
+import { ThemeProvider } from "../ThemeProvider";
 import { makeCandlePoint, makeCloseOnlyPoint, makePriceSeries } from "@/test/fixtures";
+
+/**
+ * PriceChart reads the theme via `useTheme()`, which throws outside a
+ * `ThemeProvider` (see that component's docstring for why a shared
+ * provider replaced a per-call-site hook). `rerender` is wrapped the
+ * same way as the initial render: it replaces the whole tree passed to
+ * `render`, so re-rendering with a bare `<PriceChart>` would unmount the
+ * provider along with the old chart and throw.
+ */
+function renderChart(ui: ReactElement) {
+  const utils = render(<ThemeProvider>{ui}</ThemeProvider>);
+  return {
+    ...utils,
+    rerender: (next: ReactElement) => utils.rerender(<ThemeProvider>{next}</ThemeProvider>),
+  };
+}
 
 /**
  * lightweight-charts draws to a canvas, which jsdom doesn't implement.
@@ -35,7 +53,7 @@ vi.mock("lightweight-charts", () => ({
 
 describe("PriceChart", () => {
   it("offers every range as a tab, with 1Y selected by default", () => {
-    render(<PriceChart symbol="ZQTEST" initialSeries={makePriceSeries()} />);
+    renderChart(<PriceChart symbol="ZQTEST" initialSeries={makePriceSeries()} />);
     for (const label of ["1M", "6M", "1Y", "5Y", "Max"]) {
       expect(screen.getByRole("tab", { name: label })).toBeInTheDocument();
     }
@@ -46,7 +64,7 @@ describe("PriceChart", () => {
   });
 
   it("states the period summary in text, not only on the canvas", () => {
-    render(<PriceChart symbol="ZQTEST" initialSeries={makePriceSeries()} />);
+    renderChart(<PriceChart symbol="ZQTEST" initialSeries={makePriceSeries()} />);
     const group = screen.getByRole("group", { name: /price summary/i });
     // Latest close 102, period high 105, period low 98 across the fixture.
     expect(within(group).getByText("₹102.00")).toBeInTheDocument();
@@ -55,14 +73,14 @@ describe("PriceChart", () => {
   });
 
   it("says where candles begin when the series is only partly covered", () => {
-    render(<PriceChart symbol="ZQTEST" initialSeries={makePriceSeries()} />);
+    renderChart(<PriceChart symbol="ZQTEST" initialSeries={makePriceSeries()} />);
     expect(
       screen.getByText(/open, high and low are available from 03 Jul 2026/i),
     ).toBeInTheDocument();
   });
 
   it("explains a wholly close-only series rather than drawing empty candles", () => {
-    render(
+    renderChart(
       <PriceChart
         symbol="ZQTEST"
         initialSeries={makePriceSeries({
@@ -78,7 +96,7 @@ describe("PriceChart", () => {
   });
 
   it("stays quiet about the gap when the period is fully covered", () => {
-    render(
+    renderChart(
       <PriceChart
         symbol="ZQTEST"
         initialSeries={makePriceSeries({
@@ -95,7 +113,7 @@ describe("PriceChart", () => {
 
   it("never builds a candlestick series from close-only rows", () => {
     addSeries.mockClear();
-    render(
+    renderChart(
       <PriceChart
         symbol="ZQTEST"
         initialSeries={makePriceSeries({
@@ -114,14 +132,14 @@ describe("PriceChart", () => {
 
   it("builds both series when the data is mixed", () => {
     addSeries.mockClear();
-    render(<PriceChart symbol="ZQTEST" initialSeries={makePriceSeries()} />);
+    renderChart(<PriceChart symbol="ZQTEST" initialSeries={makePriceSeries()} />);
     const kinds = addSeries.mock.calls.map((call) => call[0]);
     expect(kinds).toContain("LineSeries");
     expect(kinds).toContain("CandlestickSeries");
   });
 
   it("provides a readable text alternative rather than a table of every bar", () => {
-    render(<PriceChart symbol="ZQTEST" initialSeries={makePriceSeries()} />);
+    renderChart(<PriceChart symbol="ZQTEST" initialSeries={makePriceSeries()} />);
     expect(screen.getByText(/3 trading days/i)).toBeInTheDocument();
     expect(
       screen.getByText(/1 of 3 days have full open, high and low data/i),
@@ -130,7 +148,7 @@ describe("PriceChart", () => {
   });
 
   it("renders an empty state when no price history exists", () => {
-    render(<PriceChart symbol="ZQTEST" initialSeries={null} />);
+    renderChart(<PriceChart symbol="ZQTEST" initialSeries={null} />);
     expect(screen.getByText(/no price history/i)).toBeInTheDocument();
   });
 
@@ -157,7 +175,7 @@ describe("PriceChart", () => {
       );
       vi.stubGlobal("fetch", fetchMock);
 
-      const { rerender } = render(
+      const { rerender } = renderChart(
         <PriceChart symbol="ZQONE" initialSeries={makePriceSeries()} />,
       );
       expect(fetchMock).not.toHaveBeenCalled(); // server data is enough
@@ -179,7 +197,7 @@ describe("PriceChart", () => {
       vi.stubGlobal("fetch", fetchMock);
 
       const series = makePriceSeries();
-      const { rerender } = render(
+      const { rerender } = renderChart(
         <PriceChart symbol="ZQTEST" initialSeries={series} />,
       );
       rerender(<PriceChart symbol="ZQTEST" initialSeries={series} />);

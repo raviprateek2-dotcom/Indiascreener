@@ -25,6 +25,7 @@ from app.api.routers import (
     auth,
     companies,
     funds,
+    learn,
     market,
     screener,
     technical_screener,
@@ -68,6 +69,7 @@ app.include_router(technical_screener.router)
 app.include_router(companies.router)
 app.include_router(market.router)
 app.include_router(funds.router)
+app.include_router(learn.router)
 
 
 @contextmanager

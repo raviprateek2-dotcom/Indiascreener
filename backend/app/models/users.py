@@ -18,7 +18,7 @@ from __future__ import annotations
 import datetime as dt
 import uuid as uuid_module
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -141,7 +141,19 @@ class Screen(Base):
 
 class LearningProgress(Base):
     __tablename__ = "learning_progress"
-    __table_args__ = {"schema": "users"}
+    # A unique constraint, not just an index: this table records *whether*
+    # a slug has been viewed, not a view log. Without it every view would
+    # insert a fresh row, making "terms you've viewed" an unbounded,
+    # ever-slower DISTINCT over an append-only log -- and quietly inviting
+    # the kind of view-counting the Learning layer is required not to do
+    # (BUILD_PLAN's no-gamification rule; see app/services/learning.py).
+    # Added in migration 9326d4468538, on an empty table (nothing wrote to
+    # this table before Prompt 8's Learning backend), so no dedup pass was
+    # needed ahead of it.
+    __table_args__ = (
+        UniqueConstraint("user_id", "term_or_article_slug", name="uq_learning_progress_user_slug"),
+        {"schema": "users"},
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[uuid_module.UUID] = mapped_column(

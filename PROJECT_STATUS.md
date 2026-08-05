@@ -2118,12 +2118,6 @@ not investigated further here.
 - Real bug #2 above (`ThemeToggle` display state, not the applied theme)
   — needs isolating which of the two candidate causes it actually is
   before fixing.
-- `frontend/src/lib/useTheme.ts` — the superseded per-call-site hook,
-  contents already erased to a stub pointing at its replacement. Still
-  cannot be deleted from this sandbox (same mounted-filesystem permission
-  gap as the `.git/index.lock` issue earlier in this project). Needs
-  `Remove-Item frontend\src\lib\useTheme.ts` run by the user directly —
-  asked for twice now across two sessions, not yet confirmed done.
 - The unescaped-HTML news-content finding above.
 - `useThemeColors`'s act() warnings in `ShareholdingTrend.test.tsx`/
   `ValuationHistory.test.tsx` (documented as known, deliberately
@@ -2131,5 +2125,133 @@ not investigated further here.
 
 Slice A is functionally verified across both themes and every page
 checked, with one real bug fixed and confirmed, one logged for later.
-Not yet moving to Slice B (learning backend) — that's still pending per
-`docs/PROMPT8_PLAN.md`, no work done on it this session.
+Committed as `ed83f87` (the stale `.git\index.lock` from an earlier
+session and the missing `pre-commit` executable both resolved by the
+user directly — `pre-commit` is now actually on `PATH` and ran for real
+on this commit, first time all session). `frontend/src/lib/useTheme.ts`
+deleted for real, confirmed gone.
+
+## Session: Prompt 8 Slice B — Learning layer backend
+
+Built per `docs/PROMPT8_PLAN.md`'s Slice B section, in a sandbox with no
+live Postgres (same constraint as every prompt's first backend pass) —
+everything below is syntax-checked (`py_compile`) and lint-checked
+(`ruff check`, clean after one real fix) with real command output; what
+it can't prove here — the migration actually applying, tests actually
+passing against a real DB — is listed under "Still open."
+
+### Built
+
+- **Migration `9326d4468538`**: adds a real unique constraint,
+  `uq_learning_progress_user_slug`, on
+  `users.learning_progress(user_id, term_or_article_slug)` — the schema
+  problem the plan flagged (every view previously inserted a fresh row,
+  making the table an unbounded append log). Model updated to match. No
+  dedup pass needed: nothing wrote to this table before this session.
+- **`app/services/learning.py`**: glossary list/search (`ILIKE` over
+  term + short_definition)/get-by-slug, article list (index only, no
+  bodies)/get-by-slug (rendered through the Prompt 2 markdown sanitizer,
+  server-side — the client never sees raw markdown), progress
+  record/list. `record_view` is a real Postgres `INSERT ... ON CONFLICT
+  DO UPDATE` against the new constraint, not select-then-write — chosen
+  specifically to close a genuine race (two near-simultaneous "mark as
+  viewed" calls) by construction rather than by assuming they won't
+  overlap. `list_progress` returns exactly the stored rows: no count, no
+  percentage of any total, no streak — the module never computes the
+  numbers a gamification mechanic would need.
+- **`FORBIDDEN_PHRASES`** (same module): the one list both the seed
+  script and the test suite check content against, so there's a single
+  place defining "reads as advice" rather than two lists that can drift.
+  `you should`, `we recommend`, `buy`, `sell`, `invest in`,
+  `target price`, `undervalued`, `overvalued`, `good time to`,
+  `must own` — matched whole-phrase, case-insensitive.
+  `undervalued`/`overvalued` are deliberate: they read as descriptive but
+  assert a price judgement the app must never make.
+- **`app/api/routers/learn.py`**: `GET /learn/glossary` (+ `?q=`),
+  `GET /learn/glossary/{slug}`, `GET /learn/articles`,
+  `GET /learn/articles/{slug}`, `POST /learn/progress` (auth + CSRF),
+  `GET /learn/progress` (auth). Registered in `main.py`. **Every
+  glossary/article response carries the informational disclaimer** — the
+  plan had left this as an open question (per-term judgement calls about
+  which entries are "signal-adjacent enough"); asked the user directly
+  rather than guessing, who chose the simpler blanket rule over either
+  per-term judgement or omitting it entirely.
+- **`scripts/seed_glossary.py`** — batch 1 of the glossary content plan:
+  8 terms (`pe`, `roe`, `debt_to_equity`, `market_cap`, `rsi_14`,
+  `sma_50`, `promoter_pledge_pct`, `fii_pct`), one per `METRICS` category,
+  slugs matching `app/services/screener/metrics.py`'s registry keys
+  exactly (Slice C's future "every metric has a glossary entry" test
+  depends on that). Every entry is checked against `FORBIDDEN_PHRASES`
+  before being written — a bad row fails this script loudly rather than
+  landing in the database and waiting for the test suite to notice.
+  Idempotent, upserts by slug.
+- **`backend/tests/test_learn.py`** — isolation (two real accounts,
+  `GET /learn/progress` scoped to each), the upsert actually preventing a
+  duplicate row (not just documented), a no-gamification test asserting
+  the real wire payload has exactly `{term_or_article_slug, viewed_at}`
+  and none of `count`/`total`/`percent`/`streak`/`badge`/`complete`
+  appear anywhere in the response text, and — deliberately unscoped to
+  this test module's own synthetic rows — a check that **every real
+  GlossaryTerm/LearnArticle actually in the database**, batch-1 content
+  included, contains no forbidden phrase. That last one passes trivially
+  over zero rows if the seed script hasn't been run yet in a given
+  environment; it's a second, independent gate, not the only one.
+
+### The content-review checkpoint, not skipped
+
+`docs/PROMPT8_PLAN.md` was explicit that originality "cannot be verified
+by me" — batch 1 is deliberately small (8 of 25 metric terms) so the user
+can judge voice, depth and closeness before the remaining 17 are written.
+**The 8 definitions are written but the seed script has not been run
+against a real database** — presented to the user for review in this
+session's chat response. The remaining 17 terms are not started, waiting
+on that review.
+
+### Verified for real on the dev machine
+
+User ran the four verification commands. Migration applied cleanly
+(`e2b6c04f8a17 -> 9326d4468538`). **293/294 passed on the first real
+run, one genuine test bug caught and fixed**:
+`test_progress_requires_auth` asserted 401 for a request with no session
+at all; the real app returned 403. Root cause, not a guess: `POST
+/learn/progress` has `verify_csrf` as a route-level dependency
+(`dependencies=[Depends(verify_csrf)]`) and `get_current_user` as the
+path function's own parameter dependency — FastAPI resolves route-level
+dependencies first, so a request carrying neither a session cookie nor a
+CSRF header is rejected by the CSRF check before authentication is ever
+evaluated. This is **existing, shared behaviour**, identical composition
+to every other CSRF-protected authenticated endpoint already shipped
+(e.g. `POST /watchlist`) — nothing pre-existing had a test exercising
+the fully-anonymous case before this session's `test_learn.py` did.
+Fixed by correcting the test's expected status to 403 with an inline
+explanation, rather than changing the shared dependency ordering across
+every such endpoint for one new route. `ruff check` also caught one real
+`E501` (a line built from `FORBIDDEN_PHRASES`/`_FORBIDDEN_PATTERNS` at
+101 characters) before any of this was handed over; fixed, clean.
+
+**80% overall coverage, `app/services/learning.py` at 95%.** The two
+uncovered lines are inside `find_forbidden_phrases` itself, uncalled for
+the honest reason already documented: the seed script hasn't been run
+against this real database yet, so `content.glossary_terms` and
+`content.learn_articles` are still empty, and
+`test_no_seeded_content_uses_forbidden_phrases` has zero rows to check —
+exactly the "passes trivially over zero rows" behaviour the test's own
+docstring describes, not a gap.
+
+### Still open
+
+- **`mypy app` not run** — same reasoning as every backend session's
+  first pass in this sandbox (times out standalone here); needs
+  `docker compose exec backend mypy app`.
+- **Batch-1 content review** — the actual gate this slice is waiting on.
+  Once reviewed: seed for real (`docker compose exec backend python
+  scripts/seed_glossary.py`), then write the remaining 17 terms. Once
+  seeded, re-run `test_no_seeded_content_uses_forbidden_phrases` for real
+  coverage of that check rather than the trivial zero-row pass above.
+- Slice C (contextual definitions / `MetricLabel`) and Slice D (Learn
+  section, onboarding, restyle sweep) not started — per the plan's own
+  sequencing, C's plumbing can start before B's content is fully written,
+  but wasn't this session.
+- Both `Still open` items carried over from the Slice A session
+  (`ThemeToggle`'s display-state bug, the unescaped news-content HTML)
+  remain open — untouched this session.

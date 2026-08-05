@@ -2243,11 +2243,30 @@ docstring describes, not a gap.
 - **`mypy app` not run** — same reasoning as every backend session's
   first pass in this sandbox (times out standalone here); needs
   `docker compose exec backend mypy app`.
-- **Batch-1 content review** — the actual gate this slice is waiting on.
-  Once reviewed: seed for real (`docker compose exec backend python
-  scripts/seed_glossary.py`), then write the remaining 17 terms. Once
-  seeded, re-run `test_no_seeded_content_uses_forbidden_phrases` for real
-  coverage of that check rather than the trivial zero-row pass above.
+- **Batch 1 reviewed and approved by the user.** Batch 2 (the remaining
+  16 METRICS registry keys — `revenue`, `net_profit`, `eps`, `roce`,
+  `net_margin`, `asset_turnover`, `equity_multiplier`, `ptb`, `close`,
+  `volume`, `sma_200`, `macd`, `macd_signal`, `promoter_pct`, `dii_pct`,
+  `public_pct`) written in the same session, appended to
+  `scripts/seed_glossary.py`. **Programmatically confirmed exact 1:1
+  coverage** of `app/services/screener/metrics.py`'s real 24-entry
+  registry (not the plan document's estimated 25 — corrected in the
+  script's own docstring) via an AST-based script comparing METRICS keys
+  against seeded slugs in both directions: nothing missing, nothing
+  extra. Independently re-checked all 24 entries against
+  `FORBIDDEN_PHRASES` outside the app's own import path (no forbidden
+  phrases, no duplicate slugs) as a second, standalone confirmation
+  beyond the seed script's own self-check.
+- **Full suite re-verified with batch 2 present: 294/294 passed, `ruff`
+  clean, `mypy` unchanged from the pre-existing 9-error baseline** (zero
+  new errors from batch 2's data-only addition to `seed_glossary.py`).
+- **Still outstanding: `scripts/seed_glossary.py` has not been confirmed
+  run against this dev database** — the pytest/ruff/mypy run above
+  didn't include seed script output, so `test_no_seeded_content_uses_forbidden_phrases`
+  may still have been passing over zero rows rather than the real 24.
+  Run `docker compose exec backend python scripts/seed_glossary.py` and
+  confirm `GET /learn/glossary` returns 24 terms before treating the
+  glossary as actually live.
 - Slice C (contextual definitions / `MetricLabel`) and Slice D (Learn
   section, onboarding, restyle sweep) not started — per the plan's own
   sequencing, C's plumbing can start before B's content is fully written,

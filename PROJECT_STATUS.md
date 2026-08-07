@@ -2656,8 +2656,123 @@ All three carryover errors from the visual pass are now closed: the
 fixed), and the news-content bug (fixed, verified live end to end
 including the backfill of existing data).
 
-**Commits**: still pending as of this write-up — `layout.tsx`,
-`parsers.py`, `tests/test_indianapi_parsers.py`, and
-`scripts/backfill_news_text.py` are all written and now verified for
-real (Docker suite + live browser) but not yet committed. Next: commit,
-then move into Slice D per the plan.
+**Commits**: `13c900b` (hydration fix), `bd22ba1` (news-content fix,
+amended in place after an accidental placeholder message — see chat
+history, not worth re-narrating here). Both landed clean.
+
+### 2026-08-07, continued — Slice D
+
+Per docs/PROMPT8_PLAN.md's own sequencing: Slice A-C done, this is the
+remaining surface. Built #23-26; #27 (article content) is unstarted by
+design — it needs the user's own review per the plan's non-negotiable
+originality rule, same rhythm as the glossary batches (write one, review
+end to end, then continue).
+
+**#23 `/learn` — glossary search + article index.** Server component,
+`?q=` query param, same shareable-URL pattern as `/funds`. Two
+independent sections: glossary (searches `term`/`short_definition` via
+the existing `GET /learn/glossary?q=`, unfiltered list shown when no
+query) and article index (`GET /learn/articles`, always unfiltered — a
+handful of rows while content is reviewed one at a time). Added
+`fetchGlossaryList`/`fetchArticleList`/`fetchArticleDetail` to
+`lib/api.ts` and the matching types to `lib/types.ts`, following the
+exact shape of `funds/page.tsx`'s `fetchFundSearch`/`fetchFundCategories`
+pair. No dedicated glossary-term page exists — full definitions render
+inline in the list instead. Worth being explicit about: Slice C's own
+plan called for `<MetricLabel>` to "link through to the full glossary
+entry," and that link still has nowhere to go (documented then as a
+deferred-to-Slice-D deviation; still deferred now, since it's not named
+in Slice D's task list either). Not fixed here — flagged rather than
+silently expanded or silently left inconsistent.
+
+**#24 `/learn/[slug]` — article page.** Same shape as
+`funds/[id]/page.tsx` (`generateMetadata`, `notFound()` on an unknown
+slug). Renders `GET /learn/articles/{slug}`'s `html` field via
+`dangerouslySetInnerHTML` — the second and only other use of that prop
+in this codebase besides `layout.tsx`'s `themeInitScript`, and the same
+rule applies: that field is sanitised server-side
+(`app/services/sanitize.py`'s bleach allow-list renderer) and this is
+the only place it's ever rendered from. Added `.learn-article` to
+`globals.css` for the rendered markdown's typography (no
+`@tailwindcss/typography` plugin installed) — every rule reaches a
+colour through `@apply` and a token class, never a literal hex, same
+discipline `tailwind.config.cjs` states for `.tsx` files. Carries the
+disclaimer unconditionally on every article per the plan's open question
+3 (cheaper than a per-article judgement call about which ones are
+"signal-adjacent enough"). Does **not** call `POST /learn/progress` —
+that needs a client-side call on an otherwise fully server-rendered
+page, and nothing in Slice D's scope asked for it; left out deliberately
+rather than added silently. The endpoint is built, tested, and waiting.
+Renders an empty state until #27 lands content — `content.learn_articles`
+has zero rows right now, so this page is real but currently unreachable
+except by URL to a slug that doesn't exist yet (404s until then, which
+is correct, not a bug).
+
+**#25 Onboarding.** New `OnboardingBanner.tsx`, mounted on the home page
+only, right under the header. Brief, dismissible, genuinely
+non-blocking — no overlay, no focus trap, a real `<button>` labeled "Got
+it". Dismissal persists to `localStorage`
+(`indiscreener-onboarding-dismissed`), which the plan's own open
+questions section confirms is fine: CLAUDE.md rule 6 is about auth
+tokens, not UI preferences. Mirrors `lib/theme.ts`'s storage handling —
+try/catch around every read and write, since storage can throw in
+private browsing. Renders nothing until the mount-time localStorage
+check resolves, avoiding a flash-then-hide for a returning visitor —
+same discriminated-status shape `SiteHeader` already uses for session
+state. 5 tests in `OnboardingBanner.test.tsx`.
+
+**#26 Restyle sweep + hardcoded-hex lint rule.** Found, not built: the
+lint rule already exists in `eslint.config.mjs` (`no-restricted-syntax`
+over `src/components/**` and `src/app/**`, matching hex both as a full
+string literal and inside a template string, with `global-error.tsx`'s
+documented exception) — apparently landed during an earlier session's
+Slice A work even though this task sat under the "Slice D" heading in
+the tracker. Verified rather than assumed: grepped
+`frontend/src/**/*.{ts,tsx}` for hex patterns directly, since the host
+toolchain's broken `node_modules` means eslint itself can't be run here
+this session (same constraint as every other frontend command this
+project's had to route around). Four files matched; three
+(`lib/theme.ts`, `lib/useThemeColors.ts`, `global-error.tsx`) are the
+rule's own documented, deliberate exceptions, and the fourth
+(`MarketHeatmap.tsx`) turned out to be a false positive — the matched
+text is inside a docstring recording the *pre-fix* hex values for
+posterity, not in code the rule's AST-based matcher would ever see.
+Nothing in this session's new Slice D files (`learn/page.tsx`,
+`learn/[slug]/page.tsx`, `OnboardingBanner.tsx`, the new
+`globals.css` block) introduces any hex either — token classes
+throughout. Tokens are already referenced across every existing feature
+area (screener, company detail, funds, compare, watchlist, alerts,
+market pulse, and now learn) — the "≥3 feature areas" bar the plan set
+was cleared well before this session.
+
+**Verification, real evidence — user-executed Docker run, then live
+browser check:**
+
+- `docker compose exec frontend npx tsc --noEmit` → clean, no output.
+- `docker compose exec frontend npm test` → **217/217 passed**, 29 test
+  files (211 baseline + the 5 new `OnboardingBanner.test.tsx` — reconciles
+  with the 212 recorded at the end of the Slice C session). The
+  pre-existing `ValuationHistory`/`ShareholdingTrend` act()-warning noise
+  is the same documented, unrelated issue from Prompt 5, unchanged.
+- `docker compose -f docker-compose.yml build --no-cache frontend` →
+  succeeded. Route table includes `ƒ /learn` and `ƒ /learn/[slug]`
+  alongside every existing route.
+- **Live check (Claude in Chrome)**: `/learn?q=P%2FE` (the literal `/` in
+  "P/E" has to be percent-encoded — an unencoded one in the URL bar
+  silently failed to navigate, a tool-level quirk, not an app bug)
+  returned exactly the P/E glossary entry with its category, short and
+  long definitions, and the article section correctly showed "No
+  articles have been published yet." rather than an empty table or a
+  loading state stuck forever. `/learn/some-made-up-slug` rendered the
+  app's real 404 page (nav bar, "Learn" link included, intact). Home
+  page: the onboarding banner appeared once, styled correctly in light
+  mode (tokens resolved, no unstyled flash), linked to `/learn`, and
+  clicking "Got it" hid it and kept it hidden across a full page reload —
+  the exact `localStorage` round-trip the plan called for.
+
+Every piece of Slice D's scope (#23-26) is now built and verified for
+real, not self-reported.
+
+**Not yet done**: #27 (article content) — deliberately not started, per
+the plan's non-negotiable originality checkpoint. Nothing from this
+block committed yet.

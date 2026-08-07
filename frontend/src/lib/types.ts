@@ -551,3 +551,43 @@ export type GlossaryTerm = {
   category: string | null;
   disclaimer: string;
 };
+
+/** GET /learn/glossary — same shape as GlossaryTerm minus the wrapper. */
+export type GlossaryListItem = {
+  term: string;
+  slug: string;
+  short_definition: string;
+  long_explanation: string | null;
+  category: string | null;
+};
+
+export type GlossaryList = {
+  terms: GlossaryListItem[];
+  disclaimer: string;
+};
+
+/** GET /learn/articles — index only, no body. */
+export type ArticleSummary = {
+  slug: string;
+  title: string;
+  category: string | null;
+};
+
+export type ArticleList = {
+  articles: ArticleSummary[];
+  disclaimer: string;
+};
+
+/**
+ * GET /learn/articles/{slug}. `html` is already sanitised server-side
+ * (app/services/sanitize.py's allow-list renderer) — never re-sanitise
+ * or re-render markdown client-side, and never accept this shape from
+ * anywhere other than that endpoint.
+ */
+export type ArticleDetail = {
+  slug: string;
+  title: string;
+  category: string | null;
+  html: string;
+  disclaimer: string;
+};

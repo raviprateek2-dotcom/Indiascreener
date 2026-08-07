@@ -14,12 +14,15 @@
  */
 
 import type {
+  ArticleDetail,
+  ArticleList,
   Commodities,
   CompanyDetail,
   CustomCompare,
   FundCategories,
   FundDetail,
   FundSearchResult,
+  GlossaryList,
   Heatmap,
   Ipos,
   MarketPulse,
@@ -173,4 +176,32 @@ export async function fetchCustomCompare(
   }
 
   return (await res.json()) as CustomCompare;
+}
+
+// --- learning layer -------------------------------------------------------
+// GET /learn/* is public, but these still go through the server (like every
+// other page here) rather than the client-side proxy -- /learn is a
+// server-rendered page, same reasoning as /funds.
+
+/** Unfiltered when `q` is omitted -- a few dozen rows, safe to list whole. */
+export function fetchGlossaryList(q?: string): Promise<GlossaryList> {
+  const query = q ? `?q=${encodeURIComponent(q)}` : "";
+  return fetchSection<GlossaryList>(`/learn/glossary${query}`, "Glossary");
+}
+
+export function fetchArticleList(): Promise<ArticleList> {
+  return fetchSection<ArticleList>("/learn/articles", "Article index");
+}
+
+/** Null for an unknown slug, so the caller can render notFound(). */
+export async function fetchArticleDetail(slug: string): Promise<ArticleDetail | null> {
+  const res = await fetch(
+    `${apiBaseUrl()}/learn/articles/${encodeURIComponent(slug)}`,
+    { next: { revalidate: 300 } },
+  );
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    throw new Error(`Article request failed for ${slug}: ${res.status} ${res.statusText}`);
+  }
+  return (await res.json()) as ArticleDetail;
 }

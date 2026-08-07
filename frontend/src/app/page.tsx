@@ -19,6 +19,7 @@ import { IpoTracker } from "@/components/IpoTracker";
 import { MarketHeatmap } from "@/components/MarketHeatmap";
 import { MarketPulse } from "@/components/MarketPulse";
 import { MoversList } from "@/components/MoversList";
+import { OnboardingBanner } from "@/components/OnboardingBanner";
 import {
   fetchCommodities,
   fetchHeatmap,
@@ -72,12 +73,14 @@ export default async function Home() {
 
   return (
     <main className="mx-auto max-w-6xl px-6 py-10 lg:px-8 lg:py-14">
-      <header className="flex flex-col gap-2">
+      <header className="flex flex-col gap-2 pb-6">
         <h1 className="font-display text-hero text-text-primary">IndiScreener</h1>
         <p className="text-body text-text-secondary">
           Fundamental and technical screening for Nifty 100 companies.
         </p>
       </header>
+
+      <OnboardingBanner />
 
       {heatmap.status === "fulfilled" ? (
         <MarketHeatmap

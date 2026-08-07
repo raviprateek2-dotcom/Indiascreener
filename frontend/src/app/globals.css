@@ -117,6 +117,76 @@
   color-scheme: light;
 }
 
+/*
+ * Article body typography — Prompt 8 Slice D.
+ *
+ * `.learn-article`'s HTML comes from
+ * app/services/sanitize.py::render_markdown_safe, an allow-list renderer
+ * (p, br, strong/em/b/i, ul/ol/li, h1-h4, blockquote, code/pre, a, table,
+ * hr — nothing else survives). No typography plugin is installed, so
+ * these tags carry no styling on their own; this block gives them one,
+ * scoped to this class so it never leaks onto the rest of the app.
+ *
+ * Every rule below reaches a colour or font through a Tailwind token
+ * class via @apply — never a literal hex — same "no raw hex in
+ * components" discipline tailwind.config.cjs states for .tsx files,
+ * extended here since this file also lives under src/app.
+ */
+.learn-article {
+  @apply text-body text-text-primary;
+}
+.learn-article :where(h1, h2, h3, h4) {
+  @apply font-display text-text-primary;
+}
+.learn-article h1 {
+  @apply pt-8 pb-2 text-section-heading first:pt-0;
+}
+.learn-article h2 {
+  @apply pt-6 pb-2 text-card-heading first:pt-0;
+}
+.learn-article :where(h3, h4) {
+  @apply pt-4 pb-1 text-body font-semibold;
+}
+.learn-article p {
+  @apply pt-3 first:pt-0;
+}
+.learn-article :where(ul, ol) {
+  @apply flex flex-col gap-1 pt-3 pl-6;
+}
+.learn-article ul {
+  @apply list-disc;
+}
+.learn-article ol {
+  @apply list-decimal;
+}
+.learn-article blockquote {
+  @apply mt-3 border-l-4 border-border pl-4 text-text-secondary;
+}
+.learn-article :where(code, pre) {
+  @apply rounded bg-elevated font-sans text-table-cell;
+}
+.learn-article code {
+  @apply px-1 py-0.5;
+}
+.learn-article pre {
+  @apply mt-3 overflow-x-auto p-3;
+}
+.learn-article a {
+  @apply text-text-primary underline decoration-border underline-offset-4 transition-colors hover:decoration-accent;
+}
+.learn-article table {
+  @apply mt-3 w-full border-collapse text-table-cell tabular-nums;
+}
+.learn-article :where(th, td) {
+  @apply border-b border-border/40 px-2 py-1.5 text-left;
+}
+.learn-article th {
+  @apply text-label uppercase text-text-secondary;
+}
+.learn-article hr {
+  @apply mt-6 border-border;
+}
+
 /* BUILD_PLAN Prompt 8: "purposeful [motion] only". This is also a real
    WCAG 2.3.3 (Animation from Interactions) concern, not just a style
    preference -- users who set prefers-reduced-motion get essentially

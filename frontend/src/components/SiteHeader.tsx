@@ -33,6 +33,7 @@ const PUBLIC_LINKS = [
   { href: "/screener", label: "Screener" },
   { href: "/compare", label: "Compare" },
   { href: "/funds", label: "Funds" },
+  { href: "/learn", label: "Learn" },
 ];
 
 const PRIVATE_LINKS = [

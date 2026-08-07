@@ -36,7 +36,24 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${fraunces.variable} ${inter.variable}`}>
+    <html
+      lang="en"
+      className={`${fraunces.variable} ${inter.variable}`}
+      // themeInitScript below runs before hydration and calls
+      // classList.add("light"|"dark") directly on this element -- a
+      // deliberate DOM mutation, not a bug, but one React can't know
+      // that: since nothing in this component's own render output ever
+      // adds a theme class (ThemeProvider applies it imperatively, via
+      // an effect, well after hydration), React's hydration reconciler
+      // sees the script's earlier mutation as this element's className
+      // disagreeing with what JSX alone would produce and logs "A tree
+      // hydrated but some attributes... didn't match" on every single
+      // page load. suppressHydrationWarning tells React to accept the
+      // DOM's actual attributes here rather than fight a difference
+      // this app produces on purpose. Scoped to this one element only --
+      // it does not suppress mismatches anywhere else in the tree.
+      suppressHydrationWarning
+    >
       <head>
         {/* Resolves the theme before first paint. Without it, a
             light-mode reader gets a full-screen flash of dark on every

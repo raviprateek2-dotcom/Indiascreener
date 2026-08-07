@@ -23,12 +23,23 @@
  * nothing in Slice D's scope (docs/PROMPT8_PLAN.md) asks for it — left
  * out deliberately rather than added silently. GET /learn/progress
  * exists and is tested on the backend for whenever that's scoped in.
+ *
+ * `ScreenerLiveDemo` is hand-built for one specific article
+ * ("how-screening-works"), not a general per-article mechanism — a
+ * deliberate scope decision, not a shortcut: `content_markdown` has no
+ * safe way to request a live component (see that file's own header for
+ * why), so this is a plain slug check rather than a database-driven
+ * "does this article want a demo" flag that doesn't exist anywhere.
+ * Rendered as a sibling of `.learn-article`, not nested inside it, so
+ * its own Tailwind classes apply cleanly rather than being shaped by
+ * that class's descendant selectors for h3/p/table.
  */
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { Disclaimer } from "@/components/Disclaimer";
+import { ScreenerLiveDemo } from "@/components/ScreenerLiveDemo";
 import { fetchArticleDetail } from "@/lib/api";
 
 type PageProps = {
@@ -69,6 +80,8 @@ export default async function LearnArticlePage({ params }: PageProps) {
           sanitised server-side by app/services/sanitize.py, never raw
           markdown or unsanitised HTML. */}
       <div className="learn-article" dangerouslySetInnerHTML={{ __html: article.html }} />
+
+      {article.slug === "how-screening-works" ? <ScreenerLiveDemo /> : null}
 
       <Disclaimer />
     </main>

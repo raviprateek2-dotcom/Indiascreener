@@ -2771,8 +2771,111 @@ browser check:**
   the exact `localStorage` round-trip the plan called for.
 
 Every piece of Slice D's scope (#23-26) is now built and verified for
-real, not self-reported.
+real, not self-reported. Committed as `19b670a`.
 
-**Not yet done**: #27 (article content) — deliberately not started, per
-the plan's non-negotiable originality checkpoint. Nothing from this
-block committed yet.
+### 2026-08-07, continued — #27, first article + a live interactive demo
+
+Per the plan's own approach ("write one, have you review it end to end,
+then continue"): proposed the three BUILD_PLAN example topics (P&L,
+candlestick patterns, how screening works), user picked **"How screening
+works."** Drafted it, self-checked it against `find_forbidden_phrases`
+programmatically, then made a real mistake worth recording honestly: I
+asked for approval via AskUserQuestion *before* actually pasting the
+draft text into the chat, so the first "approved" wasn't an informed
+review — caught it, posted the full text, and got a second, real
+approval. The originality checkpoint is about the user's own judgement
+by construction; skipping the "actually shown the text" step defeats
+that regardless of intent.
+
+**Mid-review, the user asked for the article to be interactive with
+graphs and data** — a real architecture question, not a content edit.
+`content_markdown` goes through `app/services/sanitize.py`'s bleach
+allow-list renderer (no script/iframe/embed tags survive it), which is
+what makes `dangerouslySetInnerHTML` safe to use on it at all — true
+interactivity can't come from the markdown itself without weakening
+that boundary. Presented three options rather than picking one
+silently: a hand-built live component for this one article, a general
+reusable chart-block markdown syntax, or richer static content only.
+**User chose the hand-built option.**
+
+**Built `ScreenerLiveDemo.tsx`** — a real client component, not
+database content, so it never touches the sanitizer or
+`dangerouslySetInnerHTML` at all. Ties to real live data exactly per
+BUILD_PLAN's Learning-layer text ("tie explanations to real, live
+data"): a metric picker and a threshold input drive a live
+`POST /screener/run` call — reusing the existing, tested, whitelisted
+evaluator (CLAUDE.md rule 3) with a deliberately permissive condition
+(`value: -1e15`) to fetch every company's value for a metric rather
+than a filtered subset, since there's no dedicated "give me the whole
+distribution" endpoint and this doesn't need a new one. Values are
+bucketed into a live histogram (Recharts `BarChart`, `useThemeColors`
+for fill/stroke per this codebase's own convention — no raw hex,
+`ShareholdingTrend.tsx`'s pattern followed exactly down to the
+`sr-only` accessible-table alternative for WCAG 1.1.1) and colour-coded
+by whether each bucket clears the current threshold. The "N of M
+companies match" text updates live as the threshold changes. 6 tests
+in `ScreenerLiveDemo.test.tsx`, mocking `@/lib/session` the same way
+`screener/page.test.tsx` does.
+
+Wired into `learn/[slug]/page.tsx` with a plain slug check
+(`article.slug === "how-screening-works"`), rendered as a sibling of
+the `.learn-article` div rather than nested inside it, so its own
+Tailwind classes apply cleanly instead of being reshaped by that
+class's descendant selectors. Documented in both files as hand-built
+for this one article, not a general per-article mechanism — a
+deliberate scope decision matching what was actually approved, not a
+shortcut.
+
+**`scripts/seed_articles.py`** — writes the approved article text
+verbatim (matching what was pasted in chat and re-approved) into
+`content.learn_articles`, same upsert-by-slug shape as
+`seed_glossary.py`. No new backend test needed:
+`tests/test_learn.py::test_no_forbidden_phrases_in_seeded_content` (or
+equivalent — the real, existing test at the bottom of that file)
+already runs `find_forbidden_phrases` over every real
+`content.learn_articles` row in the database, not a fixed list, so it
+picks up this new article automatically once seeded.
+
+**Verification so far (sandbox, real):**
+- `find_forbidden_phrases` run directly against the exact final
+  `ARTICLES` list in `seed_articles.py` (not the earlier draft) →
+  no hits.
+- `render_markdown_safe` run directly against the same final text →
+  output inspected line by line: seven `<h2>` sections, the bulleted
+  metric-group list, both bold spans, and the `/learn` relative link
+  all survive intact (`<a href="/learn">glossary</a>`) — confirmed
+  bleach doesn't strip relative URLs, which wasn't assumed going in.
+
+**Verification, real evidence — user-executed Docker run, then live
+browser check:**
+
+- `docker compose exec frontend npx tsc --noEmit` → clean, no output.
+- `docker compose exec frontend npm test` → first run caught a real bug
+  in the new test file, not the component: `ScreenerLiveDemo.test.tsx`
+  rendered the component directly, but `useThemeColors` → `useTheme`
+  throws outside a `ThemeProvider` (same requirement
+  `ShareholdingTrend.test.tsx`/`ValuationHistory.test.tsx` already
+  handle with their own `renderChart` wrapper) — all 6 new tests failed
+  with the same `useTheme must be used inside a ThemeProvider` error.
+  Fixed by adding the same `renderDemo()` wrapper pattern. Re-run:
+  **223/223 passed**, 30 files (217 baseline + 6 new). Same pre-existing
+  act()-warning noise on the chart tests, unchanged.
+- `docker compose exec backend env PYTHONPATH=/app python
+  scripts/seed_articles.py` → `created: how-screening-works`, 1 row
+  total.
+- **Live check on `/learn/how-screening-works`**: article text renders
+  exactly as approved, all 6 `<h2>` sections present. The "Try it" box
+  loaded real data — 74 of ~100 Nifty 100 companies have an ROE figure
+  ingested, threshold auto-seeded at the real median (15.18), "37 of 74
+  companies... match" updates live. Confirmed visually (not just via
+  DOM text) that the histogram's colour-coding is actually correct in
+  light mode: the largest bar (the most common, below-threshold ROE
+  range) renders in `elevated` (white), and the at/above-threshold bars
+  render in `series-1` (dark amber) — exactly the "highlight what
+  currently matches" behaviour the component was built for, not just
+  present in the accessibility table. `/learn` now lists the article
+  instead of showing the empty state.
+
+**Not yet done**: no second or third article — BUILD_PLAN names two
+more examples (P&L, candlestick patterns) but nothing beyond this first
+one was scoped or requested. Nothing from this block committed yet.

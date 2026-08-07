@@ -2492,3 +2492,49 @@ doesn't clip against the horizontal scroll container in
 `FinancialsTable`/`CompareTable` and repositions sensibly near the right
 edge of the viewport — the test suite verifies the accessibility
 contract and the fetch/cache behaviour, not actual on-screen geometry.
+
+### Visual pass (Claude in Chrome), same day — a real bug the test suite couldn't have caught
+
+Loaded the running dev server and clicked through every swap-in site
+rather than trusting the green test suite alone, same discipline as the
+Slice A pass.
+
+**Real, production-breaking bug found and fixed**: every `MetricLabel`
+popover failed with "Couldn't load this definition." on first click.
+Root cause: `frontend/src/app/api/backend/[...path]/route.ts`'s
+same-origin proxy is allowlist-based (CLAUDE.md rule 2's philosophy
+applied to routing — deliberately, per the file's own header comment),
+and `/learn/*` was never added to `ALLOWED` when Slice B built the
+router. The endpoints existed and were fully tested at the backend
+layer; nothing client-side had ever called them until Slice C, so the
+gap was invisible to every test written so far (`MetricLabel.test.tsx`
+mocks `fetchGlossaryTerm` directly, so it never exercises the real
+proxy route). Fixed by adding `learn/glossary`, `learn/glossary/{slug}`,
+`learn/articles`, `learn/articles/{slug}` and `learn/progress` to
+`ALLOWED` — the last two ahead of need, since Slice D will want them and
+the backend already supports them fully.
+
+**Verified after the fix, live**: popover opens and shows the real
+seeded definition on the `RuleBuilder` metric select, the screener
+results table (including the rightmost column, confirming the
+viewport-edge clamp actually keeps the panel on-screen rather than just
+in theory), and `FinancialsTable` (ABB, which has real ingested
+fundamentals — TCS in this dev DB currently has none, an unrelated,
+pre-existing data gap). Escape-to-close confirmed. Checked in both
+dark and light mode — legible, correctly themed, no contrast issues.
+
+**Found, not fixed, out of scope for Slice C**: a persistent Next.js dev
+overlay hydration warning ("A tree hydrated but some attributes of the
+server rendered HTML didn't match the client properties") on every page
+checked, diffing `<html>`'s `className` (the `next/font` variable
+classes). Predates this session's changes — reproduces on a fresh
+`/company/ABB` load with no interaction. Unrelated to `MetricLabel`/
+`Popover` (neither touches `<html>`'s className), and distinct from the
+already-logged `ThemeToggle` display-state bug, though possibly a
+related symptom of the same broader font/theme SSR-hydration timing
+question flagged as unconfirmed in the Slice A session. Logged here
+rather than chased, since it's pre-existing and outside this session's
+scope.
+
+**Still needs a commit**: the `route.ts` allowlist fix above is written
+and verified live but not yet committed.

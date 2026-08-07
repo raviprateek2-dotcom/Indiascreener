@@ -54,6 +54,18 @@ const ALLOWED: Rule[] = [
   { pattern: /^alerts$/, methods: ["GET", "POST"] },
   { pattern: new RegExp(`^alerts/${UUID}$`), methods: ["DELETE"] },
   { pattern: new RegExp(`^alerts/${UUID}/triggers$`), methods: ["GET"] },
+  // Learning layer (Prompt 8 Slice B/C). Glossary/articles are public,
+  // but proxied like screener/metrics above for the same reason -- one
+  // path from browser to backend. Slug charset matches what
+  // scripts/seed_glossary.py actually writes (lowercase snake_case
+  // METRICS keys); there's no server-side format constraint on
+  // content.glossary_terms.slug beyond uniqueness, so this is a
+  // deliberately-chosen boundary, not a discovered one.
+  { pattern: /^learn\/glossary$/, methods: ["GET"] },
+  { pattern: /^learn\/glossary\/[a-z0-9_-]{1,64}$/, methods: ["GET"] },
+  { pattern: /^learn\/articles$/, methods: ["GET"] },
+  { pattern: /^learn\/articles\/[a-z0-9_-]{1,64}$/, methods: ["GET"] },
+  { pattern: /^learn\/progress$/, methods: ["GET", "POST"] },
 ];
 
 // Headers worth passing upstream. Everything else is dropped rather than

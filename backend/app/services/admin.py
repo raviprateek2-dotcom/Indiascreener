@@ -169,8 +169,10 @@ def list_data_quality_flags(
     """Defaults to unreviewed only (reviewed=False) -- that's the actual
     work queue. Pass reviewed=None to see everything, or reviewed=True
     for an audit trail of what's already been handled."""
-    stmt = select(DataQualityFlag).order_by(DataQualityFlag.date.desc()).limit(
-        DATA_QUALITY_FLAGS_LIMIT
+    stmt = (
+        select(DataQualityFlag)
+        .order_by(DataQualityFlag.date.desc())
+        .limit(DATA_QUALITY_FLAGS_LIMIT)
     )
     if reviewed is not None:
         stmt = stmt.where(DataQualityFlag.reviewed == reviewed)
@@ -248,10 +250,7 @@ def _account_public(account: Account) -> dict:
 
 def list_accounts(db: Session, *, search: str | None = None, offset: int = 0) -> list[dict]:
     stmt = (
-        select(Account)
-        .order_by(Account.created_at.desc())
-        .limit(ACCOUNTS_PAGE_SIZE)
-        .offset(offset)
+        select(Account).order_by(Account.created_at.desc()).limit(ACCOUNTS_PAGE_SIZE).offset(offset)
     )
     if search:
         stmt = stmt.where(Account.email.ilike(f"%{search}%"))

@@ -25,38 +25,50 @@ CSRF_HEADER = "X-CSRF-Token"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
-def set_auth_cookies(
-    response: Response, *, access_token: str, refresh_token: str, csrf_token: str
+def _set_cookie(
+    response: Response,
+    name: str,
+    value: str,
+    *,
+    max_age: int,
+    httponly: bool = True,
 ) -> None:
-    common = dict(
-        httponly=True,
+    """Thin wrapper that centralises the four cookie params every call
+    shares (secure, samesite, domain, path) so they're typed once."""
+    response.set_cookie(
+        name,
+        value,
+        max_age=max_age,
+        httponly=httponly,
         secure=settings.cookie_secure,
         samesite="lax",
         domain=settings.cookie_domain,
         path="/",
     )
-    response.set_cookie(
+
+
+def set_auth_cookies(
+    response: Response, *, access_token: str, refresh_token: str, csrf_token: str
+) -> None:
+    _set_cookie(
+        response,
         ACCESS_TOKEN_COOKIE,
         access_token,
         max_age=settings.access_token_ttl_minutes * 60,
-        **common,
     )
-    response.set_cookie(
+    _set_cookie(
+        response,
         REFRESH_TOKEN_COOKIE,
         refresh_token,
         max_age=settings.refresh_token_ttl_days * 24 * 60 * 60,
-        **common,
     )
     # Not httpOnly — see module docstring.
-    response.set_cookie(
+    _set_cookie(
+        response,
         CSRF_COOKIE,
         csrf_token,
         max_age=settings.refresh_token_ttl_days * 24 * 60 * 60,
         httponly=False,
-        secure=settings.cookie_secure,
-        samesite="lax",
-        domain=settings.cookie_domain,
-        path="/",
     )
 
 

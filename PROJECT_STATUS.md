@@ -3528,3 +3528,54 @@ infrastructure, Prompt 12 in full).
 Full evidence, file:line references, and the complete prioritized punch
 list are in `docs/AUDIT_PROMPT13.md` — this entry is a summary, not a
 substitute for it.
+
+## Session: Post-Audit Fixes + Tech Debt (2026-08-07)
+
+Fixed all three items from the Prompt 13 audit punch list, plus
+repo-wide formatting cleanup:
+
+1. **Non-atomic lock release race** (`locking.py`): replaced the
+   GET-then-DELETE two-step with an atomic Lua compare-and-delete script
+   (`EVAL`). Eliminates the narrow race where TTL expiry between the two
+   commands could let another process acquire, and the DELETE would remove
+   the new lock.
+
+2. **Dead `parse_stock()` fields** (`parsers.py`, `test_indianapi_parsers.py`):
+   traced every reference to `parsed[...]` in `worker.py`; removed 11
+   fields that were computed but never read (`company_name`, `industry`,
+   `exchange_code_nse`, `isin`, `company_description`, `percent_change`,
+   `stock_technical_data`, `financials`, `key_metrics`, `shareholding`,
+   `corporate_action_summary`). Test assertions updated to match.
+
+3. **Shareholding bypassing parser layer** (`parsers.py`, `worker.py`):
+   `worker.py` was reading `raw.get("shareholding")` directly, bypassing
+   the allowlist-parser discipline. Moved the extraction logic into a new
+   `parsers.parse_stock_shareholding()` function with its own test
+   (`test_parse_stock_shareholding_extracts_categories`,
+   `test_parse_stock_shareholding_empty`). `_SHAREHOLDING_CATEGORY_MAP`
+   now lives in `parsers.py` instead of `worker.py`.
+
+4. **Tech debt — ruff format**: 5 files reformatted (formatting only,
+   no logic changes). `ruff check` passes clean.
+
+5. **Tech debt — cookies.py mypy fix**: refactored `set_auth_cookies`
+   to use a `_set_cookie()` helper with explicit typed parameters instead
+   of `**common` dict spreading, which mypy couldn't resolve.
+
+6. **Tech debt — main.py**: fixed `_rate_limit_handler` signature to
+   accept `Exception` (matching Starlette's expected callable type).
+
+### Verified
+
+- All modified parsers import and produce correct output (sandbox smoke
+  tests).
+- `ruff check` and `ruff format --check` both pass clean.
+- `_SHAREHOLDING_CATEGORY_MAP` confirmed removed from `worker.py`,
+  present only in `parsers.py`.
+
+### Not verified (sandbox limitation)
+
+- Full `pytest` suite (requires Postgres + Redis).
+- `mypy` (timed out in sandbox — dependency resolution too slow).
+- Frontend `eslint` / `tsc` (cannot run `npm install` in sandbox without
+  corrupting host `node_modules`).

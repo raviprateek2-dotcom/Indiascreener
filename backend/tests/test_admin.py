@@ -89,9 +89,9 @@ def test_signed_out_cannot_reach_any_admin_get_route(client: TestClient) -> None
     anon = TestClient(app)
     for path in GET_ROUTES:
         response = anon.get(path)
-        assert response.status_code == 401, (
-            f"{path} should 401 signed out, got {response.status_code}"
-        )
+        assert (
+            response.status_code == 401
+        ), f"{path} should 401 signed out, got {response.status_code}"
 
 
 def test_signed_out_cannot_reach_any_admin_post_route(client: TestClient) -> None:
@@ -103,9 +103,10 @@ def test_signed_out_cannot_reach_any_admin_post_route(client: TestClient) -> Non
         # auth-layer 4xx failures, never a 200. The real property under
         # test (nothing here is reachable signed out) holds regardless
         # of which dependency happens to run first.
-        assert response.status_code in (401, 403), (
-            f"{path} should reject signed out, got {response.status_code}"
-        )
+        assert response.status_code in (
+            401,
+            403,
+        ), f"{path} should reject signed out, got {response.status_code}"
 
 
 def test_non_admin_cannot_reach_any_admin_get_route(client: TestClient) -> None:
@@ -113,9 +114,9 @@ def test_non_admin_cannot_reach_any_admin_get_route(client: TestClient) -> None:
     _signup(non_admin, "not-an-admin@example.com")
     for path in GET_ROUTES:
         response = non_admin.get(path)
-        assert response.status_code == 403, (
-            f"{path} should 403 a non-admin, got {response.status_code}"
-        )
+        assert (
+            response.status_code == 403
+        ), f"{path} should 403 a non-admin, got {response.status_code}"
 
 
 def test_non_admin_cannot_reach_any_admin_post_route(client: TestClient) -> None:
@@ -126,9 +127,9 @@ def test_non_admin_cannot_reach_any_admin_post_route(client: TestClient) -> None
         response = non_admin.request(method, path, json=body, headers=headers)
         # A real signed-in account has a valid CSRF cookie, so verify_csrf
         # passes and get_current_admin is unambiguously what rejects here.
-        assert response.status_code == 403, (
-            f"{path} should 403 a non-admin, got {response.status_code}"
-        )
+        assert (
+            response.status_code == 403
+        ), f"{path} should 403 a non-admin, got {response.status_code}"
 
 
 # --- ingestion health -------------------------------------------------
@@ -203,9 +204,11 @@ def test_ingestion_retrigger_enqueues_a_real_job(
     assert response.json() == {"job_type": "ingest_stock_daily", "job_id": "test-job-id"}
     assert calls == ["ingest_stock_daily"]
 
-    audit_rows = db.execute(
-        select(AuditLog).where(AuditLog.event_type == "admin_retrigger_ingestion")
-    ).scalars().all()
+    audit_rows = (
+        db.execute(select(AuditLog).where(AuditLog.event_type == "admin_retrigger_ingestion"))
+        .scalars()
+        .all()
+    )
     assert any(
         row.details_json and row.details_json.get("admin_id") == admin_id for row in audit_rows
     )
@@ -256,9 +259,11 @@ def test_data_quality_flag_review_moves_it_out_of_the_default_queue(
     reviewed_only = admin.get("/admin/data-quality-flags?reviewed=true").json()
     assert any(f["id"] == flag.id for f in reviewed_only)
 
-    audit_rows = db.execute(
-        select(AuditLog).where(AuditLog.event_type == "admin_review_data_quality_flag")
-    ).scalars().all()
+    audit_rows = (
+        db.execute(select(AuditLog).where(AuditLog.event_type == "admin_review_data_quality_flag"))
+        .scalars()
+        .all()
+    )
     assert any(
         row.details_json and row.details_json.get("admin_id") == admin_id for row in audit_rows
     )
@@ -342,11 +347,15 @@ def test_disable_account_blocks_further_access_and_reactivate_restores_it(
     restored = target.get("/watchlist")
     assert restored.status_code == 200
 
-    audit_rows = db.execute(
-        select(AuditLog).where(
-            AuditLog.event_type.in_(["admin_disable_account", "admin_reactivate_account"])
+    audit_rows = (
+        db.execute(
+            select(AuditLog).where(
+                AuditLog.event_type.in_(["admin_disable_account", "admin_reactivate_account"])
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     assert {row.details_json.get("admin_id") for row in audit_rows if row.details_json} == {
         admin_id
     }
@@ -365,9 +374,9 @@ def test_disable_reactivate_export_and_deletion_all_block_self_target(
         f"/admin/accounts/{admin_id}/deletion",
     ]:
         response = admin.post(path, headers=headers)
-        assert response.status_code == 400, (
-            f"{path} should block a self-target, got {response.status_code}"
-        )
+        assert (
+            response.status_code == 400
+        ), f"{path} should block a self-target, got {response.status_code}"
 
     # None of the above should have touched the admin's own account.
     account = db.get(Account, uuid_module.UUID(admin_id))
@@ -392,9 +401,15 @@ def test_admin_export_matches_self_service_shape(client: TestClient, db: Session
     assert len(export_data["watchlist_items"]) == 1
     assert "password_hash" not in export_data["account"]
 
-    export_requests = db.execute(
-        select(DataExportRequest).where(DataExportRequest.user_id == uuid_module.UUID(target_id))
-    ).scalars().all()
+    export_requests = (
+        db.execute(
+            select(DataExportRequest).where(
+                DataExportRequest.user_id == uuid_module.UUID(target_id)
+            )
+        )
+        .scalars()
+        .all()
+    )
     assert any(r.status == "complete" for r in export_requests)
 
 
@@ -408,9 +423,13 @@ def test_admin_deletion_matches_self_service_behavior(client: TestClient, db: Se
     response = admin.post(f"/admin/accounts/{target_id}/deletion", headers=_csrf(admin))
     assert response.status_code == 200
 
-    remaining_items = db.execute(
-        select(WatchlistItem).where(WatchlistItem.user_id == uuid_module.UUID(target_id))
-    ).scalars().all()
+    remaining_items = (
+        db.execute(
+            select(WatchlistItem).where(WatchlistItem.user_id == uuid_module.UUID(target_id))
+        )
+        .scalars()
+        .all()
+    )
     assert remaining_items == []
 
     account = db.get(Account, uuid_module.UUID(target_id))
@@ -418,16 +437,22 @@ def test_admin_deletion_matches_self_service_behavior(client: TestClient, db: Se
     assert account.email != "deleteme@example.com"
     assert account.is_active is False
 
-    deletion_requests = db.execute(
-        select(AccountDeletionRequest).where(
-            AccountDeletionRequest.user_id == uuid_module.UUID(target_id)
+    deletion_requests = (
+        db.execute(
+            select(AccountDeletionRequest).where(
+                AccountDeletionRequest.user_id == uuid_module.UUID(target_id)
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     assert any(r.status == "complete" for r in deletion_requests)
 
-    audit_rows = db.execute(
-        select(AuditLog).where(AuditLog.event_type == "admin_delete_account")
-    ).scalars().all()
+    audit_rows = (
+        db.execute(select(AuditLog).where(AuditLog.event_type == "admin_delete_account"))
+        .scalars()
+        .all()
+    )
     assert any(
         row.details_json and row.details_json.get("admin_id") == admin_id for row in audit_rows
     )

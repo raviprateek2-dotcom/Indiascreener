@@ -417,16 +417,6 @@ def _write_fundamentals(db: Session, symbol: str, raw: dict) -> None:
             qrow.opm_pct = period["opm_pct"]
 
 
-_SHAREHOLDING_CATEGORY_MAP = {
-    "promoter": "promoter_pct",
-    "foreign": "fii_pct",
-    "fii": "fii_pct",
-    "domestic": "dii_pct",
-    "dii": "dii_pct",
-    "public": "public_pct",
-}
-
-
 async def _ingest_one_stock(db: Session, client: IndianApiClient, symbol: str) -> None:
     raw = await client.get_object("/stock", {"name": symbol})
     record_call(db, "/stock")
@@ -469,24 +459,10 @@ async def _ingest_one_stock(db: Session, client: IndianApiClient, symbol: str) -
         val_row.ptb = valuation["ptb"]
         val_row.market_cap = valuation["market_cap"]
 
-    # Shareholding pattern.
-    shareholding_raw = raw.get("shareholding") or []
-    fields: dict[str, float] = {}
-    for category in shareholding_raw:
-        name = (category.get("categoryName") or "").lower()
-        latest = None
-        for entry in category.get("categories") or []:
-            if entry.get("percentage") is not None:
-                latest = entry
-        if latest is None:
-            continue
-        for keyword, field_name in _SHAREHOLDING_CATEGORY_MAP.items():
-            if keyword in name:
-                try:
-                    fields[field_name] = float(latest["percentage"])
-                except (TypeError, ValueError):
-                    pass
-                break
+    # Shareholding pattern — routed through parsers.parse_stock_shareholding()
+    # so it goes through the same allowlist discipline as every other field
+    # (Prompt 13 audit, task #48).
+    fields = parsers.parse_stock_shareholding(raw)
     if fields:
         existing = (
             db.query(ShareholdingPattern)

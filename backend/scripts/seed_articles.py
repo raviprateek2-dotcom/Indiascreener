@@ -126,9 +126,9 @@ ARTICLES: list[dict[str, str]] = [
         ),
     },
     {
-        "title": 'How to read a P&L',
-        "slug": 'how-to-read-a-pl',
-        "category": 'fundamentals',
+        "title": "How to read a P&L",
+        "slug": "how-to-read-a-pl",
+        "category": "fundamentals",
         "content_markdown": """A profit and loss statement (P&L), also called an income statement,
 reports what a company earned and spent over a period — a quarter or a
 financial year — and what was left over at the end. Unlike a balance
@@ -173,9 +173,9 @@ high or low for reasons that even out over a year, such as a large
 one-time cost, which is part of why both views matter together.""",
     },
     {
-        "title": 'What candlestick patterns mean',
-        "slug": 'candlestick-patterns',
-        "category": 'technical',
+        "title": "What candlestick patterns mean",
+        "slug": "candlestick-patterns",
+        "category": "technical",
         "content_markdown": """A candlestick is a way of charting one trading session's price
 behaviour in a single shape. Each candle has a body, showing the range
 between the opening and closing price, and often thin lines above and
@@ -220,9 +220,9 @@ it appears relative to recent highs and lows, rather than reading a
 single candle in isolation.""",
     },
     {
-        "title": 'Understanding the balance sheet',
-        "slug": 'understanding-the-balance-sheet',
-        "category": 'fundamentals',
+        "title": "Understanding the balance sheet",
+        "slug": "understanding-the-balance-sheet",
+        "category": "fundamentals",
         "content_markdown": """A balance sheet is a snapshot of what a company owns and owes at a
 single point in time — typically the end of a financial year or
 quarter — unlike a P&L, which covers a period. It's built around one
@@ -268,9 +268,9 @@ borrowing, or equity is growing, shrinking, or holding steady over
 time.""",
     },
     {
-        "title": 'Reading a cash flow statement',
-        "slug": 'reading-a-cash-flow-statement',
-        "category": 'fundamentals',
+        "title": "Reading a cash flow statement",
+        "slug": "reading-a-cash-flow-statement",
+        "category": "fundamentals",
         "content_markdown": """Net profit, reported on the P&L, is an accounting figure — it includes
 non-cash items like depreciation and can recognise revenue before cash
 is actually received. A cash flow statement instead tracks money
@@ -313,9 +313,9 @@ show weak or negative operating cash flow if profit isn't converting
 into cash — a divergence the P&L and balance sheet alone don't reveal.""",
     },
     {
-        "title": 'What ROE and ROCE tell you',
-        "slug": 'roe-and-roce',
-        "category": 'fundamentals',
+        "title": "What ROE and ROCE tell you",
+        "slug": "roe-and-roce",
+        "category": "fundamentals",
         "content_markdown": """Return on equity (ROE) and return on capital employed (ROCE) both
 measure how effectively a company turns the capital invested in it
 into profit, but each defines "capital" differently, and the
@@ -358,9 +358,9 @@ either across several periods, rather than one period alone, shows
 whether a given level is typical for that company or an outlier.""",
     },
     {
-        "title": 'How P/E and P/B relate to price',
-        "slug": 'pe-and-pb',
-        "category": 'valuation',
+        "title": "How P/E and P/B relate to price",
+        "slug": "pe-and-pb",
+        "category": "valuation",
         "content_markdown": """Price-to-earnings (P/E) and price-to-book (P/B) are both **valuation
 multiples** — they express a company's share price as a multiple of
 some other per-share figure, rather than describing the business
@@ -401,9 +401,9 @@ ROE or a margin — they move whenever the share price moves, even on a
 day when nothing about the underlying business has changed.""",
     },
     {
-        "title": 'Reading moving averages, RSI, and MACD',
-        "slug": 'moving-averages-rsi-macd',
-        "category": 'technical',
+        "title": "Reading moving averages, RSI, and MACD",
+        "slug": "moving-averages-rsi-macd",
+        "category": "technical",
         "content_markdown": """Moving averages, RSI, and MACD are all **technical indicators** —
 figures calculated purely from a security's own past price (and
 sometimes volume) history, rather than from anything reported about
@@ -450,9 +450,9 @@ indicator built purely from price will always be reading that reaction
 after the fact, not the underlying event itself.""",
     },
     {
-        "title": 'Understanding shareholding patterns and promoter pledging',
-        "slug": 'shareholding-patterns-and-pledging',
-        "category": 'shareholding',
+        "title": "Understanding shareholding patterns and promoter pledging",
+        "slug": "shareholding-patterns-and-pledging",
+        "category": "shareholding",
         "content_markdown": """Every listed Indian company discloses, on a quarterly basis, exactly
 who holds its shares, broken into four standard categories: **promoter**
 holding (the company's founders, their families, and entities they
@@ -495,9 +495,9 @@ a positive nor a negative signal in itself, since it captures every
 individual and entity not otherwise classified.""",
     },
     {
-        "title": 'What corporate actions are',
-        "slug": 'what-corporate-actions-are',
-        "category": 'corporate-actions',
+        "title": "What corporate actions are",
+        "slug": "what-corporate-actions-are",
+        "category": "corporate-actions",
         "content_markdown": """A corporate action is an event initiated by a company that changes
 something structural about its shares or distributes something to
 shareholders — distinct from ordinary day-to-day trading, and reported
@@ -545,9 +545,9 @@ for exactly that reason, so a corporate action in a company's history
 doesn't show up as a false price movement.""",
     },
     {
-        "title": 'How mutual fund past-performance ratings work',
-        "slug": 'fund-past-performance-ratings',
-        "category": 'funds',
+        "title": "How mutual fund past-performance ratings work",
+        "slug": "fund-past-performance-ratings",
+        "category": "funds",
         "content_markdown": """Each mutual fund on this app can carry a rating, shown as a number out
 of a maximum (for example, "4 of 5"), together with a basis string that
 states plainly what the number measures. That basis is shown as real
@@ -585,9 +585,9 @@ conditions the fund might face going forward, and none of those are
 captured by the number itself.""",
     },
     {
-        "title": 'Market capitalisation and what it measures',
-        "slug": 'market-capitalisation',
-        "category": 'valuation',
+        "title": "Market capitalisation and what it measures",
+        "slug": "market-capitalisation",
+        "category": "valuation",
         "content_markdown": """Market capitalisation ("market cap") is a company's current share price
 multiplied by its total number of shares outstanding — the combined
 value the market currently assigns to every share of the company put
@@ -623,9 +623,9 @@ base; market cap alone describes size as the market currently prices
 it, not the composition of what's being priced.""",
     },
     {
-        "title": 'What 52-week highs and lows indicate',
-        "slug": '52-week-highs-and-lows',
-        "category": 'technical',
+        "title": "What 52-week highs and lows indicate",
+        "slug": "52-week-highs-and-lows",
+        "category": "technical",
         "content_markdown": """A 52-week high is the highest price a share has traded at over the
 preceding 52 weeks (one year); a 52-week low is the lowest. Both are
 simply the maximum and minimum of the price series over a rolling
@@ -661,9 +661,9 @@ The specific 52-week convention described here corresponds to the 1-year
 range.""",
     },
     {
-        "title": 'Understanding debt, leverage, and the equity multiplier',
-        "slug": 'debt-leverage-and-equity-multiplier',
-        "category": 'fundamentals',
+        "title": "Understanding debt, leverage, and the equity multiplier",
+        "slug": "debt-leverage-and-equity-multiplier",
+        "category": "fundamentals",
         "content_markdown": """**Leverage** describes how much of a company's asset base is funded by
 debt relative to shareholders' own capital (equity). A company can fund
 its assets in only two ways — borrowing or equity — and leverage is a

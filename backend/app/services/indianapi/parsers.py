@@ -97,35 +97,28 @@ def _clean_news_text(value: Any) -> Any:
 
 
 def parse_stock(raw: dict) -> dict:
+    """Allowlist parser for /stock — returns only the fields worker.py's
+    ``_ingest_one_stock`` actually reads plus those used by
+    ``parse_stock_financials``, ``parse_stock_valuation``,
+    ``parse_stock_dividends``, and ``parse_stock_shareholding``.
+
+    Fields that were previously extracted here but never consumed
+    downstream (company_name, industry, exchange_code_nse, isin,
+    company_description, percent_change, stock_technical_data, financials,
+    key_metrics, corporate_action_summary) were removed in the Prompt 13
+    audit follow-up — dead computation that wasted cycles per company per
+    day without producing stored or displayed data.
+    """
     company_profile = raw.get("companyProfile") or {}
     return {
-        "company_name": raw.get("companyName"),
-        "industry": raw.get("industry"),
-        # No top-level tickerId in the real response (BUILD_PLAN assumed
-        # one; see data dictionary) — the real NSE/BSE symbols live here.
-        "exchange_code_nse": company_profile.get("exchangeCodeNse"),
+        # Used by _ingest_one_stock to backfill Company.exchange_bse.
         "exchange_code_bse": company_profile.get("exchangeCodeBse"),
-        "isin": company_profile.get("isInId"),
-        "company_description": company_profile.get("companyDescription"),
+        # Used for price-series validation.
         "current_price_bse": _get(raw, "currentPrice", "BSE"),
         "current_price_nse": _get(raw, "currentPrice", "NSE"),
-        "percent_change": raw.get("percentChange"),
         "year_high": raw.get("yearHigh"),
         "year_low": raw.get("yearLow"),
-        "stock_technical_data": raw.get("stockTechnicalData"),
-        # financials/stockFinancialData are identical duplicates in the
-        # real response (an API quirk) — only take one.
-        "financials": raw.get("financials"),
-        "key_metrics": raw.get("keyMetrics"),
-        "shareholding": raw.get("shareholding"),
-        # Deliberately not the full stockCorporateActionData sub-object —
-        # /corporate_actions is the richer, dedicated source for this
-        # (see data dictionary); keep only the light summary here.
-        "corporate_action_summary": {
-            "bonus_count": len(_get(raw, "stockCorporateActionData", "bonus") or []),
-            "dividend_count": len(_get(raw, "stockCorporateActionData", "dividend") or []),
-            "splits_count": len(_get(raw, "stockCorporateActionData", "splits") or []),
-        },
+        # News feed.
         "recent_news": [
             {
                 "headline": _clean_news_text(item.get("headline")),
@@ -137,6 +130,46 @@ def parse_stock(raw: dict) -> dict:
             if isinstance(item, dict)
         ],
     }
+
+
+_SHAREHOLDING_CATEGORY_MAP = {
+    "promoter": "promoter_pct",
+    "foreign": "fii_pct",
+    "fii": "fii_pct",
+    "domestic": "dii_pct",
+    "dii": "dii_pct",
+    "public": "public_pct",
+}
+
+
+def parse_stock_shareholding(raw: dict) -> dict[str, float]:
+    """Extract shareholding percentages from /stock's `shareholding[]`.
+
+    Moved here from worker.py (Prompt 13 audit, task #48) so that
+    shareholding goes through the same allowlist-parser discipline as
+    every other field — previously it read ``raw`` directly, bypassing
+    ``parse_stock()``.
+
+    Returns a dict mapping DB column names (promoter_pct, fii_pct, etc.)
+    to float percentages. Empty dict if no usable data.
+    """
+    fields: dict[str, float] = {}
+    for category in raw.get("shareholding") or []:
+        name = (category.get("categoryName") or "").lower()
+        latest = None
+        for entry in category.get("categories") or []:
+            if entry.get("percentage") is not None:
+                latest = entry
+        if latest is None:
+            continue
+        for keyword, field_name in _SHAREHOLDING_CATEGORY_MAP.items():
+            if keyword in name:
+                try:
+                    fields[field_name] = float(latest["percentage"])
+                except (TypeError, ValueError):
+                    pass
+                break
+    return fields
 
 
 def parse_stock_dividends(raw: dict) -> list[dict]:

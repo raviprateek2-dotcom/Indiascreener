@@ -81,8 +81,17 @@ def test_parse_stock_excludes_analyst_fields() -> None:
     assert "reco" not in json.dumps(parsed).lower() or "recosBar" not in json.dumps(parsed)
     _assert_no_excluded_content(parsed)
     # Confirm the real, useful fields still made it through.
-    assert parsed["company_name"] == "Reliance Industries"
-    assert parsed["exchange_code_nse"] == "RELIANCE"
+    assert parsed["exchange_code_bse"] == "500325"
+    assert parsed["current_price_nse"] == "1307.80"
+    assert len(parsed["recent_news"]) == 1
+    # Confirm dead fields are no longer computed.
+    assert "company_name" not in parsed
+    assert "industry" not in parsed
+    assert "stock_technical_data" not in parsed
+    assert "financials" not in parsed
+    assert "key_metrics" not in parsed
+    assert "corporate_action_summary" not in parsed
+    assert "shareholding" not in parsed
 
 
 def test_parse_industry_search_excludes_active_stock_trends() -> None:
@@ -222,6 +231,45 @@ def test_parse_news_item_decodes_entities_and_strips_tags() -> None:
     parsed = parsers.parse_news_item(raw)
     assert parsed["title"] == "Research & Development spend rises"
     assert parsed["summary"] == "See full report — details inside."
+
+
+def test_parse_stock_shareholding_extracts_categories() -> None:
+    """parse_stock_shareholding routes shareholding through the parser
+    layer instead of reading raw directly (Prompt 13 audit, task #48)."""
+    raw = {
+        "shareholding": [
+            {
+                "categoryName": "Promoter & Promoter Group",
+                "categories": [
+                    {"percentage": "50.30", "date": "2025-12-31"},
+                    {"percentage": "50.01", "date": "2026-03-31"},
+                ],
+            },
+            {
+                "categoryName": "Foreign Institutional Investors",
+                "categories": [{"percentage": "23.45"}],
+            },
+            {
+                "categoryName": "Public & Others",
+                "categories": [{"percentage": "12.10"}],
+            },
+            {
+                "categoryName": "Empty Category",
+                "categories": [{"percentage": None}],
+            },
+        ],
+    }
+    fields = parsers.parse_stock_shareholding(raw)
+    assert fields["promoter_pct"] == 50.01  # latest entry
+    assert fields["fii_pct"] == 23.45
+    assert fields["public_pct"] == 12.10
+    assert len(fields) == 3  # empty category skipped
+
+
+def test_parse_stock_shareholding_empty() -> None:
+    assert parsers.parse_stock_shareholding({}) == {}
+    assert parsers.parse_stock_shareholding({"shareholding": None}) == {}
+    assert parsers.parse_stock_shareholding({"shareholding": []}) == {}
 
 
 def test_clean_news_text_passes_through_plain_strings_and_non_strings() -> None:

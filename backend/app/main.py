@@ -51,11 +51,11 @@ app = FastAPI(title="IndiScreener API", version="0.1.0")
 app.state.limiter = limiter
 
 
-def _rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+def _rate_limit_handler(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=429, content={"detail": "Too many requests"})
 
 
-app.add_exception_handler(RateLimitExceeded, _rate_limit_handler)
+app.add_exception_handler(RateLimitExceeded, _rate_limit_handler)  # type: ignore[arg-type]
 app.add_middleware(SlowAPIMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 

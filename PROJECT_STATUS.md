@@ -3090,3 +3090,103 @@ real FK-enforced schema, lint and type-checking both clean.
 **Frontend for Prompt 10 not started** — backend-first, same sequencing
 as every prior prompt. Manual entry form, CSV upload, holdings/P&L
 table, XIRR display, capital gains report UI all remain.
+
+## Session: Prompt 10 frontend (Portfolio Tracking UI)
+
+Backend from the prior session verified and committed (26/26 tests,
+d81fac9). Built the frontend on top of it, matching this codebase's
+established private-page pattern exactly (watchlist/alerts: client-
+rendered, same-origin proxy, `useSession`/`useAsyncResource`).
+
+**Built:**
+- `lib/types.ts`: `Transaction`, `Holding`, `UnmatchedSell`,
+  `HoldingsResponse`, `XirrResponse`, `RealizedGain`,
+  `CapitalGainsReport`, `ImportTransactionsResult` -- mirror
+  `app/services/portfolio.py`'s real response shapes field for field,
+  including `price_available`/`unmatched_sells` so a missing price or a
+  data problem can't collapse into a fabricated number in the UI.
+- `lib/session.ts`: `fetchTransactions`, `recordTransaction`,
+  `importTransactionsCsv`, `deleteTransaction`, `fetchHoldings`,
+  `fetchXirr`, `fetchCapitalGains` -- same `request()` helper as every
+  other private endpoint, routed through `/api/backend/*`.
+- `components/PortfolioHoldingsTable.tsx`: open FIFO lots, em-dashes
+  (never a zero) for any symbol with `price_available: false`, plus a
+  visible warning banner when `unmatched_sells` is non-empty.
+- `components/RecordTransactionForm.tsx`: manual entry + CSV import in
+  one component. CSV import surfaces the backend's full error list
+  on any bad row (all-or-nothing, matching the backend's own behavior --
+  nothing is treated as partially imported).
+- `components/TransactionsList.tsx`: the raw ledger, most recent first,
+  with delete -- the one place a mistaken entry actually gets corrected.
+- `components/CapitalGainsPanel.tsx`: FY picker (defaults to the FY
+  containing today, Apr-Mar), separate short-term/long-term tables (not
+  merged -- the tax treatment genuinely differs), unmatched-sells warning
+  scoped to the selected year.
+- `app/portfolio/page.tsx`: composes all of the above. Sign-in prompt for
+  signed-out visitors, same shape as watchlist/alerts.
+- `components/SiteHeader.tsx`: added `/portfolio` to `PRIVATE_LINKS`.
+
+**One deliberate deviation from the existing pattern, documented in both
+places:** every other private page renders the generic hardcoded
+`<Disclaimer />` and never displays the API response's own `disclaimer`
+field as literal text (confirmed: no `.disclaimer` reference exists
+anywhere in `frontend/src` before this session). But the backend
+specifically created `CAPITAL_GAINS_DISCLAIMER` as a separate string
+*because* the generic wording never mentions tax at all -- silently
+reusing the generic component here would defeat the reason that string
+was written. `Disclaimer.tsx` now takes an optional `text` prop
+(defaulting to the existing generic wording so every other page is
+unaffected), and the portfolio page passes through the real fetched
+`disclaimer` string from whichever of holdings/XIRR/capital-gains has
+loaded first, falling back to the component's own default while nothing
+has loaded yet -- the page is never disclaimer-less, and the tax-specific
+wording now actually reaches the user instead of being fetched and
+discarded.
+
+**Tests:** `Disclaimer.test.tsx` extended with the override case.
+`app/portfolio/__tests__/page.test.tsx` -- 10 tests: sign-in prompt when
+signed out (and no data fetched in that state), holdings rendering,
+missing-price flagging, unmatched-sells warning, XIRR display, the
+tax-specific disclaimer override actually rendering (and the generic one
+NOT rendering), manual entry recording + reload, client-side quantity
+validation, transaction delete + reload, FY change triggering a refetch.
+
+**Verified for real on the dev machine, not self-reported** (this
+session's sandbox still has no safe way to run `npm`/`tsc`/`vitest` --
+same bind-mount-corruption constraint as before -- so this closes the
+gap the prior entry flagged):
+
+- `docker compose exec frontend npx tsc --noEmit`: clean, no output.
+- `docker compose exec frontend npm run lint`: 2 real errors, both in
+  files this session never touched (`OnboardingBanner.tsx`'s
+  setState-in-effect, `Popover.tsx`'s ref-write-during-render) --
+  pre-existing, same "flag, don't silently fix out-of-scope debt"
+  precedent as the mypy 91-error baseline from the Prompt 5 session.
+  Not fixed here.
+- `docker compose exec frontend npm test`: **first real run, 6 of 234
+  tests failed** -- all six in this session's own new
+  `app/portfolio/__tests__/page.test.tsx`, none in the components
+  themselves. Three real test bugs, not component bugs:
+  1. The sign-out test asserted `fetchHoldings` is never called when
+     signed out. `useAsyncResource`'s effect fires unconditionally on
+     mount, before `status` resolves to `"signed-out"` -- confirmed
+     this is the existing, intentional pattern by reading
+     `watchlist/page.tsx`, which does the same thing. The fetch does go
+     out; its result just never reaches the screen, because the
+     signed-out branch returns before reading `holdings.data`. Removed
+     the wrong assertion.
+  2. Four tests used `screen.findByText("TCS")`, ambiguous because TCS
+     renders twice on this page by design -- as a link in the holdings
+     table, and as plain text in the transaction ledger below it (both
+     sections load from the same mock symbol). Switched to
+     `screen.findByRole("link", { name: "TCS" })`, which only the
+     holdings table renders.
+  3. A regex typo: the unmatched-sells test looked for `/don't match
+     .../i` but the component actually renders "doesn't match..." --
+     different word, so it silently never matched. Fixed the regex.
+- Re-run after fixes: **all 234 tests pass.**
+
+**Prompt 10 (Portfolio Tracking) is now feature-complete, backend and
+frontend, both verified for real. Live browser check (add a transaction,
+malformed CSV, delete, FY switch, tax-specific disclaimer text) and the
+commit itself are still the user's to do.**

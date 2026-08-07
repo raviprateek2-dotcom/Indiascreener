@@ -20,13 +20,18 @@
 import type {
   Alert,
   AlertTriggers,
+  CapitalGainsReport,
   EnrichedWatchlist,
   GlossaryTerm,
+  HoldingsResponse,
+  ImportTransactionsResult,
   ScreenerMetrics,
   ScreenerPreset,
   ScreenerRunResult,
+  Transaction,
   User,
   WatchlistDigest,
+  XirrResponse,
 } from "./types";
 
 const BASE = "/api/backend";
@@ -240,6 +245,53 @@ export function fetchGlossaryTerm(slug: string): Promise<GlossaryTerm> {
   promise.catch(() => glossaryCache.delete(slug));
   glossaryCache.set(slug, promise);
   return promise;
+}
+
+// --- portfolio tracking (Prompt 10) --------------------------------------
+
+export function fetchTransactions(): Promise<Transaction[]> {
+  return request("portfolio/transactions");
+}
+
+export function recordTransaction(input: {
+  symbol: string;
+  transaction_type: "buy" | "sell";
+  quantity: number;
+  price: number;
+  transaction_date: string;
+  fees?: number | null;
+}): Promise<Transaction> {
+  return request("portfolio/transactions", { method: "POST", body: input });
+}
+
+/**
+ * Takes the CSV file's text content directly, not a multipart upload --
+ * this app has no python-multipart dependency on the backend, so the
+ * caller reads the File client-side (FileReader) and passes the text
+ * here. All-or-nothing: a non-empty `errors` array means nothing was
+ * written, not a partial import to reconcile.
+ */
+export function importTransactionsCsv(csvText: string): Promise<ImportTransactionsResult> {
+  return request("portfolio/transactions/import", {
+    method: "POST",
+    body: { csv_text: csvText },
+  });
+}
+
+export function deleteTransaction(transactionId: string): Promise<void> {
+  return request(`portfolio/transactions/${transactionId}`, { method: "DELETE" });
+}
+
+export function fetchHoldings(): Promise<HoldingsResponse> {
+  return request("portfolio/holdings");
+}
+
+export function fetchXirr(): Promise<XirrResponse> {
+  return request("portfolio/xirr");
+}
+
+export function fetchCapitalGains(financialYear: string): Promise<CapitalGainsReport> {
+  return request(`portfolio/capital-gains?financial_year=${encodeURIComponent(financialYear)}`);
 }
 
 /**

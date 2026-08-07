@@ -1,0 +1,257 @@
+"use client";
+
+/**
+ * Portfolio tracking -- BUILD_PLAN.md Prompt 10.
+ *
+ * Client-rendered and private, same reasoning as watchlist/alerts: there
+ * is nothing here for a crawler to index, and everything on this page is
+ * one person's own transaction history.
+ *
+ * Every number on this page (holdings, XIRR, capital gains) is derived
+ * fresh from the transaction ledger on the backend
+ * (app/services/portfolio.py::match_fifo) -- there is no separate
+ * "holdings" table that could drift out of sync with it. The one place a
+ * mistaken entry gets corrected is the transaction list itself: delete
+ * the wrong row, add the right one.
+ *
+ * Uses the fetched `disclaimer` string from the API responses
+ * (CAPITAL_GAINS_DISCLAIMER, backend/app/core/disclaimers.py) rather
+ * than the generic component default -- this is the one page on the
+ * whole site whose figures are tax-adjacent, and the generic wording
+ * never mentions tax at all. Falls back to the component's own default
+ * while the first request is still in flight, so the page is never
+ * disclaimer-less even for a moment.
+ */
+
+import Link from "next/link";
+import { useCallback, useState } from "react";
+
+import { CapitalGainsPanel, currentFinancialYear } from "@/components/CapitalGainsPanel";
+import { Disclaimer } from "@/components/Disclaimer";
+import { PortfolioHoldingsTable } from "@/components/PortfolioHoldingsTable";
+import { RecordTransactionForm } from "@/components/RecordTransactionForm";
+import { useSession } from "@/components/SessionProvider";
+import { TransactionsList } from "@/components/TransactionsList";
+import { formatCurrency, formatDate, formatPercent } from "@/lib/format";
+import {
+  deleteTransaction,
+  fetchCapitalGains,
+  fetchHoldings,
+  fetchTransactions,
+  fetchXirr,
+} from "@/lib/session";
+import { useAsyncResource } from "@/lib/useAsyncResource";
+
+export default function PortfolioPage() {
+  const { status } = useSession();
+
+  const loadHoldings = useCallback(() => fetchHoldings(), []);
+  const loadXirr = useCallback(() => fetchXirr(), []);
+  const loadTransactions = useCallback(() => fetchTransactions(), []);
+  const holdings = useAsyncResource(loadHoldings);
+  const xirr = useAsyncResource(loadXirr);
+  const transactions = useAsyncResource(loadTransactions);
+
+  const [financialYear, setFinancialYear] = useState(() => currentFinancialYear());
+  const loadCapitalGains = useCallback(
+    () => fetchCapitalGains(financialYear),
+    [financialYear],
+  );
+  const capitalGains = useAsyncResource(loadCapitalGains);
+
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  function reloadAll() {
+    holdings.reload();
+    xirr.reload();
+    transactions.reload();
+    capitalGains.reload();
+  }
+
+  async function handleDelete(transactionId: string) {
+    setDeleting(transactionId);
+    setDeleteError(null);
+    try {
+      await deleteTransaction(transactionId);
+      reloadAll();
+    } catch {
+      setDeleteError("Couldn't delete that transaction. It's still on your list.");
+    }
+    setDeleting(null);
+  }
+
+  const disclaimerText =
+    holdings.data?.disclaimer ?? xirr.data?.disclaimer ?? capitalGains.data?.disclaimer;
+
+  if (status === "checking") {
+    return (
+      <main className="mx-auto max-w-5xl px-6 py-10 lg:px-8 lg:py-14">
+        <p className="text-body text-text-secondary">Loading…</p>
+      </main>
+    );
+  }
+
+  if (status === "signed-out") {
+    return (
+      <main className="mx-auto flex max-w-md flex-col gap-4 px-6 py-14 lg:py-20">
+        <h1 className="font-display text-section-heading text-text-primary">
+          Your portfolio
+        </h1>
+        <p className="text-body text-text-secondary">
+          Track what you actually own: manual transaction entry or a CSV
+          import, current holdings with live unrealized P&amp;L,
+          annualized return, and a realized capital gains report by
+          financial year.
+        </p>
+        <div className="flex gap-3">
+          <Link
+            href="/login"
+            className="rounded-md bg-accent px-4 py-2 text-body font-medium text-[color:theme(colors.base)] transition-opacity hover:opacity-90"
+          >
+            Sign in
+          </Link>
+          <Link
+            href="/signup"
+            className="rounded-md border border-border px-4 py-2 text-body text-text-primary transition-colors hover:bg-elevated"
+          >
+            Create an account
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-10 lg:px-8 lg:py-14">
+      <h1 className="font-display text-section-heading text-text-primary">Your portfolio</h1>
+
+      <section className="flex flex-col gap-4" aria-labelledby="holdings-heading">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2
+            id="holdings-heading"
+            className="font-display text-card-heading text-text-primary"
+          >
+            Holdings
+          </h2>
+          {xirr.data ? (
+            <span className="text-label uppercase text-text-secondary">
+              XIRR{" "}
+              <span
+                className={[
+                  "tabular-nums font-medium",
+                  xirr.data.xirr === null
+                    ? "text-text-secondary"
+                    : xirr.data.xirr > 0
+                      ? "text-gain"
+                      : xirr.data.xirr < 0
+                        ? "text-loss"
+                        : "text-text-secondary",
+                ].join(" ")}
+              >
+                {xirr.data.xirr === null ? "—" : formatPercent(xirr.data.xirr * 100, 1)}
+              </span>{" "}
+              as of {formatDate(xirr.data.as_of)}
+            </span>
+          ) : null}
+        </div>
+
+        {xirr.data && xirr.data.unpriced_symbols.length > 0 ? (
+          <p className="text-label text-text-secondary">
+            XIRR excludes current value for {xirr.data.unpriced_symbols.join(", ")} —
+            no live price available, so including it as zero would
+            understate the return.
+          </p>
+        ) : null}
+
+        {holdings.loading ? (
+          <p className="text-body text-text-secondary">Loading your holdings…</p>
+        ) : holdings.error ? (
+          <p
+            role="alert"
+            className="rounded-md border-l-4 border-loss bg-surface px-4 py-3 text-body text-text-primary"
+          >
+            {holdings.error}
+          </p>
+        ) : holdings.data ? (
+          <>
+            <PortfolioHoldingsTable
+              holdings={holdings.data.holdings}
+              unmatchedSells={holdings.data.unmatched_sells}
+            />
+            {holdings.data.holdings.length > 0 ? (
+              <p className="text-label uppercase text-text-secondary">
+                Total cost {formatCurrency(holdings.data.total_cost_value)} · Total market
+                value{" "}
+                {holdings.data.total_market_value === null
+                  ? "—"
+                  : formatCurrency(holdings.data.total_market_value)}
+              </p>
+            ) : null}
+          </>
+        ) : null}
+      </section>
+
+      <section className="flex flex-col gap-4" aria-labelledby="add-transaction-heading">
+        <h2
+          id="add-transaction-heading"
+          className="font-display text-card-heading text-text-primary"
+        >
+          Add a transaction
+        </h2>
+        <RecordTransactionForm onRecorded={reloadAll} />
+      </section>
+
+      <section className="flex flex-col gap-4" aria-labelledby="transactions-heading">
+        <h2
+          id="transactions-heading"
+          className="font-display text-card-heading text-text-primary"
+        >
+          Transaction history
+        </h2>
+        {deleteError ? (
+          <p
+            role="alert"
+            className="rounded-md border-l-4 border-loss bg-surface px-4 py-3 text-body text-text-primary"
+          >
+            {deleteError}
+          </p>
+        ) : null}
+        {transactions.loading ? (
+          <p className="text-body text-text-secondary">Loading…</p>
+        ) : transactions.error ? (
+          <p
+            role="alert"
+            className="rounded-md border-l-4 border-loss bg-surface px-4 py-3 text-body text-text-primary"
+          >
+            {transactions.error}
+          </p>
+        ) : transactions.data ? (
+          <TransactionsList
+            transactions={transactions.data}
+            onDelete={handleDelete}
+            deleting={deleting}
+          />
+        ) : null}
+      </section>
+
+      <section className="flex flex-col gap-4" aria-labelledby="capital-gains-heading">
+        <h2
+          id="capital-gains-heading"
+          className="font-display text-card-heading text-text-primary"
+        >
+          Capital gains
+        </h2>
+        <CapitalGainsPanel
+          report={capitalGains.data}
+          loading={capitalGains.loading}
+          error={capitalGains.error}
+          financialYear={financialYear}
+          onFinancialYearChange={setFinancialYear}
+        />
+      </section>
+
+      <Disclaimer text={disclaimerText} />
+    </main>
+  );
+}

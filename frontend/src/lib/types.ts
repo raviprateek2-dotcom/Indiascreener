@@ -591,3 +591,113 @@ export type ArticleDetail = {
   html: string;
   disclaimer: string;
 };
+
+// --------------------------------------------------------------------
+// Portfolio tracking -- Prompt 10. Types mirror
+// backend/app/services/portfolio.py's real response shapes field for
+// field. Every derived figure (holdings, XIRR, capital gains) is
+// computed fresh from the transaction ledger on each request -- there is
+// no separate "holdings" table to fall out of sync with it.
+// --------------------------------------------------------------------
+
+export type TransactionType = "buy" | "sell";
+
+/** GET/POST /portfolio/transactions, and each row of an import. */
+export type Transaction = {
+  id: string;
+  symbol: string;
+  transaction_type: TransactionType;
+  quantity: number;
+  price: number;
+  transaction_date: string;
+  fees: number | null;
+};
+
+/**
+ * One open FIFO lot, priced against the latest ingested close.
+ * `price_available: false` means no live price exists for this symbol --
+ * `current_price`/`market_value`/`unrealized_pnl` are null in that case,
+ * never a fabricated zero.
+ */
+export type Holding = {
+  symbol: string;
+  quantity: number;
+  avg_cost: number | null;
+  cost_value: number;
+  current_price: number | null;
+  market_value: number | null;
+  unrealized_pnl: number | null;
+  unrealized_pnl_pct: number | null;
+  price_available: boolean;
+};
+
+/**
+ * A sell that exceeded every buy lot on record for that symbol -- a data
+ * entry problem (missing buy, wrong order), surfaced rather than
+ * silently absorbed into a fabricated cost basis. See
+ * app/services/portfolio.py::match_fifo.
+ */
+export type UnmatchedSell = {
+  symbol: string;
+  sell_date: string;
+  unmatched_quantity: number;
+};
+
+export type HoldingsResponse = {
+  holdings: Holding[];
+  unmatched_sells: UnmatchedSell[];
+  total_cost_value: number;
+  total_market_value: number | null;
+  disclaimer: string;
+};
+
+/**
+ * GET /portfolio/xirr. `xirr` is null when it couldn't be computed
+ * (fewer than two cash flows, or Newton's method didn't converge) --
+ * never a guessed number. `unpriced_symbols` lists holdings excluded
+ * from the current-value cash flow for lack of a live price, so a
+ * missing price doesn't silently understate the return.
+ */
+export type XirrResponse = {
+  xirr: number | null;
+  as_of: string;
+  current_portfolio_value: number | null;
+  unpriced_symbols: string[];
+  cash_flow_count: number;
+  disclaimer: string;
+};
+
+export type RealizedGain = {
+  symbol: string;
+  quantity: number;
+  buy_date: string;
+  sell_date: string;
+  buy_price: number;
+  sell_price: number;
+  cost_basis: number;
+  proceeds: number;
+  gain: number;
+  holding_period_days: number;
+  term: "short_term" | "long_term";
+};
+
+/** GET /portfolio/capital-gains?financial_year=YYYY-YYYY */
+export type CapitalGainsReport = {
+  financial_year: string;
+  period_start: string;
+  period_end: string;
+  short_term: RealizedGain[];
+  long_term: RealizedGain[];
+  short_term_total_gain: number;
+  long_term_total_gain: number;
+  unmatched_sells: UnmatchedSell[];
+  disclaimer: string;
+};
+
+/** POST /portfolio/transactions/import. All-or-nothing: a non-empty
+ * `errors` list means nothing was written, `imported` is always 0 in
+ * that case. */
+export type ImportTransactionsResult = {
+  imported: number;
+  errors: string[];
+};

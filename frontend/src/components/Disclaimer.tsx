@@ -1,3 +1,8 @@
+const DEFAULT_TEXT =
+  "For informational and educational purposes only. Not investment " +
+  "advice. Data may be delayed or incomplete. Consult a SEBI-registered " +
+  "investment adviser before making investment decisions.";
+
 /**
  * Required on every page that shows screening results, a technical
  * signal, or any preset screener output — see CLAUDE.md's non-negotiable
@@ -11,8 +16,15 @@
  * bordered band using the `info` token (not `warning`/gain/loss, which
  * are reserved for market-data meaning) so it reads as informational
  * rather than alarming, but is never mistaken for decorative fine print.
+ *
+ * `text` overrides the default wording -- added for Prompt 10's portfolio
+ * page, whose responses carry `CAPITAL_GAINS_DISCLAIMER`
+ * (backend/app/core/disclaimers.py) instead of this one: it names tax
+ * specifically and says what a FIFO calculator can't account for
+ * (indexation, grandfathering), which the generic wording below never
+ * mentions at all. Every other page keeps using the default.
  */
-export function Disclaimer() {
+export function Disclaimer({ text }: { text?: string } = {}) {
   return (
     <div
       role="note"
@@ -21,12 +33,7 @@ export function Disclaimer() {
       <span aria-hidden="true" className="text-info">
         ⓘ
       </span>
-      <p className="text-text-secondary">
-        For informational and educational purposes only. Not investment
-        advice. Data may be delayed or incomplete. Consult a
-        SEBI-registered investment adviser before making investment
-        decisions.
-      </p>
+      <p className="text-text-secondary">{text ?? DEFAULT_TEXT}</p>
     </div>
   );
 }

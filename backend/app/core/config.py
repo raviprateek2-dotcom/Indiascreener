@@ -84,6 +84,19 @@ class Settings(BaseSettings):
     indianapi_circuit_breaker_threshold: int = 3
     indianapi_circuit_breaker_cooldown_seconds: int = 300
 
+    # --- Prompt 9: error monitoring (Sentry) ---
+    # Left unset in dev on purpose, same reasoning as resend_api_key:
+    # app/core/monitoring.py::init_sentry falls back to a logged warning
+    # (production only) rather than sending; see that module's docstring
+    # for why this doesn't refuse to start the way email.py does.
+    sentry_dsn: str | None = None
+    # 0.0 = errors only, no performance-tracing spans. Deliberately
+    # conservative: this app's Sentry usage is about knowing when
+    # something breaks in production, not about profiling latency yet;
+    # raising this later trades quota for tracing detail, a call best
+    # made once there's real production traffic to look at.
+    sentry_traces_sample_rate: float = 0.0
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"

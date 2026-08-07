@@ -19,6 +19,15 @@ COPY . .
 # (reading 'useContext')` during prerender. Pinning it here means the
 # image build can't inherit a bad value from the environment.
 ENV NODE_ENV=production
+# Must be a build ARG, not just a runtime `environment:` entry on the
+# compose service (see docker-compose.yml's frontend build.args) --
+# Next.js inlines NEXT_PUBLIC_* vars into the client bundle during
+# `next build` itself, which runs in this stage, not at container
+# startup. A value only set at `docker compose up` time would be too
+# late: the bundle would already be built without it. Optional (empty
+# is fine) — instrumentation-client.ts no-ops with no DSN.
+ARG NEXT_PUBLIC_SENTRY_DSN
+ENV NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN
 RUN npm run build
 
 FROM node:20-slim AS runner

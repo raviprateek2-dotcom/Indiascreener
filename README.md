@@ -67,6 +67,30 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 | Backend lint | `docker compose exec backend ruff check .` |
 | Frontend lint | `docker compose exec frontend npm run lint` |
 
+## Error monitoring (optional)
+
+Both apps report unhandled errors to Sentry if configured — backend via
+`backend/app/core/monitoring.py`, frontend via `instrumentation.ts` /
+`instrumentation-client.ts`. Fully optional: leave `SENTRY_DSN` and
+`NEXT_PUBLIC_SENTRY_DSN` unset in `.env` and neither side initializes
+anything (a logged warning in production only, on the backend). To turn
+it on:
+1. Create a free project at [sentry.io](https://sentry.io) (or point at
+   a self-hosted instance) and copy its DSN.
+2. Set both `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` in `.env` — the
+   same DSN works for both, or use two separate Sentry projects if you'd
+   rather keep backend/frontend issues apart.
+3. `NEXT_PUBLIC_SENTRY_DSN` is baked into the frontend at *build* time
+   (see `frontend/Dockerfile`'s comment on why), so a plain
+   `docker compose up` picking up a newly-set `.env` value isn't enough —
+   rebuild the frontend image: `docker compose build frontend`.
+4. Confirm it's working: `docker compose exec backend python
+   scripts/verify_sentry.py` sends one real, clearly-labeled test error
+   and reports the event ID; check Sentry's Issues tab for it. For the
+   frontend, trigger any unhandled error in the running app (or run
+   `Sentry.captureException(new Error("test"))` in the browser console)
+   and confirm it shows up the same way.
+
 ## Pre-commit hooks
 
 `.pre-commit-config.yaml` runs ruff/ruff-format/mypy on the backend and

@@ -19,7 +19,16 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from starlette.responses import JSONResponse
 
-from app.api.routers import (
+from app.core.config import settings
+from app.core.monitoring import init_sentry
+
+# Initialized before the router imports below on purpose: sentry_sdk's
+# FastAPI/Starlette integration patches machinery those routers'
+# decorators touch at import time, so this has to run first to catch
+# anything that goes wrong during import, not just during a request.
+init_sentry()
+
+from app.api.routers import (  # noqa: E402
     account,
     alerts,
     auth,
@@ -32,10 +41,9 @@ from app.api.routers import (
     technical_screener,
     watchlist,
 )
-from app.core.config import settings
-from app.db.session import SessionLocal
-from app.middleware.security_headers import SecurityHeadersMiddleware
-from app.services.rate_limit import limiter
+from app.db.session import SessionLocal  # noqa: E402
+from app.middleware.security_headers import SecurityHeadersMiddleware  # noqa: E402
+from app.services.rate_limit import limiter  # noqa: E402
 
 app = FastAPI(title="IndiScreener API", version="0.1.0")
 

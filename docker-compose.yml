@@ -66,7 +66,18 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        # Build-time only -- see the Dockerfile's own comment on why this
+        # can't just be a runtime `environment:` entry. Compose resolves
+        # this from the same top-level .env this file already reads
+        # POSTGRES_PASSWORD etc. from, no separate config needed.
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
     restart: unless-stopped
+    # Only Prompt 9's SENTRY_DSN/NEXT_PUBLIC_SENTRY_DSN actually come from
+    # here today (both optional, see .env.example) — kept as env_file
+    # rather than two more explicit entries so any future shared var
+    # doesn't need a third place updated, matching backend/worker above.
+    env_file: .env
     environment:
       # Server-side (container-to-container) API calls use this.
       INTERNAL_API_URL: http://backend:8000

@@ -3190,3 +3190,199 @@ gap the prior entry flagged):
 frontend, both verified for real. Live browser check (add a transaction,
 malformed CSV, delete, FY switch, tax-specific disclaimer text) and the
 commit itself are still the user's to do.**
+
+## Session: Prompt 9, error-monitoring slice only (hosting/domain/CDN deliberately skipped)
+
+Prompt 9 (Production Deployment) bundles hosting, domain/TLS, a reverse
+proxy, a CDN, continuous deployment, off-machine backups, secrets
+management, server hardening, and uptime/error monitoring into one
+prompt. User asked to skip domain/hosting/CDN specifically and proceed.
+Presented the full split via AskUserQuestion rather than guessing scope:
+most of the rest (reverse proxy config, CD workflow, backup script,
+hardening scripts) is real code but can't be *verified* the way this
+project insists on ("a deploy actually happens," "a backup is actually
+restored") until a real server exists to run it against. Error
+monitoring is the one piece that's both fully buildable and fully
+testable right now. User chose that scope explicitly — this session
+built only that; the rest of Prompt 9 is untouched, not silently
+skipped.
+
+**Built:**
+- `backend/app/core/monitoring.py` — `init_sentry()`. Same opt-in,
+  loud-not-silent shape as `app/services/email.py`'s Resend fallback,
+  with one deliberate difference documented inline: a missing
+  `SENTRY_DSN` in production logs a warning but does *not* refuse to
+  start, unlike a missing `RESEND_API_KEY` — a missing DSN is degraded
+  observability, not a broken feature, and blocking every production
+  deploy on a Sentry project existing yet would recreate the exact
+  ordering problem Prompt 9 exists to avoid. `send_default_pii=False`
+  and `traces_sample_rate=0.0` (errors only, no perf tracing yet) are
+  both explicit, documented DPDP-conscious/conservative defaults, not
+  omissions.
+- `backend/app/core/config.py`: `sentry_dsn: str | None = None`,
+  `sentry_traces_sample_rate: float = 0.0`.
+- `backend/app/main.py`: `init_sentry()` called before the router
+  imports specifically, so an import-time failure in a router is also
+  captured, not just request-time errors.
+- `backend/requirements.txt`: `sentry-sdk[fastapi]==2.66.1` (current
+  latest on PyPI, checked for real — this sandbox does have outbound
+  network access to PyPI, unlike `stock.indianapi.in`).
+- `backend/tests/test_monitoring.py` — 3 tests, `sentry_sdk.init`
+  monkeypatched so nothing touches the network: no-op when unset in dev,
+  warns-but-doesn't-raise when unset in production, calls through with
+  the right kwargs (including `send_default_pii=False`) when a DSN is
+  set.
+- `backend/scripts/verify_sentry.py` — same `scripts/verify_*.py`
+  convention as every prior real-API verification script in this
+  project. Sends one real, clearly-labeled test error and flushes before
+  exit, for confirming an actual Sentry project receives it — the one
+  thing the mocked unit tests can't prove.
+- **Frontend**: `@sentry/nextjs@10.69.0` (checked against this project's
+  actual Next.js 16.2.12 — its peer deps declare `^16.0.0-0` support, so
+  not a guess). `instrumentation-client.ts` (browser init),
+  `sentry.server.config.ts` / `sentry.edge.config.ts` (Node/edge init),
+  `instrumentation.ts` (Next's hook — loads the matching config file per
+  runtime, exports `onRequestError` for server-side request errors).
+  `next.config.js` wrapped with `withSentryConfig`, source-map upload
+  explicitly disabled (`sourcemaps: { disable: true }`) since no Sentry
+  org/project/auth-token exists yet — an explicit opt-out, not a build
+  silently skipping something.
+- **A real Next.js/Docker gotcha caught and fixed, not just written
+  around**: `NEXT_PUBLIC_SENTRY_DSN` is inlined into the client bundle
+  during `next build`, which runs inside the `builder` stage of
+  `frontend/Dockerfile` at *image build* time — a plain
+  `environment:`/`env_file:` entry on the compose service (which only
+  affects the *running container*) would be set too late, since the
+  bundle is already built by then. Fixed with a proper `ARG
+  NEXT_PUBLIC_SENTRY_DSN` in the Dockerfile's builder stage plus
+  `build.args` in `docker-compose.yml`'s frontend service, resolved from
+  the same root `.env` compose already reads `POSTGRES_PASSWORD` from.
+  `SENTRY_DSN` (server-side, non-public) doesn't need this — it's read
+  live at container-start by the standalone server, so the existing
+  `env_file: .env` addition to the frontend service (also new this
+  session; that service previously had none) covers it.
+- `.env.example`: `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN`, both optional,
+  documented including *why* `NEXT_PUBLIC_*` isn't a secret the way the
+  backend's key-style vars are (Next.js's own convention inlines it into
+  shipped JS on purpose; a Sentry client DSN is write-only and
+  rate-limited on Sentry's side, so that's expected, not a leak).
+- `README.md`: new "Error monitoring (optional)" section — setup steps,
+  and the build-vs-runtime distinction above stated plainly so it isn't
+  rediscovered the hard way later.
+
+**Verified for real, safely, without touching the real frontend
+toolchain:** this session's sandbox still can't run `npm`/`tsc`/`vitest`
+against the real, bind-mounted `frontend/node_modules` (same corruption
+risk as every prior frontend session). Instead of falling back to
+manual-review-only the way Prompt 10's frontend pass had to, this
+session copied just the 4 new `.ts` files into an isolated `/tmp`
+directory, ran a clean `npm install` there (a throwaway directory, not
+the project's own `node_modules`), and ran `npx tsc --noEmit` against
+them with a tsconfig matching the real project's compiler options —
+**passed clean**, confirming `Sentry.init`, `Sentry.captureRequestError`,
+and every option used (`dsn`, `environment`, `tracesSampleRate`,
+`sendDefaultPii`) are real, correctly-typed APIs in `@sentry/nextjs`
+10.69.0, not guessed. Did the same for the `withSentryConfig` call from
+`next.config.js` (copied into a standalone `.ts` file for type-checking,
+since `next.config.js` itself isn't covered by `tsc` — also passed
+clean, confirming `silent`, `disableLogger`, and `sourcemaps.disable`
+are real options too.
+
+**Backend, verified in the sandbox venv (same safe-for-Python
+constraint as every prior backend session):** `py_compile` clean on
+every touched file. `ruff check` clean. `mypy` timed out in this sandbox
+again (same as the Prompt 5 session) — not run to completion here, needs
+`docker compose exec backend mypy app` for real. Full `pytest` couldn't
+run either (this suite's `conftest.py` needs a real Postgres via an
+autouse session fixture, same constraint as every backend session's
+first pass) — instead, ran `init_sentry()`'s actual logic standalone
+against all three cases (dev+unset, production+unset, DSN set), with
+`sentry_sdk.init` monkeypatched, confirming the real behavior (not just
+that `test_monitoring.py` asserts the right things) — all three passed,
+including the production warning log actually printing.
+
+**Real dependency gap, hit and fixed on the user's machine:**
+`package.json` gained `@sentry/nextjs` but `package-lock.json` wasn't
+regenerated by this sandbox (can't safely touch that file, per the
+standing constraint), so `npm ci` failed in the Docker build exactly as
+flagged. Also cost one real round-trip on the fix itself: `npm install`
+was first run from the repo root (`C:\FP`) instead of `frontend/`,
+which errored on a missing `package.json` there. Resolved by running
+`npm install` inside a throwaway `node:20-slim` container bind-mounted
+to `frontend/` (`docker run --rm -v C:\FP\frontend:/app -w /app
+node:20-slim npm install`) rather than trusting whatever Node version is
+on the host — regenerated `package-lock.json` for real: 122 packages
+added, 291 changed, 0 vulnerabilities.
+
+**Verified for real in Docker, not self-reported — full stack came up
+clean:** `docker compose -f docker-compose.yml -f docker-compose.dev.yml
+up --build` succeeded, all five services (postgres, redis, backend,
+worker, frontend) healthy, `GET /health` returning 200.
+
+**Two more real bugs, this time only catchable by watching the actual
+running app's own log output (not by any static check, sandboxed or
+not) — both from `@sentry/nextjs`'s own SDK warning about itself at
+`next dev` startup:**
+1. `next.config.js`'s `disableLogger: true` option is deprecated in the
+   installed SDK version (10.69.0) — the SDK printed a deprecation
+   warning naming its replacement directly. Confirmed the exact
+   replacement shape by inspecting the installed package's own type
+   declarations (`SentryBuildWebpackOptions` in
+   `@sentry/nextjs/build/types/config/types.d.ts`), not guessed: changed
+   to `webpack: { treeshake: { removeDebugLogging: true } }`.
+2. `instrumentation-client.ts` was missing a required
+   `onRouterTransitionStart` export — the SDK printed an "ACTION
+   REQUIRED" log line naming it directly. This was actually written into
+   the original plan and then deliberately left out (documented at the
+   time as "avoid assuming an API that might not exist") — the caution
+   was reasonable given no way to verify it then, but the real runtime
+   log now confirms it's genuinely required in this version. Added:
+   `export const onRouterTransitionStart =
+   Sentry.captureRouterTransitionStart;`, backed by confirming that
+   export exists in the real installed package
+   (`@sentry/nextjs`'s client entrypoint,
+   `build/types/client/index.d.ts`).
+
+Both fixes re-verified with the same isolated-`/tmp`-directory `tsc`
+technique as the original pass (never touching the real
+`frontend/node_modules`) before being written into the real files —
+clean.
+
+**Re-verified for real after the two SDK-warning fixes above — all
+clean, no new frontend log warnings on this `up`:**
+- `pytest --cov -k monitoring`: **3/3 passed.**
+- `ruff check .`: clean.
+- `mypy app`: **9 errors, all pre-existing** (`app/core/cookies.py`'s
+  `set_cookie(**dict)` kwargs-typing gap, `app/main.py`'s
+  `add_exception_handler` signature gap) — neither file touched this
+  session; `monitoring.py`/`config.py` (this session's own new/changed
+  files) have zero errors.
+- `npx tsc --noEmit`: clean.
+- `npm run lint`: same 2 pre-existing errors (`OnboardingBanner.tsx`,
+  `Popover.tsx`) as Prompt 10's frontend session, nothing new from the
+  Sentry wiring.
+- `npm test`: **234/234 passed.**
+
+**Genuinely still open, and deliberately not treated as done just
+because everything else passed:** neither half has been confirmed
+against a *real* Sentry project yet — that needs the user to actually
+create one (sentry.io, free tier, or self-hosted), which is an external
+account-creation step this session can't do and didn't want to silently
+skip past. To close that out whenever ready: set a real
+`SENTRY_DSN`/`NEXT_PUBLIC_SENTRY_DSN` in `.env`, rebuild the frontend
+image specifically (`docker compose build frontend` — the build-arg
+gotcha noted earlier, a plain `up` won't pick up a new
+`NEXT_PUBLIC_SENTRY_DSN`), run `docker compose exec backend python
+scripts/verify_sentry.py` for the backend half, trigger a real browser
+error for the frontend half, confirm both land in Sentry's Issues tab.
+Committing now regardless — the feature is fully inert with no DSN set
+(confirmed by this session's tests), so there's nothing unsafe about
+shipping it before that last check happens.
+
+**Explicitly not built, per the user's own scoping choice this
+session:** hosting/VPS, domain registration + DNS, TLS automation,
+reverse proxy, CDN, continuous deployment, off-machine backups, secrets
+management convention beyond what already existed, server hardening.
+All of Prompt 9 except error monitoring remains open, to be picked up
+once real infrastructure (a VPS, a domain) exists to build and verify
+the rest against together.

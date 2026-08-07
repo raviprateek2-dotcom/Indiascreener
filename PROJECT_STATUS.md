@@ -2879,3 +2879,76 @@ browser check:**
 **Not yet done**: no second or third article — BUILD_PLAN names two
 more examples (P&L, candlestick patterns) but nothing beyond this first
 one was scoped or requested. Nothing from this block committed yet.
+
+## Session (same day): 13 more Learn articles — BUILD_PLAN's two named examples plus 11 covering the rest of the surface area
+
+User asked to close out the rest of #27: BUILD_PLAN names two example
+articles specifically (P&L, candlestick patterns), plus "10-15 more"
+covering financial literacy and analysis broadly. Landed on 13 total —
+the two named ones, plus 11 more chosen to cover the remaining metric
+groups the screener and company-detail pages already expose but the
+Learn section didn't yet explain: balance sheet, cash flow, ROE/ROCE,
+P/E and P/B, the three technical indicators (moving averages, RSI,
+MACD), shareholding/pledging, corporate actions, fund ratings, market
+cap, 52-week highs/lows, and leverage/equity multiplier.
+
+**Same originality-checkpoint discipline as article 1, applied as one
+batch review instead of one-at-a-time** (mirroring how
+`seed_glossary.py`'s second batch of 17 was handled after its first
+batch of 8 established trust): all 13 drafted together, written to a
+review file, presented via `present_files`, and approved by the user in
+full — **"Approved, seed all 13 as-is"** — before any of it was added
+to `seed_articles.py`. This time the review was genuine from the start
+(the process error from article 1 — asking for approval before the
+text had actually been shown — was not repeated).
+
+**Self-caught content violations before presenting for review**: running
+the exact `FORBIDDEN_PHRASES`/`find_forbidden_phrases` regex logic
+against the drafted text (before the user ever saw it) caught two real
+hits — "sell" and "invest in" in the shareholding/pledging draft, "buy"
+in the market-cap draft, all from phrasing like "an investor could sell"
+or "may want to buy" that read naturally but tripped the literal
+whole-word check. Rewritten to avoid the flagged words entirely rather
+than narrowing the check, then re-swept clean across all 13.
+
+**Spliced into `backend/scripts/seed_articles.py`**: `ARTICLES` now has
+14 entries (the original `how-screening-works` plus these 13). Docstring
+updated to describe the batch-review discipline instead of implying
+strict one-at-a-time. Categories used: `fundamentals` (5),
+`technical` (3), `valuation` (2), `shareholding` (1),
+`corporate-actions` (1), `funds` (1).
+
+**Verified in the sandbox before handoff (real checks, not
+self-report)**:
+- `ast.parse` on the full assembled script — syntax clean.
+- The real `FORBIDDEN_PHRASES` tuple and `find_forbidden_phrases` regex
+  logic from `app/services/learning.py`, run against all 13 articles'
+  final text — zero hits on any of the 13.
+- `markdown`/`bleach` installed standalone (no fastapi/sqlalchemy
+  needed) and `app/services/sanitize.py::render_markdown_safe` loaded
+  directly and run against all 13 — each produces non-trivial HTML
+  (1.9–2.8 KB per article) with no `<script>`/`<img>`/`<iframe>`/
+  `<style>` tags surviving.
+
+**Not yet verified — needs the real Docker/Postgres stack** (same
+constraint as every other backend change in this project's sandbox
+sessions): the script hasn't actually been run against a real database.
+Next steps for the user:
+```
+docker compose exec backend env PYTHONPATH=/app python scripts/seed_articles.py
+```
+Expect `created: how-to-read-a-pl`, `created: candlestick-patterns`, …
+(13 `created:` lines) plus `updated: how-screening-works`, then
+`Seeded 14 article(s). Total rows in content.learn_articles: 14`. Then:
+- `docker compose exec backend pytest --cov` — confirm
+  `tests/test_learn.py`'s existing content-safety test (iterates every
+  real `LearnArticle`/`GlossaryTerm` row through `find_forbidden_phrases`)
+  still passes now that 13 more real rows exist for it to check.
+- Live-check `/learn` — should list 14 articles instead of 1.
+- Spot-check 2-3 of the new article pages in the browser (e.g.
+  `/learn/how-to-read-a-pl`, `/learn/candlestick-patterns`) to confirm
+  headings/bold/lists render as expected through the real sanitizer
+  path, same as was done for article 1.
+
+Nothing from this block committed yet — commit after the above is
+confirmed.

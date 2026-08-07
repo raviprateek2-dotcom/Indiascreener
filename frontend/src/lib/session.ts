@@ -18,13 +18,17 @@
  */
 
 import type {
+  AdminAccount,
   Alert,
   AlertTriggers,
+  ApiUsageResponse,
   CapitalGainsReport,
+  DataQualityFlag,
   EnrichedWatchlist,
   GlossaryTerm,
   HoldingsResponse,
   ImportTransactionsResult,
+  JobRunsResponse,
   ScreenerMetrics,
   ScreenerPreset,
   ScreenerRunResult,
@@ -292,6 +296,63 @@ export function fetchXirr(): Promise<XirrResponse> {
 
 export function fetchCapitalGains(financialYear: string): Promise<CapitalGainsReport> {
   return request(`portfolio/capital-gains?financial_year=${encodeURIComponent(financialYear)}`);
+}
+
+// --- admin dashboard (Prompt 11) -----------------------------------------
+
+export function fetchAdminJobRuns(): Promise<JobRunsResponse> {
+  return request("admin/job-runs");
+}
+
+export function retriggerIngestion(jobType: string): Promise<{ job_type: string; job_id: string }> {
+  return request("admin/ingestion/retrigger", { method: "POST", body: { job_type: jobType } });
+}
+
+export function fetchAdminDataQualityFlags(
+  reviewed: boolean | null = false,
+): Promise<DataQualityFlag[]> {
+  const query = reviewed === null ? "" : `?reviewed=${reviewed}`;
+  return request(`admin/data-quality-flags${query}`);
+}
+
+export function reviewDataQualityFlag(flagId: number): Promise<DataQualityFlag> {
+  return request(`admin/data-quality-flags/${flagId}/review`, { method: "POST" });
+}
+
+export function fetchAdminApiUsage(): Promise<ApiUsageResponse> {
+  return request("admin/api-usage");
+}
+
+export function fetchAdminAccounts(search?: string): Promise<AdminAccount[]> {
+  const query = search ? `?search=${encodeURIComponent(search)}` : "";
+  return request(`admin/accounts${query}`);
+}
+
+export function disableAccount(accountId: string): Promise<{ id: string; is_active: boolean }> {
+  return request(`admin/accounts/${accountId}/disable`, { method: "POST" });
+}
+
+export function reactivateAccount(accountId: string): Promise<{ id: string; is_active: boolean }> {
+  return request(`admin/accounts/${accountId}/reactivate`, { method: "POST" });
+}
+
+export function deleteAccountAsAdmin(accountId: string): Promise<{ message: string }> {
+  return request(`admin/accounts/${accountId}/deletion`, { method: "POST" });
+}
+
+/**
+ * Same file-download shape as exportScreen below -- an admin-triggered
+ * export is still a file, not JSON to render inline.
+ */
+export async function exportAccountAsAdmin(accountId: string): Promise<Blob> {
+  const token = csrfToken();
+  const res = await fetch(`${BASE}/admin/accounts/${accountId}/export`, {
+    method: "POST",
+    headers: token ? { "X-CSRF-Token": token } : {},
+    credentials: "same-origin",
+  });
+  if (!res.ok) throw new ApiError(res.status, "The export couldn't be generated.");
+  return res.blob();
 }
 
 /**

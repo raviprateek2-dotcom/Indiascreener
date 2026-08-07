@@ -701,3 +701,77 @@ export type ImportTransactionsResult = {
   imported: number;
   errors: string[];
 };
+
+// --------------------------------------------------------------------
+// Admin dashboard -- Prompt 11. Every fetcher/type here talks to a
+// backend route gated on is_admin at the dependency level
+// (app/api/deps.py::get_current_admin); the /admin page's own
+// user.is_admin check is presentation only, same "not the real boundary"
+// rule as the private nav links in SiteHeader.tsx.
+// --------------------------------------------------------------------
+
+export type JobRun = {
+  id: number;
+  job_type: string;
+  started_at: string;
+  completed_at: string | null;
+  status: string;
+  tickers_succeeded: number;
+  tickers_failed: number;
+  notes: string | null;
+};
+
+export type JobTypeRollup = {
+  job_type: string;
+  runs_in_window: number;
+  succeeded: number;
+  failed: number;
+  last_started_at: string;
+  last_completed_at: string | null;
+  last_status: string;
+};
+
+/** GET /admin/job-runs */
+export type JobRunsResponse = {
+  rollup: JobTypeRollup[];
+  runs: JobRun[];
+};
+
+export type DataQualityFlag = {
+  id: number;
+  symbol: string;
+  date: string;
+  field: string;
+  issue: string;
+  raw_value: string | null;
+  reviewed: boolean;
+};
+
+export type ApiUsageByEndpoint = {
+  endpoint: string;
+  request_count: number;
+};
+
+/** GET /admin/api-usage */
+export type ApiUsageResponse = {
+  month: string;
+  total_requests: number;
+  monthly_budget: number;
+  /** Null only if monthly_budget were ever 0 -- division guard on the
+   * backend, not expected in practice. */
+  budget_used_pct: number | null;
+  soft_limit_pct: number;
+  by_endpoint: ApiUsageByEndpoint[];
+};
+
+/** GET /admin/accounts. Never carries a password hash -- see
+ * app/services/admin.py::_account_public. */
+export type AdminAccount = {
+  id: string;
+  email: string;
+  created_at: string;
+  is_active: boolean;
+  is_admin: boolean;
+  email_verified: boolean;
+  consent_given_at: string | null;
+};

@@ -3386,3 +3386,99 @@ management convention beyond what already existed, server hardening.
 All of Prompt 9 except error monitoring remains open, to be picked up
 once real infrastructure (a VPS, a domain) exists to build and verify
 the rest against together.
+
+## Session: Prompt 11 (Admin & Operational Tooling)
+
+**Scope resolved before building, not assumed:** BUILD_PLAN's "re-trigger
+ingestion per company" doesn't match how `worker.py`'s arq job functions
+are actually written — they operate on the whole Nifty 100 universe, not
+a single symbol. Confirmed with the user rather than guessed or silently
+reshaped `worker.py` to fit the spec: re-trigger is scoped to whole
+job-type only for now (`ingest_stock_daily`, `ingest_market_wide`, etc.),
+not per-company. Per-company re-trigger would need `worker.py` changes
+that are out of scope for this session.
+
+### Backend — built and verified for real
+- `app/services/admin.py` (new): job-runs rollup, ingestion re-trigger
+  (`arq.create_pool` + `enqueue_job`, a fresh pool per call rather than
+  held on `app.state`, since this is an infrequent manual action), a
+  hand-kept `_KNOWN_JOB_TYPES` allowlist (deliberately not importing
+  `app.worker` into the request-serving process — that would pull
+  `app.services.indianapi.client`'s import chain into a live request
+  path, against the spirit of CLAUDE.md rule 5 even though no compliance
+  test currently catches it), data-quality-flag listing/review, API usage
+  summary, and account admin actions (list/disable/reactivate/export/
+  delete) that all block an admin from targeting their own account
+  (`SelfTargetError`) since self-service `/account/*` already covers
+  that and an admin-panel self-lockout would be a real support headache.
+- `app/api/routers/admin.py` (new): 8 routes, all behind
+  `Depends(get_current_admin)` — the pre-existing dependency that had no
+  caller before this session. Every mutation writes an audit log entry;
+  `AuditLog.user_id` is the *target* account (consistent with existing
+  audit semantics — "who this event is about"), the acting admin's own
+  id goes into `details_json`, documented in the router's module
+  docstring so the next person doesn't have to reverse-engineer it.
+- `scripts/promote_admin.py` (new): idempotent `is_admin` flip by email.
+- `tests/test_admin.py` (new, ~350 lines): rejection tests (signed-out,
+  signed-in non-admin), job-runs, data-quality, api-usage, and account
+  action tests including a real disable-then-reactivate round trip that
+  confirms the *target's own existing session* actually loses and
+  regains access (not just that the admin call returns 200).
+- **Verified in the sandbox** (Python 3.10; full pytest needs the user's
+  real Python 3.12 Docker environment, same limitation as every prior
+  session): `ruff check` on all touched files — clean. `mypy` — one real
+  bug caught and fixed (sorting a list of ad-hoc `dict[str, object]`
+  literals broke unary `-` on the sort key; fixed by sorting the ORM rows
+  first, then building the dict list from the pre-sorted rows).
+
+### Frontend — built and verified for real
+- `src/lib/types.ts`, `src/lib/session.ts`: admin types and fetchers
+  (`fetchAdminJobRuns`, `retriggerIngestion`, `fetchAdminDataQualityFlags`,
+  `reviewDataQualityFlag`, `fetchAdminApiUsage`, `fetchAdminAccounts`,
+  `disableAccount`, `reactivateAccount`, `deleteAccountAsAdmin`,
+  `exportAccountAsAdmin`).
+- Four new components (`AdminJobRunsPanel`, `AdminDataQualityPanel`,
+  `AdminApiUsagePanel`, `AdminAccountsPanel`) and `src/app/admin/page.tsx`,
+  gated on `status === "signed-in" && user.is_admin` — documented
+  explicitly as presentation only, same as `SiteHeader.tsx`'s existing
+  private-links comment: the real boundary is `get_current_admin` on
+  every backend route. `SiteHeader.tsx` gained a conditional "Admin" nav
+  link for `user.is_admin` accounts.
+- **A real bug found by the test suite, not assumed away**: because React
+  hooks can't be called conditionally, the page's four `useAsyncResource`
+  calls were unconditional — meaning a signed-out visitor or a signed-in
+  non-admin landing on `/admin` triggered all four admin API calls before
+  the page's own gate ever ran. The backend would 403 every one of them
+  (no security hole), but it was still wasteful and unnecessarily
+  confirmed endpoint existence to an unauthorized caller. Fixed by adding
+  `isAdmin = status === "signed-in" && user.is_admin` and having each
+  loader stay pending (never resolving) until `isAdmin` is true — a test
+  asserting "fetches nothing for a signed-out visitor" is what caught
+  this; it wasn't visible from reading the component alone.
+- Delete requires typing the account's exact email before "Confirm
+  delete" enables — a native `confirm()` dialog was deliberately not
+  used, since the action is effectively irreversible (anonymized, not
+  restorable) and a modal is too easy to reflexively click through.
+- **Verified with the established isolated-`/tmp`-directory technique**
+  (full frontend tree copied out, fresh `npm install` there, real
+  `frontend/node_modules` never touched):
+  - `npx tsc --noEmit`: clean.
+  - `npx eslint` on all new/changed admin files: clean.
+  - `npx vitest run` (full suite, not just the new file): **243/243
+    passed** — the 234 from Prompt 10 plus 9 new admin tests, nothing
+    else broke.
+  - New test file (`src/app/admin/__tests__/page.test.tsx`) went through
+    two real rounds of test-bug fixes before passing: `findByText` on
+    `"ingest_stock_daily"` matched both the `<select>`'s `<option>` and
+    the table `<td>` (fixed with a role-scoped `getByRole("cell", ...)`
+    query), and a `/8\.40%/` assertion didn't match the panel's actual
+    1-decimal rendering, `"8.4%"` (fixed the regex — the app's rounding
+    was correct, the test's expectation wasn't).
+
+**Not yet done — needs the user's real Docker environment, same gap as
+every prior session:** `docker compose exec backend pytest --cov -k
+admin`, `docker compose exec backend mypy app` (only ruff/mypy-on-touched-
+files ran in-sandbox), and a live `/admin` check in a real browser
+(promote an account via `scripts/promote_admin.py`, then re-trigger a
+job, review a flag, view budget usage, search/disable/reactivate/export/
+delete an account for real). Not committed yet pending that handoff.

@@ -30,6 +30,7 @@ init_sentry()
 
 from app.api.routers import (  # noqa: E402
     account,
+    admin,
     alerts,
     auth,
     companies,
@@ -80,6 +81,7 @@ app.include_router(market.router)
 app.include_router(funds.router)
 app.include_router(learn.router)
 app.include_router(portfolio.router)
+app.include_router(admin.router)
 
 
 @contextmanager

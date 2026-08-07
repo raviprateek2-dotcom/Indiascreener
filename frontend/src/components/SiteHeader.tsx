@@ -61,7 +61,18 @@ export function SiteHeader() {
     router.push("/");
   }
 
-  const links = status === "signed-in" ? [...PUBLIC_LINKS, ...PRIVATE_LINKS] : PUBLIC_LINKS;
+  // Admin is a third tier, not just another private link -- shown only
+  // for user.is_admin, same "presentation, not protection" reasoning as
+  // PRIVATE_LINKS above (app/api/deps.py::get_current_admin is the real
+  // gate, see app/admin/page.tsx's own comment on this).
+  const links =
+    status === "signed-in"
+      ? [
+          ...PUBLIC_LINKS,
+          ...PRIVATE_LINKS,
+          ...(user.is_admin ? [{ href: "/admin", label: "Admin" }] : []),
+        ]
+      : PUBLIC_LINKS;
 
   return (
     <header className="border-b border-border bg-surface">

@@ -21,6 +21,7 @@ import type {
   Alert,
   AlertTriggers,
   EnrichedWatchlist,
+  GlossaryTerm,
   ScreenerMetrics,
   ScreenerPreset,
   ScreenerRunResult,
@@ -214,6 +215,31 @@ export function fetchSharedScreen(
   slug: string,
 ): Promise<{ name: string; type: string; query: Record<string, unknown>; is_preset: boolean }> {
   return request(`screener/share/${encodeURIComponent(slug)}`);
+}
+
+// --- learning layer -------------------------------------------------------
+
+/**
+ * GET /learn/glossary/{slug} is public, but still routed through the
+ * same proxy as everything else client-side -- one path from browser to
+ * backend, per this file's own header comment. A metric like "pe" or
+ * "roe" renders many times on one page (screener columns, compare
+ * table, watchlist headers), so results are cached in memory for the
+ * life of the page rather than refetched per <MetricLabel> instance.
+ */
+const glossaryCache = new Map<string, Promise<GlossaryTerm>>();
+
+export function fetchGlossaryTerm(slug: string): Promise<GlossaryTerm> {
+  const cached = glossaryCache.get(slug);
+  if (cached) return cached;
+
+  const promise = request<GlossaryTerm>(`learn/glossary/${encodeURIComponent(slug)}`);
+  // A failed fetch (network error, unknown slug) must not be remembered
+  // as the permanent answer -- evict on rejection so the next popover
+  // open gets a fresh attempt instead of a cached failure forever.
+  promise.catch(() => glossaryCache.delete(slug));
+  glossaryCache.set(slug, promise);
+  return promise;
 }
 
 /**

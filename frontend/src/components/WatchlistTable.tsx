@@ -17,6 +17,7 @@
 import Link from "next/link";
 
 import { Delta } from "./Delta";
+import { MetricLabel } from "./MetricLabel";
 import {
   formatCurrency,
   formatIndianCurrencyScaled,
@@ -69,9 +70,15 @@ export function WatchlistTable({
               <th
                 key={column.key}
                 scope="col"
+                // Pinned explicitly -- see FinancialsTable.tsx's identical
+                // fix: without it the header's name would absorb
+                // MetricLabel's info-button aria-label too.
+                aria-label={column.label}
                 className="py-2 pr-4 text-right text-label uppercase text-text-secondary"
               >
-                {column.label}
+                <span className="inline-flex justify-end">
+                  <MetricLabel metric={column.key} label={column.label} />
+                </span>
               </th>
             ))}
             {onRemove ? <th scope="col" className="sr-only">Actions</th> : null}

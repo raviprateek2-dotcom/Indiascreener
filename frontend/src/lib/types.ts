@@ -531,3 +531,23 @@ export type ScreenerPreset = {
   type: string;
   query: Record<string, unknown>;
 };
+
+// --------------------------------------------------------------------
+// Learning layer -- Prompt 8 Slice B/C.
+// --------------------------------------------------------------------
+
+/**
+ * GET /learn/glossary/{slug}. For metric-backed terms the slug matches
+ * app/services/screener/metrics.py's METRICS keys 1:1 (enforced by
+ * backend/tests/test_metrics_glossary_coverage.py), so <MetricLabel>
+ * fetches this directly by metric name rather than through a separate
+ * lookup table.
+ */
+export type GlossaryTerm = {
+  term: string;
+  slug: string;
+  short_definition: string;
+  long_explanation: string | null;
+  category: string | null;
+  disclaimer: string;
+};

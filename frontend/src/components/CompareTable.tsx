@@ -19,6 +19,7 @@
 
 import Link from "next/link";
 
+import { MetricLabel } from "@/components/MetricLabel";
 import {
   EM_DASH,
   formatCurrency,
@@ -28,15 +29,25 @@ import {
 } from "@/lib/format";
 import type { CompareRow, CustomCompare } from "@/lib/types";
 
-const ROWS: { label: string; render: (row: CompareRow) => string }[] = [
+const ROWS: { label: string; metric?: string; render: (row: CompareRow) => string }[] = [
+  // "Sector" carries no METRICS entry -- it isn't a screener-queryable
+  // number, so it renders as plain text rather than a dead info icon.
   { label: "Sector", render: (r) => r.sector ?? EM_DASH },
-  { label: "Price", render: (r) => formatCurrency(r.cmp) },
-  { label: "Market cap", render: (r) => formatIndianCurrencyScaled(r.market_cap) },
-  { label: "P/E", render: (r) => formatRatio(r.pe) },
-  { label: "P/B", render: (r) => formatRatio(r.ptb) },
-  { label: "ROE", render: (r) => formatPercent(r.roe) },
-  { label: "ROCE", render: (r) => formatPercent(r.roce) },
-  { label: "Debt / equity", render: (r) => formatRatio(r.debt_to_equity) },
+  { label: "Price", metric: "close", render: (r) => formatCurrency(r.cmp) },
+  {
+    label: "Market cap",
+    metric: "market_cap",
+    render: (r) => formatIndianCurrencyScaled(r.market_cap),
+  },
+  { label: "P/E", metric: "pe", render: (r) => formatRatio(r.pe) },
+  { label: "P/B", metric: "ptb", render: (r) => formatRatio(r.ptb) },
+  { label: "ROE", metric: "roe", render: (r) => formatPercent(r.roe) },
+  { label: "ROCE", metric: "roce", render: (r) => formatPercent(r.roce) },
+  {
+    label: "Debt / equity",
+    metric: "debt_to_equity",
+    render: (r) => formatRatio(r.debt_to_equity),
+  },
 ];
 
 export function CompareTable({ compare }: { compare: CustomCompare }) {
@@ -97,9 +108,18 @@ export function CompareTable({ compare }: { compare: CustomCompare }) {
                 <tr key={metric.label} className="border-b border-border/40">
                   <th
                     scope="row"
+                    // Pinned explicitly -- see FinancialsTable.tsx's
+                    // identical comment: without this, the cell's
+                    // accessible name would absorb <MetricLabel>'s info
+                    // button aria-label too.
+                    aria-label={metric.label}
                     className="py-2.5 pr-6 text-left font-normal text-text-secondary"
                   >
-                    {metric.label}
+                    {metric.metric ? (
+                      <MetricLabel metric={metric.metric} label={metric.label} />
+                    ) : (
+                      metric.label
+                    )}
                   </th>
                   {compare.results.map((row) => {
                     const value = metric.render(row);

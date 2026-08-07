@@ -22,6 +22,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { Disclaimer } from "@/components/Disclaimer";
+import { MetricLabel } from "@/components/MetricLabel";
 import { RuleBuilder, ruleToCondition, type Rule } from "@/components/RuleBuilder";
 import { formatIndianCurrencyScaled, formatRatio } from "@/lib/format";
 import {
@@ -376,9 +377,16 @@ export default function ScreenerPage() {
                       <th
                         key={column.key}
                         scope="col"
+                        // Pinned explicitly so the header's accessible
+                        // name stays the plain column label rather than
+                        // absorbing MetricLabel's info-button aria-label
+                        // too -- see FinancialsTable.tsx's identical fix.
+                        aria-label={column.label}
                         className="py-2 pr-4 text-right text-label uppercase text-text-secondary"
                       >
-                        {column.label}
+                        <span className="inline-flex justify-end">
+                          <MetricLabel metric={column.key} label={column.label} />
+                        </span>
                       </th>
                     ))}
                   </tr>

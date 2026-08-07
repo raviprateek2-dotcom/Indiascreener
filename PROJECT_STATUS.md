@@ -1974,6 +1974,94 @@ regex fix"; the output file is timestamped two minutes *after* the
 script's own mtime. It had run. Reading the artifact answered the
 question without spending paid, rate-limited quota.
 
+---
+
+## 2026-08-05 — Prompt 8 Slice A close-out, Slice B (Learning layer backend)
+
+### Slice A — visual verification pass, two real bugs found
+
+Chose to actually load the dev server through Claude in Chrome and look
+at both themes across real pages rather than trust the unit suite alone.
+
+- **Fixed**: `PriceChart` lagged one theme toggle behind. Root cause:
+  React runs passive effects (`useEffect`) child-before-parent within a
+  commit; `ThemeProvider` (parent, applies the theme class) ran after
+  `PriceChart` (child, reads that class). Fixed with an isomorphic
+  `useLayoutEffect` in `ThemeProvider.tsx` — layout effects complete
+  tree-wide before any passive effect anywhere begins, regardless of
+  position. Verified visually both on hard-mount and interactive toggle.
+- **Logged, not fixed**: `ThemeToggle` shows "System" instead of the real
+  stored preference on some fresh loads (`useSyncExternalStore`
+  hydration-correction timing suspected, unconfirmed). Unescaped-HTML
+  news content on `/company/INFY`, unrelated to theme work. Both remain
+  open.
+- Unrelated dev-server flakiness (full reload every 1-5s) traced to a
+  stale `alohomora-pwa-v1` service worker left behind by an unrelated
+  prior project on `localhost:3000` — not a code bug, cleared via
+  `getRegistrations()` + `caches.delete()`.
+- Committed `ed83f87`.
+
+### Slice B — Learning layer backend (glossary), commits `a82d88d`, `99f6530`
+
+Built per the already-approved `docs/PROMPT8_PLAN.md`: migration, service
+layer, router, seed script, tests. Content review (originality can't be
+verified by me — plan calls for the user's own judgment) gated before
+writing all 24 glossary definitions; user approved batch 1 (8 terms) then
+said proceed for the remaining 16.
+
+- **Migration `9326d4468538`**: unique constraint
+  `uq_learning_progress_user_slug` on `users.learning_progress
+  (user_id, term_or_article_slug)` — applied for real
+  (`e2b6c04f8a17 -> 9326d4468538`). Table was empty at the time, no dedup
+  pass needed.
+- **`app/services/learning.py`**: glossary list/search/detail, article
+  list/detail (rendered through the existing `render_markdown_safe`
+  sanitizer, bodies never leak into the list endpoint), `record_view` via
+  Postgres `ON CONFLICT DO UPDATE` on the new constraint (upsert by
+  construction, closes a real race condition rather than select-then-write),
+  `list_progress` with no count/percent/streak — the plan's explicit
+  no-gamification rule. `find_forbidden_phrases` / `FORBIDDEN_PHRASES`
+  (buy/sell/target price/undervalued/etc.) enforced at seed time, not
+  read time — same "strip before storage" discipline as CLAUDE.md rule 2.
+- **`app/api/routers/learn.py`**: 6 endpoints. Every public glossary/
+  article response carries the CLAUDE.md rule 4 disclaimer (confirmed
+  with the user via AskUserQuestion: every term and article, not just
+  index pages). `POST /learn/progress` requires auth + CSRF.
+- **Real bug caught by running the test, not assumed**:
+  `test_progress_requires_auth` expected 401, got 403. Root cause:
+  `verify_csrf` is a route-level dependency and resolves before the path
+  function's own `get_current_user` parameter dependency, so a fully
+  anonymous request is rejected by CSRF before auth ever evaluates. Same
+  composition as every other CSRF+auth endpoint in the codebase (e.g.
+  `POST /watchlist`) — pre-existing, shared behavior, not new to Slice B.
+  Fixed the test's expectation, not the app's dependency order, and
+  documented why inline.
+- **`backend/scripts/seed_glossary.py`**: 24 terms (8 + 16 batches),
+  covering the real `METRICS` registry exactly — confirmed
+  programmatically both directions (AST-based comparison of registry
+  keys against seeded slugs: nothing missing, nothing extra) rather than
+  by eye. The plan document estimated 25 registry entries; the real
+  registry has 24, corrected in the script's own docstring.
+- **Seeded for real**: `docker compose exec backend sh -c
+  "PYTHONPATH=/app python scripts/seed_glossary.py"` — all 24 `created:`
+  lines, `Total rows in DB: 24`. (First attempt without `PYTHONPATH=/app`
+  hit `ModuleNotFoundError: No module named 'app'` — same class of issue
+  as `seed_presets.py` in an earlier session; plain script invocation
+  doesn't get the app root on `sys.path` the way pytest's `rootdir`
+  resolution does.)
+- **Verified for real, twice**: 294/294 pytest after batch 2 landed
+  (`test_learn.py` at 14/14), ruff clean, mypy unchanged at the
+  pre-existing 9-error baseline (`cookies.py`/`main.py`). Then re-ran
+  `pytest tests/test_learn.py -v` a second time *after* the real seed —
+  14/14 again, this time with `test_no_seeded_content_uses_forbidden_phrases`
+  actually exercising the 24 real rows instead of passing trivially over
+  an empty table.
+
+**Glossary side of Slice B is complete.** Articles content, Slice C
+(contextual `<MetricLabel>` definitions), and Slice D (Learn section
+pages, onboarding, restyle sweep) are all per `docs/PROMPT8_PLAN.md`'s
+own sequencing and none have been started.
+
 ### Learned
 
 **Three failures this session were silent and looked like success.** The
@@ -2274,3 +2362,133 @@ docstring describes, not a gap.
 - Both `Still open` items carried over from the Slice A session
   (`ThemeToggle`'s display-state bug, the unescaped news-content HTML)
   remain open — untouched this session.
+
+## Session: 2026-08-07 — Prompt 8 Slice C (contextual metric definitions)
+
+Per PROMPT8_PLAN.md's sequencing note, C's plumbing didn't need to wait
+for D. Backend and frontend both written and self-reviewed this session;
+**not yet run for real** — this sandbox's `npm ci` could not produce a
+working `node_modules` (see "Sandbox friction" below), so `tsc`/`npm
+test`/production build all still need to happen on the real Docker
+toolchain before this is trustworthy. Backend `ruff`/`mypy` were
+available in-sandbox this session (unlike prior sessions) and are clean;
+real `pytest` against the seeded dev DB is still owed.
+
+### Built
+
+- **`backend/tests/test_metrics_glossary_coverage.py`** (new) — the
+  permanent regression guard PROMPT8_PLAN.md asks for: every
+  `METRICS` key must have a matching `content.glossary_terms` slug.
+  Deliberately *not* designed to pass trivially on an empty table (unlike
+  the forbidden-phrases test) — per the plan's own framing, failing loudly
+  with N missing slugs is meant to be a worklist, not quietly green.
+- **`frontend/src/components/Popover.tsx`** (new) — the first
+  floating-disclosure primitive in the codebase. Portals to
+  `document.body` with `position: fixed` coordinates read from the
+  trigger's real screen position, specifically because `<MetricLabel>`
+  has to sit inside horizontally-scrolling tables (`FinancialsTable`,
+  `CompareTable`) where an inline absolutely-positioned panel would clip
+  against `overflow-x: auto` or scroll away from its trigger. Real
+  `<button>`, `aria-expanded`, `aria-describedby` (not `title`), Escape
+  closes and returns focus, a visible close button for touch users, and
+  closes on an outside click via `mousedown` rather than `pointerdown` —
+  chosen deliberately since real mobile browsers synthesize a mousedown
+  after a tap and `PointerEvent` support is uneven across test
+  environments.
+- **`frontend/src/components/MetricLabel.tsx`** (new) — wraps a metric's
+  display name with a Popover that fetches its glossary definition
+  (`GET /learn/glossary/{metric}`) on first open only, via a new
+  `fetchGlossaryTerm` in `session.ts` with a module-level cache (a metric
+  like "pe" renders many times per page). **Deviates from the plan's
+  "links through to the full glossary entry"**: Slice D, which owns the
+  Learn section's routes, hasn't been built, and its own spec only
+  commits to `/learn/[slug]` for *articles* — a link today would 404.
+  Substituted with `long_explanation` rendered inline in the popover
+  instead of a separate page. Flagged in the component's own docstring
+  to revisit once Slice D defines a real glossary-term route.
+- Swapped into all 4 sites named in the plan: screener result headers,
+  `FinancialsTable`/`CompareTable` row labels, `WatchlistTable` column
+  headers. `RuleBuilder`'s metric `<select>` gets a `showLabel={false}`
+  affordance beside the select (a popover can't live inside an
+  `<option>`), describing whichever metric is currently chosen.
+- Two `.test.tsx` files (`Popover`, `MetricLabel`) covering keyboard
+  reachability, `aria-expanded`/`aria-describedby`, Escape-to-close,
+  outside-click-to-close, the visible close button, lazy fetch-on-open,
+  no-refetch-on-reopen, and error/retry.
+
+### A real bug caught by manual review, not by a test run
+
+Placing `<MetricLabel>` inside a `<th>` breaks the accessible-name
+computation for that header cell: without an explicit override, a
+`<th>`'s name is computed from *all* descendant content, including the
+popover trigger's own `aria-label` ("Definition of P/E") — so a "P/E"
+row header's real accessible name became "P/E Definition of P/E". This
+would have silently broken `CompareTable.test.tsx` and
+`FinancialsTable.test.tsx`'s existing `getByRole("rowheader"/
+"columnheader", { name: "P/E" })` assertions (exact-match), and more
+importantly would have been a genuine screen-reader regression in
+production, independent of any test. Caught by reading the accessible-
+name algorithm through rather than running the suite (which this sandbox
+couldn't do — see below). Fixed by pinning `aria-label={label}` directly
+on every `<th>` that now contains a `MetricLabel`, at all 4 swap-in
+sites — the header's name stays exactly the plain label; the info
+button keeps its own separate accessible name for when it's focused
+directly.
+
+### Sandbox friction (new this session, not seen in prior ones)
+
+This sandbox had `ruff`/`mypy` pre-installed for the first time across
+this project's history, and backend verification ran for real here
+(`ruff check` clean, `mypy` clean on the new test file). Frontend was a
+different story: `npm ci` in this sandbox repeatedly produced a
+corrupted `node_modules` (a `typescript` package with a `bin/tsc` but no
+`lib/tsc.js`, `node_modules/.bin` left empty even after a from-scratch
+reinstall), and a `rm -rf node_modules` retry hit `Operation not
+permitted` on individual files rather than completing — most likely an
+artifact of an earlier backgrounded install that kept running past its
+own tool-call boundary with different effective permissions. This is the
+same class of thing the 2026-08-03 session already documented
+("Housekeeping: frontend/node_modules on the host was left in a broken,
+partially-installed state by sandbox npm install attempts") — repeated
+here despite that precedent, and worth remembering harder next time:
+don't attempt `npm ci` in this sandbox at all, since `C:\FP` is the same
+bind-mounted folder the real Docker toolchain uses and a messy
+`node_modules` on the host is dead weight at best. It's already shadowed
+by the `frontend_node_modules` named volume in dev, so this is harmless
+to the real environment, but should be deleted from a real shell.
+
+### Verified for real on the dev machine — Slice C is done
+
+All six commands run by the user against the real Docker stack, not
+self-reported:
+
+- **Backend: 295/295 passed, 88% coverage**
+  (`test_metrics_glossary_coverage.py` at 100%, one test, confirming
+  every real `METRICS` key has a seeded glossary slug against the actual
+  dev DB — not an empty table). `ruff check .` — all checks passed.
+  `mypy app` — 9 errors, all in `cookies.py`/`main.py`, the same
+  pre-existing baseline this project has carried since the mypy-triage
+  session; zero new errors from this session's code.
+- **Frontend: `tsc --noEmit` clean.** `npm test` — 212/212 across 28
+  files, including the two new suites (`Popover.test.tsx` 9/9,
+  `MetricLabel.test.tsx` 6/6) and, more importantly, `CompareTable.test.tsx`
+  (7/7) and `FinancialsTable.test.tsx` (6/6) — the direct regression
+  check for the `aria-label` fix, confirming the `rowheader`/
+  `columnheader` accessible-name computation actually resolved as
+  intended rather than just in theory. The pre-existing
+  `ValuationHistory`/`ShareholdingTrend` act()-warning noise is the same
+  known, documented issue from the Prompt 5 sessions — unrelated to this
+  work, unchanged.
+- **Production build (`--no-cache`) succeeded.** Route table unremarkable
+  — `/screener` renders static (`○`), which is correct and different
+  from the earlier home-page bug: the screener page's data fetching is
+  entirely client-side (`useAsyncResource`), so there's no SSR fetch to
+  fail at build time the way the home page's `Promise.allSettled`
+  sections once did.
+
+**Not yet done, flagged rather than assumed fine:** a real visual check
+(Claude in Chrome, same discipline as the Slice A pass) that the popover
+doesn't clip against the horizontal scroll container in
+`FinancialsTable`/`CompareTable` and repositions sensibly near the right
+edge of the viewport — the test suite verifies the accessibility
+contract and the fetch/cache behaviour, not actual on-screen geometry.

@@ -22,6 +22,7 @@
 
 import { useState } from "react";
 
+import { MetricLabel } from "@/components/MetricLabel";
 import {
   EM_DASH,
   formatIndianCurrencyScaled,
@@ -34,34 +35,55 @@ type Basis = "annual" | "quarterly";
 
 type Row<T> = {
   label: string;
+  /**
+   * The METRICS registry key for this row, when one exists -- rows
+   * carry a <MetricLabel> definition popover only when it does.
+   * "Operating profit" and "OPM" are computed/persisted fields
+   * (parse_stock_financials) that were never added to the screener's
+   * whitelisted METRICS registry, so they render as plain text rather
+   * than a dead info icon with no glossary entry behind it.
+   */
+  metric?: string;
   /** Rendered value per period. Must return EM_DASH for absent data. */
   render: (period: T) => string;
 };
 
 const ANNUAL_ROWS: Row<AnnualPeriod>[] = [
-  { label: "Revenue", render: (p) => formatIndianCurrencyScaled(p.revenue) },
+  { label: "Revenue", metric: "revenue", render: (p) => formatIndianCurrencyScaled(p.revenue) },
   {
     label: "Operating profit",
     render: (p) => formatIndianCurrencyScaled(p.operating_profit),
   },
   { label: "OPM", render: (p) => formatPercent(p.opm_pct) },
-  { label: "Net profit", render: (p) => formatIndianCurrencyScaled(p.net_profit) },
-  { label: "EPS", render: (p) => formatRatio(p.eps) },
-  { label: "Net margin", render: (p) => formatPercent(p.net_margin) },
-  { label: "ROE", render: (p) => formatPercent(p.roe) },
-  { label: "ROCE", render: (p) => formatPercent(p.roce) },
-  { label: "Debt / equity", render: (p) => formatRatio(p.debt_to_equity) },
+  {
+    label: "Net profit",
+    metric: "net_profit",
+    render: (p) => formatIndianCurrencyScaled(p.net_profit),
+  },
+  { label: "EPS", metric: "eps", render: (p) => formatRatio(p.eps) },
+  { label: "Net margin", metric: "net_margin", render: (p) => formatPercent(p.net_margin) },
+  { label: "ROE", metric: "roe", render: (p) => formatPercent(p.roe) },
+  { label: "ROCE", metric: "roce", render: (p) => formatPercent(p.roce) },
+  {
+    label: "Debt / equity",
+    metric: "debt_to_equity",
+    render: (p) => formatRatio(p.debt_to_equity),
+  },
 ];
 
 const QUARTERLY_ROWS: Row<QuarterlyPeriod>[] = [
-  { label: "Revenue", render: (p) => formatIndianCurrencyScaled(p.revenue) },
+  { label: "Revenue", metric: "revenue", render: (p) => formatIndianCurrencyScaled(p.revenue) },
   {
     label: "Operating profit",
     render: (p) => formatIndianCurrencyScaled(p.operating_profit),
   },
   { label: "OPM", render: (p) => formatPercent(p.opm_pct) },
-  { label: "Net profit", render: (p) => formatIndianCurrencyScaled(p.net_profit) },
-  { label: "EPS", render: (p) => formatRatio(p.eps) },
+  {
+    label: "Net profit",
+    metric: "net_profit",
+    render: (p) => formatIndianCurrencyScaled(p.net_profit),
+  },
+  { label: "EPS", metric: "eps", render: (p) => formatRatio(p.eps) },
 ];
 
 function BasisToggle({
@@ -156,9 +178,22 @@ function PeriodTable<T>({
             <tr key={row.label} className="border-b border-border/40">
               <th
                 scope="row"
+                // Pinned explicitly: without it, this cell's accessible
+                // name would be computed from all descendant content,
+                // including <MetricLabel>'s own info-button aria-label
+                // ("Definition of Revenue") appended after the visible
+                // text -- a real screen-reader regression, not just a
+                // test-matching one. The row's name stays exactly the
+                // metric label; the info button keeps its own separate
+                // accessible name for when it's focused directly.
+                aria-label={row.label}
                 className="sticky left-0 bg-base py-2.5 pr-6 text-left font-normal text-text-secondary"
               >
-                {row.label}
+                {row.metric ? (
+                  <MetricLabel metric={row.metric} label={row.label} />
+                ) : (
+                  row.label
+                )}
               </th>
               {periods.map((period, i) => {
                 const value = row.render(period);

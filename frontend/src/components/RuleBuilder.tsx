@@ -18,6 +18,7 @@
  * the value field is the only free input and it is `type="number"`.
  */
 
+import { MetricLabel } from "@/components/MetricLabel";
 import type { ScreenerMetric } from "@/lib/types";
 
 // Rendered wording for the operator vocabulary the server sends. Unknown
@@ -66,18 +67,26 @@ export function RuleBuilder({
         >
           Metric
         </label>
-        <select
-          id={`${idPrefix}-metric`}
-          value={rule.metric}
-          onChange={(e) => onChange({ ...rule, metric: e.target.value })}
-          className="rounded-md border border-border bg-surface px-3 py-2 text-body text-text-primary focus:border-accent focus:outline-none"
-        >
-          {metrics.map((metric) => (
-            <option key={metric.name} value={metric.name}>
-              {metric.display_name}
-            </option>
-          ))}
-        </select>
+        <div className="flex items-center gap-1.5">
+          <select
+            id={`${idPrefix}-metric`}
+            value={rule.metric}
+            onChange={(e) => onChange({ ...rule, metric: e.target.value })}
+            className="rounded-md border border-border bg-surface px-3 py-2 text-body text-text-primary focus:border-accent focus:outline-none"
+          >
+            {metrics.map((metric) => (
+              <option key={metric.name} value={metric.name}>
+                {metric.display_name}
+              </option>
+            ))}
+          </select>
+          {/* A popover can't live inside an <option>, so the definition
+              affordance sits beside the select and describes whichever
+              metric is currently chosen -- see MetricLabel's showLabel doc. */}
+          {selected ? (
+            <MetricLabel metric={selected.name} label={selected.display_name} showLabel={false} />
+          ) : null}
+        </div>
       </div>
 
       <div className="flex flex-col gap-1.5">

@@ -166,3 +166,64 @@ def test_parse_mutual_fund_item_keeps_star_rating() -> None:
     }
     parsed = parsers.parse_mutual_fund_item(raw)
     assert parsed["star_rating"] == 4
+
+
+def test_parse_stock_recent_news_decodes_entities_and_strips_tags() -> None:
+    """Found live on /company/INFY 2026-08-07: IndianAPI's recentNews
+    copies publisher text through unsanitized. Real captured headline and
+    summary strings, verbatim, from that inspection."""
+    raw = {
+        "companyName": "Infosys Ltd.",
+        "companyProfile": {},
+        "currentPrice": {},
+        "financials": {},
+        "keyMetrics": {},
+        "stockCorporateActionData": {"bonus": [], "dividend": [], "splits": []},
+        "recentNews": [
+            {
+                "headline": (
+                    "Top Gainers &amp; Losers on 27 July: CarTrade Tech, "
+                    "Laurus Labs, Infosys, Atul, TBO Tek, Anant Raj among "
+                    "top gainers"
+                ),
+                "url": "https://example.com/a",
+                "date": "2026-07-27",
+                "summary": (
+                    "Motilal Oswal maintains a buy call with a target "
+                    "price of <span class='webrupee'>₹</span>1,170."
+                ),
+            }
+        ],
+    }
+
+    parsed = parsers.parse_stock(raw)
+    news = parsed["recent_news"][0]
+
+    assert "&amp;" not in news["headline"]
+    assert "Top Gainers & Losers on 27 July" in news["headline"]
+    assert "<span" not in news["summary"]
+    assert "target price of ₹1,170." in news["summary"]
+    # url/date are untouched -- the cleaner only ever runs on the
+    # known-plain-text fields.
+    assert news["url"] == "https://example.com/a"
+    assert news["date"] == "2026-07-27"
+
+
+def test_parse_news_item_decodes_entities_and_strips_tags() -> None:
+    raw = {
+        "title": "Research &amp; Development spend rises",
+        "summary": "See <b>full</b> report &mdash; details inside.",
+        "url": "https://example.com/b",
+        "image_url": None,
+        "pub_date": "2026-07-27",
+        "source": "Mint",
+        "topics": ["markets"],
+    }
+    parsed = parsers.parse_news_item(raw)
+    assert parsed["title"] == "Research & Development spend rises"
+    assert parsed["summary"] == "See full report — details inside."
+
+
+def test_clean_news_text_passes_through_plain_strings_and_non_strings() -> None:
+    assert parsers._clean_news_text("Plain headline, no markup") == "Plain headline, no markup"
+    assert parsers._clean_news_text(None) is None

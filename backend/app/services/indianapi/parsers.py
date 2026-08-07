@@ -46,6 +46,8 @@ and treats any occurrence outside client.py as a rule violation).
 
 from __future__ import annotations
 
+import html
+import re
 from typing import Any
 
 
@@ -59,6 +61,39 @@ def _get(d: dict | None, *path: str) -> Any:
             return None
         cur = cur.get(key)
     return cur
+
+
+_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def _clean_news_text(value: Any) -> Any:
+    """Decode HTML entities and strip embedded markup from free-text news
+    fields.
+
+    Found 2026-08-07 via live inspection of /company/INFY: IndianAPI's
+    `recentNews` copies publisher text through unsanitized. Real captured
+    headlines contain literal '&amp;' where an ampersand belongs ("Top
+    Gainers &amp; Losers on 27 July"), and summaries contain stray inline
+    tags such as `<span class='webrupee'>₹</span>1,170` — React renders
+    both as literal on-page text rather than as "&" and "₹1,170", since
+    React auto-escapes text children and never parses markup out of a
+    string value it's given.
+
+    This is applied at parse time, not read time, consistent with rule 2's
+    "stripped before storage, never at read time" discipline elsewhere in
+    this module — a `recent_news` row that reaches the database already
+    carries the artifact if this isn't done here.
+
+    Tags are stripped (not rendered) — this app has no legitimate use for
+    embedded markup in headline/summary text, and rendering arbitrary
+    third-party HTML would mean trusting it. Only ever called on
+    known-plain-text fields (headline/title/summary), never on url/date.
+    """
+    if not isinstance(value, str):
+        return value
+    without_tags = _TAG_RE.sub("", value)
+    decoded = html.unescape(without_tags)
+    return re.sub(r"\s+", " ", decoded).strip()
 
 
 def parse_stock(raw: dict) -> dict:
@@ -93,10 +128,10 @@ def parse_stock(raw: dict) -> dict:
         },
         "recent_news": [
             {
-                "headline": item.get("headline"),
+                "headline": _clean_news_text(item.get("headline")),
                 "url": item.get("url"),
                 "date": item.get("date"),
-                "summary": item.get("summary"),
+                "summary": _clean_news_text(item.get("summary")),
             }
             for item in (raw.get("recentNews") or [])
             if isinstance(item, dict)
@@ -238,8 +273,8 @@ def parse_corporate_actions(raw: dict) -> dict:
 
 def parse_news_item(raw: dict) -> dict:
     return {
-        "title": raw.get("title"),
-        "summary": raw.get("summary"),
+        "title": _clean_news_text(raw.get("title")),
+        "summary": _clean_news_text(raw.get("summary")),
         "url": raw.get("url"),
         "image_url": raw.get("image_url"),
         "pub_date": raw.get("pub_date"),

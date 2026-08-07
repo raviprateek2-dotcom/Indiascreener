@@ -2538,3 +2538,126 @@ scope.
 
 **Still needs a commit**: the `route.ts` allowlist fix above is written
 and verified live but not yet committed.
+
+### 2026-08-07, continued — closing out the three carryover errors before Slice D
+
+User's directive: "we must resolve errors and complete prompt 8 and then
+move according to the plan." Read as the three concrete bugs open at the
+end of the visual pass above (ThemeToggle display state, the `<html>`
+hydration warning, and the previously-logged unescaped-HTML news
+content), not the pre-existing mypy backlog or the broken host
+`node_modules` toolchain — both already tracked as separate, predating
+debt.
+
+**`<html>` className hydration warning — root-caused and fixed.**
+`themeInitScript` (in `frontend/src/lib/theme.ts`) runs before hydration
+and calls `classList.add("light"|"dark")` directly on
+`document.documentElement`, by design — it's what prevents a flash of
+the wrong theme on load. But nothing in `layout.tsx`'s own JSX ever adds
+that class, so React's hydration reconciler saw the script's earlier
+mutation as a mismatch and logged the warning on every single page load.
+Fixed by adding `suppressHydrationWarning` to the `<html>` element in
+`frontend/src/app/layout.tsx`, scoped to that one element, with a comment
+explaining why the mismatch is deliberate. Verified live: after the dev
+server's full rebuild (changing the root layout forces one, several
+`wait` cycles before the page rendered again), the warning no longer
+appears on a fresh `/company/ABB` load. A later "1 Issue" badge on a
+different page load was confirmed to be the already-documented, unrelated
+Grammarly extension DOM patch, not a recurrence.
+
+**ThemeToggle display-state bug — investigated, not independently
+reproduced.** Set Light explicitly and reloaded `/`, `/screener`,
+`/compare`, `/funds`, and `/company/ABB` roughly 20 times across varied
+wait durations, zoomed on the toggle each time. Every fully-settled
+capture showed "LIGHT" correctly selected; a few captures were
+inconclusive due to page-load timing, not evidence of the bug. Could not
+catch it reproducing this session. The working theory — that the
+`<html>` hydration mismatch above may have disrupted React's hydration
+bookkeeping for `useSyncExternalStore` elsewhere in the tree, including
+`ThemeToggle`'s subscription — is plausible and temporally correlated
+with the fix, but unproven. Recorded honestly as theorized, not
+confirmed: if this resurfaces after the hydration fix ships, it has a
+cause independent of the one theorized here.
+
+**Unescaped-HTML news content on `/company/[symbol]` — root-caused and
+fixed.** Live inspection of `/company/INFY`'s News section (via
+`get_page_text`, since a mid-navigation script timeout made screenshots
+unreliable there) turned up two distinct artifacts in the same feed:
+literal `&amp;` where an ampersand belongs ("Top Gainers &amp; Losers on
+27 July: CarTrade Tech, Laurus Labs, Infosys..."), and a raw inline tag
+surviving into visible text ("target price of `<span
+class='webrupee'>₹</span>`1,170."). Both are real IndianAPI
+`recentNews`/`.../news` values, copied through
+`app/services/indianapi/parsers.py` with zero HTML entity decoding or
+tag stripping — `NewsFeed.tsx` itself was already confirmed clean earlier
+(plain React text children, no `dangerouslySetInnerHTML`), so React's
+default escaping was faithfully rendering exactly what the parser
+stored.
+
+Fixed with a new `_clean_news_text()` helper in `parsers.py` (strips
+tags via regex, then `html.unescape()`s the remainder, then collapses
+whitespace) applied to the four known-plain-text fields that carry news
+copy: `parse_stock`'s `recent_news[].headline`/`.summary`, and
+`parse_news_item`'s `title`/`summary`. Applied at parse time, per this
+module's existing "stripped before storage, never at read time"
+discipline — consistent with CLAUDE.md rule 2's own reasoning, extended
+here to HTML sanitization rather than field exclusion. `url`/`date`
+fields are untouched.
+
+**Real gotcha found while tracing this through, not just the parser
+bug**: `app/worker.py`'s `_ingest_one_stock` dedupes per-company news by
+`source_url` — `if url in existing_urls: continue` — so rows already
+sitting in `content.news_articles` from before this fix will never be
+re-ingested and would keep showing the raw artifact forever even after
+today's daily cron run picks up the parser fix for new articles. Added
+`scripts/backfill_news_text.py`, a one-time idempotent cleanup
+(`_clean_news_text` on already-clean text is a no-op) that rewrites
+every existing row's `title`/`summary` in place. Needs to be run once
+against the real dev/prod DB — `docker compose exec backend python
+scripts/backfill_news_text.py` — the parser fix alone does not clean
+existing data.
+
+**Verification, real evidence — sandbox pass, then the real Docker run:**
+
+- Sandbox: this sandbox's Python is 3.10 and the project requires 3.11+
+  (confirmed again this session — `app/api/routers/account.py`'s `from
+  datetime import UTC` fails to import under 3.10), so the full suite
+  couldn't run here as a fresh `pytest` invocation. Ran the new/changed
+  test file directly against `app.services.indianapi.parsers` bypassing
+  `conftest.py`: all 9 tests in `tests/test_indianapi_parsers.py` pass.
+  `ruff check` and `ruff format --check` both pass on all three
+  changed/added files.
+- **Real Docker run, user-executed and pasted back:**
+  `docker compose exec backend pytest --cov` → **298/298 passed**, 88%
+  coverage (295 baseline + the 3 new parser tests). `ruff check .` — all
+  checks passed. `mypy app` — same 9 errors, same two files
+  (`cookies.py`, `main.py`), same as the documented pre-existing
+  baseline — zero new errors from this block's code.
+  `docker compose exec backend env PYTHONPATH=/app python
+  scripts/backfill_news_text.py` → **`Inspected 731 news_articles rows,
+  cleaned 317.`** (First attempt without `PYTHONPATH=/app` hit
+  `ModuleNotFoundError: No module named 'app'` — the same documented
+  `scripts/seed_presets.py` gotcha from the Prompt 4 session, not a bug
+  in the new script; fixed by adding the env var to the invocation and
+  to the script's own docstring so the trap isn't repeated next time.)
+  317 of 731 rows actually had the artifact — real confirmation this
+  was a widespread bug, not an INFY-only edge case.
+- **Live re-verification on `/company/INFY` after the backfill**: the
+  two exact artifacts originally found are both gone. "Top Gainers &
+  Losers on 27 July: CarTrade Tech, Laurus Labs, Infosys..." now reads
+  with a real ampersand, not `&amp;`. The Motilal Oswal summary now
+  reads "target price of ₹1,170." with a plain rupee glyph, not the
+  raw `<span class='webrupee'>₹</span>` tag. Every other headline/
+  summary on the page (10 articles checked) reads clean.
+
+All three carryover errors from the visual pass are now closed: the
+`<html>` hydration warning (fixed, verified live), the ThemeToggle bug
+(investigated, honestly recorded as unreproduced/theorized rather than
+fixed), and the news-content bug (fixed, verified live end to end
+including the backfill of existing data).
+
+**Commits**: still pending as of this write-up — `layout.tsx`,
+`parsers.py`, `tests/test_indianapi_parsers.py`, and
+`scripts/backfill_news_text.py` are all written and now verified for
+real (Docker suite + live browser) but not yet committed. Next: commit,
+then move into Slice D per the plan.

@@ -3481,4 +3481,50 @@ admin`, `docker compose exec backend mypy app` (only ruff/mypy-on-touched-
 files ran in-sandbox), and a live `/admin` check in a real browser
 (promote an account via `scripts/promote_admin.py`, then re-trigger a
 job, review a flag, view budget usage, search/disable/reactivate/export/
-delete an account for real). Not committed yet pending that handoff.
+delete an account for real). **Committed as `06b8390`** once the frontend
+half was built, verified (isolated-`/tmp` `tsc`/`eslint`/full `vitest`
+suite — 243/243, catching and fixing the unconditional-fetch bug
+described above), and this file was updated.
+
+## Session: Prompt 13 (Ruthless Audit & Verification)
+
+Full report at `docs/AUDIT_PROMPT13.md` — report-only per BUILD_PLAN's
+own instruction for this prompt, no fixes applied in this pass.
+
+**Headline result:** every highest-priority item Prompt 13 names held up
+under fresh, adversarial re-checking — compliance field-stripping,
+split-adjustment correctness, cross-user isolation, XSS sanitization on
+the Learning layer, Redis cache wiring, and ingestion job-lock recovery.
+Two of these were tested live rather than by re-reading code: 12 real XSS
+payloads fired through `app/services/sanitize.py`'s actual sanitizer (all
+neutralized), and a from-scratch crash-recovery + 8-thread real-concurrency
+test against `fakeredis` (simulates actual Redis command semantics, used
+because this sandbox has no installable Redis daemon) for
+`app/services/indianapi/locking.py` — confirmed both self-healing recovery
+after a simulated hard-kill and exactly 1-of-8 threads winning a real
+concurrent race.
+
+**Two low-severity findings, no fixes applied yet (report-only pass):**
+`locking.py`'s lock-release path is a non-atomic GET-then-DELETE (narrow
+theoretical race, real but very low probability given TTLs are
+30–60 minutes and jobs run far faster); `parsers.parse_stock()` computes
+several fields (`company_name`, `industry`, `company_description`,
+`stock_technical_data`, `financials`, `key_metrics`,
+`corporate_action_summary`) that `worker.py` never actually uses — dead
+computation, not a compliance risk since nothing forbidden reaches
+storage.
+
+**Explicitly marked UNVERIFIED rather than guessed at**, per this
+prompt's own instruction: the full backend `pytest` suite (this sandbox
+has no Postgres/Redis, same constraint as every session before it — most
+PASS findings above came from targeted standalone execution or
+`fakeredis` simulation, not the real integration suite); a live
+cross-account breach attempt against a running server (code-tracing gives
+high confidence, but Prompt 13 asks for the live version specifically);
+the crash-recovery/concurrency test against a real (non-simulated) Redis
+daemon; and everything already known to be unbuilt (Prompt 9's remaining
+infrastructure, Prompt 12 in full).
+
+Full evidence, file:line references, and the complete prioritized punch
+list are in `docs/AUDIT_PROMPT13.md` — this entry is a summary, not a
+substitute for it.

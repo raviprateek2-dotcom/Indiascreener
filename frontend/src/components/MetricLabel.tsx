@@ -28,6 +28,7 @@
 
 import { useCallback, useRef, useState } from "react";
 
+import { trackMetricTooltip } from "@/lib/analytics";
 import { fetchGlossaryTerm } from "@/lib/session";
 import type { GlossaryTerm } from "@/lib/types";
 
@@ -81,6 +82,7 @@ export function MetricLabel({ metric, label, className = "", showLabel = true }:
   const handleOpenChange = useCallback(
     (open: boolean) => {
       if (!open || requestedRef.current) return;
+      trackMetricTooltip(metric);
       requestedRef.current = true;
       setLoading(true);
       setError(null);

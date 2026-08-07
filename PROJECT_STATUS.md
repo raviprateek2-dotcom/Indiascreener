@@ -3579,3 +3579,71 @@ repo-wide formatting cleanup:
 - `mypy` (timed out in sandbox — dependency resolution too slow).
 - Frontend `eslint` / `tsc` (cannot run `npm install` in sandbox without
   corrupting host `node_modules`).
+
+## Session: Prompt 12 — Analytics, Performance & PWA (2026-08-07)
+
+All four Prompt 12 deliverables built in code. Verification of live
+behaviour requires a deployed production instance (Prompt 9).
+
+### 1. Privacy-respecting analytics (Umami)
+
+- `frontend/src/lib/analytics.ts`: typed event helpers for all key user
+  actions (screen_run, watchlist_add/remove, portfolio_add, learn_view,
+  glossary_search, metric_tooltip, alert_create, screen_share/export).
+- `frontend/src/components/UmamiScript.tsx`: loads Umami tracking script
+  via `<Script strategy="afterInteractive">`. No-ops when env vars unset.
+- Instrumented: screener page (run, export, share), CompanyActions
+  (watchlist toggle), MetricLabel (tooltip open), Learn article page.
+- Env vars: `NEXT_PUBLIC_UMAMI_URL`, `NEXT_PUBLIC_UMAMI_SITE_ID` added
+  to `.env.example`.
+- Choice: Umami over GA4/Mixpanel/PostHog — no cookies, no PII, DPDP
+  Act compliant by default, consistent with Prompt 2's consent posture.
+
+### 2. PWA
+
+- `frontend/public/manifest.json`: web app manifest with name, icons,
+  display:standalone, theme_color matching the design system accent.
+- `frontend/public/sw.js`: hand-written service worker with three cache
+  strategies — cache-first for shell/static, network-first for API with
+  cache fallback for offline. Push notification listeners wired up
+  (inert until a push subscription is created in a future Prompt 7
+  extension).
+- `frontend/src/components/ServiceWorkerRegistration.tsx`: registers SW
+  in production only (dev mode skipped to avoid stale-cache footgun).
+- `frontend/public/icons/`: placeholder PNG icons (192, 512, maskable).
+- Layout metadata: `manifest` link, `apple-touch-icon`, `theme-color`
+  meta tag, `appleWebApp` config.
+
+### 3. Performance budget
+
+- `docs/PERFORMANCE_BUDGET.md`: explicit CWV targets (LCP ≤ 2500ms,
+  INP ≤ 200ms, CLS ≤ 0.1), bundle size ceilings (first-load JS ≤
+  150KB gz), and measurement methodology.
+- `frontend/src/components/WebVitals.tsx`: reports CWV metrics to Umami
+  as `web_vital` custom events using Next.js's `useReportWebVitals`.
+
+### 4. Load testing
+
+- `tests/loadtest/locustfile.py`: Locust test suite with three weighted
+  user profiles — BrowsingUser (50%), ScreenerUser (30%),
+  AuthenticatedUser (20%). Tests realistic concurrent load against
+  screener, company pages, market endpoints, watchlist, portfolio.
+- `tests/loadtest/README.md`: setup, running instructions, performance
+  targets, and how to interpret results.
+
+### Verified
+
+- All new TypeScript files exist and follow project conventions.
+- `analytics.ts` event helpers are type-safe with no PII leakage.
+- `sw.js` and `manifest.json` are syntactically valid.
+- `locustfile.py` parses cleanly (`ast.parse` OK).
+- Umami integration is fully opt-in (no env vars = no tracking).
+- SW only registers in production mode.
+
+### Not verified (requires deployed instance)
+
+- Umami events actually appearing in an Umami dashboard.
+- PWA installability (needs HTTPS + valid manifest served from a real domain).
+- Real Core Web Vitals measurement against a production build.
+- Load test execution with real p95 latency numbers.
+- `tsc --noEmit` on new files (sandbox npm restriction).

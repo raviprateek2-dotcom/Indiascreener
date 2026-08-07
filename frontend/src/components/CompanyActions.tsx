@@ -20,6 +20,7 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 
 import { useSession } from "./SessionProvider";
+import { trackWatchlistAdd, trackWatchlistRemove } from "@/lib/analytics";
 import { addToWatchlist, fetchEnrichedWatchlist, removeFromWatchlist } from "@/lib/session";
 import { useAsyncResource } from "@/lib/useAsyncResource";
 
@@ -44,8 +45,10 @@ export function CompanyActions({ symbol, name }: { symbol: string; name: string 
     try {
       if (entry) {
         await removeFromWatchlist(entry.id);
+        trackWatchlistRemove(symbol);
       } else {
         await addToWatchlist(symbol);
+        trackWatchlistAdd(symbol);
       }
       watchlist.reload();
     } catch (caught) {

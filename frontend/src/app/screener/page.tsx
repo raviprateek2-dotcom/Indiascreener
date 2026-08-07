@@ -24,6 +24,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Disclaimer } from "@/components/Disclaimer";
 import { MetricLabel } from "@/components/MetricLabel";
 import { RuleBuilder, ruleToCondition, type Rule } from "@/components/RuleBuilder";
+import { trackScreenRun, trackScreenExport, trackScreenShare } from "@/lib/analytics";
 import { formatIndianCurrencyScaled, formatRatio } from "@/lib/format";
 import {
   exportScreen,
@@ -122,6 +123,7 @@ export default function ScreenerPage() {
     try {
       setResult(await runScreen({ query: built.query, limit: 100 }));
       setRanQuery(built.query);
+      trackScreenRun({ type: "fundamental", ruleCount: rules.length });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The screen couldn't be run.");
     }
@@ -138,6 +140,7 @@ export default function ScreenerPage() {
       link.download = `screen.${format}`;
       link.click();
       URL.revokeObjectURL(url);
+      trackScreenExport(format);
     } catch {
       setError("The export couldn't be generated.");
     }
@@ -152,6 +155,7 @@ export default function ScreenerPage() {
         query: ranQuery,
       });
       setShareUrl(`${window.location.origin}/screener?share=${shared.share_slug}`);
+      trackScreenShare();
     } catch {
       setError("A share link couldn't be created.");
     }

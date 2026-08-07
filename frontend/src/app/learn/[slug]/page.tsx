@@ -40,6 +40,7 @@ import { notFound } from "next/navigation";
 
 import { Disclaimer } from "@/components/Disclaimer";
 import { ScreenerLiveDemo } from "@/components/ScreenerLiveDemo";
+import { TrackLearnView } from "@/components/TrackLearnView";
 import { fetchArticleDetail } from "@/lib/api";
 
 type PageProps = {
@@ -84,6 +85,7 @@ export default async function LearnArticlePage({ params }: PageProps) {
       {article.slug === "how-screening-works" ? <ScreenerLiveDemo /> : null}
 
       <Disclaimer />
+      <TrackLearnView slug={slug} />
     </main>
   );
 }

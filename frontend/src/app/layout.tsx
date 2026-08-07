@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import { Fraunces, Inter } from "next/font/google";
 import "./globals.css";
 
+import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
 import { SessionProvider } from "@/components/SessionProvider";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { UmamiScript } from "@/components/UmamiScript";
+import { WebVitals } from "@/components/WebVitals";
 import { themeInitScript } from "@/lib/theme";
 
 // Design system typography — see tailwind.config.cjs and
@@ -28,6 +31,12 @@ export const metadata: Metadata = {
   title: "IndiScreener",
   description:
     "Fundamental and technical stock screening for Nifty 100 Indian listed companies. Informational only — not investment advice.",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "IndiScreener",
+  },
 };
 
 export default function RootLayout({
@@ -61,6 +70,9 @@ export default function RootLayout({
             hydration otherwise. Content is a fixed string from our own
             module — no user input reaches it. */}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <UmamiScript />
+        <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+        <meta name="theme-color" content="#c9a44a" />
       </head>
       {/* SessionProvider and ThemeProvider are client components wrapping
           server-rendered children — the pages themselves stay server
@@ -77,6 +89,8 @@ export default function RootLayout({
             {children}
           </SessionProvider>
         </ThemeProvider>
+        <ServiceWorkerRegistration />
+        <WebVitals />
       </body>
     </html>
   );

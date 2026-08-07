@@ -22,7 +22,7 @@ from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
-from app.models.portfolio import Holding, Transaction
+from app.models.portfolio import Transaction
 from app.models.users import (
     Account,
     Alert,
@@ -45,7 +45,6 @@ def anonymize_and_delete_user_data(db: Session, account: Account) -> None:
     db.execute(delete(WatchlistItem).where(WatchlistItem.user_id == user_id))
     db.execute(delete(Alert).where(Alert.user_id == user_id))
     db.execute(delete(LearningProgress).where(LearningProgress.user_id == user_id))
-    db.execute(delete(Holding).where(Holding.user_id == user_id))
     db.execute(delete(Transaction).where(Transaction.user_id == user_id))
     db.execute(delete(RefreshToken).where(RefreshToken.user_id == user_id))
     db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id == user_id))

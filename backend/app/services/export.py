@@ -20,7 +20,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.portfolio import Holding, Transaction
+from app.models.portfolio import Transaction
 from app.models.users import Account, Alert, AlertTrigger, LearningProgress, Screen, WatchlistItem
 
 
@@ -60,7 +60,6 @@ def build_export(db: Session, account: Account) -> dict[str, Any]:
         .scalars()
         .all()
     )
-    holdings = db.execute(select(Holding).where(Holding.user_id == account.id)).scalars().all()
     transactions = (
         db.execute(select(Transaction).where(Transaction.user_id == account.id)).scalars().all()
     )
@@ -83,7 +82,11 @@ def build_export(db: Session, account: Account) -> dict[str, Any]:
         "alert_triggers": _rows_as_dicts(alert_triggers, exclude=set()),
         "screens": _rows_as_dicts(screens, exclude={"user_id"}),
         "learning_progress": _rows_as_dicts(learning_progress, exclude={"user_id"}),
-        "portfolio_holdings": _rows_as_dicts(holdings, exclude={"user_id"}),
+        # Current holdings, cost basis, XIRR, and realized gains are all
+        # computed from this ledger (app/services/portfolio.py), not
+        # stored separately -- the raw transactions below are the
+        # complete record; there's no second table of derived figures to
+        # also export.
         "portfolio_transactions": _rows_as_dicts(transactions, exclude={"user_id"}),
     }
 

@@ -2952,3 +2952,141 @@ Expect `created: how-to-read-a-pl`, `created: candlestick-patterns`, …
 
 Nothing from this block committed yet — commit after the above is
 confirmed.
+
+## Session: Prompt 10 backend (Portfolio Tracking)
+
+With Prompt 8 closed out, checked BUILD_PLAN.md's dependency graph for
+what's genuinely left. Prompts 5-7 turned out to already be fully done
+(frontend included) — an earlier message this session wrongly claimed
+Prompt 5's frontend hadn't started; re-reading further into this file
+corrected that. Prompt 9 (production deployment) needs a real domain,
+VPS, and CDN account — provisioning only the user can do — and Prompts
+11-12 depend on it. Prompt 10 (Portfolio Tracking) was the only
+fully in-repo, buildable-now piece, so that's what this session built.
+
+**Real schema conflict resolved before writing any service code**:
+`app/models/portfolio.py` had two overlapping tables from the Prompt 2
+schema scaffold — `Holding` (one row per lot) and `Transaction` (a full
+buy/sell ledger with fees). BUILD_PLAN's FIFO cost basis, XIRR against
+real buy/sell timing, and realized capital-gains report all need the
+full ledger, not a static lot row. Confirmed with the user
+(AskUserQuestion) before building: `Transaction` is the sole source of
+truth, `Holding` is dropped via migration
+(`f4a1c8e93b56_drop_portfolio_holdings.py`) rather than left to drift out
+of sync with the real ledger — same reasoning as retiring
+`market_data.index_history`. `app/services/deletion.py` and
+`export.py` (DPDP scaffolding) both referenced `Holding` for account
+deletion/export; both updated in the same change to stop.
+
+**Built** (`app/services/portfolio.py`, `app/api/routers/portfolio.py`):
+- `match_fifo` — pure function, no DB access. Walks each symbol's
+  transactions in date order (tie-broken by insertion id, since a
+  same-day buy-then-sell can't be ordered by date alone), matches every
+  sell against the oldest remaining buy lot(s). Fees are allocated
+  per-unit at the transaction they belong to, so cost basis and proceeds
+  stay proportional across a lot split by a partial sell. A sell that
+  exceeds every buy lot on record is collected into `unmatched_sells`
+  rather than crashing or fabricating a zero-cost lot — same "flag,
+  don't fabricate" posture as `indianapi/validation.py`.
+- `compute_holdings` — open lots from `match_fifo`, priced against the
+  latest `PriceHistory` close per symbol. A symbol with no live price
+  reports `unrealized_pnl: null` and `price_available: false`, never a
+  fabricated zero.
+- `xirr` — dependency-free Newton's method over dated cash flows (no
+  numpy/scipy in this project; none needed for a one-off root-find).
+  Returns `None` rather than a non-converged number. `portfolio_xirr`
+  builds the cash-flow list (buys negative, sells positive, current
+  holdings value as a final flow priced at latest close) and calls it.
+- `capital_gains_report` — realized gains from `match_fifo`, scoped to
+  one FY (`'YYYY-YYYY'`, Apr-Mar, matching the label convention already
+  used for fundamentals in `worker.py::_annual_fiscal_year_label`),
+  classified short/long-term on the >365-day threshold.
+- CSV bulk import — validates every row before writing anything
+  (all-or-nothing; a tax-relevant ledger shouldn't end up half-imported
+  with no record of which rows landed). Takes the file's text content in
+  the JSON body rather than a multipart upload, since this app has no
+  `python-multipart` dependency yet and no other file-upload endpoint to
+  justify adding one — the frontend will read the File client-side
+  (FileReader) and post its text.
+- `CAPITAL_GAINS_DISCLAIMER` (`app/core/disclaimers.py`) — separate from
+  `SCREENING_DISCLAIMER`, tax-specific wording per BUILD_PLAN's explicit
+  call-out (informational only, not tax advice, doesn't account for
+  indexation/grandfathering). Attached to every endpoint that returns a
+  gain/loss figure: holdings, XIRR, capital gains.
+- Endpoints: `GET/POST /portfolio/transactions`, `DELETE
+  /portfolio/transactions/{id}`, `POST /portfolio/transactions/import`,
+  `GET /portfolio/holdings`, `GET /portfolio/xirr`, `GET
+  /portfolio/capital-gains`. Same per-user isolation shape as
+  `watchlist.py` (query-level `user_id` filter, 404 on cross-user
+  access — never a silent no-op that would let an id be enumerated).
+
+**Verified for real in this sandbox (no Postgres/Docker here, same
+constraint as every other backend session)**:
+- Installed `sqlalchemy` standalone and confirmed `app.models.portfolio`/
+  `core`/`market_data` and `app.services.portfolio` import cleanly with
+  no DB connection required at import time (config/settings are never
+  touched by this module).
+- **Ran the real `match_fifo`/`xirr`/`parse_financial_year` functions**
+  (not a reimplementation) against hand-built cases: oldest-lot-first
+  matching, short vs. long-term classification at the 365-day boundary,
+  fee allocation across a split lot (hand-computed cost basis 404 /
+  proceeds 596 / gain 192, confirmed exact), oversold flagged rather than
+  fabricated, same-day buy-then-sell ordered correctly by insertion id.
+  **XIRR's hand-verified case** (BUILD_PLAN's own verify step): a single
+  ₹10,000 buy held exactly 365 days, now worth ₹11,000 → returned
+  `0.10` (10%) to four decimal places, confirmed algebraically
+  (`11000/(1+r) = 10000 => r = 0.10`).
+- `ruff check` / `ruff format --check`: clean on every file touched.
+- `mypy --ignore-missing-imports`: zero new errors. Fixed several real
+  ones along the way — a `float(None)` guard in `_latest_close` that the
+  DB filter guarantees at runtime but mypy can't see, and switched the
+  computed-payload functions (`compute_holdings`, `portfolio_xirr`,
+  `capital_gains_report`) from an over-precise `dict[str, object]`
+  return type to a bare `dict`, matching `company_detail.py`'s own
+  convention for exactly this kind of heterogeneous derived output
+  rather than pushing narrowing pain onto every caller. The router
+  initially had a real bug mypy caught: `list_transactions` and
+  `record_transaction` were typed as returning the *Pydantic* response
+  model (`TransactionPublic`) when they actually return the SQLAlchemy
+  `Transaction` ORM object (FastAPI's `response_model=` handles the
+  conversion separately) — fixed to match `watchlist.py`'s own pattern,
+  where the function signature states the real runtime type and
+  `response_model=` is a separate, decorator-level concern. Remaining
+  mypy output is the pre-existing documented baseline in
+  `app/core/cookies.py` (Starlette's `set_cookie` overloads), unchanged.
+- Migration chain double-checked by walking every `revision`/
+  `down_revision` pair in `alembic/versions/*.py` — the new migration's
+  `down_revision` was initially set to the wrong parent
+  (`c3d9e15a7b84`, which would have forked the chain); corrected to the
+  real current head (`9326d4468538`).
+
+**Verified for real on the dev machine, closing out the sandbox-only
+pass above.** User ran the real commands against the real Postgres/
+Docker stack:
+
+- `docker compose exec backend pytest --cov -k portfolio` — first run:
+  **4 real failures**, all `ForeignKeyViolation` on
+  `transactions_user_id_fkey`. Root cause was in the tests, not the
+  app: `Transaction.user_id` has a genuine FK to `users.accounts.id`,
+  and four DB-level tests (`compute_holdings` ×2, `portfolio_xirr`,
+  `capital_gains_report`) were committing transactions against a bare
+  `uuid4()` with no backing account row — the sandbox's earlier "pure
+  function" checks never exercised this path since they never touched a
+  real FK-enforcing database. Fixed with an `_account` fixture that
+  creates a real `Account` row via the ORM before those tests run, same
+  pattern as `conftest.py`'s own `_seed_test_companies`. Re-run: **26/26
+  passed**.
+- `docker compose exec backend ruff check .` → clean.
+- `docker compose exec backend mypy app` → 9 errors, all pre-existing
+  baseline (`cookies.py`'s `set_cookie` overloads ×8,
+  `main.py:49`'s slowapi handler signature ×1) — zero new errors from
+  this session's code, confirmed by comparing against the documented
+  baseline rather than assuming.
+
+Prompt 10 backend is done and verified end-to-end: migration applies,
+real FIFO/XIRR/capital-gains logic runs against a real Postgres with a
+real FK-enforced schema, lint and type-checking both clean.
+
+**Frontend for Prompt 10 not started** — backend-first, same sequencing
+as every prior prompt. Manual entry form, CSV upload, holdings/P&L
+table, XIRR display, capital gains report UI all remain.

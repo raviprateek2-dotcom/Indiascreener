@@ -27,6 +27,7 @@ from app.api.routers import (
     funds,
     learn,
     market,
+    portfolio,
     screener,
     technical_screener,
     watchlist,
@@ -70,6 +71,7 @@ app.include_router(companies.router)
 app.include_router(market.router)
 app.include_router(funds.router)
 app.include_router(learn.router)
+app.include_router(portfolio.router)
 
 
 @contextmanager

@@ -274,58 +274,106 @@ make it worth paying for → charge → deepen → audit.**
 
 ---
 
-## Prompt 14 — Production Deployment & Staging · **L**
+## Prompt 14 — Deployment · **SPLIT: 14A local-first, 14B public**
 
-*Depends on: BUILD_PLAN Prompt 1. The only genuinely unbuilt item from the
-original plan. **Nothing in this series earns a rupee until this ships.***
+> **Amended (escape hatch, v2.2)**: v2.1 assumed a VPS from day one.
+> Decision taken: **host locally for now.** That is a reasonable call and
+> it has one large upside — the ingestion soak (15a) is the longest
+> calendar-blocked item in the entire plan and **does not need a public
+> server**. Starting that clock this week on a local machine is strictly
+> better than waiting weeks for infrastructure. Split accordingly.
 
-**Success metric**: a merged PR reaches production automatically, and a
-backup taken on day 1 is successfully restored on day 2.
+### Prompt 14A — Local Production Profile & Soak Readiness · **M**
+
+*Depends on: BUILD_PLAN Prompt 1. **Start here. Unblocks Prompt 15a
+immediately.***
+
+**Success metric**: the production compose profile runs unattended on the
+local machine for 7 days, ingesting real IndianAPI data on schedule, and a
+backup taken on day 1 restores cleanly into a scratch database on day 2.
 **Kill criterion**: if restore-from-backup fails, stop everything else
-until it works. A product holding user portfolios without a tested restore
-path is not launchable.
+until it works. A system holding portfolio data without a tested restore
+path is not something to build on.
+
+Goal is *production-shaped*, not *publicly reachable*. Everything here
+transfers unchanged to a VPS later — nothing is throwaway.
+
+- **Run the prod profile locally**: `docker-compose.yml` (not `.dev.yml`),
+  real build, no hot reload, restart policies on.
+- **PgBouncer** in front of PostgreSQL — screener aggregation plus the arq
+  worker will exhaust naive connection handling.
+- **Redis AOF persistence** — `snapshot_cache` and the screener cache
+  should survive restart rather than cold-starting into a thundering herd.
+- **Umami** self-hosted in the same compose stack, then set
+  `NEXT_PUBLIC_UMAMI_URL` / `NEXT_PUBLIC_UMAMI_SITE_ID`. Until these are
+  set, all Prompt 12 analytics silently no-op.
+- **Automated local backups on a schedule**, written to a *different
+  physical disk or a cloud bucket* — "off-machine" is the point. A backup
+  on the same disk as the database is not a backup.
+- **Restore drill**: restore yesterday's dump into a scratch database and
+  diff row counts. Automate it so it runs weekly and shouts on failure.
+- **Real secrets handling** — `.env` permissioned, never committed, never
+  logged. Same discipline as production, because these become production.
+- **Soak instrumentation**: confirm `ops.job_runs`, `ops.data_quality_flags`
+  and `ops.api_usage_log` populate, and that the Prompt 11 admin dashboard
+  renders them. This is the entire observation surface for Prompt 15a.
+- **Verify the Prompt 12 deferrals that a local prod build can settle**:
+  real Core Web Vitals against a production build, Locust run for real p95
+  and error-rate numbers, Umami events actually landing. PWA installability
+  needs HTTPS — defer to 14B or use a tunnel.
+
+**Local-hosting limits — be honest about these.** No public access, no
+CA-issued TLS, no PWA install, no SEO, and no external beta users without
+a tunnel. Home hosting is fine for soak and a tunnelled closed beta; it is
+**not** viable for a paid product (uptime, ISP terms, power, physical
+security, no static IP). 14B is required before Prompt 21 takes money.
+
+**Verify**: 7 unattended days with the worker running to schedule. Machine
+reboot recovers every container without manual intervention. **A backup
+actually restored into a scratch DB** — taken is not tested. Locust
+produces real numbers recorded against `docs/PERFORMANCE_BUDGET.md`. Admin
+dashboard shows real job history.
+
+### Prompt 14B — Public Deployment, Staging & CD · **L**
+
+*Depends on: 14A. **Required before Prompt 16 (SEO) and Prompt 21
+(payments). Optional before 15b if a tunnel is used instead.***
 
 Carry forward BUILD_PLAN Prompt 9 in full: VPS hosting, domain + TLS with
 automated renewal, reverse proxy terminating TLS and serving the Prompt 2
 security headers at the edge, CDN for static assets, continuous deployment
-from main with a working rollback path, automated off-machine backups,
-production secrets management, server hardening (SSH key-only, firewall,
-unattended security updates), external uptime monitoring alongside the
-existing Sentry.
+from main with a working rollback path, off-machine backups, production
+secrets management, server hardening (SSH key-only, firewall, unattended
+security updates), external uptime monitoring alongside the existing Sentry.
 
-**Additions — a staging environment.** There is currently no staging: only
+**Staging environment.** There is currently no staging: only
 `docker-compose.yml` and `docker-compose.dev.yml`, and one CI workflow.
 Deploying a payments product straight to production from main is not
-acceptable. Add a third compose profile and a CI path that deploys main to
+acceptable. Add a third compose profile and a CI path deploying main to
 staging automatically and production on manual promotion. Staging gets its
 own database, its own Razorpay **test** keys, and seeded data — never a
 copy of production user data.
 
-**Other additions since that prompt was written:**
-- **PgBouncer** — screener aggregation plus the arq worker will exhaust
-  naive connection handling.
-- **Redis AOF persistence** — `snapshot_cache` and the screener cache
-  should survive restart rather than cold-starting into a thundering herd.
-- **Umami** self-hosted, then set `NEXT_PUBLIC_UMAMI_URL` /
-  `NEXT_PUBLIC_UMAMI_SITE_ID`. Until set, all Prompt 12 analytics no-op.
-- **Font CDN cache headers** for Fraunces + Inter.
-- **Verify the Prompt 12 deferrals needing a real server**: PWA
-  installability, real Core Web Vitals against a production build,
-  `tests/loadtest/locustfile.py` run for real numbers, Umami events landing.
+**Interim option for 15b**: a Cloudflare Tunnel (or Tailscale Funnel)
+fronting the local 14A stack gives real TLS and a public hostname with no
+VPS, no port forwarding, and no static IP. Good enough for a 10–20 person
+closed beta. Not good enough to take payments on.
+
+**Also**: font CDN cache headers for Fraunces + Inter; PWA installability
+verified once real HTTPS exists.
 
 **Verify**: merged PR → staging → promoted → production, observed end to
-end. TLS valid, renewal mechanism confirmed. **A backup actually restored
-from off-machine storage** — taken is not tested. Simulated reboot recovers
-unattended. Rollback exercised for real, not just documented. Locust run
-produces real p95 and error-rate numbers recorded against
-`docs/PERFORMANCE_BUDGET.md`.
+end. TLS valid, renewal mechanism confirmed. Backup restored from
+off-machine storage. Simulated reboot recovers unattended. **Rollback
+exercised for real**, not just documented.
 
 ---
 
 ## Prompt 15 — Production Soak, Closed Beta & Unit Economics · **S build / 3–4 weeks calendar**
 
-*Depends on: Prompt 14. **Calendar-blocked, not effort-blocked — Prompts
-17–19 build during this.***
+*Depends on: Prompt 14A only — **15a does not need a public server.**
+Calendar-blocked, not effort-blocked; Prompts 17–19 build during it. 15b
+needs either 14B or a tunnel.*
 
 This prompt is mostly waiting and watching, and it is the highest-value
 prompt in the series. Every number that follows — pricing, alert caps,
@@ -954,23 +1002,30 @@ Prompt 15 is calendar-blocked. Building 17–19 during its soak window is the
 difference between a 6-month plan and a 9-month one.
 
 ```
-Month 1     14 ████████ deploy + staging
-Month 2     15 ░░░░░░░░░░░░░░░░ soak + beta + economics  (calendar)
-                17 ████████████ screener A→B→C→D          (parallel)
-Month 3        18 ██████████ stock page depth             (parallel)
-                19 ██████ discovery + a11y                (parallel)
+Week 1-2   14A ████ local prod profile + backups + restore drill
+Month 1-2  15a ░░░░░░░░░░░░░░░░░░ ingestion soak    (calendar, LOCAL — starts now)
+               17 ████████████ screener A→B→C→D     (parallel)
+Month 2-3      18 ██████████ stock page depth       (parallel)
+               19 ██████ discovery + a11y           (parallel)
+Month 3    14B ██████ public deploy + staging + CD
+           15b ░░░░░░ closed beta + economics       (needs 14B or a tunnel)
 Month 4     16 ██████ SEO ─── indexing clock starts
             20 ██████████ alerts
-Month 5     21 ██████████ monetization ◄── REVENUE STARTS
+Month 5     21 ██████████ monetization ◄── REVENUE STARTS (needs 14B)
 Month 6     22 ██████████ backtesting
             23 ██████ revenue ops
 Month 7     24 ░░ broker (only if legal clears)
             25 ██████ audit
 ```
 
+The soak clock starts in week 1 on local hardware instead of month 3 on a
+VPS. That is the single biggest schedule win available, and it is why 14
+was split.
+
 | Phase | Prompts | Outcome |
 |---|---|---|
-| **Ship** | 14 | Live, monitored, staged, restorable. Legal items in flight. |
+| **Ship (local)** | 14A | Production-shaped, restorable, soak-ready. Clock starts. |
+| **Ship (public)** | 14B | Reachable, staged, CD, TLS. Required before 16 and 21. |
 | **Prove** | 15 | Real data validated, real users retained, real price, real costs. |
 | **Deepen** | 17, 18, 19 | Product genuinely worth paying for. Builds during soak. |
 | **Compound** | 16 | Indexing clock starts on a validated product. |
@@ -1025,6 +1080,16 @@ Ordered by how badly each can hurt, and when it is needed.
 ---
 
 ## Part 8 — Change Log
+
+**v2.2** — Escape hatch invoked: hosting decision changed to local-first.
+Split Prompt 14 into **14A (local production profile, soak-ready)** and
+**14B (public deployment, staging, CD)**. Key consequence: Prompt 15a's
+ingestion soak — the longest calendar-blocked item in the plan — needs no
+public server and can start immediately on local hardware, moving the
+soak clock from month 3 to week 1. Documented local-hosting limits
+honestly, and named Cloudflare Tunnel as an interim path to a closed beta
+without a VPS. 14B remains mandatory before Prompt 16 (SEO) and Prompt 21
+(payments).
 
 **v2.1** — Added Prompt 15 (production soak, closed beta, unit economics,
 pricing validation) and made the calendar/effort distinction explicit;

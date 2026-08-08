@@ -27,7 +27,9 @@ investment advice.
 - Dev (hot reload): `docker compose -f docker-compose.yml -f docker-compose.dev.yml up`
 - Backend tests: `docker compose exec backend pytest --cov`
 - Frontend tests: `docker compose exec frontend npm test`
-- Migrations: `docker compose exec backend alembic upgrade head`
+- Migrations: bypass PgBouncer (Prompt 14A) with a direct-to-postgres
+  `DATABASE_URL` override — see README.md's Getting Started step 3 for the
+  exact command. Do not run migrations through the pooled connection.
 - Lint: `docker compose exec backend ruff check .` and `npm run lint`
 
 ## Non-Negotiable Rules (never dilute these, regardless of task pressure)

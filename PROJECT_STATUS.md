@@ -3712,3 +3712,342 @@ criterion: *"if restore-from-backup fails, stop everything else."*
   that before anything else in the session.
 - Cron wiring is documented in `docs/BACKUP_RESTORE.md` but not
   installed anywhere — that's a 14A action, not done here.
+
+## Session: Prompt 14A — Local Production Profile & Soak Readiness (2026-08-08)
+
+Full run of `docs/sessions/PROMPT_14A_KICKOFF.md` against the real Docker
+stack on the user's machine. Every item below is backed by a real command
+run this session, not a self-report — where something is still open,
+it's marked that way explicitly rather than assumed passing.
+
+### Kill criterion: backup + restore drill — PASSED, after fixing 2 real bugs
+
+Ran `docker compose up -d --build` for real (all 5 base services healthy),
+then `ops/backup.sh` → `ops/restore_drill.sh` for real, per the kickoff's
+explicit first instruction. Two real bugs surfaced only by real execution
+(the prior session's sandbox-only test never exercised these code paths):
+
+1. Both scripts hard-coded `python3`; on this Windows machine `python3`
+   resolves to the Microsoft Store's execution-alias shim (errors instead
+   of running). Fixed: resolve `python3` then fall back to `python` in
+   both scripts.
+2. **The bug that actually mattered**: `python3 - ... < file.csv <<'PYEOF'`
+   — both the `<` redirect and the heredoc target stdin (fd 0); the
+   heredoc (parsed later) silently wins, so the manifest-writer's
+   `sys.stdin` read got nothing. First real backup run produced
+   `"row_counts": {}`. This would have broken identically on the eventual
+   Linux VPS too — not a Windows-only issue. Fixed in both `ops/backup.sh`
+   and `ops/restore_drill.sh` by passing the CSV path as an argument and
+   opening it explicitly instead of piping it.
+
+After both fixes: `./ops/backup.sh` → real dump + manifest with real row
+counts (`core.companies: 100`, `market_data.price_history: 9698`, etc.);
+`./ops/restore_drill.sh` → **PASSED**, every manifest table's row count
+matched after a real restore into a throwaway tmpfs Postgres.
+
+### PgBouncer added, verified with real pooled traffic
+
+`edoburu/pgbouncer:v1.25.2-p0` (verified via Docker Hub API — a first
+guessed tag, `1.25.2-p1`, didn't exist) added in front of Postgres,
+transaction pooling (confirmed safe: repo-wide grep found no `SET
+SESSION/LOCAL`, advisory locks, `LISTEN/NOTIFY`, temp tables, or
+server-side prepared statements in `backend/app`). `AUTH_TYPE=scram-sha-256`
+required — postgres:16-alpine's default password encryption means the
+entrypoint's own default (md5-hash-only userlist) can't complete a SCRAM
+handshake to the real backend. Backend/worker `DATABASE_URL` now routes
+through `pgbouncer:5432`; Alembic migrations deliberately bypass it (a
+transaction-pooled connection is wrong for DDL/locking) via an explicit
+`-e DATABASE_URL=...postgres:5432...` override, documented in
+`README.md` and `CLAUDE.md`.
+
+**Verified with real evidence, not just "container is healthy":**
+`SHOW POOLS` (`ADMIN_USERS` fix required — the entrypoint's default
+admin user is `postgres`, which isn't our real role) shows a real
+`indiscreener` pool in `transaction` mode with an active client
+connection; `SHOW STATS` shows real `total_xact_count=5,
+total_query_count=11` from actual backend traffic. Migration bypass
+command tested for real (`alembic current` → `f4a1c8e93b56 (head)`
+reached directly against postgres, not through the pooler).
+
+### Redis AOF persistence — verified surviving a real restart
+
+`redis-server --appendonly yes --appendfsync everysec` + named
+`redis_data` volume. Verified for real: wrote a test key, ran
+`docker compose restart redis` (a real container restart, not just
+`redis-cli`), confirmed the key survived; `appendonlydir/` with a real
+`.aof.manifest` exists on the named volume. Test key removed afterward.
+
+### Self-hosted Umami — verified with a real tracked pageview
+
+`ghcr.io/umami-software/umami:postgresql-latest` + its own dedicated
+Postgres (separate from the app DB and from pgbouncer — deliberately not
+part of the 9-table backup/restore-drill manifest). `DATABASE_URL` and
+`APP_SECRET` confirmed as the real required env vars by inspecting the
+image's actual entrypoint/startup script, not assumed from memory.
+
+Real website registered via `POST /api/websites` (real ID:
+`c8165077-3a12-4bde-b0a9-6dee94cee618`). Default `admin`/`umami` login
+rotated to a real generated password — found the real API contract only
+by grepping the compiled server bundle: password updates are `POST
+/api/users/{userId}`, not `PUT` (a first attempt at `PUT` silently 405'd).
+Verified the rotation for real: old password rejected, new password
+works.
+
+`NEXT_PUBLIC_UMAMI_URL`/`NEXT_PUBLIC_UMAMI_SITE_ID` are `NEXT_PUBLIC_`
+vars — must be present at `next build` time, not just container runtime
+(same reasoning as the existing `NEXT_PUBLIC_SENTRY_DSN` build arg).
+Added the matching `ARG`/`ENV` lines to `frontend/Dockerfile` and the
+build args to `docker-compose.yml`, rebuilt, and **verified end-to-end
+with a real browser session**: navigated the real running app, confirmed
+real `POST /api/send` → 200 network requests, then confirmed via Umami's
+own stats API that the pageview actually landed (`pageviews: 1, visitors:
+1`). Not just "the script loaded" — a real event, recorded.
+
+### Nightly backup + weekly restore drill — real Windows Task Scheduler wiring, several real bugs found
+
+`docs/BACKUP_RESTORE.md`'s existing "Scheduling" section assumed Linux
+cron. This machine is Windows — confirmed for real (`crontab -l` →
+`command not found`), not assumed. Built `ops/windows/run_backup.ps1` /
+`run_restore_drill.ps1` wrappers and registered two real Task Scheduler
+tasks. Getting this working for real (not just "registered without
+erroring") surfaced a genuine sequence of bugs, each confirmed by
+re-running the actual scheduled task, not just the underlying script
+interactively:
+
+1. `docker info` (the same-disk check in `ops/backup.sh`) hung
+   indefinitely under Task Scheduler's process context, even with the
+   task's "run interactively" (`/IT`) option — confirmed by watching the
+   real hung `docker.exe info` process for minutes. Docker Desktop's CLI
+   reaches its backend over a named pipe tied to the interactive logon
+   session; a scheduled task doesn't reliably get that. Fixed by
+   wrapping that one diagnostic call in `timeout 5` — it's a nice-to-have
+   check, not something that should ever block the real backup. Real
+   `docker compose exec` calls elsewhere in the script were confirmed
+   *not* to have this problem once past that one call.
+2. PowerShell 5.1's native-executable argument re-quoting mangled a
+   compound bash command containing embedded double quotes (an attempt
+   to have bash print its own "Run started" banner inline) — bash saw a
+   corrupted string and exited 2 on a parse error, which looked
+   identical to a silent hang because nothing reached the log either
+   way. Fixed by never passing bash a command with embedded quotes at
+   all: the banner is written by a separate, plain PowerShell
+   `Add-Content` call, and bash's own argument is the simplest possible
+   `cd /c/FP && ./ops/backup.sh >> logs/backup.log 2>&1`.
+3. Piping bash's combined output through a PowerShell `Tee-Object`/
+   `Add-Content` pipe proved unreliable across multiple real runs — one
+   produced a UTF-16-garbled log (`Tee-Object -FilePath` inherits
+   `Out-File`'s UTF-16LE default on Windows PowerShell 5.1), another
+   lost all output past the first two lines. Fixed by having bash
+   redirect its own output via native `>>` instead — no PowerShell layer
+   in that data path at all.
+
+**Verified with real evidence after all three fixes, twice in a row**:
+both `IndiScreener-NightlyBackup` and `IndiScreener-WeeklyRestoreDrill`
+completed via the actual registered scheduled tasks (`schtasks /run`,
+not run interactively) with `Last Result: 0` and a full, clean, readable
+log each time. **Also verified the failure path for real**, not just
+assumed: temporarily hid `backups/` to force a real failure, ran the
+scheduled restore-drill task, confirmed `Last Result: 1`, a clean log
+showing the real error, and `logs/RESTORE_DRILL_FAILED.txt` written with
+the correct message; restored `backups/`, re-ran, confirmed the marker
+file cleared on the next real success. `docs/BACKUP_RESTORE.md` updated
+with the full Windows path and all of the above as a "what broke and
+why" reference for next time.
+
+### Secrets discipline — one real gap found and fixed
+
+`.env` confirmed never committed (`git log --all --full-history -- .env`
+→ empty) and gitignored. Grepped `backend/app` and `backend/scripts` for
+accidental secret logging — none found (the one hit, `audit.py`, is a
+docstring mentioning "password changes" as an event *type*, not a
+logged value). **Real finding**: `.env`'s Windows ACLs inherited
+`BUILTIN\Users: ReadAndExecute` — any local account on this machine
+could read it, and it holds `POSTGRES_PASSWORD`, `JWT_SECRET`,
+`INDIANAPI_KEY`, `UMAMI_APP_SECRET`, etc. Fixed via `icacls
+/inheritance:r` + explicit grants to the owner, `SYSTEM`, and
+`Administrators` only. Confirmed `docker compose config` still reads it
+fine afterward (same user, no functional change, just no longer
+world-readable-by-any-local-account).
+
+### Admin dashboard — real bug found and fixed: proxy allowlist never updated for Prompt 11
+
+Created a real admin account (promoted an existing test row via SQL,
+generated a real Argon2id hash with the app's own `hash_password`) and
+logged into the real running admin UI. **Every panel showed "Request
+failed (404)"** — job history, data-quality queue, API-usage, accounts,
+all four. Confirmed the *backend* itself was fine
+(`curl -b cookies http://localhost:8000/admin/job-runs` → real, rich
+data with 29 real job runs). The bug was entirely in
+`frontend/src/app/api/backend/[...path]/route.ts`: its allowlist
+comment literally said *"including Prompt 11's admin routes, which do
+not exist yet"* — true when that proxy was written, false since Prompt
+11 shipped, and nobody had updated the allowlist to match. The admin
+backend routes were real and correct; the browser's only path to them
+was silently blocked by a stale comment made real by an unmaintained
+allowlist. Added the 10 real admin route patterns (verified against
+`backend/app/api/routers/admin.py` directly, not guessed), rebuilt the
+frontend, and **verified all four panels render real data** (29 job
+runs, the real MOTHERSON data-quality flag, real IndianAPI usage by
+endpoint, 4 real accounts) plus a real mutating route (`POST
+.../deletion`, correctly rejected with a 400 business-rule error when
+self-targeting — proving the route is reachable and the backend's own
+`SelfTargetError` logic fires, not just that the proxy 404 is gone).
+
+**Two things flagged, not fixed (out of 14A's own scope):**
+- `POST /auth/signup` creates the account row even when the request
+  returns 500 (RESEND_API_KEY unset + `ENVIRONMENT=production` means the
+  app correctly refuses to silently drop the verification email, per its
+  own documented design — but the account row is still committed before
+  that check fires). A user retrying signup after seeing an error would
+  hit "email already registered." Confirmed for real via a live signup
+  attempt; not a 14A fix, flagging for whoever owns Prompt 2's auth flow.
+- `ops.job_runs` has several real rows stuck in `status='running'` with
+  `completed_at=null`, going back to 2026-08-03 — orphaned by container
+  restarts during dev iteration (arq jobs interrupted mid-run never get
+  marked failed/completed). Worth a stale-job sweep before Prompt 15's
+  soak leans on this table as its main observation surface, since a
+  never-completing "running" row will read as ambiguous in the admin
+  dashboard's "last status" column.
+
+### Prompt 12 deferrals settled — one real budget violation found
+
+- **Umami events**: confirmed above (real pageview + 33 real `web_vital`
+  events from real navigation, queried back from Umami's own API).
+- **Core Web Vitals**: measured for real against the running production
+  build via the Performance API — TTFB 57ms, FCP 172ms (both well inside
+  `docs/PERFORMANCE_BUDGET.md`'s targets). Caveat stated honestly: this
+  is localhost/loopback with a warm cache, not real field network
+  conditions — a lab number, not the field (RUM) number the Umami
+  `web_vital` events are designed to accumulate over real usage.
+- **Bundle size — real violation found, not fixed (out of 14A scope)**:
+  measured actual gzip-compressed size of the exact 14 JS chunks the
+  home page requests (gzipped directly from the real build output,
+  since the browser's Resource Timing API reported 0 transfer size
+  across every measurement attempt — almost certainly this project's own
+  service worker intercepting requests from Cache Storage rather than
+  network). **399KB gzipped total, against a 150KB budget** — over 2.5x.
+  Two chunks alone (141.5KB + 105KB gzipped) account for most of it,
+  consistent with an unsplit vendor/framework bundle. `docs/
+  PERFORMANCE_BUDGET.md` is explicit that a metric past its target is "a
+  bug to fix in the same sprint" — flagging this clearly for Prompt 19
+  (Discovery/Polish) rather than attempting bundle-splitting work inside
+  an infra-focused session.
+- **Locust load test — real run, after fixing 3 real bugs in the test
+  file itself** (this suite had never actually been executed against a
+  live backend before, per its own Prompt 12 session notes):
+  1. Every path except `/` and `/health` had a leading `/api/` that
+     doesn't exist on the FastAPI backend at all (that prefix only
+     exists on the frontend's own proxy route). First real run: 86.3%
+     failure rate, all 404s.
+  2. Three market paths (`/api/market/trending`, `/api/market/most-active`,
+     `/api/market/52-week`) never existed under those names — the real
+     `market.py` router only has `/heatmap`, `/movers`, `/pulse`,
+     `/ipos`, `/briefing`, `/commodities`. Remapped to `/market/pulse`
+     and `/market/movers` as a judgment call, documented as such (not a
+     confirmed 1:1 product mapping — worth a second look from whoever
+     owns Prompt 19's Market Pulse UI).
+  3. `POST /screener/run`'s test queries were missing `"type":
+     "condition"` on every condition node — `query.py`'s `QueryNode` is
+     a Pydantic discriminated union, and discrimination happens before
+     a model's own field defaults apply, so the omission isn't
+     "falls back to the default," it's "the union can't tell what this
+     node is." 100% of screener-run requests 400'd
+     (`"Invalid query: unknown node type: None"`) until fixed.
+  4. Also removed a `company_financials` task hitting a URL that never
+     existed (`/companies/{symbol}/financials`) — financials are part
+     of the single `GET /companies/{symbol}` response, not a separate
+     route.
+
+  **Real numbers after all fixes** (50 users, 5/s spawn, 90s, against
+  the real running stack): every endpoint clean at 0% failure except the
+  auth-cascade group. Against `docs/PERFORMANCE_BUDGET.md`'s targets:
+  `GET /health` p95 24ms (target <200ms, pass), `POST /screener/run` p95
+  65ms (target <500ms, pass), `GET /companies/[symbol]` p95 79ms (target
+  <500ms, pass). `POST /auth/login` p95 550ms **exceeds** its 300ms
+  target, but on a real, small, explained sample (n=10): 5 of those hit
+  the real Prompt 2 rate limiter, correctly, because `AuthenticatedUser`
+  shares only 3 test credentials across every simulated concurrent
+  session — a real production user population wouldn't share
+  credentials this way. Reported honestly rather than cherry-picked:
+  aggregate error rate this run was 9.4% (above the README's own 1%
+  bar), entirely attributable to that same rate-limiter cascade
+  (401s on watchlist/alerts/portfolio for the users whose login got
+  rate-limited), not a general backend problem.
+
+### Real, unplanned evidence for "machine reboot recovers every container"
+
+Mid-session, the host's C: drive filled to 0 bytes free (from this
+session's own heavy image building/pulling plus pre-existing OS/dev-tool
+cruft — see below), which left Docker Desktop's own application process
+stuck and unresponsive (confirmed: `docker ps` hung for minutes even
+after `wsl --shutdown`; the `com.docker.backend` process PIDs never
+changed, meaning the app itself never noticed and never recovered on its
+own). Recovered by killing Docker Desktop's processes and relaunching
+the application fresh. **All 8 containers came back up and reported
+healthy automatically**, with zero manual `docker compose up` — the
+`restart: unless-stopped` policies did exactly what 14A's verify
+checklist asks for. This wasn't a staged reboot test, which makes it if
+anything stronger evidence: a real, unplanned crash-and-recover cycle
+with real data (Postgres, Redis, Umami) intact throughout.
+
+Disk space itself: went from 0 bytes free to 17GB free via npm cache
+clean (13GB+), pip cache purge (~900MB), and Docker build-cache prune
+(10GB+) — all fully safe, fully reversible, standard rebuildable-cache
+cleanup. Bigger, more consequential candidates (`C:\Windows.old` at
+16GB, WSL2 vhdx compaction, two orphaned `indiscreener_*` Docker volumes
+from an old project-naming convention) were surfaced and explicitly
+**declined by the user** rather than acted on unilaterally — correctly
+so, since removing `Windows.old` gives up OS rollback ability and
+deleting a Postgres volume is irreversible.
+
+### Verify checklist — status against the kickoff's own gate
+
+- [x] **A backup actually restored into a scratch DB, row-count diff
+      shown.** Verified multiple times, including the scheduled-task
+      path and a real failure/recovery cycle.
+- [x] **Machine reboot recovers every container with no manual step.**
+      Real evidence via an unplanned Docker Desktop crash+restart (see
+      above). Caveat: this was a Docker Desktop application restart, not
+      a full Windows OS reboot specifically — the two are not
+      guaranteed identical, though the mechanism being tested (compose
+      `restart: unless-stopped` bringing containers back with no manual
+      intervention) is the same either way.
+- [x] **Locust run produces real p95/error-rate numbers, recorded
+      against `docs/PERFORMANCE_BUDGET.md`.** Done — see above.
+- [x] **Umami dashboard shows real events from real navigation.** Done.
+- [x] **Admin dashboard renders real job history and quality flags.**
+      Done, after fixing the proxy allowlist bug.
+- [ ] **7 unattended days with the worker firing on schedule.** NOT
+      verified this session — cannot be, within a single working
+      session; this requires real calendar time. Everything the
+      requirement depends on is now in place and verified (worker
+      healthy with a correct healthcheck, `restart: unless-stopped`
+      proven for real, backup+drill scheduled and proven both directions,
+      admin dashboard able to actually show the job history once it
+      accumulates). The clock has not actually been left running
+      unattended for 7 real days yet — that's Prompt 15's first job, not
+      something this session could complete by construction.
+
+**Kill criterion status: cleared.** Restore-from-backup does not fail —
+verified repeatedly, including a deliberately-forced failure and
+recovery cycle to confirm the alerting path also works, not just the
+happy path.
+
+Committed this session: `docker-compose.yml` (pgbouncer, Redis AOF,
+Umami, worker/frontend healthcheck fixes), `ops/backup.sh` +
+`ops/restore_drill.sh` (python resolution, stdin bug, timeout guard,
+retry-on-transient-failure), `ops/windows/run_backup.ps1` +
+`run_restore_drill.ps1` (new), `frontend/Dockerfile` (Umami build args),
+`frontend/src/app/api/backend/[...path]/route.ts` (admin allowlist),
+`tests/loadtest/locustfile.py` (path/schema fixes), `docs/
+BACKUP_RESTORE.md`, `README.md`, `CLAUDE.md`, `.env.example`,
+`.gitignore`.
+
+**Open items for Prompt 15**, beyond the 7-day soak clock itself:
+sweep/fix the orphaned `running` job_runs rows before relying on that
+table as the soak's main signal; decide on the signup-creates-account-
+before-email-succeeds behavior; bundle size is 2.5x over budget and
+needs real attention before Prompt 16 (SEO) sends real traffic to these
+pages; the two orphaned `indiscreener_*` Docker volumes and
+`C:\Windows.old` are still sitting there if disk space becomes tight
+again during the soak.

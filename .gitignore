@@ -26,6 +26,10 @@ backend/scripts/output/
 # committed even by accident -- see docs/BACKUP_RESTORE.md.
 /backups/
 
+# Scheduled-task run logs (ops/windows/) -- local operational noise, not
+# source. BACKUP_FAILED.txt / RESTORE_DRILL_FAILED.txt live here too.
+/logs/
+
 # OS
 .DS_Store
 

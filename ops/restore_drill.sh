@@ -53,6 +53,17 @@ BACKUP_DIR="${BACKUP_DIR:-$REPO_ROOT/backups}"
 DRILL_PROJECT="indiscreener-restore-drill"
 COMPOSE="docker compose -f docker-compose.restore-drill.yml -p $DRILL_PROJECT"
 
+# Resolve a real Python 3 interpreter -- see ops/backup.sh for why this
+# can't just be a hard-coded `python3` call (Windows Store alias shim).
+PYTHON_BIN=""
+for candidate in python3 python; do
+  if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c "" >/dev/null 2>&1; then
+    PYTHON_BIN="$candidate"
+    break
+  fi
+done
+: "${PYTHON_BIN:?No usable python3/python interpreter found on PATH}"
+
 # --- Locate the most recent backup --------------------------------------
 LATEST_DUMP="$(ls -t "$BACKUP_DIR"/indiscreener_*.dump 2>/dev/null | head -1 || true)"
 if [[ -z "$LATEST_DUMP" ]]; then
@@ -79,8 +90,29 @@ cleanup() {
 trap cleanup EXIT
 
 # --- Bring up scratch Postgres and restore -------------------------
+# Retried, not a single attempt: confirmed for real that this specific
+# step can fail transiently under Windows Task Scheduler even when
+# Docker Desktop is otherwise healthy and an interactive run right
+# before/after succeeds immediately -- Task Scheduler's process gets a
+# separate session context, and its first Docker Desktop connection can
+# be flaky in a way an already-warm interactive shell's never is (same
+# underlying class of issue as the `docker info` timeout in
+# ops/backup.sh's same-disk check, just surfacing as a real failure here
+# instead of a hang, since `--wait` has its own internal timeout).
 echo "[restore-drill] Starting scratch Postgres"
-$COMPOSE up -d --wait
+COMPOSE_UP_ATTEMPTS=3
+for attempt in $(seq 1 "$COMPOSE_UP_ATTEMPTS"); do
+  if $COMPOSE up -d --wait; then
+    break
+  fi
+  if [[ "$attempt" -eq "$COMPOSE_UP_ATTEMPTS" ]]; then
+    echo "[restore-drill] FAILED: scratch Postgres did not come up healthy after $COMPOSE_UP_ATTEMPTS attempts" >&2
+    exit 1
+  fi
+  echo "[restore-drill] Attempt $attempt/$COMPOSE_UP_ATTEMPTS failed to bring up scratch Postgres, retrying in 5s..." >&2
+  $COMPOSE down -v --remove-orphans >/dev/null 2>&1 || true
+  sleep 5
+done
 
 echo "[restore-drill] Restoring $LATEST_DUMP"
 if ! $COMPOSE exec -T postgres pg_restore \
@@ -112,22 +144,26 @@ $COMPOSE exec -T postgres psql \
   " > /tmp/indiscreener_restored_counts.csv
 
 set +e
-python3 - "$LATEST_MANIFEST" < /tmp/indiscreener_restored_counts.csv <<'PYEOF'
+# See ops/backup.sh for why the CSV is a file-path argument, not stdin:
+# `python3 -` reads the script itself from the heredoc via fd 0, which
+# silently overrides an earlier `< file` redirect on the same fd.
+"$PYTHON_BIN" - "$LATEST_MANIFEST" /tmp/indiscreener_restored_counts.csv <<'PYEOF'
 import json
 import sys
 
-manifest_path = sys.argv[1]
+manifest_path, csv_path = sys.argv[1:3]
 with open(manifest_path) as f:
     manifest = json.load(f)
 expected = manifest["row_counts"]
 
 restored = {}
-for line in sys.stdin:
-    line = line.strip()
-    if not line:
-        continue
-    table, count = line.split(",")
-    restored[table] = int(count)
+with open(csv_path) as f:
+    for line in f:
+        line = line.strip()
+        if not line:
+            continue
+        table, count = line.split(",")
+        restored[table] = int(count)
 
 print(f"[restore-drill] Backup taken: {manifest['timestamp_utc']}")
 print(f"[restore-drill] {'table':<32} {'expected':>10} {'restored':>10}  status")

@@ -71,9 +71,10 @@ Both expect to run from the repo root with the production stack up
 
 ## Scheduling
 
-No cron infrastructure exists in this repo yet — this is host crontab,
-not a Docker service, because it needs to survive and run even if the
-whole compose stack is being restarted.
+This needs to survive and run even if the whole compose stack is being
+restarted, so it's host-level scheduling, not a Docker service.
+
+### Linux (the eventual 14B VPS target)
 
 ```cron
 # IndiScreener backups — /etc/cron.d/indiscreener-backup or `crontab -e`
@@ -90,6 +91,77 @@ is set, or wrap the drill command with your alerting of choice (a
 webhook curl, a Sentry cron check-in, whatever you already run). A
 restore drill that fails silently into a log file nobody reads provides
 none of the safety it exists for.
+
+### Windows (this machine, for 14A local-first hosting)
+
+There is no cron on Windows — confirmed for real (`crontab -l` →
+`command not found`). The equivalent is Task Scheduler, wired up via
+`ops/windows/run_backup.ps1` and `ops/windows/run_restore_drill.ps1`
+(thin wrappers; `ops/backup.sh`/`ops/restore_drill.sh` themselves are
+untouched and stay portable to the Linux target above):
+
+```powershell
+schtasks /create /TN "IndiScreener-NightlyBackup" `
+  /TR "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"C:\FP\ops\windows\run_backup.ps1`"" `
+  /SC DAILY /ST 02:00 /F
+
+schtasks /create /TN "IndiScreener-WeeklyRestoreDrill" `
+  /TR "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"C:\FP\ops\windows\run_restore_drill.ps1`"" `
+  /SC WEEKLY /D SUN /ST 03:00 /F
+```
+
+Logs land in `logs\backup.log` / `logs\restore_drill.log` (gitignored).
+**Make failure loud** without needing admin rights: `eventcreate`
+(Windows Event Log) needs elevation on this machine (confirmed —
+"Access is denied" unmodified), so instead a failed run leaves a marker
+file (`logs\BACKUP_FAILED.txt` / `logs\RESTORE_DRILL_FAILED.txt`) that a
+successful run clears; its mere existence is the alert. Task Scheduler's
+own `Last Run Result` (`schtasks /query /v /TN IndiScreener-NightlyBackup`,
+`0` = success) is the second, already-built-in signal.
+
+**Real problems hit getting this working, worth knowing if it breaks
+again:**
+1. Both scripts hard-coded `python3`; on this machine that resolves to
+   the Windows Store's execution-alias shim, which errors instead of
+   running anything. Fixed in both scripts to resolve `python3` then
+   fall back to `python`.
+2. The scripts originally piped a CSV file into `python3 -` via
+   `< file <<'PYEOF'` — both target stdin, and the heredoc (parsed
+   later) silently wins, so the script's own `sys.stdin` read got
+   nothing. The first real backup run produced `"row_counts": {}`.
+   Fixed by passing the CSV path as an argument instead of piping it.
+3. `docker info` (the same-disk check in `ops/backup.sh`) can hang
+   indefinitely when invoked from a Task Scheduler process, even with
+   the task's "run interactively" (`/IT`) option — Docker Desktop's CLI
+   reaches its backend over a named pipe tied to the interactive logon
+   session, and a scheduled task's process doesn't reliably get that
+   same session access. Fixed by wrapping that one diagnostic call in
+   `timeout 5` so a hang there can never block the actual backup — real
+   `docker compose exec` calls later in the script were confirmed *not*
+   to have this problem.
+4. The PowerShell wrappers originally tried to pass a compound bash
+   command containing embedded double quotes (to print a "Run started"
+   banner inline) as a single argument to `bash.exe`. PowerShell 5.1's
+   native-executable argument re-quoting mangled it — bash saw a
+   truncated, invalid string and exited 2 on a parse error, which looked
+   identical to a silent hang because nothing reached the log either
+   way. Fixed by never passing bash a command with embedded quotes: the
+   banner is written by a plain PowerShell `Add-Content` call instead,
+   and bash's own argument is the simplest possible
+   `cd /c/FP && ./ops/backup.sh >> logs/backup.log 2>&1`.
+5. Piping bash's output through a PowerShell `Tee-Object`/`Add-Content`
+   pipe (rather than letting bash redirect its own output with `>>`)
+   proved unreliable — one run produced a UTF-16-garbled log
+   (`Tee-Object -FilePath` defaults to `Out-File`'s UTF-16LE encoding on
+   Windows PowerShell 5.1), another lost all output past the first two
+   lines with no clear single cause. Bash writing directly to the file
+   via native `>>` redirection has none of that layered fragility and
+   is what both wrappers do now.
+
+Verified for real, twice in a row, through the actual registered
+scheduled tasks (not just the underlying scripts run interactively):
+both `IndiScreener-NightlyBackup` and `IndiScreener-WeeklyRestoreDrill`
+completed with `Last Result: 0` and a full, clean, readable log.
 
 ## `BACKUP_DIR` — the off-machine requirement
 

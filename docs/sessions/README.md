@@ -47,9 +47,10 @@ re-litigates settled decisions.
 
 | Prompt | Kickoff file | Status |
 |---|---|---|
-| 14A — Local production profile | `PROMPT_14A_KICKOFF.md` | Ready |
+| 14A — Local production profile | `PROMPT_14A_KICKOFF.md` | Done (2026-08-08) |
 | 14B — Public deployment | not yet written | Blocked on VPS + domain |
-| 15 — Soak, beta, economics | not yet written | Starts when 14A lands |
+| 15a — Ingestion soak | `PROMPT_15_KICKOFF.md` | Ready — start here |
+| 15b/c/d — Beta, pricing, economics | not yet written | Blocked on 14B or a tunnel |
 | 17 — Screener depth (A–D) | not yet written | Can run parallel to 15a |
 
 Write each kickoff file at the end of the preceding session, when what was

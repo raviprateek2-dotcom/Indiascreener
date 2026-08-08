@@ -55,6 +55,20 @@ MANIFEST_FILE="$BACKUP_DIR/indiscreener_${TIMESTAMP}.manifest.json"
 
 mkdir -p "$BACKUP_DIR"
 
+# Resolve a real Python 3 interpreter. On some Windows/Git Bash setups,
+# `python3` on PATH is the Microsoft Store's execution-alias shim, which
+# exits with an error instead of running anything -- `python` is the real
+# interpreter there. Prefer `python3` (the correct name on any real Linux
+# host, including the eventual VPS) and only fall back if it's not usable.
+PYTHON_BIN=""
+for candidate in python3 python; do
+  if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c "" >/dev/null 2>&1; then
+    PYTHON_BIN="$candidate"
+    break
+  fi
+done
+: "${PYTHON_BIN:?No usable python3/python interpreter found on PATH}"
+
 # --- Same-disk check --------------------------------------------------
 # "Off-machine" is the real goal (see docs/BACKUP_RESTORE.md); until
 # BACKUP_DIR is a mounted cloud path, the floor is "different physical
@@ -63,7 +77,17 @@ mkdir -p "$BACKUP_DIR"
 # same single point of failure. This won't catch every case (cloud
 # mounts, symlinks) but it catches the common local mistake of leaving
 # BACKUP_DIR defaulted onto the same disk as the repo/Docker root.
-DOCKER_ROOT="$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || echo "")"
+# Wrapped in `timeout` deliberately: this is a nice-to-have diagnostic,
+# not required for the backup itself, and it must never be able to block
+# the actual dump. Confirmed for real that it can hang indefinitely under
+# Windows Task Scheduler -- Docker Desktop's CLI reaches its backend over
+# a named pipe tied to the interactive logon session, and a scheduled
+# task's process (even with the Task Scheduler "run interactively" /IT
+# option) doesn't reliably get that same session access, so `docker info`
+# can sit forever waiting on a connection that will never complete. A
+# hung diagnostic silently blocking the nightly backup would be exactly
+# the kind of failure this whole mechanism exists to catch, not cause.
+DOCKER_ROOT="$(timeout 5 docker info --format '{{.DockerRootDir}}' 2>/dev/null || echo "")"
 if [[ -n "$DOCKER_ROOT" ]]; then
   BACKUP_DEV="$(df --output=source "$BACKUP_DIR" 2>/dev/null | tail -1 || echo "")"
   DOCKER_DEV="$(df --output=source "$DOCKER_ROOT" 2>/dev/null | tail -1 || echo "")"
@@ -110,19 +134,27 @@ docker compose exec -T postgres psql \
     UNION ALL SELECT 'fundamentals.quarterly', count(*) FROM fundamentals.quarterly
   " > /tmp/indiscreener_backup_counts.csv
 
-python3 - "$MANIFEST_FILE" "$TIMESTAMP" "$DUMP_FILE" < /tmp/indiscreener_backup_counts.csv <<'PYEOF'
+# NOTE: the CSV is passed as a file path argument, not piped via stdin.
+# `python3 -` already consumes stdin as the script source (the heredoc
+# below) -- a `< file` redirect earlier in the same command line targets
+# the same fd 0 and gets silently overridden by the heredoc, so the
+# script's own `sys.stdin` reads nothing. Caught only by running this for
+# real (docker + psql); the earlier sandbox-only test ran the extracted
+# heredoc standalone and never exercised this exact command line.
+"$PYTHON_BIN" - "$MANIFEST_FILE" "$TIMESTAMP" "$DUMP_FILE" /tmp/indiscreener_backup_counts.csv <<'PYEOF'
 import json
 import os
 import sys
 
-manifest_path, timestamp, dump_file = sys.argv[1:4]
+manifest_path, timestamp, dump_file, csv_path = sys.argv[1:5]
 counts = {}
-for line in sys.stdin:
-    line = line.strip()
-    if not line:
-        continue
-    table, count = line.split(",")
-    counts[table] = int(count)
+with open(csv_path) as f:
+    for line in f:
+        line = line.strip()
+        if not line:
+            continue
+        table, count = line.split(",")
+        counts[table] = int(count)
 
 manifest = {
     "timestamp_utc": timestamp,

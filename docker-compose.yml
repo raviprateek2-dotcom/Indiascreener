@@ -18,14 +18,113 @@ services:
       timeout: 5s
       retries: 10
 
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.25.2-p0
+    restart: unless-stopped
+    environment:
+      # edoburu/pgbouncer's entrypoint parses DATABASE_URL into a
+      # [databases] entry AND writes a userlist.txt auth entry from it.
+      # AUTH_TYPE=scram-sha-256 matters here, not just cosmetically:
+      # postgres:16-alpine defaults to scram-sha-256 password encryption,
+      # which requires the cleartext password to complete the handshake.
+      # Left at the entrypoint's own default (unset -> md5), the userlist
+      # would store only an md5 hash of the password, which cannot
+      # complete a SCRAM exchange -- pgbouncer would be unable to
+      # authenticate itself to the real Postgres server. Setting
+      # AUTH_TYPE=scram-sha-256 makes the entrypoint store the cleartext
+      # password instead, which pgbouncer can use to satisfy whichever
+      # auth method either side (client or backend) actually demands.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-indiscreener}
+      AUTH_TYPE: scram-sha-256
+      # Transaction pooling: safe here because a repo-wide grep found no
+      # use of SET SESSION/LOCAL, advisory locks, LISTEN/NOTIFY, temp
+      # tables, or server-side prepared statements anywhere in
+      # backend/app -- all of which transaction pooling can break.
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: "200"
+      DEFAULT_POOL_SIZE: "20"
+      IGNORE_STARTUP_PARAMETERS: extra_float_digits
+      # Without this, the pgbouncer admin console (SHOW POOLS/STATS/etc,
+      # connect with -d pgbouncer) only accepts the entrypoint's own
+      # default admin user ("postgres"), which doesn't exist as our real
+      # Postgres role -- every admin connection attempt is rejected with
+      # "not allowed". Confirmed for real before adding this.
+      ADMIN_USERS: ${POSTGRES_USER:-indiscreener}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    # AOF persistence (fsync every second, not every write -- the
+    # standard durability/throughput tradeoff) so snapshot_cache and the
+    # screener result cache survive a restart instead of cold-starting
+    # into a thundering herd against Postgres. Without --appendonly, this
+    # image keeps data only in memory plus whatever default RDB save
+    # points fire before a clean shutdown -- fine for a dev cache, not
+    # for a cache a restart policy expects to come back warm.
+    command: redis-server --appendonly yes --appendfsync everysec
+    volumes:
+      - redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
       retries: 10
+
+  # --- Prompt 14A: self-hosted analytics (Umami) ---
+  # Deliberately its own Postgres, not a schema in the app's real DB or a
+  # route through pgbouncer: analytics data isn't part of the 9-table
+  # backup/restore-drill manifest (ops/backup.sh) and shouldn't dilute
+  # what that drill is actually proving. A separate, non-critical
+  # container losing data doesn't trip the 14A kill criterion.
+  umami_postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${UMAMI_POSTGRES_USER:-umami}
+      POSTGRES_PASSWORD: ${UMAMI_POSTGRES_PASSWORD:?UMAMI_POSTGRES_PASSWORD must be set}
+      POSTGRES_DB: ${UMAMI_POSTGRES_DB:-umami}
+    volumes:
+      - umami_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${UMAMI_POSTGRES_USER:-umami}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  umami:
+    image: ghcr.io/umami-software/umami:postgresql-latest
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${UMAMI_POSTGRES_USER:-umami}:${UMAMI_POSTGRES_PASSWORD}@umami_postgres:5432/${UMAMI_POSTGRES_DB:-umami}
+      APP_SECRET: ${UMAMI_APP_SECRET:?UMAMI_APP_SECRET must be set}
+    depends_on:
+      umami_postgres:
+        condition: service_healthy
+    healthcheck:
+      # Image ships no HEALTHCHECK of its own; /api/heartbeat is Umami's
+      # own real liveness endpoint (confirmed by inspecting the image's
+      # built server bundle), not guessed by convention.
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:3000/api/heartbeat').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+    ports:
+      # Published to the host, not just the Docker network -- the
+      # tracking script this exposes to NEXT_PUBLIC_UMAMI_URL runs in the
+      # end user's browser, which is outside the Docker network entirely.
+      # Same class of mistake as the frontend HOSTNAME bug above: an
+      # internal-only hostname like http://umami:3000 would be
+      # unreachable from a real browser.
+      - "8080:3000"
 
   backend:
     build:
@@ -34,10 +133,21 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-indiscreener}
+      # Routed through PgBouncer (transaction pooling), not straight to
+      # postgres: the screener's snapshot-building queries plus the arq
+      # worker's own connections were flagged as enough concurrent load to
+      # exhaust naive per-connection handling. Alembic migrations
+      # deliberately bypass this -- see the README's Migrations command,
+      # which overrides DATABASE_URL back to a direct postgres:5432
+      # connection for that one invocation. DDL/locking behavior during a
+      # migration is not something to run through a transaction-pooled
+      # proxy.
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@pgbouncer:5432/${POSTGRES_DB:-indiscreener}
       REDIS_URL: redis://redis:6379/0
       ENVIRONMENT: production
     depends_on:
+      pgbouncer:
+        condition: service_healthy
       postgres:
         condition: service_healthy
       redis:
@@ -52,11 +162,35 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-indiscreener}
+      # Routed through PgBouncer (transaction pooling), not straight to
+      # postgres: the screener's snapshot-building queries plus the arq
+      # worker's own connections were flagged as enough concurrent load to
+      # exhaust naive per-connection handling. Alembic migrations
+      # deliberately bypass this -- see the README's Migrations command,
+      # which overrides DATABASE_URL back to a direct postgres:5432
+      # connection for that one invocation. DDL/locking behavior during a
+      # migration is not something to run through a transaction-pooled
+      # proxy.
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@pgbouncer:5432/${POSTGRES_DB:-indiscreener}
       REDIS_URL: redis://redis:6379/0
       ENVIRONMENT: production
     command: arq app.worker.WorkerSettings
+    # Overrides the backend image's baked-in HTTP HEALTHCHECK (checks
+    # localhost:8000/health) -- worker runs arq, not uvicorn, so nothing
+    # ever listens on 8000 here and that check always fails with
+    # connection-refused. arq is PID 1 in this container (no shell/
+    # entrypoint wrapper), so checking /proc/1/cmdline confirms the
+    # actual worker process is still alive without adding a dependency
+    # (python:3.12-slim has neither pgrep nor ps).
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import sys; sys.exit(0 if b'arq' in open('/proc/1/cmdline','rb').read() else 1)\""]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
     depends_on:
+      pgbouncer:
+        condition: service_healthy
       postgres:
         condition: service_healthy
       redis:
@@ -72,6 +206,8 @@ services:
         # this from the same top-level .env this file already reads
         # POSTGRES_PASSWORD etc. from, no separate config needed.
         NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
+        NEXT_PUBLIC_UMAMI_URL: ${NEXT_PUBLIC_UMAMI_URL:-}
+        NEXT_PUBLIC_UMAMI_SITE_ID: ${NEXT_PUBLIC_UMAMI_SITE_ID:-}
     restart: unless-stopped
     # Only Prompt 9's SENTRY_DSN/NEXT_PUBLIC_SENTRY_DSN actually come from
     # here today (both optional, see .env.example) — kept as env_file
@@ -82,6 +218,16 @@ services:
       # Server-side (container-to-container) API calls use this.
       INTERNAL_API_URL: http://backend:8000
       NODE_ENV: production
+      # Docker auto-injects HOSTNAME=<container id> into every container.
+      # Next.js's standalone server.js does
+      # `hostname = process.env.HOSTNAME || '0.0.0.0'`, so without this
+      # override it binds only to the container's bridge IP instead of
+      # all interfaces -- externally-published-port access still works
+      # (NAT resolves it), but anything using localhost/127.0.0.1 inside
+      # the container, including this file's own HEALTHCHECK, gets
+      # connection-refused. Confirmed for real: container reported
+      # "unhealthy" while curl from the host returned 200.
+      HOSTNAME: "0.0.0.0"
     depends_on:
       backend:
         condition: service_healthy
@@ -90,3 +236,5 @@ services:
 
 volumes:
   postgres_data:
+  redis_data:
+  umami_postgres_data:

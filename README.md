@@ -36,9 +36,14 @@ non-negotiable product/compliance rules this codebase is built against.
    This starts Postgres, Redis, the FastAPI backend (hot reload via
    `uvicorn --reload`), the arq worker, and the Next.js frontend (hot
    reload).
-3. Apply migrations:
+3. Apply migrations. **Bypass PgBouncer for this** — `backend`'s
+   `DATABASE_URL` normally routes through PgBouncer's transaction-pooling
+   mode (added in Prompt 14A), which DDL/migration locking should not run
+   through:
    ```
-   docker compose exec backend alembic upgrade head
+   set -a; source .env; set +a
+   docker compose exec -e DATABASE_URL="postgresql+psycopg://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-indiscreener}" \
+     backend alembic upgrade head
    ```
 4. Seed the Nifty 100 universe:
    ```
@@ -63,7 +68,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 |---|---|
 | Backend tests | `docker compose exec backend pytest --cov` |
 | Frontend tests | `docker compose exec frontend npm test` |
-| Migrations | `docker compose exec backend alembic upgrade head` |
+| Migrations | See step 3 above — bypasses PgBouncer with an explicit `-e DATABASE_URL=...postgres:5432...` override |
 | Backend lint | `docker compose exec backend ruff check .` |
 | Frontend lint | `docker compose exec frontend npm run lint` |
 

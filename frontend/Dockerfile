@@ -28,6 +28,14 @@ ENV NODE_ENV=production
 # is fine) — instrumentation-client.ts no-ops with no DSN.
 ARG NEXT_PUBLIC_SENTRY_DSN
 ENV NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN
+# Same build-time-inlining reasoning as NEXT_PUBLIC_SENTRY_DSN above --
+# UmamiScript.tsx reads these directly via process.env, so they must be
+# present here, not just in the container's runtime environment. Also
+# optional: empty means UmamiScript renders nothing (see its own comment).
+ARG NEXT_PUBLIC_UMAMI_URL
+ARG NEXT_PUBLIC_UMAMI_SITE_ID
+ENV NEXT_PUBLIC_UMAMI_URL=$NEXT_PUBLIC_UMAMI_URL
+ENV NEXT_PUBLIC_UMAMI_SITE_ID=$NEXT_PUBLIC_UMAMI_SITE_ID
 RUN npm run build
 
 FROM node:20-slim AS runner

@@ -15,13 +15,12 @@
  * way through and no JavaScript in this app ever reads them.
  *
  * **The allowlist is the point.** A blanket path proxy would republish
- * every backend route — including Prompt 11's admin routes, which do not
- * exist yet — through an origin that carries the user's session. So
- * paths are matched against explicit anchored patterns with an explicit
- * method list, and anything unlisted is refused. This is the same
- * allowlist-not-denylist rule as CLAUDE.md rule 2, applied to routing:
- * a backend endpoint added later must be named here deliberately before
- * the browser can reach it.
+ * every backend route through an origin that carries the user's session.
+ * So paths are matched against explicit anchored patterns with an
+ * explicit method list, and anything unlisted is refused. This is the
+ * same allowlist-not-denylist rule as CLAUDE.md rule 2, applied to
+ * routing: a backend endpoint added later must be named here
+ * deliberately before the browser can reach it.
  */
 
 import { NextResponse } from "next/server";
@@ -66,6 +65,21 @@ const ALLOWED: Rule[] = [
   { pattern: /^learn\/articles$/, methods: ["GET"] },
   { pattern: /^learn\/articles\/[a-z0-9_-]{1,64}$/, methods: ["GET"] },
   { pattern: /^learn\/progress$/, methods: ["GET", "POST"] },
+  // Admin dashboard (BUILD_PLAN.md Prompt 11 / backend/app/api/routers/
+  // admin.py) -- every one of these is separately gated server-side by
+  // get_current_admin (403 non-admin, 401 signed-out), same as the
+  // module docstring there describes; the allowlist here only controls
+  // which paths the browser can reach at all, not who's authorized.
+  { pattern: /^admin\/job-runs$/, methods: ["GET"] },
+  { pattern: /^admin\/ingestion\/retrigger$/, methods: ["POST"] },
+  { pattern: /^admin\/data-quality-flags$/, methods: ["GET"] },
+  { pattern: /^admin\/data-quality-flags\/\d+\/review$/, methods: ["POST"] },
+  { pattern: /^admin\/api-usage$/, methods: ["GET"] },
+  { pattern: /^admin\/accounts$/, methods: ["GET"] },
+  { pattern: new RegExp(`^admin/accounts/${UUID}/disable$`), methods: ["POST"] },
+  { pattern: new RegExp(`^admin/accounts/${UUID}/reactivate$`), methods: ["POST"] },
+  { pattern: new RegExp(`^admin/accounts/${UUID}/export$`), methods: ["POST"] },
+  { pattern: new RegExp(`^admin/accounts/${UUID}/deletion$`), methods: ["POST"] },
 ];
 
 // Headers worth passing upstream. Everything else is dropped rather than

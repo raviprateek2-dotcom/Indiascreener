@@ -672,7 +672,7 @@ with the technical work above, not after it:
 
 ---
 
-## Continues in BUILD_PLAN_V2.md (Prompts 14–24)
+## Continues in BUILD_PLAN_V2.md (Prompts 14–25)
 
 Prompts 1–8 and 10–13 above are built, verified, and committed. Prompt 9
 (Production Deployment) is the only unbuilt item and is carried forward as

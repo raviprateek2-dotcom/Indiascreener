@@ -669,3 +669,18 @@ with the technical work above, not after it:
 - **Business registration**, a real customer support channel, and a
   monetization decision — all still open from the original launch
   readiness roadmap.
+
+---
+
+## Continues in BUILD_PLAN_V2.md (Prompts 14–24)
+
+Prompts 1–8 and 10–13 above are built, verified, and committed. Prompt 9
+(Production Deployment) is the only unbuilt item and is carried forward as
+Prompt 14 of `docs/BUILD_PLAN_V2.md`, which covers the revenue and growth
+series: deployment, programmatic SEO, screener depth, monetization,
+multi-channel alerts, backtesting, and a fresh audit.
+
+That document also records why a proposed 17-prompt rewrite was **not**
+adopted wholesale — including two prompts that would have reversed this
+project's compliance posture. Read its Conflict Register before starting
+any new feature work.

@@ -1,0 +1,33 @@
+# Throwaway Postgres instance used only by ops/restore_drill.sh.
+#
+# Deliberately NOT one of the profiles in docker-compose.yml /
+# docker-compose.dev.yml — a restore drill that could accidentally target
+# the real postgres_data volume defeats its own purpose. This file has no
+# named volume at all, so `docker compose -p indiscreener-restore-drill down -v`
+# leaves nothing behind, and it never shares a network with the real stack.
+#
+# Run only via ops/restore_drill.sh, which sets -p indiscreener-restore-drill
+# so this never collides with (or is confused for) the real stack's
+# containers, even though both are called "postgres".
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-indiscreener}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_DB: ${POSTGRES_DB:-indiscreener}
+    # No `volumes:` entry on purpose — tmpfs-backed, dies with the
+    # container. This DB exists for the duration of one drill only.
+    tmpfs:
+      - /var/lib/postgresql/data
+    ports:
+      # Host-mapped to a distinct port so a human can psql in and look
+      # around mid-drill if a diff needs investigating. Not 5432 — that's
+      # the real stack's port and both may need to run at once.
+      - "55432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-indiscreener}"]
+      interval: 2s
+      timeout: 5s
+      retries: 30

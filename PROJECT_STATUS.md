@@ -3647,3 +3647,68 @@ behaviour requires a deployed production instance (Prompt 9).
 - Real Core Web Vitals measurement against a production build.
 - Load test execution with real p95 latency numbers.
 - `tsc --noEmit` on new files (sandbox npm restriction).
+
+## Session: Prompt 14A prep — backup & restore drill mechanism (2026-08-08)
+
+Hosting decision changed to local-first (see `docs/BUILD_PLAN_V2.md` v2.2
+— Prompt 14 split into 14A local / 14B public). Built the backup/restore
+mechanism ahead of the full 14A session, since it's the prompt's kill
+criterion: *"if restore-from-backup fails, stop everything else."*
+
+**Built**:
+- `ops/backup.sh` — `pg_dump -Fc` plus a `.manifest.json` recording row
+  counts for 9 critical tables (`users.accounts`, `users.watchlist_items`,
+  `users.alerts`, `users.screens`, `portfolio.transactions`,
+  `core.companies`, `market_data.price_history`, `fundamentals.annual`,
+  `fundamentals.quarterly`) **at backup time** — not compared against the
+  live DB later, which would drift and produce false failures. Warns if
+  `BACKUP_DIR` shares a physical disk with Docker's data root. Prunes by
+  `BACKUP_RETENTION_DAYS`.
+- `ops/restore_drill.sh` — restores the latest dump into a throwaway,
+  tmpfs-backed Postgres (`docker-compose.restore-drill.yml`, separate
+  compose project, never touches the real `postgres_data` volume),
+  diffs restored row counts against the manifest, exits non-zero on any
+  mismatch. Teardown runs in a bash `trap` so a failed drill can't leave
+  an orphaned container.
+- `docker-compose.restore-drill.yml` — throwaway Postgres, no named
+  volume (tmpfs only), mapped to port 55432 so it can coexist with a
+  running real stack on 5432.
+- `docs/BACKUP_RESTORE.md` — design rationale (why a manifest, not a
+  live-DB comparison), manual run instructions, cron entries for nightly
+  backup + weekly drill, and an honest "what this doesn't cover" section
+  (Redis, uploaded files, point-in-time recovery — revisit before
+  Prompt 21).
+- `.env.example`: `BACKUP_DIR`, `BACKUP_RETENTION_DAYS` documented.
+- `.gitignore`: `/backups/` added — real user data must never be
+  committed even by accident.
+
+### Verified (with evidence)
+
+- `bash -n` on both scripts: clean.
+- Both embedded Python heredocs extracted and `compile()`-checked, then
+  actually **executed** with synthetic data:
+  - `restore_drill.sh`'s diff logic: matching counts → exit 0 with
+    "PASSED"; a deliberate mismatch (`b: 10` vs `9`) → exit 1 with
+    "MISMATCH" and the correct table named. Both cases run for real via
+    `subprocess.run`, not inspected by eye.
+  - `backup.sh`'s manifest-writer: given a fake dump file and CSV input,
+    produced correct JSON with the right `dump_size_bytes` and
+    `row_counts`.
+- All 9 table names cross-checked against the real SQLAlchemy models
+  (`grep` on `__tablename__` / `__table_args__` schema in
+  `app/models/{core,users,portfolio,market_data,fundamentals}.py`) —
+  `portfolio.transactions` initially looked absent from an earlier
+  schema grep (tuple-style `__table_args__` doesn't match a naive
+  pattern) but is confirmed correct on direct inspection.
+
+### UNVERIFIED — no Docker in this sandbox
+
+- The scripts have **never been run against a real Postgres container**.
+  Syntax and logic are proven; the actual `docker compose exec pg_dump`,
+  `pg_restore`, and the restore-drill compose file bringing up cleanly
+  are not. `docs/sessions/PROMPT_14A_KICKOFF.md` now opens with running
+  both scripts for real as the first action of that session, and states
+  plainly: if `restore_drill.sh` doesn't print `PASSED` and exit 0, fix
+  that before anything else in the session.
+- Cron wiring is documented in `docs/BACKUP_RESTORE.md` but not
+  installed anywhere — that's a 14A action, not done here.

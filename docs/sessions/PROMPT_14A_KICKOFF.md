@@ -78,8 +78,33 @@ throwaway.
    disk or a cloud bucket*. A backup on the same disk as the database is
    not a backup.
 
-6. **Restore drill, automated.** Restore the previous dump into a scratch
-   database and diff row counts. Weekly, loud on failure.
+   **Already built, not yet proven**: `ops/backup.sh` and
+   `ops/restore_drill.sh` exist, along with
+   `docker-compose.restore-drill.yml` (a throwaway tmpfs Postgres for the
+   drill) and `docs/BACKUP_RESTORE.md`. Design: `pg_dump -Fc` plus a
+   `.manifest.json` recording row counts for 9 critical tables *at backup
+   time*, so the drill compares restored counts against the manifest —
+   not against the live DB, which would drift and produce false failures.
+   Verified so far: shell syntax (`bash -n`), the embedded Python diff
+   logic executed standalone against synthetic match/mismatch data, and
+   every table name cross-checked against the real SQLAlchemy models. **Not
+   yet run against a real Docker stack** — no Docker in the sandbox that
+   wrote them. First thing this session should do is run them for real:
+
+   ```bash
+   docker compose up -d
+   ./ops/backup.sh
+   ./ops/restore_drill.sh    # must print PASSED and exit 0
+   ```
+
+   If it doesn't pass cleanly, fix it before anything else in this
+   session — that failure mode is the whole reason this exists.
+
+6. **Restore drill, automated and scheduled.** `ops/restore_drill.sh`
+   above is the mechanism; `docs/BACKUP_RESTORE.md` has the cron entries
+   (nightly backup, weekly drill) — wire them into host crontab and
+   confirm a failure is loud (cron `MAILTO` or equivalent), not a log
+   file nobody reads.
 
 7. **Secrets discipline** — `.env` permissioned, never committed, never
    logged. These values become production values later.

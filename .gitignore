@@ -22,6 +22,10 @@ htmlcov/
 # Scratch: raw verification dumps, not source
 backend/scripts/output/
 
+# Backups: real user data (default local BACKUP_DIR target). Never
+# committed even by accident -- see docs/BACKUP_RESTORE.md.
+/backups/
+
 # OS
 .DS_Store
 

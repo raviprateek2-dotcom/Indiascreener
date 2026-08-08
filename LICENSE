@@ -1,0 +1,31 @@
+Copyright (c) 2026 Ravi Prateek. All rights reserved.
+
+This repository and its contents (the "Software") — including but not
+limited to source code, database schemas, documentation, design assets,
+and configuration — are the proprietary and confidential property of the
+copyright holder identified above.
+
+No license, express or implied, is granted to any person to use, copy,
+modify, merge, publish, distribute, sublicense, sell, or create
+derivative works of the Software, in whole or in part, for any purpose,
+without the prior written permission of the copyright holder.
+
+This Software is provided for private development purposes only and is
+not open source. Access to this repository does not, by itself, grant
+any rights under this notice.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR
+ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM, OUT OF, OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+Third-party dependencies (npm packages under frontend/, Python packages
+under backend/requirements.txt) remain licensed under their own
+respective open-source licenses. This notice covers only the original
+code, schemas, and content authored within this repository and does not
+alter the license terms of any third-party dependency.

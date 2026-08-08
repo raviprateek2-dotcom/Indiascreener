@@ -115,3 +115,10 @@ pip install pre-commit
   from real behavior in several places).
 - `PROJECT_STATUS.md` — running log of what's been built and verified,
   session by session.
+- `docs/BUILD_PLAN_V2.md` — the revenue and growth series (Prompts
+  14–25): deployment, SEO, monetization, alerts, backtesting.
+
+## License
+
+Proprietary — all rights reserved. See `LICENSE`. This is not an
+open-source project.

@@ -60,3 +60,16 @@ def render_markdown_safe(raw_markdown: str) -> str:
         strip=True,
     )
     return cleaned
+
+
+def sanitize_plain_text(raw: str) -> str:
+    """For fields that are plain text, not markdown -- Prompt 17 Slice
+    C's community screen names/descriptions. Different from
+    render_markdown_safe above: this never renders markdown into HTML
+    first, since a screen name shouldn't become a <strong> tag just
+    because someone wrapped it in asterisks. Strips every tag
+    (`tags=[]`, allow-list of nothing), so `<script>alert(1)</script>`
+    becomes inert text, not executable markup, matching this slice's
+    own verify bar."""
+    cleaned: str = bleach.clean(raw, tags=[], attributes={}, strip=True)
+    return cleaned

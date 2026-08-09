@@ -193,6 +193,26 @@ METRICS: dict[str, MetricDef] = {
     "high_52wk_distance": MetricDef(
         "high_52wk_distance", MetricCategory.TECHNICAL, "Distance from 52W High", "%"
     ),
+    # Prompt 17 Slice D -- prev_sma_50/prev_sma_200 were already
+    # computed in snapshot.py (for the technical scanners' own
+    # crossover detection) but never registered as filterable metrics;
+    # prev_rsi_14 needed one line added to snapshot.py to expose
+    # already-fetched data. All three exist specifically so a real
+    # golden-crossover/RSI-reversal preset can compare "yesterday vs
+    # today" through the ordinary query DSL, not a separate mechanism.
+    "prev_sma_50": MetricDef("prev_sma_50", MetricCategory.TECHNICAL, "50 DMA (Prev. Day)", "₹"),
+    "prev_sma_200": MetricDef("prev_sma_200", MetricCategory.TECHNICAL, "200 DMA (Prev. Day)", "₹"),
+    "prev_rsi_14": MetricDef("prev_rsi_14", MetricCategory.TECHNICAL, "RSI (14, Prev. Day)", ""),
+    # sma_50/sma_200 collapsed into a single ratio, checked against the
+    # constant 1.0 -- see snapshot.py's own comment for why this exists
+    # (Condition can't compare one metric to another metric directly).
+    "sma_ratio": MetricDef("sma_ratio", MetricCategory.TECHNICAL, "50/200 DMA Ratio", "x"),
+    "prev_sma_ratio": MetricDef(
+        "prev_sma_ratio", MetricCategory.TECHNICAL, "50/200 DMA Ratio (Prev. Day)", "x"
+    ),
+    "net_net_ratio": MetricDef(
+        "net_net_ratio", MetricCategory.VALUATION, "Net-Net Ratio (Graham)", "%"
+    ),
     # Margin trend -- point change in percentage points over 1 year
     # (see snapshot.py's _margin_change_1y).
     "gross_margin_change_1y": MetricDef(

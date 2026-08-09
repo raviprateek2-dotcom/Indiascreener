@@ -24,6 +24,9 @@ import type {
   ApiUsageResponse,
   CapitalGainsReport,
   DataQualityFlag,
+  DslAutocomplete,
+  DslParseResult,
+  DslRenderResult,
   EnrichedWatchlist,
   GlossaryTerm,
   HoldingsResponse,
@@ -224,6 +227,20 @@ export function fetchSharedScreen(
   slug: string,
 ): Promise<{ name: string; type: string; query: Record<string, unknown>; is_preset: boolean }> {
   return request(`screener/share/${encodeURIComponent(slug)}`);
+}
+
+// --- screener DSL (Prompt 17 Slice B) --------------------------------------
+
+export function parseDsl(text: string): Promise<DslParseResult> {
+  return request("screener/dsl/parse", { method: "POST", body: { text } });
+}
+
+export function renderDsl(query: object): Promise<DslRenderResult> {
+  return request("screener/dsl/render", { method: "POST", body: { query } });
+}
+
+export function fetchDslAutocomplete(): Promise<DslAutocomplete> {
+  return request("screener/dsl/autocomplete");
 }
 
 // --- learning layer -------------------------------------------------------

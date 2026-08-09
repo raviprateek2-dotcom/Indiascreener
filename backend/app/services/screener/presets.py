@@ -1,9 +1,12 @@
 """
-The 5-8 built-in fundamental screener presets BUILD_PLAN.md Prompt 4
-calls for. Deliberately limited to metrics that are actually populated
-in the snapshot (see snapshot.py) — no growth-rate presets, since
-build_snapshot only carries each company's latest fiscal year, not a
-prior year to diff against.
+The built-in fundamental/technical screener presets. The original 8
+(BUILD_PLAN.md Prompt 4) were deliberately limited to metrics populated
+in the snapshot at the time -- no growth-rate presets, since
+build_snapshot only carried each company's latest fiscal year, not a
+prior year to diff against. That limitation is gone: Prompt 17 Slice A
+added real growth CAGR, quarterly QoQ/YoY growth, and the academic
+composites; this file's own 7 new presets below (8 -> 15, per
+BUILD_PLAN_V2's Prompt 17 Slice D) are what that unlocked.
 
 Each PRESET_QUERY here is plain dict JSON, run through the same
 parse_query() every user-submitted query goes through (see
@@ -13,6 +16,16 @@ trust or a different code path, just a fixed, reviewed query.
 market_cap is in ₹ crore (see docs/PROMPT3_DATA_DICTIONARY.md — IndianAPI's
 keyMetrics.priceandVolume.marketCap field, cross-checked against a real
 large-cap figure), so "Large Cap Leaders" >= 100000 means >= ₹1,00,000 Cr.
+
+Slice D's plan text named 11 candidate presets across 5 categories
+(value/quality/momentum/income/safety) for 7 new slots. The two
+"safety" ones (debt-free, promoter >60% unpledged) are near-duplicates
+of the existing Low Debt and High Promoter Confidence presets at a
+stricter threshold -- rather than pad the count with two presets that
+differ from existing ones only in a number, the 7 slots went to
+genuinely new territory Slice A's metric expansion just made possible:
+net-net value, a composite-score preset, and technical/momentum
+presets (the first ones in this file at all).
 """
 
 from __future__ import annotations
@@ -108,6 +121,99 @@ PRESETS: list[PresetDef] = [
             "conditions": [
                 {"type": "condition", "metric": "asset_turnover", "operator": "gte", "value": 1.0},
                 {"type": "condition", "metric": "equity_multiplier", "operator": "lt", "value": 3},
+            ],
+        },
+    ),
+    # --- Prompt 17 Slice D: 8 -> 15 -----------------------------------
+    PresetDef(
+        slug="deep-value-net-net",
+        name="Deep Value (Net-Net)",
+        description="Benjamin Graham's strict net-net test: current assets minus total liabilities exceeds the entire market cap.",  # noqa: E501
+        query={"type": "condition", "metric": "net_net_ratio", "operator": "gt", "value": 0},
+    ),
+    PresetDef(
+        slug="undervalued-growth",
+        name="Undervalued Growth",
+        description="Real earnings growth priced cheaply relative to it: PEG < 1, revenue growth (YoY) >= 10%.",  # noqa: E501
+        query={
+            "type": "group",
+            "logic": "AND",
+            "conditions": [
+                {"type": "condition", "metric": "peg_ratio", "operator": "lt", "value": 1},
+                {
+                    "type": "condition",
+                    "metric": "revenue_growth_yoy",
+                    "operator": "gte",
+                    "value": 10,
+                },
+            ],
+        },
+    ),
+    PresetDef(
+        slug="strong-piotroski-score",
+        name="Strong Piotroski Score",
+        description="Piotroski F-Score of 7 or higher out of 9 -- broad-based fundamental strength across profitability, leverage, and efficiency.",  # noqa: E501
+        query={"type": "condition", "metric": "piotroski_f_score", "operator": "gte", "value": 7},
+    ),
+    PresetDef(
+        slug="golden-crossover",
+        name="Golden Crossover",
+        description="The 50-day moving average has just crossed above the 200-day -- a fresh crossover, not merely already being above it.",  # noqa: E501
+        query={
+            "type": "group",
+            "logic": "AND",
+            "conditions": [
+                # sma_ratio = sma_50/sma_200 -- see snapshot.py's own
+                # comment on why this is a ratio rather than directly
+                # comparing the two moving averages to each other.
+                # >1 today, <=1 yesterday: a real, fresh crossover, not
+                # merely "currently above."
+                {"type": "condition", "metric": "sma_ratio", "operator": "gt", "value": 1},
+                {"type": "condition", "metric": "prev_sma_ratio", "operator": "lte", "value": 1},
+            ],
+        },
+    ),
+    PresetDef(
+        slug="rsi-reversal",
+        name="RSI Reversal",
+        description="RSI (14) has moved back above 30 after being oversold -- a bounce from oversold territory, not merely a low RSI reading.",  # noqa: E501
+        query={
+            "type": "group",
+            "logic": "AND",
+            "conditions": [
+                {"type": "condition", "metric": "rsi_14", "operator": "gt", "value": 30},
+                {"type": "condition", "metric": "prev_rsi_14", "operator": "lte", "value": 30},
+            ],
+        },
+    ),
+    PresetDef(
+        slug="52w-breakout-with-volume",
+        name="52W Breakout with Volume",
+        description="Trading at or within 1% of its 52-week high, on above-average volume: Distance from 52W High >= -1%, Volume Ratio >= 1.5.",  # noqa: E501
+        query={
+            "type": "group",
+            "logic": "AND",
+            "conditions": [
+                {
+                    "type": "condition",
+                    "metric": "high_52wk_distance",
+                    "operator": "gte",
+                    "value": -1,
+                },
+                {"type": "condition", "metric": "volume_ratio", "operator": "gte", "value": 1.5},
+            ],
+        },
+    ),
+    PresetDef(
+        slug="dividend-champions",
+        name="Dividend Champions",
+        description="Meaningful, sustainable income: Dividend yield >= 2.5%, Payout ratio under 60% (not overpaying out of earnings).",  # noqa: E501
+        query={
+            "type": "group",
+            "logic": "AND",
+            "conditions": [
+                {"type": "condition", "metric": "dividend_yield", "operator": "gte", "value": 2.5},
+                {"type": "condition", "metric": "payout_ratio", "operator": "lt", "value": 60},
             ],
         },
     ),

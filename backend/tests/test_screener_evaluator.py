@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.services.screener.evaluator import evaluate, run_screen
+from app.services.screener.evaluator import diagnose_empty_query, evaluate, run_screen
 from app.services.screener.query import parse_query
 
 
@@ -97,3 +97,92 @@ def test_run_screen_filters_a_list_of_rows() -> None:
     ]
     result = run_screen(query, rows)
     assert {r["symbol"] for r in result} == {"A", "C"}
+
+
+# --------------------------------------------------------------------------
+# Prompt 17 Slice D -- diagnose_empty_query
+# --------------------------------------------------------------------------
+
+
+def test_diagnose_empty_query_identifies_the_most_restrictive_filter() -> None:
+    # pe < 0.001 matches nobody on its own; roe > 5 and market_cap > 1000
+    # both match everybody. pe is unambiguously the binding constraint.
+    raw = {
+        "type": "group",
+        "logic": "AND",
+        "conditions": [
+            {"type": "condition", "metric": "pe", "operator": "lt", "value": 0.001},
+            {"type": "condition", "metric": "roe", "operator": "gt", "value": 5},
+            {"type": "condition", "metric": "market_cap", "operator": "gt", "value": 1000},
+        ],
+    }
+    query = parse_query(raw)
+    rows = [
+        {"symbol": "A", "pe": 20, "roe": 15, "market_cap": 5000},
+        {"symbol": "B", "pe": 30, "roe": 10, "market_cap": 8000},
+        {"symbol": "C", "pe": 15, "roe": 20, "market_cap": 3000},
+    ]
+    assert run_screen(query, rows) == []  # confirm it's actually empty first
+
+    hint = diagnose_empty_query(query, rows)
+    assert hint is not None
+    assert hint["binding_metric"] == "pe"
+    assert hint["would_match"] == 3  # removing the pe condition unlocks all 3
+    assert hint["suggested_value"] is not None
+
+
+def test_diagnose_empty_query_none_for_or_logic() -> None:
+    raw = {
+        "type": "group",
+        "logic": "OR",
+        "conditions": [
+            {"type": "condition", "metric": "pe", "operator": "lt", "value": -1},
+            {"type": "condition", "metric": "roe", "operator": "gt", "value": 1000},
+        ],
+    }
+    query = parse_query(raw)
+    rows = [{"symbol": "A", "pe": 20, "roe": 15}]
+    assert diagnose_empty_query(query, rows) is None
+
+
+def test_diagnose_empty_query_none_for_a_nested_group() -> None:
+    raw = {
+        "type": "group",
+        "logic": "AND",
+        "conditions": [
+            {
+                "type": "group",
+                "logic": "OR",
+                "conditions": [
+                    {"type": "condition", "metric": "pe", "operator": "lt", "value": -1},
+                    {"type": "condition", "metric": "roe", "operator": "gt", "value": 1000},
+                ],
+            },
+            {"type": "condition", "metric": "market_cap", "operator": "gt", "value": 1},
+        ],
+    }
+    query = parse_query(raw)
+    rows = [{"symbol": "A", "pe": 20, "roe": 15, "market_cap": 5000}]
+    assert diagnose_empty_query(query, rows) is None
+
+
+def test_diagnose_empty_query_none_for_a_single_condition() -> None:
+    query = parse_query({"type": "condition", "metric": "pe", "operator": "lt", "value": -1})
+    rows = [{"symbol": "A", "pe": 20}]
+    assert diagnose_empty_query(query, rows) is None
+
+
+def test_diagnose_empty_query_none_when_no_single_removal_helps() -> None:
+    # Both conditions individually still match zero rows -- no single
+    # filter is "the" binding one.
+    raw = {
+        "type": "group",
+        "logic": "AND",
+        "conditions": [
+            {"type": "condition", "metric": "pe", "operator": "lt", "value": -1},
+            {"type": "condition", "metric": "roe", "operator": "gt", "value": 1000},
+        ],
+    }
+    query = parse_query(raw)
+    rows = [{"symbol": "A", "pe": 20, "roe": 15}]
+    assert diagnose_empty_query(query, rows) is None

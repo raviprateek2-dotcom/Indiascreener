@@ -31,6 +31,8 @@ import {
   fetchScreenerMetrics,
   fetchScreenerPresets,
   fetchSharedScreen,
+  parseDsl,
+  renderDsl,
   runScreen,
   shareScreen,
 } from "@/lib/session";
@@ -77,6 +79,40 @@ function queryToRules(query: Record<string, unknown>): Rule[] {
   });
 }
 
+/**
+ * The DSL parser (Prompt 17 Slice B) returns a bare `{type: "condition"}`
+ * node, not a group, when the text has no AND/OR at all -- the visual
+ * builder's own single-rule case is always a one-child group instead
+ * (see buildQuery below), so this normalises the two to the same shape
+ * before anything compares or converts between them.
+ */
+function toGroupShape(query: Record<string, unknown>): Record<string, unknown> {
+  if (query.type === "condition") {
+    return { type: "group", logic: "AND", conditions: [query] };
+  }
+  return query;
+}
+
+/**
+ * Whether a DSL-parsed query can be shown in the visual builder at
+ * all -- true only for a single flat group of plain conditions, the
+ * only shape the builder's UI can render (see this file's own top
+ * comment: "a nested-group builder is a much harder interface to use
+ * well"). Checked explicitly, before ever calling queryToRules, so a
+ * query that can't be represented gets a real message instead of
+ * silently landing on an empty rule set that looks like "no rules"
+ * rather than "too complex to show here."
+ */
+function isRepresentableInVisualBuilder(query: Record<string, unknown>): boolean {
+  const grouped = toGroupShape(query);
+  const conditions = Array.isArray(grouped.conditions) ? grouped.conditions : [];
+  if (conditions.length === 0) return false;
+  return conditions.every(
+    (node) =>
+      typeof node === "object" && node !== null && (node as { type?: string }).type === "condition",
+  );
+}
+
 export default function ScreenerPage() {
   const loadMetrics = useCallback(() => fetchScreenerMetrics(), []);
   const loadPresets = useCallback(() => fetchScreenerPresets(), []);
@@ -89,6 +125,13 @@ export default function ScreenerPage() {
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
+
+  // Prompt 17 Slice B -- text-query mode. `mode` decides which input
+  // the page shows; `ranQuery` below (already existed for visual mode)
+  // is what export/share act on regardless of which mode produced it.
+  const [mode, setMode] = useState<"visual" | "text">("visual");
+  const [dslText, setDslText] = useState("");
+  const [dslError, setDslError] = useState<string | null>(null);
 
   // Bound to a const so the null check below narrows inside the map
   // callback too. Reaching through `metrics.data` there loses the
@@ -112,6 +155,10 @@ export default function ScreenerPage() {
   }
 
   async function handleRun() {
+    if (mode === "text") {
+      await handleRunDsl();
+      return;
+    }
     const built = buildQuery();
     if ("error" in built) {
       setError(built.error);
@@ -128,6 +175,78 @@ export default function ScreenerPage() {
       setError(caught instanceof Error ? caught.message : "The screen couldn't be run.");
     }
     setRunning(false);
+  }
+
+  // Re-parses on every run, not just on blur/toggle, so a query is
+  // never run against a stale parse of text the user has since edited.
+  async function handleRunDsl() {
+    setDslError(null);
+    let query: Record<string, unknown>;
+    try {
+      query = (await parseDsl(dslText)).query;
+    } catch (caught) {
+      setDslError(caught instanceof Error ? caught.message : "That query couldn't be parsed.");
+      return;
+    }
+    setError(null);
+    setRunning(true);
+    setShareUrl(null);
+    try {
+      setResult(await runScreen({ query, limit: 100 }));
+      setRanQuery(query);
+      trackScreenRun({ type: "fundamental", ruleCount: rules.length });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "The screen couldn't be run.");
+    }
+    setRunning(false);
+  }
+
+  // Visual -> text: render whatever's currently built in the rule
+  // builder as DSL text. Only ever called with a query the builder
+  // itself produced, so it's always representable -- no "can't show
+  // this" case exists in this direction.
+  async function handleSwitchToText() {
+    const built = buildQuery();
+    if ("error" in built) {
+      setDslText("");
+      setMode("text");
+      return;
+    }
+    try {
+      setDslText((await renderDsl(built.query)).text);
+    } catch {
+      setDslText("");
+    }
+    setMode("text");
+  }
+
+  // Text -> visual: parse the current text and, only if it's a single
+  // flat group of plain conditions, sync it into `rules`. A query using
+  // parentheses to nest groups can't be shown in the visual builder at
+  // all (see this file's top comment) -- rather than silently falling
+  // back to an empty rule set, this blocks the switch and says why,
+  // leaving the DSL text untouched so the query can still be run from
+  // text mode.
+  async function handleSwitchToVisual() {
+    setDslError(null);
+    let query: Record<string, unknown>;
+    try {
+      query = (await parseDsl(dslText)).query;
+    } catch (caught) {
+      setDslError(caught instanceof Error ? caught.message : "That query couldn't be parsed.");
+      return;
+    }
+    if (!isRepresentableInVisualBuilder(query)) {
+      setDslError(
+        "This query uses grouped conditions in parentheses, which the visual rule builder " +
+          "can't show. You can still run, export, or share it from here.",
+      );
+      return;
+    }
+    const grouped = toGroupShape(query);
+    setRules(queryToRules(grouped));
+    setLogic(grouped.logic === "OR" ? "OR" : "AND");
+    setMode("visual");
   }
 
   async function handleExport(format: "csv" | "xlsx") {
@@ -228,9 +347,34 @@ export default function ScreenerPage() {
       ) : null}
 
       <section aria-labelledby="rules-heading" className="flex flex-col gap-4">
-        <h2 id="rules-heading" className="font-display text-card-heading text-text-primary">
-          Your rules
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="rules-heading" className="font-display text-card-heading text-text-primary">
+            Your rules
+          </h2>
+          <fieldset className="flex items-center gap-1 rounded-md border border-border p-1">
+            <legend className="sr-only">Rule entry mode</legend>
+            {(["visual", "text"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={mode === option}
+                onClick={() => {
+                  if (option === mode) return;
+                  if (option === "text") void handleSwitchToText();
+                  else void handleSwitchToVisual();
+                }}
+                className={[
+                  "rounded px-3 py-1 text-label uppercase transition-colors",
+                  mode === option
+                    ? "bg-accent text-[color:theme(colors.base)]"
+                    : "text-text-secondary hover:text-text-primary",
+                ].join(" ")}
+              >
+                {option === "visual" ? "Visual" : "Text query"}
+              </button>
+            ))}
+          </fieldset>
+        </div>
 
         {error ? (
           <p
@@ -241,7 +385,43 @@ export default function ScreenerPage() {
           </p>
         ) : null}
 
-        {metrics.loading ? (
+        {mode === "text" ? (
+          <div className="flex flex-col gap-3">
+            {dslError ? (
+              <p
+                role="alert"
+                className="rounded-md border-l-4 border-loss bg-surface px-4 py-3 text-body text-text-primary"
+              >
+                {dslError}
+              </p>
+            ) : null}
+            <label htmlFor="dsl-input" className="text-label uppercase text-text-secondary">
+              Query
+            </label>
+            <textarea
+              id="dsl-input"
+              rows={4}
+              value={dslText}
+              onChange={(event) => setDslText(event.target.value)}
+              placeholder="Market Cap > 5000 AND P/E < 25 AND ROE > 15"
+              className="w-full rounded-md border border-border bg-surface px-3 py-2 font-mono text-body text-text-primary"
+            />
+            <p className="text-label text-text-secondary">
+              Metric names, comparisons (&gt;, &lt;, &gt;=, &lt;=, =, !=), AND/OR,
+              &quot;between X and Y&quot;, and parentheses for grouping.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={handleRun}
+                disabled={running || !dslText.trim()}
+                className="rounded-md bg-accent px-4 py-2 text-body font-medium text-[color:theme(colors.base)] transition-opacity hover:opacity-90 disabled:opacity-60"
+              >
+                {running ? "Running…" : "Run screen"}
+              </button>
+            </div>
+          </div>
+        ) : metrics.loading ? (
           <p className="text-body text-text-secondary">Loading metrics…</p>
         ) : metrics.error || !registry ? (
           <p
@@ -361,9 +541,39 @@ export default function ScreenerPage() {
 
           {result.results.length === 0 ? (
             <p className="rounded-md border border-border bg-surface px-4 py-6 text-body text-text-secondary">
-              No Nifty 100 company matches those rules. Try loosening one of
-              them — this is a list of 100 companies, so narrow rules often
-              match none.
+              {result.empty_state_hint ? (
+                <>
+                  No Nifty 100 company matches those rules.{" "}
+                  <strong className="text-text-primary">
+                    {result.empty_state_hint.binding_display_name}
+                  </strong>{" "}
+                  is the most restrictive rule here
+                  {result.empty_state_hint.suggested_value !== undefined ? (
+                    <>
+                      {" "}
+                      — loosening it to around{" "}
+                      <strong className="text-text-primary">
+                        {result.empty_state_hint.suggested_value}
+                      </strong>{" "}
+                      would match {result.empty_state_hint.would_match} compan
+                      {result.empty_state_hint.would_match === 1 ? "y" : "ies"}.
+                    </>
+                  ) : (
+                    <>
+                      {" "}
+                      — removing it alone would match{" "}
+                      {result.empty_state_hint.would_match} compan
+                      {result.empty_state_hint.would_match === 1 ? "y" : "ies"}.
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  No Nifty 100 company matches those rules. Try loosening one
+                  of them — this is a list of 100 companies, so narrow rules
+                  often match none.
+                </>
+              )}
             </p>
           ) : (
             <div className="overflow-x-auto">

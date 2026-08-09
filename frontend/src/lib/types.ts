@@ -511,6 +511,16 @@ export type ScreenerMetrics = {
   operators: string[];
 };
 
+/** Prompt 17 Slice D -- only present when total_matched is 0 and the
+ * query shape allows a real diagnosis (a flat AND-group of plain
+ * conditions; see backend evaluator.diagnose_empty_query). */
+export type EmptyStateHint = {
+  binding_metric: string;
+  binding_display_name: string;
+  would_match: number;
+  suggested_value?: number;
+};
+
 /** POST /screener/run. Rows are flat snapshot dicts keyed by metric name. */
 export type ScreenerRunResult = {
   results: Record<string, string | number | null>[];
@@ -518,6 +528,7 @@ export type ScreenerRunResult = {
   returned: number;
   snapshot_refreshed_at: string | null;
   disclaimer: string;
+  empty_state_hint: EmptyStateHint | null;
 };
 
 /**
@@ -530,6 +541,35 @@ export type ScreenerPreset = {
   description: string;
   type: string;
   query: Record<string, unknown>;
+};
+
+// --------------------------------------------------------------------
+// Screener DSL -- Prompt 17 Slice B.
+// --------------------------------------------------------------------
+
+/** POST /screener/dsl/parse. `query` is the same structured shape the
+ * visual builder produces -- run it via POST /screener/run same as any
+ * other query, visual or DSL. */
+export type DslParseResult = {
+  query: Record<string, unknown>;
+};
+
+export type DslRenderResult = {
+  text: string;
+};
+
+export type DslAutocompleteMetric = {
+  name: string;
+  display_name: string;
+  aliases: string[];
+  unit: string;
+  category: string;
+  range: { min: number; max: number } | null;
+};
+
+export type DslAutocomplete = {
+  metrics: DslAutocompleteMetric[];
+  operators: string[];
 };
 
 // --------------------------------------------------------------------

@@ -51,8 +51,7 @@ re-litigates settled decisions.
 | 14B — Public deployment | not yet written | Blocked on VPS + domain |
 | 15a — Ingestion soak | `PROMPT_15_KICKOFF.md` | Ready — start here |
 | 15b/c/d — Beta, pricing, economics | not yet written | Blocked on 14B or a tunnel |
-| 17 Slice A — Metric registry | n/a (same session) | Done (2026-08-09) — 80 metrics |
-| 17 Slices B/C/D — DSL, community screens, presets | not yet written | Can run parallel to 15a |
+| 17 — Screener depth (A–D) | n/a (same session) | Done (2026-08-09) — all 4 slices, 86 metrics, 15 presets |
 
 Write each kickoff file at the end of the preceding session, when what was
 learned is still fresh — not in a batch up front, which would bake in

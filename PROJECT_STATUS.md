@@ -4377,3 +4377,257 @@ intelligent empty states) are untouched — the plan calls these four
 "independent workstreams, ship them separately," and this session did
 exactly one. Revisit ATR/ADX and EV/EBITDA/EV/Sales once real history
 has had time to accumulate under continuous uptime.
+
+## Session: Prompt 17 Slices B, C, D — DSL, Community Screens, Presets (2026-08-09)
+
+Same day as Slice A above, continued in the same session. All four
+Prompt 17 slices are now done.
+
+### Slice B — Advanced DSL mode
+
+Built `app/services/screener/dsl.py`: a real tokeniser → recursive-
+descent parser → the exact same structured dict `query.py` already
+validates, plus a renderer for the reverse direction. The DSL is never
+its own trust boundary — every parsed query still goes through the
+real `parse_query()` gate before being returned, so a bug in the new
+parser can only make it wrongly *reject* a query, never wrongly
+*accept* one past the real whitelist.
+
+**A real security bug, found by adversarial testing, not assumed
+safe**: the first version of the parser checked its `MAX_DEPTH` guard
+only when *building* a group on the way back up the recursion, not
+before recursing further in. 500 real nested parens hit a genuine
+Python `RecursionError` before the guard ever ran — the exact failure
+mode `query.py`'s own module docstring describes engineering around,
+reproduced in the new code despite having read that reasoning. Fixed
+by checking depth before recursing, matching `query.py`'s own pattern;
+the regression test for this is now permanent
+(`test_500_deep_nested_parens_rejected_by_max_depth_not_a_recursion_error`).
+A committed adversarial corpus (`__import__`, SQL injection strings,
+unicode homoglyphs, an embedded null byte, malformed `between`
+clauses, mismatched parens) all rejected cleanly — 38 tests total.
+
+Metric-name aliasing needed real work: the plan's own example query
+(`Market Capitalization > 5000 AND Stock PE < 25...`) uses names that
+don't match any real `display_name` in the registry (`Market Cap`,
+`P/E`). Built a real alias table (every metric's own `display_name`
+plus curated common synonyms), longest-match-first tokenisation so a
+multi-word alias never gets shadowed by a shorter one.
+
+Endpoints: `POST /screener/dsl/parse`, `POST /screener/dsl/render`,
+`GET /screener/dsl/autocomplete` (real per-metric min/max computed
+from the live cached snapshot, not hardcoded). Proactively added all
+three to the frontend proxy allowlist *before* testing the UI, not
+after finding it broken post-hoc (the 14A session's admin-panel bug
+was exactly this class of gap found late; this time checked first).
+
+Frontend: a real Visual/Text mode toggle on the screener page, with
+bidirectional sync. Checked the existing visual builder's own
+capability first: it only ever produces a single flat group, no
+nesting (confirmed in the file's own top comment). A DSL query using
+parentheses to nest groups therefore can't be shown in the visual
+builder — the existing `queryToRules` already had a silent fallback
+to an empty rule set for this case; extended that into an explicit
+message ("this query uses grouped conditions... you can still run,
+export, or share it from here") rather than leaving the silent
+version, matching the plan's own "must say so, not silently drop"
+requirement.
+
+**Verified in a real browser, not just automated tests**: typed and
+ran the plan's own example query, confirmed real `dsl/render` →
+`dsl/parse` → `screener/run` network calls in sequence, confirmed a
+nested-group query correctly blocks the visual-mode switch with the
+real message, and confirmed running that same nested query still
+works (41 real matches for a constructed OR/AND query). One real
+false alarm during this testing, worth recording since it looked like
+a bug at first: a placeholder string in the textarea happened to be
+identical to real synced content, making an early test look like it
+passed when the button was actually still disabled — caught by
+checking the DOM directly via `javascript_tool`, not by trusting the
+screenshot.
+
+### Slice C — Community screens
+
+`users.screens` already had `is_preset`/`share_slug` (confirmed real
+before writing any migration). Added: `is_public`, `description`,
+`usage_count`, `cloned_from_id`, and — a real gap found while
+planning, not a cosmetic one — `created_at`/`updated_at`, since the
+table had no timestamps at all and "sortable by recency" needs a real
+one. **Real privacy finding**: `Account` has no display-name concept,
+only `email` — showing a real email address on a public discovery
+feed would be a genuine leak, not a nitpick. Added a nullable `handle`
+column; the feed shows "Anonymous" until a real account-settings UI
+to choose one exists (that UI is out of this slice's scope, flagged
+for whoever builds it, not silently faked).
+
+A second real bug, also caught before it shipped: `Screen`'s new
+`created_at`/`updated_at` are `nullable=False` with a migration-level
+`server_default`, but SQLAlchemy's ORM sends an explicit `NULL` for
+any mapped column a Python object doesn't set, regardless of a
+DB-side default existing — confirmed the hard way running
+`scripts/seed_presets.py` (written before these columns existed) and
+hitting a real `NotNullViolation`. Fixed with a Python-side
+`default=lambda: dt.datetime.now(dt.UTC)` on the model itself, the
+robust fix, not a one-off patch to the seed script.
+
+Built `app/services/screener/community.py`: publish/unpublish
+(owner-only), a discovery feed (real live match count computed fresh
+against the current snapshot on every call, sortable by popularity or
+recency), clone (always INSERTs a new row, never touches the source —
+the whole guarantee this slice's verify bar asks for), and report.
+Admin takedown reuses the existing `set_account_active`-style pattern
+in `app/services/admin.py`, not a new mechanism. Names/descriptions
+sanitised through a new `sanitize_plain_text` (strips all tags,
+`tags=[]`) — different from the existing markdown sanitiser, which
+would have rendered `**bold**` as literal HTML in a screen name.
+
+**Verified for real, both manually via curl and as a permanent
+automated test** (`test_publish_discover_clone_edit_original_stays_
+byte_identical`): two real accounts, A publishes with a script-tag
+name (`<script>alert(1)</script>My Screen` → stored as inert
+`alert(1)My Screen`, confirmed real, not just unit-tested), B clones
+and edits their copy, A's original row confirmed byte-identical
+afterward via a direct DB read. Report → admin queue → takedown →
+screen disappears from the public feed, also verified for real via
+curl before being written up as a test. Auth tests deliberately
+construct sessions directly (`create_access_token` + a matching cookie
+pair) rather than through `POST /auth/signup`, since signup hits the
+same pre-existing `RESEND_API_KEY` wall blocking `test_admin.py`/
+`test_auth.py` in this environment — this makes the new tests
+actually runnable here, not just theoretically correct.
+
+### Slice D — Presets 8 → 15, intelligent empty states
+
+**A real, load-bearing discovery**: doing this properly required
+building a few new metrics first, and one of them (`net_net_ratio`,
+Graham's "net-net" test: current assets minus total liabilities
+against market cap) surfaced that the query DSL's `Condition` model
+can only compare one metric to a constant, never metric to metric —
+`sma_50 > sma_200` (a golden crossover) genuinely can't be expressed
+directly. An early version of the Golden Crossover preset shipped a
+placeholder condition (`sma_50 > 0`, effectively always true) after
+correctly identifying the limitation but not finishing the fix —
+caught before commit by checking the preset's actual real match count,
+not just that it parsed. Fixed properly: `sma_ratio` (`sma_50/
+sma_200`) and `prev_sma_ratio` are new derived metrics, checked against
+the fixed constant `1.0` — same shape RSI Reversal already uses
+correctly (`rsi_14 > 30 AND prev_rsi_14 <= 30`), turning a
+metric-to-metric comparison into two metric-to-constant ones.
+
+7 new presets (8→15, matching `BUILD_PLAN_V2.md`): Deep Value
+(Net-Net), Undervalued Growth, Strong Piotroski Score, Golden
+Crossover, RSI Reversal, 52W Breakout with Volume, Dividend Champions.
+The plan's own text named 11 candidates across 5 categories; the two
+"safety" ones (debt-free, promoter >60% unpledged) were left out as
+near-duplicates of existing presets (Low Debt, High Promoter
+Confidence) at a stricter threshold — the 7 slots went to genuinely
+new territory instead, documented as a disclosed judgment call in
+`presets.py`'s own module docstring, not silently decided.
+
+**Doing a real verify pass against real production data surfaced a
+much bigger, genuinely important gap**: most new presets initially
+returned 0 real matches. Root cause wasn't the presets — it was that
+Slice A/B's new fields had only ever been manually re-ingested for 3
+test symbols (RELIANCE, TCS, HDFCBANK), never bulk-backfilled across
+the real Nifty 100. Ran a real bulk re-ingest across all 100 real
+active symbols (`_ingest_one_stock` + `_ingest_price_technicals_one`,
+~200 real API calls), which surfaced two more real bugs in the same
+pass:
+- **A real, disclosed sanity-bound bug (mine, fixed)**: IRFC (a real
+  lending/leasing NBFC) has a genuine but near-zero `cost_of_revenue`
+  (0.15) that isn't `None` the way a bank's is, so it slipped past the
+  existing `if ... and cost_of_revenue` truthiness check and produced
+  `payable_days = 23,449,036` — a real `NumericValueOutOfRange` on the
+  DB column, not just a cosmetically silly number. Fixed with a real
+  sanity bound (>3650 days / 10 years → `None`) on both
+  `inventory_days` and `payable_days`, the same "sector limitation
+  degrades to None" reasoning already used for banks, just triggered
+  by a near-zero value rather than a missing field.
+- **A real, pre-existing bug (not mine, flagged not fixed)**: SIEMENS's
+  real `/stock` response contains the same quarter (`Q2FY26`) twice,
+  and `_write_fundamentals`'s upsert logic (written in Prompt 5, before
+  this session) doesn't dedupe within a single response, causing a
+  real `UniqueViolation` and leaving SIEMENS's Slice A backfill
+  incomplete (99/100 symbols backfilled, not 100). Flagging for
+  whoever owns ingestion next, not fixed here — out of Slice D's actual
+  scope.
+
+After the real backfill: 6 of 7 new presets show real, non-empty,
+plausible matches (Deep Value 32, Undervalued Growth 10, Piotroski 26,
+Golden Crossover 1, 52W Breakout 2, Dividend Champions 13). RSI
+Reversal genuinely returned 0 on the real day this was verified —
+checked this isn't a bug (98 real companies have both `rsi_14` and
+`prev_rsi_14`; the closest, POWERGRID, was already above the 30
+threshold yesterday too) before accepting it, rather than loosening a
+textbook RSI-oversold threshold just to force a match. Also confirmed,
+separately: the **pre-existing** `high-promoter-confidence` preset
+(not touched this session) also returns 0, because
+`promoter_pledge_pct` is `None` for every real company right now — a
+real, disclosed, pre-existing shareholding-ingestion gap, flagged as a
+permanent, honest test assertion
+(`test_every_preset_runs_without_error_against_real_production_data`)
+rather than silently excluded.
+
+**Intelligent empty states**: `evaluator.diagnose_empty_query` finds
+which single condition in a flat AND-group is most responsible for an
+empty result (removing it alone unlocks the most real rows) and
+suggests a real, data-derived loosened threshold (the actual 25th/75th
+percentile of current real data for that metric, not an arbitrary
+percentage bump) — wired into `POST /screener/run`'s response as
+`empty_state_hint` when `total_matched` is 0. Deliberately returns
+`None` for anything that doesn't have one clear binding filter (OR
+logic, nested groups, a single condition) rather than guessing.
+
+**Verified with real evidence, including an unplanned real case**: the
+RSI Reversal preset's genuine 0-match result (found above) turned out
+to be a perfect real test of this exact feature — confirmed the hint
+correctly names `prev_rsi_14` as binding and suggests loosening to
+`64.78` (98 companies would match), then confirmed the same message
+renders correctly in a real browser after actually clicking the preset
+and running it. Separately verified against a deliberately constructed
+over-constrained query too (`pe < 0.001`), matching Slice D's own
+verify bar exactly.
+
+### Full session verification, across all four slices
+
+Full backend suite: **316 passed**, 0 regressions (same 119
+pre-existing, unrelated `RESEND_API_KEY` deselections as Slice A's
+session). Frontend: `tsc --noEmit` and `eslint` both clean across every
+changed file, including two existing test files
+(`page.test.tsx`, `ScreenerLiveDemo.test.tsx`) that needed a one-line
+fix each after `ScreenerRunResult` gained a new required field — caught
+by actually running `tsc` against the real test suite, not just the
+production files. Real vitest run: 23/23 passing. Real browser
+verification for both Slice B (DSL mode) and Slice D (empty-state
+hint) end to end, not just component-level tests.
+
+Metric registry: **86** (80 after Slice A, +6 for Slice D's
+`prev_sma_50`/`prev_sma_200`/`prev_rsi_14`/`sma_ratio`/
+`prev_sma_ratio`/`net_net_ratio`). Glossary coverage: 86/86.
+
+Committed: `backend/app/services/screener/dsl.py` (new),
+`backend/app/services/screener/community.py` (new),
+`backend/app/api/routers/screener.py`, `backend/app/api/routers/
+admin.py`, `backend/app/services/admin.py`, `backend/app/models/
+users.py`, `backend/app/services/sanitize.py`, `backend/app/services/
+screener/{evaluator,metrics,presets,snapshot}.py`,
+`backend/app/services/indianapi/parsers.py` (the sanity-bound fix),
+`backend/scripts/seed_glossary.py`, one new Alembic migration
+(`346dc8d5bda7`), five new test files, and updates to three existing
+ones. Frontend: `screener/page.tsx`, `lib/{session,types}.ts`,
+the backend-proxy route, and two existing test files' fixtures.
+
+**Open items for whoever picks up Prompt 17 next (all four slices
+now done, this is genuine follow-up work, not deferred scope)**:
+- SIEMENS's duplicate-quarter ingestion bug (pre-existing,
+  `_write_fundamentals` needs to dedupe periods within one response).
+- `promoter_pledge_pct` is `None` for every real company — a
+  pre-existing shareholding-ingestion gap that blocks
+  `high-promoter-confidence` (pre-existing preset) from ever matching
+  anything until fixed.
+- A real account-settings UI to let a user choose a public `handle` —
+  every community screen currently shows "Anonymous."
+- RSI Reversal (and the other day-specific momentum presets) should be
+  spot-checked again after a few more real trading days, now that
+  real technical history is actually accumulating under continuous
+  uptime.

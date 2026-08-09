@@ -51,6 +51,7 @@ function runResult(overrides: Partial<ScreenerRunResult> = {}): ScreenerRunResul
     returned: 1,
     snapshot_refreshed_at: "2026-08-04T13:30:00Z",
     disclaimer: "Informational only.",
+    empty_state_hint: null,
     ...overrides,
   };
 }

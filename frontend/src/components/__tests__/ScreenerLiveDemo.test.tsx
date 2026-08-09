@@ -42,6 +42,7 @@ function runResult(values: number[]): ScreenerRunResult {
     returned: values.length,
     snapshot_refreshed_at: "2026-08-07T13:30:00Z",
     disclaimer: "Informational only.",
+    empty_state_hint: null,
   };
 }
 

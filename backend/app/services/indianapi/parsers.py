@@ -490,11 +490,28 @@ def parse_stock_financials(raw: dict) -> list[dict]:
             and total_current_liabilities
             else None
         )
+        # 3650 days (10 years) is a real sanity bound, not an arbitrary
+        # cutoff: no real business takes a decade to turn over
+        # inventory or pay a supplier. Found the hard way doing a real
+        # bulk backfill across all 100 Nifty 100 companies -- IRFC (a
+        # lending/leasing NBFC) reports a real but tiny non-zero
+        # cost_of_revenue (0.15, vs a NULL for banks, which already
+        # degrade correctly), and dividing by it produced
+        # payable_days=23,449,036 -- a real NumericValueOutOfRange on
+        # the DB column, not just a cosmetically silly number. The
+        # underlying problem is the same sector-limitation reasoning as
+        # banks being None throughout, just triggered by a near-zero
+        # value slipping past a truthiness check rather than a missing
+        # field -- capped at the source rather than only widening the
+        # column, since a multi-million-day figure was never a real
+        # inventory/payable metric to begin with, whatever caused it.
         inventory_days = (
             (total_inventory / cost_of_revenue * 365)
             if total_inventory is not None and cost_of_revenue
             else None
         )
+        if inventory_days is not None and abs(inventory_days) > 3650:
+            inventory_days = None
         receivable_days = (
             (accounts_receivable / revenue * 365)
             if accounts_receivable is not None and revenue
@@ -505,6 +522,8 @@ def parse_stock_financials(raw: dict) -> list[dict]:
             if accounts_payable is not None and cost_of_revenue
             else None
         )
+        if payable_days is not None and abs(payable_days) > 3650:
+            payable_days = None
         cash_conversion_cycle = (
             (inventory_days + receivable_days - payable_days)
             if inventory_days is not None

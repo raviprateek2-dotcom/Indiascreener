@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import io
 import secrets
+from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -31,10 +32,13 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user_optional, get_db
+from app.api.deps import get_current_user, get_current_user_optional, get_db, verify_csrf
 from app.core.disclaimers import SCREENING_DISCLAIMER
 from app.models.users import Account, Screen
-from app.services.screener.evaluator import run_screen
+from app.services.sanitize import sanitize_plain_text
+from app.services.screener import community
+from app.services.screener.dsl import DslParseError, get_metric_aliases, parse_dsl, render_dsl
+from app.services.screener.evaluator import diagnose_empty_query, run_screen
 from app.services.screener.export import build_csv_bytes, build_xlsx_bytes
 from app.services.screener.metrics import METRICS
 from app.services.screener.presets import PRESETS
@@ -74,12 +78,21 @@ class ScreenerRunResponse(BaseModel):
     returned: int
     snapshot_refreshed_at: str | None
     disclaimer: str
+    # Prompt 17 Slice D -- only populated when total_matched is 0 and
+    # the query shape allows a real diagnosis (see
+    # evaluator.diagnose_empty_query's own docstring for when it can't).
+    empty_state_hint: dict | None = None
 
 
 class ShareCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=128)
     type: Literal["fundamental", "technical"]
     query: dict
+    # Prompt 17 Slice C -- a share is private (not on the discovery
+    # feed) unless explicitly published. description is optional public
+    # context shown alongside the name on the feed.
+    is_public: bool = False
+    description: str | None = Field(default=None, max_length=1000)
 
 
 class ShareCreateResponse(BaseModel):
@@ -95,6 +108,33 @@ class ShareGetResponse(BaseModel):
     is_preset: bool
 
 
+class DiscoverFeedItem(BaseModel):
+    share_slug: str
+    name: str
+    description: str | None
+    type: str
+    creator_handle: str | None
+    match_count: int | None
+    usage_count: int
+    updated_at: str
+
+
+class PublishScreenRequest(BaseModel):
+    is_public: bool
+    name: str | None = Field(default=None, min_length=1, max_length=128)
+    description: str | None = Field(default=None, max_length=1000)
+
+
+class CloneScreenResponse(BaseModel):
+    share_slug: str
+    name: str
+    type: str
+
+
+class ReportScreenRequest(BaseModel):
+    reason: str = Field(min_length=1, max_length=1000)
+
+
 class PresetPublic(BaseModel):
     slug: str
     name: str
@@ -108,6 +148,22 @@ class PresetPublic(BaseModel):
 class ExportRequest(BaseModel):
     query: dict
     format: Literal["csv", "xlsx"] = "csv"
+
+
+class DslParseRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+
+
+class DslParseResponse(BaseModel):
+    query: dict
+
+
+class DslRenderRequest(BaseModel):
+    query: dict
+
+
+class DslRenderResponse(BaseModel):
+    text: str
 
 
 @router.get("/metrics")
@@ -137,6 +193,83 @@ def list_metrics() -> dict:
         ],
         "operators": [operator.value for operator in Operator],
     }
+
+
+@router.get("/dsl/autocomplete")
+def dsl_autocomplete(db: Session = Depends(get_db)) -> dict:
+    """
+    Metric names (display name + every real alias), operators, and each
+    metric's real min/max over the current cached snapshot -- computed
+    from live data, not hardcoded, so a suggested range always reflects
+    what the screener would actually match against right now.
+
+    Public and unauthenticated, same as /metrics and /presets: this is
+    just a richer view of the same whitelisted registry, not anything
+    user-specific.
+    """
+    aliases_by_metric = get_metric_aliases()
+
+    rows, _refreshed_at = get_cached_snapshot(db)
+    ranges: dict[str, dict[str, float]] = {}
+    for name, definition in METRICS.items():
+        values = [
+            row[definition.snapshot_field]
+            for row in rows
+            if row.get(definition.snapshot_field) is not None
+        ]
+        if values:
+            ranges[name] = {"min": min(values), "max": max(values)}
+
+    return {
+        "metrics": [
+            {
+                "name": name,
+                "display_name": definition.display_name,
+                "aliases": sorted(
+                    set(aliases_by_metric.get(name, []) + [definition.display_name.lower()])
+                ),
+                "unit": definition.unit,
+                "category": definition.category.value,
+                "range": ranges.get(name),
+            }
+            for name, definition in METRICS.items()
+        ],
+        "operators": [operator.value for operator in Operator] + ["between"],
+    }
+
+
+@router.post("/dsl/parse", response_model=DslParseResponse)
+def dsl_parse(body: DslParseRequest) -> DslParseResponse:
+    """
+    Parses DSL text into the same structured query JSON the visual
+    builder produces. Rule 3 is enforced twice here, not once: dsl.py's
+    tokeniser/parser never eval/exec, and its output is still run
+    through parse_query() -- the exact same gate a visual-builder query
+    goes through -- before being returned, so a bug in the DSL layer
+    can only make it wrongly reject a query, never wrongly accept one
+    past the real whitelist. Returns the structured query, not results
+    -- the caller runs it via POST /screener/run same as any other
+    query, visual or DSL.
+    """
+    try:
+        raw_query = parse_dsl(body.text)
+    except DslParseError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    query = _parse_or_400(raw_query)
+    return DslParseResponse(query=query.model_dump())
+
+
+@router.post("/dsl/render", response_model=DslRenderResponse)
+def dsl_render(body: DslRenderRequest) -> DslRenderResponse:
+    """
+    The inverse of /dsl/parse -- structured query JSON to DSL text, for
+    visual -> DSL sync. Validates the incoming query through the same
+    parse_query() gate first (never renders text from an unvalidated
+    shape), then renders the validated model back to a dict for
+    render_dsl, which only ever reads real fields off it.
+    """
+    query = _parse_or_400(body.query)
+    return DslRenderResponse(text=render_dsl(query.model_dump()))
 
 
 @router.get("/presets", response_model=list[PresetPublic])
@@ -175,12 +308,15 @@ def run_screen_endpoint(
         else matched[body.offset :]
     )
 
+    hint = diagnose_empty_query(query, rows) if total_matched == 0 else None
+
     return ScreenerRunResponse(
         results=page,
         total_matched=total_matched,
         returned=len(page),
         snapshot_refreshed_at=refreshed_at,
         disclaimer=SCREENING_DISCLAIMER,
+        empty_state_hint=hint,
     )
 
 
@@ -206,17 +342,25 @@ def create_share(
     )  # validated, but the raw dict is what's stored -- round-trips byte-for-byte
 
     slug = _generate_unique_share_slug(db)
+    now = datetime.now(UTC)
     screen = Screen(
         user_id=user.id if user else None,
-        name=body.name,
+        name=sanitize_plain_text(body.name),
         type=body.type,
         query_json=body.query,
+        description=sanitize_plain_text(body.description) if body.description else None,
         is_preset=False,
+        # A share created by a logged-out visitor can never be public --
+        # there'd be no owner to attribute it to on the discovery feed,
+        # and no account to later moderate it against.
+        is_public=body.is_public if user else False,
         share_slug=slug,
+        created_at=now,
+        updated_at=now,
     )
     db.add(screen)
     db.commit()
-    return ShareCreateResponse(share_slug=slug, name=body.name, type=body.type)
+    return ShareCreateResponse(share_slug=slug, name=screen.name, type=body.type)
 
 
 @router.get("/share/{slug}", response_model=ShareGetResponse)
@@ -224,9 +368,93 @@ def get_share(slug: str, db: Session = Depends(get_db)) -> ShareGetResponse:
     screen = db.query(Screen).filter(Screen.share_slug == slug).one_or_none()
     if screen is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Shared screen not found")
+    community.record_usage(db, share_slug=slug)
     return ShareGetResponse(
         name=screen.name, type=screen.type, query=screen.query_json, is_preset=screen.is_preset
     )
+
+
+@router.get("/discover", response_model=list[DiscoverFeedItem])
+def discover_screens(
+    sort: Literal["popularity", "recency"] = "popularity",
+    limit: int = 20,
+    offset: int = 0,
+    db: Session = Depends(get_db),
+) -> list[DiscoverFeedItem]:
+    """Public screens feed. Unauthenticated, like the rest of
+    screening -- browsing what others have published doesn't expose
+    anything about the viewer."""
+    return [
+        DiscoverFeedItem(**item)
+        for item in community.discover_feed(db, sort=sort, limit=limit, offset=offset)
+    ]
+
+
+@router.patch(
+    "/screens/{slug}", response_model=ShareCreateResponse, dependencies=[Depends(verify_csrf)]
+)
+def publish_screen(
+    slug: str,
+    body: PublishScreenRequest,
+    db: Session = Depends(get_db),
+    user: Account = Depends(get_current_user),
+) -> ShareCreateResponse:
+    """Owner-only: publish/unpublish an existing screen, optionally
+    updating its name or description. Requires login (a screen created
+    by a logged-out visitor has no owner to check against, so it can
+    never be published after the fact -- see create_share)."""
+    try:
+        screen = community.publish_screen(
+            db,
+            share_slug=slug,
+            user=user,
+            is_public=body.is_public,
+            name=body.name,
+            description=body.description,
+        )
+    except community.NotOwnerError as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
+    if screen is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Screen not found")
+    return ShareCreateResponse(
+        share_slug=screen.share_slug or slug, name=screen.name, type=screen.type
+    )
+
+
+@router.post(
+    "/screens/{slug}/clone",
+    response_model=CloneScreenResponse,
+    status_code=201,
+    dependencies=[Depends(verify_csrf)],
+)
+def clone_screen(
+    slug: str, db: Session = Depends(get_db), user: Account = Depends(get_current_user)
+) -> CloneScreenResponse:
+    """Copies a public screen to the caller's own account. Requires
+    login -- a clone needs a real owner. The source screen is never
+    modified by this (see community.clone_screen's docstring)."""
+    clone = community.clone_screen(db, share_slug=slug, user=user)
+    if clone is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Public screen not found")
+    return CloneScreenResponse(share_slug=clone.share_slug or "", name=clone.name, type=clone.type)
+
+
+@router.post("/screens/{slug}/report", status_code=201)
+def report_screen(
+    slug: str,
+    body: ReportScreenRequest,
+    db: Session = Depends(get_db),
+    user: Account | None = Depends(get_current_user_optional),
+) -> dict:
+    """Reporting a public screen for abuse/spam. No login required --
+    same reasoning as POST /screener/share skipping CSRF: reporting
+    abuse shouldn't have a barrier, and the blast radius of a forged
+    report is a row in an admin review queue, not exposure or mutation
+    of anything user-specific."""
+    report = community.report_screen(db, share_slug=slug, reason=body.reason, reporter=user)
+    if report is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Screen not found")
+    return {"message": "Report submitted for review"}
 
 
 @router.post("/export")

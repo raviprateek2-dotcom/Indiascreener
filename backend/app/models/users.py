@@ -44,6 +44,12 @@ class Account(Base):
     # section).
     consent_given_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     consent_version: Mapped[str | None] = mapped_column(String(16))
+    # Prompt 17 Slice C -- public attribution for community screens.
+    # Nullable, unset by default: there's no account-settings UI to
+    # choose one yet (out of this slice's scope), and the API falls
+    # back to "Anonymous" rather than ever showing the real email
+    # publicly -- see migration 346dc8d5bda7's docstring.
+    handle: Mapped[str | None] = mapped_column(String(64), unique=True)
 
 
 class RefreshToken(Base):
@@ -137,6 +143,59 @@ class Screen(Base):
     query_json: Mapped[dict] = mapped_column(JSONB, nullable=False)
     is_preset: Mapped[bool] = mapped_column(Boolean, default=False)
     share_slug: Mapped[str | None] = mapped_column(String(32), unique=True)
+    # Prompt 17 Slice C -- community screens. is_public defaults False:
+    # a screen is private (reachable only via its own share_slug, if
+    # any) until its owner explicitly publishes it to the discovery
+    # feed. usage_count increments on each real run via the feed/share
+    # link, backing "sortable by popularity." cloned_from_id is how
+    # clone-immutability is guaranteed: cloning always INSERTs a new
+    # row with this set, never UPDATEs the original.
+    is_public: Mapped[bool] = mapped_column(Boolean, default=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    usage_count: Mapped[int] = mapped_column(default=0)
+    cloned_from_id: Mapped[uuid_module.UUID | None] = mapped_column(ForeignKey("users.screens.id"))
+    # Python-side default, not just the migration's server_default:
+    # SQLAlchemy's ORM sends an explicit NULL for any mapped column an
+    # INSERT doesn't set on the Python object, regardless of a DB-side
+    # server_default existing -- confirmed the hard way, seeding the
+    # Slice D presets hit a real NotNullViolation because
+    # scripts/seed_presets.py (written before these columns existed)
+    # never sets them. default= here means every ORM-created Screen
+    # gets a real value with no caller changes needed, not just the
+    # ones that happen to set it explicitly (see community.py).
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: dt.datetime.now(dt.UTC)
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: dt.datetime.now(dt.UTC)
+    )
+
+
+class ScreenReport(Base):
+    """The report mechanism Slice C's own plan text requires alongside
+    admin takedown for public screens as user-generated content on a
+    SEBI-adjacent platform. Takedown itself reuses the existing admin
+    account-action pattern (app/services/admin.py) rather than a new
+    mechanism -- an admin sets is_public=False on the reported screen,
+    same shape as set_account_active."""
+
+    __tablename__ = "screen_reports"
+    __table_args__ = {"schema": "users"}
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    screen_id: Mapped[uuid_module.UUID] = mapped_column(
+        ForeignKey("users.screens.id"), nullable=False
+    )
+    # Nullable: an unauthenticated visitor can report too -- reporting
+    # abuse shouldn't require an account.
+    reporter_user_id: Mapped[uuid_module.UUID | None] = mapped_column(
+        ForeignKey("users.accounts.id")
+    )
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(16), default="pending"
+    )  # pending | reviewed | dismissed
 
 
 class LearningProgress(Base):

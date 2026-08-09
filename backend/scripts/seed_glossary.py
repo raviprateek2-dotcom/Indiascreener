@@ -1545,8 +1545,114 @@ GLOSSARY_BATCH_4: list[dict[str, str]] = [
     },
 ]
 
+GLOSSARY_BATCH_5: list[dict[str, str]] = [
+    {
+        "term": "50 DMA (Prev. Day)",
+        "slug": "prev_sma_50",
+        "category": "technical",
+        "short_definition": (
+            "The 50-day simple moving average as of the previous trading day, "
+            "for comparing against today's value."
+        ),
+        "long_explanation": (
+            "The same 50-day simple moving average as the 50 DMA metric, but "
+            "as of the trading day before the most recent one. Exists "
+            "specifically to compare yesterday's value against today's -- for "
+            "instance, to identify a moving average that has just crossed "
+            "another one, rather than merely already being on one side of it."
+        ),
+    },
+    {
+        "term": "200 DMA (Prev. Day)",
+        "slug": "prev_sma_200",
+        "category": "technical",
+        "short_definition": (
+            "The 200-day simple moving average as of the previous trading "
+            "day, for comparing against today's value."
+        ),
+        "long_explanation": (
+            "The same 200-day simple moving average as the 200 DMA metric, "
+            "but as of the trading day before the most recent one. Exists "
+            "specifically to compare yesterday's value against today's -- for "
+            "instance, to identify a moving average that has just been "
+            "crossed by another one, rather than merely already being on one "
+            "side of it."
+        ),
+    },
+    {
+        "term": "RSI (14, Prev. Day)",
+        "slug": "prev_rsi_14",
+        "category": "technical",
+        "short_definition": (
+            "The 14-period Relative Strength Index as of the previous trading "
+            "day, for comparing against today's value."
+        ),
+        "long_explanation": (
+            "The same RSI (14) as the ordinary RSI (14) metric, but as of the "
+            "trading day before the most recent one. Exists specifically to "
+            "identify a change in RSI from one day to the next -- for "
+            "instance, RSI moving from below a level to above it, rather than "
+            "simply being above or below that level on a single day."
+        ),
+    },
+    {
+        "term": "50/200 DMA Ratio",
+        "slug": "sma_ratio",
+        "category": "technical",
+        "short_definition": ("The 50-day moving average divided by the 200-day moving " "average."),
+        "long_explanation": (
+            "A ratio above 1 means the 50-day moving average is currently "
+            "above the 200-day moving average; a ratio at or below 1 means it "
+            "is at or below it. Expressed as a ratio against the fixed "
+            "reference point of 1, rather than comparing the two moving "
+            "averages to each other directly, so it can be used the same way "
+            "any other single metric is."
+        ),
+    },
+    {
+        "term": "50/200 DMA Ratio (Prev. Day)",
+        "slug": "prev_sma_ratio",
+        "category": "technical",
+        "short_definition": (
+            "The 50/200 DMA Ratio as of the previous trading day, for "
+            "comparing against today's value."
+        ),
+        "long_explanation": (
+            "The same 50-day-to-200-day moving average ratio as the 50/200 "
+            "DMA Ratio metric, but as of the trading day before the most "
+            "recent one. Comparing this against today's ratio identifies "
+            "whether the 50-day average has crossed the 200-day average "
+            "between yesterday and today, rather than merely already being on "
+            "one side of it."
+        ),
+    },
+    {
+        "term": "Net-Net Ratio (Graham)",
+        "slug": "net_net_ratio",
+        "category": "valuation",
+        "short_definition": (
+            "Current assets minus total liabilities, expressed as a "
+            "percentage of market capitalisation -- Benjamin Graham's "
+            '"net-net" test.'
+        ),
+        "long_explanation": (
+            "Calculated as (total current assets minus total liabilities), "
+            "divided by market capitalisation, expressed as a percentage. A "
+            "positive figure means the company's current assets alone, after "
+            "subtracting everything it owes, exceed the entire value the "
+            "market currently places on it -- a strict, deliberately "
+            "conservative test from Benjamin Graham's writing, since it "
+            "excludes fixed assets and intangibles from the asset side "
+            "entirely and nets them against all liabilities, not just "
+            "current ones. Left blank for companies, such as banks and other "
+            "financial institutions, whose balance sheets are not structured "
+            "around a current-asset/total-liabilities split."
+        ),
+    },
+]
+
 GLOSSARY_TERMS: list[dict[str, str]] = (
-    GLOSSARY_BATCH_1 + GLOSSARY_BATCH_2 + GLOSSARY_BATCH_3 + GLOSSARY_BATCH_4
+    GLOSSARY_BATCH_1 + GLOSSARY_BATCH_2 + GLOSSARY_BATCH_3 + GLOSSARY_BATCH_4 + GLOSSARY_BATCH_5
 )
 
 db = SessionLocal()

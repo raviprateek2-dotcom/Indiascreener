@@ -70,3 +70,61 @@ def _evaluate_condition(node: Condition, row: dict) -> bool:
 
 def run_screen(query: QueryNode, rows: list[dict]) -> list[dict]:
     return [row for row in rows if evaluate(query, row)]
+
+
+def diagnose_empty_query(query: QueryNode, rows: list[dict]) -> dict | None:
+    """Prompt 17 Slice D -- for a flat AND-group of plain conditions
+    that matched nothing, finds which single condition is most
+    responsible (removing it alone unlocks the most rows) and suggests
+    a real, data-derived loosened threshold, not an arbitrary
+    percentage bump.
+
+    Only handles the case this can answer honestly: an AND-group of
+    plain conditions, no nested groups, no OR logic. A nested group or
+    an OR-combined query doesn't have one single "binding" filter in
+    the same sense -- returns None rather than guessing at one.
+    """
+    if not isinstance(query, QueryGroup) or query.logic != "AND":
+        return None
+    if len(query.conditions) < 2:
+        return None  # nothing to compare against -- one condition IS the whole query
+    conditions = [c for c in query.conditions if isinstance(c, Condition)]
+    if len(conditions) != len(query.conditions):
+        return None  # a nested group among the conditions -- see docstring
+
+    best_condition: Condition | None = None
+    best_unlocked = 0
+    for i, candidate in enumerate(conditions):
+        remaining = conditions[:i] + conditions[i + 1 :]
+        sub_query = QueryGroup(logic="AND", conditions=remaining)
+        unlocked = len(run_screen(sub_query, rows))
+        if unlocked > best_unlocked:
+            best_condition, best_unlocked = candidate, unlocked
+
+    if best_condition is None:
+        return None  # removing any single filter still yields nothing
+
+    metric_def = METRICS.get(best_condition.metric)
+    display_name = metric_def.display_name if metric_def else best_condition.metric
+    snapshot_field = metric_def.snapshot_field if metric_def else best_condition.metric
+    real_values = sorted(row[snapshot_field] for row in rows if row.get(snapshot_field) is not None)
+
+    suggestion: dict = {
+        "binding_metric": best_condition.metric,
+        "binding_display_name": display_name,
+        "would_match": best_unlocked,
+    }
+
+    # A real, data-derived suggested threshold -- the value at whichever
+    # percentile of the ACTUAL current data would let roughly a quarter
+    # of real companies through, not an arbitrary "widen by 10%" guess
+    # that could still match nothing if the data doesn't sit near the
+    # original threshold at all.
+    if real_values and best_condition.operator in (Operator.GT, Operator.GTE):
+        idx = min(int(len(real_values) * 0.25), len(real_values) - 1)
+        suggestion["suggested_value"] = real_values[idx]
+    elif real_values and best_condition.operator in (Operator.LT, Operator.LTE):
+        idx = min(int(len(real_values) * 0.75), len(real_values) - 1)
+        suggestion["suggested_value"] = real_values[idx]
+
+    return suggestion

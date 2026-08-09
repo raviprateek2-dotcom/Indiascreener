@@ -112,6 +112,60 @@ def review_data_quality_flag(
     return flag
 
 
+# --- community screens: reports and takedown (Prompt 17 Slice C) ------
+
+
+@router.get("/screen-reports")
+def get_screen_reports(
+    status_filter: str = "pending",
+    db: Session = Depends(get_db),
+    _admin: Account = Depends(get_current_admin),
+) -> list[dict]:
+    return admin_service.list_screen_reports(db, status_filter=status_filter)
+
+
+@router.post("/screen-reports/{report_id}/takedown", dependencies=[Depends(verify_csrf)])
+def takedown_screen(
+    report_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    admin: Account = Depends(get_current_admin),
+) -> dict:
+    screen = admin_service.takedown_screen(db, report_id=report_id)
+    if screen is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Report not found")
+
+    record_event(
+        db,
+        event_type="admin_takedown_screen",
+        user_id=None,
+        ip_address=get_client_ip(request),
+        details={"admin_id": str(admin.id), "report_id": report_id, "screen_id": str(screen.id)},
+    )
+    return {"message": "Screen unpublished", "share_slug": screen.share_slug}
+
+
+@router.post("/screen-reports/{report_id}/dismiss", dependencies=[Depends(verify_csrf)])
+def dismiss_screen_report(
+    report_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    admin: Account = Depends(get_current_admin),
+) -> dict:
+    dismissed = admin_service.dismiss_screen_report(db, report_id=report_id)
+    if not dismissed:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Report not found")
+
+    record_event(
+        db,
+        event_type="admin_dismiss_screen_report",
+        user_id=None,
+        ip_address=get_client_ip(request),
+        details={"admin_id": str(admin.id), "report_id": report_id},
+    )
+    return {"message": "Report dismissed"}
+
+
 # --- IndianAPI budget usage ---------------------------------------------
 
 

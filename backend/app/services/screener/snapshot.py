@@ -496,6 +496,32 @@ def build_snapshot(db: Session) -> list[dict]:
                 "macd_signal": t.get("macd_signal"),
                 "prev_sma_50": t_prev.get("sma_50"),
                 "prev_sma_200": t_prev.get("sma_200"),
+                # Prompt 17 Slice D -- rsi_14 was already fetched for
+                # both today and yesterday's row (see technicals_2's
+                # own field list above) for exactly this kind of
+                # "yesterday vs today" comparison; prev_rsi_14 just
+                # reads the value that was sitting there unused, same
+                # pattern as prev_sma_50/200 above.
+                "prev_rsi_14": t_prev.get("rsi_14"),
+                # Prompt 17 Slice D -- the query DSL's Condition only
+                # compares one metric to a constant, never metric to
+                # metric (see query.py), so "sma_50 crossed above
+                # sma_200" can't be expressed directly as
+                # "sma_50 > sma_200". Collapsing the comparison into a
+                # single ratio, checked against the fixed constant 1.0,
+                # turns it into the same shape RSI Reversal already
+                # uses successfully (rsi_14 > 30 AND prev_rsi_14 <= 30)
+                # -- a real derived metric, not a placeholder.
+                "sma_ratio": (
+                    (t.get("sma_50") / t.get("sma_200"))
+                    if t.get("sma_50") is not None and t.get("sma_200")
+                    else None
+                ),
+                "prev_sma_ratio": (
+                    (t_prev.get("sma_50") / t_prev.get("sma_200"))
+                    if t_prev.get("sma_50") is not None and t_prev.get("sma_200")
+                    else None
+                ),
                 "ema_20": t.get("ema_20"),
                 "ema_50": t.get("ema_50"),
                 "ema_200": t.get("ema_200"),
@@ -549,6 +575,30 @@ def build_snapshot(db: Session) -> list[dict]:
                 "fcf_yield": (
                     (_num(a, "fcf") / _num(v, "market_cap") * 100)
                     if _num(a, "fcf") is not None and _num(v, "market_cap")
+                    else None
+                ),
+                # Prompt 17 Slice D -- Graham's "net-net" test: net
+                # current asset value (current assets minus ALL
+                # liabilities, a deliberately conservative bar -- the
+                # classic formulation nets current assets against total
+                # liabilities, not just current liabilities) against
+                # market cap. Positive means the market values the
+                # whole company at less than its liquidatable current
+                # assets alone; a genuinely rare, deep-value signal, not
+                # a two-metric comparison the query DSL could express
+                # any other way (Condition only compares one metric to
+                # a constant, never metric-to-metric). None for
+                # banks/NBFCs, same sector limitation as
+                # total_current_assets itself.
+                "net_net_ratio": (
+                    (
+                        (_num(a, "total_current_assets") - _num(a, "total_liabilities"))
+                        / _num(v, "market_cap")
+                        * 100
+                    )
+                    if _num(a, "total_current_assets") is not None
+                    and _num(a, "total_liabilities") is not None
+                    and _num(v, "market_cap")
                     else None
                 ),
                 # Growth CAGR (1Y/3Y/5Y) -- computed here, not stored,

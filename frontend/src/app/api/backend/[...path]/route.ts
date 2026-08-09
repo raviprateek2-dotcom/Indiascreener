@@ -50,6 +50,18 @@ const ALLOWED: Rule[] = [
   { pattern: /^screener\/export$/, methods: ["POST"] },
   { pattern: /^screener\/share$/, methods: ["POST"] },
   { pattern: /^screener\/share\/[A-Za-z0-9_-]{1,32}$/, methods: ["GET"] },
+  // Prompt 17 Slice B (DSL mode) -- public, same reasoning as the rest
+  // of screener/* above.
+  { pattern: /^screener\/dsl\/parse$/, methods: ["POST"] },
+  { pattern: /^screener\/dsl\/render$/, methods: ["POST"] },
+  { pattern: /^screener\/dsl\/autocomplete$/, methods: ["GET"] },
+  // Prompt 17 Slice C (community screens) -- discover is public;
+  // publish/clone/report all require login except report, gated
+  // server-side the same way share/dsl endpoints already are.
+  { pattern: /^screener\/discover$/, methods: ["GET"] },
+  { pattern: /^screener\/screens\/[A-Za-z0-9_-]{1,32}$/, methods: ["PATCH"] },
+  { pattern: /^screener\/screens\/[A-Za-z0-9_-]{1,32}\/clone$/, methods: ["POST"] },
+  { pattern: /^screener\/screens\/[A-Za-z0-9_-]{1,32}\/report$/, methods: ["POST"] },
   { pattern: /^alerts$/, methods: ["GET", "POST"] },
   { pattern: new RegExp(`^alerts/${UUID}$`), methods: ["DELETE"] },
   { pattern: new RegExp(`^alerts/${UUID}/triggers$`), methods: ["GET"] },
@@ -80,6 +92,10 @@ const ALLOWED: Rule[] = [
   { pattern: new RegExp(`^admin/accounts/${UUID}/reactivate$`), methods: ["POST"] },
   { pattern: new RegExp(`^admin/accounts/${UUID}/export$`), methods: ["POST"] },
   { pattern: new RegExp(`^admin/accounts/${UUID}/deletion$`), methods: ["POST"] },
+  // Prompt 17 Slice C -- community screen reports/takedown.
+  { pattern: /^admin\/screen-reports$/, methods: ["GET"] },
+  { pattern: /^admin\/screen-reports\/\d+\/takedown$/, methods: ["POST"] },
+  { pattern: /^admin\/screen-reports\/\d+\/dismiss$/, methods: ["POST"] },
 ];
 
 // Headers worth passing upstream. Everything else is dropped rather than

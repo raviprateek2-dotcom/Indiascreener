@@ -36,7 +36,13 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.ops import ApiUsageLog, DataQualityFlag, JobRun
-from app.models.users import Account, AccountDeletionRequest, DataExportRequest
+from app.models.users import (
+    Account,
+    AccountDeletionRequest,
+    DataExportRequest,
+    Screen,
+    ScreenReport,
+)
 from app.services import deletion, export
 
 # Mirrors worker.py::WorkerSettings.functions -- see module docstring for
@@ -201,6 +207,63 @@ def review_data_quality_flag(db: Session, flag_id: int) -> DataQualityFlag | Non
     db.commit()
     db.refresh(flag)
     return flag
+
+
+# --- community screens (Prompt 17 Slice C) ---------------------------------
+
+
+def list_screen_reports(db: Session, *, status_filter: str = "pending") -> list[dict]:
+    """Pending reports by default -- same "unreviewed queue, not a full
+    log" framing as list_data_quality_flags above."""
+    reports = (
+        db.query(ScreenReport)
+        .filter(ScreenReport.status == status_filter)
+        .order_by(ScreenReport.created_at.desc())
+        .all()
+    )
+    result = []
+    for report in reports:
+        screen = db.get(Screen, report.screen_id)
+        result.append(
+            {
+                "id": report.id,
+                "screen_id": str(report.screen_id),
+                "screen_name": screen.name if screen else None,
+                "share_slug": screen.share_slug if screen else None,
+                "reason": report.reason,
+                "created_at": report.created_at,
+                "status": report.status,
+            }
+        )
+    return result
+
+
+def takedown_screen(db: Session, *, report_id: int) -> Screen | None:
+    """Unpublishes the reported screen (is_public=False) and marks the
+    report reviewed. Doesn't delete the screen or its owner's access to
+    it -- a takedown removes it from the public discovery feed, the
+    same real-world effect as set_account_active(active=False) has for
+    an account: reversible, not destructive."""
+    report = db.get(ScreenReport, report_id)
+    if report is None:
+        return None
+    screen = db.get(Screen, report.screen_id)
+    if screen is not None:
+        screen.is_public = False
+    report.status = "reviewed"
+    db.commit()
+    if screen is not None:
+        db.refresh(screen)
+    return screen
+
+
+def dismiss_screen_report(db: Session, *, report_id: int) -> bool:
+    report = db.get(ScreenReport, report_id)
+    if report is None:
+        return False
+    report.status = "dismissed"
+    db.commit()
+    return True
 
 
 # --- IndianAPI budget usage -----------------------------------------------

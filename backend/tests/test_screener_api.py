@@ -48,14 +48,18 @@ def _seed_one_company(db: Session) -> None:
     db.commit()
 
 
-def test_list_presets_returns_all_eight(client: TestClient) -> None:
+def test_list_presets_returns_all_fifteen(client: TestClient) -> None:
+    # 8 original (BUILD_PLAN.md Prompt 4) + 7 from Prompt 17 Slice D
+    # ("Presets 8 -> 15").
     response = client.get("/screener/presets")
     assert response.status_code == 200
     presets = response.json()
-    assert len(presets) == 8
+    assert len(presets) == 15
     slugs = {p["slug"] for p in presets}
     assert "quality-compounders" in slugs
     assert "value-picks" in slugs
+    assert "deep-value-net-net" in slugs
+    assert "golden-crossover" in slugs
 
 
 def test_metrics_endpoint_exposes_exactly_the_evaluator_registry(client: TestClient) -> None:

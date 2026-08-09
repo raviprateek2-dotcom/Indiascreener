@@ -4,6 +4,7 @@ import {
   formatCurrency,
   formatDate,
   formatIndianCurrencyScaled,
+  formatMetricValue,
   formatPercent,
   formatRatio,
 } from "../format";
@@ -53,6 +54,27 @@ describe("formatCurrency", () => {
   it("uses Indian digit grouping, not western thousands", () => {
     // en-IN groups as 1,23,456.78 — the western form would be 123,456.78.
     expect(formatCurrency(123456.78)).toBe("₹1,23,456.78");
+  });
+});
+
+describe("formatMetricValue", () => {
+  it("glues a percentage or percentage-point unit directly to the number", () => {
+    expect(formatMetricValue(45.89, "%")).toBe("45.89%");
+    expect(formatMetricValue(1.2, "pp")).toBe("1.20pp");
+  });
+
+  it("puts a space before any other unit", () => {
+    expect(formatMetricValue(17.45, "x")).toBe("17.45 x");
+    expect(formatMetricValue(879683.71, "₹ cr")).toBe("8,79,683.71 ₹ cr");
+  });
+
+  it("renders a unitless ratio with no suffix at all", () => {
+    expect(formatMetricValue(2.14, "")).toBe("2.14");
+  });
+
+  it("returns an em-dash, not a zero, for missing data regardless of unit", () => {
+    expect(formatMetricValue(null, "%")).toBe(EM_DASH);
+    expect(formatMetricValue(undefined, "x")).toBe(EM_DASH);
   });
 });
 

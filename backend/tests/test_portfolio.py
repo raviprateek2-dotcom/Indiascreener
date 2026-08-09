@@ -28,12 +28,17 @@ from sqlalchemy.orm import Session
 from app.core.cookies import CSRF_COOKIE, CSRF_HEADER
 from app.main import app
 from app.models.core import Company
-from app.models.market_data import PriceHistory
+from app.models.market_data import DividendRecord, PriceHistory, ValuationHistory
 from app.models.portfolio import Transaction
 from app.models.users import Account
 from app.services.portfolio import (
+    build_allocation_section,
+    build_dividend_tracking_section,
+    build_portfolio_deltas,
+    build_top_movers_section,
     capital_gains_report,
     compute_holdings,
+    fiscal_year_label_for_date,
     match_fifo,
     parse_financial_year,
     portfolio_xirr,
@@ -288,6 +293,182 @@ def test_capital_gains_report_returns_none_for_bad_fy(db: Session, _company: Non
 
 
 # --------------------------------------------------------------------------
+# 18e: allocation, top movers, dividend tracking
+# --------------------------------------------------------------------------
+
+
+def test_fiscal_year_label_for_date_apr_to_mar() -> None:
+    assert fiscal_year_label_for_date(dt.date(2025, 7, 2)) == "2025-2026"
+    assert fiscal_year_label_for_date(dt.date(2025, 4, 1)) == "2025-2026"
+    assert fiscal_year_label_for_date(dt.date(2025, 3, 31)) == "2024-2025"
+    assert fiscal_year_label_for_date(dt.date(2025, 2, 1)) == "2024-2025"
+
+
+def test_build_allocation_section_groups_by_industry_and_market_cap_band(
+    db: Session, _account: uuid_module.UUID
+) -> None:
+    user_id = _account
+    it_co = "ZQALLOCIT"
+    bank_co = "ZQALLOCBANK"
+    db.add_all(
+        [
+            Company(symbol=it_co, name="ZQ Alloc IT Co", industry="Information Technology"),
+            Company(symbol=bank_co, name="ZQ Alloc Bank Co", industry="Financial Services"),
+            ValuationHistory(symbol=it_co, date=dt.date(2026, 8, 1), market_cap=50000.0),
+            ValuationHistory(symbol=bank_co, date=dt.date(2026, 8, 1), market_cap=3000.0),
+        ]
+    )
+    db.add_all(
+        [
+            _txn(it_co, "buy", 10, 100.0, dt.date(2025, 1, 1), user_id=user_id),
+            _txn(bank_co, "buy", 10, 50.0, dt.date(2025, 1, 1), user_id=user_id),
+        ]
+    )
+    db.add_all(
+        [
+            PriceHistory(symbol=it_co, date=dt.date(2026, 8, 1), close=200.0, volume=100),
+            PriceHistory(symbol=bank_co, date=dt.date(2026, 8, 1), close=100.0, volume=100),
+        ]
+    )
+    db.commit()
+
+    holdings = compute_holdings(db, user_id)["holdings"]
+    allocation = build_allocation_section(db, holdings)
+
+    by_industry = {r["label"]: r["value"] for r in allocation["by_industry"]}
+    assert by_industry == {"Information Technology": 2000.0, "Financial Services": 1000.0}
+
+    by_band = {r["label"]: r["value"] for r in allocation["by_market_cap_band"]}
+    # it_co's market_cap 50000 >= LARGE_CAP_MIN_CR (20000) -> Large Cap.
+    # bank_co's 3000 < MID_CAP_MIN_CR (5000) -> Small Cap.
+    assert by_band == {"Large Cap": 2000.0, "Small Cap": 1000.0}
+
+    pct_by_industry = {r["label"]: r["pct"] for r in allocation["by_industry"]}
+    assert pct_by_industry["Information Technology"] == pytest.approx(2000 / 3000 * 100)
+
+
+def test_build_allocation_section_excludes_holdings_with_no_live_price(
+    db: Session, _company: None, _account: uuid_module.UUID
+) -> None:
+    user_id = _account
+    db.add(_txn(SYM, "buy", 10, 100.0, dt.date(2025, 1, 1), user_id=user_id))
+    db.commit()
+
+    holdings = compute_holdings(db, user_id)["holdings"]
+    allocation = build_allocation_section(db, holdings)
+    assert allocation["by_industry"] == []
+    assert allocation["excluded_symbols"] == [SYM]
+
+
+def test_build_top_movers_section_ranks_gainers_and_losers_by_pnl_pct() -> None:
+    holdings = [
+        {
+            "symbol": "A",
+            "unrealized_pnl_pct": 50.0,
+            "unrealized_pnl": 500.0,
+            "market_value": 1500.0,
+        },
+        {
+            "symbol": "B",
+            "unrealized_pnl_pct": -30.0,
+            "unrealized_pnl": -300.0,
+            "market_value": 700.0,
+        },
+        {"symbol": "C", "unrealized_pnl_pct": None, "unrealized_pnl": None, "market_value": None},
+    ]
+    movers = build_top_movers_section(holdings, limit=5)
+    assert movers["gainers"][0]["symbol"] == "A"
+    assert movers["losers"][0]["symbol"] == "B"
+    assert movers["unranked_symbols"] == ["C"]
+    assert movers["ranked_from"] == 2
+    assert movers["total"] == 3
+
+
+def test_build_top_movers_section_respects_limit() -> None:
+    holdings = [
+        {
+            "symbol": f"S{i}",
+            "unrealized_pnl_pct": float(i),
+            "unrealized_pnl": 1.0,
+            "market_value": 1.0,
+        }
+        for i in range(10)
+    ]
+    movers = build_top_movers_section(holdings, limit=3)
+    assert len(movers["gainers"]) == 3
+    assert len(movers["losers"]) == 3
+
+
+def test_build_dividend_tracking_section_credits_only_real_shares_held(
+    db: Session, _company: None, _account: uuid_module.UUID
+) -> None:
+    user_id = _account
+    db.add_all(
+        [
+            # Held through the ex-date -> counted.
+            _txn(SYM, "buy", 10, 100.0, dt.date(2025, 5, 1), user_id=user_id),
+            DividendRecord(symbol=SYM, ex_date=dt.date(2025, 8, 1), amount_per_share=5.0),
+        ]
+    )
+    db.commit()
+
+    result = build_dividend_tracking_section(db, user_id)
+    assert result["by_financial_year"] == [
+        {
+            "financial_year": "2025-2026",
+            "total": pytest.approx(50.0),
+            "by_symbol": [{"symbol": SYM, "amount": pytest.approx(50.0)}],
+        }
+    ]
+
+
+def test_build_dividend_tracking_section_excludes_a_dividend_before_the_buy(
+    db: Session, _company: None, _account: uuid_module.UUID
+) -> None:
+    user_id = _account
+    db.add_all(
+        [
+            # Ex-date is BEFORE this user ever bought the stock.
+            DividendRecord(symbol=SYM, ex_date=dt.date(2025, 1, 1), amount_per_share=5.0),
+            _txn(SYM, "buy", 10, 100.0, dt.date(2025, 5, 1), user_id=user_id),
+        ]
+    )
+    db.commit()
+
+    result = build_dividend_tracking_section(db, user_id)
+    assert result["by_financial_year"] == []
+
+
+def test_build_dividend_tracking_section_excludes_a_dividend_after_a_full_sell(
+    db: Session, _company: None, _account: uuid_module.UUID
+) -> None:
+    user_id = _account
+    db.add_all(
+        [
+            _txn(SYM, "buy", 10, 100.0, dt.date(2025, 1, 1), user_id=user_id),
+            _txn(SYM, "sell", 10, 150.0, dt.date(2025, 6, 1), user_id=user_id),
+            # Ex-date after the position was fully closed.
+            DividendRecord(symbol=SYM, ex_date=dt.date(2025, 8, 1), amount_per_share=5.0),
+        ]
+    )
+    db.commit()
+
+    result = build_dividend_tracking_section(db, user_id)
+    assert result["by_financial_year"] == []
+
+
+def test_build_portfolio_deltas_combines_all_three_sections(
+    db: Session, _company: None, _account: uuid_module.UUID
+) -> None:
+    user_id = _account
+    db.add(_txn(SYM, "buy", 10, 100.0, dt.date(2025, 1, 1), user_id=user_id))
+    db.commit()
+
+    result = build_portfolio_deltas(db, user_id)
+    assert set(result.keys()) == {"allocation", "movers", "dividends"}
+
+
+# --------------------------------------------------------------------------
 # HTTP layer -- CSRF, validation, isolation
 # --------------------------------------------------------------------------
 
@@ -365,6 +546,43 @@ def test_holdings_endpoint_carries_the_capital_gains_disclaimer(client: TestClie
     response = client.get("/portfolio/holdings")
     assert response.status_code == 200
     assert "not tax advice" in response.json()["disclaimer"]
+
+
+def test_deltas_endpoint_requires_login(client: TestClient) -> None:
+    response = client.get("/portfolio/deltas")
+    assert response.status_code == 401
+
+
+def test_deltas_endpoint_returns_all_three_sections_with_disclaimer(client: TestClient) -> None:
+    _signup(client, "portfolio-deltas@example.com")
+    response = client.get("/portfolio/deltas")
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body.keys()) == {"allocation", "movers", "dividends", "disclaimer"}
+    assert "not tax advice" in body["disclaimer"]
+
+
+def test_deltas_endpoint_does_not_leak_between_users(client: TestClient, db: Session) -> None:
+    csrf_a = _signup(client, "portfolio-deltas-a@example.com")
+    client.post(
+        "/portfolio/transactions",
+        json={
+            "symbol": "TCS",
+            "transaction_type": "buy",
+            "quantity": 10,
+            "price": 100.0,
+            "transaction_date": "2025-01-01",
+        },
+        headers={CSRF_HEADER: csrf_a},
+    )
+
+    _signup(client, "portfolio-deltas-b@example.com")
+    response = client.get("/portfolio/deltas")
+    assert response.status_code == 200
+    # User B has never transacted -- an empty dividend/movers view, not
+    # user A's TCS position.
+    assert response.json()["movers"]["total"] == 0
+    assert response.json()["dividends"]["by_financial_year"] == []
 
 
 def test_csv_import_is_all_or_nothing(client: TestClient) -> None:

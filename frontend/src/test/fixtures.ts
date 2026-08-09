@@ -18,6 +18,7 @@ import type {
   DuPont,
   NewsArticle,
   Peer,
+  PeerPercentile,
   PricePoint,
   PriceSeries,
   Financials,
@@ -192,6 +193,21 @@ export function makePeer(overrides: Partial<Peer> = {}): Peer {
   };
 }
 
+export function makePeerPercentile(
+  overrides: Partial<PeerPercentile> = {},
+): PeerPercentile {
+  return {
+    metric: "roe",
+    display_name: "ROE",
+    unit: "%",
+    value: 22.5,
+    peer_median: 15.0,
+    percentile: 80,
+    peer_count: 5,
+    ...overrides,
+  };
+}
+
 /** A historical row as IndianAPI ingestion actually leaves it. */
 export function makeCloseOnlyPoint(
   overrides: Partial<PricePoint> = {},
@@ -256,6 +272,12 @@ export function makeCompany(
     listing_date: "2001-04-01",
     disclaimer: "Informational only.",
     snapshot: makeSnapshot(),
+    key_metrics: [
+      { metric: "market_cap", display_name: "Market Cap", unit: "₹ cr", value: 1200000 },
+      { metric: "pe", display_name: "P/E", unit: "x", value: 28.4 },
+      { metric: "roe", display_name: "ROE", unit: "%", value: 46.2 },
+      { metric: "roce", display_name: "ROCE", unit: "%", value: 58.9 },
+    ],
     financials: makeFinancials(),
     dupont: makeDuPont(),
     shareholding: makeShareholding(),
@@ -263,6 +285,11 @@ export function makeCompany(
     corporate_actions: [makeCorporateAction()],
     news: [makeNewsArticle()],
     peers: [makePeer()],
+    peer_percentiles: [makePeerPercentile()],
+    observations: [
+      "ROCE above 20% in each of the last 3 financial years (2023-2024, 2024-2025, 2025-2026).",
+    ],
+    roce_observation_threshold_pct: 20,
     ...overrides,
   };
 }

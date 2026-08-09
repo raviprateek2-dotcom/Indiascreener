@@ -50,6 +50,11 @@ class Account(Base):
     # back to "Anonymous" rather than ever showing the real email
     # publicly -- see migration 346dc8d5bda7's docstring.
     handle: Mapped[str | None] = mapped_column(String(64), unique=True)
+    # Prompt 18c -- editable key-metrics header. NULL means "use the
+    # platform default" (company_detail.DEFAULT_KEY_METRICS), never an
+    # empty list by omission -- see app/services/key_metrics.py, which
+    # is also the only place that validates/writes this column.
+    key_metrics: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
 
 
 class RefreshToken(Base):

@@ -42,6 +42,7 @@ Real, deliberate scope boundaries (not silent omissions):
 from __future__ import annotations
 
 import datetime as dt
+import statistics
 
 from sqlalchemy.orm import Session
 
@@ -54,6 +55,10 @@ from app.models.market_data import (
     PriceHistory,
     ValuationHistory,
 )
+from app.models.users import Account
+from app.services.key_metrics import resolve_key_metrics
+from app.services.screener.metrics import METRICS
+from app.services.screener.snapshot import get_cached_snapshot
 
 INDEX_NAME = "NIFTY100"
 NEWS_LIMIT = 20
@@ -62,6 +67,34 @@ PEER_LIMIT = 5
 # tool -- a design choice, not a verified industry-standard cutoff.
 # Adjust if a different convention is preferred.
 PLEDGE_FLAG_THRESHOLD_PCT = 10.0
+
+# Prompt 18a/18c -- the same 9 metrics anchor both the peer-percentile
+# section and the key-metrics header's default selection (18c lets a
+# user override this list per-account; this is only the fallback).
+# Chosen for being broadly interpretable across sectors and for
+# spanning valuation/returns/leverage/margin/growth rather than
+# clustering in one category -- not derived from any external ranking.
+DEFAULT_KEY_METRICS: list[str] = [
+    "market_cap",
+    "pe",
+    "ptb",
+    "roe",
+    "roce",
+    "debt_to_equity",
+    "net_margin",
+    "dividend_yield",
+    "revenue_growth_yoy",
+]
+
+# Minimum number of OTHER real-industry companies (excluding the company
+# itself) with a real, non-null value for a given metric before a
+# percentile is shown for it. Below this, "beats N% of peers" would be a
+# precise-looking number over a near-empty set -- omitted instead, same
+# discipline as ev_ebitda and the sector-limited Slice A metrics. Real
+# industry sizes span 1 (Construction, Telecommunication) to 23
+# (Financial Services) -- see the Prompt 18 session's real DB query --
+# so several industries will legitimately never clear this bar.
+MIN_PEER_COUNT_FOR_PERCENTILE = 3
 
 
 def _company_or_none(db: Session, symbol: str) -> Company | None:
@@ -373,8 +406,24 @@ def build_peers_section(
 ) -> list[dict]:
     """Sector-based peer comparison, scoped to the Nifty 100 universe.
     Uses direct queries (not the screener's Redis snapshot) so this page
-    doesn't depend on screener cache freshness."""
-    if company.sector is None:
+    doesn't depend on screener cache freshness.
+
+    Groups on `Company.industry`, not `Company.sector` -- confirmed for
+    real (Prompt 18 session) that `sector` has never had a source at
+    all: the real captured /stock response's only classification field
+    is `industry` (see the raw response in
+    backend/scripts/output/prompt3_raw_responses.json -- there is no
+    "sector" key anywhere in it), and grepping parsers.py/worker.py
+    confirms `Company.sector` is never written by anything. It was
+    scaffolding for a field that turned out not to exist, the same
+    "unpopulated column with no verified source" situation as
+    market_data.valuation_history.ev_ebitda, just never documented as
+    such -- this function's original `if company.sector is None: return
+    []` guard meant peer comparison silently returned nothing for
+    every company, always, since sector is 0/100 populated in the real
+    database. `industry` is 100/100 populated with real, meaningful
+    groupings ("Information Technology", "Financial Services", etc.)."""
+    if company.industry is None:
         return []
 
     peer_symbols = [
@@ -384,7 +433,7 @@ def build_peers_section(
         .filter(
             IndexMembership.index_name == INDEX_NAME,
             IndexMembership.effective_to.is_(None),
-            Company.sector == company.sector,
+            Company.industry == company.industry,
             Company.symbol != symbol,
         )
         .all()
@@ -440,10 +489,228 @@ def build_peers_section(
     return peers[:limit]
 
 
-def build_company_detail(db: Session, symbol: str) -> dict | None:
+def build_peer_percentile_section(
+    db: Session, symbol: str, company: Company, key_metrics: list[str] = DEFAULT_KEY_METRICS
+) -> list[dict]:
+    """Prompt 18a -- per-metric percentile rank against real Nifty 100
+    industry peers (Company.industry; see build_peers_section's
+    docstring for why industry, not sector). Deliberately NOT a single
+    blended score: each metric in `key_metrics` gets its own real
+    percentile and peer median, so there is nothing here resembling the
+    rejected 6-Pillar Scorecard / 0-10 composite (BUILD_PLAN_V2 Conflict
+    Register C1) -- a build failure per this prompt's own kill
+    criterion.
+
+    `key_metrics` defaults to DEFAULT_KEY_METRICS but is meant to be the
+    caller's *resolved* per-user selection (see
+    app/services/key_metrics.py) -- Prompt 18c's editable header and
+    this percentile section intentionally show the same metric set, so
+    customising one customises both rather than drifting apart.
+
+    Reuses the screener's Redis-cached snapshot (get_cached_snapshot)
+    rather than direct queries: it already has every metric this needs,
+    pre-computed, for all ~100 companies -- the same reuse
+    community.py's discover_feed already relies on. Falls back to a
+    fresh Postgres build on a cold cache (see snapshot.py), never
+    IndianAPI, so this stays a live-request-safe read (Rule 5).
+
+    A metric is included only when this company AND at least
+    MIN_PEER_COUNT_FOR_PERCENTILE other real industry peers have a
+    non-null value for it -- e.g. margin metrics stay absent for banks,
+    and any industry with too few members (Construction: 1,
+    Telecommunication: 1, and several 2-member industries) will simply
+    never populate percentiles at all. Returns [] (not a fabricated
+    single-company percentile) whenever the company's industry is
+    unknown or too small."""
+    if company.industry is None:
+        return []
+
+    rows, _refreshed_at = get_cached_snapshot(db)
+    peer_group = [r for r in rows if r.get("industry") == company.industry]
+    self_row = next((r for r in peer_group if r.get("symbol") == symbol), None)
+    if self_row is None:
+        return []
+
+    result = []
+    for metric_name in key_metrics:
+        metric_def = METRICS[metric_name]
+        self_value = self_row.get(metric_name)
+        if self_value is None:
+            continue
+        peer_values = [
+            r[metric_name]
+            for r in peer_group
+            if r.get("symbol") != symbol and r.get(metric_name) is not None
+        ]
+        if len(peer_values) < MIN_PEER_COUNT_FOR_PERCENTILE:
+            continue
+        beaten = sum(1 for v in peer_values if v < self_value)
+        percentile = beaten / len(peer_values) * 100
+        result.append(
+            {
+                "metric": metric_name,
+                "display_name": metric_def.display_name,
+                "unit": metric_def.unit,
+                "value": self_value,
+                "peer_median": statistics.median(peer_values),
+                "percentile": percentile,
+                "peer_count": len(peer_values),
+            }
+        )
+    return result
+
+
+# Prompt 18b -- hardcoded defaults. BUILD_PLAN_V2 defers an admin
+# threshold editor to Prompt 23 ("Thresholds admin-configurable (Prompt
+# 23) and shown to the user"); until that lands, this is the one real
+# number driving the ROCE observation, not a placeholder -- and it's
+# surfaced in the API response so the frontend can show it inline
+# ("shown to the user") without hardcoding a second copy of it.
+ROCE_OBSERVATION_THRESHOLD_PCT = 20.0
+
+
+def _yoy_trend_observation(annual_rows: list[dict], field: str, field_label: str) -> str | None:
+    """Prompt 18b -- states, factually, how many of the last 3
+    year-on-year comparisons for `field` were a decline, phrased in
+    whichever direction actually occurred (all up / all down / mixed).
+    Never selectively surfaced only when the trend is unfavourable --
+    the same rule runs and reports every time real data supports it, an
+    unbroken run of growth reads as plainly as an unbroken decline.
+    Needs at least 2 real (non-null) annual values to say anything;
+    looks at the most recent 4 (up to 3 YoY comparisons), same window
+    convention as snapshot.py's own CAGR/margin-trend fields."""
+    values = [(a["fiscal_year"], a[field]) for a in annual_rows if a.get(field) is not None]
+    if len(values) < 2:
+        return None
+    recent = values[-4:]
+    total = len(recent) - 1
+    declined = sum(1 for i in range(1, len(recent)) if recent[i][1] < recent[i - 1][1])
+    if declined == 0:
+        return f"{field_label} grew year-on-year in each of the last {total} years."
+    if declined == total:
+        return f"{field_label} declined year-on-year in each of the last {total} years."
+    return f"{field_label} declined year-on-year in {declined} of the last {total} years."
+
+
+def _roce_threshold_observation(annual_rows: list[dict]) -> str | None:
+    """See ROCE_OBSERVATION_THRESHOLD_PCT's docstring -- a hardcoded
+    default, not a placeholder, pending Prompt 23's admin editor."""
+    recent = [a for a in annual_rows if a.get("roce") is not None][-3:]
+    if not recent:
+        return None
+    years = ", ".join(str(a["fiscal_year"]) for a in recent)
+    total = len(recent)
+    above = sum(1 for a in recent if a["roce"] > ROCE_OBSERVATION_THRESHOLD_PCT)
+    threshold_label = f"{ROCE_OBSERVATION_THRESHOLD_PCT:.0f}%"
+    suffix = f"in each of the last {total} financial years ({years})."
+    if above == total:
+        return f"ROCE above {threshold_label} {suffix}"
+    if above == 0:
+        return f"ROCE below {threshold_label} {suffix}"
+    return f"ROCE above {threshold_label} in {above} of the last {total} financial years ({years})."
+
+
+def _promoter_holding_observation(shareholding_trend: list[dict]) -> str | None:
+    """Latest row only -- shareholding_trend is already ascending by
+    as_of_date (see build_shareholding_section)."""
+    if not shareholding_trend:
+        return None
+    latest = shareholding_trend[-1]
+    promoter_pct = latest.get("promoter_pct")
+    if promoter_pct is None:
+        return None
+    pledge_pct = latest.get("promoter_pledge_pct")
+    if pledge_pct is not None:
+        return f"Promoter holding {promoter_pct:.1f}%, of which {pledge_pct:.1f}% pledged."
+    return f"Promoter holding {promoter_pct:.1f}% (pledge data not available)."
+
+
+def _debt_to_equity_vs_peers_observation(
+    peer_percentiles: list[dict], industry: str | None
+) -> str | None:
+    """Reuses 18a's peer-percentile computation rather than re-querying
+    peers -- same real industry median, not a second calculation that
+    could drift from what the percentile band above already shows."""
+    if industry is None:
+        return None
+    entry = next((p for p in peer_percentiles if p["metric"] == "debt_to_equity"), None)
+    if entry is None:
+        return None
+    value, median = entry["value"], entry["peer_median"]
+    if value > median:
+        comparison = "above"
+    elif value < median:
+        comparison = "below"
+    else:
+        comparison = "in line with"
+    return f"Debt-to-equity {value:.2f} — {comparison} the {industry} median of {median:.2f}."
+
+
+def build_observations_section(
+    annual_rows: list[dict],
+    shareholding_trend: list[dict],
+    peer_percentiles: list[dict],
+    industry: str | None,
+) -> list[str]:
+    """Prompt 18b -- neutral factual statements with the triggering
+    threshold stated inline, replacing the rejected "Pros & Cons" framing
+    (BUILD_PLAN_V2 Conflict Register C1). Deliberately NOT split into
+    green/red buckets: the return value is one flat, identically-styled
+    list, and every rule that has enough real data to evaluate always
+    contributes a sentence -- there is no code path here that runs a
+    rule only when the answer would be flattering, which is what would
+    turn "mechanical observation" into cherry-picked spin.
+
+    Each rule pulls only from data already computed elsewhere on this
+    same page (annual financials, shareholding trend, 18a's peer
+    percentiles) -- no new queries, no new numbers a reader can't also
+    see broken out in the sections above."""
+    candidates = [
+        _roce_threshold_observation(annual_rows),
+        _yoy_trend_observation(annual_rows, "revenue", "Revenue"),
+        _yoy_trend_observation(annual_rows, "net_margin", "Net margin"),
+        _promoter_holding_observation(shareholding_trend),
+        _debt_to_equity_vs_peers_observation(peer_percentiles, industry),
+    ]
+    return [c for c in candidates if c is not None]
+
+
+def build_key_metrics_section(db: Session, symbol: str, key_metrics: list[str]) -> list[dict]:
+    """Prompt 18c -- this company's own value for each metric in
+    `key_metrics`, in the given order (the user's chosen order, or
+    DEFAULT_KEY_METRICS's order for everyone else). Reuses the same
+    cached snapshot row 18a's peer percentiles already read -- one real
+    number per metric, not a second, potentially-divergent calculation.
+    A metric with no real value for this company (e.g. margin fields
+    for a bank) still gets an entry with `value: None` -- the header
+    renders it as an em-dash rather than silently dropping the tile the
+    user chose to see."""
+    rows, _refreshed_at = get_cached_snapshot(db)
+    self_row = next((r for r in rows if r.get("symbol") == symbol), None)
+    return [
+        {
+            "metric": metric_name,
+            "display_name": METRICS[metric_name].display_name,
+            "unit": METRICS[metric_name].unit,
+            "value": self_row.get(metric_name) if self_row else None,
+        }
+        for metric_name in key_metrics
+    ]
+
+
+def build_company_detail(db: Session, symbol: str, user: Account | None = None) -> dict | None:
     company = _company_or_none(db, symbol)
     if company is None:
         return None
+
+    # Computed once and reused rather than re-queried: build_observations_section
+    # (18b) and the ROCE/revenue/margin rules within it read the exact same
+    # annual/shareholding/peer-percentile data these sections already expose,
+    # not a second, potentially-divergent calculation.
+    financials = build_financials_section(db, symbol)
+    shareholding = build_shareholding_section(db, symbol)
+    key_metrics = resolve_key_metrics(user, DEFAULT_KEY_METRICS)
+    peer_percentiles = build_peer_percentile_section(db, symbol, company, key_metrics)
 
     return {
         "symbol": company.symbol,
@@ -454,13 +721,19 @@ def build_company_detail(db: Session, symbol: str) -> dict | None:
         "exchange_nse": company.exchange_nse,
         "listing_date": company.listing_date.isoformat() if company.listing_date else None,
         "snapshot": build_snapshot_section(db, symbol),
-        "financials": build_financials_section(db, symbol),
+        "key_metrics": build_key_metrics_section(db, symbol, key_metrics),
+        "financials": financials,
         "dupont": build_dupont_section(db, symbol),
-        "shareholding": build_shareholding_section(db, symbol),
+        "shareholding": shareholding,
         "valuation_history": build_valuation_history_section(db, symbol),
         "corporate_actions": build_corporate_actions_section(db, symbol),
         "news": build_news_section(db, symbol),
         "peers": build_peers_section(db, symbol, company),
+        "peer_percentiles": peer_percentiles,
+        "observations": build_observations_section(
+            financials["annual"], shareholding["trend"], peer_percentiles, company.industry
+        ),
+        "roce_observation_threshold_pct": ROCE_OBSERVATION_THRESHOLD_PCT,
     }
 
 

@@ -23,6 +23,7 @@ import type {
   AlertTriggers,
   ApiUsageResponse,
   CapitalGainsReport,
+  CompanyDetail,
   DataQualityFlag,
   DslAutocomplete,
   DslParseResult,
@@ -32,6 +33,8 @@ import type {
   HoldingsResponse,
   ImportTransactionsResult,
   JobRunsResponse,
+  KeyMetricsPreference,
+  PortfolioDeltas,
   ScreenerMetrics,
   ScreenerPreset,
   ScreenerRunResult,
@@ -315,6 +318,10 @@ export function fetchCapitalGains(financialYear: string): Promise<CapitalGainsRe
   return request(`portfolio/capital-gains?financial_year=${encodeURIComponent(financialYear)}`);
 }
 
+export function fetchPortfolioDeltas(): Promise<PortfolioDeltas> {
+  return request("portfolio/deltas");
+}
+
 // --- admin dashboard (Prompt 11) -----------------------------------------
 
 export function fetchAdminJobRuns(): Promise<JobRunsResponse> {
@@ -393,4 +400,34 @@ export async function exportScreen(
   });
   if (!res.ok) throw new ApiError(res.status, "The export couldn't be generated.");
   return res.blob();
+}
+
+// --- key metrics header (Prompt 18c) --------------------------------------
+
+export function fetchKeyMetricsPreference(): Promise<KeyMetricsPreference> {
+  return request("account/key-metrics");
+}
+
+export function updateKeyMetricsPreference(
+  metrics: string[],
+): Promise<{ selected: string[]; is_default: boolean }> {
+  return request("account/key-metrics", { method: "PUT", body: { metrics } });
+}
+
+export function resetKeyMetricsPreference(): Promise<{
+  selected: string[];
+  is_default: boolean;
+}> {
+  return request("account/key-metrics", { method: "DELETE" });
+}
+
+/**
+ * Re-fetches company detail *with the browser's own cookies attached*
+ * (unlike lib/api.ts's server-side fetchCompanyDetail, which never
+ * forwards a visitor's session and is what the cached SSR page uses).
+ * Only called client-side, only for a signed-in visitor who has a
+ * non-default key-metrics selection -- see components/KeyMetricsHeader.tsx.
+ */
+export function fetchCompanyDetailClient(symbol: string): Promise<CompanyDetail> {
+  return request(`companies/${encodeURIComponent(symbol.toUpperCase())}`);
 }

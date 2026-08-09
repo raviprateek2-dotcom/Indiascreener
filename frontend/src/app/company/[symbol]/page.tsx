@@ -19,6 +19,7 @@ import { CorporateActionsTimeline } from "@/components/CorporateActionsTimeline"
 import { Disclaimer } from "@/components/Disclaimer";
 import { DuPontBreakdown } from "@/components/DuPontBreakdown";
 import { NewsFeed } from "@/components/NewsFeed";
+import { Observations } from "@/components/Observations";
 import { PeerComparison } from "@/components/PeerComparison";
 import { PriceChart } from "@/components/PriceChart";
 import { FinancialsTable } from "@/components/FinancialsTable";
@@ -47,7 +48,7 @@ export async function generateMetadata({
   // disclaimer isn't visible.
   const description = [
     `${company.name} (${company.symbol})`,
-    company.sector,
+    company.industry,
     "fundamentals, financials and shareholding data. Informational only — not investment advice.",
   ]
     .filter(Boolean)
@@ -86,13 +87,21 @@ export default async function CompanyDetailPage({ params }: PageProps) {
       <div className="pt-6">
         <CompanyActions symbol={company.symbol} name={company.name} />
       </div>
+      <Observations
+        observations={company.observations}
+        roceThresholdPct={company.roce_observation_threshold_pct}
+      />
       <PriceChart symbol={company.symbol} initialSeries={priceSeries} />
       <FinancialsTable financials={company.financials} />
       <DuPontBreakdown dupont={company.dupont} />
       <ShareholdingTrend shareholding={company.shareholding} />
       <ValuationHistory history={company.valuation_history} />
       <CorporateActionsTimeline actions={company.corporate_actions} />
-      <PeerComparison peers={company.peers} sector={company.sector} />
+      <PeerComparison
+        peers={company.peers}
+        industry={company.industry}
+        percentiles={company.peer_percentiles}
+      />
       <NewsFeed news={company.news} />
       <Disclaimer />
     </main>

@@ -1,7 +1,9 @@
 "use client";
 
 /**
- * Multi-period financials — BUILD_PLAN.md Prompt 5, section 2.
+ * Multi-period financials — BUILD_PLAN.md Prompt 5, section 2;
+ * compounded growth, sparklines, YoY highlighting and a card view added
+ * in Prompt 18d.
  *
  * Layout follows financial-statement convention: **metrics as rows,
  * periods as columns**, oldest to newest left-to-right. That's what
@@ -10,10 +12,10 @@
  * hopping down a column. The metric column is sticky so the row label
  * stays visible while scrolling a wide history horizontally.
  *
- * This is a client component only because of the annual/quarterly
- * toggle. The data still arrives from the server-rendered page as
- * props — nothing is fetched here, and the initial HTML is fully
- * server-rendered, so the SSR requirement is unaffected.
+ * This is a client component only because of the annual/quarterly and
+ * table/card toggles. The data still arrives from the server-rendered
+ * page as props — nothing is fetched here, and the initial HTML is
+ * fully server-rendered, so the SSR requirement is unaffected.
  *
  * Density is deliberate here (docs/DESIGN_SYSTEM.md: "dense where
  * density serves scanning"). This is the one place on the page that
@@ -32,6 +34,7 @@ import {
 import type { AnnualPeriod, Financials, QuarterlyPeriod } from "@/lib/types";
 
 type Basis = "annual" | "quarterly";
+type Layout = "table" | "cards";
 
 type Row<T> = {
   label: string;
@@ -46,45 +49,255 @@ type Row<T> = {
   metric?: string;
   /** Rendered value per period. Must return EM_DASH for absent data. */
   render: (period: T) => string;
+  /**
+   * The same figure as a plain number, for the sparkline and the YoY
+   * highlight -- decoupled from `render` because those need to do
+   * arithmetic on the real value, not parse a formatted string back
+   * out of "₹1.23 Cr".
+   */
+  rawValue: (period: T) => number | null;
+  /**
+   * Whether a >20% year-on-year swing in this row is worth flagging.
+   * Only set on absolute figures (Revenue, Net profit, EPS...) -- a
+   * ratio/percentage row (ROE, margin) moving from 20% to 24% is a 4
+   * point change, not a "20% swing", so highlighting it the same way
+   * would misrepresent the magnitude.
+   */
+  highlightYoy?: boolean;
 };
 
 const ANNUAL_ROWS: Row<AnnualPeriod>[] = [
-  { label: "Revenue", metric: "revenue", render: (p) => formatIndianCurrencyScaled(p.revenue) },
+  {
+    label: "Revenue",
+    metric: "revenue",
+    render: (p) => formatIndianCurrencyScaled(p.revenue),
+    rawValue: (p) => p.revenue,
+    highlightYoy: true,
+  },
   {
     label: "Operating profit",
     render: (p) => formatIndianCurrencyScaled(p.operating_profit),
+    rawValue: (p) => p.operating_profit,
+    highlightYoy: true,
   },
-  { label: "OPM", render: (p) => formatPercent(p.opm_pct) },
+  { label: "OPM", render: (p) => formatPercent(p.opm_pct), rawValue: (p) => p.opm_pct },
   {
     label: "Net profit",
     metric: "net_profit",
     render: (p) => formatIndianCurrencyScaled(p.net_profit),
+    rawValue: (p) => p.net_profit,
+    highlightYoy: true,
   },
-  { label: "EPS", metric: "eps", render: (p) => formatRatio(p.eps) },
-  { label: "Net margin", metric: "net_margin", render: (p) => formatPercent(p.net_margin) },
-  { label: "ROE", metric: "roe", render: (p) => formatPercent(p.roe) },
-  { label: "ROCE", metric: "roce", render: (p) => formatPercent(p.roce) },
+  {
+    label: "EPS",
+    metric: "eps",
+    render: (p) => formatRatio(p.eps),
+    rawValue: (p) => p.eps,
+    highlightYoy: true,
+  },
+  {
+    label: "Net margin",
+    metric: "net_margin",
+    render: (p) => formatPercent(p.net_margin),
+    rawValue: (p) => p.net_margin,
+  },
+  { label: "ROE", metric: "roe", render: (p) => formatPercent(p.roe), rawValue: (p) => p.roe },
+  {
+    label: "ROCE",
+    metric: "roce",
+    render: (p) => formatPercent(p.roce),
+    rawValue: (p) => p.roce,
+  },
   {
     label: "Debt / equity",
     metric: "debt_to_equity",
     render: (p) => formatRatio(p.debt_to_equity),
+    rawValue: (p) => p.debt_to_equity,
   },
 ];
 
 const QUARTERLY_ROWS: Row<QuarterlyPeriod>[] = [
-  { label: "Revenue", metric: "revenue", render: (p) => formatIndianCurrencyScaled(p.revenue) },
+  {
+    label: "Revenue",
+    metric: "revenue",
+    render: (p) => formatIndianCurrencyScaled(p.revenue),
+    rawValue: (p) => p.revenue,
+    highlightYoy: true,
+  },
   {
     label: "Operating profit",
     render: (p) => formatIndianCurrencyScaled(p.operating_profit),
+    rawValue: (p) => p.operating_profit,
+    highlightYoy: true,
   },
-  { label: "OPM", render: (p) => formatPercent(p.opm_pct) },
+  { label: "OPM", render: (p) => formatPercent(p.opm_pct), rawValue: (p) => p.opm_pct },
   {
     label: "Net profit",
     metric: "net_profit",
     render: (p) => formatIndianCurrencyScaled(p.net_profit),
+    rawValue: (p) => p.net_profit,
+    highlightYoy: true,
   },
-  { label: "EPS", metric: "eps", render: (p) => formatRatio(p.eps) },
+  {
+    label: "EPS",
+    metric: "eps",
+    render: (p) => formatRatio(p.eps),
+    rawValue: (p) => p.eps,
+    highlightYoy: true,
+  },
 ];
+
+// Quarterly periods are one quarter apart, so a true year-on-year
+// comparison needs 4 periods back, not 1 -- QoQ and YoY are different
+// questions and the prompt asks specifically for YoY.
+const PERIODS_PER_YEAR: Record<Basis, number> = { annual: 1, quarterly: 4 };
+
+/** Real, whole-number horizons only -- 10Y is never extrapolated for a
+ * company with less history, it's simply absent (see BUILD_PLAN_V2
+ * 18d: "computed only for periods that exist"). 1Y stands in for the
+ * "TTM" the plan text names -- there's no separate trailing-twelve-
+ * month figure independent of the latest annual period. */
+const CAGR_HORIZONS_YEARS = [10, 5, 3, 1];
+
+function cagrPct(start: number, end: number, years: number): number | null {
+  // Undefined for a non-positive base -- a loss-making earliest year
+  // makes "compounded growth" meaningless, not a number to fabricate.
+  if (start <= 0 || end <= 0) return null;
+  return ((end / start) ** (1 / years) - 1) * 100;
+}
+
+function CompoundedGrowth({ annual }: { annual: AnnualPeriod[] }) {
+  const growthRows: { label: string; rawValue: (p: AnnualPeriod) => number | null }[] = [
+    { label: "Revenue", rawValue: (p) => p.revenue },
+    { label: "Net profit", rawValue: (p) => p.net_profit },
+    { label: "EPS", rawValue: (p) => p.eps },
+  ];
+
+  // Oldest-first already (see PeriodTable's caller); CAGR reads
+  // backward from the latest period.
+  const latest = annual[annual.length - 1];
+
+  const availableHorizons = CAGR_HORIZONS_YEARS.filter((years) => annual.length > years);
+  if (availableHorizons.length === 0 || !latest) {
+    // Fewer than 2 real periods (the minimum for any horizon) -- say
+    // nothing rather than an empty block.
+    return null;
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-label uppercase text-text-secondary">
+        Compounded growth (CAGR)
+      </h3>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-max border-collapse text-table-cell">
+          <caption className="sr-only">
+            Compounded annual growth rate, computed only over horizons this
+            company has real reported history for
+          </caption>
+          <thead>
+            <tr className="border-b border-border">
+              <th
+                scope="col"
+                className="py-2 pr-6 text-left text-label uppercase text-text-secondary"
+              >
+                Metric
+              </th>
+              {availableHorizons.map((years) => (
+                <th
+                  key={years}
+                  scope="col"
+                  className="px-4 py-2 text-right text-label uppercase tabular-nums text-text-secondary"
+                >
+                  {years}Y
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {growthRows.map((row) => {
+              const latestValue = row.rawValue(latest);
+              return (
+                <tr key={row.label} className="border-b border-border/40">
+                  {/* aria-label disambiguates from the main table's own
+                      "Revenue"/"Net profit"/"EPS" rowheaders -- same
+                      label text is intentional (it's the same metric),
+                      but two identically-named rowheaders on one page
+                      is a real accessibility ambiguity, not just a
+                      test-matching one. */}
+                  <th
+                    scope="row"
+                    aria-label={`${row.label} CAGR`}
+                    className="py-2.5 pr-6 text-left font-normal text-text-secondary"
+                  >
+                    {row.label}
+                  </th>
+                  {availableHorizons.map((years) => {
+                    const startPeriod = annual[annual.length - 1 - years];
+                    const startValue = startPeriod ? row.rawValue(startPeriod) : null;
+                    const cagr =
+                      startValue !== null && latestValue !== null
+                        ? cagrPct(startValue, latestValue, years)
+                        : null;
+                    return (
+                      <td key={years} className="px-4 py-2.5 text-right tabular-nums text-text-primary">
+                        {cagr === null ? EM_DASH : formatPercent(cagr)}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-label text-text-secondary">
+        Each column only appears when {annual.length} real reported years
+        actually support it — never extrapolated from fewer.
+      </p>
+    </div>
+  );
+}
+
+/** A minimal inline trend line -- deliberately not a full chart (no
+ * axes, no tooltip, no library): its only job is "shape at a glance"
+ * next to the row label. Uses currentColor so it themes for free
+ * (DESIGN_SYSTEM rule: no raw hex in components). Omitted (not drawn
+ * as a flat/fabricated line) when fewer than 2 real values exist. */
+function Sparkline({ values }: { values: (number | null)[] }) {
+  const real = values.filter((v): v is number => v !== null);
+  if (real.length < 2) return null;
+
+  const min = Math.min(...real);
+  const max = Math.max(...real);
+  const width = 48;
+  const height = 16;
+  const span = values.length - 1;
+  const range = max - min;
+
+  const points = values
+    .map((v, i) => {
+      if (v === null) return null;
+      const x = (i / span) * width;
+      // Flat mid-line rather than div-by-zero when every value is equal.
+      const y = range === 0 ? height / 2 : height - ((v - min) / range) * height;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .filter((p): p is string => p !== null)
+    .join(" ");
+
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      width={width}
+      height={height}
+      aria-hidden="true"
+      className="shrink-0 text-text-secondary"
+    >
+      <polyline points={points} fill="none" stroke="currentColor" strokeWidth={1.5} />
+    </svg>
+  );
+}
 
 function BasisToggle({
   value,
@@ -128,6 +341,37 @@ function BasisToggle({
   );
 }
 
+function LayoutToggle({ value, onChange }: { value: Layout; onChange: (next: Layout) => void }) {
+  const options: { key: Layout; label: string }[] = [
+    { key: "table", label: "Table" },
+    { key: "cards", label: "Cards" },
+  ];
+  return (
+    <div role="tablist" aria-label="Display as" className="flex gap-1">
+      {options.map((option) => {
+        const selected = value === option.key;
+        return (
+          <button
+            key={option.key}
+            role="tab"
+            type="button"
+            aria-selected={selected}
+            onClick={() => onChange(option.key)}
+            className={[
+              "rounded px-3 py-1.5 text-label uppercase transition-colors",
+              selected
+                ? "bg-elevated text-text-primary"
+                : "text-text-secondary hover:text-text-primary",
+            ].join(" ")}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function EmptyState({ basis }: { basis: Basis }) {
   return (
     <p className="rounded-md border border-border bg-surface px-4 py-6 text-body text-text-secondary">
@@ -136,16 +380,31 @@ function EmptyState({ basis }: { basis: Basis }) {
   );
 }
 
+/** True when this cell's value moved more than 20% from the prior
+ * comparable period (1 period back for annual, 4 for quarterly --
+ * PERIODS_PER_YEAR). Neutral highlight, not a gain/loss colour: this
+ * flags magnitude, not direction, and DESIGN_SYSTEM's own rule reserves
+ * gain/loss tokens exclusively for real gain/loss data. */
+function isYoyOutlier<T>(row: Row<T>, periods: T[], index: number, periodsBack: number): boolean {
+  if (!row.highlightYoy || index < periodsBack) return false;
+  const current = row.rawValue(periods[index]);
+  const prior = row.rawValue(periods[index - periodsBack]);
+  if (current === null || prior === null || prior === 0) return false;
+  return Math.abs((current - prior) / Math.abs(prior)) > 0.2;
+}
+
 function PeriodTable<T>({
   rows,
   periods,
   periodLabel,
   caption,
+  periodsBack,
 }: {
   rows: Row<T>[];
   periods: T[];
   periodLabel: (period: T) => string;
   caption: string;
+  periodsBack: number;
 }) {
   return (
     // Horizontal scroll rather than shrinking figures below a legible
@@ -189,23 +448,34 @@ function PeriodTable<T>({
                 aria-label={row.label}
                 className="sticky left-0 bg-base py-2.5 pr-6 text-left font-normal text-text-secondary"
               >
-                {row.metric ? (
-                  <MetricLabel metric={row.metric} label={row.label} />
-                ) : (
-                  row.label
-                )}
+                <span className="flex items-center gap-2">
+                  {row.metric ? (
+                    <MetricLabel metric={row.metric} label={row.label} />
+                  ) : (
+                    row.label
+                  )}
+                  <Sparkline values={periods.map((p) => row.rawValue(p))} />
+                </span>
               </th>
               {periods.map((period, i) => {
                 const value = row.render(period);
+                const outlier = isYoyOutlier(row, periods, i, periodsBack);
                 return (
                   <td
                     key={i}
+                    title={outlier ? "Moved more than 20% from the prior comparable period" : undefined}
                     className={[
                       "px-4 py-2.5 text-right tabular-nums",
                       value === EM_DASH ? "text-text-secondary" : "text-text-primary",
+                      outlier ? "bg-accent-muted" : "",
                     ].join(" ")}
                   >
                     {value}
+                    {outlier ? (
+                      <span aria-hidden="true" className="ml-1 text-warning">
+                        ▲▼
+                      </span>
+                    ) : null}
                   </td>
                 );
               })}
@@ -217,9 +487,65 @@ function PeriodTable<T>({
   );
 }
 
+function CardView<T>({
+  rows,
+  periods,
+  periodLabel,
+  periodsBack,
+}: {
+  rows: Row<T>[];
+  periods: T[];
+  periodLabel: (period: T) => string;
+  periodsBack: number;
+}) {
+  // Newest first for cards -- a reader flipping through periods on a
+  // phone wants the latest one up top, unlike the table's oldest-first
+  // reading-left-to-right convention.
+  const ordered = [...periods].map((p, i) => ({ period: p, index: i })).reverse();
+
+  return (
+    <div className="flex flex-col gap-4">
+      {ordered.map(({ period, index }) => (
+        <div
+          key={index}
+          className="flex flex-col gap-3 rounded-md border border-border bg-surface p-4"
+        >
+          <h3 className="text-card-heading text-text-primary">{periodLabel(period)}</h3>
+          <dl className="flex flex-col gap-2">
+            {rows.map((row) => {
+              const value = row.render(period);
+              const outlier = isYoyOutlier(row, periods, index, periodsBack);
+              return (
+                <div
+                  key={row.label}
+                  className={[
+                    "flex items-center justify-between gap-3 rounded px-2 py-1",
+                    outlier ? "bg-accent-muted" : "",
+                  ].join(" ")}
+                >
+                  <dt className="text-body text-text-secondary">{row.label}</dt>
+                  <dd
+                    className={[
+                      "tabular-nums text-body",
+                      value === EM_DASH ? "text-text-secondary" : "text-text-primary",
+                    ].join(" ")}
+                  >
+                    {value}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function FinancialsTable({ financials }: { financials: Financials }) {
   const hasQuarterly = financials.quarterly.length > 0;
   const [basis, setBasis] = useState<Basis>("annual");
+  const [layout, setLayout] = useState<Layout>("table");
   const active: Basis = basis === "quarterly" && !hasQuarterly ? "annual" : basis;
 
   return (
@@ -231,11 +557,14 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
         >
           Financials
         </h2>
-        <BasisToggle
-          value={active}
-          onChange={setBasis}
-          quarterlyDisabled={!hasQuarterly}
-        />
+        <div className="flex flex-wrap gap-4">
+          <BasisToggle
+            value={active}
+            onChange={setBasis}
+            quarterlyDisabled={!hasQuarterly}
+          />
+          <LayoutToggle value={layout} onChange={setLayout} />
+        </div>
       </div>
 
       {/* Stated plainly rather than left implicit: a reader comparing
@@ -247,22 +576,45 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
 
       {active === "annual" ? (
         financials.annual.length > 0 ? (
-          <PeriodTable
-            rows={ANNUAL_ROWS}
-            periods={financials.annual}
-            periodLabel={(p) => p.fiscal_year}
-            caption="Annual financial results by fiscal year"
-          />
+          <>
+            {layout === "table" ? (
+              <PeriodTable
+                rows={ANNUAL_ROWS}
+                periods={financials.annual}
+                periodLabel={(p) => p.fiscal_year}
+                caption="Annual financial results by fiscal year"
+                periodsBack={PERIODS_PER_YEAR.annual}
+              />
+            ) : (
+              <CardView
+                rows={ANNUAL_ROWS}
+                periods={financials.annual}
+                periodLabel={(p) => p.fiscal_year}
+                periodsBack={PERIODS_PER_YEAR.annual}
+              />
+            )}
+            <CompoundedGrowth annual={financials.annual} />
+          </>
         ) : (
           <EmptyState basis="annual" />
         )
       ) : financials.quarterly.length > 0 ? (
-        <PeriodTable
-          rows={QUARTERLY_ROWS}
-          periods={financials.quarterly}
-          periodLabel={(p) => p.quarter}
-          caption="Quarterly financial results"
-        />
+        layout === "table" ? (
+          <PeriodTable
+            rows={QUARTERLY_ROWS}
+            periods={financials.quarterly}
+            periodLabel={(p) => p.quarter}
+            caption="Quarterly financial results"
+            periodsBack={PERIODS_PER_YEAR.quarterly}
+          />
+        ) : (
+          <CardView
+            rows={QUARTERLY_ROWS}
+            periods={financials.quarterly}
+            periodLabel={(p) => p.quarter}
+            periodsBack={PERIODS_PER_YEAR.quarterly}
+          />
+        )
       ) : (
         <EmptyState basis="quarterly" />
       )}

@@ -4631,3 +4631,178 @@ now done, this is genuine follow-up work, not deferred scope)**:
   spot-checked again after a few more real trading days, now that
   real technical history is actually accumulating under continuous
   uptime.
+
+## Session: Prompt 18 (Stock Page Depth) — all 5 sub-parts (18a-18e),
+built and verified against real production data throughout.
+
+**Kill criterion held for the whole prompt**: grepped the full diff
+(tracked + new files) for buy/sell/hold/score/rating/recommend/"0-10"/
+"entry point" — every hit was either a docstring explaining the
+*absence* of scoring (citing the rejected 6-Pillar Scorecard, BUILD_PLAN_V2
+Conflict Register C1) or unrelated pre-existing domain terms
+(`transaction_type == "buy"`, "didn't hold the stock" meaning share
+ownership duration). No first-party score, 0-10 scale, or investment
+recommendation reaches a rendered page anywhere in this session's work.
+
+**Real, previously-undiscovered bug found and fixed before 18a could
+even start**: `build_peers_section()` filtered on `Company.sector`,
+which is `NULL` for all 100 real companies — confirmed via direct
+query, confirmed via grep that no parser ever writes it, confirmed the
+real captured `/stock` response only ever has `industry`, never
+`sector`. Peer comparison had silently returned empty results for
+every user since Prompt 5. Fixed by switching to `Company.industry`.
+
+### 18a — Peer percentile bands
+`company_detail.py::build_peer_percentile_section` reuses the
+screener's cached snapshot (same data 18c's header also reads) to
+compute, per metric, this company's percentile rank against real
+`Company.industry` peers within the Nifty 100 — never a blended score,
+each metric stands alone. Omits a metric entirely (not a fabricated
+percentile) when fewer than 3 real peers have data for it; several
+real industries (Construction: 1 company, Telecommunication: 1) never
+clear that bar and correctly show nothing. **Hand-verified against
+real TCS data**: P/E percentile (40%, median 21.76) and market cap
+(100%, median ₹1,84,912.48 cr) recomputed by hand from the real
+`/companies/TCS` peer set and matched the API/UI exactly, including
+`n`. Confirmed BHARTIARTL (sole Telecommunication constituent) renders
+an empty percentile section, not a fabricated one.
+
+### 18b — Rule-based factual observations
+`build_observations_section()`: 5 rules (ROCE-vs-20%-threshold,
+revenue YoY trend, net margin YoY trend, promoter holding/pledge,
+debt-to-equity vs. industry median reusing 18a's own percentile calc),
+each emitting a single neutral sentence with a real, non-cherry-picked
+direction — the same rule always fires and always states whichever way
+the real data actually points, never gated to run only when the answer
+looks favorable. `ROCE_OBSERVATION_THRESHOLD_PCT` (20%) is a hardcoded
+default per BUILD_PLAN_V2 (Prompt 23's admin editor doesn't exist yet)
+and is returned in the API response so the frontend never hardcodes a
+second copy. Checked against TCS (blue-chip), INDIGO (leveraged,
+mixed ROCE years), and HDFCBANK (bank — ROCE/revenue rules correctly
+absent, no fabricated figures for fields banks don't report the same
+way). **Real finding, flagged not fixed**: `promoter_pledge_pct` is
+`0/318` populated across every real shareholding row in production —
+confirmed via direct query and confirmed via grep that no parser ever
+extracts it from IndianAPI's response. This is the same gap noted at
+the end of the Prompt 17 session and still unresolved; spawned a
+background task (`task_d92e8b07`) to investigate the real upstream
+field and wire it up, since Prompt 18b's own "pledge data not
+available" wording is only correct *because* of this gap.
+
+### 18c — Editable key metrics header
+New `Account.key_metrics` column (nullable JSONB, migration
+`6cbf73cd6040`) — `NULL` means "use the platform default"
+(`DEFAULT_KEY_METRICS`, the same 9-metric list 18a's percentile bands
+use), never an empty header. `app/services/key_metrics.py` is the only
+place that reads/writes it, validating every metric key against the
+real `METRICS` registry before persisting (an unknown key from a
+client is a 400, not a silently-dropped entry) and re-validating on
+read (a metric retired since a user picked it degrades to the
+platform default, not a stale dead key). New `GET/PUT/DELETE
+/account/key-metrics`. **Real per-user-isolation risk found and
+designed around, not just tested after the fact**: the company detail
+page is server-rendered and cached (`revalidate: 300`) with no cookies
+forwarded, so personalizing that response directly would risk caching
+one user's selection and serving it to another — exactly what CLAUDE.md
+rule 7 forbids. Fixed by keeping the SSR response cookie-less/generic
+and adding a client-side island (`KeyMetricsHeader.tsx`) that only
+re-fetches company detail *with* the browser's real cookies (a new,
+narrowly-scoped `companies/{SYMBOL}` GET proxy route, added
+specifically for this) when a signed-in visitor's preference is
+non-default. Verified with a real cross-user test
+(`test_key_metrics_preference_does_not_leak_between_users`) and a real
+end-to-end one hitting `GET /companies/{symbol}` with two different
+users' cookies. 17 new backend tests, 9 new component tests, both
+full suites green.
+
+### 18d — Financial table enhancements
+`FinancialsTable.tsx`: a compounded-growth (CAGR) summary block that
+only shows a 10Y/5Y/3Y/1Y column when the company's real
+`annual_periods_available` actually supports that horizon — never
+extrapolated from fewer years (TCS, with 7 real years, correctly shows
+5Y/3Y/1Y and never a fabricated 10Y). Inline SVG sparklines per row
+(via `currentColor`, no raw hex). Cells where |YoY change| exceeds 20%
+get a neutral `accent`-token highlight, never `gain`/`loss` colours —
+those are reserved exclusively for real gain/loss data per
+`tailwind.config.cjs`'s own hard rule, and a large swing isn't a
+verdict. A Table/Cards layout toggle for mobile, cards ordered
+newest-first. **Hand-verified against real TCS data**: 5Y revenue CAGR
+recomputed by hand from the real `revenue` values in
+`/companies/TCS`'s `financials.annual` array — `((267021/164177)^(1/5)
+- 1) * 100 = 10.22%` — matched the rendered value exactly. Cards
+toggle confirmed working via direct DOM inspection after the browser
+pane's click/keypress delivery stopped registering visually (a tooling
+flakiness in this session's sandboxed pane, not a product bug — the
+underlying React state and DOM updated correctly on `.click()`,
+confirmed via `javascript_tool`). 15 new component tests.
+
+### 18e — Portfolio deltas
+New `build_portfolio_deltas()`: allocation by `Company.industry` and
+by market-cap band (fixed ₹20,000cr/₹5,000cr thresholds, explicitly
+labelled as an approximation of AMFI's real rank-based classification,
+not represented as the official one — this system only has market-cap
+*values* for the Nifty 100 universe, not a full-market rank), top
+movers by unrealized P&L% (reusing `compute_holdings`'s existing
+number, just ranked), and per-financial-year dividend tracking
+auto-populated from real `DividendRecord` rows against the user's
+actual transaction ledger (shares held on each real ex-date, not an
+assumption today's holding was always held — a dividend before the
+first buy or after a full sell correctly contributes nothing). New
+`GET /portfolio/deltas`. XIRR was already displayed prominently
+(colour + arrow) from a prior session; nothing needed there.
+
+**The most consequential finding of this whole prompt**: the entire
+`/portfolio/*` prefix had zero entries in the frontend's backend-proxy
+allowlist (`app/api/backend/[...path]/route.ts`) — meaning every
+portfolio call the frontend already made (holdings, XIRR, transactions,
+capital gains) has 404'd at the proxy, before ever reaching the
+backend, since Prompt 10 shipped. Confirmed live: `curl
+http://localhost:3000/api/backend/portfolio/holdings` returned 404
+before the fix, 401 (correctly reaching the backend and failing auth)
+after. The entire Portfolio page has been unusable through the browser
+this whole time despite the backend being fully correct and fully
+tested. Fixed by adding the missing `portfolio/*` routes.
+
+**Verified end-to-end for real, not just via tests**: signed up a real
+account through the actual browser, added a real TCS buy (10 shares,
+15 Jan 2025), and confirmed against real production data: holdings
+priced correctly (₹24,527 market value = 10 × TCS's real ₹2,452.70
+close), allocation showing "Information Technology 100%" / "Large Cap
+100%", top movers showing TCS in both columns (correct for a
+single-holding portfolio), and dividend totals **hand-verified exactly
+against real `DividendRecord` rows**: FY2024-2025 ₹760.00 (76/share ×
+10, the two 17-Jan-2025 dividends), FY2025-2026 ₹1,090.00 (109/share ×
+10, four real ex-dates including the 16-Jan-2026 special+interim),
+FY2026-2027 ₹430.00 (43/share × 10) — every figure matched by hand
+against the raw `DividendRecord` table before trusting the UI.
+
+### Full session verification
+Backend: **489 passed**, 0 regressions, `ruff check .` clean.
+Frontend: **281 passed** across 35 files, `tsc --noEmit` clean,
+`eslint` clean on every file this session touched (pre-existing lint
+debt in unrelated files — `layout.tsx`, `OnboardingBanner.tsx`,
+`Popover.tsx`, `MetricLabel.tsx` — left untouched, not this session's
+scope). One real regression caught and fixed mid-session: a React
+Compiler lint rule flagged the donut chart's cumulative-offset
+calculation (a mutated loop variable across `.map()`) — rewritten with
+`reduce` instead.
+
+New files: `backend/app/services/key_metrics.py`, one Alembic migration
+(`6cbf73cd6040`), `backend/tests/test_key_metrics.py`,
+`frontend/src/components/{KeyMetricsHeader,Observations,PortfolioDeltas}.tsx`
+and their test files. Modified: `company_detail.py`, `portfolio.py`
+and their routers/tests, `models/users.py`, the frontend backend-proxy
+allowlist, `SnapshotHeader.tsx`, `PeerComparison.tsx`,
+`FinancialsTable.tsx`, `format.ts`, `session.ts`, `types.ts`.
+
+**Open items for whoever picks up next**:
+- `promoter_pledge_pct` ingestion gap (see 18b above) — background
+  task already spawned, not yet actioned.
+- No self-service DPDP export/deletion UI exists for a regular user
+  (only the admin-triggered path is wired through the proxy) —
+  noticed while auditing the proxy allowlist for the portfolio fix,
+  genuinely out of this prompt's scope but worth flagging.
+- SIEMENS's duplicate-quarter ingestion bug (still open, noted in the
+  Prompt 17 session).
+- A real account-settings UI for a public community-screen `handle`
+  (still open, noted in the Prompt 17 session).

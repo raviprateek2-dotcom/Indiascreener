@@ -1,55 +1,60 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { SnapshotHeader } from "../SnapshotHeader";
+import { SessionProvider } from "../SessionProvider";
 import { makeCompany } from "@/test/fixtures";
 
+// SnapshotHeader now renders KeyMetricsHeader (Prompt 18c), a client
+// island that calls useSession -- every render needs a SessionProvider
+// ancestor, same as CompanyActions.test.tsx. A signed-out visitor is
+// the simplest case and is all these identity/price tests care about.
+const mocks = vi.hoisted(() => ({ fetchCurrentUser: vi.fn() }));
+
+vi.mock("@/lib/session", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/session")>();
+  return { ...actual, ...mocks };
+});
+
+function renderHeader(company = makeCompany()) {
+  return render(
+    <SessionProvider>
+      <SnapshotHeader company={company} />
+    </SessionProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.fetchCurrentUser.mockResolvedValue(null);
+});
+
 describe("SnapshotHeader", () => {
-  it("renders identity, price and the key metrics", () => {
-    render(<SnapshotHeader company={makeCompany()} />);
+  it("renders identity and price", async () => {
+    renderHeader();
     expect(screen.getByText("ZQ Test Industries")).toBeInTheDocument();
     expect(screen.getByText("ZQTEST")).toBeInTheDocument();
     expect(screen.getByText("₹3,500.50")).toBeInTheDocument();
-    expect(screen.getByText("₹12,00,000.00 Cr")).toBeInTheDocument();
-    expect(screen.getByText("28.40")).toBeInTheDocument();
-    expect(screen.getByText("1.35%")).toBeInTheDocument();
+    // The key-metrics tiles themselves are KeyMetricsHeader's own
+    // responsibility (see KeyMetricsHeader.test.tsx) -- this just checks
+    // the fixture's key_metrics render somewhere on the page.
+    expect(await screen.findByText("ROCE")).toBeInTheDocument();
   });
 
   it("shows a gain with a direction cue, not colour alone", () => {
-    render(<SnapshotHeader company={makeCompany()} />);
+    renderHeader();
     expect(screen.getByLabelText(/up 1\.22 percent/i)).toBeInTheDocument();
-  });
-
-  it("renders missing metrics as an em-dash rather than a zero", () => {
-    const company = makeCompany();
-    company.snapshot.pe = null;
-    company.snapshot.roe = null;
-    company.snapshot.market_cap = null;
-    render(<SnapshotHeader company={company} />);
-    // Three absent metrics -> three em-dashes, no fabricated 0.00 values.
-    expect(screen.getAllByText("—")).toHaveLength(3);
-    expect(screen.queryByText("0.00")).not.toBeInTheDocument();
-    expect(screen.queryByText("0.00%")).not.toBeInTheDocument();
-  });
-
-  it("hides dividend yield when no dividend data was ingested", () => {
-    const company = makeCompany();
-    company.snapshot.dividend_yield = null;
-    company.snapshot.dividend_yield_available = false;
-    render(<SnapshotHeader company={company} />);
-    expect(screen.getByText("Dividend yield")).toBeInTheDocument();
-    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
   });
 
   it("degrades gracefully when the day change is unavailable", () => {
     const company = makeCompany();
     company.snapshot.day_change_abs = null;
     company.snapshot.day_change_pct = null;
-    render(<SnapshotHeader company={company} />);
+    renderHeader(company);
     expect(screen.getByText(/day change unavailable/i)).toBeInTheDocument();
   });
 
   it("omits an exchange badge the company isn't listed on", () => {
-    render(<SnapshotHeader company={makeCompany({ exchange_bse: null })} />);
+    renderHeader(makeCompany({ exchange_bse: null }));
     expect(screen.getByText("NSE")).toBeInTheDocument();
     expect(screen.queryByText("BSE")).not.toBeInTheDocument();
   });

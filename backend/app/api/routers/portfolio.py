@@ -132,6 +132,21 @@ def get_xirr(db: Session = Depends(get_db), user: Account = Depends(get_current_
     return payload
 
 
+@router.get("/deltas")
+def get_portfolio_deltas(
+    db: Session = Depends(get_db), user: Account = Depends(get_current_user)
+) -> dict:
+    """Prompt 18e -- allocation (by industry / market-cap band), top
+    movers, and per-financial-year dividend tracking. Same tax-adjacent
+    disclaimer as the rest of this router's payloads: dividend totals
+    here are informational, not a substitute for a real tax computation
+    (dividend income tax rules involve slabs and TDS this payload
+    doesn't model)."""
+    payload = portfolio_service.build_portfolio_deltas(db, user.id)
+    payload["disclaimer"] = CAPITAL_GAINS_DISCLAIMER
+    return payload
+
+
 @router.get("/capital-gains")
 def get_capital_gains(
     financial_year: str,

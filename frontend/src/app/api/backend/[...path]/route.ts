@@ -42,6 +42,19 @@ const ALLOWED: Rule[] = [
   { pattern: /^watchlist\/enriched$/, methods: ["GET"] },
   { pattern: /^watchlist\/digest$/, methods: ["GET"] },
   { pattern: /^watchlist\/\d+$/, methods: ["DELETE"] },
+  // Prompt 18c -- per-user key-metrics preference. GET/PUT/DELETE are
+  // each independently gated server-side by get_current_user (401
+  // signed-out); this only controls reachability.
+  { pattern: /^account\/key-metrics$/, methods: ["GET", "PUT", "DELETE"] },
+  // Company detail, fetched with cookies from the client specifically so
+  // a signed-in visitor's key-metrics customisation (18c) can be applied
+  // without it ever touching the server-rendered, cookie-less, cached
+  // HTML (see components/KeyMetricsHeader.tsx) -- personalising the SSR
+  // response itself would risk caching User A's selection and serving it
+  // to User B, which is exactly what CLAUDE.md rule 7 forbids. Public
+  // data either way; the symbol charset matches what the backend itself
+  // uppercases requests to.
+  { pattern: /^companies\/[A-Z0-9]{1,20}$/, methods: ["GET"] },
   // Public, but proxied like everything else so the browser has exactly
   // one path to the backend rather than two conventions to keep straight.
   { pattern: /^screener\/metrics$/, methods: ["GET"] },
@@ -65,6 +78,24 @@ const ALLOWED: Rule[] = [
   { pattern: /^alerts$/, methods: ["GET", "POST"] },
   { pattern: new RegExp(`^alerts/${UUID}$`), methods: ["DELETE"] },
   { pattern: new RegExp(`^alerts/${UUID}/triggers$`), methods: ["GET"] },
+  // Portfolio tracking (BUILD_PLAN.md Prompt 10) -- real finding from
+  // the Prompt 18e session: this whole prefix had NO entries here at
+  // all, meaning every portfolio/* call the frontend already made
+  // (fetchHoldings, fetchXirr, fetchTransactions, fetchCapitalGains,
+  // recordTransaction, deleteTransaction, importTransactionsCsv) 404'd
+  // at this proxy before ever reaching the backend -- confirmed live,
+  // `curl -X GET http://localhost:3000/api/backend/portfolio/holdings`
+  // returned 404 even with a valid session. The whole portfolio page
+  // has been unusable through the browser since Prompt 10 shipped.
+  // Every endpoint here is independently gated server-side by
+  // get_current_user, same posture as the rest of this file.
+  { pattern: /^portfolio\/transactions$/, methods: ["GET", "POST"] },
+  { pattern: /^portfolio\/transactions\/import$/, methods: ["POST"] },
+  { pattern: new RegExp(`^portfolio/transactions/${UUID}$`), methods: ["DELETE"] },
+  { pattern: /^portfolio\/holdings$/, methods: ["GET"] },
+  { pattern: /^portfolio\/xirr$/, methods: ["GET"] },
+  { pattern: /^portfolio\/capital-gains$/, methods: ["GET"] },
+  { pattern: /^portfolio\/deltas$/, methods: ["GET"] },
   // Learning layer (Prompt 8 Slice B/C). Glossary/articles are public,
   // but proxied like screener/metrics above for the same reason -- one
   // path from browser to backend. Slug charset matches what

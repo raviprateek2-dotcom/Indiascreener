@@ -133,9 +133,9 @@ export type NewsArticle = {
 };
 
 /**
- * Sector peers within the Nifty 100, ranked by market cap descending
+ * Industry peers within the Nifty 100, ranked by market cap descending
  * (companies with no market cap sort last, not as zero). Empty when the
- * company has no sector recorded or no other Nifty 100 company shares
+ * company has no industry recorded or no other Nifty 100 company shares
  * it — an absence of peers, not an error.
  */
 export type Peer = {
@@ -144,6 +144,51 @@ export type Peer = {
   market_cap: number | null;
   pe: number | null;
   ptb: number | null;
+};
+
+/**
+ * Prompt 18a — this company's percentile rank against real industry
+ * peers for one metric, plus the peer median. Never a blended/composite
+ * score across metrics: each entry stands alone. `percentile` is the
+ * share of `peer_count` other real companies this value beats (0-100),
+ * excluding this company itself from both the count and the median.
+ */
+export type PeerPercentile = {
+  metric: string;
+  display_name: string;
+  unit: string;
+  value: number;
+  peer_median: number;
+  percentile: number;
+  peer_count: number;
+};
+
+/**
+ * Prompt 18c — one tile in the editable key-metrics header: this
+ * company's own value for one metric from the Slice A registry.
+ * `value` is null (rendered as an em-dash) rather than the tile being
+ * dropped, when this company has no real data for that metric.
+ */
+export type KeyMetric = {
+  metric: string;
+  display_name: string;
+  unit: string;
+  value: number | null;
+};
+
+/** One entry in the full metric registry a key-metrics picker offers. */
+export type AvailableMetric = {
+  metric: string;
+  display_name: string;
+  unit: string;
+  category: string;
+};
+
+export type KeyMetricsPreference = {
+  selected: string[];
+  is_default: boolean;
+  default?: string[];
+  available?: AvailableMetric[];
 };
 
 export type CompanyDetail = {
@@ -155,6 +200,10 @@ export type CompanyDetail = {
   exchange_nse: string | null;
   listing_date: string | null;
   snapshot: Snapshot;
+  /** Prompt 18c — the resolved key-metrics header, in display order:
+   * this account's saved selection if logged in and customised, else
+   * the platform default. */
+  key_metrics: KeyMetric[];
   financials: Financials;
   dupont: DuPont | null;
   shareholding: Shareholding;
@@ -162,6 +211,18 @@ export type CompanyDetail = {
   corporate_actions: CorporateAction[];
   news: NewsArticle[];
   peers: Peer[];
+  peer_percentiles: PeerPercentile[];
+  /**
+   * Prompt 18b — neutral factual statements, each with its triggering
+   * threshold inline (e.g. "ROCE above 20% in each of the last 3
+   * financial years"). Never split into positive/negative buckets and
+   * never coloured — see components/Observations.tsx.
+   */
+  observations: string[];
+  /** The threshold Prompt 18b's ROCE rule used, shown inline so it's
+   * never a silent, undisclosed number. Hardcoded pending Prompt 23's
+   * admin editor. */
+  roce_observation_threshold_pct: number;
   disclaimer: string;
 };
 
@@ -198,6 +259,55 @@ export type Movers = {
   ranked_from: number;
   total: number;
   snapshot_refreshed_at: string | null;
+  disclaimer: string;
+};
+
+/** Prompt 18e — one slice of portfolio value, by industry or by
+ * market-cap band. `pct` is null only when the group's total value is
+ * zero (no priced holdings at all), never a fabricated 0%. */
+export type AllocationRow = {
+  label: string;
+  value: number;
+  pct: number | null;
+};
+
+export type PortfolioAllocation = {
+  by_industry: AllocationRow[];
+  by_market_cap_band: AllocationRow[];
+  /** Holdings with no live price — excluded from both breakdowns above
+   * rather than counted as zero value. */
+  excluded_symbols: string[];
+};
+
+export type PortfolioMover = {
+  symbol: string;
+  unrealized_pnl_pct: number;
+  unrealized_pnl: number;
+  market_value: number;
+};
+
+export type PortfolioMovers = {
+  gainers: PortfolioMover[];
+  losers: PortfolioMover[];
+  ranked_from: number;
+  total: number;
+  unranked_symbols: string[];
+};
+
+export type DividendFinancialYear = {
+  financial_year: string;
+  total: number;
+  by_symbol: { symbol: string; amount: number }[];
+};
+
+export type PortfolioDividends = {
+  by_financial_year: DividendFinancialYear[];
+};
+
+export type PortfolioDeltas = {
+  allocation: PortfolioAllocation;
+  movers: PortfolioMovers;
+  dividends: PortfolioDividends;
   disclaimer: string;
 };
 

@@ -76,6 +76,25 @@ export function formatPercent(
 }
 
 /**
+ * A screener-registry metric value paired with its own `unit` string
+ * (see backend/app/services/screener/metrics.py's MetricDef) — used
+ * wherever a value's meaning comes from the registry entry picked at
+ * runtime (18a's peer percentiles, 18c's editable key-metrics header),
+ * rather than a fixed field with a formatter chosen ahead of time like
+ * the functions above. "%" and "pp" glue directly to the number; every
+ * other unit (x, ₹ cr, days, shares, /9) gets a space before it.
+ */
+export function formatMetricValue(
+  value: number | null | undefined,
+  unit: string,
+): string {
+  if (!isPresent(value)) return EM_DASH;
+  const rounded = groupIndian(value, 2);
+  if (!unit) return rounded;
+  return unit === "%" || unit === "pp" ? `${rounded}${unit}` : `${rounded} ${unit}`;
+}
+
+/**
  * ISO date (or datetime) to a readable Indian-format date: 03 Aug 2026.
  * Returns EM_DASH rather than "Invalid Date" for unparseable input.
  */

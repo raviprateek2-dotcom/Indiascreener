@@ -10,14 +10,18 @@ committed the real ~100 constituents outside any test transaction.
 from __future__ import annotations
 
 import datetime as dt
+import re
+import uuid as uuid_module
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.core.security import create_access_token, hash_password
 from app.models.content import NewsArticle
 from app.models.core import Company, IndexMembership
 from app.models.fundamentals import Annual, Quarterly, ShareholdingPattern
 from app.models.market_data import CorporateAction, DividendRecord, PriceHistory, ValuationHistory
+from app.models.users import Account
 from app.services import company_detail
 
 SYM = "ZQDETAIL"
@@ -335,6 +339,333 @@ def test_peers_section_same_sector_only_excludes_self_and_respects_limit(db: Ses
     assert SYM_PEER in peer_symbols
     assert SYM not in peer_symbols  # never itself
     assert SYM_OTHER_SECTOR not in peer_symbols  # different sector
+
+
+def test_peer_percentile_section_empty_when_industry_unknown(db: Session) -> None:
+    _seed_base_company(db)
+    company = db.get(Company, SYM_OTHER_SECTOR)  # industry left unset in _seed_base_company
+    assert company_detail.build_peer_percentile_section(db, SYM_OTHER_SECTOR, company) == []
+
+
+def test_peer_percentile_section_omits_industry_below_min_peer_count(db: Session) -> None:
+    # SYM + SYM_PEER share industry="Software" but that's only 1 real
+    # peer -- below MIN_PEER_COUNT_FOR_PERCENTILE (3), so nothing should
+    # be computed even though both have real roe data.
+    _seed_base_company(db)
+    db.add_all(
+        [
+            Annual(symbol=SYM, fiscal_year="2025-2026", basis="consolidated", roe=10.0),
+            Annual(symbol=SYM_PEER, fiscal_year="2025-2026", basis="consolidated", roe=20.0),
+        ]
+    )
+    db.commit()
+    company = db.get(Company, SYM)
+    assert company_detail.build_peer_percentile_section(db, SYM, company) == []
+
+
+def test_peer_percentile_section_computes_real_percentile_and_median(db: Session) -> None:
+    _seed_base_company(db)
+    peer_b, peer_c = "ZQDETAILPEERB", "ZQDETAILPEERC"
+    db.add_all(
+        [
+            Company(symbol=peer_b, name="ZQ Detail Peer B", industry="Software"),
+            Company(symbol=peer_c, name="ZQ Detail Peer C", industry="Software"),
+            IndexMembership(
+                symbol=peer_b,
+                index_name="NIFTY100",
+                effective_from=dt.date(2020, 1, 1),
+                effective_to=None,
+            ),
+            IndexMembership(
+                symbol=peer_c,
+                index_name="NIFTY100",
+                effective_from=dt.date(2020, 1, 1),
+                effective_to=None,
+            ),
+        ]
+    )
+    db.add_all(
+        [
+            # SYM=10 beats none of its 3 real peers (20, 30, 40) -> 0th
+            # percentile; peer median (excluding self) is 30.
+            Annual(symbol=SYM, fiscal_year="2025-2026", basis="consolidated", roe=10.0),
+            Annual(symbol=SYM_PEER, fiscal_year="2025-2026", basis="consolidated", roe=20.0),
+            Annual(symbol=peer_b, fiscal_year="2025-2026", basis="consolidated", roe=30.0),
+            Annual(symbol=peer_c, fiscal_year="2025-2026", basis="consolidated", roe=40.0),
+        ]
+    )
+    db.commit()
+
+    company = db.get(Company, SYM)
+    result = company_detail.build_peer_percentile_section(db, SYM, company)
+    by_metric = {r["metric"]: r for r in result}
+
+    assert "roe" in by_metric
+    roe_entry = by_metric["roe"]
+    assert roe_entry["value"] == 10.0
+    assert roe_entry["peer_median"] == 30.0
+    assert roe_entry["percentile"] == 0.0
+    assert roe_entry["peer_count"] == 3
+    # No metric IndiScreener doesn't already register -- and no
+    # composite/blended field of any kind (BUILD_PLAN_V2 Prompt 18 kill
+    # criterion: no first-party score reaching a rendered page).
+    assert set(by_metric) <= set(company_detail.DEFAULT_KEY_METRICS)
+    assert "score" not in result and "composite" not in result
+
+
+def test_peer_percentile_section_omits_metric_when_self_value_missing(db: Session) -> None:
+    _seed_base_company(db)
+    peer_b, peer_c = "ZQDETAILPEERB", "ZQDETAILPEERC"
+    db.add_all(
+        [
+            Company(symbol=peer_b, name="ZQ Detail Peer B", industry="Software"),
+            Company(symbol=peer_c, name="ZQ Detail Peer C", industry="Software"),
+            IndexMembership(
+                symbol=peer_b,
+                index_name="NIFTY100",
+                effective_from=dt.date(2020, 1, 1),
+                effective_to=None,
+            ),
+            IndexMembership(
+                symbol=peer_c,
+                index_name="NIFTY100",
+                effective_from=dt.date(2020, 1, 1),
+                effective_to=None,
+            ),
+        ]
+    )
+    # Peers have real roe; SYM itself does not -- SYM has no Annual row
+    # at all here.
+    db.add_all(
+        [
+            Annual(symbol=SYM_PEER, fiscal_year="2025-2026", basis="consolidated", roe=20.0),
+            Annual(symbol=peer_b, fiscal_year="2025-2026", basis="consolidated", roe=30.0),
+            Annual(symbol=peer_c, fiscal_year="2025-2026", basis="consolidated", roe=40.0),
+        ]
+    )
+    db.commit()
+
+    company = db.get(Company, SYM)
+    result = company_detail.build_peer_percentile_section(db, SYM, company)
+    assert "roe" not in {r["metric"] for r in result}
+
+
+# --- 18b: rule-based factual observations ---
+
+
+def test_roce_observation_all_years_above_threshold(db: Session) -> None:
+    annual_rows = [
+        {"fiscal_year": "2023-2024", "roce": 25.0},
+        {"fiscal_year": "2024-2025", "roce": 30.0},
+        {"fiscal_year": "2025-2026", "roce": 22.0},
+    ]
+    obs = company_detail._roce_threshold_observation(annual_rows)
+    assert obs == (
+        "ROCE above 20% in each of the last 3 financial years " "(2023-2024, 2024-2025, 2025-2026)."
+    )
+
+
+def test_roce_observation_all_years_below_threshold(db: Session) -> None:
+    annual_rows = [{"fiscal_year": "2025-2026", "roce": 5.0}]
+    obs = company_detail._roce_threshold_observation(annual_rows)
+    assert obs == "ROCE below 20% in each of the last 1 financial years (2025-2026)."
+
+
+def test_roce_observation_mixed_years(db: Session) -> None:
+    annual_rows = [
+        {"fiscal_year": "2024-2025", "roce": 10.0},
+        {"fiscal_year": "2025-2026", "roce": 30.0},
+    ]
+    obs = company_detail._roce_threshold_observation(annual_rows)
+    assert obs == "ROCE above 20% in 1 of the last 2 financial years (2024-2025, 2025-2026)."
+
+
+def test_roce_observation_none_with_no_real_data(db: Session) -> None:
+    rows = [{"fiscal_year": "2025-2026", "roce": None}]
+    assert company_detail._roce_threshold_observation(rows) is None
+
+
+def test_yoy_trend_observation_all_growth(db: Session) -> None:
+    annual_rows = [
+        {"fiscal_year": "2024-2025", "revenue": 100.0},
+        {"fiscal_year": "2025-2026", "revenue": 110.0},
+    ]
+    obs = company_detail._yoy_trend_observation(annual_rows, "revenue", "Revenue")
+    assert obs == "Revenue grew year-on-year in each of the last 1 years."
+
+
+def test_yoy_trend_observation_all_decline(db: Session) -> None:
+    annual_rows = [
+        {"fiscal_year": "2023-2024", "revenue": 300.0},
+        {"fiscal_year": "2024-2025", "revenue": 200.0},
+        {"fiscal_year": "2025-2026", "revenue": 100.0},
+    ]
+    obs = company_detail._yoy_trend_observation(annual_rows, "revenue", "Revenue")
+    assert obs == "Revenue declined year-on-year in each of the last 2 years."
+
+
+def test_yoy_trend_observation_mixed(db: Session) -> None:
+    annual_rows = [
+        {"fiscal_year": "2022-2023", "revenue": 100.0},
+        {"fiscal_year": "2023-2024", "revenue": 90.0},
+        {"fiscal_year": "2024-2025", "revenue": 150.0},
+        {"fiscal_year": "2025-2026", "revenue": 140.0},
+    ]
+    obs = company_detail._yoy_trend_observation(annual_rows, "revenue", "Revenue")
+    assert obs == "Revenue declined year-on-year in 2 of the last 3 years."
+
+
+def test_yoy_trend_observation_none_with_fewer_than_two_real_values(db: Session) -> None:
+    assert (
+        company_detail._yoy_trend_observation(
+            [{"fiscal_year": "2025-2026", "revenue": 100.0}], "revenue", "Revenue"
+        )
+        is None
+    )
+
+
+def test_promoter_holding_observation_includes_pledge_when_present(db: Session) -> None:
+    trend = [{"promoter_pct": 74.2, "promoter_pledge_pct": 0.0}]
+    assert company_detail._promoter_holding_observation(trend) == (
+        "Promoter holding 74.2%, of which 0.0% pledged."
+    )
+
+
+def test_promoter_holding_observation_notes_missing_pledge_data(db: Session) -> None:
+    trend = [{"promoter_pct": 60.0, "promoter_pledge_pct": None}]
+    assert company_detail._promoter_holding_observation(trend) == (
+        "Promoter holding 60.0% (pledge data not available)."
+    )
+
+
+def test_promoter_holding_observation_none_when_no_trend_rows(db: Session) -> None:
+    assert company_detail._promoter_holding_observation([]) is None
+
+
+def test_debt_to_equity_vs_peers_observation_above_median(db: Session) -> None:
+    percentiles = [
+        {"metric": "debt_to_equity", "value": 2.4, "peer_median": 0.3},
+        {"metric": "roe", "value": 10.0, "peer_median": 8.0},
+    ]
+    obs = company_detail._debt_to_equity_vs_peers_observation(percentiles, "Information Technology")
+    assert obs == "Debt-to-equity 2.40 — above the Information Technology median of 0.30."
+
+
+def test_debt_to_equity_vs_peers_observation_none_when_metric_absent(db: Session) -> None:
+    assert company_detail._debt_to_equity_vs_peers_observation([], "Information Technology") is None
+
+
+def test_debt_to_equity_vs_peers_observation_none_when_industry_unknown(db: Session) -> None:
+    percentiles = [{"metric": "debt_to_equity", "value": 2.4, "peer_median": 0.3}]
+    assert company_detail._debt_to_equity_vs_peers_observation(percentiles, None) is None
+
+
+def test_build_observations_section_omits_rules_with_insufficient_data(db: Session) -> None:
+    # No annual rows, no shareholding trend, no peer percentiles at all --
+    # every rule should decline to speak rather than emit a fabricated
+    # observation from missing data.
+    assert company_detail.build_observations_section([], [], [], None) == []
+
+
+def test_build_observations_section_never_contains_scoring_or_recommendation_language(
+    db: Session,
+) -> None:
+    annual_rows = [
+        {"fiscal_year": "2023-2024", "roce": 25.0, "revenue": 100.0, "net_margin": 10.0},
+        {"fiscal_year": "2024-2025", "roce": 30.0, "revenue": 90.0, "net_margin": 12.0},
+        {"fiscal_year": "2025-2026", "roce": 22.0, "revenue": 120.0, "net_margin": 8.0},
+    ]
+    shareholding_trend = [{"promoter_pct": 74.2, "promoter_pledge_pct": 12.5}]
+    peer_percentiles = [{"metric": "debt_to_equity", "value": 2.4, "peer_median": 0.3}]
+    observations = company_detail.build_observations_section(
+        annual_rows, shareholding_trend, peer_percentiles, "Information Technology"
+    )
+    assert len(observations) == 5  # every rule fired
+    joined = " ".join(observations).lower()
+    banned_words = (
+        r"\bbuy\b",
+        r"\bsell\b",
+        r"\bhold\b",
+        r"\bscore\b",
+        r"\brating\b",
+        r"\brecommend",
+    )
+    for banned in banned_words:
+        assert re.search(banned, joined) is None
+
+
+def test_get_company_detail_200_includes_observations_and_threshold(
+    client: TestClient, db: Session
+) -> None:
+    _seed_base_company(db)
+    response = client.get(f"/companies/{SYM}")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["observations"] == []  # no financial data seeded for SYM
+    assert body["roce_observation_threshold_pct"] == 20.0
+
+
+# --- 18c: editable key metrics header ---
+
+
+def test_key_metrics_section_uses_platform_default_for_anonymous_request(db: Session) -> None:
+    _seed_base_company(db)
+    db.add(ValuationHistory(symbol=SYM, date=dt.date(2026, 8, 1), pe=15.0, ptb=3.0))
+    db.commit()
+    detail = company_detail.build_company_detail(db, SYM, user=None)
+    metrics_shown = [m["metric"] for m in detail["key_metrics"]]
+    assert metrics_shown == company_detail.DEFAULT_KEY_METRICS
+
+
+def test_key_metrics_section_reflects_a_signed_in_users_selection(db: Session) -> None:
+    _seed_base_company(db)
+    db.add(ValuationHistory(symbol=SYM, date=dt.date(2026, 8, 1), pe=15.0, ptb=3.0))
+    user = Account(
+        id=uuid_module.uuid4(),
+        email="key-metrics-detail@example.com",
+        password_hash=hash_password("irrelevant"),
+        created_at=dt.datetime.now(dt.UTC),
+        is_active=True,
+        key_metrics=["pe", "ptb"],
+    )
+    db.add(user)
+    db.commit()
+
+    detail = company_detail.build_company_detail(db, SYM, user=user)
+    assert [m["metric"] for m in detail["key_metrics"]] == ["pe", "ptb"]
+    pe_entry = next(m for m in detail["key_metrics"] if m["metric"] == "pe")
+    assert pe_entry["value"] == 15.0
+
+
+def test_get_company_detail_200_uses_default_key_metrics_when_signed_out(
+    client: TestClient, db: Session
+) -> None:
+    _seed_base_company(db)
+    response = client.get(f"/companies/{SYM}")
+    assert response.status_code == 200
+    body = response.json()
+    assert [m["metric"] for m in body["key_metrics"]] == company_detail.DEFAULT_KEY_METRICS
+
+
+def test_get_company_detail_200_reflects_signed_in_users_key_metrics(
+    client: TestClient, db: Session
+) -> None:
+    _seed_base_company(db)
+    user = Account(
+        id=uuid_module.uuid4(),
+        email="key-metrics-endpoint@example.com",
+        password_hash=hash_password("irrelevant"),
+        created_at=dt.datetime.now(dt.UTC),
+        is_active=True,
+        key_metrics=["roe", "roce"],
+    )
+    db.add(user)
+    db.commit()
+
+    client.cookies.set("access_token", create_access_token(user_id=user.id, is_admin=False))
+    response = client.get(f"/companies/{SYM}")
+    assert response.status_code == 200
+    assert [m["metric"] for m in response.json()["key_metrics"]] == ["roe", "roce"]
 
 
 def test_custom_compare_returns_requested_symbols_with_metrics(db: Session) -> None:

@@ -43,7 +43,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.core import Company
-from app.models.market_data import PriceHistory
+from app.models.market_data import DividendRecord, PriceHistory, ValuationHistory
 from app.models.portfolio import Transaction
 
 TRANSACTION_TYPES = ("buy", "sell")
@@ -626,4 +626,212 @@ def capital_gains_report(
             for u in fifo.unmatched_sells
             if fy_start <= u.sell_date <= fy_end
         ],
+    }
+
+
+# --------------------------------------------------------------------------
+# Portfolio deltas -- BUILD_PLAN_V2 Prompt 18e: allocation, top movers,
+# per-FY dividend tracking. All three read from compute_holdings /
+# _user_transactions -- no separate stored "portfolio summary" that
+# could drift from the ledger.
+# --------------------------------------------------------------------------
+
+# Real, commonly-cited Indian financial-media cutoffs (₹20,000 Cr /
+# ₹5,000 Cr) -- an approximation, not SEBI/AMFI's own classification.
+# AMFI's actual rule ranks every listed company by market cap and draws
+# the Large/Mid/Small boundary at the 100th/250th company, re-published
+# every 6 months; this system only has market-cap *values* for the
+# Nifty 100 universe, not a full-market rank, so an absolute rupee
+# threshold is the honest substitute -- not represented as the official
+# classification anywhere in this payload or its docs.
+LARGE_CAP_MIN_CR = 20_000
+MID_CAP_MIN_CR = 5_000
+
+
+def _market_cap_band(market_cap_cr: float) -> str:
+    if market_cap_cr >= LARGE_CAP_MIN_CR:
+        return "Large Cap"
+    if market_cap_cr >= MID_CAP_MIN_CR:
+        return "Mid Cap"
+    return "Small Cap"
+
+
+def build_allocation_section(db: Session, holdings: list[dict]) -> dict:
+    """Groups current holdings' market value by industry
+    (Company.industry -- see company_detail.py's build_peers_section
+    docstring for why industry, not the never-populated sector field)
+    and by market-cap band. Only holdings with a real live price
+    (market_value is not None) are counted -- the same "don't silently
+    treat a missing price as zero" posture portfolio_xirr already uses
+    for unpriced_symbols, applied here to allocation weighting instead
+    of the return figure."""
+    priced = [h for h in holdings if h["market_value"] is not None]
+    excluded_symbols = [h["symbol"] for h in holdings if h["market_value"] is None]
+    if not priced:
+        return {
+            "by_industry": [],
+            "by_market_cap_band": [],
+            "excluded_symbols": excluded_symbols,
+        }
+
+    symbols = [h["symbol"] for h in priced]
+    companies = {c.symbol: c for c in db.query(Company).filter(Company.symbol.in_(symbols)).all()}
+    valuations: dict[str, ValuationHistory] = {}
+    for row in (
+        db.query(ValuationHistory)
+        .filter(ValuationHistory.symbol.in_(symbols))
+        .order_by(ValuationHistory.symbol, ValuationHistory.date.desc())
+        .all()
+    ):
+        valuations.setdefault(row.symbol, row)
+
+    by_industry: dict[str, float] = defaultdict(float)
+    by_band: dict[str, float] = defaultdict(float)
+    total_value = sum(h["market_value"] for h in priced)
+
+    for h in priced:
+        value = h["market_value"]
+        company = companies.get(h["symbol"])
+        industry = company.industry if company and company.industry else "Unclassified"
+        by_industry[industry] += value
+
+        valuation = valuations.get(h["symbol"])
+        market_cap = float(valuation.market_cap) if valuation and valuation.market_cap else None
+        band = _market_cap_band(market_cap) if market_cap is not None else "Unknown"
+        by_band[band] += value
+
+    def _to_rows(grouped: dict[str, float]) -> list[dict]:
+        rows = [
+            {
+                "label": label,
+                "value": value,
+                "pct": (value / total_value * 100) if total_value else None,
+            }
+            for label, value in grouped.items()
+        ]
+        rows.sort(key=lambda r: -r["value"])
+        return rows
+
+    return {
+        "by_industry": _to_rows(by_industry),
+        "by_market_cap_band": _to_rows(by_band),
+        "excluded_symbols": excluded_symbols,
+    }
+
+
+TOP_MOVERS_LIMIT = 5
+
+
+def build_top_movers_section(holdings: list[dict], limit: int = TOP_MOVERS_LIMIT) -> dict:
+    """Top gainers/losers by unrealized P&L% -- the same figure already
+    shown per-row in the holdings table, just ranked. Same shape as
+    market.py's Nifty-wide movers (gainers/losers/ranked_from/total),
+    for a consistent UI pattern, but ranked by return-since-cost, not
+    day change -- a portfolio view cares what's moved since it was
+    bought, not today's tick."""
+    ranked = [h for h in holdings if h["unrealized_pnl_pct"] is not None]
+    unranked_symbols = [h["symbol"] for h in holdings if h["unrealized_pnl_pct"] is None]
+
+    gainers = sorted(ranked, key=lambda h: -h["unrealized_pnl_pct"])[:limit]
+    losers = sorted(ranked, key=lambda h: h["unrealized_pnl_pct"])[:limit]
+
+    def _slim(h: dict) -> dict:
+        return {
+            "symbol": h["symbol"],
+            "unrealized_pnl_pct": h["unrealized_pnl_pct"],
+            "unrealized_pnl": h["unrealized_pnl"],
+            "market_value": h["market_value"],
+        }
+
+    return {
+        "gainers": [_slim(h) for h in gainers],
+        "losers": [_slim(h) for h in losers],
+        "ranked_from": len(ranked),
+        "total": len(holdings),
+        "unranked_symbols": unranked_symbols,
+    }
+
+
+def fiscal_year_label_for_date(d: dt.date) -> str:
+    """Apr-Mar convention, same as parse_financial_year's inverse --
+    2 Jul 2025 -> '2025-2026'; 1 Feb 2025 -> '2024-2025'."""
+    return f"{d.year}-{d.year + 1}" if d.month >= 4 else f"{d.year - 1}-{d.year}"
+
+
+def build_dividend_tracking_section(db: Session, user_id: uuid_module.UUID) -> dict:
+    """Per-financial-year dividend totals, auto-populated from real
+    DividendRecord rows (see that model's docstring for why this table,
+    not CorporateAction) for every symbol ever transacted -- not just
+    current holdings, since a fully-sold position still earned real
+    dividends while it was held.
+
+    Eligibility on a given ex_date is the net share count from this
+    user's own transaction ledger up to and including that date (buys
+    minus sells, all transaction types this ledger supports) -- not an
+    assumption that today's holding was held the whole time. A symbol
+    with zero net shares on a given ex_date (sold before it, or bought
+    after) contributes nothing for that record, matching how a real
+    brokerage statement would not credit a dividend to a period you
+    didn't hold the stock."""
+    transactions = _user_transactions(db, user_id)
+    symbols = {t.symbol for t in transactions}
+    if not symbols:
+        return {"by_financial_year": []}
+
+    txns_by_symbol: dict[str, list[Transaction]] = defaultdict(list)
+    for t in transactions:
+        txns_by_symbol[t.symbol].append(t)
+
+    dividend_rows = (
+        db.query(DividendRecord)
+        .filter(DividendRecord.symbol.in_(symbols))
+        .order_by(DividendRecord.ex_date.asc())
+        .all()
+    )
+
+    by_fy: dict[str, dict] = {}
+    for record in dividend_rows:
+        shares_held = sum(
+            (float(t.quantity) if t.transaction_type == "buy" else -float(t.quantity))
+            for t in txns_by_symbol[record.symbol]
+            if t.transaction_date <= record.ex_date
+        )
+        if shares_held <= _QTY_EPSILON:
+            continue
+
+        amount = shares_held * float(record.amount_per_share)
+        fy_label = fiscal_year_label_for_date(record.ex_date)
+        fy_bucket = by_fy.setdefault(
+            fy_label, {"financial_year": fy_label, "total": 0.0, "by_symbol": {}}
+        )
+        fy_bucket["total"] += amount
+        fy_bucket["by_symbol"][record.symbol] = (
+            fy_bucket["by_symbol"].get(record.symbol, 0.0) + amount
+        )
+
+    years = sorted(by_fy.keys())
+    return {
+        "by_financial_year": [
+            {
+                "financial_year": fy,
+                "total": by_fy[fy]["total"],
+                "by_symbol": [
+                    {"symbol": symbol, "amount": amount}
+                    for symbol, amount in sorted(
+                        by_fy[fy]["by_symbol"].items(), key=lambda kv: -kv[1]
+                    )
+                ],
+            }
+            for fy in years
+        ]
+    }
+
+
+def build_portfolio_deltas(db: Session, user_id: uuid_module.UUID) -> dict:
+    holdings_payload = compute_holdings(db, user_id)
+    holdings = holdings_payload["holdings"]
+    return {
+        "allocation": build_allocation_section(db, holdings),
+        "movers": build_top_movers_section(holdings),
+        "dividends": build_dividend_tracking_section(db, user_id),
     }

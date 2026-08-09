@@ -17,8 +17,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db
+from app.api.deps import get_current_user_optional, get_db
 from app.core.disclaimers import SCREENING_DISCLAIMER
+from app.models.users import Account
 from app.services import company_detail, price_series
 
 router = APIRouter(prefix="/companies", tags=["companies"])
@@ -28,8 +29,16 @@ MAX_COMPARE_SYMBOLS = 4
 
 
 @router.get("/{symbol}")
-def get_company_detail(symbol: str, db: Session = Depends(get_db)) -> dict:
-    detail = company_detail.build_company_detail(db, symbol.upper())
+def get_company_detail(
+    symbol: str,
+    db: Session = Depends(get_db),
+    user: Account | None = Depends(get_current_user_optional),
+) -> dict:
+    # Optional auth, not required: this page stays public for a logged-out
+    # visitor (same posture as every other endpoint here) -- being logged
+    # in only changes which key-metrics selection renders (Prompt 18c),
+    # never whether the page loads at all.
+    detail = company_detail.build_company_detail(db, symbol.upper(), user)
     if detail is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown company: {symbol!r}")
     detail["disclaimer"] = SCREENING_DISCLAIMER

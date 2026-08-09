@@ -28,6 +28,7 @@ import { useCallback, useState } from "react";
 
 import { CapitalGainsPanel, currentFinancialYear } from "@/components/CapitalGainsPanel";
 import { Disclaimer } from "@/components/Disclaimer";
+import { PortfolioDeltas } from "@/components/PortfolioDeltas";
 import { PortfolioHoldingsTable } from "@/components/PortfolioHoldingsTable";
 import { RecordTransactionForm } from "@/components/RecordTransactionForm";
 import { useSession } from "@/components/SessionProvider";
@@ -37,6 +38,7 @@ import {
   deleteTransaction,
   fetchCapitalGains,
   fetchHoldings,
+  fetchPortfolioDeltas,
   fetchTransactions,
   fetchXirr,
 } from "@/lib/session";
@@ -48,9 +50,11 @@ export default function PortfolioPage() {
   const loadHoldings = useCallback(() => fetchHoldings(), []);
   const loadXirr = useCallback(() => fetchXirr(), []);
   const loadTransactions = useCallback(() => fetchTransactions(), []);
+  const loadDeltas = useCallback(() => fetchPortfolioDeltas(), []);
   const holdings = useAsyncResource(loadHoldings);
   const xirr = useAsyncResource(loadXirr);
   const transactions = useAsyncResource(loadTransactions);
+  const deltas = useAsyncResource(loadDeltas);
 
   const [financialYear, setFinancialYear] = useState(() => currentFinancialYear());
   const loadCapitalGains = useCallback(
@@ -67,6 +71,7 @@ export default function PortfolioPage() {
     xirr.reload();
     transactions.reload();
     capitalGains.reload();
+    deltas.reload();
   }
 
   async function handleDelete(transactionId: string) {
@@ -82,7 +87,10 @@ export default function PortfolioPage() {
   }
 
   const disclaimerText =
-    holdings.data?.disclaimer ?? xirr.data?.disclaimer ?? capitalGains.data?.disclaimer;
+    holdings.data?.disclaimer ??
+    xirr.data?.disclaimer ??
+    capitalGains.data?.disclaimer ??
+    deltas.data?.disclaimer;
 
   if (status === "checking") {
     return (
@@ -191,6 +199,14 @@ export default function PortfolioPage() {
           </>
         ) : null}
       </section>
+
+      {deltas.data ? (
+        <PortfolioDeltas
+          allocation={deltas.data.allocation}
+          movers={deltas.data.movers}
+          dividends={deltas.data.dividends}
+        />
+      ) : null}
 
       <section className="flex flex-col gap-4" aria-labelledby="add-transaction-heading">
         <h2

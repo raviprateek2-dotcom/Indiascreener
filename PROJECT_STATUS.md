@@ -4051,3 +4051,116 @@ needs real attention before Prompt 16 (SEO) sends real traffic to these
 pages; the two orphaned `indiscreener_*` Docker volumes and
 `C:\Windows.old` are still sitting there if disk space becomes tight
 again during the soak.
+
+## Session: Prompt 15a — Ingestion Soak, session start (2026-08-09)
+
+Started per `docs/sessions/PROMPT_15_KICKOFF.md`'s "before anything
+else" checklist. Both real gaps it flagged turned out to matter more
+than expected.
+
+### Real finding: the worker wasn't actually running continuously
+
+Checking "is the worker running on schedule, right now" (rather than
+assuming yes) surfaced a genuine gap: `ingest_market_wide` — 4x/day,
+no business-day gate — hadn't run since Friday 2026-08-07 12:05 UTC,
+missing several scheduled windows over the weekend. Confirmed via
+`docker inspect`/worker logs that the container had actually restarted
+three times (`15:31:26`, `16:54:05`, `03:12:40` today) rather than
+running continuously — the machine/Docker itself wasn't up for
+stretches of the weekend. `ingest_stock_daily`'s absence over the same
+window was separately explained and *not* a bug: it's gated by
+`_is_business_day()`, and 08-08/08-09 are Saturday/Sunday.
+
+This is exactly the risk the kickoff doc named without confirming
+("does this machine stay powered on for the soak window") — now
+confirmed as real rather than hypothetical. Asked the user directly;
+they've committed to keeping the machine running continuously going
+forward. Noting here, honestly, in case a future session finds another
+gap: the soak's validity depends on that holding, and any future
+uptime gap should be logged here with real timestamps the same way,
+not smoothed over.
+
+### Real bug fixed: 6 orphaned `running` job_runs rows, one of them live
+
+The 6 rows flagged in the 14A session (`ops.job_runs`, stuck at
+`status='running'`, `completed_at=null`, oldest from 2026-08-03) turned
+out not to be purely historical: `job_runs_summary`
+(`backend/app/services/admin.py:99`, `latest = max(runs, key=lambda r:
+r.started_at)`) picks "latest" per job type purely by start time
+regardless of status, and one of the six (`ingest_stock_daily`,
+started 2026-08-07 13:00 UTC) was *currently* the row the real admin
+dashboard was showing as that job type's status — meaning the
+dashboard was live-showing "running" for a job that had actually been
+dead for over a day. Confirmed via a direct query against the same
+100-row window `job_runs_summary` uses.
+
+Cleaned up: all 6 rows updated to `status='failed'` with a note
+explaining why (container restart during dev iteration interrupted
+them before `_finish_job_run` could run). Verified after: every job
+type's latest row now shows an honest status — no more phantom
+"running."
+
+### Added: `sweep_stale_job_runs`, a real automatic sweep (not just a one-time fix)
+
+Since this already happened once and the soak runs for weeks, added a
+new arq cron job (`backend/app/worker.py`) that marks any `job_runs`
+row stuck at `status='running'` past 2 hours as `failed` with an
+explanatory note. 2 hours is well above `WorkerSettings.job_timeout`
+(1800s/30min, arq's own per-job kill switch) — nothing legitimate is
+still "running" past that. Runs hourly (`cron(sweep_stale_job_runs,
+minute=45)`), offset from every other job's minute to avoid clustering.
+
+**Verified end-to-end, not just "registered without erroring"**:
+rebuilt and restarted the worker, confirmed the real startup log lists
+`sweep_stale_job_runs` among its 18 registered functions; inserted a
+real fake-stale row (3 hours old, `status='running'`); manually
+enqueued the real arq job (`redis.enqueue_job('sweep_stale_job_runs')`)
+rather than waiting up to an hour for its cron slot; confirmed via the
+real worker log (`0.14s ← ...sweep_stale_job_runs`) and a direct query
+that the fake row was correctly marked `failed` with the expected
+note, and the sweep's own run recorded itself as `success` in
+`job_runs`. Test row deleted afterward; the sweep's own real success
+row was left in place as genuine job history.
+
+Committed: `backend/app/worker.py` (new job + cron wiring).
+
+### Status against the kickoff's own checklist
+
+- [x] Worker confirmed running on schedule — with the caveat above
+      (real gap found, explained, and the user has now committed to
+      the fix going forward).
+- [x] Orphaned `running` rows resolved, plus an automatic sweep added
+      so this doesn't require manual SQL again.
+- [x] Reviewed the one real item in the data-quality queue: MOTHERSON's
+      `currentPrice` flag from 14A (168.5, >5% above the cached
+      `yearHigh` of 157.95). Checked it against `market_data.
+      price_history`'s real closes for the two weeks prior
+      (145.55 → 148.97 → 150.75 → 151.00 → 155.01, a steady climb) --
+      168.5 is a big single-day move but directionally consistent with
+      an accelerating rally, not a wild outlier or unit/decimal error.
+      Read as a legitimate new 52-week high the cached `yearHigh` value
+      hadn't caught up to yet (a known false-positive shape for this
+      particular check, which compares live price against a
+      periodically-refreshed cache) rather than a data bug. No live
+      market-data source was available to independently confirm the
+      real-world price on that date, so this is reasoned from the
+      ingested trend, not externally verified -- worth a second look if
+      real news about MOTHERSON around 2026-08-07 surfaces later.
+      Marked reviewed through the real endpoint (`POST /admin/
+      data-quality-flags/1/review`), not a raw SQL update -- confirmed
+      via the API response, a direct DB check, and the real
+      `ops.audit_log` entry it wrote (`admin_review_data_quality_flag`,
+      correct `admin_id`/`flag_id`/`symbol`).
+- [x] Checked real budget usage (`GET /admin/api-usage`): 669 of the
+      50,000/month ceiling used so far in August (1.34%), well under
+      the 85% soft-limit threshold. `/historical_data` (312) and
+      `/stock` (246) dominate, as expected for a backfill-heavy month;
+      the market-wide/weekly endpoints are all in single/low-double
+      digits, matching their real cadence. No near-term budget concern,
+      though this month includes a lot of dev-iteration traffic on top
+      of organic cron usage, so it's not yet a clean read on the
+      original Prompt 3 estimate.
+- [ ] Not yet done this session: the 4-week soak clock itself — this
+      session covered the prerequisites and one real triage pass over
+      the data-quality queue and budget usage, not the full watching
+      cadence over calendar time yet.

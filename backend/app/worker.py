@@ -1065,6 +1065,57 @@ def _evaluate_alerts(db: Session) -> tuple[int, int]:
     return fired, skipped
 
 
+STALE_JOB_RUN_THRESHOLD_HOURS = 2
+
+
+async def sweep_stale_job_runs(ctx: dict[str, Any]) -> None:
+    """Marks any ops.job_runs row stuck at status='running' past
+    STALE_JOB_RUN_THRESHOLD_HOURS as 'failed'. A job interrupted by a
+    container restart never gets the chance to call _finish_job_run
+    itself and would otherwise sit at 'running' indefinitely --
+    job_runs_summary (app/services/admin.py) picks "latest" purely by
+    started_at, so one stuck row makes the admin dashboard show that
+    job type as perpetually mid-run. 2 hours is well above
+    WorkerSettings.job_timeout (1800s/30min, arq's own per-job kill
+    switch) -- anything still "running" past that was never going to
+    finish on its own. First found as 6 real orphaned rows (dating back
+    to 2026-08-03) and cleaned up manually at the start of Prompt 15a
+    (2026-08-09); this automates that cleanup for the rest of the soak.
+    """
+    job_type = "sweep_stale_job_runs"
+    db = SessionLocal()
+    run = _start_job_run(db, job_type)
+    swept = 0
+    try:
+        cutoff = dt.datetime.now(dt.UTC) - dt.timedelta(hours=STALE_JOB_RUN_THRESHOLD_HOURS)
+        stale = (
+            db.query(JobRun)
+            .filter(
+                JobRun.status == "running",
+                JobRun.started_at < cutoff,
+                JobRun.job_type != job_type,
+            )
+            .all()
+        )
+        for stale_run in stale:
+            stale_run.status = "failed"
+            stale_run.completed_at = dt.datetime.now(dt.UTC)
+            stale_run.notes = (
+                f"Auto-swept by sweep_stale_job_runs: stuck at 'running' since "
+                f"{stale_run.started_at.isoformat()}, past the "
+                f"{STALE_JOB_RUN_THRESHOLD_HOURS}h threshold."
+            )
+        swept = len(stale)
+        db.commit()
+        _finish_job_run(db, run, swept, 0, notes=f"{swept} stale row(s) swept" if swept else "")
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("sweep_stale_job_runs failed")
+        db.rollback()
+        _finish_job_run(db, run, swept, 1, notes=str(exc)[:255])
+    finally:
+        db.close()
+
+
 async def evaluate_alerts(ctx: dict[str, Any]) -> None:
     job_type = "evaluate_alerts"
     try:
@@ -1099,6 +1150,7 @@ class WorkerSettings:
         ingest_mutual_funds,
         ingest_commodities,
         evaluate_alerts,
+        sweep_stale_job_runs,
     ]
     cron_jobs = [
         cron(ingest_market_wide, hour={0, 6, 12, 18}, minute=5),
@@ -1118,6 +1170,8 @@ class WorkerSettings:
         # same numbers to themselves and, because firing is edge-
         # triggered, produce nothing but load.
         cron(evaluate_alerts, hour=14, minute=30),
+        # Hourly, offset from every other job's minute to avoid clustering.
+        cron(sweep_stale_job_runs, minute=45),
     ]
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
     # Generous but bounded — a full Nifty 100 pass making a real network

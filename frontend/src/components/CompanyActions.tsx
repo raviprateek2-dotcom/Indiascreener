@@ -14,6 +14,15 @@
  * feature exists; showing them without explanation would be a dead
  * click. Saying "sign in to keep a watchlist" tells someone what an
  * account is *for*, which is more honest than a generic prompt.
+ *
+ * **Sticky bottom bar on mobile (Prompt 19).** These are the two
+ * actions someone on a stock page is most likely to want, and on a
+ * phone this section can be a long scroll away after glancing at
+ * financials further down. Same component, same state, same handlers
+ * -- only the container's positioning changes, so there is exactly one
+ * `entry`/`pending`/`error` to ever be wrong. A spacer div reserves the
+ * fixed bar's own height so it never covers the disclaimer or the last
+ * real section of content.
  */
 
 import Link from "next/link";
@@ -23,9 +32,11 @@ import { useSession } from "./SessionProvider";
 import { trackWatchlistAdd, trackWatchlistRemove } from "@/lib/analytics";
 import { addToWatchlist, fetchEnrichedWatchlist, removeFromWatchlist } from "@/lib/session";
 import { useAsyncResource } from "@/lib/useAsyncResource";
+import { useIsMobile } from "@/lib/useIsMobile";
 
 export function CompanyActions({ symbol, name }: { symbol: string; name: string }) {
   const { status } = useSession();
+  const isMobile = useIsMobile();
   const loadWatchlist = useCallback(() => fetchEnrichedWatchlist(), []);
   const watchlist = useAsyncResource(loadWatchlist);
 
@@ -82,8 +93,8 @@ export function CompanyActions({ symbol, name }: { symbol: string; name: string 
     );
   }
 
-  return (
-    <div className="flex flex-col gap-2">
+  const actions = (
+    <div className={isMobile ? "flex flex-col gap-2 px-4 py-3" : "flex flex-col gap-2"}>
       <div className="flex flex-wrap gap-3">
         <button
           type="button"
@@ -99,6 +110,7 @@ export function CompanyActions({ symbol, name }: { symbol: string; name: string 
           }
           className={[
             "rounded-md px-4 py-2 text-body transition-colors",
+            isMobile ? "flex-1" : "",
             entry
               ? "border border-border text-text-primary hover:bg-elevated"
               : "bg-accent font-medium text-[color:theme(colors.base)] hover:opacity-90",
@@ -119,7 +131,10 @@ export function CompanyActions({ symbol, name }: { symbol: string; name: string 
             pre-fill it. */}
         <Link
           href={`/alerts?symbol=${encodeURIComponent(symbol)}`}
-          className="rounded-md border border-border px-4 py-2 text-body text-text-primary transition-colors hover:bg-elevated"
+          className={[
+            "rounded-md border border-border px-4 py-2 text-body text-text-primary transition-colors hover:bg-elevated",
+            isMobile ? "flex-1 text-center" : "",
+          ].join(" ")}
         >
           Set an alert
         </Link>
@@ -131,5 +146,18 @@ export function CompanyActions({ symbol, name }: { symbol: string; name: string 
         </p>
       ) : null}
     </div>
+  );
+
+  if (!isMobile) return actions;
+
+  return (
+    <>
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface shadow-lg">
+        {actions}
+      </div>
+      {/* Reserves the fixed bar's own height so it never overlaps the
+          disclaimer or the last real section of page content. */}
+      <div aria-hidden="true" className="h-24" />
+    </>
   );
 }

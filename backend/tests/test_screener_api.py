@@ -62,6 +62,20 @@ def test_list_presets_returns_all_fifteen(client: TestClient) -> None:
     assert "golden-crossover" in slugs
 
 
+def test_list_presets_live_returns_a_real_match_count_per_preset(client: TestClient) -> None:
+    response = client.get("/screener/presets/live")
+    assert response.status_code == 200
+    presets = response.json()
+    assert len(presets) == 15
+    for preset in presets:
+        assert set(preset.keys()) == {"slug", "name", "description", "match_count"}
+        # A real number or an honest None -- never fabricated, and this
+        # response never carries the query itself (unlike /presets),
+        # since the home page grid only needs a name and a count.
+        assert "query" not in preset
+        assert preset["match_count"] is None or isinstance(preset["match_count"], int)
+
+
 def test_metrics_endpoint_exposes_exactly_the_evaluator_registry(client: TestClient) -> None:
     """
     The rule builder is generated from this, so it must match METRICS

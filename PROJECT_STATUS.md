@@ -4806,3 +4806,145 @@ allowlist, `SnapshotHeader.tsx`, `PeerComparison.tsx`,
   Prompt 17 session).
 - A real account-settings UI for a public community-screen `handle`
   (still open, noted in the Prompt 17 session).
+
+---
+
+## Prompt 19: Discovery, Home, UI Polish & Accessibility (2026-08-09)
+
+Nine workstreams from `docs/BUILD_PLAN_V2.md`, all built and verified in
+one session: command palette, treemap heatmap, Market Pulse tabs, SIP
+calculator, home page reorder, skeleton loaders, degraded states,
+mobile bottom-sheet/sticky bar, and automated accessibility testing.
+
+**19.1 Command palette** — `cmdk`-based, opened via Cmd/Ctrl-K, lazy-loads
+the full Nifty 100 roster (new `GET /companies`, scoped to live index
+membership), preset/community screens, and the discover feed on first
+open. Recent searches persisted to `localStorage` (max 5).
+
+**19.2 Treemap heatmap** — Added alongside the existing uniform grid,
+not replacing it. This was a real design conflict: the uniform grid's
+own code comments document a deliberate anti-cap-weighting stance,
+which a cap-weighted treemap contradicts. Flagged to the user via
+`AskUserQuestion`; decision was "add alongside" — a `ViewToggle`
+(Grid/Treemap) with grid as the default, so the existing anti-cap-weight
+position stays the default experience.
+
+**19.3 Market Pulse tabs** — Rebuilt as five tabs (Trending, Price
+Shockers, Most Active NSE, Most Active BSE, 52W High-Low). Two of these
+were real "backend built, frontend never called it" gaps found this
+session: `high_low_52wk` (fully ingested via a real ETL job, zero prior
+UI surface) and `most_active_bse`/`shockers.bse` (fetched but never
+rendered).
+
+**19.4 SIP and lumpsum calculator** — New `/calculator` page. Pure
+compound-interest arithmetic (`lib/sipCalculator.ts`), explicitly
+framed as "not a forecast" in the header and disclaimer — this is the
+kind of feature that reads like investment advice if the framing is
+off, so the copy was deliberate. SIP figures hand-verified: Rs 10k/mo at
+12%/10yr gives Rs 23,23,391.
+
+**19.5 Home page reorder** — Heatmap, then Movers, then Market Pulse,
+then Quick Screens, then News Briefing, then IPOs, then Commodities.
+Surfaced two more build-but-never-wired features: `GET /market/briefing`
+(built in Prompt 7, never called until now) and the screener preset
+`share_slug` mechanism reused for a Quick Screens grid. Also surfaced a
+real gap: BUILD_PLAN_V2's home-page spec calls for an index ribbon and a
+results calendar, and neither has a real data source in this codebase.
+Flagged to the user via `AskUserQuestion`; decision was "skip for now,
+flag as follow-up" — spawned two background investigation tasks
+(`task_14adb371` for an index-level data source, `task_050f411e` for a
+results/earnings-calendar source) rather than fabricating either.
+
+**19.6 Skeleton loaders** — Replaced bare "Loading..." text with
+`SkeletonLines` across portfolio, watchlist, alerts, screener, and all
+four admin panels.
+
+**19.7 Degraded states** — `StaleDataBanner` (over 20h since refresh),
+`OfflineBanner` (real `navigator.onLine` plus online/offline events via
+`useSyncExternalStore`), and real `error.tsx` boundaries for the app
+root and company detail page, replacing bare error states.
+
+**19.8 Mobile bottom-sheet and sticky bar** — `useIsMobile()`
+(`matchMedia("(max-width: 640px)")`). Screener's "Your rules" section
+now opens in a native `<dialog>`-based bottom sheet on mobile (chosen
+specifically for free focus-trapping and Escape-to-close) instead of
+inline. `CompanyActions` becomes a fixed bottom bar on mobile with a
+spacer div so it cannot cover page content. Same components, same
+handlers, same state either way — only placement changes.
+
+**19.9 Accessibility** — Wired `axe-core` (via `vitest-axe`) into the
+test suite for the first time; 15 real scans across the newest and
+highest-traffic components. Found and fixed two genuine, previously
+undetected WCAG violations:
+- `Delta.tsx` (`aria-prohibited-attr`): the bare `<span>` wrapping
+  every gain/loss figure app-wide had `aria-label` with no valid ARIA
+  role to carry it (a bare span is `role="generic"`, which cannot bear
+  an accessible name). Fixed with `role="text"`. Confirmed live in the
+  browser afterward: 40 real `Delta` instances on the home page now
+  carry `role="text"` plus a correct `aria-label` (e.g. "up 12.19
+  percent").
+- `SipCalculator.tsx` (`dlitem`): the three summary cards used
+  `<dt>`/`<dd>` inside plain `<div>` wrappers instead of `<dl>`. Fixed
+  by changing the wrapper element. Confirmed live: all three cards
+  render as real `<dl>` elements.
+
+Also hand-verified (not a bug): the prompt's own text speculated the
+light-mode gold accent button might fail contrast. Hand-computed WCAG
+relative luminance for `bg-accent`/`text-base` — 4.507, clears AA
+(4.5:1), matching the codebase's own pre-existing comment ("4.51:1").
+A real check that confirmed a non-issue, not a skipped one.
+
+**A real tooling incompatibility hit and fixed along the way**:
+`vitest-axe@0.1.0` ships its matcher type augmentation against a global
+`Vi.Assertion` namespace (the Vitest 1.x extension point), but this
+repo is on Vitest 3.2.7, which moved `Assertion<T>` into the
+`@vitest/expect` module and re-exports it from `"vitest"`. The two
+never merge, so `expect(...).toHaveNoViolations()` type-checked as
+missing even though it worked fine at runtime. Root-caused by comparing
+against `@testing-library/jest-dom`'s own (working) vitest types, which
+augment `"vitest"` directly rather than `"@vitest/expect"`. Fixed with
+a local `src/test/vitest-axe.d.ts` following that same working pattern.
+
+### Full session verification
+Backend: **493 passed**, 0 regressions (only backend change was
+`GET /companies` for 19.1 and `GET /screener/presets/live` for 19.5).
+Frontend: **385 passed** across 46 files, `tsc --noEmit` clean project-wide,
+`eslint` clean on every file this session touched. Remaining `eslint`
+findings (`layout.tsx` raw hex, `OnboardingBanner.tsx` effect setState,
+`Popover.tsx` ref-during-render, `MetricLabel.tsx` unused var) are all
+pre-existing lint debt in files this session did not touch, confirmed via
+git diff — not new regressions.
+
+Verified for real in the browser, not just via tests: `/calculator`
+loads and computes correctly (Rs 23.23L projected value matches the
+hand-verified test figure), and the home page's 40 real `Delta`
+instances carry the corrected ARIA markup against live production data.
+
+New files: `frontend/src/components/{CommandPalette,Treemap,SipCalculator,
+QuickScreensGrid,NewsBriefing,StaleDataBanner,OfflineBanner,BottomSheet}.tsx`,
+`frontend/src/lib/{sipCalculator,useIsMobile}.ts`,
+`frontend/src/app/calculator/page.tsx`,
+`frontend/src/app/{error.tsx,company/[symbol]/error.tsx}`,
+`frontend/src/test/{axe.test.tsx,vitest-axe.d.ts}`, plus test files for
+every new component. Modified: `MarketHeatmap.tsx`, `MarketPulse.tsx`,
+`SiteHeader.tsx`, `CompanyActions.tsx`, `Delta.tsx`, `app/page.tsx`,
+`app/screener/page.tsx`, `useThemeColors.ts`, `vitest.setup.ts`, the
+frontend backend-proxy allowlist, `backend/app/services/company_detail.py`,
+`backend/app/api/routers/{companies,screener}.py`.
+
+**Open items for whoever picks up next**:
+- Index ribbon and results/earnings calendar (BUILD_PLAN_V2's home-page
+  spec) remain unbuilt — no real data source confirmed yet. Two
+  background investigation tasks already spawned this session
+  (`task_14adb371`, `task_050f411e`); check their results before
+  building either.
+- `promoter_pledge_pct` ingestion gap (Prompt 18 session, still open).
+- No self-service DPDP export/deletion UI for a regular user (Prompt 18
+  session, still open).
+- SIEMENS's duplicate-quarter ingestion bug (Prompt 17 session, still
+  open).
+- A real account-settings UI for a public community-screen `handle`
+  (Prompt 17 session, still open).
+- This session's own axe coverage is scoped to the newest/highest-
+  traffic ~15 components, not all 49+ in the app — a deliberate scoping
+  decision (see `axe.test.tsx`'s own docstring), not full coverage.

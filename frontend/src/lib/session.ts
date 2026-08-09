@@ -24,7 +24,9 @@ import type {
   ApiUsageResponse,
   CapitalGainsReport,
   CompanyDetail,
+  CompanyRosterItem,
   DataQualityFlag,
+  DiscoverScreen,
   DslAutocomplete,
   DslParseResult,
   DslRenderResult,
@@ -100,6 +102,12 @@ async function request<T>(
   }
 
   return payload as T;
+}
+
+// --- companies (Prompt 19 command palette) -------------------------------
+
+export function fetchCompanyList(): Promise<{ companies: CompanyRosterItem[] }> {
+  return request("companies");
 }
 
 // --- auth ---------------------------------------------------------------
@@ -206,6 +214,10 @@ export function fetchScreenerMetrics(): Promise<ScreenerMetrics> {
 
 export function fetchScreenerPresets(): Promise<ScreenerPreset[]> {
   return request("screener/presets");
+}
+
+export function fetchDiscoverFeed(): Promise<DiscoverScreen[]> {
+  return request("screener/discover");
 }
 
 export function runScreen(input: {

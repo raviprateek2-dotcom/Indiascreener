@@ -1,11 +1,12 @@
+"use client";
+
 /**
- * Market Pulse -- BUILD_PLAN.md Prompt 6.
- *
- * Trending, price shockers and most-active, as reported by the vendor.
+ * Market Pulse -- BUILD_PLAN.md Prompt 6; tabbed and extended in Prompt
+ * 19 to show every section the backend already carries.
  *
  * **These are the vendor's lists, and they're labelled as such.** Every
  * other number on this site is computed from our own ingested prices;
- * these four come from IndianAPI's own selection of what counts as
+ * these come from IndianAPI's own selection of what counts as
  * trending or shocking. Presenting them unlabelled alongside our own
  * figures would imply we vouch for the selection, which we don't.
  *
@@ -16,13 +17,37 @@
  * Percent change arrives as a string on some endpoints and a number on
  * others; it's parsed here rather than trusted, and an unparseable value
  * renders as absent rather than as zero.
+ *
+ * **Tabs, not five stacked sections.** BUILD_PLAN_V2 Prompt 19 asks for
+ * this explicitly, and it also fixes a real gap: `shockers.bse` and
+ * `most_active_bse` were already fetched from the backend before this
+ * change but never rendered anywhere -- and `high_low_52wk` was already
+ * fully ingested (a real ETL job, a real parser, real production data)
+ * with no UI surface at all. Nothing here is new backend work; it's
+ * wiring up data that already existed.
+ *
+ * 52-week high/low items are rendered as plain text, never linked --
+ * their `ticker` field carries an exchange suffix ("TANS.BO") that
+ * doesn't match this app's own `Company.symbol` convention, and a link
+ * that's wrong more often than right is worse than no link.
  */
 
 import Link from "next/link";
+import { useState } from "react";
 
 import { Delta } from "./Delta";
-import { EM_DASH, formatDate } from "@/lib/format";
-import type { MarketPulse as MarketPulseData, PulseItem, PulseSection } from "@/lib/types";
+import { EM_DASH, formatCurrency, formatDate } from "@/lib/format";
+import type { HighLowItem, MarketPulse as MarketPulseData, PulseItem, PulseSection } from "@/lib/types";
+
+type TabKey = "trending" | "shockers" | "most_active_nse" | "most_active_bse" | "high_low";
+
+const TABS: { key: TabKey; label: string }[] = [
+  { key: "trending", label: "Trending" },
+  { key: "shockers", label: "Price Shockers" },
+  { key: "most_active_nse", label: "Most Active NSE" },
+  { key: "most_active_bse", label: "Most Active BSE" },
+  { key: "high_low", label: "52W High-Low" },
+];
 
 /** Vendor payloads mix string and number; NaN must not become 0. */
 function asNumber(value: number | string | null): number | null {
@@ -39,8 +64,6 @@ function ItemRow({ item }: { item: PulseItem }) {
 
   return (
     <li className="flex items-baseline justify-between gap-3 border-b border-border/40 py-2 last:border-b-0">
-      {/* Linked only when the identifier is a symbol we actually hold a
-          page for -- a dead link is worse than plain text. */}
       {symbol ? (
         <Link
           href={`/company/${symbol}`}
@@ -57,6 +80,22 @@ function ItemRow({ item }: { item: PulseItem }) {
         ) : (
           <Delta value={change} />
         )}
+      </span>
+    </li>
+  );
+}
+
+function HighLowRow({ item, bound }: { item: HighLowItem; bound: "high" | "low" }) {
+  const price = asNumber(item.price);
+  const boundValue = asNumber(bound === "high" ? item.week_52_high : item.week_52_low);
+  return (
+    <li className="flex items-baseline justify-between gap-3 border-b border-border/40 py-2 last:border-b-0">
+      <span className="min-w-0 flex-1 truncate text-body text-text-primary">
+        {item.company ?? item.ticker ?? "Unknown"}
+      </span>
+      <span className="shrink-0 text-table-cell tabular-nums text-text-secondary">
+        {price === null ? EM_DASH : formatCurrency(price)}
+        {boundValue !== null ? ` / ${formatCurrency(boundValue)}` : ""}
       </span>
     </li>
   );
@@ -79,12 +118,33 @@ function List({ heading, items }: { heading: string; items: PulseItem[] }) {
   );
 }
 
-function Unavailable({ label }: { label: string }) {
+function HighLowList({
+  heading,
+  items,
+  bound,
+}: {
+  heading: string;
+  items: HighLowItem[];
+  bound: "high" | "low";
+}) {
   return (
-    <p className="text-body text-text-secondary">
-      {label} hasn&apos;t been ingested yet.
-    </p>
+    <div className="flex flex-1 flex-col gap-2">
+      <h3 className="text-label uppercase text-text-secondary">{heading}</h3>
+      {items.length === 0 ? (
+        <p className="text-body text-text-secondary">Nothing reported.</p>
+      ) : (
+        <ul className="flex flex-col">
+          {items.map((item, i) => (
+            <HighLowRow key={item.ticker ?? `${heading}-${i}`} item={item} bound={bound} />
+          ))}
+        </ul>
+      )}
+    </div>
   );
+}
+
+function Unavailable({ label }: { label: string }) {
+  return <p className="text-body text-text-secondary">{label} hasn&apos;t been ingested yet.</p>;
 }
 
 function Freshness({ section }: { section: PulseSection<unknown> }) {
@@ -96,10 +156,43 @@ function Freshness({ section }: { section: PulseSection<unknown> }) {
   );
 }
 
+function TabButton({
+  tab,
+  active,
+  onSelect,
+}: {
+  tab: { key: TabKey; label: string };
+  active: boolean;
+  onSelect: (key: TabKey) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={() => onSelect(tab.key)}
+      className={[
+        "rounded px-3 py-1.5 text-label uppercase transition-colors",
+        active ? "bg-elevated text-text-primary" : "text-text-secondary hover:text-text-primary",
+      ].join(" ")}
+    >
+      {tab.label}
+    </button>
+  );
+}
+
 export function MarketPulse({ pulse }: { pulse: MarketPulseData }) {
-  const trending = pulse.trending;
-  const shockers = pulse.shockers;
-  const nse = pulse.most_active_nse;
+  const [tab, setTab] = useState<TabKey>("trending");
+  const activeSection: PulseSection<unknown> =
+    tab === "trending"
+      ? pulse.trending
+      : tab === "shockers"
+        ? pulse.shockers
+        : tab === "most_active_nse"
+          ? pulse.most_active_nse
+          : tab === "most_active_bse"
+            ? pulse.most_active_bse
+            : pulse.high_low_52wk;
 
   return (
     <section className="flex flex-col gap-5 pt-10" aria-labelledby="pulse-heading">
@@ -107,7 +200,7 @@ export function MarketPulse({ pulse }: { pulse: MarketPulseData }) {
         <h2 id="pulse-heading" className="font-display text-section-heading text-text-primary">
           Market pulse
         </h2>
-        <Freshness section={trending} />
+        <Freshness section={activeSection} />
       </div>
 
       {/* Attribution, not decoration: these lists are the data
@@ -117,29 +210,82 @@ export function MarketPulse({ pulse }: { pulse: MarketPulseData }) {
         provider, not selected by us.
       </p>
 
-      <div className="flex flex-col gap-8 lg:flex-row lg:gap-10">
-        {trending.available && trending.data ? (
-          <>
-            <List heading="Trending gainers" items={trending.data.top_gainers} />
-            <List heading="Trending losers" items={trending.data.top_losers} />
-          </>
-        ) : (
-          <Unavailable label="Trending" />
-        )}
+      <div role="tablist" aria-label="Market pulse section" className="flex flex-wrap gap-1">
+        {TABS.map((t) => (
+          <TabButton key={t.key} tab={t} active={tab === t.key} onSelect={setTab} />
+        ))}
       </div>
 
-      <div className="flex flex-col gap-8 lg:flex-row lg:gap-10">
-        {shockers.available && shockers.data ? (
-          <List heading="Price shockers (NSE)" items={shockers.data.nse} />
+      {tab === "trending" ? (
+        pulse.trending.available && pulse.trending.data ? (
+          <div className="flex flex-col gap-8 lg:flex-row lg:gap-10">
+            <List heading="Trending gainers" items={pulse.trending.data.top_gainers} />
+            <List heading="Trending losers" items={pulse.trending.data.top_losers} />
+          </div>
+        ) : (
+          <Unavailable label="Trending" />
+        )
+      ) : null}
+
+      {tab === "shockers" ? (
+        pulse.shockers.available && pulse.shockers.data ? (
+          <div className="flex flex-col gap-8 lg:flex-row lg:gap-10">
+            <List heading="Price shockers (NSE)" items={pulse.shockers.data.nse} />
+            <List heading="Price shockers (BSE)" items={pulse.shockers.data.bse} />
+          </div>
         ) : (
           <Unavailable label="Price shockers" />
-        )}
-        {nse.available && nse.data ? (
-          <List heading="Most active (NSE)" items={nse.data.items} />
+        )
+      ) : null}
+
+      {tab === "most_active_nse" ? (
+        pulse.most_active_nse.available && pulse.most_active_nse.data ? (
+          <List heading="Most active (NSE)" items={pulse.most_active_nse.data.items} />
         ) : (
-          <Unavailable label="Most active" />
-        )}
-      </div>
+          <Unavailable label="Most active (NSE)" />
+        )
+      ) : null}
+
+      {tab === "most_active_bse" ? (
+        pulse.most_active_bse.available && pulse.most_active_bse.data ? (
+          <List heading="Most active (BSE)" items={pulse.most_active_bse.data.items} />
+        ) : (
+          <Unavailable label="Most active (BSE)" />
+        )
+      ) : null}
+
+      {tab === "high_low" ? (
+        pulse.high_low_52wk.available && pulse.high_low_52wk.data ? (
+          <div className="flex flex-col gap-8">
+            <div className="flex flex-col gap-8 lg:flex-row lg:gap-10">
+              <HighLowList
+                heading="52W high (NSE)"
+                items={pulse.high_low_52wk.data.nse.high}
+                bound="high"
+              />
+              <HighLowList
+                heading="52W low (NSE)"
+                items={pulse.high_low_52wk.data.nse.low}
+                bound="low"
+              />
+            </div>
+            <div className="flex flex-col gap-8 lg:flex-row lg:gap-10">
+              <HighLowList
+                heading="52W high (BSE)"
+                items={pulse.high_low_52wk.data.bse.high}
+                bound="high"
+              />
+              <HighLowList
+                heading="52W low (BSE)"
+                items={pulse.high_low_52wk.data.bse.low}
+                bound="low"
+              />
+            </div>
+          </div>
+        ) : (
+          <Unavailable label="52-week high/low" />
+        )
+      ) : null}
     </section>
   );
 }

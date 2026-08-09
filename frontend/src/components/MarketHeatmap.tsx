@@ -1,5 +1,8 @@
+"use client";
+
 /**
- * Nifty 100 heatmap -- BUILD_PLAN.md Prompt 6.
+ * Nifty 100 heatmap -- BUILD_PLAN.md Prompt 6; a second, market-cap-
+ * weighted treemap view added alongside it in Prompt 19.
  *
  * **The hardest case for the "colour is never the only carrier" rule.**
  * A tile grid is close to pure colour by nature, and a diverging
@@ -19,22 +22,32 @@
  * sees no colour at all still reads the grid correctly, just more
  * slowly.
  *
- * Tiles are uniform rather than market-cap weighted. Weighting is the
- * conventional treatment, but it makes a small company's large move
- * visually negligible, and this is a screening tool where that move is
- * often the point. Market cap is available on hover instead.
+ * **Grid tiles stay uniform rather than market-cap weighted, on
+ * purpose** — weighting is the conventional treatment, but it makes a
+ * small company's large move visually negligible, and this is a
+ * screening tool where that move is often the point. BUILD_PLAN_V2
+ * Prompt 19 asks for a cap-weighted treemap anyway, as a genuinely
+ * different question ("what moved the market" vs. "what moved the
+ * most") — added as a second view via the toggle below rather than
+ * replacing this one, so neither question loses its answer. See
+ * Treemap.tsx for the weighted view itself.
  *
  * Every tile background clears 4.5:1 against `text-primary` (verified,
  * not assumed), so the figure stays legible at every intensity.
  *
- * Server component: a static grid needs no client JavaScript, and this
- * page is server-rendered for SEO.
+ * Client component only because of the Grid/Treemap toggle below --
+ * the tile markup itself needs no interactivity and would happily stay
+ * server-rendered on its own.
  */
 
 import Link from "next/link";
+import { useState } from "react";
 
+import { Treemap } from "./Treemap";
 import { EM_DASH, formatIndianCurrencyScaled, formatPercent } from "@/lib/format";
 import type { HeatmapTile } from "@/lib/types";
+
+type ViewMode = "grid" | "treemap";
 
 // Diverging scale, themed. Both palettes are verified for text contrast
 // against `text-primary` in their own mode — see docs/DESIGN_SYSTEM.md.
@@ -72,7 +85,11 @@ function signedChange(change: number | null): string {
   return `${sign}${formatPercent(change, 1)}`;
 }
 
-function groupBySector(tiles: HeatmapTile[]): { sector: string; tiles: HeatmapTile[] }[] {
+/** Exported for Treemap.tsx (Prompt 19) -- the market-cap-weighted
+ * treemap groups by the same sector key, and duplicating this grouping
+ * logic would risk the two views silently disagreeing on which
+ * "Sector not recorded" bucket a company lands in. */
+export function groupBySector(tiles: HeatmapTile[]): { sector: string; tiles: HeatmapTile[] }[] {
   const groups = new Map<string, HeatmapTile[]>();
   for (const tile of tiles) {
     // A missing sector is its own group rather than being dropped or
@@ -121,6 +138,37 @@ function Tile({ tile }: { tile: HeatmapTile }) {
   );
 }
 
+function ViewToggle({ value, onChange }: { value: ViewMode; onChange: (v: ViewMode) => void }) {
+  const options: { key: ViewMode; label: string }[] = [
+    { key: "grid", label: "Grid" },
+    { key: "treemap", label: "Treemap" },
+  ];
+  return (
+    <div role="tablist" aria-label="Heatmap display" className="flex gap-1">
+      {options.map((option) => {
+        const selected = value === option.key;
+        return (
+          <button
+            key={option.key}
+            role="tab"
+            type="button"
+            aria-selected={selected}
+            onClick={() => onChange(option.key)}
+            className={[
+              "rounded px-3 py-1.5 text-label uppercase transition-colors",
+              selected
+                ? "bg-elevated text-text-primary"
+                : "text-text-secondary hover:text-text-primary",
+            ].join(" ")}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function MarketHeatmap({
   tiles,
   priced,
@@ -130,6 +178,7 @@ export function MarketHeatmap({
   priced: number;
   count: number;
 }) {
+  const [view, setView] = useState<ViewMode>("grid");
   const groups = groupBySector(tiles);
 
   return (
@@ -138,18 +187,23 @@ export function MarketHeatmap({
         <h2 id="heatmap-heading" className="font-display text-section-heading text-text-primary">
           Nifty 100 today
         </h2>
-        {/* Said plainly rather than leaving dashed tiles unexplained. */}
-        {priced < count ? (
-          <span className="text-label uppercase text-text-secondary">
-            {priced} of {count} priced
-          </span>
-        ) : null}
+        <div className="flex items-center gap-4">
+          {/* Said plainly rather than leaving dashed tiles unexplained. */}
+          {priced < count ? (
+            <span className="text-label uppercase text-text-secondary">
+              {priced} of {count} priced
+            </span>
+          ) : null}
+          {tiles.length > 0 ? <ViewToggle value={view} onChange={setView} /> : null}
+        </div>
       </div>
 
       {tiles.length === 0 ? (
         <p className="rounded-md border border-border bg-surface px-4 py-6 text-body text-text-secondary">
           No index constituents have been ingested yet.
         </p>
+      ) : view === "treemap" ? (
+        <Treemap tiles={tiles} />
       ) : (
         <div className="flex flex-col gap-5">
           {groups.map((group) => (

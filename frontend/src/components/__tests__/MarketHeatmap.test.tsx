@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MarketHeatmap } from "../MarketHeatmap";
+import { ThemeProvider } from "../ThemeProvider";
 import type { HeatmapTile } from "@/lib/types";
 
 function tile(overrides: Partial<HeatmapTile> = {}): HeatmapTile {
@@ -127,5 +128,34 @@ describe("MarketHeatmap", () => {
     // not different shades of the same one.
     expect(unknown.className).toContain("border-dashed");
     expect(flat.className).not.toContain("border-dashed");
+  });
+
+  it("offers a Grid/Treemap toggle, defaulting to Grid", () => {
+    render(<MarketHeatmap tiles={[tile()]} priced={1} count={1} />);
+    expect(screen.getByRole("tab", { name: "Grid" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Treemap" })).toHaveAttribute("aria-selected", "false");
+  });
+
+  it("omits the toggle entirely when there's nothing to switch between", () => {
+    render(<MarketHeatmap tiles={[]} priced={0} count={0} />);
+    expect(screen.queryByRole("tab", { name: "Treemap" })).not.toBeInTheDocument();
+  });
+
+  it("switches to the treemap view on toggle, without losing any company", () => {
+    render(
+      <ThemeProvider>
+        <MarketHeatmap
+          tiles={[
+            tile({ symbol: "ZQA", name: "ZQ Alpha Ltd" }),
+            tile({ symbol: "ZQB", name: "ZQ Beta Ltd" }),
+          ]}
+          priced={2}
+          count={2}
+        />
+      </ThemeProvider>,
+    );
+    fireEvent.click(screen.getByRole("tab", { name: "Treemap" }));
+    expect(screen.getByRole("link", { name: /ZQ Alpha Ltd/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /ZQ Beta Ltd/i })).toBeInTheDocument();
   });
 });

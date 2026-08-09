@@ -21,9 +21,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
+import { BottomSheet } from "@/components/BottomSheet";
 import { Disclaimer } from "@/components/Disclaimer";
 import { MetricLabel } from "@/components/MetricLabel";
 import { RuleBuilder, ruleToCondition, type Rule } from "@/components/RuleBuilder";
+import { SkeletonLines } from "@/components/Skeleton";
+import { StaleDataBanner } from "@/components/StaleDataBanner";
 import { trackScreenRun, trackScreenExport, trackScreenShare } from "@/lib/analytics";
 import { formatIndianCurrencyScaled, formatRatio } from "@/lib/format";
 import {
@@ -38,6 +41,7 @@ import {
 } from "@/lib/session";
 import type { ScreenerRunResult } from "@/lib/types";
 import { useAsyncResource } from "@/lib/useAsyncResource";
+import { useIsMobile } from "@/lib/useIsMobile";
 
 const RESULT_COLUMNS = [
   { key: "market_cap", label: "Mkt cap", format: formatIndianCurrencyScaled },
@@ -121,6 +125,14 @@ export default function ScreenerPage() {
 
   const [logic, setLogic] = useState<"AND" | "OR">("AND");
   const [rules, setRules] = useState<Rule[]>([emptyRule()]);
+  // Prompt 19 -- mobile bottom-sheet filter drawer. isMobile decides
+  // whether the rules section below renders inline (desktop, as
+  // always) or inside a BottomSheet (mobile) -- a single JSX tree
+  // placed in one location per render, never both at once, so the
+  // rule-builder's own state never has two independent copies to
+  // drift apart.
+  const isMobile = useIsMobile();
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [result, setResult] = useState<ScreenerRunResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
@@ -305,6 +317,165 @@ export default function ScreenerPage() {
     };
   }, []);
 
+  // Prompt 19 -- one JSX element tree, evaluated once per render, then
+  // placed either inline (desktop) or inside the mobile BottomSheet
+  // below -- never both, so the rule builder's own state can never end
+  // up with two independent copies to drift apart. See the render
+  // below for where this actually lands.
+  const rulesSection = (
+    <section aria-labelledby="rules-heading" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="rules-heading" className="font-display text-card-heading text-text-primary">
+          Your rules
+        </h2>
+        <fieldset className="flex items-center gap-1 rounded-md border border-border p-1">
+          <legend className="sr-only">Rule entry mode</legend>
+          {(["visual", "text"] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={mode === option}
+              onClick={() => {
+                if (option === mode) return;
+                if (option === "text") void handleSwitchToText();
+                else void handleSwitchToVisual();
+              }}
+              className={[
+                "rounded px-3 py-1 text-label uppercase transition-colors",
+                mode === option
+                  ? "bg-accent text-[color:theme(colors.base)]"
+                  : "text-text-secondary hover:text-text-primary",
+              ].join(" ")}
+            >
+              {option === "visual" ? "Visual" : "Text query"}
+            </button>
+          ))}
+        </fieldset>
+      </div>
+
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-md border-l-4 border-loss bg-surface px-4 py-3 text-body text-text-primary"
+        >
+          {error}
+        </p>
+      ) : null}
+
+      {mode === "text" ? (
+        <div className="flex flex-col gap-3">
+          {dslError ? (
+            <p
+              role="alert"
+              className="rounded-md border-l-4 border-loss bg-surface px-4 py-3 text-body text-text-primary"
+            >
+              {dslError}
+            </p>
+          ) : null}
+          <label htmlFor="dsl-input" className="text-label uppercase text-text-secondary">
+            Query
+          </label>
+          <textarea
+            id="dsl-input"
+            rows={4}
+            value={dslText}
+            onChange={(event) => setDslText(event.target.value)}
+            placeholder="Market Cap > 5000 AND P/E < 25 AND ROE > 15"
+            className="w-full rounded-md border border-border bg-surface px-3 py-2 font-mono text-body text-text-primary"
+          />
+          <p className="text-label text-text-secondary">
+            Metric names, comparisons (&gt;, &lt;, &gt;=, &lt;=, =, !=), AND/OR,
+            &quot;between X and Y&quot;, and parentheses for grouping.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={handleRun}
+              disabled={running || !dslText.trim()}
+              className="rounded-md bg-accent px-4 py-2 text-body font-medium text-[color:theme(colors.base)] transition-opacity hover:opacity-90 disabled:opacity-60"
+            >
+              {running ? "Running…" : "Run screen"}
+            </button>
+          </div>
+        </div>
+      ) : metrics.loading ? (
+        <SkeletonLines count={4} className="h-9 w-full" />
+      ) : metrics.error || !registry ? (
+        <p
+          role="alert"
+          className="rounded-md border-l-4 border-loss bg-surface px-4 py-3 text-body text-text-primary"
+        >
+          The metric list couldn&apos;t be loaded, so the screener can&apos;t
+          run right now.
+        </p>
+      ) : (
+        <>
+          {rules.length > 1 ? (
+            <fieldset className="flex items-center gap-4">
+              <legend className="sr-only">Combine rules with</legend>
+              {(["AND", "OR"] as const).map((option) => (
+                <label
+                  key={option}
+                  className="flex items-center gap-2 text-body text-text-primary"
+                >
+                  <input
+                    type="radio"
+                    name="logic"
+                    checked={logic === option}
+                    onChange={() => setLogic(option)}
+                  />
+                  {option === "AND" ? "Match all rules" : "Match any rule"}
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
+
+          {rules.map((rule, index) => (
+            <div key={index} className="flex flex-wrap items-end gap-3">
+              <RuleBuilder
+                metrics={registry.metrics}
+                operators={registry.operators}
+                rule={rule}
+                onChange={(next) =>
+                  setRules(rules.map((r, i) => (i === index ? next : r)))
+                }
+                idPrefix={`rule-${index}`}
+              />
+              {rules.length > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setRules(rules.filter((_, i) => i !== index))}
+                  aria-label={`Remove rule ${index + 1}`}
+                  className="pb-2 text-label uppercase text-text-secondary transition-colors hover:text-loss"
+                >
+                  Remove
+                </button>
+              ) : null}
+            </div>
+          ))}
+
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => setRules([...rules, emptyRule()])}
+              className="rounded-md border border-border px-4 py-2 text-body text-text-primary transition-colors hover:bg-elevated"
+            >
+              Add a rule
+            </button>
+            <button
+              type="button"
+              onClick={handleRun}
+              disabled={running}
+              className="rounded-md bg-accent px-4 py-2 text-body font-medium text-[color:theme(colors.base)] transition-opacity hover:opacity-90 disabled:opacity-60"
+            >
+              {running ? "Running…" : "Run screen"}
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-8 px-6 py-10 lg:px-8 lg:py-14">
       <div className="flex flex-col gap-2">
@@ -346,160 +517,31 @@ export default function ScreenerPage() {
         </section>
       ) : null}
 
-      <section aria-labelledby="rules-heading" className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="rules-heading" className="font-display text-card-heading text-text-primary">
-            Your rules
-          </h2>
-          <fieldset className="flex items-center gap-1 rounded-md border border-border p-1">
-            <legend className="sr-only">Rule entry mode</legend>
-            {(["visual", "text"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={mode === option}
-                onClick={() => {
-                  if (option === mode) return;
-                  if (option === "text") void handleSwitchToText();
-                  else void handleSwitchToVisual();
-                }}
-                className={[
-                  "rounded px-3 py-1 text-label uppercase transition-colors",
-                  mode === option
-                    ? "bg-accent text-[color:theme(colors.base)]"
-                    : "text-text-secondary hover:text-text-primary",
-                ].join(" ")}
-              >
-                {option === "visual" ? "Visual" : "Text query"}
-              </button>
-            ))}
-          </fieldset>
-        </div>
+      {isMobile ? (
+        <button
+          type="button"
+          onClick={() => setFilterSheetOpen(true)}
+          className="flex items-center justify-center gap-2 rounded-md border border-border px-4 py-2.5 text-body text-text-primary transition-colors hover:bg-elevated"
+        >
+          Filters{rules.length > 1 ? ` (${rules.length})` : ""}
+        </button>
+      ) : null}
 
-        {error ? (
-          <p
-            role="alert"
-            className="rounded-md border-l-4 border-loss bg-surface px-4 py-3 text-body text-text-primary"
-          >
-            {error}
-          </p>
-        ) : null}
-
-        {mode === "text" ? (
-          <div className="flex flex-col gap-3">
-            {dslError ? (
-              <p
-                role="alert"
-                className="rounded-md border-l-4 border-loss bg-surface px-4 py-3 text-body text-text-primary"
-              >
-                {dslError}
-              </p>
-            ) : null}
-            <label htmlFor="dsl-input" className="text-label uppercase text-text-secondary">
-              Query
-            </label>
-            <textarea
-              id="dsl-input"
-              rows={4}
-              value={dslText}
-              onChange={(event) => setDslText(event.target.value)}
-              placeholder="Market Cap > 5000 AND P/E < 25 AND ROE > 15"
-              className="w-full rounded-md border border-border bg-surface px-3 py-2 font-mono text-body text-text-primary"
-            />
-            <p className="text-label text-text-secondary">
-              Metric names, comparisons (&gt;, &lt;, &gt;=, &lt;=, =, !=), AND/OR,
-              &quot;between X and Y&quot;, and parentheses for grouping.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={handleRun}
-                disabled={running || !dslText.trim()}
-                className="rounded-md bg-accent px-4 py-2 text-body font-medium text-[color:theme(colors.base)] transition-opacity hover:opacity-90 disabled:opacity-60"
-              >
-                {running ? "Running…" : "Run screen"}
-              </button>
-            </div>
-          </div>
-        ) : metrics.loading ? (
-          <p className="text-body text-text-secondary">Loading metrics…</p>
-        ) : metrics.error || !registry ? (
-          <p
-            role="alert"
-            className="rounded-md border-l-4 border-loss bg-surface px-4 py-3 text-body text-text-primary"
-          >
-            The metric list couldn&apos;t be loaded, so the screener can&apos;t
-            run right now.
-          </p>
-        ) : (
-          <>
-            {rules.length > 1 ? (
-              <fieldset className="flex items-center gap-4">
-                <legend className="sr-only">Combine rules with</legend>
-                {(["AND", "OR"] as const).map((option) => (
-                  <label
-                    key={option}
-                    className="flex items-center gap-2 text-body text-text-primary"
-                  >
-                    <input
-                      type="radio"
-                      name="logic"
-                      checked={logic === option}
-                      onChange={() => setLogic(option)}
-                    />
-                    {option === "AND" ? "Match all rules" : "Match any rule"}
-                  </label>
-                ))}
-              </fieldset>
-            ) : null}
-
-            {rules.map((rule, index) => (
-              <div key={index} className="flex flex-wrap items-end gap-3">
-                <RuleBuilder
-                  metrics={registry.metrics}
-                  operators={registry.operators}
-                  rule={rule}
-                  onChange={(next) =>
-                    setRules(rules.map((r, i) => (i === index ? next : r)))
-                  }
-                  idPrefix={`rule-${index}`}
-                />
-                {rules.length > 1 ? (
-                  <button
-                    type="button"
-                    onClick={() => setRules(rules.filter((_, i) => i !== index))}
-                    aria-label={`Remove rule ${index + 1}`}
-                    className="pb-2 text-label uppercase text-text-secondary transition-colors hover:text-loss"
-                  >
-                    Remove
-                  </button>
-                ) : null}
-              </div>
-            ))}
-
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => setRules([...rules, emptyRule()])}
-                className="rounded-md border border-border px-4 py-2 text-body text-text-primary transition-colors hover:bg-elevated"
-              >
-                Add a rule
-              </button>
-              <button
-                type="button"
-                onClick={handleRun}
-                disabled={running}
-                className="rounded-md bg-accent px-4 py-2 text-body font-medium text-[color:theme(colors.base)] transition-opacity hover:opacity-90 disabled:opacity-60"
-              >
-                {running ? "Running…" : "Run screen"}
-              </button>
-            </div>
-          </>
-        )}
-      </section>
+      {isMobile ? (
+        <BottomSheet
+          open={filterSheetOpen}
+          onClose={() => setFilterSheetOpen(false)}
+          title="Filters"
+        >
+          {rulesSection}
+        </BottomSheet>
+      ) : (
+        rulesSection
+      )}
 
       {result ? (
         <section aria-labelledby="results-heading" className="flex flex-col gap-4">
+          <StaleDataBanner refreshedAt={result.snapshot_refreshed_at} />
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <h2
               id="results-heading"

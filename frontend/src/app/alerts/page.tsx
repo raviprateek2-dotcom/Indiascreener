@@ -22,6 +22,7 @@ import { AlertsList } from "@/components/AlertsList";
 import { Disclaimer } from "@/components/Disclaimer";
 import { RuleBuilder, ruleToCondition, type Rule } from "@/components/RuleBuilder";
 import { useSession } from "@/components/SessionProvider";
+import { SkeletonLines } from "@/components/Skeleton";
 import {
   createAlert,
   deleteAlert,
@@ -170,7 +171,7 @@ export default function AlertsPage() {
         </h2>
 
         {metrics.loading ? (
-          <p className="text-body text-text-secondary">Loading metrics…</p>
+          <SkeletonLines count={3} className="h-9 w-full" />
         ) : metrics.error || !metrics.data ? (
           <p
             role="alert"
@@ -311,7 +312,7 @@ export default function AlertsPage() {
           Your alerts
         </h2>
         {alerts.loading ? (
-          <p className="text-body text-text-secondary">Loading…</p>
+          <SkeletonLines count={3} className="h-10 w-full" />
         ) : alerts.error ? (
           <p
             role="alert"

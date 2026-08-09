@@ -22,6 +22,7 @@ import { useCallback, useState } from "react";
 
 import { Disclaimer } from "@/components/Disclaimer";
 import { useSession } from "@/components/SessionProvider";
+import { SkeletonLines } from "@/components/Skeleton";
 import { WatchlistDigest } from "@/components/WatchlistDigest";
 import { WatchlistTable } from "@/components/WatchlistTable";
 import { formatDate } from "@/lib/format";
@@ -129,7 +130,7 @@ export default function WatchlistPage() {
         ) : null}
 
         {watchlist.loading ? (
-          <p className="text-body text-text-secondary">Loading your watchlist…</p>
+          <SkeletonLines count={3} className="h-10 w-full" />
         ) : watchlist.error ? (
           <p
             role="alert"
@@ -166,7 +167,7 @@ export default function WatchlistPage() {
           What changed
         </h2>
         {digest.loading ? (
-          <p className="text-body text-text-secondary">Loading…</p>
+          <SkeletonLines count={2} className="h-6 w-full" />
         ) : digest.error ? (
           <p
             role="alert"

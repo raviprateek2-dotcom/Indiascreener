@@ -18,6 +18,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import { SkeletonLines } from "./Skeleton";
 import { formatDate } from "@/lib/format";
 import type { AdminAccount } from "@/lib/types";
 
@@ -79,7 +80,7 @@ export function AdminAccountsPanel({
       ) : null}
 
       {loading ? (
-        <p className="text-body text-text-secondary">Loading…</p>
+        <SkeletonLines count={4} className="h-9 w-full" />
       ) : error ? (
         <p
           role="alert"

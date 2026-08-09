@@ -16,6 +16,7 @@
 
 import { useCallback, useState } from "react";
 
+import { SkeletonLines } from "./Skeleton";
 import { formatDate } from "@/lib/format";
 import { fetchAlertTriggers } from "@/lib/session";
 import type { Alert, AlertTriggers, ScreenerMetric } from "@/lib/types";
@@ -83,7 +84,9 @@ function TriggerHistory({ alertId }: { alertId: string }) {
             {error}
           </p>
         ) : history === null ? (
-          <p className="pt-2 text-body text-text-secondary">Loading…</p>
+          <div className="pt-2">
+            <SkeletonLines count={2} className="h-5 w-full" />
+          </div>
         ) : history.triggers.length === 0 ? (
           // Distinct from an error: the alert works, it just hasn't met
           // its condition since it was created.

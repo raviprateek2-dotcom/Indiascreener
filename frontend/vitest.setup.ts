@@ -1,6 +1,28 @@
 import "@testing-library/jest-dom/vitest";
 
 /**
+ * Automated accessibility testing — BUILD_PLAN_V2 Prompt 19.9: "35 of
+ * 49 components carry aria attributes, but there is no automated a11y
+ * testing anywhere in the frontend." `toHaveNoViolations()` becomes
+ * available to every test file from here; see src/test/axe.test.tsx
+ * for the actual scans (the highest-traffic and newest pages/
+ * components), and docs/DESIGN_SYSTEM.md-adjacent components for
+ * scans added alongside their own existing test files.
+ */
+import { expect } from "vitest";
+import * as axeMatchers from "vitest-axe/matchers";
+
+// Runtime matcher registration. The matching type declaration
+// (`expect(...).toHaveNoViolations()`) lives in ./src/test/vitest-axe.d.ts
+// rather than vitest-axe's own shipped types: vitest-axe@0.1.0 augments a
+// global `Vi.Assertion` namespace, which was how Vitest 1.x exposed custom
+// matchers, but this repo is on Vitest 3.2.7, which moved `Assertion<T>`
+// into the `@vitest/expect` module -- the two declarations don't merge, so
+// vitest-axe's own `.d.ts` is silently inert here and tsc can't see the
+// matcher even though it registers and works fine at runtime.
+expect.extend(axeMatchers);
+
+/**
  * jsdom doesn't implement ResizeObserver, and Recharts'
  * ResponsiveContainer constructs one on mount — so any component
  * rendering a chart throws `ResizeObserver is not defined` under test
@@ -61,6 +83,39 @@ class MediaQueryListStub implements Partial<MediaQueryList> {
 
 globalThis.matchMedia ??= ((media: string) =>
   new MediaQueryListStub(media) as MediaQueryList) as typeof window.matchMedia;
+
+/**
+ * jsdom doesn't implement `Element.scrollIntoView` either, and `cmdk`
+ * (the command palette, Prompt 19) calls it to keep the highlighted
+ * item in view as the list is filtered or arrow-keyed through. Same
+ * "test-environment gap, not a production shim" posture as the two
+ * stubs above -- nothing here should be asserting on scroll position.
+ */
+Element.prototype.scrollIntoView ??= function scrollIntoViewStub(): void {};
+
+/**
+ * jsdom (still, as of the version pinned here) doesn't implement
+ * `HTMLDialogElement.showModal`/`close` -- BottomSheet.tsx (Prompt 19's
+ * mobile filter drawer) is built on native `<dialog>` specifically to
+ * get real focus-trapping and Escape-to-close from the platform. This
+ * polyfill only tracks the `open` state and fires the real `close`
+ * event a real browser would, matching just enough of the spec for
+ * BottomSheet's own effect (which calls `showModal`/`close` and relies
+ * on the `close` event reaching its `onClose` handler) to behave the
+ * same under test as in a real browser. It does not implement focus
+ * trapping or `::backdrop` -- those aren't asserted on in tests, only
+ * exercised for real in an actual browser.
+ */
+if (!HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function showModalStub(this: HTMLDialogElement): void {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function closeStub(this: HTMLDialogElement): void {
+    const wasOpen = this.hasAttribute("open");
+    this.removeAttribute("open");
+    if (wasOpen) this.dispatchEvent(new Event("close"));
+  };
+}
 
 // A previous version of this file had an afterEach here attempting to
 // flush ThemeProvider's mount-time correction into a recognised act()

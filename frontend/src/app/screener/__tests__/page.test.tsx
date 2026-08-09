@@ -16,7 +16,7 @@
  * ever surface it. It has to be pinned by a test or not at all.
  */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import ScreenerPage from "../page";
@@ -351,5 +351,61 @@ describe("standing obligations", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /add a rule/i }));
     expect(screen.getByLabelText(/match all rules/i)).toBeInTheDocument();
+  });
+});
+
+describe("mobile bottom-sheet filter drawer (Prompt 19)", () => {
+  const realMatchMedia = window.matchMedia;
+
+  beforeEach(() => {
+    // Reports a match for the mobile breakpoint query specifically --
+    // useIsMobile's own query -- so isMobile reads true, same as a
+    // narrow real viewport would produce.
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("max-width"),
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+  });
+
+  afterEach(() => {
+    window.matchMedia = realMatchMedia;
+  });
+
+  it("shows a Filters trigger, unlike the desktop layout", async () => {
+    render(<ScreenerPage />);
+    expect(await screen.findByRole("button", { name: /^filters$/i })).toBeInTheDocument();
+  });
+
+  it("keeps the rule builder unreachable by role until the sheet is actually open", async () => {
+    render(<ScreenerPage />);
+    await screen.findByRole("button", { name: /^filters$/i });
+    // The dialog itself isn't open yet -- real browsers hide a
+    // `<dialog>` with no `open` attribute outright (UA stylesheet
+    // `display: none`), which is why the sheet's own open state, not
+    // DOM presence, is the real guarantee: only one RuleBuilder
+    // instance exists either way, never two independently-stateful
+    // copies.
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("opens the sheet and reaches the same rule builder inside it", async () => {
+    render(<ScreenerPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /^filters$/i }));
+    expect(await screen.findByLabelText(/^metric$/i)).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: /filters/i })).toBeInTheDocument();
+  });
+
+  it("labels the trigger with the current rule count", async () => {
+    render(<ScreenerPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /^filters$/i }));
+    await screen.findByLabelText(/^metric$/i);
+    fireEvent.click(screen.getByRole("button", { name: /add a rule/i }));
+    expect(await screen.findByRole("button", { name: /filters \(2\)/i })).toBeInTheDocument();
   });
 });

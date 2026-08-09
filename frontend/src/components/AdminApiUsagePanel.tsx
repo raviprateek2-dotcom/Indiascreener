@@ -7,6 +7,7 @@
  * than only being visible via ops.api_usage_log itself.
  */
 
+import { SkeletonLines } from "./Skeleton";
 import { formatPercent } from "@/lib/format";
 import type { ApiUsageResponse } from "@/lib/types";
 
@@ -19,7 +20,7 @@ export function AdminApiUsagePanel({
   loading: boolean;
   error: string | null;
 }) {
-  if (loading) return <p className="text-body text-text-secondary">Loading…</p>;
+  if (loading) return <SkeletonLines count={3} className="h-9 w-full" />;
   if (error) {
     return (
       <p

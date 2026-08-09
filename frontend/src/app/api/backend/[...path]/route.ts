@@ -55,6 +55,9 @@ const ALLOWED: Rule[] = [
   // data either way; the symbol charset matches what the backend itself
   // uppercases requests to.
   { pattern: /^companies\/[A-Z0-9]{1,20}$/, methods: ["GET"] },
+  // Prompt 19 -- full Nifty 100 roster, for the command palette's stock
+  // search. Public, no auth, same posture as company detail above.
+  { pattern: /^companies$/, methods: ["GET"] },
   // Public, but proxied like everything else so the browser has exactly
   // one path to the backend rather than two conventions to keep straight.
   { pattern: /^screener\/metrics$/, methods: ["GET"] },

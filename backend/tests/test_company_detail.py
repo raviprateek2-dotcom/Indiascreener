@@ -605,6 +605,39 @@ def test_get_company_detail_200_includes_observations_and_threshold(
     assert body["roce_observation_threshold_pct"] == 20.0
 
 
+# --- 19.1: company roster for the command palette ---
+
+
+def test_list_all_companies_scopes_to_nifty100_index_membership(db: Session) -> None:
+    _seed_base_company(db)
+    # A company that exists but isn't a current Nifty 100 constituent
+    # (no IndexMembership row) must not appear.
+    db.add(Company(symbol="ZQNOTINDEX", name="ZQ Not In Index", industry="Software"))
+    db.commit()
+
+    roster = company_detail.list_all_companies(db)
+    symbols = {c["symbol"] for c in roster}
+    assert SYM in symbols
+    assert SYM_PEER in symbols
+    assert "ZQNOTINDEX" not in symbols
+
+
+def test_list_all_companies_ordered_alphabetically_by_name(db: Session) -> None:
+    _seed_base_company(db)
+    roster = company_detail.list_all_companies(db)
+    names = [c["name"] for c in roster]
+    assert names == sorted(names)
+
+
+def test_list_companies_endpoint_returns_the_roster(client: TestClient, db: Session) -> None:
+    _seed_base_company(db)
+    response = client.get("/companies")
+    assert response.status_code == 200
+    body = response.json()
+    symbols = {c["symbol"] for c in body["companies"]}
+    assert SYM in symbols
+
+
 # --- 18c: editable key metrics header ---
 
 

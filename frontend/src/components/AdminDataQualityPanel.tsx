@@ -7,6 +7,7 @@
  * list_data_quality_flags default.
  */
 
+import { SkeletonLines } from "./Skeleton";
 import { formatDate } from "@/lib/format";
 import type { DataQualityFlag } from "@/lib/types";
 
@@ -23,7 +24,7 @@ export function AdminDataQualityPanel({
   reviewingId: number | null;
   onReview: (flagId: number) => void;
 }) {
-  if (loading) return <p className="text-body text-text-secondary">Loading…</p>;
+  if (loading) return <SkeletonLines count={4} className="h-9 w-full" />;
   if (error) {
     return (
       <p

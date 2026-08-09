@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { CompanyActions } from "../CompanyActions";
@@ -123,5 +123,52 @@ describe("CompanyActions", () => {
     renderActions();
     const link = await screen.findByRole("link", { name: /set an alert/i });
     expect(link).toHaveAttribute("href", "/alerts?symbol=TCS");
+  });
+});
+
+describe("CompanyActions on mobile (Prompt 19 sticky bar)", () => {
+  const realMatchMedia = window.matchMedia;
+
+  beforeEach(() => {
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("max-width"),
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+  });
+
+  afterEach(() => {
+    window.matchMedia = realMatchMedia;
+  });
+
+  it("renders the same actions fixed to the bottom of the viewport", async () => {
+    mocks.fetchCurrentUser.mockResolvedValue(USER);
+    renderActions();
+    const button = await screen.findByRole("button", {
+      name: /add Tata Consultancy Services to your watchlist/i,
+    });
+    // The same button, same handler, same state -- only the
+    // container's positioning differs from the desktop layout.
+    expect(button.closest(".fixed")).not.toBeNull();
+  });
+
+  it("reserves the bar's own height with a spacer, so it can't cover page content", async () => {
+    mocks.fetchCurrentUser.mockResolvedValue(USER);
+    const { container } = renderActions();
+    await screen.findByRole("button", { name: /add tata consultancy/i });
+    expect(container.querySelector('[aria-hidden="true"].h-24')).not.toBeNull();
+  });
+
+  it("still works exactly the same functionally -- adds by symbol", async () => {
+    mocks.fetchCurrentUser.mockResolvedValue(USER);
+    mocks.addToWatchlist.mockResolvedValue({ id: 7, symbol: "TCS" });
+    renderActions();
+    fireEvent.click(await screen.findByRole("button", { name: /add/i }));
+    await waitFor(() => expect(mocks.addToWatchlist).toHaveBeenCalledWith("TCS"));
   });
 });

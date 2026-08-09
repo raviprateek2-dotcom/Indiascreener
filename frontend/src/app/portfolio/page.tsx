@@ -32,6 +32,7 @@ import { PortfolioDeltas } from "@/components/PortfolioDeltas";
 import { PortfolioHoldingsTable } from "@/components/PortfolioHoldingsTable";
 import { RecordTransactionForm } from "@/components/RecordTransactionForm";
 import { useSession } from "@/components/SessionProvider";
+import { SkeletonLines } from "@/components/Skeleton";
 import { TransactionsList } from "@/components/TransactionsList";
 import { formatCurrency, formatDate, formatPercent } from "@/lib/format";
 import {
@@ -173,7 +174,7 @@ export default function PortfolioPage() {
         ) : null}
 
         {holdings.loading ? (
-          <p className="text-body text-text-secondary">Loading your holdings…</p>
+          <SkeletonLines count={4} className="h-9 w-full" />
         ) : holdings.error ? (
           <p
             role="alert"
@@ -234,7 +235,7 @@ export default function PortfolioPage() {
           </p>
         ) : null}
         {transactions.loading ? (
-          <p className="text-body text-text-secondary">Loading…</p>
+          <SkeletonLines count={5} className="h-8 w-full" />
         ) : transactions.error ? (
           <p
             role="alert"

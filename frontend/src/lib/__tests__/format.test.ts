@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   EM_DASH,
   formatCurrency,
@@ -7,6 +7,8 @@ import {
   formatMetricValue,
   formatPercent,
   formatRatio,
+  formatRelativeAge,
+  isStale,
 } from "../format";
 
 describe("format — missing data is never fabricated", () => {
@@ -75,6 +77,66 @@ describe("formatMetricValue", () => {
   it("returns an em-dash, not a zero, for missing data regardless of unit", () => {
     expect(formatMetricValue(null, "%")).toBe(EM_DASH);
     expect(formatMetricValue(undefined, "x")).toBe(EM_DASH);
+  });
+});
+
+describe("formatRelativeAge", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-08-09T12:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("returns null, not a fabricated age, for missing or unparseable input", () => {
+    expect(formatRelativeAge(null)).toBeNull();
+    expect(formatRelativeAge(undefined)).toBeNull();
+    expect(formatRelativeAge("not-a-date")).toBeNull();
+  });
+
+  it("says 'just now' for anything under a minute old", () => {
+    expect(formatRelativeAge("2026-08-09T11:59:45Z")).toBe("just now");
+  });
+
+  it("reports minutes for anything under an hour", () => {
+    expect(formatRelativeAge("2026-08-09T11:45:00Z")).toBe("15 minutes ago");
+    expect(formatRelativeAge("2026-08-09T11:59:00Z")).toBe("1 minute ago");
+  });
+
+  it("reports hours for anything under a day", () => {
+    expect(formatRelativeAge("2026-08-09T09:00:00Z")).toBe("3 hours ago");
+    expect(formatRelativeAge("2026-08-09T11:00:00Z")).toBe("1 hour ago");
+  });
+
+  it("reports days beyond that", () => {
+    expect(formatRelativeAge("2026-08-06T12:00:00Z")).toBe("3 days ago");
+  });
+
+  it("clamps clock skew (a future timestamp) to 'just now' rather than a negative age", () => {
+    expect(formatRelativeAge("2026-08-09T12:05:00Z")).toBe("just now");
+  });
+});
+
+describe("isStale", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-08-09T12:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is false for missing input -- absence of a timestamp is not staleness", () => {
+    expect(isStale(null, 20)).toBe(false);
+    expect(isStale(undefined, 20)).toBe(false);
+  });
+
+  it("is false under the threshold, true at or beyond it", () => {
+    expect(isStale("2026-08-08T17:00:00Z", 20)).toBe(false); // 19h old
+    expect(isStale("2026-08-08T16:00:00Z", 20)).toBe(true); // 20h old
   });
 });
 

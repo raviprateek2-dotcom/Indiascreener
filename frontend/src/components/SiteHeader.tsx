@@ -24,6 +24,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { CommandPalette } from "./CommandPalette";
 import { useSession } from "./SessionProvider";
 import { ThemeToggle } from "./ThemeToggle";
 import { logout as logoutRequest } from "@/lib/session";
@@ -34,6 +35,7 @@ const PUBLIC_LINKS = [
   { href: "/compare", label: "Compare" },
   { href: "/funds", label: "Funds" },
   { href: "/learn", label: "Learn" },
+  { href: "/calculator", label: "Calculator" },
 ];
 
 const PRIVATE_LINKS = [
@@ -107,6 +109,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-4">
+          <CommandPalette />
           <ThemeToggle />
           {status === "checking" ? null : status === "signed-in" ? (
             <>

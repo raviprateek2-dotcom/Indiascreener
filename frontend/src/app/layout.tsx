@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Fraunces, Inter } from "next/font/google";
 import "./globals.css";
 
+import { OfflineBanner } from "@/components/OfflineBanner";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
 import { SessionProvider } from "@/components/SessionProvider";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -85,6 +86,7 @@ export default function RootLayout({
       <body className="bg-base text-text-primary font-sans">
         <ThemeProvider>
           <SessionProvider>
+            <OfflineBanner />
             <SiteHeader />
             {children}
           </SessionProvider>

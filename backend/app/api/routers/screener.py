@@ -135,6 +135,16 @@ class ReportScreenRequest(BaseModel):
     reason: str = Field(min_length=1, max_length=1000)
 
 
+class PresetWithLiveCount(BaseModel):
+    slug: str
+    name: str
+    description: str
+    # None (not 0) for a preset whose query fails to evaluate against
+    # the current snapshot -- same "flag, don't fabricate" posture as
+    # community.py's _live_match_count, which this mirrors.
+    match_count: int | None
+
+
 class PresetPublic(BaseModel):
     slug: str
     name: str
@@ -288,6 +298,34 @@ def list_presets() -> list[PresetPublic]:
         PresetPublic(slug=p.slug, name=p.name, description=p.description, query=p.query)
         for p in PRESETS
     ]
+
+
+@router.get("/presets/live", response_model=list[PresetWithLiveCount])
+def list_presets_with_live_counts(db: Session = Depends(get_db)) -> list[PresetWithLiveCount]:
+    """Prompt 19 -- the home page's quick-screens grid needs a real
+    count, not just a name, or "quick" would be a promise this can't
+    keep. Mirrors community.py's discover_feed: same cached snapshot,
+    same run_screen, same None-not-zero posture for a preset whose
+    query somehow fails to evaluate (shouldn't happen for a reviewed
+    preset, but a broken one must not silently show 0 results, which
+    reads as "nothing matches" rather than "couldn't be computed")."""
+    rows, _refreshed_at = get_cached_snapshot(db)
+    results = []
+    for preset in PRESETS:
+        try:
+            parsed = parse_query(preset.query)
+            match_count: int | None = len(run_screen(parsed, rows))
+        except Exception:  # noqa: BLE001 -- see community.py's _live_match_count
+            match_count = None
+        results.append(
+            PresetWithLiveCount(
+                slug=preset.slug,
+                name=preset.name,
+                description=preset.description,
+                match_count=match_count,
+            )
+        )
+    return results
 
 
 @router.post("/run", response_model=ScreenerRunResponse)

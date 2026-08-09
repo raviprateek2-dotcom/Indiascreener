@@ -16,6 +16,7 @@
 import type {
   ArticleDetail,
   ArticleList,
+  Briefing,
   Commodities,
   CompanyDetail,
   CustomCompare,
@@ -28,6 +29,7 @@ import type {
   MarketPulse,
   Movers,
   PriceSeries,
+  QuickScreen,
 } from "./types";
 
 function apiBaseUrl(): string {
@@ -126,6 +128,14 @@ export function fetchIpos(): Promise<Ipos> {
 
 export function fetchCommodities(): Promise<Commodities> {
   return fetchSection<Commodities>("/market/commodities", "Commodities");
+}
+
+export function fetchBriefing(): Promise<Briefing> {
+  return fetchSection<Briefing>("/market/briefing", "Briefing");
+}
+
+export function fetchQuickScreens(): Promise<QuickScreen[]> {
+  return fetchSection<QuickScreen[]>("/screener/presets/live", "Quick screens");
 }
 
 export function fetchFundSearch(query: string): Promise<FundSearchResult> {

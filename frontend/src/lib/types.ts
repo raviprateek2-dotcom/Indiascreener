@@ -341,11 +341,32 @@ export type PulseSection<T> = {
   data: T | null;
 };
 
+/**
+ * A 52-week high/low entry — Prompt 19. A distinct shape from
+ * `PulseItem`: this comes from a different vendor endpoint
+ * (`/fetch_52_week_high_low_data`) with its own fields, not a change
+ * figure. `ticker` carries an exchange suffix (e.g. "TANS.BO") that
+ * doesn't match this app's own `Company.symbol` convention, so these
+ * are rendered as plain text, never linked to a company page that may
+ * not exist under that identifier.
+ */
+export type HighLowItem = {
+  ticker: string | null;
+  company: string | null;
+  price: number | string | null;
+  week_52_high: number | string | null;
+  week_52_low: number | string | null;
+};
+
 export type MarketPulse = {
   trending: PulseSection<{ top_gainers: PulseItem[]; top_losers: PulseItem[] }>;
   shockers: PulseSection<{ nse: PulseItem[]; bse: PulseItem[] }>;
   most_active_nse: PulseSection<{ items: PulseItem[] }>;
   most_active_bse: PulseSection<{ items: PulseItem[] }>;
+  high_low_52wk: PulseSection<{
+    nse: { high: HighLowItem[]; low: HighLowItem[] };
+    bse: { high: HighLowItem[]; low: HighLowItem[] };
+  }>;
   disclaimer: string;
 };
 
@@ -364,6 +385,15 @@ export type Ipos = {
   upcoming: Ipo[];
   listed: Ipo[];
   disclaimer: string;
+};
+
+/** Prompt 19 — a preset with its live, currently-computed match count
+ * (not the query itself; see /screener/presets for that). */
+export type QuickScreen = {
+  slug: string;
+  name: string;
+  description: string;
+  match_count: number | null;
 };
 
 export type CommodityQuote = {
@@ -589,6 +619,12 @@ export type AlertTriggers = {
   disclaimer: string;
 };
 
+/**
+ * A home-page briefing article — BUILD_PLAN.md Prompt 7. The backend
+ * endpoint (GET /market/briefing) and this type both existed well
+ * before Prompt 19, but nothing in the app ever actually called it
+ * until NewsBriefing.tsx wired it into the home page.
+ */
 export type BriefingArticle = {
   symbol: string | null;
   title: string;
@@ -651,6 +687,27 @@ export type ScreenerPreset = {
   description: string;
   type: string;
   query: Record<string, unknown>;
+};
+
+/** Prompt 19 — the full Nifty 100 roster, for the command palette's
+ * stock search. */
+export type CompanyRosterItem = {
+  symbol: string;
+  name: string;
+  industry: string | null;
+};
+
+/** A public community screen, as listed on the discover feed (Prompt
+ * 17 Slice C) — reused here for the command palette's screen search. */
+export type DiscoverScreen = {
+  share_slug: string;
+  name: string;
+  description: string | null;
+  type: string;
+  creator_handle: string | null;
+  match_count: number | null;
+  usage_count: number;
+  updated_at: string;
 };
 
 // --------------------------------------------------------------------

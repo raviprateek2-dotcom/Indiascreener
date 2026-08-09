@@ -14,6 +14,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import { SkeletonLines } from "./Skeleton";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { CapitalGainsReport } from "@/lib/types";
 
@@ -152,7 +153,7 @@ export function CapitalGainsPanel({
       </form>
 
       {loading ? (
-        <p className="text-body text-text-secondary">Loading…</p>
+        <SkeletonLines count={3} className="h-6 w-full" />
       ) : error ? (
         <p
           role="alert"

@@ -45,6 +45,10 @@ const DARK_DEFAULTS: Record<string, string> = {
   "--color-surface": "rgb(27 33 44)",
   "--color-elevated": "rgb(45 54 68)",
   "--color-border": "rgb(86 97 115)",
+  // Prompt 19's treemap gradient (Treemap.tsx).
+  "--color-loss-strong": "rgb(239 68 68)",
+  "--color-heat-flat": "rgb(45 54 68)",
+  "--color-gain-strong": "rgb(34 197 94)",
 };
 
 export function useThemeColors(tokens: readonly string[]): Record<string, string> {

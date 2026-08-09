@@ -737,6 +737,26 @@ def build_company_detail(db: Session, symbol: str, user: Account | None = None) 
     }
 
 
+def list_all_companies(db: Session) -> list[dict]:
+    """Prompt 19 -- the full Nifty 100 roster (symbol, name, industry),
+    for the command palette's stock search and any other "pick a
+    company by name" UI. A real, dedicated endpoint rather than reusing
+    the heatmap/movers payloads: those can legitimately be empty or
+    partial during a pricing-data outage, while "which companies does
+    this app cover" should stay available regardless. Sourced from
+    Company + IndexMembership directly, same real Nifty 100 scoping as
+    build_peers_section, ordered by name for a stable, alphabetic
+    picker rather than insertion order."""
+    rows = (
+        db.query(Company.symbol, Company.name, Company.industry)
+        .join(IndexMembership, IndexMembership.symbol == Company.symbol)
+        .filter(IndexMembership.index_name == INDEX_NAME, IndexMembership.effective_to.is_(None))
+        .order_by(Company.name.asc())
+        .all()
+    )
+    return [{"symbol": s, "name": n, "industry": i} for s, n, i in rows]
+
+
 def build_custom_compare(db: Session, symbols: list[str]) -> list[dict]:
     """Custom Compare -- any 2-4 companies, any sector (BUILD_PLAN.md
     Prompt 5). Caller (the router) validates the 2-4 count; this function

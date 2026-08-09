@@ -53,6 +53,16 @@ class TechnicalIndicators(Base):
     macd: Mapped[float | None] = mapped_column(Numeric(18, 4))
     macd_signal: Mapped[float | None] = mapped_column(Numeric(18, 4))
 
+    # Prompt 17 Slice A -- see app/services/indianapi/technicals.py's
+    # module docstring for each formula and why ATR/ADX aren't here.
+    ema_20: Mapped[float | None] = mapped_column(Numeric(18, 4))
+    ema_50: Mapped[float | None] = mapped_column(Numeric(18, 4))
+    ema_200: Mapped[float | None] = mapped_column(Numeric(18, 4))
+    bollinger_pct_b: Mapped[float | None] = mapped_column(Numeric(9, 4))
+    obv: Mapped[float | None] = mapped_column(Numeric(20, 0))
+    volatility_20d: Mapped[float | None] = mapped_column(Numeric(9, 4))
+    volume_ratio: Mapped[float | None] = mapped_column(Numeric(9, 4))
+
 
 class ValuationHistory(Base):
     __tablename__ = "valuation_history"

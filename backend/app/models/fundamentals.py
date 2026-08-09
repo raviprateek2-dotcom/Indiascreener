@@ -39,6 +39,56 @@ class Annual(Base):
     operating_profit: Mapped[float | None] = mapped_column(Numeric(20, 2))
     opm_pct: Mapped[float | None] = mapped_column(Numeric(9, 4))
 
+    # Added for Prompt 17 Slice A -- same reasoning as operating_profit
+    # above: all confirmed present in /stock's stockFinancialMap.{INC,
+    # BAL,CAS} (see migration 905a6386eb00 for the raw-field mapping and
+    # the real per-sector spot-check). Nullable throughout: several are
+    # legitimately absent for banks/NBFCs, not a data-quality gap.
+    gross_profit: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    cost_of_revenue: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    depreciation_amortization: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    interest_expense: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    income_tax_expense: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    income_before_tax: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    total_assets: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    total_equity: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    total_debt: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    cash: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    total_current_assets: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    total_current_liabilities: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    total_inventory: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    accounts_receivable: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    accounts_payable: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    net_ppe: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    operating_cash_flow: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    capital_expenditures: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    ebitda: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    fcf: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    # For the academic composites (Piotroski/Altman/Graham) -- see
+    # migration 76cdab6223dc.
+    shares_outstanding: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    retained_earnings: Mapped[float | None] = mapped_column(Numeric(20, 2))
+    total_liabilities: Mapped[float | None] = mapped_column(Numeric(20, 2))
+
+    # Derived ratios -- computed once in the parser at ingestion time,
+    # same established pattern as net_margin/asset_turnover/
+    # equity_multiplier above (parser-computed, not query-time-computed).
+    gross_margin: Mapped[float | None] = mapped_column(Numeric(9, 4))
+    ebitda_margin: Mapped[float | None] = mapped_column(Numeric(9, 4))
+    current_ratio: Mapped[float | None] = mapped_column(Numeric(9, 4))
+    quick_ratio: Mapped[float | None] = mapped_column(Numeric(9, 4))
+    inventory_days: Mapped[float | None] = mapped_column(Numeric(9, 4))
+    receivable_days: Mapped[float | None] = mapped_column(Numeric(9, 4))
+    payable_days: Mapped[float | None] = mapped_column(Numeric(9, 4))
+    cash_conversion_cycle: Mapped[float | None] = mapped_column(Numeric(9, 4))
+    fixed_asset_turnover: Mapped[float | None] = mapped_column(Numeric(9, 4))
+    interest_coverage: Mapped[float | None] = mapped_column(Numeric(9, 4))
+    net_debt_to_ebitda: Mapped[float | None] = mapped_column(Numeric(9, 4))
+    roa: Mapped[float | None] = mapped_column(Numeric(9, 4))
+    roic: Mapped[float | None] = mapped_column(Numeric(9, 4))
+    ocf_to_net_profit: Mapped[float | None] = mapped_column(Numeric(9, 4))
+    fcf_capex_intensity: Mapped[float | None] = mapped_column(Numeric(9, 4))
+
 
 class Quarterly(Base):
     __tablename__ = "quarterly"

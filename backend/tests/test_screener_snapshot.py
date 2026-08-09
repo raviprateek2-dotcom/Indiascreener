@@ -35,6 +35,10 @@ from app.models.fundamentals import Annual, ShareholdingPattern
 from app.models.market_data import PriceHistory, TechnicalIndicators, ValuationHistory
 from app.services.screener.snapshot import (
     CACHE_KEY,
+    _altman_z_score,
+    _cagr,
+    _graham_number,
+    _piotroski_f_score,
     build_snapshot,
     get_cached_snapshot,
     refresh_snapshot_cache,
@@ -252,3 +256,141 @@ def test_get_cached_snapshot_rebuilds_on_cold_cache(db: Session) -> None:
     assert redis_client.get(CACHE_KEY) is not None
 
     redis_client.delete(CACHE_KEY)
+
+
+# --------------------------------------------------------------------------
+# Prompt 17 Slice A -- pure derivation functions, no DB needed. A plain
+# object with the right attributes stands in for an Annual row, since
+# _num()/the composite functions only ever call getattr() on it.
+# --------------------------------------------------------------------------
+
+
+class _Row:
+    def __init__(self, **kwargs: float | None) -> None:
+        for key, value in kwargs.items():
+            setattr(self, key, value)
+
+
+def test_cagr_basic_case() -> None:
+    # Doubling over 1 year is a 100% CAGR.
+    assert round(_cagr(100.0, 200.0, 1), 2) == 100.0
+
+
+def test_cagr_none_for_non_positive_start() -> None:
+    assert _cagr(0.0, 200.0, 3) is None
+    assert _cagr(-50.0, 200.0, 3) is None
+    assert _cagr(None, 200.0, 3) is None
+
+
+def test_cagr_none_for_non_positive_years() -> None:
+    assert _cagr(100.0, 200.0, 0) is None
+
+
+def test_piotroski_needs_two_years_of_history() -> None:
+    assert _piotroski_f_score([{"roa": 5.0}]) is None
+    assert _piotroski_f_score([]) is None
+
+
+def test_piotroski_awards_a_point_per_criterion_met() -> None:
+    # newest-first: index 0 is this year, index 1 is last year. Every
+    # criterion set up to pass here -- a synthetic "textbook improving
+    # company," not real data, to exercise every branch independently.
+    this_year = {
+        "roa": 10.0,
+        "operating_cash_flow": 500.0,
+        "net_profit": 400.0,
+        "total_debt": 100.0,
+        "total_assets": 1000.0,
+        "current_ratio": 1.5,
+        "shares_outstanding": 100.0,
+        "gross_margin": 40.0,
+        "asset_turnover": 1.2,
+    }
+    last_year = {
+        "roa": 8.0,
+        "total_debt": 150.0,
+        "total_assets": 1000.0,
+        "current_ratio": 1.2,
+        "shares_outstanding": 100.0,
+        "gross_margin": 35.0,
+        "asset_turnover": 1.0,
+    }
+    assert _piotroski_f_score([this_year, last_year]) == 9.0
+
+
+def test_piotroski_zero_when_every_criterion_fails() -> None:
+    this_year = {
+        "roa": -5.0,
+        "operating_cash_flow": -100.0,
+        "net_profit": 50.0,  # ocf < net_profit, so criterion 4 also fails
+        "total_debt": 200.0,
+        "total_assets": 1000.0,
+        "current_ratio": 0.8,
+        "shares_outstanding": 120.0,  # increased -- criterion 7 fails
+        "gross_margin": 20.0,
+        "asset_turnover": 0.5,
+    }
+    last_year = {
+        "roa": 2.0,  # roa declined -- criterion 3 fails
+        "total_debt": 100.0,
+        "total_assets": 1000.0,  # debt ratio improved (lower last year) -- criterion 5 fails
+        "current_ratio": 1.2,  # declined -- criterion 6 fails
+        "shares_outstanding": 100.0,
+        "gross_margin": 30.0,  # declined -- criterion 8 fails
+        "asset_turnover": 0.9,  # declined -- criterion 9 fails
+    }
+    assert _piotroski_f_score([this_year, last_year]) == 0.0
+
+
+def test_altman_z_none_when_annual_row_missing() -> None:
+    assert _altman_z_score(None, 1000.0) is None
+
+
+def test_altman_z_none_when_market_cap_missing() -> None:
+    row = _Row(
+        total_current_assets=500.0,
+        total_current_liabilities=300.0,
+        total_assets=1000.0,
+        retained_earnings=200.0,
+        operating_profit=150.0,
+        total_liabilities=600.0,
+        revenue=900.0,
+    )
+    assert _altman_z_score(row, None) is None
+
+
+def test_altman_z_computed_correctly_against_hand_worked_example() -> None:
+    row = _Row(
+        total_current_assets=500.0,
+        total_current_liabilities=300.0,
+        total_assets=1000.0,
+        retained_earnings=200.0,
+        operating_profit=150.0,
+        total_liabilities=600.0,
+        revenue=900.0,
+    )
+    market_cap = 1200.0
+    expected = (
+        1.2 * ((500.0 - 300.0) / 1000.0)
+        + 1.4 * (200.0 / 1000.0)
+        + 3.3 * (150.0 / 1000.0)
+        + 0.6 * (1200.0 / 600.0)
+        + 1.0 * (900.0 / 1000.0)
+    )
+    assert round(_altman_z_score(row, market_cap), 6) == round(expected, 6)
+
+
+def test_graham_number_computed_correctly() -> None:
+    # book value per share = close / ptb = 200 / 2 = 100
+    # graham number = sqrt(22.5 * 10 * 100) = sqrt(22500) = 150
+    assert round(_graham_number(eps=10.0, close=200.0, ptb=2.0), 4) == 150.0
+
+
+def test_graham_number_none_for_a_loss_making_company() -> None:
+    assert _graham_number(eps=-5.0, close=200.0, ptb=2.0) is None
+    assert _graham_number(eps=0.0, close=200.0, ptb=2.0) is None
+
+
+def test_graham_number_none_when_ptb_not_positive() -> None:
+    assert _graham_number(eps=10.0, close=200.0, ptb=None) is None
+    assert _graham_number(eps=10.0, close=200.0, ptb=0.0) is None

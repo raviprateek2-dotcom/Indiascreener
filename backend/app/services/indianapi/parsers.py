@@ -400,6 +400,44 @@ def parse_stock_financials(raw: dict) -> list[dict]:
         total_current_liabilities = fm.get("TotalCurrentLiabilities")
         operating_income = fm.get("OperatingIncome")
 
+        # Prompt 17 Slice A -- confirmed present in the same raw response,
+        # just never extracted (see migration 905a6386eb00 for the full
+        # mapping and the real per-sector spot-check: legitimately absent
+        # for banks, and for the inventory/current-asset fields, for
+        # NBFCs too -- None here reflects the real filing, not a parse
+        # failure).
+        gross_profit = fm.get("GrossProfit")
+        cost_of_revenue = fm.get("CostofRevenueTotal")
+        depreciation_amortization = fm.get("Depreciation/Amortization")
+        income_tax_expense = fm.get("ProvisionforIncomeTaxes")
+        income_before_tax = fm.get("NetIncomeBeforeTaxes")
+        cash = fm.get("Cash")
+        total_current_assets = fm.get("TotalCurrentAssets")
+        total_inventory = fm.get("TotalInventory")
+        accounts_receivable = fm.get("AccountsReceivable-TradeNet")
+        accounts_payable = fm.get("AccountsPayable")
+        net_ppe = fm.get("Property/Plant/EquipmentTotal-Net")
+        operating_cash_flow = fm.get("CashfromOperatingActivities")
+        capital_expenditures = fm.get("CapitalExpenditures")
+
+        # For the academic composites (Piotroski/Altman/Graham) -- see
+        # migration 76cdab6223dc.
+        shares_outstanding = fm.get("TotalCommonSharesOutstanding")
+        retained_earnings = fm.get("RetainedEarnings(AccumulatedDeficit)")
+        total_liabilities = fm.get("TotalLiabilities")
+
+        # This raw field is NET interest income/expense, not gross
+        # interest expense -- IndianAPI doesn't split the two out. A
+        # company with net interest INCOME (net figure > 0, e.g. TCS)
+        # has no interest burden to cover in the first place, so
+        # "interest expense" is left None rather than a fabricated
+        # negative -- interest coverage is only a meaningful concept for
+        # the net-expense case.
+        _net_interest = fm.get("InterestInc(Exp)Net-Non-OpTotal")
+        interest_expense = (
+            -_net_interest if _net_interest is not None and _net_interest < 0 else None
+        )
+
         roe = (net_profit / total_equity * 100) if net_profit is not None and total_equity else None
         roce = (
             (operating_income / (total_assets - total_current_liabilities) * 100)
@@ -427,6 +465,101 @@ def parse_stock_financials(raw: dict) -> list[dict]:
             (operating_income / revenue * 100) if operating_income is not None and revenue else None
         )
 
+        # --- Prompt 17 Slice A derived ratios -----------------------
+        # Same pattern as roe/roce/etc. above: computed once here from
+        # raw figures, persisted as their own column (see
+        # fundamentals.Annual), not recomputed at query time.
+        gross_margin = (
+            (gross_profit / revenue * 100) if gross_profit is not None and revenue else None
+        )
+        ebitda = (
+            (operating_income + depreciation_amortization)
+            if operating_income is not None and depreciation_amortization is not None
+            else None
+        )
+        ebitda_margin = (ebitda / revenue * 100) if ebitda is not None and revenue else None
+        current_ratio = (
+            (total_current_assets / total_current_liabilities)
+            if total_current_assets is not None and total_current_liabilities
+            else None
+        )
+        quick_ratio = (
+            ((total_current_assets - total_inventory) / total_current_liabilities)
+            if total_current_assets is not None
+            and total_inventory is not None
+            and total_current_liabilities
+            else None
+        )
+        inventory_days = (
+            (total_inventory / cost_of_revenue * 365)
+            if total_inventory is not None and cost_of_revenue
+            else None
+        )
+        receivable_days = (
+            (accounts_receivable / revenue * 365)
+            if accounts_receivable is not None and revenue
+            else None
+        )
+        payable_days = (
+            (accounts_payable / cost_of_revenue * 365)
+            if accounts_payable is not None and cost_of_revenue
+            else None
+        )
+        cash_conversion_cycle = (
+            (inventory_days + receivable_days - payable_days)
+            if inventory_days is not None
+            and receivable_days is not None
+            and payable_days is not None
+            else None
+        )
+        fixed_asset_turnover = (revenue / net_ppe) if revenue is not None and net_ppe else None
+        interest_coverage = (
+            (operating_income / interest_expense)
+            if operating_income is not None and interest_expense
+            else None
+        )
+        net_debt_to_ebitda = (
+            ((total_debt - cash) / ebitda)
+            if total_debt is not None and cash is not None and ebitda
+            else None
+        )
+        roa = (net_profit / total_assets * 100) if net_profit is not None and total_assets else None
+        _effective_tax_rate = (
+            (income_tax_expense / income_before_tax)
+            if income_tax_expense is not None and income_before_tax
+            else None
+        )
+        _invested_capital = (
+            (total_debt + total_equity - cash)
+            if total_debt is not None and total_equity is not None and cash is not None
+            else None
+        )
+        roic = (
+            (operating_income * (1 - _effective_tax_rate) / _invested_capital * 100)
+            if operating_income is not None
+            and _effective_tax_rate is not None
+            and _invested_capital
+            else None
+        )
+        ocf_to_net_profit = (
+            (operating_cash_flow / net_profit)
+            if operating_cash_flow is not None and net_profit
+            else None
+        )
+        # CapitalExpenditures arrives as a negative outflow in the raw
+        # data (confirmed for real: -122916 for Reliance, -4700 for
+        # TCS) -- FCF adds it rather than subtracting.
+        fcf = (
+            (operating_cash_flow + capital_expenditures)
+            if operating_cash_flow is not None and capital_expenditures is not None
+            else None
+        )
+        fcf_capex_intensity = (
+            (abs(capital_expenditures) / revenue * 100)
+            if capital_expenditures is not None and revenue
+            else None
+        )
+
         results.append(
             {
                 "period_type": period_type,
@@ -442,6 +575,44 @@ def parse_stock_financials(raw: dict) -> list[dict]:
                 "equity_multiplier": equity_multiplier,
                 "operating_profit": operating_income,
                 "opm_pct": opm_pct,
+                "gross_profit": gross_profit,
+                "cost_of_revenue": cost_of_revenue,
+                "depreciation_amortization": depreciation_amortization,
+                "interest_expense": interest_expense,
+                "income_tax_expense": income_tax_expense,
+                "income_before_tax": income_before_tax,
+                "total_assets": total_assets,
+                "total_equity": total_equity,
+                "total_debt": total_debt,
+                "cash": cash,
+                "total_current_assets": total_current_assets,
+                "total_current_liabilities": total_current_liabilities,
+                "total_inventory": total_inventory,
+                "accounts_receivable": accounts_receivable,
+                "accounts_payable": accounts_payable,
+                "net_ppe": net_ppe,
+                "operating_cash_flow": operating_cash_flow,
+                "capital_expenditures": capital_expenditures,
+                "shares_outstanding": shares_outstanding,
+                "retained_earnings": retained_earnings,
+                "total_liabilities": total_liabilities,
+                "ebitda": ebitda,
+                "fcf": fcf,
+                "gross_margin": gross_margin,
+                "ebitda_margin": ebitda_margin,
+                "current_ratio": current_ratio,
+                "quick_ratio": quick_ratio,
+                "inventory_days": inventory_days,
+                "receivable_days": receivable_days,
+                "payable_days": payable_days,
+                "cash_conversion_cycle": cash_conversion_cycle,
+                "fixed_asset_turnover": fixed_asset_turnover,
+                "interest_coverage": interest_coverage,
+                "net_debt_to_ebitda": net_debt_to_ebitda,
+                "roa": roa,
+                "roic": roic,
+                "ocf_to_net_profit": ocf_to_net_profit,
+                "fcf_capex_intensity": fcf_capex_intensity,
             }
         )
     return results

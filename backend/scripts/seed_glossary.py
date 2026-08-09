@@ -566,7 +566,988 @@ def _check(entry: dict[str, str]) -> None:
             )
 
 
-GLOSSARY_TERMS: list[dict[str, str]] = GLOSSARY_BATCH_1 + GLOSSARY_BATCH_2
+GLOSSARY_BATCH_3: list[dict[str, str]] = [
+    {
+        "term": "Promoter Pledge Change (QoQ)",
+        "slug": "promoter_pledge_pct_change",
+        "category": "shareholding",
+        "short_definition": (
+            "The change in Promoter Pledge, in percentage points, between the "
+            "two most recent quarterly shareholding pattern filings."
+        ),
+        "long_explanation": (
+            "Shareholding pattern disclosures are filed quarterly. This figure "
+            "is the most recent filing's Promoter Pledge percentage minus the "
+            "prior filing's, expressed in percentage points rather than a "
+            "percent change, since Promoter Pledge is itself already a "
+            "percentage. A positive value means more of the promoter group's "
+            "shares are pledged than in the previous quarter; a negative value "
+            "means fewer. This figure is left blank when a prior quarter's "
+            "filing is not yet available for comparison, rather than treated "
+            "as zero change."
+        ),
+    },
+    {
+        "term": "FII Holding Change (QoQ)",
+        "slug": "fii_pct_change",
+        "category": "shareholding",
+        "short_definition": (
+            "The change in FII Holding, in percentage points, between the two "
+            "most recent quarterly shareholding pattern filings."
+        ),
+        "long_explanation": (
+            "The most recent quarter's FII Holding percentage minus the prior "
+            "quarter's, in percentage points. A positive value means foreign "
+            "institutional ownership increased quarter over quarter; a "
+            "negative value means it decreased. Left blank rather than zero "
+            "when a prior quarter's filing is not yet available."
+        ),
+    },
+    {
+        "term": "DII Holding Change (QoQ)",
+        "slug": "dii_pct_change",
+        "category": "shareholding",
+        "short_definition": (
+            "The change in DII Holding, in percentage points, between the two "
+            "most recent quarterly shareholding pattern filings."
+        ),
+        "long_explanation": (
+            "The most recent quarter's DII (Domestic Institutional Investor) "
+            "Holding percentage minus the prior quarter's, in percentage "
+            "points. A positive value means domestic institutional ownership "
+            "increased quarter over quarter; a negative value means it "
+            "decreased. Left blank rather than zero when a prior quarter's "
+            "filing is not yet available."
+        ),
+    },
+    {
+        "term": "Revenue CAGR (1Y)",
+        "slug": "revenue_cagr_1y",
+        "category": "growth",
+        "short_definition": (
+            "The annual growth rate of revenue over the most recent one-year "
+            "period, based on reported annual figures."
+        ),
+        "long_explanation": (
+            "Compound Annual Growth Rate (CAGR) over one year is simply the "
+            "percentage change in revenue between the most recent reported "
+            "fiscal year and the one before it. Left blank when the prior "
+            "fiscal year's revenue was zero or negative, since a growth rate "
+            "is not a meaningful figure from a non-positive starting point."
+        ),
+    },
+    {
+        "term": "Revenue CAGR (3Y)",
+        "slug": "revenue_cagr_3y",
+        "category": "growth",
+        "short_definition": (
+            "The compound annual growth rate of revenue over the most recent "
+            "three reported fiscal years."
+        ),
+        "long_explanation": (
+            "Compound Annual Growth Rate (CAGR) measures the smoothed annual "
+            "growth rate that would take revenue from its value three fiscal "
+            "years ago to its most recently reported value, calculated as "
+            "(latest / three-years-ago) raised to the power of one-third, "
+            "minus one. Unlike a simple average of yearly changes, CAGR "
+            "accounts for compounding. Left blank when three fiscal years of "
+            "reported history are not yet available, or when the starting "
+            "year's revenue was zero or negative."
+        ),
+    },
+    {
+        "term": "Revenue CAGR (5Y)",
+        "slug": "revenue_cagr_5y",
+        "category": "growth",
+        "short_definition": (
+            "The compound annual growth rate of revenue over the most recent "
+            "five reported fiscal years."
+        ),
+        "long_explanation": (
+            "Compound Annual Growth Rate (CAGR) measures the smoothed annual "
+            "growth rate that would take revenue from its value five fiscal "
+            "years ago to its most recently reported value, calculated as "
+            "(latest / five-years-ago) raised to the power of one-fifth, minus "
+            "one. Left blank when five fiscal years of reported history are "
+            "not yet available, or when the starting year's revenue was zero "
+            "or negative."
+        ),
+    },
+    {
+        "term": "Net Profit CAGR (1Y)",
+        "slug": "net_profit_cagr_1y",
+        "category": "growth",
+        "short_definition": (
+            "The annual growth rate of net profit over the most recent "
+            "one-year period, based on reported annual figures."
+        ),
+        "long_explanation": (
+            "The percentage change in net profit between the most recent "
+            "reported fiscal year and the one before it. Left blank when the "
+            "prior fiscal year's net profit was zero or negative, since a "
+            "growth rate is not a meaningful figure from a non-positive "
+            "starting point -- a swing from a loss to a profit is a change in "
+            "kind, not a percentage growth rate."
+        ),
+    },
+    {
+        "term": "Net Profit CAGR (3Y)",
+        "slug": "net_profit_cagr_3y",
+        "category": "growth",
+        "short_definition": (
+            "The compound annual growth rate of net profit over the most "
+            "recent three reported fiscal years."
+        ),
+        "long_explanation": (
+            "Calculated as (latest net profit / net profit three fiscal years "
+            "ago) raised to the power of one-third, minus one. Left blank "
+            "when three fiscal years of reported history are not yet "
+            "available, or when the starting year's net profit was zero or "
+            "negative."
+        ),
+    },
+    {
+        "term": "Net Profit CAGR (5Y)",
+        "slug": "net_profit_cagr_5y",
+        "category": "growth",
+        "short_definition": (
+            "The compound annual growth rate of net profit over the most "
+            "recent five reported fiscal years."
+        ),
+        "long_explanation": (
+            "Calculated as (latest net profit / net profit five fiscal years "
+            "ago) raised to the power of one-fifth, minus one. Left blank when "
+            "five fiscal years of reported history are not yet available, or "
+            "when the starting year's net profit was zero or negative."
+        ),
+    },
+    {
+        "term": "EPS CAGR (1Y)",
+        "slug": "eps_cagr_1y",
+        "category": "growth",
+        "short_definition": (
+            "The annual growth rate of diluted earnings per share over the "
+            "most recent one-year period."
+        ),
+        "long_explanation": (
+            "The percentage change in diluted earnings per share (EPS) "
+            "between the most recent reported fiscal year and the one before "
+            "it. EPS growth can differ from net profit growth when the number "
+            "of shares outstanding has changed, for instance through a rights "
+            "issue, buyback, or employee stock option exercise. Left blank "
+            "when the prior fiscal year's EPS was zero or negative."
+        ),
+    },
+    {
+        "term": "EPS CAGR (3Y)",
+        "slug": "eps_cagr_3y",
+        "category": "growth",
+        "short_definition": (
+            "The compound annual growth rate of diluted earnings per share "
+            "over the most recent three reported fiscal years."
+        ),
+        "long_explanation": (
+            "Calculated as (latest diluted EPS / EPS three fiscal years ago) "
+            "raised to the power of one-third, minus one. Can differ from Net "
+            "Profit CAGR over the same period when the number of shares "
+            "outstanding has changed. Left blank when three fiscal years of "
+            "reported history are not yet available, or when the starting "
+            "year's EPS was zero or negative."
+        ),
+    },
+    {
+        "term": "EPS CAGR (5Y)",
+        "slug": "eps_cagr_5y",
+        "category": "growth",
+        "short_definition": (
+            "The compound annual growth rate of diluted earnings per share "
+            "over the most recent five reported fiscal years."
+        ),
+        "long_explanation": (
+            "Calculated as (latest diluted EPS / EPS five fiscal years ago) "
+            "raised to the power of one-fifth, minus one. Can differ from Net "
+            "Profit CAGR over the same period when the number of shares "
+            "outstanding has changed. Left blank when five fiscal years of "
+            "reported history are not yet available, or when the starting "
+            "year's EPS was zero or negative."
+        ),
+    },
+    {
+        "term": "Gross Margin",
+        "slug": "gross_margin",
+        "category": "margin",
+        "short_definition": (
+            "Gross profit expressed as a percentage of revenue for the most "
+            "recently reported fiscal year."
+        ),
+        "long_explanation": (
+            "Gross Margin is gross profit -- revenue minus the direct cost of "
+            "producing goods or delivering services -- divided by revenue, "
+            "expressed as a percentage. It reflects profitability before "
+            "operating expenses such as selling, administrative, and research "
+            "costs are subtracted. Left blank for companies, such as banks and "
+            "other financial institutions, whose financial statements are not "
+            "structured around a cost-of-revenue figure."
+        ),
+    },
+    {
+        "term": "EBITDA",
+        "slug": "ebitda",
+        "category": "margin",
+        "short_definition": (
+            "Operating profit with depreciation and amortisation added back, "
+            "for the most recently reported fiscal year."
+        ),
+        "long_explanation": (
+            "Earnings Before Interest, Taxes, Depreciation, and Amortisation "
+            "(EBITDA) is calculated here as operating profit plus depreciation "
+            "and amortisation expense. It is commonly used to compare "
+            "operating profitability across companies with different capital "
+            "structures, tax positions, and asset ages, since it excludes the "
+            "effects of financing decisions and non-cash depreciation charges. "
+            "Left blank when depreciation and amortisation is not separately "
+            "reported, which is the case for some companies including several "
+            "banks."
+        ),
+    },
+    {
+        "term": "EBITDA Margin",
+        "slug": "ebitda_margin",
+        "category": "margin",
+        "short_definition": (
+            "EBITDA expressed as a percentage of revenue for the most "
+            "recently reported fiscal year."
+        ),
+        "long_explanation": (
+            "EBITDA divided by revenue, expressed as a percentage. Left blank "
+            "wherever EBITDA itself is left blank -- see the EBITDA "
+            "definition for when that occurs."
+        ),
+    },
+    {
+        "term": "Current Ratio",
+        "slug": "current_ratio",
+        "category": "efficiency",
+        "short_definition": (
+            "Total current assets divided by total current liabilities, as of "
+            "the most recently reported fiscal year end."
+        ),
+        "long_explanation": (
+            "The Current Ratio compares assets expected to convert to cash "
+            "within a year against liabilities due within a year. A ratio "
+            "above 1 means current assets exceed current liabilities as "
+            "reported at that balance sheet date. Left blank for companies, "
+            "such as banks and other financial institutions, whose balance "
+            "sheets are not structured around a current/non-current asset and "
+            "liability split."
+        ),
+    },
+    {
+        "term": "Quick Ratio",
+        "slug": "quick_ratio",
+        "category": "efficiency",
+        "short_definition": (
+            "Total current assets excluding inventory, divided by total "
+            "current liabilities, as of the most recently reported fiscal "
+            "year end."
+        ),
+        "long_explanation": (
+            "Also known as the acid-test ratio, this is the Current Ratio "
+            "recalculated after subtracting inventory from current assets, "
+            "since inventory can take longer to convert to cash than other "
+            "current assets. Left blank for companies whose balance sheets do "
+            "not report a current/non-current split or an inventory figure, "
+            "which includes banks and some other financial institutions."
+        ),
+    },
+    {
+        "term": "Inventory Days",
+        "slug": "inventory_days",
+        "category": "efficiency",
+        "short_definition": (
+            "The average number of days a company holds inventory before it "
+            "is used or sold, based on the most recently reported fiscal "
+            "year."
+        ),
+        "long_explanation": (
+            "Calculated as inventory divided by cost of revenue, multiplied "
+            "by 365. A lower figure indicates inventory turns over faster "
+            "relative to the cost of goods sold that year. Left blank for "
+            "companies that do not report an inventory figure or a "
+            "cost-of-revenue figure, which includes most banks and some other "
+            "financial and services companies."
+        ),
+    },
+    {
+        "term": "Receivable Days",
+        "slug": "receivable_days",
+        "category": "efficiency",
+        "short_definition": (
+            "The average number of days a company takes to collect payment "
+            "after a sale, based on the most recently reported fiscal year."
+        ),
+        "long_explanation": (
+            "Calculated as accounts receivable divided by revenue, multiplied "
+            "by 365. A lower figure indicates faster collection of amounts "
+            "owed by customers relative to that year's revenue. Left blank "
+            "for companies that do not separately report an accounts "
+            "receivable figure."
+        ),
+    },
+    {
+        "term": "Payable Days",
+        "slug": "payable_days",
+        "category": "efficiency",
+        "short_definition": (
+            "The average number of days a company takes to pay its suppliers, "
+            "based on the most recently reported fiscal year."
+        ),
+        "long_explanation": (
+            "Calculated as accounts payable divided by cost of revenue, "
+            "multiplied by 365. A higher figure indicates a company is taking "
+            "longer, on average, to pay suppliers relative to that year's "
+            "cost of revenue. Left blank for companies that do not separately "
+            "report an accounts payable or cost-of-revenue figure, which "
+            "includes most banks."
+        ),
+    },
+    {
+        "term": "Cash Conversion Cycle",
+        "slug": "cash_conversion_cycle",
+        "category": "efficiency",
+        "short_definition": (
+            "The number of days between paying for inventory and collecting "
+            "cash from the resulting sale, based on the most recently "
+            "reported fiscal year."
+        ),
+        "long_explanation": (
+            "Calculated as Inventory Days plus Receivable Days minus Payable "
+            "Days. A lower or negative figure means a company converts its "
+            "operating activity into cash faster, relative to how long it "
+            "takes to pay its own suppliers. Left blank whenever any of its "
+            "three component figures is left blank, which includes most "
+            "banks and some other financial and services companies."
+        ),
+    },
+    {
+        "term": "Fixed Asset Turnover",
+        "slug": "fixed_asset_turnover",
+        "category": "efficiency",
+        "short_definition": (
+            "Revenue divided by net property, plant, and equipment, for the "
+            "most recently reported fiscal year."
+        ),
+        "long_explanation": (
+            "A measure of how much revenue a company generates per unit of "
+            "its net fixed assets (property, plant, and equipment, after "
+            "accumulated depreciation) as reported at that fiscal year end. "
+            "Typically compared within an industry, since capital intensity "
+            "varies widely by business type."
+        ),
+    },
+    {
+        "term": "Interest Coverage",
+        "slug": "interest_coverage",
+        "category": "leverage",
+        "short_definition": (
+            "Operating profit divided by net interest expense, for the most "
+            "recently reported fiscal year."
+        ),
+        "long_explanation": (
+            "A measure of how many times over a company's operating profit "
+            "could cover its net interest expense for that fiscal year. Left "
+            "blank whenever a company reports net interest income rather than "
+            "net interest expense for the period -- IndianAPI reports these "
+            "two combined as a single net figure rather than separately, and "
+            "coverage is not a meaningful concept for a company with no net "
+            "interest burden to cover in the first place."
+        ),
+    },
+    {
+        "term": "Net Debt / EBITDA",
+        "slug": "net_debt_to_ebitda",
+        "category": "leverage",
+        "short_definition": (
+            "Total debt minus cash, divided by EBITDA, for the most recently "
+            "reported fiscal year."
+        ),
+        "long_explanation": (
+            "A commonly used leverage measure comparing a company's debt, net "
+            "of its cash balance, against its EBITDA for that fiscal year -- "
+            "an approximation of how many years of EBITDA it would take to "
+            "repay net debt at that year's earnings level, holding everything "
+            "else constant. Left blank wherever EBITDA itself is left blank, "
+            "or where total debt or cash is not separately reported."
+        ),
+    },
+    {
+        "term": "ROA",
+        "slug": "roa",
+        "category": "returns",
+        "short_definition": (
+            "Net profit expressed as a percentage of total assets, for the "
+            "most recently reported fiscal year."
+        ),
+        "long_explanation": (
+            "Return on Assets (ROA) measures net profit relative to the total "
+            "assets a company used to generate it over that fiscal year, "
+            "independent of how those assets were financed (debt versus "
+            "equity). Typically compared within an industry, since asset "
+            "intensity varies widely by business type -- a bank, for "
+            "instance, ordinarily shows a much lower ROA than an asset-light "
+            "services company even when both are considered healthy for "
+            "their respective industries."
+        ),
+    },
+    {
+        "term": "ROIC",
+        "slug": "roic",
+        "category": "returns",
+        "short_definition": (
+            "After-tax operating profit expressed as a percentage of invested "
+            "capital, for the most recently reported fiscal year."
+        ),
+        "long_explanation": (
+            "Return on Invested Capital (ROIC) measures after-tax operating "
+            "profit against invested capital -- total debt plus total equity, "
+            "minus cash -- for that fiscal year. The after-tax adjustment uses "
+            "the effective tax rate implied by that year's reported tax "
+            "expense and pre-tax income. Left blank wherever the underlying "
+            "figures (operating profit, tax expense, pre-tax income, debt, "
+            "equity, or cash) are not all separately reported, which includes "
+            "most banks."
+        ),
+    },
+    {
+        "term": "OCF / Net Profit",
+        "slug": "ocf_to_net_profit",
+        "category": "cash_flow",
+        "short_definition": (
+            "Operating cash flow divided by net profit, for the most recently "
+            "reported fiscal year."
+        ),
+        "long_explanation": (
+            "Compares cash actually generated by operating activities against "
+            "reported net profit for the same fiscal year. A ratio "
+            "meaningfully above 1 can indicate net profit understates cash "
+            "generation, for instance due to substantial non-cash depreciation "
+            "or amortisation charges; a ratio below 1 can indicate the "
+            "opposite, for instance due to a build-up in working capital such "
+            "as receivables or inventory. Left blank when that fiscal year's "
+            "net profit was zero."
+        ),
+    },
+    {
+        "term": "Free Cash Flow",
+        "slug": "fcf",
+        "category": "cash_flow",
+        "short_definition": (
+            "Cash generated from operating activities minus capital "
+            "expenditure, for the most recently reported fiscal year."
+        ),
+        "long_explanation": (
+            "Free Cash Flow (FCF) is operating cash flow after subtracting "
+            "the cash spent on capital expenditure -- purchases of property, "
+            "plant, and equipment -- for that fiscal year. It represents cash "
+            "generated by the business that is not required to sustain or "
+            "grow its asset base, before any financing activity such as debt "
+            "repayment or dividends."
+        ),
+    },
+    {
+        "term": "FCF Yield",
+        "slug": "fcf_yield",
+        "category": "cash_flow",
+        "short_definition": (
+            "Free Cash Flow expressed as a percentage of current market " "capitalisation."
+        ),
+        "long_explanation": (
+            "Free Cash Flow for the most recently reported fiscal year, "
+            "divided by the company's current market capitalisation, "
+            "expressed as a percentage. Because it uses a trailing annual "
+            "cash flow figure against a live market value, this figure moves "
+            "with the share price even when the underlying cash flow has not "
+            "changed."
+        ),
+    },
+    {
+        "term": "Capex Intensity",
+        "slug": "fcf_capex_intensity",
+        "category": "cash_flow",
+        "short_definition": (
+            "Capital expenditure expressed as a percentage of revenue, for "
+            "the most recently reported fiscal year."
+        ),
+        "long_explanation": (
+            "The absolute value of capital expenditure -- cash spent on "
+            "property, plant, and equipment -- divided by revenue for that "
+            "fiscal year, expressed as a percentage. A higher figure "
+            "indicates a more capital-intensive business relative to its "
+            "revenue for that year."
+        ),
+    },
+]
+
+GLOSSARY_BATCH_4: list[dict[str, str]] = [
+    {
+        "term": "20 EMA",
+        "slug": "ema_20",
+        "category": "technical",
+        "short_definition": (
+            "A 20-day exponential moving average of the closing price, "
+            "weighting recent days more heavily than a simple average would."
+        ),
+        "long_explanation": (
+            "An Exponential Moving Average (EMA) applies more weight to recent "
+            "prices than a Simple Moving Average (SMA) does, so it responds "
+            "faster to recent price changes. The 20-day EMA is commonly "
+            "referenced alongside longer EMAs, such as the 50-day and "
+            "200-day, and the relationship between price and these averages, "
+            "or between averages of different lengths, is a commonly "
+            "referenced technical pattern -- the EMA figure itself is simply "
+            "a rolling weighted average of past closing prices."
+        ),
+    },
+    {
+        "term": "50 EMA",
+        "slug": "ema_50",
+        "category": "technical",
+        "short_definition": (
+            "A 50-day exponential moving average of the closing price, "
+            "weighting recent days more heavily than a simple average would."
+        ),
+        "long_explanation": (
+            "An Exponential Moving Average (EMA) applies more weight to recent "
+            "prices than a Simple Moving Average (SMA) does, so it responds "
+            "faster to recent price changes than an SMA of the same length. "
+            "The 50-day EMA is commonly referenced alongside shorter and "
+            "longer EMAs -- the figure itself is simply a rolling weighted "
+            "average of past closing prices."
+        ),
+    },
+    {
+        "term": "200 EMA",
+        "slug": "ema_200",
+        "category": "technical",
+        "short_definition": (
+            "A 200-day exponential moving average of the closing price, "
+            "weighting recent days more heavily than a simple average would."
+        ),
+        "long_explanation": (
+            "An Exponential Moving Average (EMA) applies more weight to recent "
+            "prices than a Simple Moving Average (SMA) does. The 200-day EMA "
+            "is a long-window average commonly referenced as a broad trend "
+            "indicator -- the figure itself is simply a rolling weighted "
+            "average of past closing prices over roughly the trailing year of "
+            "trading days."
+        ),
+    },
+    {
+        "term": "Bollinger %B",
+        "slug": "bollinger_pct_b",
+        "category": "technical",
+        "short_definition": (
+            "A closing price's position relative to its 20-day Bollinger "
+            "Bands, where 0 is at the lower band and 1 is at the upper band."
+        ),
+        "long_explanation": (
+            "Bollinger Bands are a 20-day simple moving average of closing "
+            "price, plus and minus two standard deviations of closing price "
+            "over that same window, forming an upper and lower band. %B "
+            "expresses where the current close sits relative to those bands: "
+            "0 means the close is exactly at the lower band, 1 means it is "
+            "exactly at the upper band, and 0.5 means it is at the middle "
+            "moving average. The value can fall below 0 or above 1 when the "
+            "close is outside the bands entirely."
+        ),
+    },
+    {
+        "term": "On-Balance Volume",
+        "slug": "obv",
+        "category": "technical",
+        "short_definition": (
+            "A cumulative running total of trading volume, added on days the "
+            "closing price rises and subtracted on days it falls."
+        ),
+        "long_explanation": (
+            "On-Balance Volume (OBV) is calculated as a running total: each "
+            "day's volume is added to the total if the closing price rose "
+            "from the prior day, subtracted if it fell, and left unchanged if "
+            "the price was flat. Because it is cumulative rather than "
+            "windowed, its absolute level depends on how far back the running "
+            "total began; the direction and rate of change of OBV over time "
+            "is what is commonly referenced, not the level itself."
+        ),
+    },
+    {
+        "term": "Volatility (20D, ann.)",
+        "slug": "volatility_20d",
+        "category": "technical",
+        "short_definition": (
+            "The annualised standard deviation of daily price changes over "
+            "the most recent 20 trading days, expressed as a percentage."
+        ),
+        "long_explanation": (
+            "Calculated as the standard deviation of daily simple returns "
+            "over the trailing 20 trading days, multiplied by the square root "
+            "of 252 (the conventional number of trading days in a year) to "
+            "annualise the figure, then expressed as a percentage. A higher "
+            "figure indicates larger day-to-day price swings over that recent "
+            "window; it describes past price movement and does not predict "
+            "future movement."
+        ),
+    },
+    {
+        "term": "Volume Ratio",
+        "slug": "volume_ratio",
+        "category": "technical",
+        "short_definition": (
+            "A day's trading volume divided by its trailing 20-day average " "volume."
+        ),
+        "long_explanation": (
+            "Compares a single day's traded volume against the average daily "
+            "volume over the trailing 20 trading days, which includes that "
+            "day itself. A ratio above 1 means that day's volume was above "
+            "its recent average; a ratio below 1 means it was below average."
+        ),
+    },
+    {
+        "term": "Distance from 52W High",
+        "slug": "high_52wk_distance",
+        "category": "technical",
+        "short_definition": (
+            "How far the current closing price sits below the highest "
+            "closing price of the trailing 52 weeks, as a percentage."
+        ),
+        "long_explanation": (
+            "Calculated as (current close minus 52-week high) divided by the "
+            "52-week high, expressed as a percentage. The figure is zero when "
+            "the current close equals the 52-week high, and negative "
+            "whenever the close sits below it -- a more negative figure means "
+            "the current price is further below its highest closing price "
+            "over the trailing year."
+        ),
+    },
+    {
+        "term": "Gross Margin Change (1Y)",
+        "slug": "gross_margin_change_1y",
+        "category": "margin",
+        "short_definition": (
+            "The change in Gross Margin, in percentage points, between the "
+            "most recent reported fiscal year and the one before it."
+        ),
+        "long_explanation": (
+            "The most recent fiscal year's Gross Margin percentage minus the "
+            "prior fiscal year's, expressed in percentage points rather than "
+            "a percent change, since Gross Margin is itself already a "
+            "percentage. Left blank wherever Gross Margin itself is left "
+            "blank for either year -- see the Gross Margin definition for "
+            "when that occurs."
+        ),
+    },
+    {
+        "term": "EBITDA Margin Change (1Y)",
+        "slug": "ebitda_margin_change_1y",
+        "category": "margin",
+        "short_definition": (
+            "The change in EBITDA Margin, in percentage points, between the "
+            "most recent reported fiscal year and the one before it."
+        ),
+        "long_explanation": (
+            "The most recent fiscal year's EBITDA Margin percentage minus the "
+            "prior fiscal year's, in percentage points. Left blank wherever "
+            "EBITDA Margin itself is left blank for either year."
+        ),
+    },
+    {
+        "term": "Net Margin Change (1Y)",
+        "slug": "net_margin_change_1y",
+        "category": "margin",
+        "short_definition": (
+            "The change in Net Margin, in percentage points, between the "
+            "most recent reported fiscal year and the one before it."
+        ),
+        "long_explanation": (
+            "The most recent fiscal year's Net Margin percentage minus the "
+            "prior fiscal year's, in percentage points."
+        ),
+    },
+    {
+        "term": "Operating Margin Change (1Y)",
+        "slug": "opm_pct_change_1y",
+        "category": "margin",
+        "short_definition": (
+            "The change in Operating Margin (OPM%), in percentage points, "
+            "between the most recent reported fiscal year and the one "
+            "before it."
+        ),
+        "long_explanation": (
+            "The most recent fiscal year's Operating Margin percentage minus "
+            "the prior fiscal year's, in percentage points."
+        ),
+    },
+    {
+        "term": "Revenue Growth (QoQ)",
+        "slug": "revenue_growth_qoq",
+        "category": "growth",
+        "short_definition": (
+            "The percentage change in revenue between the most recently "
+            "reported quarter and the quarter immediately before it."
+        ),
+        "long_explanation": (
+            "Quarter-over-quarter (QoQ) growth compares a company's most "
+            "recently reported quarterly revenue against the quarter "
+            "immediately preceding it. Because many businesses have seasonal "
+            "patterns, QoQ growth can look markedly different from "
+            "year-over-year growth for the same company. Left blank when the "
+            "prior quarter's revenue was zero or negative, or when a prior "
+            "quarter's figures are not yet available."
+        ),
+    },
+    {
+        "term": "Revenue Growth (YoY)",
+        "slug": "revenue_growth_yoy",
+        "category": "growth",
+        "short_definition": (
+            "The percentage change in revenue between the most recently "
+            "reported quarter and the same quarter one year earlier."
+        ),
+        "long_explanation": (
+            "Year-over-year (YoY) growth compares a company's most recently "
+            "reported quarterly revenue against the same quarter a year "
+            "earlier, which accounts for seasonal patterns that a "
+            "quarter-over-quarter comparison would not. Left blank when the "
+            "prior year's same quarter revenue was zero or negative, or when "
+            "four quarters of prior history are not yet available."
+        ),
+    },
+    {
+        "term": "Net Profit Growth (QoQ)",
+        "slug": "net_profit_growth_qoq",
+        "category": "growth",
+        "short_definition": (
+            "The percentage change in net profit between the most recently "
+            "reported quarter and the quarter immediately before it."
+        ),
+        "long_explanation": (
+            "Quarter-over-quarter (QoQ) growth compares a company's most "
+            "recently reported quarterly net profit against the quarter "
+            "immediately preceding it. Left blank when the prior quarter's "
+            "net profit was zero or negative, since a growth rate is not a "
+            "meaningful figure from a non-positive starting point, or when a "
+            "prior quarter's figures are not yet available."
+        ),
+    },
+    {
+        "term": "Net Profit Growth (YoY)",
+        "slug": "net_profit_growth_yoy",
+        "category": "growth",
+        "short_definition": (
+            "The percentage change in net profit between the most recently "
+            "reported quarter and the same quarter one year earlier."
+        ),
+        "long_explanation": (
+            "Year-over-year (YoY) growth compares a company's most recently "
+            "reported quarterly net profit against the same quarter a year "
+            "earlier. Left blank when the prior year's same quarter net "
+            "profit was zero or negative, or when four quarters of prior "
+            "history are not yet available."
+        ),
+    },
+    {
+        "term": "EPS Growth (QoQ)",
+        "slug": "eps_growth_qoq",
+        "category": "growth",
+        "short_definition": (
+            "The percentage change in diluted earnings per share between the "
+            "most recently reported quarter and the quarter immediately "
+            "before it."
+        ),
+        "long_explanation": (
+            "Quarter-over-quarter (QoQ) growth in diluted earnings per share "
+            "(EPS). Can differ from Net Profit Growth (QoQ) over the same "
+            "period when the number of shares outstanding has changed. Left "
+            "blank when the prior quarter's EPS was zero or negative, or when "
+            "a prior quarter's figures are not yet available."
+        ),
+    },
+    {
+        "term": "EPS Growth (YoY)",
+        "slug": "eps_growth_yoy",
+        "category": "growth",
+        "short_definition": (
+            "The percentage change in diluted earnings per share between the "
+            "most recently reported quarter and the same quarter one year "
+            "earlier."
+        ),
+        "long_explanation": (
+            "Year-over-year (YoY) growth in diluted earnings per share (EPS). "
+            "Can differ from Net Profit Growth (YoY) over the same period "
+            "when the number of shares outstanding has changed. Left blank "
+            "when the prior year's same quarter EPS was zero or negative, or "
+            "when four quarters of prior history are not yet available."
+        ),
+    },
+    {
+        "term": "PEG Ratio",
+        "slug": "peg_ratio",
+        "category": "valuation",
+        "short_definition": (
+            "P/E divided by the 3-year earnings-per-share compound annual " "growth rate."
+        ),
+        "long_explanation": (
+            "The Price/Earnings to Growth (PEG) ratio divides a company's P/E "
+            "by its EPS CAGR (3Y), expressed as a plain number rather than a "
+            "percentage in the denominator. It is commonly used to relate a "
+            "P/E multiple to the growth rate behind it, since a high P/E can "
+            "look very different when accompanied by a high or low growth "
+            "rate. Left blank when EPS CAGR (3Y) is itself left blank or is "
+            "zero or negative -- a negative growth rate makes the ratio's "
+            "sign flip in a way that is not a standard convention here."
+        ),
+    },
+    {
+        "term": "Earnings Yield",
+        "slug": "earnings_yield",
+        "category": "valuation",
+        "short_definition": (
+            "Diluted earnings per share expressed as a percentage of the "
+            "current share price -- the inverse of P/E."
+        ),
+        "long_explanation": (
+            "Earnings Yield is diluted EPS divided by the current share "
+            "price, expressed as a percentage -- mathematically the inverse "
+            "of P/E (100 divided by P/E gives the same figure). It is "
+            "sometimes preferred over P/E for comparison purposes because it "
+            "remains a well-defined number even when earnings are very small, "
+            "whereas P/E can become an extreme value in that case."
+        ),
+    },
+    {
+        "term": "Price / FCF",
+        "slug": "price_to_fcf",
+        "category": "cash_flow",
+        "short_definition": (
+            "Market capitalisation divided by Free Cash Flow for the most "
+            "recently reported fiscal year."
+        ),
+        "long_explanation": (
+            "Compares a company's current total market value against the "
+            "free cash flow it generated in its most recently reported "
+            "fiscal year, analogous to P/E but using free cash flow instead "
+            "of net profit as the denominator. Left blank when that fiscal "
+            "year's Free Cash Flow was zero or negative."
+        ),
+    },
+    {
+        "term": "Dividend Yield",
+        "slug": "dividend_yield",
+        "category": "valuation",
+        "short_definition": (
+            "Dividends paid per share over the trailing 12 months, expressed "
+            "as a percentage of the current share price."
+        ),
+        "long_explanation": (
+            "Sums all per-share dividend amounts with an ex-dividend date in "
+            "the trailing 12 months, then divides by the current share "
+            "price, expressed as a percentage. Because it uses a trailing "
+            "figure against a live share price, this figure moves with the "
+            "share price even when the underlying dividend amount has not "
+            "changed. Left blank for a company with no dividend recorded in "
+            "the trailing 12 months."
+        ),
+    },
+    {
+        "term": "Payout Ratio",
+        "slug": "payout_ratio",
+        "category": "valuation",
+        "short_definition": (
+            "Dividends paid per share over the trailing 12 months, expressed "
+            "as a percentage of diluted earnings per share."
+        ),
+        "long_explanation": (
+            "The proportion of a company's per-share earnings paid out as "
+            "dividends, calculated as trailing-12-month dividends per share "
+            "divided by diluted EPS, expressed as a percentage. A figure "
+            "above 100% means a company paid out more per share in dividends "
+            "over that period than it earned per share. Left blank when EPS "
+            "was zero or negative, or when no dividend was recorded in the "
+            "trailing 12 months."
+        ),
+    },
+    {
+        "term": "Piotroski F-Score",
+        "slug": "piotroski_f_score",
+        "category": "composite",
+        "short_definition": (
+            "A 0-9 score summing nine profitability, leverage, and "
+            "efficiency criteria, each worth one point if met, based on a "
+            "published methodology (Piotroski, 2000)."
+        ),
+        "long_explanation": (
+            "The Piotroski F-Score checks nine yes/no criteria against a "
+            "company's two most recently reported fiscal years, covering "
+            "profitability (positive return on assets, positive operating "
+            "cash flow, improving return on assets, operating cash flow "
+            "exceeding net profit), leverage and liquidity (a lower debt "
+            "ratio, an improved current ratio, no increase in shares "
+            "outstanding), and operating efficiency (an improved gross margin, "
+            "an improved asset turnover), awarding one point per criterion "
+            "met. This implementation uses total debt divided by total "
+            "assets for the leverage criterion, since a separate long-term "
+            "debt figure is not available from the underlying data source -- "
+            "a disclosed variation from the original methodology's specific "
+            "use of long-term debt. Left blank when two full fiscal years of "
+            "reported history are not yet available."
+        ),
+    },
+    {
+        "term": "Altman Z-Score",
+        "slug": "altman_z_score",
+        "category": "composite",
+        "short_definition": (
+            "A weighted combination of five balance sheet and market-value "
+            "ratios, based on a published methodology (Altman, 1968) "
+            "originally developed to assess bankruptcy risk."
+        ),
+        "long_explanation": (
+            "The Altman Z-Score combines five ratios -- working capital to "
+            "total assets, retained earnings to total assets, operating "
+            "profit to total assets, market capitalisation to total "
+            "liabilities, and revenue to total assets -- each multiplied by a "
+            "fixed weight from the original published methodology and summed. "
+            "It was originally developed using data from manufacturing "
+            "companies and is left blank here for banks and other financial "
+            "institutions, whose financial statements are not structured "
+            "around the current-asset, current-liability, and "
+            "total-liabilities figures the formula needs."
+        ),
+    },
+    {
+        "term": "Graham Number",
+        "slug": "graham_number",
+        "category": "composite",
+        "short_definition": (
+            "The square root of 22.5 times diluted earnings per share times "
+            "book value per share, a published formula (Benjamin Graham) "
+            "intended as an upper estimate of fair value for a defensive "
+            "investor."
+        ),
+        "long_explanation": (
+            "Calculated as the square root of (22.5 x diluted EPS x book "
+            "value per share), where book value per share is derived here as "
+            "current share price divided by P/B. The constant 22.5 in the "
+            "original published formula corresponds to a P/E of 15 and a P/B "
+            "of 1.5 multiplied together. Left blank for a company reporting a "
+            "loss (EPS at or below zero) or where book value per share cannot "
+            "be computed, since the formula is undefined in both cases."
+        ),
+    },
+]
+
+GLOSSARY_TERMS: list[dict[str, str]] = (
+    GLOSSARY_BATCH_1 + GLOSSARY_BATCH_2 + GLOSSARY_BATCH_3 + GLOSSARY_BATCH_4
+)
 
 db = SessionLocal()
 

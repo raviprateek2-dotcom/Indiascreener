@@ -397,6 +397,44 @@ def _write_fundamentals(db: Session, symbol: str, raw: dict) -> None:
             row.equity_multiplier = period["equity_multiplier"]
             row.operating_profit = period["operating_profit"]
             row.opm_pct = period["opm_pct"]
+            row.gross_profit = period["gross_profit"]
+            row.cost_of_revenue = period["cost_of_revenue"]
+            row.depreciation_amortization = period["depreciation_amortization"]
+            row.interest_expense = period["interest_expense"]
+            row.income_tax_expense = period["income_tax_expense"]
+            row.income_before_tax = period["income_before_tax"]
+            row.total_assets = period["total_assets"]
+            row.total_equity = period["total_equity"]
+            row.total_debt = period["total_debt"]
+            row.cash = period["cash"]
+            row.total_current_assets = period["total_current_assets"]
+            row.total_current_liabilities = period["total_current_liabilities"]
+            row.total_inventory = period["total_inventory"]
+            row.accounts_receivable = period["accounts_receivable"]
+            row.accounts_payable = period["accounts_payable"]
+            row.net_ppe = period["net_ppe"]
+            row.operating_cash_flow = period["operating_cash_flow"]
+            row.capital_expenditures = period["capital_expenditures"]
+            row.ebitda = period["ebitda"]
+            row.fcf = period["fcf"]
+            row.gross_margin = period["gross_margin"]
+            row.ebitda_margin = period["ebitda_margin"]
+            row.current_ratio = period["current_ratio"]
+            row.quick_ratio = period["quick_ratio"]
+            row.inventory_days = period["inventory_days"]
+            row.receivable_days = period["receivable_days"]
+            row.payable_days = period["payable_days"]
+            row.cash_conversion_cycle = period["cash_conversion_cycle"]
+            row.fixed_asset_turnover = period["fixed_asset_turnover"]
+            row.interest_coverage = period["interest_coverage"]
+            row.net_debt_to_ebitda = period["net_debt_to_ebitda"]
+            row.roa = period["roa"]
+            row.roic = period["roic"]
+            row.ocf_to_net_profit = period["ocf_to_net_profit"]
+            row.fcf_capex_intensity = period["fcf_capex_intensity"]
+            row.shares_outstanding = period["shares_outstanding"]
+            row.retained_earnings = period["retained_earnings"]
+            row.total_liabilities = period["total_liabilities"]
         else:  # Interim -> quarterly
             q = _quarterly_label(period["end_date"])
             if q is None:
@@ -565,13 +603,16 @@ async def ingest_price_technicals_daily(ctx: dict[str, Any]) -> None:
 
 
 async def _ingest_price_technicals_one(db: Session, client: IndianApiClient, symbol: str) -> None:
-    # period=6m confirmed daily granularity (~121 points) — period=1m is
+    # period=1yr confirmed daily granularity (~245 points, real-tested
+    # against RELIANCE -- see PROJECT_STATUS.md's Prompt 17 session) —
+    # extended from the original 6m (~121 points) specifically to have
+    # enough real history for EMA-200 (needs 200+ closes). period=1m is
     # also daily but only ~21 points, not enough for MACD's 26-period
     # slow EMA (found via a real smoke test: macd came back None for
     # every row with period=1m). period=3yr+ is weekly, not daily. See
     # docs/PROMPT3_DATA_DICTIONARY.md.
     raw = await client.get_object(
-        "/historical_data", {"stock_name": symbol, "period": "6m", "filter": "price"}
+        "/historical_data", {"stock_name": symbol, "period": "1yr", "filter": "price"}
     )
     record_call(db, "/historical_data")
     parsed = parsers.parse_historical_data(raw)
@@ -594,6 +635,26 @@ async def _ingest_price_technicals_one(db: Session, client: IndianApiClient, sym
 
     rsi_series = technicals.compute_rsi_14(closes_f)
     macd_series, signal_series = technicals.compute_macd(closes_f)
+    ema_20_series = technicals.compute_ema(closes_f, 20)
+    ema_50_series = technicals.compute_ema(closes_f, 50)
+    ema_200_series = technicals.compute_ema(closes_f, 200)
+    bollinger_series = technicals.compute_bollinger_pct_b(closes_f)
+    volatility_series = technicals.compute_annualized_volatility(closes_f)
+
+    # OBV and volume ratio need a complete volume series aligned to
+    # `dates` -- same all-or-nothing discipline as the closes guard
+    # above (a series with holes shouldn't silently compute a
+    # cumulative or windowed figure over gaps). Missing entirely for
+    # this one company/run leaves obv/volume_ratio None for every row,
+    # not a partial or interpolated series.
+    volumes_raw = [_to_float(volume_points.get(d)) for d in dates]
+    if any(v is None for v in volumes_raw):
+        obv_series: list[float | None] = [None] * len(dates)
+        volume_ratio_series: list[float | None] = [None] * len(dates)
+    else:
+        volumes_f: list[float] = volumes_raw  # type: ignore[assignment]
+        obv_series = technicals.compute_obv(closes_f, volumes_f)
+        volume_ratio_series = technicals.compute_volume_ratio(volumes_f)
 
     prev_close: float | None = None
     for i, date_str in enumerate(dates):
@@ -633,6 +694,13 @@ async def _ingest_price_technicals_one(db: Session, client: IndianApiClient, sym
         tech_existing.rsi_14 = rsi_series[i]
         tech_existing.macd = macd_series[i]
         tech_existing.macd_signal = signal_series[i]
+        tech_existing.ema_20 = ema_20_series[i]
+        tech_existing.ema_50 = ema_50_series[i]
+        tech_existing.ema_200 = ema_200_series[i]
+        tech_existing.bollinger_pct_b = bollinger_series[i]
+        tech_existing.obv = obv_series[i]
+        tech_existing.volatility_20d = volatility_series[i]
+        tech_existing.volume_ratio = volume_ratio_series[i]
 
     db.commit()
 

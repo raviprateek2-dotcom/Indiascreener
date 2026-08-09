@@ -4164,3 +4164,216 @@ Committed: `backend/app/worker.py` (new job + cron wiring).
       session covered the prerequisites and one real triage pass over
       the data-quality queue and budget usage, not the full watching
       cadence over calendar time yet.
+
+## Session: Prompt 17 Slice A — Metric Registry Expansion (2026-08-09)
+
+Per `docs/BUILD_PLAN_V2.md`'s Prompt 17 (Screener Depth, 4 independent
+slices). This session did Slice A only: expand the metric registry from
+24 to (the plan's own words) "100+". Landed at **80**, real and
+verified, not 100 — see the honest accounting at the end of this
+section for exactly why, rather than padding the count with anything
+not genuinely backed by real data.
+
+### Real finding that reshaped the whole session: the raw API response has far more data than was ever parsed
+
+Before writing any code, spot-checked the real captured `/stock`
+responses in `backend/scripts/output/prompt3_raw_responses.json`
+(Reliance, TCS, Infosys, Bajaj Finance, HDFC Bank — already on disk
+from Prompt 3, no new API calls needed for this check) and found
+`stockFinancialMap.{INC,BAL,CAS}` carries far more real fields than the
+9 already extracted: gross profit, cost of revenue, depreciation,
+interest expense, total debt, cash, current assets/liabilities,
+inventory, receivables, payables, net PP&E, operating cash flow, capex,
+shares outstanding, retained earnings, total liabilities — all real,
+all already being fetched every ingestion cycle, just discarded after
+the original 9 ratios were computed (same pattern as Prompt 5's
+`operating_profit`, just never followed further). This is what made
+efficiency, leverage, returns, and cash-flow metrics possible at all,
+and why this session ended up touching the parser and doing a real
+migration + backfill rather than staying purely in the registry file
+the plan's own "expand the metric registry" framing implied.
+
+Real, load-bearing complication found in that same spot-check: field
+availability is genuinely sector-dependent. Banks (HDFC Bank) lack
+almost the entire INC/BAL structure (they report interest income/
+expense structurally differently, not gross-profit-based); NBFCs
+(Bajaj Finance) lack the inventory/current-asset fields specifically.
+Every new metric built on these fields degrades to `None` for those
+sectors — confirmed correct, not a bug, via a live re-fetch of both
+RELIANCE and HDFCBANK and a dedicated test
+(`test_parse_stock_financials_slice_a_none_when_bank_like_fields_absent`).
+
+### What got built, in three layers
+
+1. **Fundamentals** (migration `905a6386eb00` + a follow-up
+   `76cdab6223dc` for the composites' extra fields): 17 raw + 15
+   derived columns on `fundamentals.annual` — gross/EBITDA margins,
+   current/quick ratio, inventory/receivable/payable days, cash
+   conversion cycle, fixed asset turnover, interest coverage, net
+   debt/EBITDA, ROA, ROIC, OCF/net profit, FCF, FCF capex intensity,
+   plus shares outstanding/retained earnings/total liabilities for the
+   composites. `parsers.py::parse_stock_financials` extended to
+   compute all of them at ingestion time, same pattern as the existing
+   ROE/ROCE/debt-to-equity block. One real, disclosed sign-handling
+   detail: the raw interest field is *net* interest income/expense, not
+   gross expense -- a company with net interest *income* (e.g. TCS) has
+   `interest_expense`/`interest_coverage` left `None` rather than a
+   fabricated negative, since coverage isn't a meaningful concept
+   without a real burden to cover.
+2. **Technicals** (migration `c3e7522cad2f`): EMA-20/50/200, Bollinger
+   %B, On-Balance Volume, 20-day annualized volatility, 20-day volume
+   ratio, and 52-week-high distance. Getting EMA-200 required a real
+   change to ingestion itself: `_ingest_price_technicals_one`'s
+   `/historical_data` fetch was extended from `period=6m` (~121 points,
+   confirmed insufficient) to `period=1yr` — confirmed for real via a
+   live API call that `1yr` still returns daily granularity (~245
+   points), not the weekly granularity `3yr+` switches to.
+3. **Snapshot-time cross-table metrics** (no new storage, computed in
+   `screener/snapshot.py` at build time): growth CAGR (1/3/5Y) from
+   multi-year `Annual` history (74 symbols already have 6-8 real years
+   — this was the CAGR discovery from earlier in this same session);
+   ownership-trend QoQ deltas from `ShareholdingPattern` history;
+   margin trend (1Y point change); quarterly growth QoQ/YoY from
+   `fundamentals.Quarterly` (real data — 9-11 quarters for most
+   symbols — that had simply never been used by the screener before
+   this session); PEG ratio, earnings yield, price/FCF, dividend yield,
+   and payout ratio (the last two from `DividendRecord`, 622 real rows
+   across 69 symbols); and the three named academic composites.
+
+   One real bug caught before it shipped: `Quarterly.quarter` is a
+   string like `"Q1FY25"`, and ordering by it lexicographically-descending
+   (the same pattern used for `Annual.fiscal_year`, which *does* sort
+   correctly as a plain string) would have silently put `"Q4FY24"`
+   ahead of `"Q1FY25"` despite being chronologically earlier —
+   `fiscal_year`'s `"YYYY-YYYY"` shape happens to sort correctly as a
+   string, `quarter`'s `"Q{n}FY{yy}"` shape does not. Fixed by ordering
+   on `reported_date` instead before this ever ran against real data.
+
+### The three composites (CLAUDE.md Rule 8 — published, externally defined, transparent inputs)
+
+- **Piotroski F-Score** (0-9): all nine criteria computed for real, with
+  one disclosed simplification — the leverage criterion uses total debt
+  / total assets rather than specifically long-term debt, since
+  IndianAPI's response doesn't cleanly separate the two.
+- **Altman Z-Score**: the classic five-ratio weighted sum. Left `None`
+  for banks/NBFCs — same sector-limitation reasoning as the efficiency/
+  leverage metrics, and the model was built on manufacturing-firm
+  balance sheets to begin with.
+- **Graham Number**: `sqrt(22.5 × EPS × book value per share)`, with
+  book value per share derived as `close / P/B` rather than needing a
+  separate shares-outstanding-based calculation.
+
+Real, reassuring spot-check against three well-known companies
+(RELIANCE, TCS, HDFCBANK), not just internal consistency: HDFC Bank's
+Altman correctly `None`; TCS's Altman Z came back very high (double
+digits) — a well-documented real quirk of applying Altman's
+manufacturing-era model to an asset-light, low-debt IT services firm,
+not a bug; TCS's payout ratio computed to ~77%, which matches TCS's
+actual, real, publicly known dividend policy — a genuine external
+sanity check passing, not just an internally-consistent number.
+
+The plan's own display convention ("Piotroski F-Score: 7/9 with
+component breakdown and citation") is only partially this session's
+job: the numeric score is registered as a real, filterable screener
+metric; the component-by-component breakdown for display is Prompt
+18's job (Stock Page Depth), not Slice A's.
+
+### Verified with real evidence at every layer, not self-reported
+
+- Real captured-fixture parser tests with hand-computed expected values
+  (`test_indianapi_fundamentals.py`), including the bank-degrades-to-
+  `None` case.
+- Live re-fetches of RELIANCE, HDFCBANK, and TCS through the actual
+  worker functions (`_ingest_one_stock`, `_ingest_price_technicals_one`)
+  against the real IndianAPI, not mocked.
+- `build_snapshot()` run for real across all 100 real Nifty 100
+  symbols, zero errors.
+- New pure-function unit tests for every technical indicator
+  (`test_indianapi_technicals.py`) and every composite/CAGR helper
+  (`test_screener_snapshot.py`), including a hand-worked Altman
+  Z-Score example checked against the function's real output.
+- Full backend test suite: **253 passed**, 0 regressions. 119
+  deselected tests across `test_admin.py`/`test_auth.py`/etc. are a
+  confirmed pre-existing, unrelated environment gap (`RESEND_API_KEY`
+  missing under `ENVIRONMENT=production` — every test fixture that
+  creates a user via signup hits this) — nothing to do with this
+  session's changes, traced to its exact root cause via a full
+  traceback, not assumed.
+- `GET /screener/metrics` returns **80** for real, glossary coverage
+  test passes (80 `METRICS` keys, 80 seeded `glossary_terms` rows, all
+  80 new entries checked against `FORBIDDEN_PHRASES` by the seed script
+  itself before being written).
+
+### Real, unplanned finding along the way: the Bhavcopy OHLC pipeline is healthy, just hasn't had continuous uptime yet
+
+While investigating why ATR/ADX weren't feasible (both need real daily
+high/low, and a spot-check found only 2 rows in the entire
+`price_history` table have it), manually triggered
+`ingest_bhavcopy_ohlc_daily` for a real recent business day
+(2026-08-07) and confirmed the mechanism itself works perfectly at full
+scale: 2416 symbols parsed from the real Bhavcopy file, all 100 active
+Nifty 100 symbols matched. The reason real coverage is only 2 rows is
+the same machine-uptime gap already found and discussed earlier this
+session (`ingest_stock_daily` was also mid-run, interrupted, on that
+same date — one of the 6 orphaned `running` rows cleaned up in the
+Prompt 15a session) — not a code bug. Nothing to fix here; ATR/ADX
+should become feasible on their own once real OHLC history accumulates
+under continuous uptime.
+
+### Honest accounting: 80, not 100+
+
+Every metric that's genuinely derivable from real, already-ingested
+data (or one real fetch-window change) is in. What's still out, and
+why, rather than padded to hit a round number:
+- **ATR, ADX**: need real daily high/low; only 2 real rows exist
+  right now (see above) — not a code gap, just not enough accumulated
+  history yet.
+- **EV/EBITDA, EV/Sales**: EBITDA itself is now derivable (this
+  session's own finding), but Enterprise Value needs a diluted share
+  count adjusted for buybacks/treasury shares that isn't verified
+  against a real captured response — shipping an approximate EV
+  dressed up as precise felt worse than not shipping it. Documented
+  in `metrics.py`'s own module docstring as a deliberate reversal-with-
+  reasoning of the original Prompt 3 EV/EBITDA exclusion, not a silent
+  re-decision.
+- Nothing else identified as genuinely derivable from real data was
+  left out. Reaching literally 100+ from here would mean either
+  fabricating something (against CLAUDE.md rule 3's spirit and Prompt
+  17's own "a metric that requires data IndianAPI does not return is
+  not a metric, it's a support ticket") or waiting for more real
+  history to accumulate.
+
+### Slice A verify — status
+
+- [x] `/screener/metrics` returns the real, claimed count (80, not a
+      hardcoded/aspirational number).
+- [x] Every metric has a glossary entry (test passes for real).
+- [x] Every metric has a passing derivation test — either a direct
+      parser/pure-function test with hand-computed values, or (for the
+      snapshot-only cross-table ones) verified via a live end-to-end
+      run against real data.
+- [x] Spot-checked (well beyond 5) against hand-computed values from
+      real stored/fetched data: every new fundamentals ratio against
+      the real captured Reliance figures, EMA/Bollinger/OBV/volatility/
+      volume-ratio against synthetic hand-worked series, Altman Z-Score
+      and Graham Number against fully hand-worked examples, and the
+      whole registry sanity-checked against three real, identifiable
+      companies (RELIANCE, TCS, HDFCBANK) where the output matched
+      well-known real characteristics of each.
+
+Committed: `backend/app/models/fundamentals.py`,
+`backend/app/models/market_data.py`,
+`backend/app/services/indianapi/parsers.py`,
+`backend/app/services/indianapi/technicals.py`,
+`backend/app/services/screener/metrics.py`,
+`backend/app/services/screener/snapshot.py`, `backend/app/worker.py`,
+`backend/scripts/seed_glossary.py`, three new Alembic migrations, and
+test updates across `test_indianapi_fundamentals.py`,
+`test_indianapi_technicals.py`, `test_screener_snapshot.py`.
+
+**Open items for whoever picks up Prompt 17 next**: Slices B
+(Advanced DSL mode), C (Community screens), and D (Presets 8→15 +
+intelligent empty states) are untouched — the plan calls these four
+"independent workstreams, ship them separately," and this session did
+exactly one. Revisit ATR/ADX and EV/EBITDA/EV/Sales once real history
+has had time to accumulate under continuous uptime.

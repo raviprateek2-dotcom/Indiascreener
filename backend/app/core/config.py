@@ -97,6 +97,20 @@ class Settings(BaseSettings):
     # made once there's real production traffic to look at.
     sentry_traces_sample_rate: float = 0.0
 
+    # --- Prompt 20: web push (VAPID) ---
+    # Optional, same posture as resend_api_key: app/services/push.py falls
+    # back to a logged no-op when unset rather than blocking local dev on
+    # generating a real VAPID keypair. Must be set for real push to ever
+    # be sent. Generate a pair with `vapid_gen_keys` (pywebpush's own CLI,
+    # or `python -c "from py_vapid import Vapid; ..."`) -- never reuse a
+    # keypair across environments, since it's the identity push services
+    # authenticate the sender by.
+    vapid_public_key: str | None = None
+    vapid_private_key: str | None = None
+    # A contact URI, required by the VAPID spec (RFC 8292) so a push
+    # service operator has somewhere to reach the sender about abuse.
+    vapid_subject: str = "mailto:support@indiscreener.local"
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"

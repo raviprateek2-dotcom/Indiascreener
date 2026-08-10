@@ -96,6 +96,72 @@ def send_alert_digest_email(*, to: str, lines: list[str], manage_url: str | None
     )
 
 
+def send_daily_digest_email(
+    *,
+    to: str,
+    moves: list[dict],
+    news: list[dict],
+    upcoming_actions: list[dict],
+    screen_changes: list[dict],
+    manage_url: str | None = None,
+) -> None:
+    """
+    Prompt 20's 08:30 IST pre-market digest. Scoped to watchlist moves/
+    news/corporate-actions (reusing watchlist.build_digest's existing
+    content) plus screen membership changes -- deliberately not also
+    pulling in the market-wide "global cues" briefing (market/briefing,
+    Prompt 7/19): that's a separate service with its own content, and
+    folding it in here wasn't required by Prompt 20's own Verify
+    checklist. Noted as a real, disclosed scope boundary rather than a
+    silently dropped requirement -- see PROJECT_STATUS.md.
+
+    Same "state a fact and stop" posture as send_alert_digest_email:
+    no urgency language, SCREENING_DISCLAIMER always present.
+    """
+    manage_url = manage_url or f"{settings.frontend_base_url}/watchlist"
+
+    def _html_section(title: str, items: list[str]) -> str:
+        if not items:
+            return ""
+        rows = "".join(f"<li>{item}</li>" for item in items)
+        return f"<p><strong>{title}</strong></p><ul>{rows}</ul>"
+
+    def _text_section(title: str, items: list[str]) -> str:
+        if not items:
+            return ""
+        return f"{title}:\n" + "\n".join(f"- {item}" for item in items) + "\n\n"
+
+    move_lines = [
+        f"{m['symbol']}: {m['change_pct']:+.2f}% ({m['from_date']} to {m['to_date']})"
+        for m in moves
+    ]
+    news_lines = [f"{n['symbol']}: {n['title']}" for n in news]
+    action_lines = [f"{a['symbol']}: {a['type']} on {a['action_date']}" for a in upcoming_actions]
+    screen_lines = [
+        f"\"{s['screen_name']}\": {', '.join(s['new_symbols'])}" for s in screen_changes
+    ]
+
+    total = len(move_lines) + len(news_lines) + len(action_lines) + len(screen_lines)
+    subject = f"Your IndiScreener morning digest ({total} update{'s' if total != 1 else ''})"
+
+    html = (
+        _html_section("Price moves (7 days)", move_lines)
+        + _html_section("News (7 days)", news_lines)
+        + _html_section("Upcoming corporate actions (30 days)", action_lines)
+        + _html_section("New entries in your saved screens", screen_lines)
+        + f'<p><a href="{manage_url}">Manage your watchlist</a></p>'
+        + f"<p style='color:#666;font-size:12px'>{SCREENING_DISCLAIMER}</p>"
+    )
+    text = (
+        _text_section("Price moves (7 days)", move_lines)
+        + _text_section("News (7 days)", news_lines)
+        + _text_section("Upcoming corporate actions (30 days)", action_lines)
+        + _text_section("New entries in your saved screens", screen_lines)
+        + f"Manage your watchlist: {manage_url}\n\n{SCREENING_DISCLAIMER}"
+    )
+    send_email(to=to, subject=subject, html=html, text=text)
+
+
 def send_password_reset_email(*, to: str, reset_url: str) -> None:
     send_email(
         to=to,

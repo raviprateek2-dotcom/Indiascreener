@@ -78,9 +78,31 @@ const ALLOWED: Rule[] = [
   { pattern: /^screener\/screens\/[A-Za-z0-9_-]{1,32}$/, methods: ["PATCH"] },
   { pattern: /^screener\/screens\/[A-Za-z0-9_-]{1,32}\/clone$/, methods: ["POST"] },
   { pattern: /^screener\/screens\/[A-Za-z0-9_-]{1,32}\/report$/, methods: ["POST"] },
+  // Prompt 20 -- "my saved screens" list, for the screener_trigger alert
+  // picker. Login-required server-side (get_current_user); this only
+  // controls reachability. A literal path segment, not a slug, so it
+  // needs its own rule alongside the PATCH-by-slug one above even though
+  // "mine" also matches that pattern's charset.
+  { pattern: /^screener\/screens\/mine$/, methods: ["GET"] },
+  // Public, same posture as screener/metrics above. BUILD_PLAN.md
+  // Prompt 4's technical scanner registry -- built long before Prompt
+  // 20, but never called from the frontend until the technical_signal
+  // alert picker needed it (another "backend built, frontend never
+  // called it" gap this session kept finding).
+  { pattern: /^screener\/technical\/scanners$/, methods: ["GET"] },
   { pattern: /^alerts$/, methods: ["GET", "POST"] },
   { pattern: new RegExp(`^alerts/${UUID}$`), methods: ["DELETE"] },
   { pattern: new RegExp(`^alerts/${UUID}/triggers$`), methods: ["GET"] },
+  // Prompt 20 -- in-app notification centre.
+  { pattern: /^notifications$/, methods: ["GET"] },
+  { pattern: new RegExp(`^notifications/${UUID}/read$`), methods: ["POST"] },
+  { pattern: /^notifications\/read-all$/, methods: ["POST"] },
+  // Prompt 20 -- web push. vapid-public-key is public (no auth) so the
+  // frontend can decide whether to offer the push toggle at all before
+  // a visitor signs in; subscribe/unsubscribe require login server-side.
+  { pattern: /^push\/vapid-public-key$/, methods: ["GET"] },
+  { pattern: /^push\/subscribe$/, methods: ["POST"] },
+  { pattern: /^push\/unsubscribe$/, methods: ["POST"] },
   // Portfolio tracking (BUILD_PLAN.md Prompt 10) -- real finding from
   // the Prompt 18e session: this whole prefix had NO entries here at
   // all, meaning every portfolio/* call the frontend already made

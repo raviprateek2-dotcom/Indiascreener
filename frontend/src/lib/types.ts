@@ -607,9 +607,17 @@ export type WatchlistDigest = {
 
 export type Alert = {
   id: string;
-  symbol: string;
+  // Mutually exclusive, matching the backend's own CHECK constraint:
+  // every condition type except screener_trigger sets symbol and
+  // leaves screen_id/screen_name null; screener_trigger is the reverse
+  // (Prompt 20 -- it watches a saved screen's match set, not one
+  // company).
+  symbol: string | null;
+  screen_id: string | null;
+  screen_name: string | null;
   condition: Record<string, unknown>;
   notify_email: boolean;
+  notify_push: boolean;
   last_triggered_at: string | null;
 };
 
@@ -617,6 +625,52 @@ export type AlertTriggers = {
   alert_id: string;
   triggers: { triggered_at: string; snapshot_value: string | null }[];
   disclaimer: string;
+};
+
+/** Prompt 20 -- the technical_signal alert condition's picker source
+ * (BUILD_PLAN.md Prompt 4's scanner registry, GET
+ * /screener/technical/scanners). */
+export type TechnicalScanner = {
+  slug: string;
+  name: string;
+  description: string;
+  category: string;
+};
+
+/** Prompt 20 -- the screener_trigger alert condition's picker source
+ * (GET /screener/screens/mine). */
+export type MyScreen = {
+  id: string;
+  name: string;
+  type: string;
+  description: string | null;
+  is_public: boolean;
+  share_slug: string | null;
+  updated_at: string;
+};
+
+/** Prompt 20 -- the in-app notification centre. */
+export type Notification = {
+  id: string;
+  title: string;
+  body: string;
+  link: string | null;
+  kind: "alert" | "digest" | "system";
+  related_alert_id: string | null;
+  read_at: string | null;
+  created_at: string;
+};
+
+export type NotificationsResponse = {
+  notifications: Notification[];
+  unread_count: number;
+  disclaimer: string;
+};
+
+/** Prompt 20 -- web push. `vapid_public_key` is null when the backend
+ * hasn't been configured with a real VAPID keypair. */
+export type VapidPublicKeyResponse = {
+  vapid_public_key: string | null;
 };
 
 /**

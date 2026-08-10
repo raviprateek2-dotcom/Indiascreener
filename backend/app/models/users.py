@@ -18,7 +18,15 @@ from __future__ import annotations
 import datetime as dt
 import uuid as uuid_module
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -101,8 +109,26 @@ class WatchlistItem(Base):
 
 
 class Alert(Base):
+    """
+    Prompt 20 -- `symbol` and `screen_id` are mutually exclusive, not
+    both-optional: a metric/corporate_action/technical_signal/
+    shareholding_change alert watches one company (`symbol`); a
+    screener_trigger alert watches a saved screen's match set
+    (`screen_id`) and has no single company. The CHECK constraint below
+    enforces exactly one is set at the DB level, not just in
+    app/services/alerts.py::create_alert -- a bad insert from anywhere
+    else can't silently leave both or neither set.
+    """
+
     __tablename__ = "alerts"
-    __table_args__ = {"schema": "users"}
+    __table_args__ = (
+        CheckConstraint(
+            "(symbol IS NOT NULL AND screen_id IS NULL) "
+            "OR (symbol IS NULL AND screen_id IS NOT NULL)",
+            name="ck_alerts_exactly_one_of_symbol_screen_id",
+        ),
+        {"schema": "users"},
+    )
 
     id: Mapped[uuid_module.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid_module.uuid4
@@ -110,16 +136,33 @@ class Alert(Base):
     user_id: Mapped[uuid_module.UUID] = mapped_column(
         ForeignKey("users.accounts.id"), nullable=False
     )
-    symbol: Mapped[str] = mapped_column(ForeignKey("core.companies.symbol"), nullable=False)
+    symbol: Mapped[str | None] = mapped_column(ForeignKey("core.companies.symbol"))
+    # Prompt 20 -- screener_trigger alerts only. See the class docstring
+    # for the exactly-one-of-symbol-or-screen_id invariant.
+    screen_id: Mapped[uuid_module.UUID | None] = mapped_column(ForeignKey("users.screens.id"))
     condition_json: Mapped[dict] = mapped_column(JSONB, nullable=False)
     last_triggered_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     notify_email: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Prompt 20 -- web push (Prompt 20 Slice 4). Same "off by default,
+    # user opts in" shape as notify_email. There is no notify_in_app:
+    # in-app notifications are unconditional for every user (free,
+    # zero-setup, can't create the kind of unwanted noise an
+    # unrequested email/push could) -- see alerts.py::should_notify.
+    notify_push: Mapped[bool] = mapped_column(Boolean, default=False)
     # What this alert last evaluated to, so the job can fire on the
     # *transition* into being met rather than on every run -- a condition
     # like "close < 1000" stays true for days, and re-notifying daily
     # would make alerts noise. NULL means never evaluated or not
-    # evaluable; see app/services/alerts.py::state_key.
+    # evaluable; see app/services/alerts.py::state_key. Also doubles as
+    # the ratcheted baseline value for shareholding_change conditions
+    # (stringified float -- String(64) easily holds one).
     last_state_key: Mapped[str | None] = mapped_column(String(64))
+    # Prompt 20 anti-spam -- exponential backoff for a condition that
+    # keeps re-crossing "met" every few days (see alerts.py::should_notify
+    # for the full cooldown-window math). Increments each time a fire is
+    # suppressed by an active cooldown, resets to 0 the next time a fire
+    # actually notifies. Capped in application code, not here.
+    notify_backoff_level: Mapped[int] = mapped_column(default=0)
 
 
 class AlertTrigger(Base):
@@ -174,6 +217,23 @@ class Screen(Base):
     updated_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=lambda: dt.datetime.now(dt.UTC)
     )
+    # Prompt 20 -- the screener_trigger alert condition's match-set
+    # baseline. The alert-evaluation job (alerts.diff_screen_matches)
+    # both reads and advances this; the daily digest job
+    # (alerts.preview_screen_diff) only reads it, deliberately, since
+    # it runs earlier in the day and must not consume the diff before
+    # the alert job gets to it -- see preview_screen_diff's own
+    # docstring. Lives on Screen rather than on the Alert(s) watching
+    # it: a screen's match set against the shared cached snapshot is a
+    # property of the screen, not of who's watching it, so this is
+    # computed once per screen per evaluation run even when many users
+    # have an alert on the same public/preset screen, and it's
+    # populated for the digest even for a screen with no alert attached
+    # at all. NULL means never evaluated -- the first evaluation
+    # establishes the baseline without reporting anything as "new" (see
+    # alerts.py's screen-diff helper).
+    last_match_symbols: Mapped[list[str] | None] = mapped_column(JSONB)
+    last_evaluated_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ScreenReport(Base):
@@ -256,3 +316,61 @@ class AccountDeletionRequest(Base):
     requested_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False)  # pending|complete|failed
     completed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Notification(Base):
+    """
+    Prompt 20 -- the in-app notification centre. Unconditional for
+    every user (no opt-in toggle, unlike notify_email/notify_push): see
+    app/services/alerts.py's module docstring for why. Growth is
+    currently unbounded -- no cleanup job prunes old rows -- same
+    accepted pattern as AlertTrigger, which is also never pruned, only
+    capped on read (see notifications.py's own list limit).
+    """
+
+    __tablename__ = "notifications"
+    __table_args__ = {"schema": "users"}
+
+    id: Mapped[uuid_module.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid_module.uuid4
+    )
+    user_id: Mapped[uuid_module.UUID] = mapped_column(
+        ForeignKey("users.accounts.id"), nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    # Where clicking the notification should take the user -- e.g. an
+    # alert's own page, the watchlist. Relative, not absolute: rendered
+    # by the frontend, which owns its own base URL.
+    link: Mapped[str | None] = mapped_column(String(255))
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)  # alert | digest | system
+    related_alert_id: Mapped[uuid_module.UUID | None] = mapped_column(ForeignKey("users.alerts.id"))
+    read_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class PushSubscription(Base):
+    """
+    Prompt 20 -- one row per browser installation subscribed to web
+    push, not per user: `endpoint` is globally unique (a push endpoint
+    URL is an identity the browser/push-service pair issues, not
+    something a user owns) -- the same person on two devices has two
+    rows. See app/services/push.py for the send path and the real
+    gotchas (404-or-410 cleanup, payload size, secure-context
+    requirement).
+    """
+
+    __tablename__ = "push_subscriptions"
+    __table_args__ = {"schema": "users"}
+
+    id: Mapped[uuid_module.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid_module.uuid4
+    )
+    user_id: Mapped[uuid_module.UUID] = mapped_column(
+        ForeignKey("users.accounts.id"), nullable=False
+    )
+    endpoint: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    p256dh_key: Mapped[str] = mapped_column(Text, nullable=False)
+    auth_key: Mapped[str] = mapped_column(Text, nullable=False)
+    user_agent: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)

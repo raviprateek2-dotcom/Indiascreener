@@ -33,7 +33,10 @@ router = APIRouter(prefix="/alerts", tags=["alerts"])
 
 
 class CreateAlertRequest(BaseModel):
-    symbol: str = Field(min_length=1, max_length=32)
+    # None for a screener_trigger condition (which carries its own
+    # screen_id inside `condition` instead) -- required for every other
+    # condition type. alerts_service.create_alert enforces which.
+    symbol: str | None = Field(default=None, min_length=1, max_length=32)
     # Deliberately `dict`, validated by alerts_service.parse_condition
     # rather than by a discriminated union here. One whitelist, in one
     # place: a second Pydantic shape at the edge could drift from the one
@@ -41,6 +44,7 @@ class CreateAlertRequest(BaseModel):
     # decides whether an alert fires.
     condition: dict
     notify_email: bool = False
+    notify_push: bool = False
 
 
 @router.get("")
@@ -61,14 +65,19 @@ def create_alert(
 ) -> dict:
     try:
         alert = alerts_service.create_alert(
-            db, user.id, body.symbol, body.condition, notify_email=body.notify_email
+            db,
+            user.id,
+            body.condition,
+            symbol=body.symbol,
+            notify_email=body.notify_email,
+            notify_push=body.notify_push,
         )
     except alerts_service.InvalidConditionError as exc:
         # 422, not 400: the request was well-formed JSON that failed
         # validation, which is what the rest of the API returns for the
         # same situation.
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
-    except alerts_service.UnknownSymbolError as exc:
+    except (alerts_service.UnknownSymbolError, alerts_service.UnknownScreenError) as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     except alerts_service.AlertLimitError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc

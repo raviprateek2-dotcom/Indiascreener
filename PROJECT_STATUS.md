@@ -4948,3 +4948,111 @@ frontend backend-proxy allowlist, `backend/app/services/company_detail.py`,
 - This session's own axe coverage is scoped to the newest/highest-
   traffic ~15 components, not all 49+ in the app — a deliberate scoping
   decision (see `axe.test.tsx`'s own docstring), not full coverage.
+
+## Session: Prompt 20 (Multi-Channel Alerts & Daily Digest — free
+channels only)
+
+`docs/BUILD_PLAN_V2.md`'s Prompt 20 is gated on Prompt 15d (a unit-
+economics model that doesn't exist yet). Decided with the user: build
+the free channels this gate doesn't block — email, in-app, web push —
+and skip WhatsApp/Telegram entirely until 15d lands. Full design
+(condition types, cooldown math, migration strategy) recorded in the
+approved plan; independent Plan-agent review caught 7 real gaps before
+any code was written (missing `shareholding_change` condition type,
+`screener_trigger` baseline belongs on `Screen` not `Alert`, cooldown
+base must exceed 48h, `describe_condition` signature, screen_id
+ownership check, two unsatisfiable Verify bullets needing explicit
+documentation, no cross-channel cap needed).
+
+### Built and verified for real
+- **Five alert condition types** (was two): `metric`,
+  `corporate_action`, new `technical_signal` (off the existing 11-
+  scanner registry), `screener_trigger` (fires when a saved screen
+  gains a new match — baseline lives on `Screen.last_match_symbols`,
+  shared between this alert type and the daily digest's screen-change
+  section, computed once per screen per run regardless of how many
+  users watch it), `shareholding_change` (ratchets its baseline
+  forward on fire so a sustained move doesn't re-fire daily).
+  `Alert.symbol` is now nullable with a DB `CHECK` constraint enforcing
+  exactly one of `symbol`/`screen_id`.
+- **Cooldown + exponential backoff** (`BASE_COOLDOWN_HOURS = 72`,
+  doubling per suppressed fire up to level 5, capped at 30 days) to
+  stop a flapping condition from re-notifying every day — record
+  (`AlertTrigger`) vs. notify (email/push/in-app) are a deliberate
+  two-layer split. Unit test asserts the mechanism directly: an
+  alternating-flap simulation collapses to exactly one notification.
+- **Daily digest job** (`send_daily_digest`, cron 03:15 UTC): extends
+  the existing watchlist digest with a screen-changes section, one
+  email per user.
+- **In-app notification centre**: `Notification` table/service/router,
+  bell icon + unread badge in `SiteHeader.tsx`, mark-read/mark-all-
+  read. Unconditional for every user (no opt-in), same
+  "record-always-exists, delivery-channel-is-separate" pattern as
+  `AlertTrigger`.
+- **Web push**: VAPID keys, `PushSubscription` table, `pywebpush`,
+  subscribe/unsubscribe endpoints, permission-request UI
+  (`PushSubscriptionToggle.tsx`). Deletes a subscription on 404/410
+  only, never on transient errors.
+- **`GET /screener/screens/mine`**: the missing "list my own screens"
+  endpoint, needed by the screener-trigger picker.
+- **Frontend alert-authoring UI** (`alerts/page.tsx`, `AlertsList.tsx`):
+  5-way condition-kind selector, scanner picker, screen picker,
+  shareholding field+threshold inputs, symbol field conditionally
+  hidden for `screener_trigger`, push checkbox alongside email.
+- **Real bugs found and fixed during this session**: `preview_screen_diff`
+  never established a baseline for a screen with no alert on it (only
+  the mutating diff function did) — a screen only ever seen by the
+  digest would never get one; push payload key mismatch (`link` vs.
+  `sw.js`'s existing `payload.url` contract); `ObjectDeletedError` from
+  accessing a subscription's `id` after the row was already deleted in
+  the same transaction; a stray debug script had left a `Screen` row
+  with `is_public=True, share_slug=None` in the dev DB, crashing
+  `discover_feed` — cleaned up, and a background task
+  (`task_78ca476c`) spawned to harden `discover_feed` against that row
+  shape for real (out of Prompt 20's own scope).
+- **Infra**: root-caused a multi-hour false "still broken after
+  rebuild" loop to `docker-compose.dev.yml`'s named `site_packages`
+  volumes shadowing the image after every rebuild — fixed by removing
+  and recreating the volumes, not by any code change.
+
+### Full session verification
+Backend: **544 passed**, 0 regressions. Frontend: **399 passed** across
+48 files. `mypy app`, `ruff check .`, `tsc --noEmit`, and `eslint` on
+every file this session touched are all clean; the 5 remaining
+`eslint` findings (`layout.tsx`, `learn/[slug]/page.tsx`,
+`MetricLabel.tsx`, `OnboardingBanner.tsx`, `Popover.tsx`) are
+pre-existing debt in files this session never touched, confirmed via
+`git status`.
+
+Verified for real in the browser: signed up a fresh account
+(`prompt20-verify@example.com`), built and shared a screen, then
+created one alert of each of the 4 non-legacy kinds through the actual
+UI — `technical_signal` (TCS / Golden Cross), `screener_trigger`
+("Shared screen"), `shareholding_change` (INFY / FII holding / 3pp),
+and a `metric` alert with the email checkbox on — and confirmed each
+rendered its correct description and channel line in `AlertsList`.
+Cross-checked all 4 directly against the database (`condition_json`,
+`symbol`/`screen_id` split, `notify_email`/`notify_push`) — all
+correct. Test alerts/notifications cleaned up afterward.
+
+### Explicitly deferred (recorded decisions, not silently dropped)
+- Two of Prompt 20's own Verify-checklist bullets are not checkable
+  under this scope and are deferred: **"free-tier user gets an upgrade
+  prompt"** (no tier system exists — Prompt 21 unbuilt) and
+  **"measured per-user channel cost is under 15d break-even"** (no
+  paid channel was built this session). Mirrors the existing
+  `key_metrics.py`/`account.py` precedent: ship fully functional for
+  every user now, gate later.
+- WhatsApp, Telegram — blocked on Prompt 15d's unit-economics model,
+  which needs real calendar time (a soak/beta period) to produce.
+- Watchlist enhancements (multi-watchlist, configurable columns,
+  shareable link, sparkline) — no Verify-checklist coverage in Prompt
+  20 itself; flagged as a follow-up, not built.
+
+**Open items for whoever picks up next**:
+- `task_78ca476c` (discover_feed hardening against a public screen
+  with a null `share_slug`) — spawned, not yet picked up.
+- All prior sessions' open items (see earlier entries in this file)
+  are still open; none were touched this session.
+- Not committed or pushed — awaiting explicit user request per this
+  session's working style.

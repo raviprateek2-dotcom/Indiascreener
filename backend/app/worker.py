@@ -68,8 +68,12 @@ from app.models.market_data import (
 )
 from app.models.market_pulse import Commodity, SnapshotCache
 from app.models.ops import JobRun
+from app.models.users import Account, Alert, PushSubscription, Screen
 from app.services import alerts as alerts_service
 from app.services import email as email_service
+from app.services import notifications as notifications_service
+from app.services import push as push_service
+from app.services import watchlist as watchlist_service
 from app.services.bhavcopy import validation as bhavcopy_validation
 from app.services.bhavcopy.client import BhavcopyClient
 from app.services.bhavcopy.parser import parse_bhavcopy_ohlc
@@ -1075,6 +1079,125 @@ async def ingest_commodities(ctx: dict[str, Any]) -> None:
 # --------------------------------------------------------------------------
 
 
+def _notify_channels(
+    db: Session,
+    account: Account,
+    alert: Alert,
+    text: str,
+    per_user: dict[str, list[str]],
+    recipients: dict[str, str],
+    now: dt.datetime,
+) -> None:
+    """
+    Fans a should-notify decision out to every channel this account has
+    enabled. In-app is unconditional for every account (see
+    notifications_service's own module docstring for why); email is
+    opt-in via notify_email; push is opt-in via notify_push and requires
+    at least one active subscription (push_service silently no-ops if
+    VAPID isn't configured -- see that module's docstring).
+    """
+    notifications_service.create_notification(
+        db,
+        account.id,
+        title="Alert triggered",
+        body=text,
+        kind="alert",
+        link="/alerts",
+        related_alert_id=alert.id,
+        now=now,
+    )
+    if alert.notify_email and account.email_verified:
+        # Unverified addresses are never mailed: we don't know the
+        # person who owns that inbox asked for it.
+        key = str(account.id)
+        per_user.setdefault(key, []).append(text)
+        recipients[key] = account.email
+
+    if alert.notify_push:
+        subscriptions = (
+            db.query(PushSubscription).filter(PushSubscription.user_id == account.id).all()
+        )
+        for subscription in subscriptions:
+            push_service.send_push(
+                db, subscription, title="Alert triggered", body=text, link="/alerts"
+            )
+
+
+def _evaluate_symbol_scoped_alerts(
+    db: Session,
+    alerts: list[tuple[Alert, Account, alerts_service.AlertCondition]],
+    by_symbol: dict[str, dict],
+    today: dt.date,
+    now: dt.datetime,
+    per_user: dict[str, list[str]],
+    recipients: dict[str, str],
+) -> int:
+    """Every condition type except screener_trigger -- metric,
+    corporate_action, technical_signal, shareholding_change. Returns
+    the number that fired."""
+    fired = 0
+    for alert, account, condition in alerts:
+        previous_triggered_at = alert.last_triggered_at
+        evaluation = alerts_service.evaluate_alert(db, alert, condition, by_symbol, today=today)
+        if not alerts_service.apply_evaluation(db, alert, evaluation, now=now):
+            continue
+        fired += 1
+        if not alerts_service.apply_notify_decision(alert, previous_triggered_at, now):
+            continue
+        text = alerts_service.describe_condition(condition, symbol=alert.symbol)
+        _notify_channels(db, account, alert, text, per_user, recipients, now)
+    return fired
+
+
+def _evaluate_screener_trigger_alerts(
+    db: Session,
+    alerts: list[tuple[Alert, Account, alerts_service.ScreenerTriggerCondition]],
+    rows: list[dict],
+    now: dt.datetime,
+    per_user: dict[str, list[str]],
+    recipients: dict[str, str],
+) -> tuple[int, int]:
+    """
+    Groups by screen_id so each screen's match-set diff
+    (alerts_service.diff_screen_matches) runs once per evaluation pass,
+    not once per alert watching it -- several users can have an alert on
+    the same public/preset screen. Returns (fired, skipped).
+    """
+    if not alerts:
+        return 0, 0
+
+    screen_ids = {condition.screen_id for _, _, condition in alerts}
+    screens_by_id = {s.id: s for s in db.query(Screen).filter(Screen.id.in_(screen_ids)).all()}
+    diffs = {
+        screen_id: alerts_service.diff_screen_matches(screen, rows, now)
+        for screen_id, screen in screens_by_id.items()
+    }
+
+    fired = skipped = 0
+    for alert, account, condition in alerts:
+        screen = screens_by_id.get(condition.screen_id)
+        if screen is None:
+            # The screen was deleted out from under a live alert -- no
+            # delete endpoint exists yet (see alerts.py's migration
+            # docstring), so this is defensive, not an expected path.
+            logger.warning("alert %s references a missing screen, skipping", alert.id)
+            skipped += 1
+            continue
+
+        new_symbols = diffs.get(condition.screen_id)
+        previous_triggered_at = alert.last_triggered_at
+        if not alerts_service.apply_screener_trigger_evaluation(db, alert, new_symbols, now):
+            continue
+        fired += 1
+        if not alerts_service.apply_notify_decision(alert, previous_triggered_at, now):
+            continue
+        text = alerts_service.describe_condition(
+            condition, screen_name=screen.name, new_symbols=new_symbols
+        )
+        _notify_channels(db, account, alert, text, per_user, recipients, now)
+    return fired, skipped
+
+
 def _evaluate_alerts(db: Session) -> tuple[int, int]:
     """
     Returns (fired, skipped). Split out from the arq entrypoint so it can
@@ -1090,6 +1213,9 @@ def _evaluate_alerts(db: Session) -> tuple[int, int]:
     per_user: dict[str, list[str]] = {}
     recipients: dict[str, str] = {}
 
+    symbol_scoped: list[tuple[Alert, Account, alerts_service.AlertCondition]] = []
+    screener_trigger: list[tuple[Alert, Account, alerts_service.ScreenerTriggerCondition]] = []
+
     for alert, account in alerts_service.alerts_for_evaluation(db):
         try:
             condition = alerts_service.parse_condition(alert.condition_json)
@@ -1102,21 +1228,19 @@ def _evaluate_alerts(db: Session) -> tuple[int, int]:
             skipped += 1
             continue
 
-        evaluation = alerts_service.evaluate_alert(
-            db, condition, alert.symbol, by_symbol.get(alert.symbol), today=today
-        )
-        if not alerts_service.apply_evaluation(db, alert, evaluation, now=now):
-            continue
+        if isinstance(condition, alerts_service.ScreenerTriggerCondition):
+            screener_trigger.append((alert, account, condition))
+        else:
+            symbol_scoped.append((alert, account, condition))
 
-        fired += 1
-        if alert.notify_email and account.email_verified:
-            # Unverified addresses are never mailed: we don't know the
-            # person who owns that inbox asked for it.
-            key = str(account.id)
-            per_user.setdefault(key, []).append(
-                alerts_service.describe_condition(condition, alert.symbol)
-            )
-            recipients[key] = account.email
+    fired += _evaluate_symbol_scoped_alerts(
+        db, symbol_scoped, by_symbol, today, now, per_user, recipients
+    )
+    trigger_fired, trigger_skipped = _evaluate_screener_trigger_alerts(
+        db, screener_trigger, rows, now, per_user, recipients
+    )
+    fired += trigger_fired
+    skipped += trigger_skipped
 
     db.commit()
 
@@ -1125,8 +1249,12 @@ def _evaluate_alerts(db: Session) -> tuple[int, int]:
     # retry can't double-record history -- the failure mode is a missed
     # email, not a duplicated one or a lost trigger.
     for user_key, lines in per_user.items():
+        capped = lines[: alerts_service.MAX_ALERT_LINES_PER_DIGEST]
+        overflow = len(lines) - len(capped)
+        if overflow > 0:
+            capped.append(f"+{overflow} more -- see your notifications for the full list.")
         try:
-            email_service.send_alert_digest_email(to=recipients[user_key], lines=lines)
+            email_service.send_alert_digest_email(to=recipients[user_key], lines=capped)
         except Exception:  # noqa: BLE001
             logger.exception("alert digest delivery failed for one user")
 
@@ -1204,6 +1332,133 @@ async def evaluate_alerts(ctx: dict[str, Any]) -> None:
 
 
 # --------------------------------------------------------------------------
+# Daily pre-market digest -- BUILD_PLAN_V2 Prompt 20.
+#
+# Runs at 08:30 IST, *before* evaluate_alerts (~20:00 IST) -- deliberately
+# earlier in the day, since it's a pre-market briefing. That ordering is
+# why this reads screen diffs via alerts_service.preview_screen_diff
+# (read-only) rather than diff_screen_matches (which advances the
+# baseline): if this job consumed the day's diff first, evaluate_alerts
+# would see nothing left to report later that day. See
+# preview_screen_diff's own docstring for the full reasoning.
+#
+# No vendor call here either -- same no-IndianAPI-budget-impact shape as
+# evaluate_alerts, just reading the already-ingested snapshot and DB.
+# --------------------------------------------------------------------------
+
+
+def _send_daily_digest(db: Session) -> tuple[int, int]:
+    """
+    Returns (sent, failed). One email per user, covering their
+    watchlist digest (watchlist_service.build_digest -- unchanged) plus
+    any new entries in their saved screens (new in Prompt 20).
+
+    Sent only to verified, active accounts with something to say --
+    genuinely nothing (no watchlist, no screens, or a watchlist/screens
+    that haven't changed) means no email, not an empty one. There is no
+    separate digest opt-in preference yet (Account has no such column);
+    this reuses email_verified as the only gate, same as alerts. A real,
+    disclosed scope boundary for this pass, not an oversight -- see
+    PROJECT_STATUS.md.
+    """
+    rows, _ = get_cached_snapshot(db)
+    now = dt.datetime.now(dt.UTC)
+
+    # One diff per distinct screen for the whole run, even though many
+    # users' digests may reference the same public/preset screen --
+    # same dedup reasoning as _evaluate_screener_trigger_alerts.
+    diff_cache: dict[Any, list[str] | None] = {}
+
+    def _diff_for(screen: Screen) -> list[str] | None:
+        if screen.id not in diff_cache:
+            diff_cache[screen.id] = alerts_service.preview_screen_diff(screen, rows, now)
+        return diff_cache[screen.id]
+
+    sent = failed = 0
+    accounts = db.query(Account).filter(Account.is_active.is_(True)).all()
+    for account in accounts:
+        if not account.email_verified:
+            continue
+
+        digest = watchlist_service.build_digest(db, account.id)
+        screens = alerts_service.screens_for_digest(db, account.id)
+        screen_changes = [
+            {"screen_name": screen.name, "new_symbols": new_symbols}
+            for screen in screens
+            if (new_symbols := _diff_for(screen))
+        ]
+
+        if not (digest["moves"] or digest["news"] or digest["upcoming_actions"] or screen_changes):
+            continue
+
+        # In-app is unconditional and written regardless of the email
+        # outcome below -- same "internal record always exists,
+        # delivery channel is separate" split as alert notifications.
+        total = (
+            len(digest["moves"])
+            + len(digest["news"])
+            + len(digest["upcoming_actions"])
+            + len(screen_changes)
+        )
+        plural = "s" if total != 1 else ""
+        digest_body = f"{total} update{plural} across your watchlist and saved screens."
+        notifications_service.create_notification(
+            db,
+            account.id,
+            title="Your morning digest",
+            body=digest_body,
+            kind="digest",
+            link="/watchlist",
+            now=now,
+        )
+        # No dedicated digest opt-in exists yet (same gap as the digest
+        # email itself, which reuses email_verified rather than a real
+        # preference -- see this function's own docstring); any active
+        # subscription gets the digest too, consistent with that.
+        for subscription in (
+            db.query(PushSubscription).filter(PushSubscription.user_id == account.id).all()
+        ):
+            push_service.send_push(
+                db, subscription, title="Your morning digest", body=digest_body, link="/watchlist"
+            )
+
+        try:
+            email_service.send_daily_digest_email(
+                to=account.email,
+                moves=digest["moves"],
+                news=digest["news"],
+                upcoming_actions=digest["upcoming_actions"],
+                screen_changes=screen_changes,
+            )
+            sent += 1
+        except Exception:  # noqa: BLE001
+            logger.exception("daily digest delivery failed for one user")
+            failed += 1
+
+    db.commit()
+    return sent, failed
+
+
+async def send_daily_digest(ctx: dict[str, Any]) -> None:
+    job_type = "send_daily_digest"
+    try:
+        with job_lock(job_type, ttl_seconds=600):
+            db = SessionLocal()
+            run = _start_job_run(db, job_type)
+            sent = failed = 0
+            try:
+                sent, failed = _send_daily_digest(db)
+                _finish_job_run(db, run, sent, failed, notes=f"{sent} sent")
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("send_daily_digest failed")
+                _finish_job_run(db, run, sent, failed, notes=str(exc)[:255])
+            finally:
+                db.close()
+    except JobAlreadyRunningError:
+        logger.info("%s already running, skipping this tick", job_type)
+
+
+# --------------------------------------------------------------------------
 # arq wiring
 # --------------------------------------------------------------------------
 
@@ -1218,6 +1473,7 @@ class WorkerSettings:
         ingest_mutual_funds,
         ingest_commodities,
         evaluate_alerts,
+        send_daily_digest,
         sweep_stale_job_runs,
     ]
     cron_jobs = [
@@ -1238,6 +1494,12 @@ class WorkerSettings:
         # same numbers to themselves and, because firing is edge-
         # triggered, produce nothing but load.
         cron(evaluate_alerts, hour=14, minute=30),
+        # 08:30 IST -- a pre-market briefing, so it runs *before*
+        # evaluate_alerts, not after. Offset from ingest_bhavcopy_ohlc_daily
+        # (same hour=3, minute=0) to avoid clustering; no real ordering
+        # dependency between the two (this reads close/volume via the
+        # snapshot, which bhavcopy never touches -- see snapshot.py).
+        cron(send_daily_digest, hour=3, minute=15),
         # Hourly, offset from every other job's minute to avoid clustering.
         cron(sweep_stale_job_runs, minute=45),
     ]

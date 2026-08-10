@@ -25,6 +25,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { CommandPalette } from "./CommandPalette";
+import { NotificationBell } from "./NotificationBell";
 import { useSession } from "./SessionProvider";
 import { ThemeToggle } from "./ThemeToggle";
 import { logout as logoutRequest } from "@/lib/session";
@@ -110,6 +111,7 @@ export function SiteHeader() {
 
         <div className="ml-auto flex items-center gap-4">
           <CommandPalette />
+          <NotificationBell />
           <ThemeToggle />
           {status === "checking" ? null : status === "signed-in" ? (
             <>

@@ -37,7 +37,9 @@ from app.api.routers import (  # noqa: E402
     funds,
     learn,
     market,
+    notifications,
     portfolio,
+    push,
     screener,
     technical_screener,
     watchlist,
@@ -74,6 +76,8 @@ app.include_router(auth.router)
 app.include_router(account.router)
 app.include_router(watchlist.router)
 app.include_router(alerts.router)
+app.include_router(notifications.router)
+app.include_router(push.router)
 app.include_router(screener.router)
 app.include_router(technical_screener.router)
 app.include_router(companies.router)

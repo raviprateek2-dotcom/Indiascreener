@@ -119,6 +119,20 @@ class DiscoverFeedItem(BaseModel):
     updated_at: str
 
 
+class MyScreenItem(BaseModel):
+    """Prompt 20 -- the screener_trigger alert picker (and general
+    screen management) needs a way to list a user's own saved screens;
+    nothing exposed this before (share/discover/clone/publish only)."""
+
+    id: str
+    name: str
+    type: str
+    description: str | None
+    is_public: bool
+    share_slug: str | None
+    updated_at: str
+
+
 class PublishScreenRequest(BaseModel):
     is_public: bool
     name: str | None = Field(default=None, min_length=1, max_length=128)
@@ -425,6 +439,33 @@ def discover_screens(
     return [
         DiscoverFeedItem(**item)
         for item in community.discover_feed(db, sort=sort, limit=limit, offset=offset)
+    ]
+
+
+@router.get("/screens/mine", response_model=list[MyScreenItem])
+def list_my_screens(
+    db: Session = Depends(get_db), user: Account = Depends(get_current_user)
+) -> list[MyScreenItem]:
+    """Every screen owned by the current user, newest first. Filtered
+    by user_id at the query level (Rule 7) -- this is the endpoint the
+    screener_trigger alert picker (Prompt 20) uses to list candidates."""
+    rows = (
+        db.query(Screen)
+        .filter(Screen.user_id == user.id, Screen.is_preset.is_(False))
+        .order_by(Screen.updated_at.desc())
+        .all()
+    )
+    return [
+        MyScreenItem(
+            id=str(row.id),
+            name=row.name,
+            type=row.type,
+            description=row.description,
+            is_public=row.is_public,
+            share_slug=row.share_slug,
+            updated_at=row.updated_at.isoformat(),
+        )
+        for row in rows
     ]
 
 

@@ -40,3 +40,13 @@ warn_unused_ignores = true
 # a real bug; the plugin teaches mypy pydantic's actual semantics
 # instead of silencing the symptom with a per-call ignore.
 plugins = ["pydantic.mypy"]
+
+# pywebpush (Prompt 20) ships no py.typed marker and no stubs on
+# typeshed, unlike every other third-party dependency here (resend,
+# redis, etc. all ship real type info) -- a real gap in that package,
+# not something to work around per-call. Scoped to just this module
+# rather than a blanket ignore_missing_imports, so a real missing-stub
+# regression elsewhere still gets caught.
+[[tool.mypy.overrides]]
+module = "pywebpush"
+ignore_missing_imports = true

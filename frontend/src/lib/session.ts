@@ -36,12 +36,16 @@ import type {
   ImportTransactionsResult,
   JobRunsResponse,
   KeyMetricsPreference,
+  MyScreen,
+  NotificationsResponse,
   PortfolioDeltas,
   ScreenerMetrics,
   ScreenerPreset,
   ScreenerRunResult,
+  TechnicalScanner,
   Transaction,
   User,
+  VapidPublicKeyResponse,
   WatchlistDigest,
   XirrResponse,
 } from "./types";
@@ -186,9 +190,13 @@ export function fetchAlerts(): Promise<{ alerts: Alert[]; disclaimer: string }> 
 }
 
 export function createAlert(input: {
-  symbol: string;
+  // Omitted (not empty-string) for screener_trigger, whose screen_id
+  // lives inside `condition` instead -- the backend rejects a
+  // screener_trigger alert that also carries a symbol.
+  symbol?: string;
   condition: Record<string, unknown>;
   notify_email: boolean;
+  notify_push?: boolean;
 }): Promise<{ alert: Alert; disclaimer: string }> {
   return request("alerts", { method: "POST", body: input });
 }
@@ -199,6 +207,47 @@ export function deleteAlert(alertId: string): Promise<void> {
 
 export function fetchAlertTriggers(alertId: string): Promise<AlertTriggers> {
   return request(`alerts/${alertId}/triggers`);
+}
+
+// --- screener_trigger / technical_signal picker sources (Prompt 20) ------
+
+export function fetchMyScreens(): Promise<MyScreen[]> {
+  return request("screener/screens/mine");
+}
+
+export function fetchTechnicalScanners(): Promise<TechnicalScanner[]> {
+  return request("screener/technical/scanners");
+}
+
+// --- notifications (Prompt 20) -------------------------------------------
+
+export function fetchNotifications(unreadOnly = false): Promise<NotificationsResponse> {
+  return request(`notifications${unreadOnly ? "?unread_only=true" : ""}`);
+}
+
+export function markNotificationRead(notificationId: string): Promise<{ ok: boolean }> {
+  return request(`notifications/${notificationId}/read`, { method: "POST" });
+}
+
+export function markAllNotificationsRead(): Promise<{ marked_read: number }> {
+  return request("notifications/read-all", { method: "POST" });
+}
+
+// --- web push (Prompt 20) -------------------------------------------------
+
+export function fetchVapidPublicKey(): Promise<VapidPublicKeyResponse> {
+  return request("push/vapid-public-key");
+}
+
+export function subscribeToPush(input: {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}): Promise<{ ok: boolean }> {
+  return request("push/subscribe", { method: "POST", body: input });
+}
+
+export function unsubscribeFromPush(endpoint: string): Promise<{ ok: boolean }> {
+  return request("push/unsubscribe", { method: "POST", body: { endpoint } });
 }
 
 // --- screener metadata --------------------------------------------------

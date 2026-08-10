@@ -179,10 +179,11 @@ def compute_annualized_volatility(closes: list[float], period: int = 20) -> list
     ]
     for i in range(period, n):
         window = returns[i - period : i]
-        if any(r is None for r in window):
+        numeric_window = [r for r in window if r is not None]
+        if len(numeric_window) != len(window):
             continue
-        mean = sum(window) / period  # type: ignore[arg-type]
-        variance = sum((r - mean) ** 2 for r in window) / period  # type: ignore[operator]
+        mean = sum(numeric_window) / period
+        variance = sum((r - mean) ** 2 for r in numeric_window) / period
         out[i] = (variance**0.5) * (252**0.5) * 100
     return out
 

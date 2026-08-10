@@ -68,4 +68,4 @@ def job_lock(job_type: str, ttl_seconds: int) -> Iterator[None]:
         # If the TTL already expired and someone else acquired a fresh
         # lock, the Lua script's GET returns their token, the comparison
         # fails, and DEL never runs — their lock stays intact.
-        client.eval(_RELEASE_SCRIPT, 1, key, token)  # type: ignore[union-attr]
+        client.eval(_RELEASE_SCRIPT, 1, key, token)

@@ -701,16 +701,15 @@ def build_allocation_section(db: Session, holdings: list[dict]) -> dict:
         by_band[band] += value
 
     def _to_rows(grouped: dict[str, float]) -> list[dict]:
-        rows = [
+        ordered = sorted(grouped.items(), key=lambda item: -item[1])
+        return [
             {
                 "label": label,
                 "value": value,
                 "pct": (value / total_value * 100) if total_value else None,
             }
-            for label, value in grouped.items()
+            for label, value in ordered
         ]
-        rows.sort(key=lambda r: -r["value"])
-        return rows
 
     return {
         "by_industry": _to_rows(by_industry),

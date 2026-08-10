@@ -50,6 +50,13 @@ CACHE_KEY = "screener:snapshot"
 CACHE_TTL_SECONDS = 60 * 60 * 12  # rebuilt after ingestion; 12h is just a safety net
 INDEX_NAME = "NIFTY100"
 
+# One row of _latest_n_per_symbol's output: field name -> its _coerce()d
+# value. Named rather than left as a bare `dict` so `.get(field)` carries
+# a real `float | int | None` instead of widening to `Any` -- the bare
+# form let every arithmetic expression built on these rows (sma_ratio,
+# margin/growth deltas, the CAGR helpers) silently type as `Any`.
+HistoryRow = dict[str, float | int | None]
+
 
 def _latest_per_symbol(
     db: Session, model: type[Any], date_field: str, symbols: list[str]
@@ -91,7 +98,7 @@ def _latest_n_per_symbol(
     symbols: list[str],
     fields: list[str],
     n: int = 2,
-) -> dict[str, list[dict]]:
+) -> dict[str, list[HistoryRow]]:
     """Returns {symbol: [most recent dict, ..., up to n]} using a
     row_number() window function partitioned by symbol, ordered by date
     descending, limited to the top `n` per symbol — a real "top-N per
@@ -113,11 +120,11 @@ def _latest_n_per_symbol(
 
     result = db.execute(select(subq).where(subq.c.rn <= n).order_by(subq.c.symbol, subq.c.rn)).all()
 
-    by_symbol: dict[str, list[dict]] = {}
+    by_symbol: dict[str, list[HistoryRow]] = {}
     for row in result:
         mapping = dict(row._mapping)  # noqa: SLF001 -- SQLAlchemy's documented Row->dict pattern
         symbol = mapping["symbol"]
-        clean = {field: _coerce(mapping[field]) for field in fields}
+        clean: HistoryRow = {field: _coerce(mapping[field]) for field in fields}
         by_symbol.setdefault(symbol, []).append(clean)
     return by_symbol
 
@@ -130,10 +137,14 @@ def _cagr(start: float | None, end: float | None, years: int) -> float | None:
     communicate) or if there aren't actually `years` of history yet."""
     if start is None or end is None or start <= 0 or years <= 0:
         return None
-    return ((end / start) ** (1 / years) - 1) * 100
+    # float() here isn't a runtime no-op: float.__pow__'s return type is
+    # `Any` in typeshed (a fractional power of a negative base can be
+    # complex), so without this the whole expression -- and this
+    # function's return -- would silently infer as Any.
+    return float((end / start) ** (1 / years) - 1) * 100
 
 
-def _piotroski_f_score(hist: list[dict]) -> float | None:
+def _piotroski_f_score(hist: list[HistoryRow]) -> float | None:
     """Piotroski F-Score, 0-9 -- one point per criterion met, published
     and externally defined (Piotroski, 2000), acceptable under CLAUDE.md
     Rule 8. `hist` is annual_history[symbol], newest-first; needs at
@@ -151,7 +162,7 @@ def _piotroski_f_score(hist: list[dict]) -> float | None:
         return None
     cur, prev = hist[0], hist[1]
 
-    def _get(row: dict, field: str) -> float | None:
+    def _get(row: HistoryRow, field: str) -> float | None:
         return row.get(field)
 
     score = 0
@@ -257,7 +268,10 @@ def _graham_number(eps: float | None, close: float | None, ptb: float | None) ->
     if eps is None or eps <= 0 or close is None or not ptb or ptb <= 0:
         return None
     book_value_per_share = close / ptb
-    return (22.5 * eps * book_value_per_share) ** 0.5
+    # float() for the same reason as _cagr above: float.__pow__ returns
+    # Any in typeshed, since a fractional power of a negative base can be
+    # complex.
+    return float((22.5 * eps * book_value_per_share) ** 0.5)
 
 
 def _trailing_12m_dividends_per_symbol(db: Session, symbols: list[str]) -> dict[str, float]:
@@ -408,11 +422,11 @@ def build_snapshot(db: Session) -> list[dict]:
         s = shareholding.get(symbol)
 
         t_rows = technicals_2.get(symbol, [])
-        t = t_rows[0] if len(t_rows) > 0 else {}
-        t_prev = t_rows[1] if len(t_rows) > 1 else {}
+        t: HistoryRow = t_rows[0] if len(t_rows) > 0 else {}
+        t_prev: HistoryRow = t_rows[1] if len(t_rows) > 1 else {}
         p_rows = price_2.get(symbol, [])
-        p = p_rows[0] if len(p_rows) > 0 else {}
-        p_prev = p_rows[1] if len(p_rows) > 1 else {}
+        p: HistoryRow = p_rows[0] if len(p_rows) > 0 else {}
+        p_prev: HistoryRow = p_rows[1] if len(p_rows) > 1 else {}
         high_52wk, low_52wk = hi_lo_52wk.get(symbol, (None, None))
 
         # Growth CAGR: annual_history[symbol] is newest-first (rn=1 is
@@ -422,23 +436,25 @@ def build_snapshot(db: Session) -> list[dict]:
         # assumption every symbol has 6 years.
         a_hist = annual_history.get(symbol, [])
 
-        def _cagr_at(field: str, years: int, _hist: list[dict] = a_hist) -> float | None:
+        def _cagr_at(field: str, years: int, _hist: list[HistoryRow] = a_hist) -> float | None:
             if len(_hist) <= years:
                 return None
             return _cagr(_hist[years].get(field), _hist[0].get(field), years)
 
         s_rows = shareholding_2.get(symbol, [])
-        s_prev = s_rows[1] if len(s_rows) > 1 else {}
+        s_prev: HistoryRow = s_rows[1] if len(s_rows) > 1 else {}
 
         # Margin trend: point change in percentage points over 1 year,
         # not a CAGR -- a margin is already a percentage, so "growth" of
         # a percentage is expressed as a difference, same convention as
         # the ownership-trend QoQ deltas above.
-        def _margin_change_1y(field: str, _hist: list[dict] = a_hist) -> float | None:
+        def _margin_change_1y(field: str, _hist: list[HistoryRow] = a_hist) -> float | None:
             if len(_hist) <= 1:
                 return None
             latest, year_ago = _hist[0].get(field), _hist[1].get(field)
-            return (latest - year_ago) if latest is not None and year_ago is not None else None
+            if latest is None or year_ago is None:
+                return None
+            return float(latest - year_ago)
 
         # Quarterly growth: q_hist[0] is the latest quarter, q_hist[1]
         # the one before it (QoQ), q_hist[4] the same quarter a year
@@ -446,14 +462,14 @@ def build_snapshot(db: Session) -> list[dict]:
         q_hist = quarterly_history.get(symbol, [])
 
         def _quarterly_growth(
-            field: str, periods_back: int, _hist: list[dict] = q_hist
+            field: str, periods_back: int, _hist: list[HistoryRow] = q_hist
         ) -> float | None:
             if len(_hist) <= periods_back:
                 return None
             latest, prior = _hist[0].get(field), _hist[periods_back].get(field)
             if latest is None or prior is None or prior <= 0:
                 return None
-            return (latest - prior) / prior * 100
+            return float(latest - prior) / prior * 100
 
         dps_ttm = trailing_dividends.get(symbol)
         market_cap = _num(v, "market_cap")
@@ -462,6 +478,22 @@ def build_snapshot(db: Session) -> list[dict]:
         eps = _num(a, "eps")
         eps_cagr_3y = _cagr_at("eps", 3)
         ptb = _num(v, "ptb")
+        pe = _num(v, "pe")
+        # sma_ratio/prev_sma_ratio (below) divide these -- bound to
+        # locals rather than repeated t.get(...) calls so the None-guard
+        # actually narrows the value used in the division; a second,
+        # separate .get() call on the same key doesn't carry the first
+        # call's narrowing.
+        sma_50, sma_200 = t.get("sma_50"), t.get("sma_200")
+        prev_sma_50, prev_sma_200 = t_prev.get("sma_50"), t_prev.get("sma_200")
+        total_current_assets = _num(a, "total_current_assets")
+        total_liabilities = _num(a, "total_liabilities")
+        promoter_pledge_pct = _num(s, "promoter_pledge_pct")
+        prev_promoter_pledge_pct = s_prev.get("promoter_pledge_pct")
+        fii_pct = _num(s, "fii_pct")
+        prev_fii_pct = s_prev.get("fii_pct")
+        dii_pct = _num(s, "dii_pct")
+        prev_dii_pct = s_prev.get("dii_pct")
 
         snapshot.append(
             {
@@ -478,7 +510,7 @@ def build_snapshot(db: Session) -> list[dict]:
                 "net_margin": _num(a, "net_margin"),
                 "asset_turnover": _num(a, "asset_turnover"),
                 "equity_multiplier": _num(a, "equity_multiplier"),
-                "pe": _num(v, "pe"),
+                "pe": pe,
                 "ptb": _num(v, "ptb"),
                 "market_cap": _num(v, "market_cap"),
                 "open": p.get("open"),
@@ -512,14 +544,10 @@ def build_snapshot(db: Session) -> list[dict]:
                 # turns it into the same shape RSI Reversal already
                 # uses successfully (rsi_14 > 30 AND prev_rsi_14 <= 30)
                 # -- a real derived metric, not a placeholder.
-                "sma_ratio": (
-                    (t.get("sma_50") / t.get("sma_200"))
-                    if t.get("sma_50") is not None and t.get("sma_200")
-                    else None
-                ),
+                "sma_ratio": ((sma_50 / sma_200) if sma_50 is not None and sma_200 else None),
                 "prev_sma_ratio": (
-                    (t_prev.get("sma_50") / t_prev.get("sma_200"))
-                    if t_prev.get("sma_50") is not None and t_prev.get("sma_200")
+                    (prev_sma_50 / prev_sma_200)
+                    if prev_sma_50 is not None and prev_sma_200
                     else None
                 ),
                 "ema_20": t.get("ema_20"),
@@ -536,14 +564,14 @@ def build_snapshot(db: Session) -> list[dict]:
                 # at the high; more negative means further below it).
                 # Both inputs already exist above -- no new data needed.
                 "high_52wk_distance": (
-                    (p.get("close") - high_52wk) / high_52wk * 100
-                    if p.get("close") is not None and high_52wk
+                    (close_price - high_52wk) / high_52wk * 100
+                    if close_price is not None and high_52wk
                     else None
                 ),
                 "promoter_pct": _num(s, "promoter_pct"),
-                "promoter_pledge_pct": _num(s, "promoter_pledge_pct"),
-                "fii_pct": _num(s, "fii_pct"),
-                "dii_pct": _num(s, "dii_pct"),
+                "promoter_pledge_pct": promoter_pledge_pct,
+                "fii_pct": fii_pct,
+                "dii_pct": dii_pct,
                 "public_pct": _num(s, "public_pct"),
                 # Prompt 17 Slice A -- margins, efficiency, leverage,
                 # returns, cash flow: all parser-computed (see
@@ -572,11 +600,7 @@ def build_snapshot(db: Session) -> list[dict]:
                 # ValuationHistory, not Annual -- the one metric in this
                 # family that's a cross-table computation rather than a
                 # parser-computed column.
-                "fcf_yield": (
-                    (_num(a, "fcf") / _num(v, "market_cap") * 100)
-                    if _num(a, "fcf") is not None and _num(v, "market_cap")
-                    else None
-                ),
+                "fcf_yield": ((fcf / market_cap * 100) if fcf is not None and market_cap else None),
                 # Prompt 17 Slice D -- Graham's "net-net" test: net
                 # current asset value (current assets minus ALL
                 # liabilities, a deliberately conservative bar -- the
@@ -591,14 +615,10 @@ def build_snapshot(db: Session) -> list[dict]:
                 # banks/NBFCs, same sector limitation as
                 # total_current_assets itself.
                 "net_net_ratio": (
-                    (
-                        (_num(a, "total_current_assets") - _num(a, "total_liabilities"))
-                        / _num(v, "market_cap")
-                        * 100
-                    )
-                    if _num(a, "total_current_assets") is not None
-                    and _num(a, "total_liabilities") is not None
-                    and _num(v, "market_cap")
+                    ((total_current_assets - total_liabilities) / market_cap * 100)
+                    if total_current_assets is not None
+                    and total_liabilities is not None
+                    and market_cap
                     else None
                 ),
                 # Growth CAGR (1Y/3Y/5Y) -- computed here, not stored,
@@ -619,19 +639,18 @@ def build_snapshot(db: Session) -> list[dict]:
                 # real previous snapshot yet, so "no change" and "no
                 # data" stay distinguishable to a screener query.
                 "promoter_pledge_pct_change": (
-                    _num(s, "promoter_pledge_pct") - s_prev["promoter_pledge_pct"]
-                    if _num(s, "promoter_pledge_pct") is not None
-                    and s_prev.get("promoter_pledge_pct") is not None
+                    promoter_pledge_pct - prev_promoter_pledge_pct
+                    if promoter_pledge_pct is not None and prev_promoter_pledge_pct is not None
                     else None
                 ),
                 "fii_pct_change": (
-                    _num(s, "fii_pct") - s_prev["fii_pct"]
-                    if _num(s, "fii_pct") is not None and s_prev.get("fii_pct") is not None
+                    fii_pct - prev_fii_pct
+                    if fii_pct is not None and prev_fii_pct is not None
                     else None
                 ),
                 "dii_pct_change": (
-                    _num(s, "dii_pct") - s_prev["dii_pct"]
-                    if _num(s, "dii_pct") is not None and s_prev.get("dii_pct") is not None
+                    dii_pct - prev_dii_pct
+                    if dii_pct is not None and prev_dii_pct is not None
                     else None
                 ),
                 # Margin trend -- point change in percentage points over
@@ -658,8 +677,8 @@ def build_snapshot(db: Session) -> list[dict]:
                 # DividendRecord), not parser-computed columns, since
                 # each needs at least two different source tables.
                 "peg_ratio": (
-                    (_num(v, "pe") / eps_cagr_3y)
-                    if _num(v, "pe") is not None and eps_cagr_3y is not None and eps_cagr_3y > 0
+                    (pe / eps_cagr_3y)
+                    if pe is not None and eps_cagr_3y is not None and eps_cagr_3y > 0
                     else None
                 ),
                 "earnings_yield": (

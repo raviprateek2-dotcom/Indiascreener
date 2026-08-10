@@ -49,23 +49,29 @@ if ($Backend) {
     Invoke-Check "backend: ruff check"  @("compose", "exec", "-T", "backend", "ruff", "check", ".")
     Invoke-Check "backend: pytest"      @("compose", "exec", "-T", "backend", "pytest", "-q")
 
-    # mypy is held to a baseline rather than zero. Nine errors remain in
-    # cookies.py and main.py, where working code disagrees with Starlette
-    # and slowapi's type stubs; contorting those files to satisfy the
-    # stubs would make them worse. The baseline stops the count growing
-    # without demanding a number that isn't honest to reach.
+    # Previously held to a baseline of 9 rather than zero (comment here
+    # used to attribute those to cookies.py/main.py disagreeing with
+    # Starlette/slowapi's type stubs). Investigated for real (Prompt 19
+    # follow-up, 2026-08-10): the actual 23 errors present at the time
+    # were unrelated to that description -- a float**fractional-exponent
+    # typeshed quirk in two academic-formula helpers (_cagr,
+    # _graham_number), several `dict` (rather than a real value type)
+    # annotations in screener/snapshot.py that widened real arithmetic to
+    # Any/lost None-narrowing, one heterogeneous-value-type dict sorted
+    # by an untyped key in portfolio.py, and two now-stale
+    # `# type: ignore` comments (main.py, indianapi/locking.py) that
+    # nothing needed anymore. All fixed at the root rather than
+    # suppressed; mypy is genuinely clean now, so the baseline is 0.
     Write-Host ""
-    Write-Host "==> backend: mypy (baseline 9)" -ForegroundColor Cyan
+    Write-Host "==> backend: mypy (baseline 0)" -ForegroundColor Cyan
     $mypyOutput = & docker compose exec -T backend mypy app 2>&1
     $mypyOutput | Write-Host
     $summary = $mypyOutput | Select-String -Pattern "Found (\d+) error"
     if ($summary) {
         $count = [int]$summary.Matches[0].Groups[1].Value
-        if ($count -gt 9) {
-            $failures += "backend: mypy ($count errors, baseline 9)"
-            Write-Host "    FAILED -- $count errors, baseline is 9" -ForegroundColor Red
-        } elseif ($count -lt 9) {
-            Write-Host "    $count errors -- below baseline, please lower it in verify.ps1" -ForegroundColor Yellow
+        if ($count -gt 0) {
+            $failures += "backend: mypy ($count errors, baseline 0)"
+            Write-Host "    FAILED -- $count errors, baseline is 0" -ForegroundColor Red
         }
     }
 }

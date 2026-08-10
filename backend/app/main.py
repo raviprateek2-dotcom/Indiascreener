@@ -55,7 +55,7 @@ def _rate_limit_handler(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=429, content={"detail": "Too many requests"})
 
 
-app.add_exception_handler(RateLimitExceeded, _rate_limit_handler)  # type: ignore[arg-type]
+app.add_exception_handler(RateLimitExceeded, _rate_limit_handler)
 app.add_middleware(SlowAPIMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 

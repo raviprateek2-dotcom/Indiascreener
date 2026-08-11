@@ -5650,3 +5650,66 @@ build against what exists this pass, no new delete endpoint.
 - `task_78ca476c` (discover_feed hardening) — still spawned, still not
   picked up.
 - Not committed or pushed — awaiting explicit user request.
+
+## Session: Fix 4 pre-existing eslint errors found during the My
+Screens session's full-project lint run
+
+Not part of that feature — flagged as incidental findings, fixed here
+as their own pass since the user asked to pick up "something real"
+next.
+
+### Fixed
+- **`layout.tsx`**: the `<meta name="theme-color">` raw-hex-colour
+  violation. Not just silenced — the single static value
+  (`#c9a44a`) didn't actually match either theme's real accent
+  (`globals.css`'s light `#F0B429` / dark `#89620A`), so this was a
+  real, if minor, staleness bug. Replaced with two `media`-scoped meta
+  tags, one per theme, each `eslint-disable-next-line`d with a comment
+  explaining why (a meta `content` attribute is a plain string read
+  before any CSS loads, so it can't reference `var(--color-accent)` —
+  same constraint `global-error.tsx` already documents for its own
+  hardcoded colours).
+- **`MetricLabel.tsx`**: the `loading` state was set but never read
+  anywhere in the render — dead state left over after `requestedRef`
+  replaced it as the concurrent-fetch guard. Removed `loading`/
+  `setLoading` entirely; the popover's existing `error`/`term`
+  fallback already covers the loading UI correctly without it.
+- **`OnboardingBanner.tsx`**: rewrote the `useState` + `useEffect`
+  localStorage read as `useSyncExternalStore`, the same fix
+  `ThemeProvider`/`theme.ts` already made for the identical problem
+  (see `theme.ts`'s own comment on why the effect version was
+  rejected — it kept tests logging "not wrapped in act()"). Preserves
+  the original's specific guarantee (a returning dismissed visitor can
+  never see the banner flash into view) via `getServerSnapshot`
+  reporting dismissed, plus a `sessionDismissed` in-memory fallback so
+  a page view still hides the banner even when `localStorage` writes
+  are blocked.
+- **`Popover.tsx`**: `onOpenChangeRef.current = onOpenChange` was
+  writing to a ref directly in the render body, which React flags as
+  unsafe (a thrown-away render still leaves the mutation in place).
+  Moved into an unconditional `useLayoutEffect` — still runs
+  synchronously before paint and before the `[open]` effect that reads
+  the ref, so the ordering guarantee this "always-fresh callback"
+  pattern needs is unchanged.
+
+### Verified for real
+- `eslint` on all four files: 0 errors (was 4). Project-wide `eslint .`:
+  0 errors, 1 unrelated pre-existing warning in `learn/[slug]/page.tsx`
+  left alone (out of scope, not a My Screens or eslint-error-fix
+  finding).
+- `tsc --noEmit` project-wide: clean.
+- Full frontend suite: **54 files / 440 tests passed** — the existing
+  `OnboardingBanner.test.tsx`, `Popover.test.tsx`, `MetricLabel.test.tsx`
+  needed no changes and all still pass, confirming the rewrites didn't
+  change observable behaviour.
+- **Real browser check**: confirmed both `theme-color` meta tags render
+  with the correct tokens; onboarding banner shows on a fresh visit,
+  hides on dismiss, and — the specific behaviour being preserved —
+  stays hidden across a full page reload with no flash; a `MetricLabel`
+  popover (P/E on the screener page) still opens and loads its
+  definition correctly with `loading` state removed.
+
+**Open items for whoever picks up next**: none from this pass — all
+four were self-contained fixes with no follow-on work. The previously
+open items (no delete-a-screen endpoint, `task_78ca476c`, the 1
+unrelated eslint warning) are all still open.

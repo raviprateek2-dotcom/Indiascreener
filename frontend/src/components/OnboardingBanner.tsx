@@ -16,44 +16,80 @@
  * private browsing or with cookies blocked, and a first-visit banner is
  * not worth breaking a page over).
  *
- * Renders nothing until the localStorage check resolves on mount, rather
- * than flashing visible-then-hidden for a returning visitor — same
- * discriminated-status shape SiteHeader uses for session state.
+ * Reads the dismissal via `useSyncExternalStore`, not `useState` + an
+ * effect — the same fix `ThemeProvider`/`theme.ts` already made for the
+ * identical "read localStorage without a setState-in-effect or a
+ * hydration mismatch" problem; see theme.ts's own comment for why the
+ * useState+effect version was rejected. `getServerSnapshot` always
+ * reports dismissed, both on the server and the client's first
+ * hydration render — a first-time visitor sees the banner pop in a
+ * moment after hydration (unavoidable for client-only content), but a
+ * returning visitor who already dismissed it can never see it flash
+ * into view first, which is the one direction actually worth avoiding.
  */
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 export const ONBOARDING_STORAGE_KEY = "indiscreener-onboarding-dismissed";
 
-type Status = "checking" | "visible" | "dismissed";
+// Set on a successful or failed dismiss() alike, so a page view where
+// localStorage writes are blocked still hides the banner for that view
+// (matches the original try/catch's intent). Never written from the
+// server -- only a real dismiss-button click sets it, which can only
+// happen in a browser -- so this can't leak one visitor's dismissal
+// into another's response the way a server-computed module value could.
+let sessionDismissed = false;
+
+const listeners = new Set<() => void>();
+function notifyListeners(): void {
+  for (const listener of listeners) listener();
+}
+
+// Same-tab subscribers -- the browser's own `storage` event fires only
+// in *other* tabs, never the one that made the change (see theme.ts).
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === ONBOARDING_STORAGE_KEY) listener();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function getSnapshot(): boolean {
+  if (sessionDismissed) return true;
+  try {
+    return window.localStorage.getItem(ONBOARDING_STORAGE_KEY) === "1";
+  } catch {
+    // Storage blocked -- show it every visit rather than never. Of the
+    // two failure directions, a banner someone can't permanently
+    // dismiss costs less than onboarding that silently never appears.
+    return false;
+  }
+}
+
+function getServerSnapshot(): boolean {
+  return true;
+}
 
 export function OnboardingBanner() {
-  const [status, setStatus] = useState<Status>("checking");
-
-  useEffect(() => {
-    try {
-      const dismissed = window.localStorage.getItem(ONBOARDING_STORAGE_KEY) === "1";
-      setStatus(dismissed ? "dismissed" : "visible");
-    } catch {
-      // Storage blocked -- show it every visit rather than never. Of the
-      // two failure directions, a banner someone can't permanently
-      // dismiss costs less than onboarding that silently never appears.
-      setStatus("visible");
-    }
-  }, []);
+  const dismissed = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   function dismiss() {
-    setStatus("dismissed");
+    sessionDismissed = true;
     try {
       window.localStorage.setItem(ONBOARDING_STORAGE_KEY, "1");
     } catch {
-      // Dismissal still works for this page view even if it can't
-      // persist -- see the try/catch above.
+      // sessionDismissed above still hides it for this page view.
     }
+    notifyListeners();
   }
 
-  if (status !== "visible") return null;
+  if (dismissed) return null;
 
   return (
     <div

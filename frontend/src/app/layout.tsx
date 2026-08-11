@@ -73,7 +73,17 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <UmamiScript />
         <link rel="apple-touch-icon" href="/icons/icon-192.png" />
-        <meta name="theme-color" content="#c9a44a" />
+        {/* Mobile browser chrome tint. A meta content attribute is a
+            plain string read before any CSS loads, so it can't
+            reference var(--color-accent) the way everything else does
+            — same constraint global-error.tsx documents for its own
+            hardcoded colours. Two tags, not one, so the chrome matches
+            each theme's real accent (globals.css's light/dark
+            --color-accent) instead of a third, unrelated value. */}
+        {/* eslint-disable-next-line no-restricted-syntax */}
+        <meta name="theme-color" content="#F0B429" media="(prefers-color-scheme: light)" />
+        {/* eslint-disable-next-line no-restricted-syntax */}
+        <meta name="theme-color" content="#89620A" media="(prefers-color-scheme: dark)" />
       </head>
       {/* SessionProvider and ThemeProvider are client components wrapping
           server-rendered children — the pages themselves stay server

@@ -27,7 +27,7 @@
  * component.
  */
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -65,10 +65,18 @@ export function Popover({
   const panelId = useId();
 
   // Ref, not a dependency, so passing an inline arrow function doesn't
-  // force this effect to depend on the caller's render — only a real
-  // open/close transition should fire it.
+  // force the [open] effect below to depend on the caller's render —
+  // only a real open/close transition should fire it. Written in a
+  // layout effect (unconditional, no dep array, so it runs after every
+  // render) rather than directly in the render body: React flags a
+  // direct write as unsafe (a thrown-away render would still have
+  // mutated the ref), and a layout effect still finishes — synchronously,
+  // before paint — ahead of the passive [open] effect below that reads
+  // it, so the ordering guarantee this pattern needs is unaffected.
   const onOpenChangeRef = useRef(onOpenChange);
-  onOpenChangeRef.current = onOpenChange;
+  useLayoutEffect(() => {
+    onOpenChangeRef.current = onOpenChange;
+  });
 
   useEffect(() => {
     onOpenChangeRef.current?.(open);

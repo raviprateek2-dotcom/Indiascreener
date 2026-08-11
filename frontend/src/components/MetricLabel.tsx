@@ -72,7 +72,6 @@ type MetricLabelProps = {
 export function MetricLabel({ metric, label, className = "", showLabel = true }: MetricLabelProps) {
   const [term, setTerm] = useState<GlossaryTerm | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
   // Guards against a second concurrent fetch if the popover is closed
   // and reopened before the first request resolves -- state alone
   // (`term || loading`) can't do this because `loading` only updates on
@@ -84,15 +83,13 @@ export function MetricLabel({ metric, label, className = "", showLabel = true }:
       if (!open || requestedRef.current) return;
       trackMetricTooltip(metric);
       requestedRef.current = true;
-      setLoading(true);
       setError(null);
       fetchGlossaryTerm(metric)
         .then(setTerm)
         .catch(() => {
           requestedRef.current = false; // allow a retry on next open
           setError("Couldn't load this definition.");
-        })
-        .finally(() => setLoading(false));
+        });
     },
     [metric],
   );

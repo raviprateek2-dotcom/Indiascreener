@@ -1,0 +1,33 @@
+# Interim closed-beta exposure via Cloudflare Tunnel -- Prompt 15b's
+# named path for real beta users without a VPS. Adds two services to
+# the *same* Compose project as docker-compose.yml (the 14A local
+# production profile already running the Prompt 15a soak), not a
+# second parallel stack: there is only one IndianAPI budget and one
+# soak to watch, and standing up an independent Postgres/Redis/worker
+# set here would double resource use for no real benefit.
+#
+# Run with:
+#   docker compose -f docker-compose.yml -f docker-compose.beta.yml up -d
+#
+# Requires CLOUDFLARE_TUNNEL_TOKEN (and FRONTEND_BASE_URL/
+# ALLOWED_ORIGINS/COOKIE_SECURE=true) set in the real .env -- see
+# .env.example's own comments. The tunnel token comes from the
+# Cloudflare dashboard (Zero Trust -> Networks -> Tunnels), which also
+# has the "public hostname -> http://caddy-beta:80" ingress rule --
+# that mapping lives in Cloudflare's config, not here.
+
+services:
+  caddy-beta:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    volumes:
+      - ./deploy/beta/Caddyfile:/etc/caddy/Caddyfile:ro
+    # No published ports -- nothing external reaches this directly.
+    # Only the cloudflared container talks to it, by service name.
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - caddy-beta

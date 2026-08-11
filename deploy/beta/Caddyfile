@@ -1,0 +1,42 @@
+# Interim closed-beta edge, fronted by a Cloudflare Tunnel instead of a
+# VPS (Prompt 15b's named interim path -- no VPS, no port forwarding,
+# no static IP). Runs as part of the same local Compose project as
+# docker-compose.yml (the 14A local production profile), not a
+# separate stack -- see docker-compose.beta.yml's own comment on why.
+#
+# `http://` prefix below deliberately disables Caddy's own automatic
+# HTTPS: nothing external ever reaches this Caddy directly, only the
+# `cloudflared` container does, over the private Docker network.
+# Cloudflare's own edge is the real TLS terminator for
+# beta.thescreener.in; this hop mirrors the same "trust
+# X-Forwarded-Proto, don't re-terminate TLS" pattern the backend
+# already uses for its own reverse-proxy hop (security_headers.py).
+#
+# Kept in sync by hand with deploy/edge/Caddyfile and
+# backend/app/middleware/security_headers.py's _CSP constant -- same
+# deliberate duplication those two already document (enforced layer
+# here, defense-in-depth at the FastAPI layer).
+
+(security_headers) {
+	header {
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+	}
+}
+
+http://beta.thescreener.in {
+	import security_headers
+	encode zstd gzip
+
+	# Deliberately /healthz, never /health -- see deploy/edge/Caddyfile's
+	# identical comment; /health can carry a raw DB exception string.
+	handle /healthz {
+		reverse_proxy backend:8000
+	}
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

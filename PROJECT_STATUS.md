@@ -5713,3 +5713,253 @@ next.
 four were self-contained fixes with no follow-on work. The previously
 open items (no delete-a-screen endpoint, `task_78ca476c`, the 1
 unrelated eslint warning) are all still open.
+
+## Session: Prompt 15a soak status check (2026-08-11) — two more real uptime gaps found
+
+Checked in on the soak clock kicked off 2026-08-09. Not a clean read:
+**two further uptime gaps since that session**, on top of the one
+already found and "fixed" (the user's commitment to keep the machine
+running continuously) two days ago. Reporting with real timestamps per
+that session's own stated discipline, not smoothed over.
+
+### Evidence
+- `docker compose ps` / `docker inspect`: every container's
+  `StartedAt` is **2026-08-11T10:16:32Z** — i.e. the whole stack was
+  (re)started ~57 minutes before this check, not running continuously
+  since 08-09.
+- `ops.job_runs`, `sweep_stale_job_runs` (hourly, `:45`) — the
+  reliable canary since it has no business-day gate: ran every hour
+  from 08-09 14:52 through **08-09 17:45**, then next row is
+  **08-10 17:45** (a ~24h gap, ~23 missed hourly runs), then ran
+  hourly through **08-10 19:45**, then next row is **08-11 03:45**
+  (an ~8h gap), then ran through **08-11 05:45**, then next row is
+  **08-11 10:45** (a ~5h gap, matching the container restart above).
+- `ingest_market_wide` (4x/day, `00:05/06:05/12:05/18:05`): ran
+  08-09 18:05, then **skipped 08-10's 00:05, 06:05, and 12:05 entirely**
+  (only 08-10 18:05 ran), then **skipped 08-11's 00:05** (08-11 06:05
+  is the first of today).
+- `ingest_stock_daily` (business-day gated, weekday only, 13:00 UTC):
+  **zero rows since 2026-08-08.** 2026-08-10 was a Monday — a real
+  business day by the code's own `_is_business_day()` (weekday-only,
+  doesn't know NSE holidays, so no ambiguity there) — and its 13:00 UTC
+  window falls squarely inside the confirmed ~24h outage above. The
+  most likely real-world read: **a full trading day's stock-level
+  ingestion never ran.** (Today's 13:00 UTC window hasn't come due yet
+  as of this check.)
+- `ops.data_quality_flags`: still just the one unreviewed row from
+  08-09 (MOTHERSON, already triaged as a likely false positive in the
+  prior session) — no new flags, but that's expected when a chunk of
+  ingestion never ran at all rather than ran and produced bad data.
+
+### What this means for the soak
+The 4-week clock's success metric is "4 weeks of ingestion with **no
+unexplained data-quality flag**" — a missed day of ingestion is worse
+than a flagged data point, since it's not even in the data to
+evaluate. Combined with the gap already found on 08-09, this is now
+**three separate uptime gaps in three days** despite an explicit
+commitment after the first one. Did not attempt to diagnose *why* the
+machine keeps going down (no access to whatever host/power/network
+layer is causing it) — that's for the user to look into. Not
+re-triggering any backfill for the missed window without being asked;
+flagging it here so it's visible before anyone reads the eventual soak
+log as cleaner than it was.
+
+**Open items**: the uptime problem itself (three gaps: ~4h on 08-09,
+~24h on 08-10, ~5h on 08-11) is the one that actually matters for
+whether this soak's data means anything — worth resolving before
+trusting week 3-4 numbers. Everything else unchanged from the prior
+session's open-items list.
+
+### Root cause found: the machine is sleeping, not shutting down
+
+Checked `(Get-CimInstance Win32_OperatingSystem).LastBootUpTime`: the
+Windows host has been up continuously since **2026-08-09 20:34:11**
+IST — it has not rebooted or lost power. But
+`wsl -d docker-desktop -- uptime` showed the Docker Desktop WSL2 VM
+had only been up ~1h03m at the time of this check, and every
+container's `docker inspect` `StartedAt` was `2026-08-11T10:16:32Z` —
+the Docker layer restarts on its own, independent of the host.
+
+Windows Event Log (`Microsoft-Windows-Power-Troubleshooter`/
+`Kernel-Power`, System log) explains it exactly: the machine has gone
+into low-power **sleep** four separate times since the 08-09
+commitment, each lining up almost minute-for-minute with a job_runs
+gap above —
+
+| Sleep (UTC) | Wake (UTC) | Duration | Matches |
+|---|---|---|---|
+| 08-09 18:10:21 | 08-10 05:42:11 | ~11h32m | start of the ~24h gap |
+| 08-10 06:08:21 | 08-10 16:39:40 | ~10h31m | rest of the ~24h gap (only a 26-min wake window in between, not enough for Docker to recover before the next sleep) |
+| 08-10 20:41:48 | 08-11 03:25:59 | ~6h44m | the ~8h gap |
+| 08-11 06:26:00 | 08-11 10:15:17 | ~3h49m | the ~5h gap this morning |
+
+Sleep, not shutdown, is consistent with the OS-level uptime staying
+continuous while Docker Desktop/WSL2 still drops — WSL2's VM doesn't
+reliably survive a sleep/resume cycle and needs real time (tens of
+minutes, per the gaps above) to come back up correctly, during which
+every cron job scheduled in that window silently never fires.
+
+**Did not change any power/sleep setting** — that's a system-settings
+change, outside what I'll do without it being the user's own action.
+Told the user directly: if the soak is meant to run unattended, sleep
+needs to be disabled for this machine (Settings → System → Power &
+sleep, or `powercfg /change standby-timeout-ac 0`), not just "leave it
+plugged in" — the previous 08-09 commitment didn't account for sleep
+specifically and evidently hasn't held.
+
+### Domain acquired: thescreener.in — placeholder swapped in
+
+User purchased `thescreener.in`. Replaced every `indiscreener.example`
+placeholder with it: `deploy/edge/Caddyfile` (all three hostnames —
+`thescreener.in`, `analytics.thescreener.in`, `staging.thescreener.in`
+— plus its own header comment), `.env.prod.example`
+(`FRONTEND_BASE_URL`, `ALLOWED_ORIGINS`, `NEXT_PUBLIC_UMAMI_URL`,
+`VAPID_SUBJECT`'s domain half), `.env.staging.example` (same four,
+staging subdomain). Confirmed via `grep` that no `indiscreener.example`
+reference remains anywhere in the repo.
+
+**Verified for real**: Caddyfile validated with the actual `caddy:2`
+image's `caddy validate` — real syntax check, not just "no typos by
+eye" (`Valid configuration`). Both `docker-compose.prod.yml` and
+`docker-compose.staging.yml` re-validated with `docker compose config
+--quiet` (dummy secret values for the required-var check only, never
+written anywhere real) — both still parse clean after the domain swap.
+
+**This does not make the site live** — a domain is one item on the
+9-item list from the "is this live yet" discussion (see the session
+before this one, or the chat itself): still need a VPS, DNS pointed at
+its IP, `ops/harden_server.sh` run for real, real secrets (currently
+all `changeme_...`), GitHub Actions secrets/Environment wiring, an
+off-machine backup remote, external uptime monitoring, and the two
+required-for-real drills (broken-build rollback, reboot recovery).
+Not committed or pushed — awaiting explicit user request.
+
+## Session: Cloudflare Tunnel for interim closed beta (Prompt 15b, no VPS)
+
+VPS won't be subscribed until next month. Rather than sit idle,
+implemented Prompt 15b's own named interim path: a Cloudflare Tunnel
+fronting the local Docker stack, giving a real public HTTPS hostname
+(`beta.thescreener.in`) with no VPS, no port forwarding, no static IP.
+Runs on the *same* Compose project already doing the Prompt 15a
+ingestion soak — not a second parallel stack — since there's one
+IndianAPI budget and one soak to watch, and a second Postgres/Redis/
+worker set would just double resource use on a machine already shown
+to have uptime problems.
+
+### Two real gaps found while investigating, fixed here
+- `backend/app/core/config.py`'s `cookie_secure` defaults to `False`
+  and was **never set to `true` in any `.env*` template in the repo**
+  — not even `.env.prod.example`/`.env.staging.example`. Even the
+  real eventual VPS deploy would have shipped non-`Secure` auth
+  cookies. Added `COOKIE_SECURE=true` to both prod/staging templates
+  and to the real `.env` (three files, same root cause).
+- `frontend/next.config.js` has no `headers()` — X-Frame-Options/CSP/
+  HSTS only exist today via the FastAPI-side middleware, which never
+  touches actual Next.js page loads. Fronting the tunnel directly at
+  the frontend container would have shipped a public beta with zero
+  security headers on every page real users see. Fixed by putting a
+  local Caddy instance (`deploy/beta/Caddyfile`, reusing 14B's
+  security-headers snippet verbatim) between `cloudflared` and the app,
+  instead of pointing the tunnel straight at the frontend.
+
+### Built
+- `deploy/beta/Caddyfile`: single `http://beta.thescreener.in` block
+  (the `http://` prefix deliberately disables Caddy's own automatic
+  HTTPS — Cloudflare's edge is the real TLS terminator; this Caddy is
+  never reachable except from the `cloudflared` container over the
+  private Docker network). `/healthz` → `backend:8000`, everything
+  else → `frontend:3000`, same allowlist-not-denylist shape as
+  `deploy/edge/Caddyfile`.
+- `docker-compose.beta.yml`: new overlay (alongside dev/prod/staging)
+  adding `caddy-beta` (no published host ports) and `cloudflared`
+  (`command: tunnel --no-autoupdate run --token
+  ${CLOUDFLARE_TUNNEL_TOKEN}`) to the existing local project.
+- Real `.env`: added `COOKIE_SECURE=true`,
+  `FRONTEND_BASE_URL=https://beta.thescreener.in`,
+  `ALLOWED_ORIGINS=["https://beta.thescreener.in"]`, and a placeholder
+  `CLOUDFLARE_TUNNEL_TOKEN=` (blank until the user has a real one).
+  **Deliberately did not touch `ENVIRONMENT`** (stays
+  `development`) — `app/services/email.py` hard-*fails* sending with
+  no `RESEND_API_KEY` set only when `ENVIRONMENT=production`; leaving
+  it as `development` keeps the graceful console-log fallback, since
+  a real Resend key isn't required for this pass.
+- `.env.example`: documented all three new optional vars (commented,
+  matching the file's existing convention) so a fresh clone isn't
+  silently missing them later.
+
+### Verified for real
+- `deploy/beta/Caddyfile` validated with the actual `caddy:2` image's
+  `caddy validate` — `Valid configuration`, and its own warning
+  ("listening only on the HTTP port, so no automatic HTTPS") confirms
+  the deliberate `http://` prefix behaves as intended, not a mistake.
+- `docker compose -f docker-compose.yml -f docker-compose.beta.yml
+  config --quiet`: clean. `docker-compose.prod.yml`/
+  `docker-compose.staging.yml` re-validated after the `COOKIE_SECURE`
+  addition: still clean. Plain `docker-compose.yml` alone (the
+  currently-running soak stack) re-validated against the updated real
+  `.env`: still clean — confirms the new vars don't break anything
+  already up.
+- **Not yet verified — needs the user's own Cloudflare account/DNS
+  actions first** (none of this can be exercised without them): the
+  tunnel actually connecting, `beta.thescreener.in` resolving and
+  serving real traffic, cookie/header behavior over the real public
+  hostname. Real browser check against the live URL is the next step
+  once the user completes their side.
+
+### What the user still has to do (real accounts, can't be automated)
+1. Free Cloudflare account, add `thescreener.in` as a site (changes
+   nameservers at the registrar — Cloudflare's onboarding shows the
+   exact records).
+2. Zero Trust → Networks → Tunnels → create a tunnel (e.g.
+   `indiscreener-beta`), copy its token.
+3. In that tunnel's config, add public hostname
+   `beta.thescreener.in` → `http://caddy-beta:80`.
+4. Paste the token into the real `.env` as `CLOUDFLARE_TUNNEL_TOKEN`.
+5. `docker compose -f docker-compose.yml -f docker-compose.beta.yml up -d`.
+
+**Open items**: once the tunnel is live, do the real-browser
+verification pass (signup through the public URL, inspect `Set-Cookie`
+for `Secure`/`HttpOnly`/`SameSite=Lax`, confirm HSTS/CSP/X-Frame-Options
+on the actual page load, confirm `/healthz`), clean up any test account
+via the real DPDP path, then Prompt 15b (closed beta) can actually
+start recruiting real users. Everything else from the prior sessions'
+open-items lists is unchanged.
+
+### Session paused here — DNS propagation is a real wait, not a blocker to work around
+
+Went as far as the Cloudflare dashboard itself allows: Zero Trust
+activated (Free plan, confirmed $0), `thescreener.in` added with
+nameservers pointed, tunnel `indiscreener-beta` created and
+**Healthy** (`cloudflared` connected from inside Docker, 4 registered
+edge connections, all connectivity pre-checks passed). Tried to finish
+the last step — the public-hostname route (`beta.thescreener.in` ->
+`caddy-beta:80`) — twice; both attempts hit the same wall: Cloudflare's
+own Overview page for the zone still says **"Waiting for your
+registrar to propagate your new nameservers... typically 1-2 hours but
+may take up to 24 hours,"** identical to the very first check. A
+transient moment where the route wizard's domain dropdown accepted
+`thescreener.in` turned out to be a stale/cached read, not real
+activation — the resulting DNS record it created was inert (the zone
+still isn't authoritative on Cloudflare), so it was deleted rather
+than left as a half-working artifact. Net effect: zero DNS records on
+the zone right now, same clean state as before either attempt — no
+partial config left behind to trip up the next session.
+
+**Everything needed to finish is already in place and won't need
+touching again**: the tunnel, `caddy-beta`, and the real `.env` values
+(`COOKIE_SECURE`, `FRONTEND_BASE_URL`, `ALLOWED_ORIGINS`,
+`CLOUDFLARE_TUNNEL_TOKEN`) are all correct and already running. The
+only remaining step, once `thescreener.in`'s Cloudflare Overview page
+stops saying "pending": Zero Trust -> Networks -> Tunnels ->
+`indiscreener-beta` -> Published application routes -> Add a published
+application route -> subdomain `beta`, domain `thescreener.in`,
+service `HTTP` / `caddy-beta:80` -> Save. Then the real browser
+verification pass from the original plan (signup through the live URL,
+`Set-Cookie` attributes, HSTS/CSP/X-Frame-Options on the actual page
+load, `/healthz`) still needs to happen before calling Prompt 15b
+started for real.
+
+Committing everything built so far now, at the user's request, rather
+than waiting for that last step — none of it depends on the pending
+DNS finishing, and there's no reason to leave real, verified work
+sitting uncommitted for an external wait that could take up to a day.

@@ -1,9 +1,8 @@
-# Prompt 14B — replace every `indiscreener.example` below with the real
-# registered domain before first deploy. DNS A/AAAA records for all
-# three hostnames must already point at this VPS's IP before Caddy's
-# first start, or its automatic HTTPS (Let's Encrypt HTTP-01 challenge)
-# fails and retries with backoff until DNS propagates — harmless, but
-# don't be surprised by it on a fresh box.
+# Prompt 14B — thescreener.in is the real registered domain. DNS A/AAAA
+# records for all three hostnames below must already point at this
+# VPS's IP before Caddy's first start, or its automatic HTTPS (Let's
+# Encrypt HTTP-01 challenge) fails and retries with backoff until DNS
+# propagates — harmless, but don't be surprised by it on a fresh box.
 #
 # Kept in sync by hand with backend/app/middleware/security_headers.py's
 # _CSP constant — if one changes, change the other. That duplication is
@@ -21,7 +20,7 @@
 	}
 }
 
-indiscreener.example {
+thescreener.in {
 	import security_headers
 	encode zstd gzip
 
@@ -49,12 +48,12 @@ indiscreener.example {
 	}
 }
 
-analytics.indiscreener.example {
+analytics.thescreener.in {
 	import security_headers
 	reverse_proxy indiscreener-prod-umami:3000
 }
 
-staging.indiscreener.example {
+staging.thescreener.in {
 	import security_headers
 	encode zstd gzip
 

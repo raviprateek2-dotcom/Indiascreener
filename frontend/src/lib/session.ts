@@ -482,6 +482,27 @@ export function resetKeyMetricsPreference(): Promise<{
   return request("account/key-metrics", { method: "DELETE" });
 }
 
+// --- account: self-service DPDP export/deletion ---------------------------
+
+/**
+ * Same file-download shape as exportAccountAsAdmin/exportScreen above --
+ * bypasses `request` because it returns a Blob, not JSON.
+ */
+export async function exportSelfAccount(): Promise<Blob> {
+  const token = csrfToken();
+  const res = await fetch(`${BASE}/account/export`, {
+    method: "POST",
+    headers: token ? { "X-CSRF-Token": token } : {},
+    credentials: "same-origin",
+  });
+  if (!res.ok) throw new ApiError(res.status, "The export couldn't be generated.");
+  return res.blob();
+}
+
+export function deleteSelfAccount(): Promise<{ message: string }> {
+  return request("account/deletion", { method: "POST" });
+}
+
 /**
  * Re-fetches company detail *with the browser's own cookies attached*
  * (unlike lib/api.ts's server-side fetchCompanyDetail, which never

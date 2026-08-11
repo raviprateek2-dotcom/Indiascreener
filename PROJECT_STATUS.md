@@ -5194,3 +5194,84 @@ broken build and roll it back, and simulate a reboot.
   still needs real beta users and real interviews.
 - Not committed or pushed — awaiting explicit user request per this
   session's working style.
+
+## Session: DPDP self-service export & account deletion UI
+
+With Prompt 21 still blocked, worked through the accumulated backlog
+instead. The backend's DPDP endpoints (`POST /account/export`, `POST
+/account/deletion`) have existed since the original DPDP compliance
+work shipped, but no frontend page let a regular user reach them —
+picked as the highest-value item since it's a real compliance gap for
+a SEBI-adjacent product, not a cosmetic one.
+
+### Built and verified for real
+- **Two real bugs found and fixed**: `backend/app/services/deletion.py`
+  never deleted `Notification`/`PushSubscription` rows (both added in
+  Prompt 20, both `user_id`-scoped, neither ever retrofitted into this
+  function) — "delete my account" was silently leaving a user's in-app
+  notifications and push-subscription rows (including push encryption
+  keys) in the database forever. `backend/app/services/export.py` had
+  the identical gap — a user's own data export was incomplete relative
+  to what actually exists about them. Both fixed; push encryption keys
+  (`p256dh_key`/`auth_key`) are deliberately excluded from the export,
+  same rationale as `password_hash`'s existing exclusion.
+- **New `frontend/src/app/account/page.tsx`**: account details,
+  one-click data export (mirrors the existing admin-triggered
+  `exportAccountAsAdmin` blob-download pattern exactly), and self-service
+  deletion. Added `{ href: "/account", label: "Account" }` to
+  `SiteHeader.tsx`'s nav.
+- **Deletion confirmation asks for a typed `DELETE`, not the user's own
+  email** — a deliberate departure from the existing admin-panel
+  pattern (which asks an admin to type the *target's* email). That
+  pattern's friction comes from forcing the admin to have identified
+  the right account among many; for a *self*-service deletion there's
+  only one possible target, so typing your own email (something you
+  know trivially) wouldn't reproduce that check. Documented in the
+  page's own comment so a future "let's be consistent with admin" edit
+  doesn't quietly remove the reasoning along with the difference.
+- `frontend/src/lib/session.ts`: `exportSelfAccount()`,
+  `deleteSelfAccount()`. Proxy allowlist: `account/export`,
+  `account/deletion` (POST). No proxy special-casing needed — the
+  binary/`content-disposition` forwarding was already generic (already
+  used by `/screener/export`).
+
+### A real infra incident this session caused and recovered from
+Mid-session, `docker compose up -d frontend` (bare, no `-f` flags) was
+run against a stack that had actually been started with
+`docker-compose.yml` **+** `docker-compose.dev.yml` combined (the
+documented dev command). Compose saw a different effective config for
+the bare invocation and recreated `backend`/`postgres`/`redis` against
+it, which dropped the dev bind-mount that had been the only thing
+supplying `/app/app` inside the backend container — the underlying
+image alone has no application code baked in. Backend crash-looped
+(`ModuleNotFoundError: No module named 'app'`) and frontend 500'd.
+Recovered by re-running the full documented dev command (`docker
+compose -f docker-compose.yml -f docker-compose.dev.yml up -d`); named
+volumes meant no data was lost (confirmed: account count matched
+before/after). **Lesson recorded here rather than only in memory**: on
+this project, never run a bare `docker compose` command against a
+running stack without the same `-f` flags it was started with.
+
+### Full session verification
+Backend: **550 passed** (2 new, both asserting the real bug fixes
+directly: notifications/push_subscriptions appear in export with keys
+redacted, and are actually gone after deletion), 0 regressions.
+Frontend: **405 passed** across 49 files (6 new, mirroring
+`admin/__tests__/page.test.tsx`'s structure exactly). `mypy`/`ruff`/
+`tsc`/`eslint` all clean.
+
+Verified for real in the browser against the live database, not just
+via tests: signed up a fresh account, seeded a real `Notification` and
+`PushSubscription` for it, downloaded the export via the real
+`/account` page and confirmed both tables present with push keys
+redacted, then ran the actual typed-`DELETE` confirmation flow through
+the real UI. Queried the database directly afterward: account
+anonymized, `is_active=False`, and **`notifications`/
+`push_subscriptions` both at 0** — the two bug fixes confirmed working
+against real data, not just asserted in a test fixture.
+
+**Open items for whoever picks up next**:
+- All prior sessions' open items (see earlier entries in this file)
+  are still open; none were touched this session.
+- Not committed or pushed — awaiting explicit user request per this
+  session's working style.

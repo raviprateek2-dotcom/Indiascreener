@@ -28,7 +28,9 @@ from app.models.users import (
     Alert,
     AlertTrigger,
     LearningProgress,
+    Notification,
     PasswordResetToken,
+    PushSubscription,
     RefreshToken,
     Screen,
     WatchlistItem,
@@ -48,6 +50,13 @@ def anonymize_and_delete_user_data(db: Session, account: Account) -> None:
     db.execute(delete(Transaction).where(Transaction.user_id == user_id))
     db.execute(delete(RefreshToken).where(RefreshToken.user_id == user_id))
     db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id == user_id))
+    # Prompt 20 added these two tables and this function was never
+    # retrofitted -- a real gap found while building the self-service
+    # DPDP UI: without these, "delete my account" left a user's in-app
+    # notifications and push-subscription rows (including push
+    # encryption keys) in the database forever.
+    db.execute(delete(Notification).where(Notification.user_id == user_id))
+    db.execute(delete(PushSubscription).where(PushSubscription.user_id == user_id))
     # Only the user's own screens — preset screens have user_id IS NULL
     # and belong to no one, so this filter can never touch them.
     db.execute(delete(Screen).where(Screen.user_id == user_id))

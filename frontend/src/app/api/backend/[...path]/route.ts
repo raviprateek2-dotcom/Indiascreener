@@ -46,6 +46,13 @@ const ALLOWED: Rule[] = [
   // each independently gated server-side by get_current_user (401
   // signed-out); this only controls reachability.
   { pattern: /^account\/key-metrics$/, methods: ["GET", "PUT", "DELETE"] },
+  // Self-service DPDP export/deletion -- get_current_user-gated
+  // server-side; this only controls reachability. The binary/
+  // content-disposition forwarding below is already generic (screener/
+  // export already relies on it for xlsx), so /account/export's file
+  // response needs no special-casing here.
+  { pattern: /^account\/export$/, methods: ["POST"] },
+  { pattern: /^account\/deletion$/, methods: ["POST"] },
   // Company detail, fetched with cookies from the client specifically so
   // a signed-in visitor's key-metrics customisation (18c) can be applied
   // without it ever touching the server-rendered, cookie-less, cached

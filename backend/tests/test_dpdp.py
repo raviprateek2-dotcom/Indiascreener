@@ -7,13 +7,16 @@ returns 200. See app/services/export.py and app/services/deletion.py.
 from __future__ import annotations
 
 import json
+import uuid as uuid_module
 
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.cookies import CSRF_COOKIE, CSRF_HEADER
-from app.models.users import Account, WatchlistItem
+from app.models.users import Account, Notification, PushSubscription, WatchlistItem
+from app.services import notifications as notifications_service
+from app.services import push as push_service
 
 SIGNUP_BODY = {
     "email": "dpdp-user@example.com",
@@ -81,3 +84,68 @@ def test_deleted_account_cannot_log_in(client: TestClient) -> None:
         json={"email": SIGNUP_BODY["email"], "password": SIGNUP_BODY["password"]},
     )
     assert login_response.status_code == 401
+
+
+def _signup_with_notification_and_push_subscription(client: TestClient, db: Session) -> str:
+    signup_response = client.post(
+        "/auth/signup",
+        json={**SIGNUP_BODY, "email": "dpdp-user-2@example.com"},
+    )
+    assert signup_response.status_code == 201
+    user_id = uuid_module.UUID(signup_response.json()["id"])
+
+    notifications_service.create_notification(
+        db, user_id, title="Alert met", body="TCS crossed your threshold", kind="alert"
+    )
+    push_service.create_subscription(
+        db,
+        user_id,
+        endpoint="https://push.example/dpdp-test",
+        p256dh_key="test-p256dh",
+        auth_key="test-auth",
+        user_agent="pytest",
+    )
+    db.commit()
+    return str(user_id)
+
+
+def test_data_export_includes_notifications_and_push_subscriptions(
+    client: TestClient, db: Session
+) -> None:
+    _signup_with_notification_and_push_subscription(client, db)
+    csrf = client.cookies.get(CSRF_COOKIE)
+
+    response = client.post("/account/export", headers={CSRF_HEADER: csrf})
+    assert response.status_code == 200
+
+    export_data = json.loads(response.content)
+    assert len(export_data["notifications"]) == 1
+    assert export_data["notifications"][0]["title"] == "Alert met"
+    assert len(export_data["push_subscriptions"]) == 1
+    assert export_data["push_subscriptions"][0]["endpoint"] == "https://push.example/dpdp-test"
+    # The push encryption keys are never exported -- see export.py's own
+    # comment on why (same rationale as password_hash's exclusion above).
+    assert "p256dh_key" not in export_data["push_subscriptions"][0]
+    assert "auth_key" not in export_data["push_subscriptions"][0]
+
+
+def test_account_deletion_removes_notifications_and_push_subscriptions(
+    client: TestClient, db: Session
+) -> None:
+    user_id = _signup_with_notification_and_push_subscription(client, db)
+    csrf = client.cookies.get(CSRF_COOKIE)
+
+    response = client.post("/account/deletion", headers={CSRF_HEADER: csrf})
+    assert response.status_code == 200
+
+    remaining_notifications = (
+        db.execute(select(Notification).where(Notification.user_id == user_id)).scalars().all()
+    )
+    assert remaining_notifications == []
+
+    remaining_subscriptions = (
+        db.execute(select(PushSubscription).where(PushSubscription.user_id == user_id))
+        .scalars()
+        .all()
+    )
+    assert remaining_subscriptions == []

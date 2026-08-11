@@ -21,7 +21,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.portfolio import Transaction
-from app.models.users import Account, Alert, AlertTrigger, LearningProgress, Screen, WatchlistItem
+from app.models.users import (
+    Account,
+    Alert,
+    AlertTrigger,
+    LearningProgress,
+    Notification,
+    PushSubscription,
+    Screen,
+    WatchlistItem,
+)
 
 
 def _json_default(value: Any) -> Any:
@@ -63,6 +72,18 @@ def build_export(db: Session, account: Account) -> dict[str, Any]:
     transactions = (
         db.execute(select(Transaction).where(Transaction.user_id == account.id)).scalars().all()
     )
+    # Prompt 20 added these two tables and this function was never
+    # retrofitted -- a real gap found while building the self-service
+    # DPDP UI: a user's own export was incomplete relative to what
+    # actually exists about them.
+    notifications = (
+        db.execute(select(Notification).where(Notification.user_id == account.id)).scalars().all()
+    )
+    push_subscriptions = (
+        db.execute(select(PushSubscription).where(PushSubscription.user_id == account.id))
+        .scalars()
+        .all()
+    )
 
     return {
         "account": {
@@ -88,6 +109,15 @@ def build_export(db: Session, account: Account) -> dict[str, Any]:
         # complete record; there's no second table of derived figures to
         # also export.
         "portfolio_transactions": _rows_as_dicts(transactions, exclude={"user_id"}),
+        "notifications": _rows_as_dicts(notifications, exclude={"user_id"}),
+        # p256dh_key/auth_key excluded the same way password_hash is
+        # excluded from "account" above -- push encryption keys aren't
+        # personal data the user benefits from seeing back, and
+        # exporting them needlessly duplicates a secret into a
+        # downloadable file.
+        "push_subscriptions": _rows_as_dicts(
+            push_subscriptions, exclude={"user_id", "p256dh_key", "auth_key"}
+        ),
     }
 
 

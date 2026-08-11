@@ -43,6 +43,7 @@ const PRIVATE_LINKS = [
   { href: "/watchlist", label: "Watchlist" },
   { href: "/alerts", label: "Alerts" },
   { href: "/portfolio", label: "Portfolio" },
+  { href: "/account", label: "Account" },
 ];
 
 export function SiteHeader() {

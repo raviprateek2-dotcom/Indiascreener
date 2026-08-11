@@ -168,7 +168,20 @@ const ALLOWED: Rule[] = [
 // Headers worth passing upstream. Everything else is dropped rather than
 // forwarded — a proxy that relays arbitrary client headers is a way to
 // smuggle things past the backend's own expectations.
-const FORWARDED_REQUEST_HEADERS = ["cookie", "content-type", "x-csrf-token"];
+//
+// x-forwarded-proto matters more than it looks: this fetch() to
+// INTERNAL_API_URL is always plain http (Docker-internal), so without
+// forwarding this header the backend can never tell whether the real
+// browser request was HTTPS — app/core/cookies.py's request_is_https()
+// would see "http" for every single login/signup that goes through
+// this proxy, in every deployment (the real VPS behind Caddy included,
+// not just this interim beta), and every auth cookie would go out
+// without Secure. Found for real, not assumed: a signup through the
+// live Cloudflare Tunnel beta came back non-Secure despite the actual
+// browser connection being genuine HTTPS. Safe in local dev with no
+// proxy in front — nothing sets this header there, so it's simply
+// absent and the `if (value)` below skips it, same as today.
+const FORWARDED_REQUEST_HEADERS = ["cookie", "content-type", "x-csrf-token", "x-forwarded-proto"];
 
 function isAllowed(path: string, method: string): boolean {
   return ALLOWED.some(

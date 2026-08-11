@@ -6061,3 +6061,94 @@ redis all undisturbed throughout.
 **Open items**: DNS still pending — same resumption point as the
 previous entry once it clears. Everything else from prior sessions'
 open-items lists is unchanged.
+
+## Session: The tunnel went live — real end-to-end verification found two more real bugs
+
+### DNS cleared, route added, site is live
+`thescreener.in`'s Cloudflare Overview page now reads "Your domain is
+now protected by Cloudflare" — genuinely active this time (an
+`nslookup` against 8.8.8.8 still showed the old GoDaddy nameservers
+briefly after, which was just resolver-cache lag, not a sign it hadn't
+really switched — Cloudflare's own dashboard is the authoritative
+source here). Added the tunnel's last piece: Zero Trust → Tunnels →
+`indiscreener-beta` → Published application routes →
+`beta.thescreener.in` → `http://caddy-beta:80`. **`https://
+beta.thescreener.in` is live** — real IndiScreener homepage over real
+TLS, confirmed both via a real browser (after its own stale DNS cache
+cleared, ~1 fresh tab) and via `curl --resolve` pinned to Cloudflare's
+resolved IP.
+
+### Real bug #1: real users could not sign up at all
+First real signup attempt through the tunnel returned a genuine `500`,
+not a 200. Root cause, from the actual backend traceback: `docker-
+compose.yml` hardcodes `ENVIRONMENT: production` for `backend`/
+`worker` unconditionally (only `docker-compose.dev.yml`'s overlay sets
+it back to `development` — every prior browser test this whole
+session used that overlay, which is why this never surfaced before).
+`app/services/email.py` correctly, deliberately refuses to run in
+production with no `RESEND_API_KEY` set (its own docstring: "refuses
+to run at all in production" rather than silently drop a real user's
+verification email) — and no real key has ever been set. This is the
+*correct* behavior of that file, not a bug to route around; the actual
+gap is that nobody has a real Resend API key yet.
+**Not fixed — needs the user's own action**: Resend has a real free
+tier (100/day, 3000/month) that comfortably covers a 10-20 person
+beta. Requires an account signup, which is the same category as the
+Cloudflare signup earlier — the user's to do, not mine.
+
+### Real bug #2: cookies came back without Secure even over genuine HTTPS
+Testing further (login, since signup's email failure short-circuits
+before cookies would even matter) surfaced a second real bug: the
+`Set-Cookie` headers had no `Secure` attribute at all, despite the
+request genuinely arriving over HTTPS at Cloudflare's edge. Two
+compounding root causes, both real, both found by testing the actual
+deployed request path rather than trusting the isolated backend test
+suite that already passed:
+
+1. **`deploy/beta/Caddyfile`**: Caddy's `reverse_proxy` computes
+   `X-Forwarded-Proto` from its *own* inbound connection by default
+   (plain http, since this site block is intentionally unencrypted —
+   Cloudflare's edge is the real TLS terminator) and *overwrites*
+   whatever `cloudflared` forwarded from the real edge, rather than
+   trusting it. Fixed with `header_up X-Forwarded-Proto https` on both
+   `reverse_proxy` blocks — safe to assert unconditionally rather than
+   configuring `trusted_proxies` for `cloudflared`'s address, since
+   nothing reaches this Caddy instance except through the tunnel (no
+   published ports, no other route in).
+2. **`frontend/src/app/api/backend/[...path]/route.ts`**: even with
+   Caddy fixed, the frontend's own internal `fetch()` to
+   `INTERNAL_API_URL` (always plain Docker-internal http) never
+   forwarded `x-forwarded-proto` at all — it wasn't in
+   `FORWARDED_REQUEST_HEADERS`'s explicit allowlist. **This is not
+   beta-specific — it would have identically affected the real VPS
+   deployment (14B)**, since every real login/signup a browser ever
+   makes goes through this exact proxy route, never hitting the
+   backend directly. Added `"x-forwarded-proto"` to the allowlist;
+   safe everywhere, including plain local dev (no proxy in front means
+   the header is simply absent, and the existing `if (value)` guard
+   already skips absent headers).
+
+**Verified for real, both ways**: created a real test account through
+the live tunnel, logged in, inspected the actual `Set-Cookie` response
+headers before the fix (`HttpOnly; Max-Age=900; Path=/; SameSite=lax`
+— no `Secure`) and after (`...; SameSite=lax; Secure` on all three
+cookies). `caddy:2` `caddy validate` on the updated Caddyfile: valid.
+`tsc --noEmit`/`eslint` on the modified route (in a throwaway dev-
+image container using the project's real `frontend_node_modules`
+named volume, not a from-scratch install): both clean. Rebuilt/
+restarted `frontend` and `caddy-beta` against the live stack
+afterward — confirmed the fix live, not just merged, using a second
+fresh test account. Both test accounts cleaned up via the real DPDP
+deletion path through the actual live tunnel (signup → login → delete
+→ confirmed the row is gone), not raw SQL.
+
+### Open items
+- **`RESEND_API_KEY` still unset — real signups are still broken on
+  the live beta right now.** This is the actual next blocker before
+  Prompt 15b can recruit anyone. Needs the user to create a Resend
+  account and provide a real key.
+- No dedicated frontend test exists for `route.ts`'s header-forwarding
+  behavior specifically — the fix is proven by the real end-to-end
+  curl evidence above, not a unit test; worth adding one if this file
+  gets touched again.
+- Everything else from prior sessions' open-items lists is unchanged.

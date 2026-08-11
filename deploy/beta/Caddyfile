@@ -31,12 +31,30 @@ http://beta.thescreener.in {
 	import security_headers
 	encode zstd gzip
 
+	# Caddy's reverse_proxy computes X-Forwarded-Proto from its OWN
+	# inbound connection by default (plain http, since this whole site
+	# block is unencrypted-by-design -- see the file header) and
+	# overwrites whatever cloudflared forwarded from Cloudflare's real
+	# HTTPS edge, discarding it rather than trusting it. Found for real:
+	# the backend's request_is_https() (app/core/cookies.py) came back
+	# false even over a genuine HTTPS request from the browser, so
+	# login/signup cookies went out without Secure. Asserted directly
+	# on both reverse_proxy blocks below instead of trying to configure
+	# trusted_proxies for cloudflared's address -- nothing reaches this
+	# Caddy instance except through the tunnel (no published ports, no
+	# other route in, see docker-compose.beta.yml), so there's no
+	# ambiguity to resolve.
+
 	# Deliberately /healthz, never /health -- see deploy/edge/Caddyfile's
 	# identical comment; /health can carry a raw DB exception string.
 	handle /healthz {
-		reverse_proxy backend:8000
+		reverse_proxy backend:8000 {
+			header_up X-Forwarded-Proto https
+		}
 	}
 	handle {
-		reverse_proxy frontend:3000
+		reverse_proxy frontend:3000 {
+			header_up X-Forwarded-Proto https
+		}
 	}
 }

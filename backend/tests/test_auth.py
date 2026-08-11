@@ -118,6 +118,38 @@ def test_logout_without_csrf_header_rejected(client: TestClient) -> None:
     assert response.status_code == 403
 
 
+def test_cookies_are_not_secure_over_plain_http(client: TestClient) -> None:
+    """Regression test for a real incident: COOKIE_SECURE=true as a
+    static env var broke the entire local test suite (and would have
+    broken real local dev in a browser too) — httpx's TestClient, like a
+    real browser, refuses to store/send a Secure cookie over the plain
+    http:// it's actually talking over. app/core/cookies.py now derives
+    `secure` per request instead of from a static setting; this is the
+    plain-http side of that behavior."""
+    response = client.post("/auth/signup", json={**SIGNUP_BODY, "email": "nosecure@example.com"})
+    assert response.status_code == 201
+    set_cookie_headers = response.headers.get_list("set-cookie")
+    assert len(set_cookie_headers) == 3  # access_token, refresh_token, csrf_token
+    assert not any("Secure" in header for header in set_cookie_headers)
+
+
+def test_cookies_are_secure_when_x_forwarded_proto_is_https(client: TestClient) -> None:
+    """The other side of the same behavior — a request the backend can
+    tell arrived over real HTTPS (via a trusted reverse proxy's
+    X-Forwarded-Proto, exactly what Caddy and Cloudflare's tunnel edge
+    both set) gets Secure cookies, even though this test's own
+    connection to the TestClient is still plain http://testserver."""
+    response = client.post(
+        "/auth/signup",
+        json={**SIGNUP_BODY, "email": "secure@example.com"},
+        headers={"X-Forwarded-Proto": "https"},
+    )
+    assert response.status_code == 201
+    set_cookie_headers = response.headers.get_list("set-cookie")
+    assert len(set_cookie_headers) == 3
+    assert all("Secure" in header for header in set_cookie_headers)
+
+
 def test_refresh_rotates_tokens(client: TestClient) -> None:
     _signup(client)
     old_refresh = client.cookies.get(REFRESH_TOKEN_COOKIE)

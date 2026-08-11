@@ -5963,3 +5963,101 @@ Committing everything built so far now, at the user's request, rather
 than waiting for that last step — none of it depends on the pending
 DNS finishing, and there's no reason to leave real, verified work
 sitting uncommitted for an external wait that could take up to a day.
+
+## Session: DNS still not switched + a real host reboot + two real bugs fixed while waiting
+
+### DNS status, verified independently
+User reported propagation cleared and GoDaddy nameservers pointed at
+Cloudflare. Checked for real before trusting either side:
+`nslookup -type=NS thescreener.in. 8.8.8.8` still returns GoDaddy's
+`ns69`/`ns70.domaincontrol.com`, not Cloudflare's `clay`/`dora.ns.
+cloudflare.com` (the exact pair Cloudflare's own dashboard names as
+expected). Cloudflare's Overview page agrees — "Check nameservers now"
+just requeued another wait-a-few-hours check. Still genuinely pending;
+nothing to do but wait.
+
+### Real finding: the host actually rebooted, not just slept
+While waiting, found the whole Docker stack down —
+`docker compose ps` empty, `docker ps -a` showed every container
+`Exited`. `(Get-CimInstance Win32_OperatingSystem).LastBootUpTime` was
+~17 minutes prior — a genuine reboot this time (Windows Update or
+similar), not the sleep/resume pattern from earlier sessions. Brought
+`docker compose -f docker-compose.yml -f docker-compose.beta.yml up -d`
+back up cleanly; every service (including `cloudflared`, which
+reconnected and passed all precheck's) came back healthy, no data loss
+(named volumes untouched by container exit).
+
+### Picked up `task_78ca476c` while otherwise blocked: discover_feed hardening
+The background task spawned two sessions ago (discover feed crashing
+on a public screen with a null `share_slug`) was still unpicked — did
+it directly rather than waiting for the chip to be clicked.
+`Screen.share_slug` is genuinely nullable at the schema level (a
+screen has none until actually shared), but `DiscoverFeedItem.
+share_slug` is a non-nullable `str` — one `is_public=True,
+share_slug=None` row 500s the *entire* feed for every visitor, exactly
+what happened once via a stray debug script. Fixed at the query level
+in `community.py`'s `discover_feed` (`Screen.share_slug.isnot(None)`
+alongside the existing `is_public` filter) rather than loosening the
+response model — a public screen with no slug can't be linked to or
+cloned anyway, so excluding it is correct, not just defensive.
+Regression test reproduces the exact original row shape directly
+(unreachable through any real endpoint) and asserts the feed excludes
+it instead of 500ing. **Verified the test catches the bug for real**:
+`git stash`'d the fix, re-ran, watched it fail with the exact real
+`pydantic_core.ValidationError` from the original incident, restored
+the fix, confirmed green again.
+
+### Real bug found while verifying the above: COOKIE_SECURE=true broke the entire test suite
+Running the full suite (not just the one new test) surfaced 47
+failures, all `CSRF check failed` (403). Root cause: `COOKIE_SECURE=
+true` — added to the shared `.env` two sessions ago for the tunnel
+work — makes every Set-Cookie response carry `Secure`, and `httpx`'s
+`TestClient`, like a real browser, correctly refuses to store or send
+a `Secure` cookie over the plain `http://testserver` it talks to. This
+wasn't just a test-suite inconvenience: **it would have identically
+broken real local dev in an actual browser**, since local dev also
+runs over plain `http://localhost`. One shared `.env` can't hold a
+single correct static value for both "local http dev" and "tunnel-
+exposed beta with real HTTPS" — a real conflict from designing the
+beta to reuse the same `.env` as dev, not caught until the full test
+suite actually ran under it.
+
+**Fixed properly, not by reverting**: `app/core/cookies.py` now
+derives `secure` per request (`request.url.scheme == "https" or
+X-Forwarded-Proto: https`) instead of from a static setting — the
+identical check `security_headers.py` already uses for HSTS, factored
+into one shared `request_is_https()` both now call, so the two can't
+drift apart again. `set_auth_cookies`/`clear_auth_cookies` take
+`request` now; `_issue_session` and its three call sites (signup,
+login, refresh) and `logout`'s `clear_auth_cookies` call updated to
+match. `cookie_secure` removed from `config.py` — nothing reads it
+anymore. `COOKIE_SECURE` removed from all four `.env*` files it had
+been added to this session (real `.env`, `.env.example`,
+`.env.prod.example`, `.env.staging.example`) since it's genuinely
+unused now, not just unset.
+
+Two new regression tests in `test_auth.py`: a plain-http signup gets
+no `Secure` on any of its three Set-Cookie headers; the same request
+with `X-Forwarded-Proto: https` gets `Secure` on all three, proving
+the fix works in both directions from a single running image with no
+env-flipping.
+
+### Verified for real
+Ran everything in a throwaway container (`Dockerfile.dev`-based image,
+tagged separately from the real `fp-backend`, attached to the live
+`fp_default` network, removed after) rather than disturbing the
+running soak/beta stack — `docker compose exec` on the current
+production-profile `backend` container has no `pytest` at all (correct
+— dev deps aren't in the production image; this is also how the
+earlier stale-dev-image bug this session got caught). Full suite:
+**568 passed** (565 baseline + 1 discover_feed regression + 2 new
+cookie tests), `mypy app` and `ruff check .` both clean. Rebuilt and
+restarted only `backend`/`worker` against the live stack afterward
+(`--build backend worker`, not the whole stack) so the fix is actually
+running behind the tunnel now, not just merged in source — confirmed
+both came back healthy, `cloudflared`/`caddy-beta`/frontend/postgres/
+redis all undisturbed throughout.
+
+**Open items**: DNS still pending — same resumption point as the
+previous entry once it clears. Everything else from prior sessions'
+open-items lists is unchanged.

@@ -27,9 +27,8 @@ class Settings(BaseSettings):
     email_verification_token_ttl_hours: int = 24
 
     # Cookie flags for the httpOnly auth cookies (never localStorage, per
-    # CLAUDE.md rule 6). `secure` should only be false in local dev over
-    # plain http; anywhere else this must be true.
-    cookie_secure: bool = False
+    # CLAUDE.md rule 6). `secure` is computed per request, not set here --
+    # see app/core/cookies.py's request_is_https().
     cookie_domain: str | None = None
 
     # --- Prompt 2: email (Resend) ---

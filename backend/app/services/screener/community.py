@@ -79,8 +79,19 @@ def discover_feed(
     fresh against the current cached snapshot on every call, not
     stored -- a stale count from when the screen was published would
     be actively misleading (Nifty 100 membership and company
-    fundamentals both change over time)."""
-    query = db.query(Screen).filter(Screen.is_public.is_(True))
+    fundamentals both change over time).
+
+    `share_slug IS NOT NULL` is a real filter, not defensive noise:
+    `Screen.share_slug` is nullable at the schema level (a screen has
+    none until actually shared via POST /screener/share), and an
+    `is_public=True` row with no slug has genuinely reached the feed
+    before -- a stray debug script left one in the dev DB, and every
+    item here was unconditionally parsed into a non-nullable
+    `share_slug: str` response model, 500ing the whole feed for every
+    visitor over one bad row. A public screen with no slug can't be
+    linked to or cloned anyway, so excluding it here is correct, not
+    just defensive -- there's nothing a real user could do with it."""
+    query = db.query(Screen).filter(Screen.is_public.is_(True), Screen.share_slug.isnot(None))
     query = (
         query.order_by(Screen.usage_count.desc(), Screen.updated_at.desc())
         if sort == "popularity"

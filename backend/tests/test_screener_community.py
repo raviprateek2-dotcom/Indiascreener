@@ -257,3 +257,34 @@ def test_get_share_increments_usage_count(client: TestClient, db: Session) -> No
     db.expire_all()
     row = db.query(Screen).filter(Screen.share_slug == slug).one()
     assert row.usage_count == 3
+
+
+def test_discover_feed_survives_a_public_screen_with_no_share_slug(
+    client: TestClient, db: Session
+) -> None:
+    """Regression test for a real incident: a stray debug script once
+    left a Screen row with is_public=True, share_slug=None in the dev
+    DB, and the feed 500'd for every visitor because that row couldn't
+    parse into DiscoverFeedItem's non-nullable share_slug. Reproduces
+    the exact row shape directly (this state isn't reachable through
+    any real endpoint -- POST /screener/share always assigns a slug
+    before a screen can be published) and asserts the feed excludes
+    it instead of crashing."""
+    user_a = _create_user(db, "zqcommunity_noslug_a@example.com")
+    broken = Screen(
+        id=uuid_module.uuid4(),
+        user_id=user_a.id,
+        name="Orphaned public screen",
+        type="fundamental",
+        query_json=_QUERY,
+        is_public=True,
+        share_slug=None,
+        created_at=dt.datetime.now(dt.UTC),
+        updated_at=dt.datetime.now(dt.UTC),
+    )
+    db.add(broken)
+    db.commit()
+
+    resp = client.get("/screener/discover")
+    assert resp.status_code == 200
+    assert not any(item["name"] == "Orphaned public screen" for item in resp.json())

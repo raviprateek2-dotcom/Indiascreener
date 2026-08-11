@@ -10,6 +10,12 @@ Caddy sets X-Forwarded-Proto: https by default, so that header is
 checked too; without it, HSTS would silently stop firing the moment a
 proxy sits in front of this app, with no test able to catch it since
 nothing here talks to a real proxy.
+
+The actual check lives in app/core/cookies.py's request_is_https() --
+auth cookies need the identical answer to this same question (is the
+browser's own connection HTTPS?), and a second inline copy here once
+already looked correct while quietly drifting from the one that matters
+for CSRF/session security. One function, two callers.
 """
 
 from __future__ import annotations
@@ -18,6 +24,8 @@ from collections.abc import Awaitable, Callable
 
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
+
+from app.core.cookies import request_is_https
 
 _CSP = (
     "default-src 'self'; "
@@ -40,7 +48,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Content-Security-Policy"] = _CSP
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        if request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https":
+        if request_is_https(request):
             response.headers["Strict-Transport-Security"] = (
                 "max-age=63072000; includeSubDomains; preload"
             )

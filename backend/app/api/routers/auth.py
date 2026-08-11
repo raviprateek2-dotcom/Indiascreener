@@ -57,7 +57,7 @@ from app.services.rate_limit import limiter
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def _issue_session(db: Session, response: Response, account: Account) -> None:
+def _issue_session(db: Session, request: Request, response: Response, account: Account) -> None:
     """Creates a refresh token row, issues fresh access/refresh/csrf
     cookies. Shared by signup, login, and refresh."""
     raw_refresh = generate_opaque_token()
@@ -72,6 +72,7 @@ def _issue_session(db: Session, response: Response, account: Account) -> None:
 
     access_token = create_access_token(user_id=account.id, is_admin=account.is_admin)
     set_auth_cookies(
+        request,
         response,
         access_token=access_token,
         refresh_token=raw_refresh,
@@ -117,7 +118,7 @@ def signup(
     db.commit()
     db.refresh(account)
 
-    _issue_session(db, response, account)
+    _issue_session(db, request, response, account)
     audit.record_event(
         db,
         event_type="signup",
@@ -165,7 +166,7 @@ def login(
     if needs_rehash(account.password_hash):
         account.password_hash = hash_password(body.password)
 
-    _issue_session(db, response, account)
+    _issue_session(db, request, response, account)
     audit.record_event(db, event_type="login", user_id=account.id, ip_address=ip)
     db.commit()
     return account
@@ -188,7 +189,7 @@ def logout(
             token_row.revoked_at = datetime.now(UTC)
             db.commit()
 
-    clear_auth_cookies(response)
+    clear_auth_cookies(request, response)
     audit.record_event(db, event_type="logout", user_id=user.id, ip_address=get_client_ip(request))
     return MessageResponse(message="Logged out")
 
@@ -221,7 +222,7 @@ def refresh(request: Request, response: Response, db: Session = Depends(get_db))
     # Limits the blast radius of a leaked refresh token to a single use.
     token_row.revoked_at = now
     db.commit()
-    _issue_session(db, response, account)
+    _issue_session(db, request, response, account)
     return account
 
 

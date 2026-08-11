@@ -1,0 +1,50 @@
+# Prompt 14B — the one shared reverse proxy for the whole VPS. Its own
+# tiny Compose project, deliberately separate from both docker-compose.
+# prod.yml and docker-compose.staging.yml: only one process can bind
+# host :443, and this way neither app stack's deploy (ops/deploy_remote.
+# sh, which only ever touches its own project) ever restarts Caddy or
+# risks its ACME certificate state.
+#
+# Run with:
+#   docker compose -f docker-compose.yml -p indiscreener-edge up -d
+# from /opt/indiscreener/edge/ on the VPS. Requires docker-compose.prod.
+# yml and docker-compose.staging.yml to already be up at least once
+# (their networks must exist for `external: true` to resolve) — bring
+# up prod and staging first, then this.
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: indiscreener-edge-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - prod_net
+      - staging_net
+
+networks:
+  # `external: true` — these must already exist (created by
+  # docker-compose.prod.yml / docker-compose.staging.yml's own default
+  # network, when run with -p indiscreener-prod / -p indiscreener-staging).
+  # This file creates neither network itself, on purpose: Caddy has no
+  # opinion about which app-stack version is running, only that the
+  # networks named here exist.
+  prod_net:
+    external: true
+    name: indiscreener-prod_default
+  staging_net:
+    external: true
+    name: indiscreener-staging_default
+
+volumes:
+  # Holds the ACME account + issued certificates. NEVER run
+  # `docker compose down -v` on this project — that deletes real,
+  # rate-limited Let's Encrypt state and forces re-issuance.
+  caddy_data:
+  caddy_config:

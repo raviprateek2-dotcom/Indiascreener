@@ -182,6 +182,49 @@ Acceptable for local-first:
 Not acceptable, ever: `BACKUP_DIR` unset (defaults under the repo,
 same disk as everything else) in anything beyond a first test run.
 
+## Prompt 14B: rclone off-machine sync
+
+`BACKUP_DIR` alone only gets a dump onto *a* disk — it says nothing
+about whether that disk is actually off-machine. `RCLONE_REMOTE` closes
+that gap for real, on the VPS:
+
+1. `rclone config` (interactive, run once on the VPS) — point it at any
+   backend rclone supports (Backblaze B2, S3, Google Drive, anything).
+   This writes `~/.config/rclone/rclone.conf`, which holds real
+   credentials — treat it exactly like `.env`: never committed, outside
+   the repo tree by default, `chmod 600`. Note the remote name you gave it.
+2. Set `RCLONE_REMOTE=<remote-name>:<bucket-or-path>` in `.env.prod`
+   (see `.env.prod.example`).
+3. `ops/backup.sh` then syncs both the dump and its manifest to that
+   remote after every local backup completes, and — unlike the
+   same-disk check above — **fails the whole run** if the sync fails.
+   A dump that stayed local when it was supposed to leave isn't a
+   partial success; it's exactly the failure mode this exists to catch.
+4. To prove the round trip, not just the local file: `BACKUP_SOURCE=remote
+   ./ops/restore_drill.sh` pulls the latest dump down from
+   `RCLONE_REMOTE` before restoring, rather than trusting whatever's
+   already sitting in `BACKUP_DIR`. Run this on a different machine (or
+   after deleting the local copy) for the strongest proof.
+
+Remote-side pruning is deliberately **not** scripted here — configure
+the bucket's own lifecycle/retention policy instead (most S3-compatible
+backends support this natively); a script racing `rclone delete
+--min-age` against a half-finished sync is a worse failure mode than
+letting old backups accumulate for a while.
+
+Leaving `RCLONE_REMOTE` unset is fully backward compatible — every
+behavior described earlier in this document (local dump, same-disk
+warning, local restore drill) is unchanged.
+
+**Staging never uses any of this.** Staging (`docker-compose.staging.
+yml`) is disposable, re-seeded test data — it gets no off-machine
+backup strategy of its own, and critically, **the reverse must never
+happen either: staging's database is never seeded by restoring a
+production backup into it.** Real user data belongs in exactly one
+place. If you ever do run `ops/backup.sh` against staging for some
+other reason, point its `BACKUP_DIR`/`RCLONE_REMOTE` at a path
+distinct from production's — never the same remote destination.
+
 ## What this does not cover
 
 - **Redis** — `snapshot_cache` and the screener cache are rebuildable

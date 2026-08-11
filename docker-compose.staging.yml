@@ -1,0 +1,133 @@
+# Prompt 14B — staging. Same shape as docker-compose.prod.yml, run as
+# an independent Compose project on the same VPS (see deploy/edge for
+# how one Caddy instance fronts both). Two real, deliberate differences
+# from prod:
+#   - No Umami/umami_postgres — analytics on a low-traffic internal
+#     testing environment isn't worth the resource cost on a budget VPS.
+#   - ENVIRONMENT/APP_ENV: staging, not production. Everything else
+#     (image source, no ports:, explicit container_name:) matches prod
+#     for the same reasons documented there — staging is meant to prove
+#     the exact deploy mechanics production will use, not a different
+#     shape of stack.
+#
+# Staging's Postgres starts empty. Seed it with whatever seed/ingestion
+# scripts already exist for local dev — never by restoring a production
+# backup here. See docs/BACKUP_RESTORE.md's "staging must never hold
+# real user data" note.
+#
+# Run with:
+#   docker compose -f docker-compose.staging.yml -p indiscreener-staging up -d
+# from /opt/indiscreener/staging/ on the VPS, with a real .env in that
+# directory (see .env.staging.example).
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: indiscreener-staging-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-indiscreener}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_DB: ${POSTGRES_DB:-indiscreener_staging}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-indiscreener}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.25.2-p0
+    container_name: indiscreener-staging-pgbouncer
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-indiscreener_staging}
+      AUTH_TYPE: scram-sha-256
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: "200"
+      DEFAULT_POOL_SIZE: "20"
+      IGNORE_STARTUP_PARAMETERS: extra_float_digits
+      ADMIN_USERS: ${POSTGRES_USER:-indiscreener}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    container_name: indiscreener-staging-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --appendfsync everysec
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    image: ghcr.io/${GH_OWNER}/indiscreener-backend:${IMAGE_TAG:-latest}
+    container_name: indiscreener-staging-backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@pgbouncer:5432/${POSTGRES_DB:-indiscreener_staging}
+      REDIS_URL: redis://redis:6379/0
+      ENVIRONMENT: staging
+      APP_ENV: staging
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    image: ghcr.io/${GH_OWNER}/indiscreener-backend:${IMAGE_TAG:-latest}
+    container_name: indiscreener-staging-worker
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@pgbouncer:5432/${POSTGRES_DB:-indiscreener_staging}
+      REDIS_URL: redis://redis:6379/0
+      ENVIRONMENT: staging
+      APP_ENV: staging
+    command: arq app.worker.WorkerSettings
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import sys; sys.exit(0 if b'arq' in open('/proc/1/cmdline','rb').read() else 1)\""]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    image: ghcr.io/${GH_OWNER}/indiscreener-frontend:${IMAGE_TAG:-latest}
+    container_name: indiscreener-staging-frontend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      INTERNAL_API_URL: http://backend:8000
+      NODE_ENV: production
+      APP_ENV: staging
+      HOSTNAME: "0.0.0.0"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  redis_data:

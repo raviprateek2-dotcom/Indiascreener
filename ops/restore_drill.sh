@@ -53,6 +53,27 @@ BACKUP_DIR="${BACKUP_DIR:-$REPO_ROOT/backups}"
 DRILL_PROJECT="indiscreener-restore-drill"
 COMPOSE="docker compose -f docker-compose.restore-drill.yml -p $DRILL_PROJECT"
 
+# --- Optional: pull from the off-machine remote first (Prompt 14B) ------
+# Default drill mode restores whatever's already in BACKUP_DIR, which
+# only proves the local dump file is intact. BACKUP_SOURCE=remote proves
+# the actual round trip this mechanism exists for -- that a dump synced
+# off this machine can be pulled back down and restored -- not just that
+# a local file can. Run this mode on a machine other than the one that
+# took the backup, or after deleting the local copy, to prove it for real.
+if [[ "${BACKUP_SOURCE:-local}" == "remote" ]]; then
+  : "${RCLONE_REMOTE:?RCLONE_REMOTE must be set when BACKUP_SOURCE=remote}"
+  if ! command -v rclone >/dev/null 2>&1; then
+    echo "[restore-drill] FAILED: BACKUP_SOURCE=remote but rclone is not installed." >&2
+    exit 1
+  fi
+  echo "[restore-drill] Pulling latest backup from $RCLONE_REMOTE"
+  mkdir -p "$BACKUP_DIR"
+  if ! rclone copy "$RCLONE_REMOTE/" "$BACKUP_DIR/" --include "indiscreener_*"; then
+    echo "[restore-drill] FAILED: could not pull backup from $RCLONE_REMOTE" >&2
+    exit 1
+  fi
+fi
+
 # Resolve a real Python 3 interpreter -- see ops/backup.sh for why this
 # can't just be a hard-coded `python3` call (Windows Store alias shim).
 PYTHON_BIN=""

@@ -9,7 +9,9 @@ import * as Sentry from "@sentry/nextjs";
 
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
-  environment: process.env.NODE_ENV,
+  // See sentry.server.config.ts's comment -- same reasoning applies to
+  // the edge runtime.
+  environment: process.env.APP_ENV ?? process.env.NODE_ENV,
   tracesSampleRate: 0,
   sendDefaultPii: false,
 });

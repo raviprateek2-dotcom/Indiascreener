@@ -178,4 +178,27 @@ echo "[backup] Pruning dumps older than ${BACKUP_RETENTION_DAYS} days"
 find "$BACKUP_DIR" -name "indiscreener_*.dump" -mtime "+${BACKUP_RETENTION_DAYS}" -print -delete
 find "$BACKUP_DIR" -name "indiscreener_*.manifest.json" -mtime "+${BACKUP_RETENTION_DAYS}" -print -delete
 
+# --- Off-machine sync (Prompt 14B) --------------------------------------
+# Optional, backward-compatible: unset RCLONE_REMOTE and everything above
+# behaves exactly as it does under 14A (local-only, same-disk check warns
+# but never blocks). Set it once a real rclone remote exists (see
+# docs/BACKUP_RESTORE.md's "off-machine sync" section) and this becomes
+# the difference between a real backup and one that never left the
+# building. Unlike the same-disk check above, this is a HARD failure --
+# a dump that "succeeded" locally but silently never made it off this
+# machine defeats the entire point this mechanism exists for.
+if [[ -n "${RCLONE_REMOTE:-}" ]]; then
+  echo "[backup] Syncing to off-machine remote: $RCLONE_REMOTE"
+  if ! command -v rclone >/dev/null 2>&1; then
+    echo "[backup] FAILED: RCLONE_REMOTE is set but rclone is not installed." >&2
+    exit 1
+  fi
+  if ! rclone copy "$DUMP_FILE" "$RCLONE_REMOTE/" || ! rclone copy "$MANIFEST_FILE" "$RCLONE_REMOTE/"; then
+    echo "[backup] FAILED: off-machine sync did not complete." >&2
+    echo "[backup] The local dump exists but has NOT left this machine." >&2
+    exit 1
+  fi
+  echo "[backup] Off-machine sync complete."
+fi
+
 echo "[backup] Done: $DUMP_FILE ($(du -h "$DUMP_FILE" | cut -f1))"

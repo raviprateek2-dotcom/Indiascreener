@@ -1,0 +1,188 @@
+# Prompt 14B — the real public production stack, run on a VPS.
+#
+# Deliberately a separate file from docker-compose.yml (14A's
+# production-shaped-but-local profile), not an override of it:
+# `ports:`/`build:`/`env_file:` merge semantics across override files
+# have real, version-dependent subtleties not worth betting a
+# production deploy on (see the plan). docker-compose.yml stays
+# untouched and keeps working exactly as it does today for local dev
+# and 14A's soak profile.
+#
+# Differences from docker-compose.yml, all deliberate:
+#   - `image:` instead of `build:` on backend/worker/frontend — images
+#     come from CI (.github/workflows/ci.yml pushes to GHCR on main),
+#     never built on the VPS itself.
+#   - No `ports:` published anywhere. deploy/edge's Caddy reaches every
+#     service by container name over this project's Docker network
+#     (named `indiscreener-prod_default` when run with
+#     `-p indiscreener-prod`, which deploy_remote.sh always does).
+#   - Explicit `container_name:` on every service — once Caddy is
+#     attached to both this project's network and the staging one, two
+#     services both implicitly named e.g. "backend" is a real Docker
+#     DNS ambiguity; explicit distinct names sidestep it entirely.
+#
+# Run with:
+#   docker compose -f docker-compose.prod.yml -p indiscreener-prod up -d
+# from /opt/indiscreener/prod/ on the VPS, with a real .env in that
+# directory (see .env.prod.example). Never run this file locally —
+# it has no `build:` context and no hot reload; use docker-compose.yml
+# or docker-compose.dev.yml for that.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: indiscreener-prod-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-indiscreener}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_DB: ${POSTGRES_DB:-indiscreener}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-indiscreener}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.25.2-p0
+    container_name: indiscreener-prod-pgbouncer
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-indiscreener}
+      AUTH_TYPE: scram-sha-256
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: "200"
+      DEFAULT_POOL_SIZE: "20"
+      IGNORE_STARTUP_PARAMETERS: extra_float_digits
+      ADMIN_USERS: ${POSTGRES_USER:-indiscreener}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    container_name: indiscreener-prod-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --appendfsync everysec
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Own Postgres, same reasoning as docker-compose.yml: analytics data
+  # isn't part of the 9-table backup/restore-drill manifest.
+  umami_postgres:
+    image: postgres:16-alpine
+    container_name: indiscreener-prod-umami-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${UMAMI_POSTGRES_USER:-umami}
+      POSTGRES_PASSWORD: ${UMAMI_POSTGRES_PASSWORD:?UMAMI_POSTGRES_PASSWORD must be set}
+      POSTGRES_DB: ${UMAMI_POSTGRES_DB:-umami}
+    volumes:
+      - umami_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${UMAMI_POSTGRES_USER:-umami}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  umami:
+    image: ghcr.io/umami-software/umami:postgresql-latest
+    container_name: indiscreener-prod-umami
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${UMAMI_POSTGRES_USER:-umami}:${UMAMI_POSTGRES_PASSWORD}@umami_postgres:5432/${UMAMI_POSTGRES_DB:-umami}
+      APP_SECRET: ${UMAMI_APP_SECRET:?UMAMI_APP_SECRET must be set}
+    depends_on:
+      umami_postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:3000/api/heartbeat').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+    # No published port — Caddy reaches this by container name and
+    # terminates the public analytics.<domain> hostname itself.
+
+  backend:
+    image: ghcr.io/${GH_OWNER}/indiscreener-backend:${IMAGE_TAG:-latest}
+    container_name: indiscreener-prod-backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@pgbouncer:5432/${POSTGRES_DB:-indiscreener}
+      REDIS_URL: redis://redis:6379/0
+      ENVIRONMENT: production
+      APP_ENV: production
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # No published port — only Caddy's narrow /healthz route and the
+    # frontend's server-side proxy (frontend/src/app/api/backend) ever
+    # reach this container. /health (with DB error detail) stays
+    # Docker-network-only, never routed through Caddy.
+
+  worker:
+    image: ghcr.io/${GH_OWNER}/indiscreener-backend:${IMAGE_TAG:-latest}
+    container_name: indiscreener-prod-worker
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@pgbouncer:5432/${POSTGRES_DB:-indiscreener}
+      REDIS_URL: redis://redis:6379/0
+      ENVIRONMENT: production
+      APP_ENV: production
+    command: arq app.worker.WorkerSettings
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import sys; sys.exit(0 if b'arq' in open('/proc/1/cmdline','rb').read() else 1)\""]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    image: ghcr.io/${GH_OWNER}/indiscreener-frontend:${IMAGE_TAG:-latest}
+    container_name: indiscreener-prod-frontend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      INTERNAL_API_URL: http://backend:8000
+      NODE_ENV: production
+      # Node runtime (not build-time baked) — lets server-side Sentry
+      # correctly tag events "production" vs staging's "staging",
+      # unlike NEXT_PUBLIC_* which is fixed at image build time.
+      APP_ENV: production
+      HOSTNAME: "0.0.0.0"
+    depends_on:
+      backend:
+        condition: service_healthy
+    # No published port — Caddy reaches this by container name and
+    # terminates indiscreener.<domain> itself.
+
+volumes:
+  postgres_data:
+  redis_data:
+  umami_postgres_data:

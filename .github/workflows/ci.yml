@@ -116,23 +116,72 @@ jobs:
   docker-build:
     runs-on: ubuntu-latest
     needs: [backend, frontend]
+    # Required to push images to GHCR — PRs never get this permission
+    # bump to matter since the push steps below are gated on `main` too.
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
 
       - uses: docker/setup-buildx-action@v3
 
-      - name: Build backend image (cached)
+      # PRs keep push:false (cache-only, unchanged behavior). Only a
+      # push to main authenticates and pushes real images — Prompt 14B's
+      # deploy pipeline pulls these by commit SHA.
+      - name: Log in to GHCR
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build backend image
         uses: docker/build-push-action@v6
         with:
           context: ./backend
-          push: false
+          push: ${{ github.ref == 'refs/heads/main' }}
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/indiscreener-backend:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/indiscreener-backend:latest
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
 
-      - name: Build frontend image (cached)
+      - name: Build frontend image
         uses: docker/build-push-action@v6
         with:
           context: ./frontend
-          push: false
+          push: ${{ github.ref == 'refs/heads/main' }}
+          # NEXT_PUBLIC_* are inlined into the client bundle at this
+          # build step, not at container start (see frontend/Dockerfile's
+          # own comment) -- one image built here with production's
+          # public values is deployed unchanged to staging, then
+          # promoted unchanged to production. Building a different image
+          # per environment would mean staging never tests the actual
+          # artifact that reaches production.
+          build-args: |
+            NEXT_PUBLIC_SENTRY_DSN=${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+            NEXT_PUBLIC_UMAMI_URL=${{ vars.NEXT_PUBLIC_UMAMI_URL }}
+            NEXT_PUBLIC_UMAMI_SITE_ID=${{ vars.NEXT_PUBLIC_UMAMI_SITE_ID }}
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/indiscreener-frontend:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/indiscreener-frontend:latest
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
+
+  deploy-staging:
+    runs-on: ubuntu-latest
+    needs: docker-build
+    if: github.ref == 'refs/heads/main'
+    environment: staging
+    steps:
+      - name: Load deploy key
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.VPS_SSH_KEY }}
+
+      - name: Deploy to staging
+        run: |
+          ssh -o StrictHostKeyChecking=accept-new "deploy@${{ secrets.VPS_HOST }}" \
+            "cd /opt/indiscreener/staging && ./ops/deploy_remote.sh staging ${{ github.sha }}"

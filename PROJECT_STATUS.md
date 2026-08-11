@@ -5056,3 +5056,141 @@ correct. Test alerts/notifications cleaned up afterward.
   are still open; none were touched this session.
 - Not committed or pushed — awaiting explicit user request per this
   session's working style.
+
+## Session: Prompt 14B (Public Deployment, Staging & CD)
+
+Prompt 21 (payments) is next in `docs/BUILD_PLAN_V2.md` but is
+hard-blocked on real infra (14B) and real pricing (15c/d) that don't
+exist yet. Rather than fabricate a price or build payments against
+nothing, the user chose to unblock the infra side: 14B. The user had
+**not chosen a VPS provider** and deliberately deferred that decision,
+so this entire session's work is **provider-agnostic** — nothing here
+calls a cloud-specific API; it assumes only "a fresh Ubuntu VPS
+reachable over SSH, plus a domain pointed at it."
+
+### Built and verified for real
+- **Reverse proxy + TLS**: `deploy/edge/docker-compose.yml` + `Caddyfile`
+  — one shared Caddy instance (automatic HTTPS, zero cron for renewal)
+  fronting two independent app stacks (`prod`, `staging`) via Docker's
+  `external: true` network attachment, never restarted by either
+  stack's own deploy.
+- **Staging environment**: new `docker-compose.prod.yml` /
+  `docker-compose.staging.yml` — same service shape as the existing
+  `docker-compose.yml` (14A, untouched, still the local/dev target),
+  but images come from GHCR (`image:`, no `build:`), no service
+  publishes a host port (Caddy reaches everything by container name),
+  and every service has an explicit `container_name:` to avoid Docker
+  DNS ambiguity now that Caddy is attached to both stacks' networks.
+  `.env.prod.example` / `.env.staging.example` document the full var
+  set, including where Prompt 21's Razorpay keys will slot in later —
+  not fabricated now.
+- **CI/CD**: `.github/workflows/ci.yml`'s `docker-build` job now pushes
+  to GHCR (tagged by commit SHA) on `main` only — PR builds unchanged
+  (`push: false`, cache-only). A `deploy-staging` job auto-deploys every
+  main-branch push. New `.github/workflows/deploy-production.yml`
+  (`workflow_dispatch`) promotes to production, gated by a GitHub
+  Environment's required-reviewer rule — that approval **is** the whole
+  manual-promotion mechanism, no bespoke logic built. New
+  `ops/deploy_remote.sh` (pull, up, poll `/health`, log to
+  `ops/deployed_versions.log`, no auto-rollback on failure — matches
+  this repo's existing preference for explicit human-triggered
+  recovery) and `ops/rollback.sh` (a rollback is a deploy of an older
+  tag, deliberately not separate undo logic).
+- **Off-machine backups**: `ops/backup.sh` gained an optional
+  `RCLONE_REMOTE` sync (vendor-agnostic — any of rclone's ~40+ backends)
+  that **hard-fails** the whole run if the sync fails, unlike the
+  existing same-disk check's soft warning. `ops/restore_drill.sh`
+  gained `BACKUP_SOURCE=remote` to prove the actual round trip, not
+  just that a local file restores. Fully backward compatible — unset
+  `RCLONE_REMOTE` and 14A's local-only behavior is unchanged.
+- **Server hardening**: new `ops/harden_server.sh` — idempotent,
+  creates a sudo `deploy` user, SSH key-only auth via an
+  `sshd_config.d` drop-in, UFW (SSH/80/443 only), unattended security
+  upgrades with a scheduled auto-reboot, Docker install, a swap file
+  (small-VPS OOM protection running 2×Postgres + Redis + PgBouncer +
+  backend + worker + frontend + Caddy at once).
+- **A real information-disclosure bug found and fixed**:
+  `backend/app/main.py`'s existing `/health` returns a raw
+  `database_error` exception string when the DB is down — this session
+  needed to expose a health check publicly for uptime monitoring, and
+  routing `/health` itself through Caddy would have leaked that string
+  to the open internet. Fixed by adding a new, minimal public
+  `GET /healthz` (`{"status": "ok"}` only); `/health` stays
+  Docker-network-only, never routed through Caddy.
+- **A real dead-code bug found and fixed**: `security_headers.py`'s
+  HSTS header was gated on `request.url.scheme == "https"`, which
+  would have silently gone permanently dead the moment Caddy started
+  proxying internally over plain HTTP (the backend never sees `https`
+  directly once a TLS-terminating proxy sits in front of it). Fixed to
+  also accept `X-Forwarded-Proto: https` (Caddy's default). A
+  regression test (`test_hsts_present_behind_a_proxy_reporting_https`)
+  asserts this directly, not just "no error."
+- **A real observability gap found and fixed in passing**:
+  `frontend/sentry.server.config.ts` / `sentry.edge.config.ts` tagged
+  every event `environment: NODE_ENV`, which is pinned to
+  `"production"` at image build time for both environments (one image
+  is deployed to staging then promoted unchanged to production, so
+  client-side Sentry events can't distinguish them — accepted as a
+  minor, stated tradeoff). Server-side events *can* read a real runtime
+  value, so both files now use `APP_ENV ?? NODE_ENV`, and
+  `docker-compose.staging.yml` sets `APP_ENV=staging` on the frontend
+  service.
+- Also (per the plan, no code needed): font cache headers for
+  Fraunces/Inter are pinned explicitly at the Caddy edge
+  (`Cache-Control: public, max-age=31536000, immutable` on
+  `/_next/static/*`) rather than relying purely on Next's own implicit
+  default; PWA installability becomes a verification checklist once
+  real HTTPS exists (manifest/service worker/icons already shipped
+  from an earlier prompt).
+
+### Full session verification
+Backend: **548 passed** (4 new: HSTS-absent, HSTS-behind-proxy,
+`/healthz` never leaks `database_error`, `/health` still reports it),
+0 regressions. Frontend: **399 passed** across 48 files, unchanged —
+the two touched files (`sentry.server.config.ts`, `sentry.edge.
+config.ts`) have no dedicated tests, but `tsc --noEmit` and `eslint`
+both ran clean against them specifically, and the full suite confirms
+no other file broke. `mypy app` / `ruff check .` clean. All three new
+Compose files (`docker-compose.prod.yml`, `docker-compose.staging.yml`,
+`deploy/edge/docker-compose.yml`) validated with `docker compose config
+--quiet` (exit 0, dummy required-var values supplied only for the
+validation run, never written anywhere real). Both new/modified GitHub
+Actions workflow files parsed as valid YAML. Every new/modified
+`ops/*.sh` script passed `shellcheck` via the official Docker image
+with zero findings in anything this session wrote (two pre-existing
+info-level findings in `restore_drill.sh`'s untouched code, confirmed
+via `git diff` to be outside this session's changes).
+
+**Not verified — cannot be, without the user's own real-world
+actions**: no VPS exists yet, so nothing about TLS issuance, the actual
+CD pipeline running end to end, a real off-machine rclone sync, the
+hardening script's actual effect, an unattended reboot, or a real
+rollback could be exercised for real this session. `PROJECT_STATUS.md`
+records this explicitly rather than claiming a false "done": see the
+plan's own "What the user must do manually" section
+(`C:\Users\ravip\.claude\plans\crystalline-forging-lagoon.md`) for the
+exact 12-step ordered checklist — provision the VPS, point DNS, run
+`ops/harden_server.sh`, add GitHub Actions secrets/Environments
+(`VPS_HOST`, `VPS_SSH_KEY`, plus **repository variables** — not
+secrets — `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_UMAMI_URL`,
+`NEXT_PUBLIC_UMAMI_SITE_ID`, since none of these are actually sensitive
+per `.env.example`'s own documentation), set up rclone + an
+uptime-monitoring account, and — the two steps the spec explicitly
+wants exercised for real, not just documented — deploy a deliberately
+broken build and roll it back, and simulate a reboot.
+
+**Open items for whoever picks up next**:
+- Everything in the "What the user must do manually" checklist above —
+  none of it can proceed without the user provisioning real
+  infrastructure and accounts.
+- Once a VPS exists: run the full Verify section from the plan file
+  end to end (real merge → staging auto-deploy → manual production
+  promotion → TLS check → real backup/restore round trip → rollback
+  drill → reboot drill → Lighthouse PWA audit against the live URL).
+- `task_78ca476c` (discover_feed hardening) — still spawned, still not
+  picked up.
+- Prompt 15 (soak/beta/pricing) and the rest of Prompt 21's blockers
+  are unaffected by this session — 14B alone doesn't unblock 21, 15c/d
+  still needs real beta users and real interviews.
+- Not committed or pushed — awaiting explicit user request per this
+  session's working style.

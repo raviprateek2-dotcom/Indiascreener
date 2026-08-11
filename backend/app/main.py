@@ -121,6 +121,19 @@ def health() -> dict:
     }
 
 
+@app.get("/healthz")
+def healthz() -> dict:
+    """
+    Public liveness check, deliberately thinner than /health -- Prompt
+    14B routes this one through the edge reverse proxy for external
+    uptime monitoring, and /health's `database_error` field can carry a
+    raw DB exception string that has no business reaching the open
+    internet. /health stays for internal use only (Docker's own
+    HEALTHCHECK, debugging over the internal network).
+    """
+    return {"status": "ok"}
+
+
 @app.get("/")
 def root() -> dict:
     return {"service": "indiscreener-api"}

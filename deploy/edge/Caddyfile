@@ -1,0 +1,70 @@
+# Prompt 14B — replace every `indiscreener.example` below with the real
+# registered domain before first deploy. DNS A/AAAA records for all
+# three hostnames must already point at this VPS's IP before Caddy's
+# first start, or its automatic HTTPS (Let's Encrypt HTTP-01 challenge)
+# fails and retries with backoff until DNS propagates — harmless, but
+# don't be surprised by it on a fresh box.
+#
+# Kept in sync by hand with backend/app/middleware/security_headers.py's
+# _CSP constant — if one changes, change the other. That duplication is
+# deliberate (see docker-compose.prod.yml's comment on why edge headers
+# and the FastAPI-layer headers are both kept, not one replacing the
+# other): this is the enforced layer, the app layer is defense-in-depth.
+
+(security_headers) {
+	header {
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+	}
+}
+
+indiscreener.example {
+	import security_headers
+	encode zstd gzip
+
+	# Next.js already sends this Cache-Control on /_next/static/* by
+	# default (confirmed: frontend/Dockerfile's standalone server.js).
+	# Pinned here too so the guarantee is explicit and survives a future
+	# Caddy config change rather than relying on an unwritten default —
+	# this is what Prompt 14B's "font CDN cache headers" item resolves
+	# to, since Fraunces/Inter are self-hosted via next/font/google, not
+	# served from any third-party font CDN.
+	@static path /_next/static/*
+	header @static Cache-Control "public, max-age=31536000, immutable"
+
+	# Deliberately /healthz, never /health -- /health's database_error
+	# field can carry a raw DB exception string that has no business
+	# reaching the open internet (backend/app/main.py). This is the one
+	# narrow exception to "only the frontend is public", matching the
+	# existing allowlist-not-denylist convention in
+	# frontend/src/app/api/backend/[...path]/route.ts.
+	handle /healthz {
+		reverse_proxy indiscreener-prod-backend:8000
+	}
+	handle {
+		reverse_proxy indiscreener-prod-frontend:3000
+	}
+}
+
+analytics.indiscreener.example {
+	import security_headers
+	reverse_proxy indiscreener-prod-umami:3000
+}
+
+staging.indiscreener.example {
+	import security_headers
+	encode zstd gzip
+
+	@static path /_next/static/*
+	header @static Cache-Control "public, max-age=31536000, immutable"
+
+	handle /healthz {
+		reverse_proxy indiscreener-staging-backend:8000
+	}
+	handle {
+		reverse_proxy indiscreener-staging-frontend:3000
+	}
+}

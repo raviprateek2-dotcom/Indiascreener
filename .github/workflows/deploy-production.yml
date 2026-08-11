@@ -1,0 +1,34 @@
+name: Deploy to production
+
+# Manual only, by design -- this workflow_dispatch trigger plus the
+# `environment: production` required-reviewer rule (configured in repo
+# Settings -> Environments, not in this file) IS the entire "promoted on
+# manual promotion" mechanism the spec asks for. No bespoke approval
+# logic needed: the job simply does not run until the required reviewer
+# approves it in the GitHub UI.
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: >-
+          Commit SHA to deploy (the tag docker-build pushed to GHCR).
+          Normally the SHA already running on staging -- check
+          ops/deployed_versions.log on the VPS, or the staging deploy's
+          commit, before promoting.
+        required: true
+        type: string
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Load deploy key
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.VPS_SSH_KEY }}
+
+      - name: Deploy to production
+        run: |
+          ssh -o StrictHostKeyChecking=accept-new "deploy@${{ secrets.VPS_HOST }}" \
+            "cd /opt/indiscreener/prod && ./ops/deploy_remote.sh prod ${{ inputs.image_tag }}"

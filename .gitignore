@@ -30,6 +30,10 @@ backend/scripts/output/
 # source. BACKUP_FAILED.txt / RESTORE_DRILL_FAILED.txt live here too.
 /logs/
 
+# Prompt 14B: runtime deploy history written on the VPS by
+# ops/deploy_remote.sh, not source.
+/ops/deployed_versions.log
+
 # OS
 .DS_Store
 

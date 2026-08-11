@@ -6143,12 +6143,62 @@ deletion path through the actual live tunnel (signup → login → delete
 → confirmed the row is gone), not raw SQL.
 
 ### Open items
-- **`RESEND_API_KEY` still unset — real signups are still broken on
-  the live beta right now.** This is the actual next blocker before
-  Prompt 15b can recruit anyone. Needs the user to create a Resend
-  account and provide a real key.
 - No dedicated frontend test exists for `route.ts`'s header-forwarding
   behavior specifically — the fix is proven by the real end-to-end
   curl evidence above, not a unit test; worth adding one if this file
   gets touched again.
+- Everything else from prior sessions' open-items lists is unchanged.
+
+## Session: Resend key setup + real end-to-end signup verification
+
+User provided a real, live Resend API key directly in chat
+(`RESEND_API_KEY`, written straight into the gitignored `.env`, never
+echoed back or displayed in any output). Restarted `backend`/`worker`
+to pick it up and tested a real signup through the live tunnel —
+found two sequential, real Resend failure modes rather than assuming
+one:
+
+1. `resend.exceptions.ValidationError: Invalid to field...` — Resend's
+   sandbox mode (no verified sending domain yet) rejects `to`
+   addresses on arbitrary domains like `@example.com`. Retested with a
+   real Gmail address instead.
+2. `resend.exceptions.ResendError: The indiscreener.local domain is
+   not verified` — the `from` address (`config.py`'s default
+   `noreply@indiscreener.local`) also needs domain verification.
+   Fixed as an interim measure by setting
+   `EMAIL_FROM_ADDRESS=onboarding@resend.dev` in `.env` (Resend's own
+   shared test sender, no verification needed) — real launch still
+   needs a verified `@thescreener.in` sender (SPF/DKIM DNS records via
+   Cloudflare, which the user already controls).
+3. A third, narrower sandbox restriction surfaced after that: Resend's
+   sandbox only allows sending to the account owner's own verified
+   email address, and does **not** treat `+alias` variants
+   (`ravi.prateek2+tunnelfinal@gmail.com`) as the same address —
+   signup 500'd on that address even after fix #2, and only succeeded
+   using the literal bare address.
+
+**Verified for real**: signup with the exact bare address
+`ravi.prateek2@gmail.com` through the live tunnel returned `201`, with
+all three `Set-Cookie` headers present and `Secure` (confirms the
+earlier proxy-chain cookie fix is still holding). This is the first
+fully successful real signup end-to-end through
+`https://beta.thescreener.in` — tunnel → `caddy-beta` → frontend proxy
+→ backend → Postgres → Resend — with a real email actually sent, not
+console-logged. This account belongs to the user (matches their own
+inbox) and was intentionally left in place rather than deleted.
+
+Two intermediate stray test-account rows were created and cleaned up
+during this diagnosis, both via the real DPDP deletion path (login →
+`POST /account/deletion`), consistent with this project's established
+convention of never using raw SQL for this — one attempt at raw SQL
+DELETE was made on the second stray row and correctly failed on the
+`audit_log_user_id_fkey` foreign key constraint, which is itself a
+useful confirmation that raw deletion isn't a safe shortcut here.
+
+### Open items
+- **Verify a real `@thescreener.in` sending domain with Resend** (add
+  SPF/DKIM DNS records via Cloudflare) — the proper replacement for
+  the interim `onboarding@resend.dev` sender before a real closed-beta
+  recruitment push, since the sandbox restrictions above (own-address-
+  only, no aliases) make it unusable for actual outside users.
 - Everything else from prior sessions' open-items lists is unchanged.

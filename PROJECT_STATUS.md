@@ -6196,9 +6196,57 @@ DELETE was made on the second stray row and correctly failed on the
 useful confirmation that raw deletion isn't a safe shortcut here.
 
 ### Open items
-- **Verify a real `@thescreener.in` sending domain with Resend** (add
-  SPF/DKIM DNS records via Cloudflare) — the proper replacement for
-  the interim `onboarding@resend.dev` sender before a real closed-beta
-  recruitment push, since the sandbox restrictions above (own-address-
-  only, no aliases) make it unusable for actual outside users.
+- Everything else from prior sessions' open-items lists is unchanged.
+
+## Session: thescreener.in verified with Resend, sandbox restrictions gone
+
+Completed the domain-verification follow-up flagged above. Added
+`thescreener.in` in Resend (manual DNS setup, not Resend's "Auto
+configure" OAuth option — deliberately avoided granting Resend direct
+API access to the Cloudflare account; manual setup keeps every DNS
+change visible and reversible). Region: Tokyo (`ap-northeast-1`) — the
+closest of Resend's four available regions (Virginia, Ireland, São
+Paulo, Tokyo) to India; no direct India/Singapore region is offered.
+
+Copied each DNS value from Resend's UI to Cloudflare via the system
+clipboard (`Copy` button → `Ctrl+V` in Cloudflare's Add Record form)
+rather than retyping — the DKIM public key is long enough that manual
+retyping risks a transcription error, and the value was also
+visually/DOM-truncated with a CSS ellipsis in Resend's own UI, so
+copy-paste was the only reliable way to move it intact. Added all 5
+records to `thescreener.in`'s Cloudflare zone:
+- `resend._domainkey` TXT (DKIM public key)
+- `send` MX → `feedback-smtp.ap-northeast-1.amazonses.com`, priority 10
+- `send` TXT → `v=spf1 include:amazonses.com ~all` (SPF)
+- `_dmarc` TXT → `v=DMARC1; p=none;` (DMARC, optional but added anyway)
+
+Verified each pasted value against Resend's own preview text before
+saving (e.g. Cloudflare's MX dialog echoed back "feedback-
+smtp.ap-northeast-1.amazonses.com handles mail for send.thescreener.in"
+matching Resend's displayed record exactly).
+
+Clicked "I've already added the records" in Resend to trigger
+verification. Status went to `Pending` ("checking DNS propagation")
+and then to `Verified` within about 15 minutes —
+fast because `thescreener.in`'s zone was already active on Cloudflare
+from the tunnel setup, so the new records were authoritative
+immediately rather than waiting on nameserver delegation.
+
+Updated `EMAIL_FROM_ADDRESS` in `.env` from `onboarding@resend.dev` to
+`noreply@thescreener.in`, restarted `backend`/`worker`. **Verified for
+real**: signed up with `ravi.prateek2+realdomain@gmail.com` (a
+`+alias` address, previously rejected under sandbox mode) through the
+live tunnel — `201`, all three cookies `Secure`. This confirms both
+sandbox restrictions found in the prior session (own-address-only,
+no-alias) are gone now that the domain itself is verified, not just
+the sender address. Test account cleaned up via the real DPDP deletion
+path (login → `POST /account/deletion`), consistent with this
+project's established convention.
+
+**The interim closed-beta at `https://beta.thescreener.in` can now
+send real verification/reset emails to any real address, not just the
+account owner's own inbox** — the last blocker before recruiting
+actual closed-beta users is cleared.
+
+### Open items
 - Everything else from prior sessions' open-items lists is unchanged.

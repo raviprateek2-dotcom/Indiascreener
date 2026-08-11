@@ -216,6 +216,32 @@ export function fetchMyScreens(): Promise<MyScreen[]> {
   return request("screener/screens/mine");
 }
 
+/**
+ * Owner-only visibility/metadata update on an existing screen -- never
+ * touches query_json (see backend's publish_screen docstring: editing
+ * the query means cloning it, not silently mutating something others
+ * may already be looking at on the discover feed). name/description
+ * are only changed when sent; is_public is always required, so a bare
+ * visibility toggle sends just that and leaves the rest untouched.
+ */
+export function updateScreenVisibility(
+  slug: string,
+  input: { is_public: boolean; name?: string; description?: string },
+): Promise<{ share_slug: string; name: string; type: string }> {
+  return request(`screener/screens/${encodeURIComponent(slug)}`, {
+    method: "PATCH",
+    body: input,
+  });
+}
+
+/** Copies a public screen into the caller's own account as a new,
+ * private-by-default row -- the source screen is never modified. */
+export function cloneScreen(
+  slug: string,
+): Promise<{ share_slug: string; name: string; type: string }> {
+  return request(`screener/screens/${encodeURIComponent(slug)}/clone`, { method: "POST" });
+}
+
 export function fetchTechnicalScanners(): Promise<TechnicalScanner[]> {
   return request("screener/technical/scanners");
 }

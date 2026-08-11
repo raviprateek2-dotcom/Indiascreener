@@ -11,6 +11,7 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 
+import { CloneScreenButton } from "@/components/CloneScreenButton";
 import { Disclaimer } from "@/components/Disclaimer";
 import { ReportScreenButton } from "@/components/ReportScreenButton";
 import { SkeletonLines } from "@/components/Skeleton";
@@ -106,7 +107,10 @@ export default function DiscoverPage() {
                 >
                   Run this screen
                 </Link>
-                <ReportScreenButton slug={item.share_slug} />
+                <div className="flex items-center gap-4">
+                  <CloneScreenButton slug={item.share_slug} />
+                  <ReportScreenButton slug={item.share_slug} />
+                </div>
               </div>
             </li>
           ))}

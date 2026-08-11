@@ -8,17 +8,30 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import DiscoverPage from "../page";
-import type { DiscoverScreen } from "@/lib/types";
+import { SessionProvider } from "@/components/SessionProvider";
+import type { DiscoverScreen, User } from "@/lib/types";
 
 const mocks = vi.hoisted(() => ({
+  fetchCurrentUser: vi.fn(),
   fetchDiscoverFeed: vi.fn(),
   reportScreen: vi.fn(),
+  cloneScreen: vi.fn(),
 }));
 
 vi.mock("@/lib/session", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/session")>();
   return { ...actual, ...mocks };
 });
+
+const SIGNED_IN_USER: User = {
+  id: "1",
+  email: "trader@example.com",
+  is_active: true,
+  email_verified: true,
+  is_admin: false,
+  handle: null,
+  created_at: "2026-08-01T00:00:00Z",
+};
 
 function item(overrides: Partial<DiscoverScreen> = {}): DiscoverScreen {
   return {
@@ -34,14 +47,23 @@ function item(overrides: Partial<DiscoverScreen> = {}): DiscoverScreen {
   };
 }
 
+function renderPage() {
+  return render(
+    <SessionProvider>
+      <DiscoverPage />
+    </SessionProvider>,
+  );
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.fetchCurrentUser.mockResolvedValue(SIGNED_IN_USER);
   mocks.fetchDiscoverFeed.mockResolvedValue([item()]);
 });
 
 describe("DiscoverPage", () => {
   it("renders a public screen's details", async () => {
-    render(<DiscoverPage />);
+    renderPage();
 
     expect(await screen.findByText("Quality compounders (mine)")).toBeInTheDocument();
     expect(screen.getByText("High ROE, low debt")).toBeInTheDocument();
@@ -51,7 +73,7 @@ describe("DiscoverPage", () => {
 
   it("shows a distinct message when match_count is null, never as 0 matches", async () => {
     mocks.fetchDiscoverFeed.mockResolvedValue([item({ match_count: null })]);
-    render(<DiscoverPage />);
+    renderPage();
 
     expect(await screen.findByText(/match count unavailable/i)).toBeInTheDocument();
     expect(screen.queryByText(/0 matches/i)).not.toBeInTheDocument();
@@ -59,13 +81,13 @@ describe("DiscoverPage", () => {
 
   it("falls back to Anonymous when no creator handle is set", async () => {
     mocks.fetchDiscoverFeed.mockResolvedValue([item({ creator_handle: null })]);
-    render(<DiscoverPage />);
+    renderPage();
 
     expect(await screen.findByText(/by anonymous/i)).toBeInTheDocument();
   });
 
   it("re-fetches with the other sort value when the toggle is clicked", async () => {
-    render(<DiscoverPage />);
+    renderPage();
     await screen.findByText("Quality compounders (mine)");
     expect(mocks.fetchDiscoverFeed).toHaveBeenCalledWith("popularity");
 
@@ -75,16 +97,30 @@ describe("DiscoverPage", () => {
 
   it("shows an empty-state message when nothing has been published yet", async () => {
     mocks.fetchDiscoverFeed.mockResolvedValue([]);
-    render(<DiscoverPage />);
+    renderPage();
 
     expect(await screen.findByText(/no public screens yet/i)).toBeInTheDocument();
   });
 
   it("links each screen to the shared-query view", async () => {
-    render(<DiscoverPage />);
+    renderPage();
     await screen.findByText("Quality compounders (mine)");
 
     const links = screen.getAllByRole("link", { name: /quality compounders|run this screen/i });
     expect(links[0]).toHaveAttribute("href", "/screener?share=abc123");
+  });
+
+  it("shows a Clone button for a signed-in visitor", async () => {
+    renderPage();
+    expect(await screen.findByRole("button", { name: /^clone$/i })).toBeInTheDocument();
+  });
+
+  it("shows a sign-in prompt instead of Clone for a signed-out visitor", async () => {
+    mocks.fetchCurrentUser.mockResolvedValue(null);
+    renderPage();
+    await screen.findByText("Quality compounders (mine)");
+
+    expect(screen.getByText(/sign in to clone/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^clone$/i })).not.toBeInTheDocument();
   });
 });

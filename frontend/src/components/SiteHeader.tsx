@@ -44,6 +44,7 @@ const PRIVATE_LINKS = [
   { href: "/watchlist", label: "Watchlist" },
   { href: "/alerts", label: "Alerts" },
   { href: "/portfolio", label: "Portfolio" },
+  { href: "/my-screens", label: "My Screens" },
   { href: "/account", label: "Account" },
 ];
 

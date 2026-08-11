@@ -5583,3 +5583,70 @@ Full backend suite: **565 passed** (1 new), `mypy`/`ruff` clean.
   are still open; none were touched this session.
 - Not committed or pushed — awaiting explicit user request per this
   session's working style.
+
+## Session: My Screens management page + clone
+
+Built the last piece deferred from the community-screens session: a
+`/my-screens` page to manage your own saved screens, and a
+`CloneScreenButton` on `/discover` to copy someone else's public
+screen into your own account.
+
+### Scope decision
+Confirmed by reading the router directly: **no delete-a-screen
+endpoint exists anywhere in the backend** — only `PATCH
+/screener/screens/{slug}` (publish/unpublish + optional rename/
+description) and `POST /screener/screens/{slug}/clone`. User decision:
+build against what exists this pass, no new delete endpoint.
+
+### Built
+- `frontend/src/lib/session.ts`: `updateScreenVisibility(slug, {is_public,
+  name?, description?})` (PATCH) and `cloneScreen(slug)` (POST .../clone).
+- `frontend/src/app/my-screens/page.tsx`: session-gated management page.
+  Publish/unpublish toggle sends `{is_public: !current}` only, never
+  touching name/description. Inline edit reveal sends the same PATCH
+  with `is_public` unchanged plus the edited name/description.
+- `frontend/src/components/CloneScreenButton.tsx`: sign-in gated
+  (shows "Sign in to clone" when signed out), calls `cloneScreen`,
+  replaces itself with a link to the new copy on success.
+- Wired into `frontend/src/app/discover/page.tsx` next to the existing
+  Report button; nav link added to `SiteHeader.tsx`'s `PRIVATE_LINKS`.
+
+### Verified for real, not just by writing passing tests
+- Backend untouched: full suite still **565 passed**, `mypy`/`ruff` clean.
+- Frontend: 3 new/updated test files (`my-screens/page.test.tsx`,
+  `CloneScreenButton.test.tsx`, `discover/page.test.tsx`), full suite
+  **54 files / 440 tests passed**. Project-wide `tsc --noEmit` and
+  `eslint` on every touched file: clean. (A project-wide `eslint .`
+  does show 3 pre-existing errors in files this session never touched —
+  `layout.tsx`, `MetricLabel.tsx`, `OnboardingBanner.tsx`, `Popover.tsx`
+  — confirmed via `git status` to predate this session; not fixed here,
+  flagged for whoever owns those files.)
+- **Real browser check**, two accounts, driven end-to-end against the
+  live dev stack: created a private screen via the share API, published
+  it from `/my-screens`, confirmed it appeared on `/discover`;
+  unpublished it, confirmed it disappeared; edited name/description via
+  the inline reveal, confirmed the change persisted across a full page
+  reload and `is_public` stayed untouched; republished it, signed in as
+  a second account, cloned it from `/discover`, confirmed the copy
+  appeared in that account's own `/my-screens`, private, with the same
+  query. Both test accounts cleaned up afterward through the real DPDP
+  deletion path (`POST /account/deletion`), not raw SQL — deliberately
+  exercising the FK fix from the previous session.
+  - Note: the browser tool's synthetic `computer` clicks did not
+    register as real pointer events against this app's React event
+    handlers in this environment (network requests never fired despite
+    correct coordinates/refs). Every interaction above was instead
+    driven via `element.click()` / native-setter-plus-`input`-event
+    from `javascript_tool`, with the resulting network request used as
+    the pass/fail signal — stronger evidence than a UI screenshot
+    alone, but worth knowing about if this recurs.
+
+**Open items for whoever picks up next**:
+- No delete-a-screen endpoint — by design/decision this pass, not an
+  oversight. Revisit if users ask for it (needs a decision on hard vs.
+  soft delete and what happens to any `ScreenReport` rows).
+- The 3 pre-existing `eslint` errors noted above are unrelated to this
+  feature and were left alone.
+- `task_78ca476c` (discover_feed hardening) — still spawned, still not
+  picked up.
+- Not committed or pushed — awaiting explicit user request.

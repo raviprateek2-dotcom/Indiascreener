@@ -19,12 +19,13 @@
  */
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { BottomSheet } from "@/components/BottomSheet";
 import { Disclaimer } from "@/components/Disclaimer";
 import { MetricLabel } from "@/components/MetricLabel";
 import { RuleBuilder, ruleToCondition, type Rule } from "@/components/RuleBuilder";
+import { useSession } from "@/components/SessionProvider";
 import { SkeletonLines } from "@/components/Skeleton";
 import { StaleDataBanner } from "@/components/StaleDataBanner";
 import { trackScreenRun, trackScreenExport, trackScreenShare } from "@/lib/analytics";
@@ -118,6 +119,7 @@ function isRepresentableInVisualBuilder(query: Record<string, unknown>): boolean
 }
 
 export default function ScreenerPage() {
+  const { status: sessionStatus } = useSession();
   const loadMetrics = useCallback(() => fetchScreenerMetrics(), []);
   const loadPresets = useCallback(() => fetchScreenerPresets(), []);
   const metrics = useAsyncResource(loadMetrics);
@@ -137,6 +139,11 @@ export default function ScreenerPage() {
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [shareFormOpen, setShareFormOpen] = useState(false);
+  const [shareName, setShareName] = useState("");
+  const [shareDescription, setShareDescription] = useState("");
+  const [makePublic, setMakePublic] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   // Prompt 17 Slice B -- text-query mode. `mode` decides which input
   // the page shows; `ranQuery` below (already existed for visual mode)
@@ -277,19 +284,29 @@ export default function ScreenerPage() {
     }
   }
 
-  async function handleShare() {
-    if (!ranQuery) return;
+  async function handleShareSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!ranQuery || !shareName.trim()) return;
+    setSharing(true);
     try {
       const shared = await shareScreen({
-        name: "Shared screen",
+        name: shareName.trim(),
         type: "fundamental",
         query: ranQuery,
+        // The backend silently forces this to false for a signed-out
+        // caller (screener.py's create_share) -- the checkbox is
+        // disabled with explanatory text below rather than letting
+        // that happen invisibly.
+        is_public: makePublic,
+        description: shareDescription.trim() || undefined,
       });
       setShareUrl(`${window.location.origin}/screener?share=${shared.share_slug}`);
+      setShareFormOpen(false);
       trackScreenShare();
     } catch {
       setError("A share link couldn't be created.");
     }
+    setSharing(false);
   }
 
   // A shared link loads the query it names. Runs automatically, because
@@ -566,13 +583,86 @@ export default function ScreenerPage() {
               </button>
               <button
                 type="button"
-                onClick={handleShare}
+                onClick={() => setShareFormOpen(true)}
                 className="text-label uppercase text-text-secondary transition-colors hover:text-text-primary"
               >
                 Share
               </button>
             </div>
           </div>
+
+          {shareFormOpen && !shareUrl ? (
+            <form
+              onSubmit={handleShareSubmit}
+              className="flex flex-col gap-3 rounded-md border border-border bg-surface px-4 py-4"
+            >
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="share-name" className="text-label uppercase text-text-secondary">
+                  Name
+                </label>
+                <input
+                  id="share-name"
+                  value={shareName}
+                  onChange={(e) => setShareName(e.target.value)}
+                  required
+                  maxLength={128}
+                  className="rounded-md border border-border bg-base px-3 py-2 text-body text-text-primary focus:border-accent focus:outline-none"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="share-description"
+                  className="text-label uppercase text-text-secondary"
+                >
+                  Description (optional)
+                </label>
+                <textarea
+                  id="share-description"
+                  value={shareDescription}
+                  onChange={(e) => setShareDescription(e.target.value)}
+                  maxLength={1000}
+                  rows={2}
+                  className="rounded-md border border-border bg-base px-3 py-2 text-body text-text-primary focus:border-accent focus:outline-none"
+                />
+              </div>
+              <label className="flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  checked={makePublic}
+                  disabled={sessionStatus !== "signed-in"}
+                  onChange={(e) => setMakePublic(e.target.checked)}
+                  className="mt-1"
+                />
+                <span className="text-body text-text-secondary">
+                  {sessionStatus === "signed-in" ? (
+                    "Make this public on the discover feed."
+                  ) : (
+                    <>
+                      Sign in to publish a screen to the discover feed — this
+                      link will stay private.
+                    </>
+                  )}
+                </span>
+              </label>
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  disabled={sharing || !shareName.trim()}
+                  className="self-start rounded-md bg-accent px-4 py-2 text-body font-medium text-[color:theme(colors.base)] transition-opacity hover:opacity-90 disabled:opacity-60"
+                >
+                  {sharing ? "Sharing…" : "Create link"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShareFormOpen(false)}
+                  disabled={sharing}
+                  className="rounded-md border border-border px-4 py-2 text-body text-text-secondary transition-colors hover:bg-elevated disabled:opacity-60"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : null}
 
           {shareUrl ? (
             <p className="rounded-md border border-border bg-surface px-4 py-3 text-body text-text-primary">

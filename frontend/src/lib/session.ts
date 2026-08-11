@@ -42,6 +42,7 @@ import type {
   ScreenerMetrics,
   ScreenerPreset,
   ScreenerRunResult,
+  ScreenReport,
   TechnicalScanner,
   Transaction,
   User,
@@ -265,8 +266,19 @@ export function fetchScreenerPresets(): Promise<ScreenerPreset[]> {
   return request("screener/presets");
 }
 
-export function fetchDiscoverFeed(): Promise<DiscoverScreen[]> {
-  return request("screener/discover");
+export function fetchDiscoverFeed(
+  sort: "popularity" | "recency" = "popularity",
+  limit = 20,
+  offset = 0,
+): Promise<DiscoverScreen[]> {
+  return request(`screener/discover?sort=${sort}&limit=${limit}&offset=${offset}`);
+}
+
+export function reportScreen(slug: string, reason: string): Promise<{ message: string }> {
+  return request(`screener/screens/${encodeURIComponent(slug)}/report`, {
+    method: "POST",
+    body: { reason },
+  });
 }
 
 export function runScreen(input: {
@@ -283,6 +295,8 @@ export function shareScreen(input: {
   name: string;
   type: "fundamental" | "technical";
   query: object;
+  is_public?: boolean;
+  description?: string;
 }): Promise<{ share_slug: string; name: string; type: string }> {
   return request("screener/share", { method: "POST", body: input });
 }
@@ -423,6 +437,20 @@ export function reactivateAccount(accountId: string): Promise<{ id: string; is_a
 
 export function deleteAccountAsAdmin(accountId: string): Promise<{ message: string }> {
   return request(`admin/accounts/${accountId}/deletion`, { method: "POST" });
+}
+
+export function fetchAdminScreenReports(statusFilter = "pending"): Promise<ScreenReport[]> {
+  return request(`admin/screen-reports?status_filter=${encodeURIComponent(statusFilter)}`);
+}
+
+export function takedownScreen(
+  reportId: number,
+): Promise<{ message: string; share_slug: string | null }> {
+  return request(`admin/screen-reports/${reportId}/takedown`, { method: "POST" });
+}
+
+export function dismissScreenReport(reportId: number): Promise<{ message: string }> {
+  return request(`admin/screen-reports/${reportId}/dismiss`, { method: "POST" });
 }
 
 /**

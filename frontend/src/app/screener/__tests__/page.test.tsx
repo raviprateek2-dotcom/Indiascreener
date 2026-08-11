@@ -20,9 +20,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import ScreenerPage from "../page";
-import type { ScreenerRunResult } from "@/lib/types";
+import { SessionProvider } from "@/components/SessionProvider";
+import type { ScreenerRunResult, User } from "@/lib/types";
 
 const mocks = vi.hoisted(() => ({
+  fetchCurrentUser: vi.fn(),
   fetchScreenerMetrics: vi.fn(),
   fetchScreenerPresets: vi.fn(),
   runScreen: vi.fn(),
@@ -35,6 +37,16 @@ vi.mock("@/lib/session", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/session")>();
   return { ...actual, ...mocks };
 });
+
+const SIGNED_IN_USER: User = {
+  id: "1",
+  email: "trader@example.com",
+  is_active: true,
+  email_verified: true,
+  is_admin: false,
+  handle: null,
+  created_at: "2026-08-01T00:00:00Z",
+};
 
 const REGISTRY = {
   metrics: [
@@ -60,9 +72,17 @@ function condition(metric: string, operator: string, value: number | number[]) {
   return { type: "condition", metric, operator, value };
 }
 
+function renderScreenerPage() {
+  return render(
+    <SessionProvider>
+      <ScreenerPage />
+    </SessionProvider>,
+  );
+}
+
 /** Renders and waits for the metric registry, without which nothing shows. */
 async function renderPage() {
-  const view = render(<ScreenerPage />);
+  const view = renderScreenerPage();
   await screen.findByLabelText(/^metric$/i);
   return view;
 }
@@ -75,6 +95,7 @@ async function runWith(value: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.fetchCurrentUser.mockResolvedValue(SIGNED_IN_USER);
   mocks.fetchScreenerMetrics.mockResolvedValue(REGISTRY);
   mocks.fetchScreenerPresets.mockResolvedValue([]);
   mocks.runScreen.mockResolvedValue(runResult());
@@ -124,6 +145,8 @@ describe("export and share use the query that produced the results", () => {
 
     fireEvent.change(screen.getByLabelText(/^value/i), { target: { value: "10" } });
     fireEvent.click(screen.getByRole("button", { name: /^share$/i }));
+    fireEvent.change(screen.getByLabelText(/^name$/i), { target: { value: "My screen" } });
+    fireEvent.click(screen.getByRole("button", { name: /create link/i }));
 
     await screen.findByText(/shareable link/i);
     expect(mocks.shareScreen).toHaveBeenCalledWith(
@@ -137,7 +160,46 @@ describe("export and share use the query that produced the results", () => {
     await renderPage();
     await runWith("30");
     fireEvent.click(screen.getByRole("button", { name: /^share$/i }));
+    fireEvent.change(screen.getByLabelText(/^name$/i), { target: { value: "My screen" } });
+    fireEvent.click(screen.getByRole("button", { name: /create link/i }));
     expect(await screen.findByText(/\/screener\?share=abc123$/)).toBeInTheDocument();
+  });
+
+  it("sends is_public: false when the publish checkbox is left unchecked", async () => {
+    // Regression guard: a signed-in user's default share stays private.
+    await renderPage();
+    await runWith("30");
+    fireEvent.click(screen.getByRole("button", { name: /^share$/i }));
+    fireEvent.change(screen.getByLabelText(/^name$/i), { target: { value: "Private screen" } });
+    fireEvent.click(screen.getByRole("button", { name: /create link/i }));
+
+    await screen.findByText(/shareable link/i);
+    expect(mocks.shareScreen).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Private screen", is_public: false }),
+    );
+  });
+
+  it("sends is_public: true when the publish checkbox is checked", async () => {
+    await renderPage();
+    await runWith("30");
+    fireEvent.click(screen.getByRole("button", { name: /^share$/i }));
+    fireEvent.change(screen.getByLabelText(/^name$/i), { target: { value: "Public screen" } });
+    fireEvent.click(screen.getByLabelText(/make this public/i));
+    fireEvent.click(screen.getByRole("button", { name: /create link/i }));
+
+    await screen.findByText(/shareable link/i);
+    expect(mocks.shareScreen).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Public screen", is_public: true }),
+    );
+  });
+
+  it("disables the publish checkbox for a signed-out visitor", async () => {
+    mocks.fetchCurrentUser.mockResolvedValue(null);
+    await renderPage();
+    await runWith("30");
+    fireEvent.click(screen.getByRole("button", { name: /^share$/i }));
+
+    expect(screen.getByLabelText(/sign in to publish/i)).toBeDisabled();
   });
 });
 
@@ -287,7 +349,7 @@ describe("when things go wrong", () => {
     // The registry is the single source of allowed metrics (rule 3
     // carried into the UI). Without it, a rule builder would be guessing.
     mocks.fetchScreenerMetrics.mockRejectedValue(new Error("boom"));
-    render(<ScreenerPage />);
+    renderScreenerPage();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/metric list couldn't be loaded/i);
     expect(screen.queryByLabelText(/^metric$/i)).not.toBeInTheDocument();
@@ -378,12 +440,12 @@ describe("mobile bottom-sheet filter drawer (Prompt 19)", () => {
   });
 
   it("shows a Filters trigger, unlike the desktop layout", async () => {
-    render(<ScreenerPage />);
+    renderScreenerPage();
     expect(await screen.findByRole("button", { name: /^filters$/i })).toBeInTheDocument();
   });
 
   it("keeps the rule builder unreachable by role until the sheet is actually open", async () => {
-    render(<ScreenerPage />);
+    renderScreenerPage();
     await screen.findByRole("button", { name: /^filters$/i });
     // The dialog itself isn't open yet -- real browsers hide a
     // `<dialog>` with no `open` attribute outright (UA stylesheet
@@ -395,14 +457,14 @@ describe("mobile bottom-sheet filter drawer (Prompt 19)", () => {
   });
 
   it("opens the sheet and reaches the same rule builder inside it", async () => {
-    render(<ScreenerPage />);
+    renderScreenerPage();
     fireEvent.click(await screen.findByRole("button", { name: /^filters$/i }));
     expect(await screen.findByLabelText(/^metric$/i)).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: /filters/i })).toBeInTheDocument();
   });
 
   it("labels the trigger with the current rule count", async () => {
-    render(<ScreenerPage />);
+    renderScreenerPage();
     fireEvent.click(await screen.findByRole("button", { name: /^filters$/i }));
     await screen.findByLabelText(/^metric$/i);
     fireEvent.click(screen.getByRole("button", { name: /add a rule/i }));

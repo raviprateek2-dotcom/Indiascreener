@@ -9,7 +9,13 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import AdminPage from "../page";
 import { SessionProvider } from "@/components/SessionProvider";
-import type { AdminAccount, ApiUsageResponse, DataQualityFlag, JobRunsResponse } from "@/lib/types";
+import type {
+  AdminAccount,
+  ApiUsageResponse,
+  DataQualityFlag,
+  JobRunsResponse,
+  ScreenReport,
+} from "@/lib/types";
 
 const mocks = vi.hoisted(() => ({
   fetchCurrentUser: vi.fn(),
@@ -23,6 +29,9 @@ const mocks = vi.hoisted(() => ({
   reactivateAccount: vi.fn(),
   deleteAccountAsAdmin: vi.fn(),
   exportAccountAsAdmin: vi.fn(),
+  fetchAdminScreenReports: vi.fn(),
+  takedownScreen: vi.fn(),
+  dismissScreenReport: vi.fn(),
 }));
 
 vi.mock("@/lib/session", async (importOriginal) => {
@@ -98,6 +107,20 @@ function adminAccounts(): AdminAccount[] {
   ];
 }
 
+function screenReports(): ScreenReport[] {
+  return [
+    {
+      id: 1,
+      screen_id: "screen-1",
+      screen_name: "Quality compounders",
+      share_slug: "abc123",
+      reason: "This is spam.",
+      created_at: "2026-08-05T00:00:00Z",
+      status: "pending",
+    },
+  ];
+}
+
 function renderPage() {
   return render(
     <SessionProvider>
@@ -112,6 +135,7 @@ beforeEach(() => {
   mocks.fetchAdminDataQualityFlags.mockResolvedValue(dataQualityFlags());
   mocks.fetchAdminApiUsage.mockResolvedValue(apiUsageResponse());
   mocks.fetchAdminAccounts.mockResolvedValue(adminAccounts());
+  mocks.fetchAdminScreenReports.mockResolvedValue(screenReports());
 });
 
 describe("AdminPage", () => {
@@ -141,6 +165,39 @@ describe("AdminPage", () => {
     expect(screen.getByText(/data outside sanity bounds|value outside sanity bounds/)).toBeInTheDocument();
     expect(screen.getByText(/8\.4%/)).toBeInTheDocument();
     expect(screen.getByText("someone@example.com")).toBeInTheDocument();
+  });
+
+  it("renders pending screen reports for an admin", async () => {
+    mocks.fetchCurrentUser.mockResolvedValue(ADMIN_USER);
+    renderPage();
+
+    expect(await screen.findByText("Quality compounders")).toBeInTheDocument();
+    expect(screen.getByText("This is spam.")).toBeInTheDocument();
+  });
+
+  it("dismisses a screen report and reloads the queue", async () => {
+    mocks.fetchCurrentUser.mockResolvedValue(ADMIN_USER);
+    mocks.dismissScreenReport.mockResolvedValue({ message: "Report dismissed" });
+    renderPage();
+    await screen.findByText("Quality compounders");
+
+    fireEvent.click(screen.getByRole("button", { name: /^dismiss$/i }));
+
+    await waitFor(() => expect(mocks.dismissScreenReport).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(mocks.fetchAdminScreenReports).toHaveBeenCalledTimes(2));
+  });
+
+  it("takes down a screen after the confirm step and reloads the queue", async () => {
+    mocks.fetchCurrentUser.mockResolvedValue(ADMIN_USER);
+    mocks.takedownScreen.mockResolvedValue({ message: "Screen unpublished", share_slug: "abc123" });
+    renderPage();
+    await screen.findByText("Quality compounders");
+
+    fireEvent.click(screen.getByRole("button", { name: /^take down$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^confirm$/i }));
+
+    await waitFor(() => expect(mocks.takedownScreen).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(mocks.fetchAdminScreenReports).toHaveBeenCalledTimes(2));
   });
 
   it("re-triggers a job and reloads the rollup", async () => {

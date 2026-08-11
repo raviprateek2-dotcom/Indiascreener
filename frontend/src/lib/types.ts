@@ -1010,6 +1010,21 @@ export type DataQualityFlag = {
   reviewed: boolean;
 };
 
+/**
+ * GET /admin/screen-reports. screen_name/share_slug are null when the
+ * reported screen was hard-deleted before review (a defensive lookup
+ * on the backend, see admin.py::list_screen_reports).
+ */
+export type ScreenReport = {
+  id: number;
+  screen_id: string;
+  screen_name: string | null;
+  share_slug: string | null;
+  reason: string;
+  created_at: string;
+  status: string;
+};
+
 export type ApiUsageByEndpoint = {
   endpoint: string;
   request_count: number;

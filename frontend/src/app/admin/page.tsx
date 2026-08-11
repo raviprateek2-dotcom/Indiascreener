@@ -19,19 +19,23 @@ import { AdminAccountsPanel } from "@/components/AdminAccountsPanel";
 import { AdminApiUsagePanel } from "@/components/AdminApiUsagePanel";
 import { AdminDataQualityPanel } from "@/components/AdminDataQualityPanel";
 import { AdminJobRunsPanel } from "@/components/AdminJobRunsPanel";
+import { AdminScreenReportsPanel } from "@/components/AdminScreenReportsPanel";
 import { useSession } from "@/components/SessionProvider";
 import { ApiError } from "@/lib/session";
 import {
   disableAccount,
+  dismissScreenReport,
   exportAccountAsAdmin,
   deleteAccountAsAdmin,
   fetchAdminAccounts,
   fetchAdminApiUsage,
   fetchAdminDataQualityFlags,
   fetchAdminJobRuns,
+  fetchAdminScreenReports,
   reactivateAccount,
   retriggerIngestion,
   reviewDataQualityFlag,
+  takedownScreen,
 } from "@/lib/session";
 import { useAsyncResource } from "@/lib/useAsyncResource";
 
@@ -72,6 +76,14 @@ export default function AdminPage() {
   const accounts = useAsyncResource(loadAccounts);
   const [busyAccountId, setBusyAccountId] = useState<string | null>(null);
   const [accountActionError, setAccountActionError] = useState<string | null>(null);
+
+  const loadScreenReports = useCallback(
+    () => (isAdmin ? fetchAdminScreenReports() : new Promise<never>(() => {})),
+    [isAdmin],
+  );
+  const screenReports = useAsyncResource(loadScreenReports);
+  const [busyReportId, setBusyReportId] = useState<number | null>(null);
+  const [reportActionError, setReportActionError] = useState<string | null>(null);
 
   async function handleRetrigger(jobType: string) {
     await retriggerIngestion(jobType);
@@ -119,6 +131,36 @@ export default function AdminPage() {
     await withAccountAction(id, async () => {
       await deleteAccountAsAdmin(id);
     });
+  }
+
+  async function handleTakedown(reportId: number) {
+    setBusyReportId(reportId);
+    setReportActionError(null);
+    try {
+      await takedownScreen(reportId);
+      screenReports.reload();
+    } catch (err) {
+      setReportActionError(
+        err instanceof ApiError ? err.message : "That action couldn't be completed.",
+      );
+    } finally {
+      setBusyReportId(null);
+    }
+  }
+
+  async function handleDismiss(reportId: number) {
+    setBusyReportId(reportId);
+    setReportActionError(null);
+    try {
+      await dismissScreenReport(reportId);
+      screenReports.reload();
+    } catch (err) {
+      setReportActionError(
+        err instanceof ApiError ? err.message : "That action couldn't be completed.",
+      );
+    } finally {
+      setBusyReportId(null);
+    }
   }
 
   async function handleExport(id: string) {
@@ -210,6 +252,21 @@ export default function AdminPage() {
           onReactivate={handleReactivate}
           onExport={handleExport}
           onDelete={handleDelete}
+        />
+      </section>
+
+      <section className="flex flex-col gap-4" aria-labelledby="screen-reports-heading">
+        <h2 id="screen-reports-heading" className="font-display text-card-heading text-text-primary">
+          Screen reports
+        </h2>
+        <AdminScreenReportsPanel
+          reports={screenReports.data}
+          loading={screenReports.loading}
+          error={screenReports.error}
+          busyId={busyReportId}
+          actionError={reportActionError}
+          onTakedown={handleTakedown}
+          onDismiss={handleDismiss}
         />
       </section>
     </main>

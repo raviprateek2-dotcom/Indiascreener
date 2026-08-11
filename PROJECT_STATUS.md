@@ -5462,3 +5462,82 @@ on `audit_log`'s FK anyway, confirmed for real).
   are still open; none were touched this session.
 - Not committed or pushed — awaiting explicit user request per this
   session's working style.
+
+## Session: Community screens frontend (core loop + moderation)
+
+Picked up the two gaps flagged at the end of the previous session:
+publish/discover/report/moderation had a fully-built backend
+(Prompt 17 Slice C) and zero frontend consumers. User scoped this to
+**core loop + moderation** — publish toggle, discover feed, report-abuse,
+admin review — explicitly deferring clone and a full "my screens"
+management page.
+
+### Built and verified for real
+- **Publish toggle**: `screener/page.tsx`'s Share button now reveals a
+  form (name required, description optional, "make public" checkbox)
+  instead of firing an immediately-hardcoded `name: "Shared screen"`
+  request. The checkbox is disabled with explanatory text for a
+  signed-out visitor, since the backend silently forces `is_public` to
+  `false` for an anonymous caller.
+- **New `/discover` page**: browses `GET /screener/discover`
+  (popularity/recency sort), null-safe `match_count` rendering (a
+  failed-to-evaluate query renders "Match count unavailable", never
+  "0 matches"), links straight into the existing `/screener?share=`
+  load path with no changes needed there.
+- **New `ReportScreenButton`**: inline reveal-a-reason flow, no
+  sign-in required (matches the backend's own explicit design —
+  reporting abuse shouldn't have a barrier).
+- **New `AdminScreenReportsPanel`**: fifth section on `/admin`, wired
+  to the already-built `GET /admin/screen-reports` /
+  `.../takedown` / `.../dismiss`. Takedown gets a lightweight inline
+  "Are you sure?" reveal (not typed confirmation — takedown is
+  reversible, a different risk class from account deletion); dismiss
+  is a plain click.
+- Nav: added "Discover" to `SiteHeader.tsx`'s public links.
+
+### A real bug found and fixed, unrelated to this session's own changes
+`anonymize_and_delete_user_data` (`backend/app/services/deletion.py`,
+DPDP account deletion) deletes a user's `Screen` rows but never their
+`ScreenReport` rows first — if any of a user's screens had ever been
+reported, deleting the account fails outright with a foreign-key
+violation (`screen_reports_screen_id_fkey`), confirmed for real while
+cleaning up this session's own test data. **Not fixed this session**
+(pre-existing, unrelated to community-screens frontend work, and
+DPDP-deletion correctness deserves its own focused pass rather than a
+drive-by fix) — flagged here so it isn't lost.
+
+### Full session verification
+Frontend: **430 passed** across 52 files (5 new in `screener/page.
+test.tsx` for the publish form + its `is_public` true/false/signed-out
+cases, 6 new for the discover page, 4 new for `ReportScreenButton`, 7
+new for `AdminScreenReportsPanel`, 3 new in `admin/page.test.tsx`),
+`tsc`/`eslint` clean project-wide. Backend untouched — sanity-checked
+at **564 passed** unchanged, `mypy`/`ruff` clean.
+
+Verified for real in the browser, full loop end to end: signed up a
+publisher account, built and ran a real screen (`promoter_pct >= 50`,
+67 matches), published it through the real form with a name and
+description, confirmed it appeared on `/discover` with the correct
+match count and "By Anonymous" (no handle set), reported it while
+**signed out** (confirmed via network log: `POST .../report → 201`
+with no auth cookies), promoted the same account to admin, confirmed
+the report appeared in the new admin panel with the right screen name
+and reason, took it down through the real confirm-reveal flow, and
+confirmed via a direct `GET /screener/discover` call that the screen
+was actually gone from the public feed. Test account cleaned up
+afterward (hitting the FK bug above in the process, worked around
+manually for cleanup purposes).
+
+**Open items for whoever picks up next**:
+- `anonymize_and_delete_user_data`'s `ScreenReport` FK bug (above) —
+  a real DPDP-deletion correctness issue, deserves its own session.
+- Clone UI and a full "my screens" management page (publish/unpublish/
+  delete from one place, rather than only at share-creation time) —
+  both explicitly deferred this session.
+- `type: "fundamental"` stays hardcoded in the share call — no
+  technical-screen UI path exists anywhere in the frontend today, so
+  this isn't live yet, just a landmine for whenever one is built.
+- All prior sessions' open items (see earlier entries in this file)
+  are still open; none were touched this session.
+- Not committed or pushed — awaiting explicit user request per this
+  session's working style.

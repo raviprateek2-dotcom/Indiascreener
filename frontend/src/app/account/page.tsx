@@ -33,6 +33,7 @@ import {
   deleteSelfAccount,
   exportSelfAccount,
   logout as logoutRequest,
+  updateHandle,
 } from "@/lib/session";
 
 const DELETE_CONFIRMATION = "DELETE";
@@ -40,6 +41,29 @@ const DELETE_CONFIRMATION = "DELETE";
 export default function AccountPage() {
   const { status, user, refresh } = useSession();
   const router = useRouter();
+
+  // Seeded once, the first time the signed-in user resolves -- a plain
+  // useState initializer can't do this, since it only runs at the
+  // initial render, while status is still "checking" and user is
+  // still null. Adjusted directly during render (React's own
+  // documented pattern for "derive state once from a prop/context
+  // value that changed" -- https://react.dev/learn/you-might-not-need-an-effect),
+  // not via useEffect: React discards this render and immediately
+  // retries with the new state before committing, so there's no
+  // flash and no extra render-effect-render round trip. handleSeeded
+  // gates it to exactly once, so a later refresh() (e.g. after a
+  // successful save, which already sets handleValue directly from
+  // that save's own response) never clobbers whatever the person is
+  // mid-typing.
+  const [handleValue, setHandleValue] = useState("");
+  const [handleSeeded, setHandleSeeded] = useState(false);
+  const [handleSaving, setHandleSaving] = useState(false);
+  const [handleError, setHandleError] = useState<string | null>(null);
+
+  if (status === "signed-in" && !handleSeeded) {
+    setHandleValue(user.handle ?? "");
+    setHandleSeeded(true);
+  }
 
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -65,6 +89,24 @@ export default function AccountPage() {
       setExportError("The export couldn't be generated. Try again in a moment.");
     }
     setExporting(false);
+  }
+
+  async function handleHandleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setHandleSaving(true);
+    setHandleError(null);
+    try {
+      const result = await updateHandle(handleValue.trim() || null);
+      setHandleValue(result.handle ?? "");
+      await refresh();
+    } catch (caught) {
+      setHandleError(
+        caught instanceof ApiError
+          ? caught.message
+          : "Couldn't save your handle. Try again in a moment.",
+      );
+    }
+    setHandleSaving(false);
   }
 
   async function handleDeleteSubmit(event: FormEvent<HTMLFormElement>) {
@@ -166,6 +208,44 @@ export default function AccountPage() {
             <dd className="text-text-primary">{user.email_verified ? "Yes" : "No"}</dd>
           </div>
         </dl>
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="public-handle">
+        <h2 id="public-handle" className="font-display text-card-heading text-text-primary">
+          Display name
+        </h2>
+        <p className="text-body text-text-secondary">
+          Shown as the creator on screens you publish publicly. Leave
+          blank and they show as &quot;Anonymous&quot; instead -- your
+          email is never shown.
+        </p>
+        {handleError ? (
+          <p role="alert" className="text-body text-loss">
+            {handleError}
+          </p>
+        ) : null}
+        <form onSubmit={handleHandleSubmit} className="flex items-end gap-2">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="handle-input" className="text-label uppercase text-text-secondary">
+              Handle
+            </label>
+            <input
+              id="handle-input"
+              value={handleValue}
+              onChange={(e) => setHandleValue(e.target.value)}
+              placeholder="not set"
+              autoComplete="off"
+              className="w-56 rounded-md border border-border bg-surface px-3 py-2 text-body text-text-primary focus:border-accent focus:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={handleSaving}
+            className="rounded-md border border-border px-4 py-2 text-body text-text-primary transition-colors hover:bg-elevated disabled:opacity-60"
+          >
+            {handleSaving ? "Saving…" : "Save"}
+          </button>
+        </form>
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="export-data">

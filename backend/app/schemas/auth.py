@@ -44,6 +44,9 @@ class UserPublic(BaseModel):
     email_verified: bool
     is_admin: bool
     created_at: datetime
+    # Public attribution for community screens (Prompt 17 Slice C /
+    # app/services/handle.py) -- None until the user sets one.
+    handle: str | None = None
 
     model_config = {"from_attributes": True}
 

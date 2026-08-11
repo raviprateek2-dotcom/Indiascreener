@@ -12,6 +12,7 @@ from app.api.deps import get_current_user, get_db, verify_csrf
 from app.models.users import Account, AccountDeletionRequest, DataExportRequest
 from app.services import deletion, export
 from app.services.company_detail import DEFAULT_KEY_METRICS
+from app.services.handle import HandleTakenError, InvalidHandleError, set_handle
 from app.services.key_metrics import InvalidKeyMetricsError, resolve_key_metrics, set_key_metrics
 from app.services.screener.metrics import METRICS
 
@@ -20,6 +21,10 @@ router = APIRouter(prefix="/account", tags=["account"])
 
 class KeyMetricsUpdate(BaseModel):
     metrics: list[str]
+
+
+class HandleUpdate(BaseModel):
+    handle: str | None
 
 
 @router.get("/key-metrics")
@@ -73,6 +78,25 @@ def reset_key_metrics_preference(
     user.key_metrics = None
     db.commit()
     return {"selected": DEFAULT_KEY_METRICS, "is_default": True}
+
+
+@router.put("/handle", dependencies=[Depends(verify_csrf)])
+def update_handle(
+    body: HandleUpdate,
+    db: Session = Depends(get_db),
+    user: Account = Depends(get_current_user),
+) -> dict:
+    """Public attribution for community screens (Prompt 17 Slice C's
+    deferred piece -- see app/services/handle.py). None or an empty
+    string clears it back to unset."""
+    try:
+        handle = set_handle(db, user, body.handle)
+    except InvalidHandleError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    except HandleTakenError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    db.commit()
+    return {"handle": handle}
 
 
 @router.post("/export", dependencies=[Depends(verify_csrf)])

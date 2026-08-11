@@ -5365,3 +5365,100 @@ is a real product-scope decision, not just a bug fix.
   matters before then.
 - Not committed or pushed — awaiting explicit user request per this
   session's working style.
+
+## Session: Community-screen handle settings UI + two real proxy bugs
+
+Picked up the last backlog item from the earlier menu: `Account.handle`
+(Prompt 17 Slice C) has existed since that migration, and the read side
+(`community.py`'s `_creator_handle`, falling back to "Anonymous") was
+already wired into the discover feed — but there was no way for a user
+to actually set one. The migration's own docstring said as much:
+*"Setting a real handle needs its own account-settings UI... this
+migration only adds the column so the feature has somewhere real to
+read from once that UI exists."* This session built that UI.
+
+### Built and verified for real
+- New `backend/app/services/handle.py` (mirrors `key_metrics.py`'s
+  shape): validates 3–30 alphanumeric/underscore characters,
+  `InvalidHandleError`/`HandleTakenError` → 400/409, a direct
+  pre-check query (not a raw `IntegrityError`) for the uniqueness
+  collision, excluding the caller's own row so re-submitting your
+  current handle never self-conflicts.
+- New `PUT /account/handle` in `account.py`; `UserPublic` schema
+  (and the frontend `User` type) gained a `handle` field, so it's
+  already present on `/auth/me` with no extra fetch.
+- New "Display name" section on `/account` (built for DPDP export/
+  deletion earlier this session), between "Details" and "Your data".
+
+### Two real, pre-existing bugs found and fixed (not caused by this
+session's own new code, but blocking it and worth fixing regardless)
+- **`frontend/src/app/api/backend/[...path]/route.ts` never exported a
+  `PUT` handler at all** — only `GET`/`POST`/`DELETE`. Next.js's App
+  Router requires an exact per-method export; with none for `PUT`,
+  every `PUT` request through this proxy has been returning 405.
+  Confirmed for real: **this silently broke Prompt 18c's "editable key
+  metrics header" feature** the whole time — `PUT /account/key-metrics`
+  never reached the backend through a real browser, even though the
+  backend endpoint, the frontend picker UI, and every mocked component
+  test were all individually correct. Component tests never caught it
+  because they mock `@/lib/session` entirely, bypassing the real proxy
+  route. Fixed by adding `export const PUT = proxy;`.
+- **`PATCH` was also never exported.** Lower-severity — no frontend
+  code currently calls `PATCH` through this proxy at all (the
+  screen-publish/edit flow it would serve doesn't have a frontend UI
+  yet either, see below), so nothing regressed, but the proxy
+  allowlist already has a `PATCH` rule for `screener/screens/{slug}`
+  that could never have actually routed anything. Fixed for
+  consistency (`export const PATCH = proxy;`) before it causes the
+  same silent-405 surprise for whoever builds that UI.
+- Also found, during the collision test set up while planning this
+  feature: `POST /screener/share` already accepts `is_public: true`
+  directly — publishing doesn't strictly need the `PATCH` endpoint at
+  all for the simplest case, just correct request construction.
+
+### Full session verification
+Backend: **564 passed** (14 new, in `test_handle.py`), 0 regressions,
+`mypy`/`ruff` clean. Frontend: **407 passed** across 49 files (2 new in
+`account/page.test.tsx`), `tsc`/`eslint` clean.
+
+A real bug in this session's own new code, also caught before
+shipping: the handle input's initial value used a `useState`
+initializer gated on `status === "signed-in"`, which only runs once at
+mount — while `status` is still `"checking"`. The field never actually
+populated. A new frontend test (`renders an existing handle...`)
+caught it immediately. Fixed by adjusting state directly in the render
+body (React's own documented pattern for this exact case — see the
+component's comment) rather than a `useEffect`, which the React
+Compiler lint rule also flagged (`set-state-in-effect`) on the first
+attempt.
+
+Verified for real in the browser, not just via tests: created two
+accounts, set `verify_handle_1` on the first, confirmed it persists
+across a reload, confirmed the second account gets a real "already
+taken" 409 error trying to claim the same handle, then published a
+screen from the first account (`POST /screener/share` with
+`is_public: true`) and confirmed via a direct `GET
+/screener/discover` call that `creator_handle` shows
+`"verify_handle_1"` instead of `"Anonymous"` — the full pipeline this
+feature exists for, working end to end. Test accounts/screen cleaned
+up afterward via the real DPDP anonymization path
+(`anonymize_and_delete_user_data`), not a raw hard delete (which fails
+on `audit_log`'s FK anyway, confirmed for real).
+
+**Open items for whoever picks up next**:
+- **No frontend UI exists for the discover feed at all.**
+  `fetchDiscoverFeed()` (`frontend/src/lib/session.ts`) and the
+  `DiscoverFeedItem` type exist and are proxy-allowlisted, but no
+  `.tsx` file anywhere calls or renders either — confirmed via search.
+  Verified via a direct API call instead for this session's own
+  verification. A real, separate "backend built, frontend never wired
+  it" gap, out of scope here (a whole discover feed page is much
+  bigger than "handle settings").
+- **No frontend UI exists to publish/unpublish a screen either**
+  (no caller of the `PATCH /screener/screens/{slug}` allowlist entry
+  anywhere) — same class of gap as the discover feed, likely meant to
+  ship together.
+- All prior sessions' open items (see earlier entries in this file)
+  are still open; none were touched this session.
+- Not committed or pushed — awaiting explicit user request per this
+  session's working style.

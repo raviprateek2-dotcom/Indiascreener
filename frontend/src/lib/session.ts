@@ -482,6 +482,17 @@ export function resetKeyMetricsPreference(): Promise<{
   return request("account/key-metrics", { method: "DELETE" });
 }
 
+// --- account: community-screen handle ---------------------------------
+
+/**
+ * None/empty clears the handle -- the account reads as "Anonymous" on
+ * public screens again. Validated server-side regardless of what this
+ * form allows (see backend/app/services/handle.py).
+ */
+export function updateHandle(handle: string | null): Promise<{ handle: string | null }> {
+  return request("account/handle", { method: "PUT", body: { handle } });
+}
+
 // --- account: self-service DPDP export/deletion ---------------------------
 
 /**

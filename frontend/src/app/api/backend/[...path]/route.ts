@@ -46,6 +46,10 @@ const ALLOWED: Rule[] = [
   // each independently gated server-side by get_current_user (401
   // signed-out); this only controls reachability.
   { pattern: /^account\/key-metrics$/, methods: ["GET", "PUT", "DELETE"] },
+  // Community-screen public handle (Prompt 17 Slice C's deferred
+  // piece) -- get_current_user-gated server-side, this only controls
+  // reachability.
+  { pattern: /^account\/handle$/, methods: ["PUT"] },
   // Self-service DPDP export/deletion -- get_current_user-gated
   // server-side; this only controls reachability. The binary/
   // content-disposition forwarding below is already generic (screener/
@@ -249,4 +253,6 @@ async function proxy(
 
 export const GET = proxy;
 export const POST = proxy;
+export const PUT = proxy;
+export const PATCH = proxy;
 export const DELETE = proxy;

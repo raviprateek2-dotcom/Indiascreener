@@ -534,6 +534,8 @@ export type User = {
   email_verified: boolean;
   is_admin: boolean;
   created_at: string;
+  /** Public attribution for community screens -- null until set. */
+  handle: string | null;
 };
 
 export type WatchlistRow = {

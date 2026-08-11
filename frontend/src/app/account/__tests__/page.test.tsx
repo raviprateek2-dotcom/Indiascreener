@@ -9,12 +9,14 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import AccountPage from "../page";
 import { SessionProvider } from "@/components/SessionProvider";
+import { ApiError } from "@/lib/session";
 import type { User } from "@/lib/types";
 
 const mocks = vi.hoisted(() => ({
   fetchCurrentUser: vi.fn(),
   exportSelfAccount: vi.fn(),
   deleteSelfAccount: vi.fn(),
+  updateHandle: vi.fn(),
   logout: vi.fn(),
   push: vi.fn(),
 }));
@@ -34,6 +36,7 @@ const USER: User = {
   is_active: true,
   email_verified: true,
   is_admin: false,
+  handle: null,
   created_at: "2026-08-01T00:00:00Z",
 };
 
@@ -65,6 +68,40 @@ describe("AccountPage", () => {
 
     expect(await screen.findByText("trader@example.com")).toBeInTheDocument();
     expect(screen.getByText("Yes")).toBeInTheDocument();
+  });
+
+  it("shows a placeholder when no handle is set, and saves a new one", async () => {
+    mocks.fetchCurrentUser.mockResolvedValue(USER);
+    mocks.updateHandle.mockResolvedValue({ handle: "quant_trader" });
+    renderPage();
+    await screen.findByText("trader@example.com");
+
+    const input = screen.getByLabelText(/handle/i) as HTMLInputElement;
+    expect(input.value).toBe("");
+    expect(input.placeholder).toMatch(/not set/i);
+
+    fireEvent.change(input, { target: { value: "quant_trader" } });
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    await waitFor(() =>
+      expect(mocks.updateHandle).toHaveBeenCalledWith("quant_trader"),
+    );
+    await waitFor(() => expect(mocks.fetchCurrentUser).toHaveBeenCalledTimes(2)); // refresh()
+  });
+
+  it("renders an existing handle and surfaces a collision error", async () => {
+    mocks.fetchCurrentUser.mockResolvedValue({ ...USER, handle: "current_handle" });
+    mocks.updateHandle.mockRejectedValue(new ApiError(409, "'taken_handle' is already taken."));
+    renderPage();
+    await screen.findByText("trader@example.com");
+
+    const input = screen.getByLabelText(/handle/i) as HTMLInputElement;
+    await waitFor(() => expect(input.value).toBe("current_handle"));
+
+    fireEvent.change(input, { target: { value: "taken_handle" } });
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+    expect(await screen.findByText(/already taken/i)).toBeInTheDocument();
   });
 
   it("triggers a file download when exporting data", async () => {

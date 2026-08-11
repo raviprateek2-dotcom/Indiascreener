@@ -194,7 +194,9 @@ class ScreenerTriggerCondition(BaseModel):
 # to evaluate this condition type.
 SHAREHOLDING_FIELDS: dict[str, str] = {
     "promoter_pct": "Promoter holding",
-    "promoter_pledge_pct": "Promoter pledge",
+    # promoter_pledge_pct deliberately absent -- see
+    # app/services/screener/metrics.py's comment: IndianAPI has no
+    # pledge field, so an alert on it could never fire.
     "fii_pct": "FII holding",
     "dii_pct": "DII holding",
     "public_pct": "Public holding",

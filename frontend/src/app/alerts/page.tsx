@@ -42,9 +42,11 @@ const MAX_DAYS_BEFORE = 90; // mirrors alerts.MAX_DAYS_BEFORE
 
 // Mirrors alerts.SHAREHOLDING_FIELDS' display labels exactly, so the
 // picker and the alert's own future description read the same way.
+// promoter_pledge_pct deliberately absent -- mirrors backend's
+// alerts.SHAREHOLDING_FIELDS, which excludes it for the same reason:
+// IndianAPI has no pledge field, so an alert on it could never fire.
 const SHAREHOLDING_FIELDS: { value: string; label: string }[] = [
   { value: "promoter_pct", label: "Promoter holding" },
-  { value: "promoter_pledge_pct", label: "Promoter pledge" },
   { value: "fii_pct", label: "FII holding" },
   { value: "dii_pct", label: "DII holding" },
   { value: "public_pct", label: "Public holding" },

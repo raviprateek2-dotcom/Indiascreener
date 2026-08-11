@@ -138,7 +138,18 @@ _SHAREHOLDING_CATEGORY_MAP = {
     "fii": "fii_pct",
     "domestic": "dii_pct",
     "dii": "dii_pct",
+    # A real live /stock call (confirmed across BAJFINANCE, ITC, TCS,
+    # HDFCBANK, RELIANCE -- identical every time) showed IndianAPI's
+    # actual category names are "Mutual Fund/Insurance" and "Other",
+    # neither of which matched any keyword above -- dii_pct and
+    # public_pct were silently None for every real company. The prior
+    # test fixture used fictional category names that happened to still
+    # satisfy the old keyword list, which is why this shipped
+    # undetected; see test_indianapi_parsers.py's fixture, now using
+    # the real names.
+    "mutual fund": "dii_pct",
     "public": "public_pct",
+    "other": "public_pct",
 }
 
 

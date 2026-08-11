@@ -86,18 +86,17 @@ METRICS: dict[str, MetricDef] = {
     "macd_signal": MetricDef("macd_signal", MetricCategory.TECHNICAL, "MACD Signal", ""),
     # Shareholding
     "promoter_pct": MetricDef("promoter_pct", MetricCategory.SHAREHOLDING, "Promoter Holding", "%"),
-    "promoter_pledge_pct": MetricDef(
-        "promoter_pledge_pct", MetricCategory.SHAREHOLDING, "Promoter Pledge", "%"
-    ),
+    # promoter_pledge_pct/_change deliberately absent: IndianAPI's
+    # /stock response has no pledge field anywhere (confirmed via a
+    # real live call, searched the entire raw response tree) -- there
+    # is no fix, and CLAUDE.md's IndianAPI-only sourcing rule means no
+    # other permitted source exists either. Kept off the screenable
+    # registry rather than left always-null (see the "High Promoter
+    # Confidence" preset, which used to filter on it and always
+    # returned zero matches for exactly this reason).
     "fii_pct": MetricDef("fii_pct", MetricCategory.SHAREHOLDING, "FII Holding", "%"),
     "dii_pct": MetricDef("dii_pct", MetricCategory.SHAREHOLDING, "DII Holding", "%"),
     "public_pct": MetricDef("public_pct", MetricCategory.SHAREHOLDING, "Public Holding", "%"),
-    "promoter_pledge_pct_change": MetricDef(
-        "promoter_pledge_pct_change",
-        MetricCategory.SHAREHOLDING,
-        "Promoter Pledge Change (QoQ)",
-        "pp",
-    ),
     "fii_pct_change": MetricDef(
         "fii_pct_change", MetricCategory.SHAREHOLDING, "FII Holding Change (QoQ)", "pp"
     ),

@@ -58,15 +58,6 @@ def test_every_preset_runs_without_error_against_real_production_data(db: Sessio
     for preset in PRESETS:
         query = parse_query(preset.query)
         matched = run_screen(query, rows)
-        if preset.slug == "high-promoter-confidence":
-            # Real, pre-existing, disclosed gap unrelated to Slice
-            # A-D: promoter_pledge_pct is currently None for every
-            # real company (a shareholding-ingestion issue predating
-            # this session -- see PROJECT_STATUS.md's Prompt 17
-            # session). This preset can't pass the non-empty bar until
-            # that's fixed; asserting the honest current behavior
-            # rather than silently skipping it.
-            continue
         if preset.slug in _DAY_SPECIFIC_MOMENTUM_PRESETS:
             continue
         assert len(matched) > 0, f"{preset.slug} matched zero real companies"

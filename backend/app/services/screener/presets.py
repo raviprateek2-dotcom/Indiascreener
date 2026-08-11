@@ -78,20 +78,12 @@ PRESETS: list[PresetDef] = [
     PresetDef(
         slug="high-promoter-confidence",
         name="High Promoter Confidence",
-        description="Promoters hold a majority stake with minimal pledging: Promoter holding >= 50%, pledge < 1%.",  # noqa: E501 -- user-facing prose; wrapping fragments it for no reader benefit
-        query={
-            "type": "group",
-            "logic": "AND",
-            "conditions": [
-                {"type": "condition", "metric": "promoter_pct", "operator": "gte", "value": 50},
-                {
-                    "type": "condition",
-                    "metric": "promoter_pledge_pct",
-                    "operator": "lt",
-                    "value": 1,
-                },  # noqa: E501 -- user-facing prose; wrapping fragments it for no reader benefit
-            ],
-        },
+        description="Promoters hold a majority stake: Promoter holding >= 50%.",
+        # No pledge condition -- IndianAPI has no promoter-pledge field
+        # anywhere in /stock (confirmed via a real live call), so this
+        # preset always returned zero matches when it filtered on it.
+        # See app/services/screener/metrics.py's comment.
+        query={"type": "condition", "metric": "promoter_pct", "operator": "gte", "value": 50},
     ),
     PresetDef(
         slug="strong-margins",

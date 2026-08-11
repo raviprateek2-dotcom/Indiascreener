@@ -235,23 +235,35 @@ def test_parse_news_item_decodes_entities_and_strips_tags() -> None:
 
 def test_parse_stock_shareholding_extracts_categories() -> None:
     """parse_stock_shareholding routes shareholding through the parser
-    layer instead of reading raw directly (Prompt 13 audit, task #48)."""
+    layer instead of reading raw directly (Prompt 13 audit, task #48).
+
+    Category names below are the REAL ones IndianAPI returns (confirmed
+    via a live /stock call against BAJFINANCE, ITC, TCS, HDFCBANK,
+    RELIANCE -- identical every time), not fictional stand-ins. The
+    previous version of this fixture used names that happened to still
+    satisfy the parser's keyword list even though the real API doesn't
+    return them, which is exactly how dii_pct/public_pct being silently
+    None for every real company shipped undetected."""
     raw = {
         "shareholding": [
             {
-                "categoryName": "Promoter & Promoter Group",
+                "categoryName": "Shareholding of Promoter and Promoter Group",
                 "categories": [
                     {"percentage": "50.30", "date": "2025-12-31"},
                     {"percentage": "50.01", "date": "2026-03-31"},
                 ],
             },
             {
-                "categoryName": "Foreign Institutional Investors",
+                "categoryName": "FII",
                 "categories": [{"percentage": "23.45"}],
             },
             {
-                "categoryName": "Public & Others",
-                "categories": [{"percentage": "12.10"}],
+                "categoryName": "Mutual Fund/Insurance",
+                "categories": [{"percentage": "15.20"}],
+            },
+            {
+                "categoryName": "Other",
+                "categories": [{"percentage": "11.04"}],
             },
             {
                 "categoryName": "Empty Category",
@@ -262,8 +274,9 @@ def test_parse_stock_shareholding_extracts_categories() -> None:
     fields = parsers.parse_stock_shareholding(raw)
     assert fields["promoter_pct"] == 50.01  # latest entry
     assert fields["fii_pct"] == 23.45
-    assert fields["public_pct"] == 12.10
-    assert len(fields) == 3  # empty category skipped
+    assert fields["dii_pct"] == 15.20
+    assert fields["public_pct"] == 11.04
+    assert len(fields) == 4  # empty category skipped
 
 
 def test_parse_stock_shareholding_empty() -> None:

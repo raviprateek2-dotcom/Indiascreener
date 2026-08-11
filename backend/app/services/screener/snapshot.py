@@ -398,7 +398,7 @@ def build_snapshot(db: Session) -> list[dict]:
         ShareholdingPattern,
         "as_of_date",
         symbols,
-        ["promoter_pledge_pct", "fii_pct", "dii_pct"],
+        ["fii_pct", "dii_pct"],
     )
     # Quarterly growth (QoQ/YoY) -- most symbols have 9-11 real quarters
     # (see PROJECT_STATUS.md's Prompt 17 session), untouched by Slice A
@@ -488,8 +488,6 @@ def build_snapshot(db: Session) -> list[dict]:
         prev_sma_50, prev_sma_200 = t_prev.get("sma_50"), t_prev.get("sma_200")
         total_current_assets = _num(a, "total_current_assets")
         total_liabilities = _num(a, "total_liabilities")
-        promoter_pledge_pct = _num(s, "promoter_pledge_pct")
-        prev_promoter_pledge_pct = s_prev.get("promoter_pledge_pct")
         fii_pct = _num(s, "fii_pct")
         prev_fii_pct = s_prev.get("fii_pct")
         dii_pct = _num(s, "dii_pct")
@@ -569,7 +567,6 @@ def build_snapshot(db: Session) -> list[dict]:
                     else None
                 ),
                 "promoter_pct": _num(s, "promoter_pct"),
-                "promoter_pledge_pct": promoter_pledge_pct,
                 "fii_pct": fii_pct,
                 "dii_pct": dii_pct,
                 "public_pct": _num(s, "public_pct"),
@@ -638,11 +635,6 @@ def build_snapshot(db: Session) -> list[dict]:
                 # shareholding snapshot. None (not 0) when there isn't a
                 # real previous snapshot yet, so "no change" and "no
                 # data" stay distinguishable to a screener query.
-                "promoter_pledge_pct_change": (
-                    promoter_pledge_pct - prev_promoter_pledge_pct
-                    if promoter_pledge_pct is not None and prev_promoter_pledge_pct is not None
-                    else None
-                ),
                 "fii_pct_change": (
                     fii_pct - prev_fii_pct
                     if fii_pct is not None and prev_fii_pct is not None

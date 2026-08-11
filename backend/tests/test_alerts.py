@@ -191,7 +191,7 @@ def test_technical_signal_condition_validates_scanner_slug() -> None:
 
 def test_shareholding_change_condition_validates_field_and_threshold() -> None:
     condition = alerts_service.parse_condition(
-        {"type": "shareholding_change", "field": "promoter_pledge_pct", "threshold_pct": 2.0}
+        {"type": "shareholding_change", "field": "fii_pct", "threshold_pct": 2.0}
     )
     assert isinstance(condition, ShareholdingChangeCondition)
 
@@ -629,13 +629,11 @@ def test_shareholding_change_establishes_a_baseline_without_firing(db: Session) 
     alert = _alert(
         db,
         _account(db, "zq-sh-baseline@example.com").id,
-        {"type": "shareholding_change", "field": "promoter_pledge_pct", "threshold_pct": 2.0},
+        {"type": "shareholding_change", "field": "fii_pct", "threshold_pct": 2.0},
     )
     condition = alerts_service.parse_condition(alert.condition_json)
 
-    first = alerts_service.evaluate_alert(
-        db, alert, condition, {SYM: {"promoter_pledge_pct": 10.0}}
-    )
+    first = alerts_service.evaluate_alert(db, alert, condition, {SYM: {"fii_pct": 10.0}})
     assert alerts_service.apply_evaluation(db, alert, first) is False
     assert alert.last_state_key == "10.0"
 
@@ -645,26 +643,20 @@ def test_shareholding_change_fires_past_threshold_and_ratchets(db: Session) -> N
     alert = _alert(
         db,
         _account(db, "zq-sh-fire@example.com").id,
-        {"type": "shareholding_change", "field": "promoter_pledge_pct", "threshold_pct": 2.0},
+        {"type": "shareholding_change", "field": "fii_pct", "threshold_pct": 2.0},
     )
     condition = alerts_service.parse_condition(alert.condition_json)
 
-    baseline = alerts_service.evaluate_alert(
-        db, alert, condition, {SYM: {"promoter_pledge_pct": 10.0}}
-    )
+    baseline = alerts_service.evaluate_alert(db, alert, condition, {SYM: {"fii_pct": 10.0}})
     alerts_service.apply_evaluation(db, alert, baseline)
 
     # A move below threshold does not fire, and does not ratchet.
-    small_move = alerts_service.evaluate_alert(
-        db, alert, condition, {SYM: {"promoter_pledge_pct": 11.0}}
-    )
+    small_move = alerts_service.evaluate_alert(db, alert, condition, {SYM: {"fii_pct": 11.0}})
     assert alerts_service.apply_evaluation(db, alert, small_move) is False
     assert alert.last_state_key == "10.0"  # unchanged
 
     # A move past threshold fires, and ratchets the baseline forward.
-    big_move = alerts_service.evaluate_alert(
-        db, alert, condition, {SYM: {"promoter_pledge_pct": 13.0}}
-    )
+    big_move = alerts_service.evaluate_alert(db, alert, condition, {SYM: {"fii_pct": 13.0}})
     assert alerts_service.apply_evaluation(db, alert, big_move) is True
     assert alert.last_state_key == "13.0"
 
@@ -672,9 +664,7 @@ def test_shareholding_change_fires_past_threshold_and_ratchets(db: Session) -> N
     # original (10.0) -- a further move to 14.5 is only +1.5pp from the
     # ratcheted baseline, under threshold, so it must not fire even
     # though it's +4.5pp from the very first value.
-    small_move_again = alerts_service.evaluate_alert(
-        db, alert, condition, {SYM: {"promoter_pledge_pct": 14.5}}
-    )
+    small_move_again = alerts_service.evaluate_alert(db, alert, condition, {SYM: {"fii_pct": 14.5}})
     assert alerts_service.apply_evaluation(db, alert, small_move_again) is False
 
 

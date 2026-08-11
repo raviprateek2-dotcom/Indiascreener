@@ -5275,3 +5275,93 @@ against real data, not just asserted in a test fixture.
   are still open; none were touched this session.
 - Not committed or pushed — awaiting explicit user request per this
   session's working style.
+
+## Session: Shareholding ingestion fix (dii_pct/public_pct) + removed unfixable promoter_pledge_pct
+
+Picked up the backlog's "`promoter_pledge_pct` ingestion gap" item.
+Investigation (verified against a real, live IndianAPI `/stock` call,
+cross-checked across BAJFINANCE, ITC, TCS, HDFCBANK, RELIANCE) showed
+it was actually two different things:
+
+1. **A real, fixable bug**: IndianAPI's real `shareholding[]` category
+   names are `"Shareholding of Promoter and Promoter Group"`, `"FII"`,
+   `"Mutual Fund/Insurance"`, `"Other"` — identical across every
+   company checked. `app/services/indianapi/parsers.py`'s keyword map
+   never matched the real `"Mutual Fund/Insurance"`/`"Other"` names, so
+   **`dii_pct` and `public_pct` have been silently `None` for every
+   real company** (confirmed: BAJFINANCE's row had both null before
+   the fix). The existing parser test's fixture used fictional
+   category names that happened to still pass — exactly why this
+   shipped undetected.
+2. **A genuinely unfixable gap**: searched the entire raw `/stock`
+   response tree for anything containing "pledge" — zero matches.
+   IndianAPI does not expose promoter pledge data at all, and
+   CLAUDE.md's IndianAPI-only sourcing rule leaves no other permitted
+   source. This is also why the `"High Promoter Confidence"` preset
+   had been showing 0 matches — a gap `test_screener_presets.py`
+   already flagged from the Prompt 17 session as disclosed-but-deferred.
+
+### Built and verified for real
+- Fixed `_SHAREHOLDING_CATEGORY_MAP` (added `mutual fund`→`dii_pct`,
+  `other`→`public_pct`); updated `test_indianapi_parsers.py`'s fixture
+  to use the real confirmed category names instead of fictional ones,
+  so this class of bug can't recur silently.
+- **Removed `promoter_pledge_pct`/`_change` from every screenable/
+  alertable surface** (user decision, since it can never have data):
+  `screener/metrics.py`'s registry, `screener/snapshot.py`'s
+  computation, `alerts.py`'s `SHAREHOLDING_FIELDS`, and the frontend's
+  mirrored alert field list. Rewrote the `"High Promoter Confidence"`
+  preset to drop the pledge condition (`promoter_pct >= 50` alone).
+  **Deliberately left untouched**: `company_detail.py`'s per-company
+  display and `ShareholdingTrend.tsx`'s chart, both of which already
+  degrade gracefully (`"...pledge data not available"`) — no reason to
+  touch a surface that was already honest about the gap. The
+  `ShareholdingPattern.promoter_pledge_pct` DB column stays for that
+  reason too.
+- Test fallout: `test_alerts.py`'s three `shareholding_change`
+  mechanics tests (validation, cooldown/ratchet) swapped their example
+  field from `promoter_pledge_pct` to `fii_pct` — they were never
+  testing pledge specifically, just using it as a convenient example.
+  `test_screener_presets.py`'s special-case skip for
+  `high-promoter-confidence` removed entirely; it now runs through the
+  same `assert len(matched) > 0` bar every other preset gets.
+
+### Full session verification
+Backend: **550 passed**, 0 regressions, `mypy`/`ruff` clean. Frontend:
+**405 passed** across 49 files, `tsc`/`eslint` clean.
+
+Verified for real, not just via tests: manually re-triggered ingestion
+for BAJFINANCE and ITC (`_ingest_one_stock` called directly), then
+queried the database directly — **`dii_pct`/`public_pct` now populate
+with real values, and promoter+FII+DII+public sum to exactly 100.000%
+for both companies** (BAJFINANCE: 54.67+18.84+9.63+16.86; ITC:
+0(no promoter)+34.23+16.50+49.27). In the real browser: confirmed
+`promoter_pledge_pct` no longer appears anywhere in the screener's
+metric picker; called `/api/backend/screener/run` directly with the
+preset's exact new query and got **67 real matches** (was 0 before the
+fix); confirmed BAJFINANCE's company page still reads "Promoter
+holding 54.7% (pledge data not available)" unchanged, proving that
+surface was correctly left alone.
+
+### A note on scope discipline this session
+The original backlog item as described ("the ingestion parser never
+writes `promoter_pledge_pct`") turned out to be wrong on
+investigation — the real, larger, and more valuable bug was
+`dii_pct`/`public_pct`, and the original item was actually unfixable.
+Surfaced this to the user mid-investigation via a scoped question
+(what to do about the unfixable part) rather than silently picking a
+default, since removing a metric from three registries plus a preset
+is a real product-scope decision, not just a bug fix.
+
+**Open items for whoever picks up next**:
+- All prior sessions' open items (see earlier entries in this file)
+  are still open; none were touched this session.
+- Historical `ShareholdingPattern` rows ingested before this fix keep
+  their `dii_pct`/`public_pct` as `None` — not backfilled (no raw
+  API-response storage to reprocess from, and the daily ingestion
+  cycle will naturally populate correct values going forward for every
+  symbol as it re-ingests). Worth a one-off backfill re-ingestion pass
+  across the full Nifty 100 roster if historical DII/Public trend data
+  matters before then.
+- Not committed or pushed — awaiting explicit user request per this
+  session's working style.

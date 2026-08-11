@@ -5541,3 +5541,45 @@ manually for cleanup purposes).
   are still open; none were touched this session.
 - Not committed or pushed — awaiting explicit user request per this
   session's working style.
+
+## Session: Fix DPDP deletion FK bug (ScreenReport)
+
+Picked up the bug flagged at the end of the previous session:
+`anonymize_and_delete_user_data` (`backend/app/services/deletion.py`)
+deleted a user's `Screen` rows without first clearing `ScreenReport`
+rows referencing them — `ScreenReport.screen_id` is `NOT NULL`, so
+account deletion failed outright with a foreign-key violation
+(`screen_reports_screen_id_fkey`) whenever any of the user's screens
+had ever been reported.
+
+### Fix
+Added a delete of `ScreenReport` (scoped to the user's own screen ids)
+immediately before the existing `Screen` delete, same "clear the child
+before the parent" shape `AlertTrigger`→`Alert` already uses in this
+function. `ScreenReport.reporter_user_id` (nullable) is left untouched
+even when the deleted user was the *reporter* of someone else's
+screen — this function anonymizes the account row rather than hard-
+deleting it, so that reference stays valid either way; no cascade
+needed there.
+
+### Verified for real, not just by writing a passing test
+New `test_account_deletion_succeeds_when_one_of_the_users_screens_was_reported`
+(`backend/tests/test_dpdp.py`) signs up, publishes a real public
+screen, reports it anonymously (the real unauthenticated report path),
+then deletes the account and asserts both the `Screen` and the
+`ScreenReport` row are gone. **Confirmed the test actually catches the
+bug**: temporarily reverted the fix via `git stash`, re-ran the new
+test, watched it fail with the exact real `IntegrityError`
+(`screen_reports_screen_id_fkey`) this bug produces, then restored the
+fix and confirmed it passes again.
+
+Full backend suite: **565 passed** (1 new), `mypy`/`ruff` clean.
+
+**Open items for whoever picks up next**:
+- Clone UI / full "my screens" management page — still deferred.
+- `task_78ca476c` (discover_feed hardening) — still spawned, still not
+  picked up.
+- All prior sessions' open items (see earlier entries in this file)
+  are still open; none were touched this session.
+- Not committed or pushed — awaiting explicit user request per this
+  session's working style.

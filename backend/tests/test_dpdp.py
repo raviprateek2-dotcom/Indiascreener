@@ -14,7 +14,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.cookies import CSRF_COOKIE, CSRF_HEADER
-from app.models.users import Account, Notification, PushSubscription, WatchlistItem
+from app.models.users import (
+    Account,
+    Notification,
+    PushSubscription,
+    Screen,
+    ScreenReport,
+    WatchlistItem,
+)
 from app.services import notifications as notifications_service
 from app.services import push as push_service
 
@@ -149,3 +156,58 @@ def test_account_deletion_removes_notifications_and_push_subscriptions(
         .all()
     )
     assert remaining_subscriptions == []
+
+
+def _signup_with_reported_public_screen(client: TestClient) -> str:
+    signup_response = client.post(
+        "/auth/signup",
+        json={**SIGNUP_BODY, "email": "dpdp-reported-screen@example.com"},
+    )
+    assert signup_response.status_code == 201
+    user_id = signup_response.json()["id"]
+
+    csrf = client.cookies.get(CSRF_COOKIE)
+    share_response = client.post(
+        "/screener/share",
+        json={
+            "name": "My public screen",
+            "type": "fundamental",
+            "query": {"type": "condition", "metric": "close", "operator": "gt", "value": 0},
+            "is_public": True,
+        },
+        headers={CSRF_HEADER: csrf},
+    )
+    assert share_response.status_code == 201
+    slug = share_response.json()["share_slug"]
+
+    # Deliberately unauthenticated -- reporting abuse doesn't require an
+    # account (screener.py's report endpoint), and this is the realistic
+    # path: a stranger reports someone else's public screen.
+    report_response = client.post(f"/screener/screens/{slug}/report", json={"reason": "spam"})
+    assert report_response.status_code == 201
+
+    return user_id
+
+
+def test_account_deletion_succeeds_when_one_of_the_users_screens_was_reported(
+    client: TestClient, db: Session
+) -> None:
+    """Real bug found during the community-screens session: deleting a
+    Screen row failed with a foreign-key violation
+    (screen_reports_screen_id_fkey) whenever one of the user's screens
+    had ever been reported, because ScreenReport.screen_id is NOT NULL
+    and anonymize_and_delete_user_data deleted Screen rows without
+    clearing the ScreenReport rows referencing them first."""
+    user_id = _signup_with_reported_public_screen(client)
+    screen_id = db.execute(select(Screen.id).where(Screen.user_id == user_id)).scalar_one()
+
+    csrf = client.cookies.get(CSRF_COOKIE)
+    response = client.post("/account/deletion", headers={CSRF_HEADER: csrf})
+    assert response.status_code == 200
+
+    remaining_screens = db.execute(select(Screen).where(Screen.user_id == user_id)).scalars().all()
+    assert remaining_screens == []
+    remaining_reports = (
+        db.execute(select(ScreenReport).where(ScreenReport.screen_id == screen_id)).scalars().all()
+    )
+    assert remaining_reports == []

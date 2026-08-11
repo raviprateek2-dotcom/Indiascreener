@@ -6250,3 +6250,107 @@ actual closed-beta users is cleared.
 
 ### Open items
 - Everything else from prior sessions' open-items lists is unchanged.
+
+## Session: "A lot of things are not working in beta" — real hydration crash found and partially fixed, one open blocker remains
+
+User reported the beta felt broken. Real repro, not a false alarm: on
+`/screener`, the four rule-builder rows rendered as permanent empty
+skeleton bars (`metrics.loading` never resolving — see
+`frontend/src/app/screener/page.tsx`'s `SkeletonLines` branch) and
+**zero interactive elements responded anywhere on the page**, including
+the theme toggle in the header, which every page shares. Console showed
+a deterministic `Error: Connection closed.` on every single load, from
+inside React's own Flight (RSC) client runtime, thrown when its
+internal chunk reader sees `pending` chunks at the moment the
+underlying stream is treated as closed.
+
+**Two separate, independently confirmed causes were involved:**
+
+1. **Next.js 16.2.12's Turbopack production build was genuinely
+   broken** — confirmed by bypassing Cloudflare and Caddy entirely
+   (`http://localhost:3000/screener` direct to the frontend container):
+   the crash reproduced there too, with zero network hops involved, so
+   it could not be blamed on the tunnel. Fixed by forcing `next build
+   --webpack` instead of the (now-default) Turbopack bundler —
+   `frontend/package.json`'s `build` script. Rebuilt and verified for
+   real: the rule builder, presets, Sign in/Create account links, and
+   the theme toggle all render and respond correctly on
+   `localhost:3000` with this build.
+2. **A second, still-unexplained crash exists specifically on the path
+   through Cloudflare's edge / the Cloudflare Tunnel**, independent of
+   the Turbopack bug above. With the webpack build confirmed working
+   locally, the exact same `Connection closed` error still fires on
+   *every* load of `https://beta.thescreener.in/screener` — tested in
+   brand-new browser tabs with no prior history, cache, or service
+   worker state (explicitly cleared and re-verified via
+   `caches.keys()`/`getRegistrations()` returning empty). This is not
+   a caching illusion: `cf-cache-status: DYNAMIC` confirms Cloudflare
+   isn't caching this route at all, and both a plain `curl` and the
+   *browser's own* `fetch('/screener')` from inside the broken page
+   return the complete, well-formed 17KB document with all 5 expected
+   `__next_f.push` RSC chunks and a proper closing `</html>` — so the
+   bytes that reach the browser are provably correct and complete. Yet
+   the real top-level navigation, in the same browser, still crashes
+   hydration every time.
+
+   Ruled out via direct, reversible experiments (each reverted or kept
+   only where independently justified):
+   - Caddy's own `encode zstd gzip` (double-compression on top of
+     Cloudflare's) — removed from `deploy/beta/Caddyfile`, restarted;
+     no change. Kept removed anyway — Cloudflare already compresses,
+     so Caddy doing it too was always redundant, not just harmless.
+   - Cloudflare's HTML page cache — `cf-cache-status: DYNAMIC` shows
+     this was never actually in play; a "Purge Everything" was tried
+     regardless, no change.
+   - **Rocket Loader** (Cloudflare's inline-script-deferring
+     optimization, a well-documented source of exactly this class of
+     Next.js hydration bug) — was ON by default, no Configuration Rule
+     scoping it off. Turned off for the zone; no change to this bug,
+     but left off anyway as correct hygiene for any Next.js app behind
+     Cloudflare, independent of whether it caused this one.
+   - **HTTP/3 (QUIC)** — the browser was actually negotiating `h3` to
+     Cloudflare's edge (`performance.getEntriesByType('navigation')[0]
+     .nextHopProtocol`), a real, confirmed difference from `curl`'s
+     HTTP/1.1. Disabled for the zone, confirmed the browser then
+     negotiated `h2` instead — bug still reproduced identically.
+     **Reverted HTTP/3 back to enabled** (real performance cost for
+     real users, no evidence it was ever the cause).
+
+   What was *not* yet tried: connecting a real browser directly to
+   `caddy-beta`'s reverse-proxy hop with the correct `Host` header,
+   bypassing `cloudflared`/Cloudflare's edge entirely but still going
+   through Caddy — blocked in this session by needing a hosts-file
+   edit (elevated/system-level change) to get a browser to send the
+   right `Host:` header to a `localhost`-only port; the temporary
+   `caddy-beta` port-forward added for this was reverted immediately
+   without a working test. This is the cleanest next diagnostic step:
+   it would cleanly separate "the tunnel/Cloudflare edge itself" from
+   "Caddy's reverse_proxy behavior under real added latency" as the
+   remaining suspect.
+
+**Net effect: the interim beta at `https://beta.thescreener.in` is
+currently unusable for anything requiring client-side interactivity**
+— the rule builder, alerts, watchlist, command palette, theme
+toggle, any form — despite pages otherwise looking correct at a
+glance. `localhost:3000` direct (same machine, same build) works
+correctly, so this is not a code-correctness question anymore, it's
+specifically about what happens to a Next.js streaming-hydration
+payload somewhere between `caddy-beta` and a real browser's parser
+once Cloudflare's tunnel is in the path.
+
+### Open items
+- **Beta is not usable for real closed-beta users right now** —
+  the invite-copy work from the previous session should not go out
+  until this is resolved; anyone who signs up today would find every
+  interactive feature dead on arrival.
+- Next diagnostic step: a hosts-file-based direct-to-Caddy test (see
+  above) to isolate `cloudflared`/Cloudflare's edge from Caddy's own
+  reverse_proxy behavior as the remaining variable.
+- If that doesn't isolate it either, worth testing whether this is a
+  known Next.js 16 + streaming-behind-a-tunnel issue upstream, since
+  the evidence (byte-complete response, browser-only failure,
+  independent of compression/cache/Rocket Loader/HTTP version) points
+  at something timing-sensitive in how the browser's HTML parser and
+  React's Flight client interact with data delivered through an extra
+  proxy hop, not at any setting found and tested so far.
+- Everything else from prior sessions' open-items lists is unchanged.

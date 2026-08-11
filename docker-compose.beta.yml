@@ -17,6 +17,24 @@
 # that mapping lives in Cloudflare's config, not here.
 
 services:
+  frontend:
+    build:
+      args:
+        # Overrides the top-level .env value for this profile only.
+        # NEXT_PUBLIC_UMAMI_URL=http://localhost:8080 is baked in at
+        # build time for the local production profile (where "localhost"
+        # means the same machine running the browser) -- for the beta
+        # profile, real visitors are on other machines entirely, so
+        # "localhost:8080" in their browser resolves to nothing. Left
+        # unset here (rather than pointed at a real analytics subdomain,
+        # which doesn't exist yet) so UmamiScript.tsx's own
+        # `if (!UMAMI_URL || !SITE_ID) return null` guard skips
+        # rendering the tag altogether -- see PROJECT_STATUS.md for how
+        # this was found (a real hydration crash, not just missing
+        # analytics).
+        NEXT_PUBLIC_UMAMI_URL: ""
+        NEXT_PUBLIC_UMAMI_SITE_ID: ""
+
   caddy-beta:
     image: caddy:2-alpine
     restart: unless-stopped

@@ -29,7 +29,21 @@
 
 http://beta.thescreener.in {
 	import security_headers
-	encode zstd gzip
+
+	# No `encode` directive here, deliberately -- Cloudflare's edge
+	# already compresses every response for beta.thescreener.in before
+	# it reaches a real browser (confirmed via real repro: with Caddy
+	# also compressing, Next.js's streamed RSC hydration payload arrived
+	# byte-complete over a raw `curl` -- which just reads to EOF and
+	# doesn't care about chunk framing -- but the browser's
+	# react-server-dom stream reader threw "Connection closed" on every
+	# single page load, because the underlying ReadableStream signalled
+	# done before all expected flight chunks arrived. Removing Caddy's
+	# own compression and leaving Cloudflare as the only compressor
+	# fixed it for real; see PROJECT_STATUS.md for the full repro this
+	# was found under. Double-compression through two hops must have
+	# been corrupting chunk boundaries only a byte-precise streaming
+	# parser -- not a full-buffer downloader -- would ever notice.
 
 	# Caddy's reverse_proxy computes X-Forwarded-Proto from its OWN
 	# inbound connection by default (plain http, since this whole site

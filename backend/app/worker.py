@@ -1158,7 +1158,7 @@ def _write_mutual_funds(db: Session, raw: dict) -> tuple[int, int]:
     # for the same (fund_id, date) — a UniqueViolation found for real
     # (fund_id=476, 2026-08-12) during this session's catch-up run.
     seen_funds: set[str] = set()
-    for _category, subcategories in raw.items():
+    for category, subcategories in raw.items():
         if not isinstance(subcategories, dict):
             continue
         for _subcat, items in subcategories.items():
@@ -1176,9 +1176,17 @@ def _write_mutual_funds(db: Session, raw: dict) -> tuple[int, int]:
                         .one_or_none()
                     )
                     if fund is None:
-                        fund = MutualFund(scheme_name=parsed["fund_name"])
+                        fund = MutualFund(scheme_name=parsed["fund_name"], scheme_type=category)
                         db.add(fund)
                         db.flush()
+                    else:
+                        # Backfills rows ingested before this field was
+                        # captured (the response's top-level key -- e.g.
+                        # "Equity"/"Debt"/"Hybrid" -- was previously
+                        # discarded instead of attached to the row), and
+                        # keeps it current if IndianAPI ever reclassifies
+                        # a scheme.
+                        fund.scheme_type = category
 
                     nav = _to_float(parsed["latest_nav"])
                     if nav is not None:

@@ -6829,3 +6829,77 @@ plus NSE Bhavcopy for OHLC (the narrow non-IndianAPI exception).
 - BAJAJ-AUTO will stay stale until IndianAPI fixes their own backend
   for this symbol — nothing to do here short of periodically re-checking.
 - Everything else from prior sessions' open-items lists is unchanged.
+
+## Session: `/compare` and `/funds` verification — one page was fine,
+the other looked completely broken and had a real ingestion bug
+
+User asked to verify both pages, noting neither seemed to be getting
+used, and to fix whatever was making that true.
+
+### `/compare` — works correctly, nothing to fix
+Both linked in `SiteHeader.tsx`'s nav already. Live check of
+`/compare?symbols=TCS,INFY,WIPRO` renders real fundamentals
+side-by-side (price, market cap, P/E, P/B, ROE, ROCE, debt/equity) for
+all three. One observation, not a bug introduced or fixed this
+session: the `Sector` row is blank for all three companies — almost
+certainly the same `mgIndustry`/`mgSector`-is-null-in-practice gap
+found in an earlier session's `/industry_search` investigation, not
+something specific to compare.
+
+### `/funds` — real ingestion bug found and fixed
+A fresh visit to `/funds` (no search query) showed only "No funds have
+been ingested yet," which reads as a completely broken/empty page —
+this is almost certainly why it looks unused. But `funds.mutual_funds`
+actually had 252 real rows, and the most recent `ingest_mutual_funds`
+run that morning had reported 248/252 succeeded. Traced it to
+`GET /funds/categories` returning `{"categories": [], "unclassified":
+252}` — every single fund had `scheme_type = NULL`, and the
+category-browse view (the only thing shown without a search) renders
+nothing when the category list is empty.
+
+Root cause, found by inspecting the real raw `/mutual_funds` response
+directly: it's a dict keyed by category (`"Equity"`, `"Debt"`,
+`"Hybrid"`, `"Solutions Oriented"`, `"Global Fund of Funds"`, etc. —
+the actual AMFI scheme-type taxonomy), each value itself a dict of
+subcategory -> list of fund items. `_write_mutual_funds` in
+`worker.py` was already looping `for _category, subcategories in
+raw.items()` — the category name was right there, but the leading
+underscore marked it deliberately discarded, and it was never attached
+to the `MutualFund` row on creation or update. `parsers.py`'s
+`scheme_type: raw.get("schemeType")` field, which does exist, belongs
+to `parse_mutual_fund_search_item` for the separate `/mutual_fund_search`
+endpoint — a different endpoint with a flat per-item shape, not the one
+`_write_mutual_funds` actually uses.
+
+Fixed by renaming `_category` to `category` and setting
+`fund.scheme_type = category` both when creating a new row and when
+updating an existing one (the `else` branch), so it also backfills the
+252 rows that were ingested before this fix existed rather than only
+fixing new rows going forward.
+
+**Search itself was never broken** — `search_funds` does a real
+`ILIKE` against `scheme_name` in our own DB, confirmed by testing a
+query that matched nothing ("bluechip" — genuinely absent from this
+252-fund sample, not a search bug) and then confirming real fund names
+exist and are searchable.
+
+### Verified for real
+- Rebuilt and restarted `backend`/`worker`, retriggered
+  `ingest_mutual_funds`: `ops.job_runs` shows success, completed in 2s.
+- `funds.mutual_funds` grouped by `scheme_type` after the fix: Equity
+  89, Debt 86, Hybrid 33, Other 20, Solutions Oriented 10, Global Fund
+  of Funds 5, Index Funds 5, only 6 still unclassified (down from 252).
+- `GET /funds/categories` called directly: real category list with
+  counts, `unclassified: 6`.
+- Live browser check of `localhost:3000/funds`: category chips now
+  render with real counts (waited out the page's `next: {revalidate:
+  300}` 5-minute fetch cache before re-checking, rather than declaring
+  it fixed off a stale cached response).
+
+### Open items
+- 6 funds remain unclassified after the fix — not investigated further;
+  likely a genuinely different response shape for those specific items
+  (e.g. missing from the category grouping in IndianAPI's own response),
+  not assumed to be the same bug.
+- `/compare`'s blank `Sector` row is a pre-existing, separate data gap,
+  not addressed this session.

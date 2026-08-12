@@ -13,12 +13,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { Delta } from "@/components/Delta";
 import { Disclaimer } from "@/components/Disclaimer";
 import { FundReturns } from "@/components/FundReturns";
 import { NavChart } from "@/components/NavChart";
 import { PastPerformanceRating } from "@/components/PastPerformanceRating";
-import { formatDate } from "@/lib/format";
+import { formatCurrency, formatDate, formatPercent } from "@/lib/format";
 import { fetchFundDetail } from "@/lib/api";
+import type { FundCategoryComparisonEntry } from "@/lib/types";
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -37,6 +39,26 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
+function ComparisonRow({ entry }: { entry: FundCategoryComparisonEntry }) {
+  const isRating = entry.metric === "star_rating";
+  const formatValue = (v: number) => (isRating ? `${v.toFixed(1)} / 5` : formatPercent(v));
+
+  return (
+    <li className="flex flex-col gap-1 border-b border-border/40 py-3 last:border-b-0">
+      <div className="flex items-baseline justify-between">
+        <span className="text-body text-text-primary">{entry.display_name}</span>
+        <span className="tabular-nums text-body text-text-primary">
+          {formatValue(entry.value)}
+        </span>
+      </div>
+      <p className="text-label text-text-secondary">
+        Beats {entry.percentile.toFixed(0)}% of {entry.peer_count} category peers — median{" "}
+        {formatValue(entry.peer_median)}
+      </p>
+    </li>
+  );
+}
+
 export default async function FundDetailPage({ params }: PageProps) {
   const { id } = await params;
   const fund = await fetchFundDetail(id);
@@ -51,10 +73,16 @@ export default async function FundDetailPage({ params }: PageProps) {
         <h1 className="font-display text-section-heading text-text-primary">
           {fund.scheme_name}
         </h1>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-label uppercase text-text-secondary">
-          {fund.scheme_type ? <span>{fund.scheme_type}</span> : null}
-          {fund.isin ? <span className="tabular-nums">{fund.isin}</span> : null}
-          {fund.as_of_date ? <span>as of {formatDate(fund.as_of_date)}</span> : null}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {fund.day_change_pct != null ? <Delta value={fund.day_change_pct} /> : null}
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-label uppercase text-text-secondary">
+            {fund.scheme_type ? <span>{fund.scheme_type}</span> : null}
+            {fund.isin ? <span className="tabular-nums">{fund.isin}</span> : null}
+            {fund.asset_size != null ? (
+              <span className="tabular-nums">AUM {formatCurrency(fund.asset_size)} Cr</span>
+            ) : null}
+            {fund.as_of_date ? <span>as of {formatDate(fund.as_of_date)}</span> : null}
+          </div>
         </div>
       </header>
 
@@ -83,6 +111,19 @@ export default async function FundDetailPage({ params }: PageProps) {
             NAV history
           </h2>
           <NavChart history={fund.nav_history} />
+        </section>
+      ) : null}
+
+      {fund.category_comparison.length > 0 ? (
+        <section className="flex flex-col gap-3 pt-8" aria-labelledby="comparison-heading">
+          <h2 id="comparison-heading" className="font-display text-card-heading text-text-primary">
+            Compared to category — {fund.scheme_type}
+          </h2>
+          <ul className="flex flex-col">
+            {fund.category_comparison.map((entry) => (
+              <ComparisonRow key={entry.metric} entry={entry} />
+            ))}
+          </ul>
         </section>
       ) : null}
 

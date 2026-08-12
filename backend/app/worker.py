@@ -1245,6 +1245,8 @@ def _write_mutual_funds(db: Session, raw: dict) -> tuple[int, int]:
                     returns.return_3y = _to_float(parsed["return_3y"])
                     returns.return_5y = _to_float(parsed["return_5y"])
                     returns.star_rating = parsed["star_rating"]
+                    returns.asset_size = _to_float(parsed["asset_size"])
+                    returns.day_change_pct = _to_float(parsed["percentage_change"])
                     succeeded += 1
                 except Exception:  # noqa: BLE001
                     logger.exception("mutual fund row failed")

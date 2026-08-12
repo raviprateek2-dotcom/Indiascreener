@@ -443,6 +443,10 @@ export type FundSummary = {
   return_5y: number | null;
   /** Null when unrated — distinct from a real 1-star classification. */
   star_rating: StarRating | null;
+  /** AUM in crores, as reported by our data provider. */
+  asset_size: number | null;
+  /** Today's NAV move, %. */
+  day_change_pct: number | null;
 };
 
 /** Matches backend/app/services/funds.py's _SORT_FIELDS keys. */
@@ -479,9 +483,23 @@ export type FundTopPerformers = {
   disclaimer: string;
 };
 
+/** Matches backend/app/services/funds.py's FUND_COMPARISON_METRICS keys. */
+export type FundComparisonMetric = "return_1y" | "return_3y" | "star_rating";
+
+export type FundCategoryComparisonEntry = {
+  metric: FundComparisonMetric;
+  display_name: string;
+  value: number;
+  peer_median: number;
+  percentile: number;
+  peer_count: number;
+};
+
 export type FundDetail = FundSummary & {
   nav_history: { date: string; nav: number }[];
   nav_points: number;
+  /** Real category-peer percentiles only — empty when the category has too few peers. */
+  category_comparison: FundCategoryComparisonEntry[];
   disclaimer: string;
 };
 

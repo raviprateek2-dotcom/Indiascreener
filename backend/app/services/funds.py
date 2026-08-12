@@ -16,13 +16,26 @@ it automatically. Returning a bare integer would make the label a
 convention, and conventions get dropped.
 
 Returns are reported as stored. No risk-adjusted derivations, no
-peer-rank percentiles, no "consistency" scoring -- each of those is an
-opinion dressed as arithmetic, and this is an informational tool.
+"consistency" scoring -- each of those is an opinion dressed as
+arithmetic, and this is an informational tool.
+
+**Peer-rank percentiles were excluded here on the same reasoning until
+this session**, when the user explicitly reviewed that reasoning
+(ranking funds against category peers reads closer to "buy this one,
+it beats X%" than the equivalent stock-fundamentals comparison does)
+and chose to override it for `build_fund_category_comparison` below.
+That function mirrors `company_detail.py`'s `build_peer_percentile_
+section` deliberately -- real category peers only, a minimum peer
+count before showing anything, [] rather than a fabricated
+single-fund percentile. If this reasoning is revisited, that function
+is the one to remove or gate, not this docstring's stance on the rest
+of the file.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import statistics
 
 from sqlalchemy import and_, func
 from sqlalchemy.orm import Query, Session
@@ -30,6 +43,17 @@ from sqlalchemy.orm import Query, Session
 from app.models.funds import MutualFund, NavHistory, Returns
 
 SEARCH_LIMIT = 25
+
+# Same threshold as company_detail.py's MIN_PEER_COUNT_FOR_PERCENTILE --
+# a category with fewer real peers than this never shows a comparison,
+# rather than a percentile computed against 1-2 other funds.
+MIN_FUND_PEER_COUNT = 3
+
+FUND_COMPARISON_METRICS = {
+    "return_1y": "1Y return",
+    "return_3y": "3Y return",
+    "star_rating": "Rating",
+}
 NAV_HISTORY_DAYS = 1826  # 5y, matching the longest return period stored.
 
 # Sortable fields for search/category/top results. "name" is the
@@ -78,6 +102,11 @@ def _returns_row(row: Returns | None) -> dict:
         "return_3y": num("return_3y"),
         "return_5y": num("return_5y"),
         "star_rating": _rating(row.star_rating if row else None),
+        # AUM (crores) and today's NAV move -- real /mutual_funds fields,
+        # parsed since parse_mutual_fund_item was written but never
+        # persisted until migration d8a4c17e9f6b.
+        "asset_size": num("asset_size"),
+        "day_change_pct": num("day_change_pct"),
     }
 
 
@@ -246,10 +275,60 @@ def list_top_performers(db: Session, period: str = "1y", limit: int = SEARCH_LIM
     }
 
 
+def build_fund_category_comparison(db: Session, fund: MutualFund) -> list[dict]:
+    """
+    Real percentile rank against real same-category (scheme_type)
+    peers -- mirrors company_detail.py's build_peer_percentile_section:
+    a metric appears only when both this fund and at least
+    MIN_FUND_PEER_COUNT peers have a real value for it. [] whenever the
+    fund's category is unknown or too small, never a fabricated
+    single-fund percentile. See the module docstring for why this
+    exists despite the file's general no-peer-percentiles stance.
+    """
+    if fund.scheme_type is None:
+        return []
+
+    self_returns = _latest_returns(db, [fund.id]).get(fund.id)
+    if self_returns is None:
+        return []
+
+    peer_ids = [
+        fid
+        for (fid,) in db.query(MutualFund.id)
+        .filter(MutualFund.scheme_type == fund.scheme_type, MutualFund.id != fund.id)
+        .all()
+    ]
+    peer_returns = _latest_returns(db, peer_ids)
+
+    result = []
+    for field, display_name in FUND_COMPARISON_METRICS.items():
+        self_value = getattr(self_returns, field, None)
+        if self_value is None:
+            continue
+        peer_values = [
+            getattr(r, field) for r in peer_returns.values() if getattr(r, field, None) is not None
+        ]
+        if len(peer_values) < MIN_FUND_PEER_COUNT:
+            continue
+        beaten = sum(1 for v in peer_values if v < self_value)
+        result.append(
+            {
+                "metric": field,
+                "display_name": display_name,
+                "value": float(self_value),
+                "peer_median": float(statistics.median(peer_values)),
+                "percentile": beaten / len(peer_values) * 100,
+                "peer_count": len(peer_values),
+            }
+        )
+    return result
+
+
 def build_fund_detail(db: Session, fund_id: int, today: dt.date | None = None) -> dict | None:
     """
-    One fund: identity, latest returns with the labelled rating, and NAV
-    history for the comparison chart. None for an unknown id.
+    One fund: identity, latest returns with the labelled rating, NAV
+    history for the chart, and a real category-peer comparison. None
+    for an unknown id.
     """
     fund = db.query(MutualFund).filter(MutualFund.id == fund_id).one_or_none()
     if fund is None:
@@ -269,4 +348,5 @@ def build_fund_detail(db: Session, fund_id: int, today: dt.date | None = None) -
         **_fund_summary(fund, latest_returns),
         "nav_history": [{"date": row.date.isoformat(), "nav": float(row.nav)} for row in nav_rows],
         "nav_points": len(nav_rows),
+        "category_comparison": build_fund_category_comparison(db, fund),
     }

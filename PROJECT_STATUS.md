@@ -7143,3 +7143,79 @@ database.
   out during planning (hard `ForeignKey("core.companies.symbol")` on
   both `WatchlistItem` and `Alert` — a real schema change, not a small
   addition) — flagged to the user, not built.
+
+## Session (same day, continued): fund detail page additions — NAV
+chart legibility, AUM/day-change, and a deliberate rule override
+
+User asked why the NAV chart "wasn't showing up properly" and what
+else could be added to the fund detail page, specifically asking about
+portfolio holdings.
+
+### NAV chart — not a bug, a real data-depth limit
+Checked directly: every fund in the database has at most 2 real NAV
+points (07 and 12 Aug 2026) — `funds.nav_history` has only 2 distinct
+dates total across all 254 funds, because the daily ingestion job only
+recently started running. The chart was rendering correctly; 2 points
+with no markers just doesn't read as "a chart." Fixed `NavChart.tsx`
+to add point markers and an explicit "N real days of history so far —
+this fills in as daily ingestion runs" caption below a threshold
+(`SPARSE_THRESHOLD = 10`), so sparse real data reads as honest rather
+than broken, and stops needing the caption once genuine history
+accumulates.
+
+### Holdings — checked for real, not available
+Fetched the full real item shape from both mutual-fund endpoints
+directly: `/mutual_funds` (`fund_name, latest_nav, percentage_change,
+asset_size`, six return periods, `star_rating`) and
+`/mutual_fund_search` (`id, schemeName, isin, schemeType, categoryId`).
+Neither carries portfolio holdings, expense ratio, exit load,
+benchmark, or fund manager — none of it exists in this API
+subscription. Not built; CLAUDE.md is IndianAPI-only, so there's no
+other source to pull it from even if wanted.
+
+**Found real, unused data while checking**: `asset_size` (AUM) and
+`percentage_change` (today's NAV move) are both already parsed by
+`parse_mutual_fund_item` but were never persisted — `_write_
+mutual_funds` silently dropped both. Added `Returns.asset_size`/
+`day_change_pct` (migration `d8a4c17e9f6b`; placed on `Returns`, not
+`MutualFund`, since both are point-in-time figures tied to
+`as_of_date`, matching every other column on that table) and wired
+them through ingestion and the API response.
+
+### A deliberate, explicit override of an existing project rule
+`services/funds.py`'s own module docstring stated: "No risk-adjusted
+derivations, no peer-rank percentiles, no 'consistency' scoring --
+each of those is an opinion dressed as arithmetic." Proposed a
+category-peer-comparison section (mirroring the stock side's `build_
+peer_percentile_section`) without having read this constraint first;
+found it mid-implementation, stopped, and surfaced the conflict rather
+than building over it or silently dropping the idea. Presented the
+user three options (drop it / show a median with no ranking language /
+override the rule) with the likely reasoning behind the original rule
+(fund rankings read closer to "buy this one" than the equivalent stock
+comparison). **User explicitly chose to override it.** Built `build_
+fund_category_comparison` on that basis, and updated the module
+docstring itself to record the override and its reasoning — not left
+silently contradicted for the next reader (or session) to trip over.
+
+### Verified for real
+- `ruff`/`ruff format`/`mypy` (backend), `eslint`/`tsc --noEmit`/
+  `vitest run` (frontend, 440 tests, one pre-existing test's fund mock
+  updated for the two new required fields) — all clean.
+- Migration applied for real (direct-to-Postgres, bypassing PgBouncer).
+  `ingest_mutual_funds` retriggered: 248/248 succeeded, `asset_size`
+  and `day_change_pct` both populated for all 248 (up from 0).
+- Live browser check of a real fund (Axis Floater, id 441): header
+  shows a real `▲ +0.15%` day-change `Delta` and `AUM ₹132.70 Cr`; NAV
+  chart shows 2 real marked points with the sparse-data caption
+  (screenshotted); category comparison shows real percentiles against
+  real Debt-category peers ("beats 75% of 85 category peers — median
+  6.09%" for 1Y return, similarly for 3Y return and rating) — not
+  invented numbers.
+
+### Open items
+- The category-comparison override is scoped to `build_fund_category_
+  comparison` only, per the updated docstring — if reconsidered later,
+  that's the function to remove or gate, not a broader policy change.
+- NAV/AUM/day-change history will only get richer as `ingest_mutual_
+  funds` keeps running daily; nothing further to do here, just time.

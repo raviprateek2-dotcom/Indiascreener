@@ -62,6 +62,8 @@ function fund(overrides: Partial<FundSummary> = {}): FundSummary {
     return_3y: 45.0,
     return_5y: 90.0,
     star_rating: rating(),
+    asset_size: 500.0,
+    day_change_pct: 0.5,
     ...overrides,
   };
 }

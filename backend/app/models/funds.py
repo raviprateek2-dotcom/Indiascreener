@@ -58,3 +58,9 @@ class Returns(Base):
     return_3y: Mapped[float | None] = mapped_column(Numeric(9, 4))
     return_5y: Mapped[float | None] = mapped_column(Numeric(9, 4))
     star_rating: Mapped[int | None] = mapped_column()
+    # Both real /mutual_funds fields (asset_size, percentage_change),
+    # parsed since parse_mutual_fund_item was written but never
+    # persisted until migration d8a4c17e9f6b -- point-in-time figures
+    # tied to as_of_date, same shape as every column above.
+    asset_size: Mapped[float | None] = mapped_column(Numeric(18, 2))
+    day_change_pct: Mapped[float | None] = mapped_column(Numeric(9, 4))

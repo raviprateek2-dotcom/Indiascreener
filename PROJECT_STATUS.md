@@ -7219,3 +7219,81 @@ silently contradicted for the next reader (or session) to trip over.
   that's the function to remove or gate, not a broader policy change.
 - NAV/AUM/day-change history will only get richer as `ingest_mutual_
   funds` keeps running daily; nothing further to do here, just time.
+
+## Session (same day, continued): shareholding chart's DII/Public
+gap — a real backfill bug, checked and fixed across all 100 companies
+
+User reported RELIANCE's shareholding graph and table "not matching"
+and the chart not showing DII/Public, and asked to check valuation
+history too, for all 100 companies.
+
+### Root cause: a real fix that landed without a backfill
+`/company/RELIANCE`'s shareholding table showed `dii_pct`/`public_pct`
+as `—` for 4 of 5 dates, real values only on the most recent (12 Aug).
+`ShareholdingTrend.tsx` itself has no bug — it correctly renders
+whatever `trend` data it's given; the stacked-area chart just visibly
+showed 2 of 4 series as holes across most of the date range because
+the underlying data actually was missing for those dates.
+
+Traced to `worker.py`'s shareholding write path (~line 551): it writes
+a **new** row keyed by `(symbol, as_of_date=today)` every day, not an
+update to an existing row — but real shareholding is a quarterly
+regulatory filing that doesn't change daily, so five consecutive days'
+rows for one company are normally five snapshots of the *same*
+underlying filing. An earlier session's SHR.1 fix corrected
+`parsers.py`'s category-name matching so `dii_pct`/`public_pct` are
+parsed correctly going forward, but never backfilled the rows already
+written by the pre-fix code, which silently stored them as `NULL`.
+Checked at full scale before touching anything: 96 of 97 symbols with
+any shareholding data had at least one `NULL` `dii_pct` row (318 total
+NULL rows), and zero symbols lacked a real row to backfill from.
+
+### Two things that looked like bugs and weren't
+- **ETERNAL, ICICIBANK, ITC**: `promoter_pct` is `NULL` on *every* row,
+  including the correct/complete ones. Fetched the real, live
+  `/stock` response for ICICIBANK directly: its `"Shareholding of
+  Promoter and Promoter Group"` category has `"categories": []` —
+  genuinely empty from the provider. All three are well-known
+  widely-held companies with no single controlling promoter group
+  (ICICI Bank, ITC, and Eternal/Zomato). Confirmed real absence, not a
+  parsing gap — left alone.
+- **Valuation history**: checked all 373 rows across every company —
+  only one `NULL` `pe` value exists total (SIEMENS, its only row, no
+  other real P/E for that symbol to backfill from). Not a systemic
+  issue like shareholding; nothing to fix.
+
+### Fix: a one-time backfill script, same pattern as `backfill_news_text.py`
+New `backend/scripts/backfill_shareholding_dii_public.py`. Per `NULL`
+row: find that symbol's most recent row with a real `dii_pct`
+("reference"). Copy `dii_pct`/`public_pct` across **only** when the
+`NULL` row's `promoter_pct` and `fii_pct` exactly match the reference's
+(Python's `None == None` handles the ETERNAL/ICICIBANK/ITC case
+correctly without special-casing) — a match means it's the same
+underlying filing, just captured before the parser fix landed, so
+copying is filling in real data. A genuine mismatch is left `NULL`
+rather than guessed at: found and preserved exactly this for 2 of
+ADANIENSOL's rows, where `promoter_pct`/`fii_pct` themselves differ
+(74.71%/10.14% vs. 73.39%/10.31%) — a real, different underlying
+report, not the same filing missing two fields.
+
+### Verified for real
+- Ran the script for real: **316 of 318 NULL rows backfilled, 2 left
+  alone** (the genuine ADANIENSOL mismatch — confirmed by name, not
+  just count).
+- Spot-checked RELIANCE, TCS, HDFCBANK, INFY via the real `GET
+  /companies/{symbol}` API response directly after the backfill: 0
+  remaining `NULL` `dii_pct` values in any of their `trend` arrays.
+  System-wide: 2 `NULL` rows remain, both the confirmed-genuine
+  ADANIENSOL case.
+- Frontend requires no code change — `ShareholdingTrend.tsx` was
+  already correct; verified this by reading it, not assumed.
+  `/company/RELIANCE`'s page still showed the stale cached HTML at
+  check time (`fetchCompanyDetail`'s `next: {revalidate: 300}`, the
+  same pattern hit earlier this session with `/funds` and the
+  homepage) — verified the fix at the API level directly rather than
+  waiting out the cache before reporting it fixed.
+
+### Open items
+- None outstanding for this specific bug. The 2 ADANIENSOL rows are
+  correctly `NULL` (real missing data for a genuinely different
+  quarter), not a residual bug.

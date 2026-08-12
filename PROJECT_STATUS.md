@@ -6536,3 +6536,133 @@ resolves, every computed value matches independent manual arithmetic
   Cloudflare Tunnel hosting problem, deferred to next month per the
   user.
 - Everything else from prior sessions' open-items lists is unchanged.
+
+## Session: real root-cause fix for stale ingestion — the daily jobs had never actually completed
+
+User asked when Nifty 100 data was last updated. Answer led somewhere
+much bigger than a stale cache: **`ingest_stock_daily` had never
+completed successfully even once** in the entire job log, and three of
+the other five scheduled ingestion jobs were in a similar state. This
+was not (only) the machine-uptime story from prior sessions — a real,
+reproducible application bug was silently poisoning every run.
+
+**Root cause, found by triggering the job and reading the actual
+traceback, not guessing**: SIEMENS's `/stock` response contains a
+genuine duplicate row — the same Interim period (`end_date
+2025-09-30`, i.e. Q2FY26) listed twice with identical values.
+`_write_fundamentals`'s check-then-insert logic only guards against a
+quarter that already exists *in the database*; two duplicates in the
+same API response both look "new," so both get `db.add()`-ed and
+collide on `fundamentals.quarterly`'s `(symbol, quarter)` unique
+constraint at flush time. **Worse**: the per-symbol `except Exception`
+handler in every one of these jobs logs the failure and moves on, but
+never calls `db.rollback()` — so the flush failure leaves the
+SQLAlchemy session in SQLAlchemy's "pending rollback" state, and
+*every subsequent operation on any subsequent symbol* raises
+`PendingRollbackError` immediately, without ever making a real API
+call. One bad company (SIEMENS, alphabetically early enough to matter)
+silently failed the entire rest of the alphabet, every single day,
+since whenever this bug was introduced. `ingest_mutual_funds` had the
+identical shape (a duplicate scheme-name entry colliding on
+`nav_history`'s `(fund_id, date)` constraint).
+
+**Fixed for real, not patched around**:
+1. `_write_fundamentals` and `_write_mutual_funds` now track a
+   `seen_*` set within a single API response and skip a duplicate
+   period/scheme before it ever reaches `db.add()` — the actual root
+   cause.
+2. Added `db.rollback()` to every per-symbol `except Exception` in
+   `ingest_stock_daily`, `ingest_price_technicals_daily`,
+   `ingest_corporate_actions_weekly`, and `_write_mutual_funds` — so
+   one bad company can never again take down everyone processed after
+   it. This is the more important fix of the two: even the next
+   inevitable data-quality surprise from IndianAPI (there will be one)
+   now degrades to "one company failed" instead of "the whole batch
+   silently failed."
+
+**Verified for real** by rebuilding the image (worker.py isn't
+bind-mounted — the production profile bakes source into the image,
+so a code change needs `docker compose build`, not just a restart)
+and re-triggering every stale job via the real admin service
+(`app.services.admin.retrigger_job`, the same path the admin UI's
+retrigger button uses — schedule left untouched, per the user's
+explicit ask):
+
+| Job | Before | After |
+|---|---|---|
+| `ingest_stock_daily` | never succeeded | 100/100, 0 failed |
+| `ingest_price_technicals_daily` | stuck at 2026-08-07 | 99/100 at 2026-08-12 (see below) |
+| `ingest_corporate_actions_weekly` | never run at all | 100/100, 96 companies now have real data (was 1) |
+| `ingest_mutual_funds` | routinely crashed | 248/249 then 249/249 after the dedup fix |
+| `ingest_bhavcopy_ohlc_daily` | stuck since 2026-08-03 | ran clean, 19 symbols filled |
+
+`ingest_price_technicals_daily` needed three re-triggers to converge
+(62 → 87 → 99 companies at today's date) — each retry picked up more
+companies with no code change between them, and a direct isolated call
+for one straggler (RELIANCE) succeeded instantly, which together point
+at a transient condition during the bulk run (likely brief API
+flakiness under the sustained call volume) rather than a second logic
+bug — flagging as a real, open observation rather than claiming full
+certainty.
+
+**The one company that never recovered — a genuine, unfixable-here
+provider fault**: `BAJAJ-AUTO`'s `/historical_data` call returns `{"error":
+"An error occurred while fetching historical data. Expecting value:
+line 2 column 1 (char 1)"}` directly from IndianAPI's own backend —
+confirmed by calling it directly, isolated from our code entirely.
+This is IndianAPI failing to return valid JSON for this one symbol,
+not something a retry or a code fix on our side can resolve.
+
+**Verified on the live website**, not just in the database: homepage
+now reads "99 OF 100 PRICED" (was "98 OF 100" at session start), and
+SIEMENS's company page — completely blank/`—` before this session —
+now shows a real price (₹4,028, +0.42%), full annual financials
+through FY2025-2026, and today's shareholding pattern.
+
+### Prompt 3 — data-utilization audit (IndianAPI endpoints available vs. actually called)
+
+User asked for a list of data available at IndianAPI that isn't
+currently being used. Checked directly against
+`docs/PROMPT3_DATA_DICTIONARY.md` (real, verified endpoint shapes) and
+every `client.get_object`/`get_list` call site in `worker.py`.
+
+**Available at IndianAPI, parser already written, but never called
+from any ingestion job:**
+- **`/historical_stats`** — the biggest real gap. Returns clean,
+  pre-structured `quarter_results`/`yoy_results`/`balancesheet`/
+  `cashflow`/`ratios`/`shareholding_pattern_quarterly`/
+  `shareholding_pattern_yearly`. Today's fundamentals pipeline instead
+  computes ROE/ROCE/debt-to-equity/etc. by hand from `/stock`'s raw
+  `financials[].stockFinancialMap` INC/BAL numbers — `parse_historical_stats`
+  exists in `parsers.py` and is exercised only by a one-off
+  verification script, never wired into a real job.
+- **`/industry_search`** — `parse_industry_search_item` exists, never
+  called. Would give a second, independent source for sector/industry
+  classification (`mgIndustry`, `mgSector`) beyond whatever currently
+  seeds `core.companies`.
+- **`/mutual_fund_search`** — `parse_mutual_fund_search_item` exists,
+  never called; only the bulk `/mutual_funds` list is used. Likely
+  fine to leave unused until a real fund-search UI feature exists to
+  need it.
+
+**Confirmed correctly never called** (compliance, not a gap):
+`/stock_forecasts`, `/stock_target_price` — hard-blocked in
+`client.py`'s `FORBIDDEN_ENDPOINTS` per CLAUDE.md rule 1.
+
+**Everything else documented in the data dictionary is in active use**:
+`/stock`, `/historical_data`, `/corporate_actions`, `/mutual_funds`,
+`/commodities`, `/trending`, `/price_shockers`, `/NSE_most_active`,
+`/BSE_most_active`, `/fetch_52_week_high_low_data`, `/ipo`, `/news`,
+plus NSE Bhavcopy for OHLC (the narrow non-IndianAPI exception).
+
+### Open items
+- **`ingest_price_technicals_daily`'s multi-retry convergence pattern**
+  is a real, open observation, not fully explained — worth watching on
+  the next scheduled (not manually re-triggered) run to see if it
+  reproduces without back-to-back manual triggering in the mix.
+- **`/historical_stats` is worth a real look** before any future
+  fundamentals-accuracy work — it may be a materially cleaner source
+  than the current hand-computed ratios from `/stock`'s raw financials.
+- BAJAJ-AUTO will stay stale until IndianAPI fixes their own backend
+  for this symbol — nothing to do here short of periodically re-checking.
+- Everything else from prior sessions' open-items lists is unchanged.

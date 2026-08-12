@@ -309,6 +309,16 @@ async def ingest_stock_daily(ctx: dict[str, Any]) -> None:
                         except Exception:  # noqa: BLE001
                             logger.exception("stock ingestion failed for %s", symbol)
                             failed += 1
+                            # A failed flush leaves the session unusable
+                            # until rolled back (SQLAlchemy raises
+                            # PendingRollbackError on every subsequent
+                            # operation otherwise) -- found for real: one
+                            # bad symbol (a duplicate-row API response)
+                            # silently failed every symbol after it in
+                            # the same run, which is why this job had
+                            # never completed successfully. Without this,
+                            # one bad company takes the whole batch down.
+                            db.rollback()
                 _finish_job_run(db, run, succeeded, failed)
             except Exception as exc:  # noqa: BLE001
                 logger.exception("ingest_stock_daily failed")
@@ -375,12 +385,24 @@ def _write_dividends(db: Session, symbol: str, raw: dict) -> None:
 
 
 def _write_fundamentals(db: Session, symbol: str, raw: dict) -> None:
+    # Real data quality issue, not a hypothetical: a captured SIEMENS
+    # /stock response carried the exact same Interim period (end_date
+    # 2025-09-30, i.e. Q2FY26) twice, byte-for-byte identical values.
+    # The check-then-add below only guards against a period that already
+    # exists *in the database*; two duplicate periods in the same raw
+    # response both look "new" to it, so both get db.add()-ed as separate
+    # rows and collide on the (symbol, quarter) unique constraint at
+    # flush time. Tracking labels already handled in this call closes
+    # that gap without depending on autoflush timing.
+    seen_annual: set[str] = set()
+    seen_quarterly: set[str] = set()
     for period in parsers.parse_stock_financials(raw):
         end_date = dt.date.fromisoformat(period["end_date"])
         if period["period_type"] == "Annual":
             fy = _annual_fiscal_year_label(period["end_date"])
-            if fy is None:
+            if fy is None or fy in seen_annual:
                 continue
+            seen_annual.add(fy)
             row = (
                 db.query(Annual)
                 .filter(Annual.symbol == symbol, Annual.fiscal_year == fy)
@@ -441,8 +463,9 @@ def _write_fundamentals(db: Session, symbol: str, raw: dict) -> None:
             row.total_liabilities = period["total_liabilities"]
         else:  # Interim -> quarterly
             q = _quarterly_label(period["end_date"])
-            if q is None:
+            if q is None or q in seen_quarterly:
                 continue
+            seen_quarterly.add(q)
             qrow = (
                 db.query(Quarterly)
                 .filter(Quarterly.symbol == symbol, Quarterly.quarter == q)
@@ -587,6 +610,12 @@ async def ingest_price_technicals_daily(ctx: dict[str, Any]) -> None:
                         except Exception:  # noqa: BLE001
                             logger.exception("price/technicals ingestion failed for %s", symbol)
                             failed += 1
+                            # See ingest_stock_daily's identical fix for
+                            # why this is required, not defensive
+                            # padding: a failed flush leaves the session
+                            # unusable for every symbol after it until
+                            # rolled back.
+                            db.rollback()
                 try:
                     refresh_snapshot_cache(db)
                 except Exception:  # noqa: BLE001
@@ -833,6 +862,8 @@ async def ingest_corporate_actions_weekly(ctx: dict[str, Any]) -> None:
                         except Exception:  # noqa: BLE001
                             logger.exception("corporate actions ingestion failed for %s", symbol)
                             failed += 1
+                            # See ingest_stock_daily's identical fix.
+                            db.rollback()
                 _finish_job_run(db, run, succeeded, failed)
             except Exception as exc:  # noqa: BLE001
                 logger.exception("ingest_corporate_actions_weekly failed")
@@ -962,6 +993,14 @@ async def ingest_mutual_funds(ctx: dict[str, Any]) -> None:
 def _write_mutual_funds(db: Session, raw: dict) -> tuple[int, int]:
     succeeded = failed = 0
     today = dt.date.today()
+    # Real data quality issue, same shape as _write_fundamentals' fix
+    # above: a single /mutual_funds response can list the identical
+    # scheme name under more than one category/subcategory grouping.
+    # Both occurrences resolve to the same existing MutualFund row, but
+    # without this guard both also try to create a new NavHistory row
+    # for the same (fund_id, date) — a UniqueViolation found for real
+    # (fund_id=476, 2026-08-12) during this session's catch-up run.
+    seen_funds: set[str] = set()
     for _category, subcategories in raw.items():
         if not isinstance(subcategories, dict):
             continue
@@ -971,8 +1010,9 @@ def _write_mutual_funds(db: Session, raw: dict) -> tuple[int, int]:
             for item in items:
                 try:
                     parsed = parsers.parse_mutual_fund_item(item)
-                    if not parsed["fund_name"]:
+                    if not parsed["fund_name"] or parsed["fund_name"] in seen_funds:
                         continue
+                    seen_funds.add(parsed["fund_name"])
                     fund = (
                         db.query(MutualFund)
                         .filter(MutualFund.scheme_name == parsed["fund_name"])
@@ -1014,6 +1054,8 @@ def _write_mutual_funds(db: Session, raw: dict) -> tuple[int, int]:
                 except Exception:  # noqa: BLE001
                     logger.exception("mutual fund row failed")
                     failed += 1
+                    # See ingest_stock_daily's identical fix.
+                    db.rollback()
     db.commit()
     return succeeded, failed
 

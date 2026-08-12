@@ -26,9 +26,12 @@ router = APIRouter(prefix="/funds", tags=["funds"])
 @router.get("/search")
 def search(
     q: str = Query("", description="Substring of the scheme name"),
+    sort: str | None = Query(
+        None, description="name | return_1y | return_3y | return_5y | star_rating"
+    ),
     db: Session = Depends(get_db),
 ) -> dict:
-    result = funds_service.search_funds(db, q)
+    result = funds_service.search_funds(db, q, sort=sort)
     result["disclaimer"] = SCREENING_DISCLAIMER
     return result
 
@@ -41,8 +44,25 @@ def categories(db: Session = Depends(get_db)) -> dict:
 
 
 @router.get("/categories/{scheme_type}")
-def by_category(scheme_type: str, db: Session = Depends(get_db)) -> dict:
-    result = funds_service.list_by_category(db, scheme_type)
+def by_category(
+    scheme_type: str,
+    sort: str | None = Query(
+        None, description="name | return_1y | return_3y | return_5y | star_rating"
+    ),
+    db: Session = Depends(get_db),
+) -> dict:
+    result = funds_service.list_by_category(db, scheme_type, sort=sort)
+    result["disclaimer"] = SCREENING_DISCLAIMER
+    return result
+
+
+@router.get("/top")
+def top_performers(
+    period: str = Query("1y", description="1y | 3y | 5y"),
+    limit: int = Query(25, ge=1, le=50),
+    db: Session = Depends(get_db),
+) -> dict:
+    result = funds_service.list_top_performers(db, period=period, limit=limit)
     result["disclaimer"] = SCREENING_DISCLAIMER
     return result
 

@@ -6991,3 +6991,155 @@ triggered, not stale).
   from here.
 - 6 of 252 mutual funds still unclassified after the `scheme_type` fix
   — not investigated further.
+
+## Session (same day, continued): `/industry_search`, `/mutual_fund_search`
+integration + mutual funds/commodities made real, browsable features
+
+User asked to integrate `/stock_forecasts`, `/stock_target_price`,
+`/industry_search`, and `/mutual_fund_search`, "edit rules if needed,"
+and make mutual funds and commodities data more accessible with more
+customization, for all 100 companies.
+
+### Declined, not built: `/stock_forecasts`, `/stock_target_price`
+CLAUDE.md rule 1 blocks these explicitly, under "Non-Negotiable Rules
+(never dilute these, regardless of task pressure)" — this app is
+SEBI-adjacent and never investment advice; analyst forecasts/targets
+are exactly the content category that boundary exists to keep out.
+Declined the endpoints and declined to edit the rule to allow them,
+explained to the user directly rather than silently skipping.
+
+### `/industry_search` re-verified live, still no real data
+Tested 8 more companies this session (SIEMENS, WIPRO, ITC, SBIN,
+MARUTI, SUNPHARMA, TITAN, ADANIENT) on top of the 4 already checked
+earlier — `mgIndustry`/`mgSector` null for all 12, spanning every
+major sector. Not integrated; there is nothing real to build against.
+
+### `/mutual_fund_search` — real value, built via a plan-mode design pass
+Given the scope (backend job + two schema changes + four frontend
+surfaces), used `EnterPlanMode`/`ExitPlanMode` rather than jumping to
+code — two Explore agents mapped the existing funds/commodities
+backend and frontend first, surfacing real, pre-existing gaps: `list_
+by_category` existed on the backend but had no frontend caller;
+`build_fund_detail` already returned `nav_history`/`nav_points` that
+were never rendered; `MutualFund.isin`/`category_id` existed as
+columns but had been `NULL` for all 254 rows since the model was
+built, because `parsers.py`'s `parse_mutual_fund_search_item` (which
+maps them) was dead code, never called from `worker.py`.
+
+Live-tested `/mutual_fund_search` behavior before designing the job:
+searching a fund's own full `scheme_name` mostly returns an error
+envelope (a dict, not a list) for real funds tried directly; a short
+fund-house-name prefix ("Axis", "SBI") reliably returns dozens of real
+matches. New weekly job `ingest_fund_details_weekly` (`worker.py`)
+therefore searches by fund-house prefix (derived from our own 254
+scheme names' first word, not a hardcoded list), normalizes both
+sides' names (strips "regular"/"direct"/"growth"/"plan"/punctuation),
+and **only writes on an unambiguous single match** — silence over
+attaching the wrong ISIN to the wrong fund.
+
+**A real type mismatch found during implementation, not assumed**:
+`categoryId` in the live response is a non-numeric string
+(`"MFCAT002"`), but `MutualFund.category_id` was modeled as `Integer`
+— could never have held a real value. Fixed via migration
+`c5f8b2d61a7e` (safe: confirmed 0 rows had ever had a non-null value
+before altering the column type).
+
+**Verified for real**: `ingest_fund_details_weekly`'s first run: 217
+of 254 funds (85%) got a real `isin`/`category_id` via a confident
+match, 0 failed. Spot-checked 5 random matched rows for real, plausible
+ISINs.
+
+### Commodities: kept every real contract instead of dropping most of them
+`build_commodities()` previously kept one arbitrarily-picked row per
+`commodity_symbol` among same-timestamp rows from a single ingestion
+run — real data (a symbol can have 2-6 real futures contracts) was
+mostly discarded before reaching the frontend, and there was no
+`expiry_date` column to tell contracts apart even if kept. Added
+`Commodity.expiry_date` (migration `b3e7a1f92c4d`; `parse_commodity_
+item` already parsed it as part of the earlier commodities field-name
+fix this session, just wasn't persisted). Rewrote `build_commodities()`
+to group by symbol and return every contract from the *latest*
+ingestion run specifically (not just any non-null-expiry row) — needed
+because `ingest_commodities` appends new rows rather than updating
+existing ones, so older runs' rows (from before this migration, all
+`expiry_date IS NULL`) are still in the table and have to be excluded
+by timestamp, not just by expiry presence.
+
+**Verified for real**: GOLDTEN now returns 6 real contracts (Aug 2026
+through Jan 2027 expiries, ascending) instead of 1 arbitrary row,
+confirmed by calling `build_commodities()` directly against the live
+database.
+
+### Frontend: new `/commodities` page, funds page overhauled
+- New `frontend/src/app/commodities/page.tsx`: every real contract per
+  symbol, URL-driven sort (`?sort=symbol|price`), added to
+  `SiteHeader.tsx`'s nav. No fabricated chart — confirmed all rows in
+  one ingestion run share a single timestamp, so there's no real time
+  series to plot yet; a sortable table is the honest version of
+  "customization" here.
+- `CommoditiesWidget.tsx` (homepage strip): updated for the new grouped
+  response shape, shows each symbol's nearest-expiry contract, links to
+  the new full page for the rest.
+- `funds/page.tsx`: category chips are now real links (wired to the
+  previously-dead `list_by_category` backend route via a new
+  `fetchFundsByCategory`), a URL-driven sort control (name/1Y/3Y/5Y
+  return/rating) backed by a new `_funds_with_latest_returns_query` +
+  `_apply_sort` in `services/funds.py` (a real SQL join+sort across the
+  whole table, not just within an already-limited page — the existing
+  `_latest_returns` helper only worked one-fund-at-a-time), and a new
+  "Top performers" section (`GET /funds/top`, `list_top_performers`,
+  nulls excluded rather than sorted last — a fund with no return data
+  isn't a real zero-return data point).
+- `funds/[id]/page.tsx`: new NAV history chart. `build_fund_detail`
+  already returned `nav_history` with nothing rendering it. Built a
+  small `NavChart.tsx` — a plain SVG polyline, not `PriceChart.tsx`'s
+  candlestick/OHLC/live-range-refetch machinery, since NAV is a single
+  already-fetched close-only series with no separate fetch needed; the
+  plan flagged this as a judgment call to make during implementation
+  rather than committing upfront, and a static SVG was the honest match
+  for what the data actually is.
+- ISIN now shows on the fund detail page with no frontend change at
+  all — it was already rendered there, just always blank because the
+  backend never populated it before this session.
+
+### Verified for real
+- `ruff check`/`ruff format`, `mypy app` (backend): a real pre-existing
+  type-narrowing bug surfaced and fixed while checking this session's
+  own earlier `ingest_market_wide` fix — a `raw: dict | list` variable
+  reused across a market-wide-snapshot loop and an unrelated `/ipo`
+  block confused mypy into an incompatible-assignment error; fixed with
+  an explicit `dict | list` annotation in the loop and renaming the
+  `/ipo` block's variable so it stays cleanly typed as `dict`.
+- `eslint`/`tsc --noEmit`/`vitest run` (frontend): a pre-existing test
+  (`IpoTracker.test.tsx`'s `CommoditiesWidget` tests) broke against the
+  new `CommodityQuote` shape and was updated to match, not skipped.
+  Full suite: 54 files, 440 tests passed.
+- Live browser checks: `/commodities` renders all 22 symbols with every
+  real contract, sort-by-price reorders correctly; `/funds` shows real
+  top performers and real category counts; `/funds?category=Equity&
+  sort=return_1y` filters and sorts correctly; a real matched fund's
+  detail page shows its real ISIN and a real 2-point NAV line chart
+  (screenshotted, not just text-checked); homepage `CommoditiesWidget`
+  renders the new grouped shape correctly with a working "All
+  contracts" link.
+- Rebuilt and restarted `backend`/`worker`/`frontend` against the live
+  stack; ran both new migrations for real, bypassing PgBouncer per the
+  documented convention.
+
+### Open items
+- `/mutual_fund_search` coverage is 217/254 (85%), not all funds — by
+  design (unambiguous-match-only); the remaining 15% either didn't
+  match or matched more than one candidate and were skipped rather than
+  guessed.
+- `category_id` (e.g. `"MFCAT002"`) has no lookup table anywhere to
+  resolve it to a human-readable name — stored as-is, not surfaced
+  prominently in the UI beyond the raw code.
+- Commodities still have no real price history (same-day snapshot
+  only) — a real chart would need the ingestion cadence itself to
+  change (e.g. never overwriting/dropping older runs' distinct
+  timestamps in a way a chart could use), which is a bigger change than
+  this session's scope.
+- Watchlist/alerts extension to funds/commodities was explicitly scoped
+  out during planning (hard `ForeignKey("core.companies.symbol")` on
+  both `WatchlistItem` and `Alert` — a real schema change, not a small
+  addition) — flagged to the user, not built.

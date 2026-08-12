@@ -36,6 +36,7 @@ const PUBLIC_LINKS = [
   { href: "/discover", label: "Discover" },
   { href: "/compare", label: "Compare" },
   { href: "/funds", label: "Funds" },
+  { href: "/commodities", label: "Commodities" },
   { href: "/learn", label: "Learn" },
   { href: "/calculator", label: "Calculator" },
 ];

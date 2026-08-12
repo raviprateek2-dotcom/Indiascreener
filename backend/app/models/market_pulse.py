@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from sqlalchemy import DateTime, Numeric, String
+from sqlalchemy import Date, DateTime, Numeric, String
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -31,3 +31,8 @@ class Commodity(Base):
     timestamp: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     price: Mapped[float | None] = mapped_column(Numeric(18, 4))
     volume: Mapped[int | None] = mapped_column()
+    # Distinguishes multiple futures contracts sharing one
+    # commodity_symbol within a single ingestion run (see migration
+    # b3e7a1f92c4d) -- without it, build_commodities() has no way to
+    # tell same-symbol rows apart.
+    expiry_date: Mapped[dt.date | None] = mapped_column(Date)

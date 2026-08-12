@@ -21,8 +21,11 @@ import type {
   CompanyDetail,
   CustomCompare,
   FundCategories,
+  FundCategoryResult,
   FundDetail,
   FundSearchResult,
+  FundSort,
+  FundTopPerformers,
   GlossaryList,
   Heatmap,
   Ipos,
@@ -138,15 +141,32 @@ export function fetchQuickScreens(): Promise<QuickScreen[]> {
   return fetchSection<QuickScreen[]>("/screener/presets/live", "Quick screens");
 }
 
-export function fetchFundSearch(query: string): Promise<FundSearchResult> {
-  return fetchSection<FundSearchResult>(
-    `/funds/search?q=${encodeURIComponent(query)}`,
-    "Fund search",
-  );
+export function fetchFundSearch(query: string, sort?: FundSort): Promise<FundSearchResult> {
+  const params = new URLSearchParams({ q: query });
+  if (sort) params.set("sort", sort);
+  return fetchSection<FundSearchResult>(`/funds/search?${params}`, "Fund search");
 }
 
 export function fetchFundCategories(): Promise<FundCategories> {
   return fetchSection<FundCategories>("/funds/categories", "Fund categories");
+}
+
+export function fetchFundsByCategory(
+  schemeType: string,
+  sort?: FundSort,
+): Promise<FundCategoryResult> {
+  const params = sort ? `?sort=${encodeURIComponent(sort)}` : "";
+  return fetchSection<FundCategoryResult>(
+    `/funds/categories/${encodeURIComponent(schemeType)}${params}`,
+    "Funds by category",
+  );
+}
+
+export function fetchTopPerformers(period = "1y"): Promise<FundTopPerformers> {
+  return fetchSection<FundTopPerformers>(
+    `/funds/top?period=${encodeURIComponent(period)}`,
+    "Top performers",
+  );
 }
 
 /** Null for an unknown fund id, so the caller can render notFound(). */

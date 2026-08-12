@@ -396,11 +396,18 @@ export type QuickScreen = {
   match_count: number | null;
 };
 
-export type CommodityQuote = {
-  symbol: string;
+export type CommodityContract = {
   price: number | null;
   volume: number | null;
+  /** Distinguishes multiple real futures contracts sharing one symbol. */
+  expiry_date: string | null;
   as_of: string;
+};
+
+export type CommodityQuote = {
+  symbol: string;
+  /** Every real contract for this symbol from the latest ingestion run, ordered by expiry. */
+  contracts: CommodityContract[];
 };
 
 export type Commodities = {
@@ -425,7 +432,8 @@ export type FundSummary = {
   scheme_name: string;
   isin: string | null;
   scheme_type: string | null;
-  category_id: number | null;
+  /** A raw IndianAPI code (e.g. "MFCAT002") — no lookup table exists to name it yet. */
+  category_id: string | null;
   as_of_date: string | null;
   return_1m: number | null;
   return_3m: number | null;
@@ -437,10 +445,14 @@ export type FundSummary = {
   star_rating: StarRating | null;
 };
 
+/** Matches backend/app/services/funds.py's _SORT_FIELDS keys. */
+export type FundSort = "name" | "return_1y" | "return_3y" | "return_5y" | "star_rating";
+
 export type FundSearchResult = {
   query: string;
   results: FundSummary[];
   returned: number;
+  sort: FundSort;
   disclaimer: string;
 };
 
@@ -449,6 +461,21 @@ export type FundCategories = {
   /** Funds with no scheme type — unreachable by browsing alone. */
   unclassified: number;
   total: number;
+  disclaimer: string;
+};
+
+export type FundCategoryResult = {
+  scheme_type: string;
+  results: FundSummary[];
+  returned: number;
+  sort: FundSort;
+  disclaimer: string;
+};
+
+export type FundTopPerformers = {
+  period: string;
+  results: FundSummary[];
+  returned: number;
   disclaimer: string;
 };
 

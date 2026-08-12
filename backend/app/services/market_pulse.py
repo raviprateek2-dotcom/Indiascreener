@@ -263,19 +263,42 @@ def build_briefing(db: Session, now: dt.datetime | None = None) -> dict:
 
 
 def build_commodities(db: Session) -> list[dict]:
-    """Latest price per commodity. A supporting widget, not a section."""
-    latest: dict[str, Commodity] = {}
-    for row in (
-        db.query(Commodity).order_by(Commodity.commodity_symbol, Commodity.timestamp.desc()).all()
-    ):
-        latest.setdefault(row.commodity_symbol, row)
+    """
+    Every real contract per commodity, grouped by symbol.
+
+    A single commodity_symbol (e.g. "GOLDTEN") has multiple real rows
+    per ingestion run -- different futures contracts/expiries, all
+    written with the same timestamp. Previously this kept one
+    arbitrarily-picked row per symbol and silently dropped the rest;
+    now every contract for the latest ingestion run is kept, ordered by
+    expiry_date (nulls last -- a handful of items don't carry a
+    parseable expiry).
+    """
+    latest_run: dict[str, dt.datetime] = {}
+    rows = db.query(Commodity).order_by(Commodity.commodity_symbol).all()
+    for row in rows:
+        current = latest_run.get(row.commodity_symbol)
+        if current is None or row.timestamp > current:
+            latest_run[row.commodity_symbol] = row.timestamp
+
+    grouped: dict[str, list[Commodity]] = {}
+    for row in rows:
+        if row.timestamp != latest_run[row.commodity_symbol]:
+            continue  # superseded by a later ingestion run
+        grouped.setdefault(row.commodity_symbol, []).append(row)
 
     return [
         {
-            "symbol": row.commodity_symbol,
-            "price": float(row.price) if row.price is not None else None,
-            "volume": row.volume,
-            "as_of": row.timestamp.isoformat(),
+            "symbol": symbol,
+            "contracts": [
+                {
+                    "price": float(row.price) if row.price is not None else None,
+                    "volume": row.volume,
+                    "expiry_date": row.expiry_date.isoformat() if row.expiry_date else None,
+                    "as_of": row.timestamp.isoformat(),
+                }
+                for row in sorted(contracts, key=lambda c: (c.expiry_date is None, c.expiry_date))
+            ],
         }
-        for row in latest.values()
+        for symbol, contracts in sorted(grouped.items())
     ]

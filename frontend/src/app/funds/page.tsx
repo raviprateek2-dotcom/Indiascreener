@@ -1,9 +1,14 @@
 /**
- * Mutual funds -- BUILD_PLAN.md Prompt 6.
+ * Mutual funds -- BUILD_PLAN.md Prompt 6, extended this session with
+ * real category filtering, sorting, and a top-performers view.
  *
- * Search is driven by the `q` query parameter rather than client state,
- * so a search is a shareable URL and the page stays server-rendered —
- * the same property as the screener's share links and /compare.
+ * Search, category, and sort are all driven by query parameters rather
+ * than client state, so every view is a shareable URL and the page
+ * stays server-rendered — the same property as the screener's share
+ * links and /compare. Precedence when both are present: a name search
+ * takes priority over a category filter, matching how the search box
+ * and category chips read as alternative, not combinable, entry points
+ * in the UI below.
  *
  * Categories are always shown, because an empty search should offer a
  * way in rather than an empty box.
@@ -15,8 +20,13 @@ import Link from "next/link";
 import { Disclaimer } from "@/components/Disclaimer";
 import { PastPerformanceRating } from "@/components/PastPerformanceRating";
 import { formatPercent } from "@/lib/format";
-import { fetchFundCategories, fetchFundSearch } from "@/lib/api";
-import type { FundSummary } from "@/lib/types";
+import {
+  fetchFundCategories,
+  fetchFundSearch,
+  fetchFundsByCategory,
+  fetchTopPerformers,
+} from "@/lib/api";
+import type { FundSort, FundSummary } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -27,8 +37,29 @@ export const metadata: Metadata = {
 };
 
 type PageProps = {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; category?: string; sort?: string }>;
 };
+
+const SORT_OPTIONS: { value: FundSort; label: string }[] = [
+  { value: "name", label: "Name" },
+  { value: "return_1y", label: "1Y return" },
+  { value: "return_3y", label: "3Y return" },
+  { value: "return_5y", label: "5Y return" },
+  { value: "star_rating", label: "Rating" },
+];
+
+function isFundSort(value: string | undefined): value is FundSort {
+  return SORT_OPTIONS.some((opt) => opt.value === value);
+}
+
+function buildHref(params: { q?: string; category?: string; sort?: FundSort }): string {
+  const search = new URLSearchParams();
+  if (params.q) search.set("q", params.q);
+  if (params.category) search.set("category", params.category);
+  if (params.sort && params.sort !== "name") search.set("sort", params.sort);
+  const qs = search.toString();
+  return qs ? `/funds?${qs}` : "/funds";
+}
 
 function FundRow({ fund }: { fund: FundSummary }) {
   return (
@@ -49,14 +80,62 @@ function FundRow({ fund }: { fund: FundSummary }) {
   );
 }
 
-export default async function FundsPage({ searchParams }: PageProps) {
-  const { q } = await searchParams;
-  const query = (q ?? "").trim();
+function SortBar({
+  q,
+  category,
+  sort,
+}: {
+  q?: string;
+  category?: string;
+  sort: FundSort;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2 pt-3" role="group" aria-label="Sort funds">
+      {SORT_OPTIONS.map((opt) => {
+        const active = opt.value === sort;
+        return (
+          <Link
+            key={opt.value}
+            href={buildHref({ q, category, sort: opt.value })}
+            aria-current={active ? "true" : undefined}
+            className={
+              active
+                ? "rounded-md bg-elevated px-3 py-1.5 text-label text-text-primary"
+                : "rounded-md px-3 py-1.5 text-label text-text-secondary transition-colors hover:bg-elevated hover:text-text-primary"
+            }
+          >
+            {opt.label}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
 
-  const [search, categories] = await Promise.allSettled([
-    query ? fetchFundSearch(query) : Promise.resolve(null),
+export default async function FundsPage({ searchParams }: PageProps) {
+  const { q, category, sort: rawSort } = await searchParams;
+  const query = (q ?? "").trim();
+  const sort: FundSort = isFundSort(rawSort) ? rawSort : "name";
+
+  const showingSearch = query.length > 0;
+  const showingCategory = !showingSearch && Boolean(category);
+
+  const [search, byCategory, categories, topPerformers] = await Promise.allSettled([
+    showingSearch ? fetchFundSearch(query, sort) : Promise.resolve(null),
+    showingCategory ? fetchFundsByCategory(category as string, sort) : Promise.resolve(null),
     fetchFundCategories(),
+    showingSearch || showingCategory ? Promise.resolve(null) : fetchTopPerformers("1y"),
   ]);
+
+  const activeResults = showingSearch
+    ? search.status === "fulfilled"
+      ? search.value
+      : null
+    : showingCategory
+      ? byCategory.status === "fulfilled"
+        ? byCategory.value
+        : null
+      : null;
 
   return (
     <main className="mx-auto max-w-6xl px-6 py-10 lg:px-8 lg:py-14">
@@ -79,31 +158,71 @@ export default async function FundsPage({ searchParams }: PageProps) {
         </button>
       </form>
 
-      <section className="pt-8" aria-labelledby="results-heading">
-        <h2 id="results-heading" className="text-label uppercase text-text-secondary">
-          {query ? `Results for "${query}"` : "Browse by category"}
-        </h2>
+      {showingSearch || showingCategory ? (
+        <section className="pt-8" aria-labelledby="results-heading">
+          <h2 id="results-heading" className="text-label uppercase text-text-secondary">
+            {showingSearch ? `Results for "${query}"` : `Category: ${category}`}
+          </h2>
+          <SortBar q={showingSearch ? query : undefined} category={category} sort={sort} />
 
-        {query ? (
-          search.status === "fulfilled" && search.value ? (
-            search.value.results.length === 0 ? (
-              <p className="pt-3 text-body text-text-secondary">
-                No fund matches that name. Try fewer words, or browse by category
-                below.
+          {activeResults ? (
+            activeResults.results.length === 0 ? (
+              <p className="pt-4 text-body text-text-secondary">
+                {showingSearch
+                  ? "No fund matches that name. Try fewer words, or browse by category below."
+                  : "No funds in this category."}
               </p>
             ) : (
               <ul className="flex flex-col pt-2">
-                {search.value.results.map((fund) => (
+                {activeResults.results.map((fund) => (
+                  <FundRow key={fund.id} fund={fund} />
+                ))}
+              </ul>
+            )
+          ) : (
+            <p className="pt-4 text-body text-text-secondary">
+              {showingSearch ? "Search couldn't be run right now." : "Category couldn't be loaded."}
+            </p>
+          )}
+
+          {showingCategory ? (
+            <Link
+              href="/funds"
+              className="mt-4 inline-block text-label text-text-secondary underline decoration-border underline-offset-4 transition-colors hover:decoration-accent"
+            >
+              ← Back to all categories
+            </Link>
+          ) : null}
+        </section>
+      ) : (
+        <section className="pt-8" aria-labelledby="top-heading">
+          <h2 id="top-heading" className="text-label uppercase text-text-secondary">
+            Top performers — 1Y return
+          </h2>
+          {topPerformers.status === "fulfilled" && topPerformers.value ? (
+            topPerformers.value.results.length === 0 ? (
+              <p className="pt-3 text-body text-text-secondary">
+                No funds with a real 1Y return yet.
+              </p>
+            ) : (
+              <ul className="flex flex-col pt-2">
+                {topPerformers.value.results.map((fund) => (
                   <FundRow key={fund.id} fund={fund} />
                 ))}
               </ul>
             )
           ) : (
             <p className="pt-3 text-body text-text-secondary">
-              Search couldn&apos;t be run right now.
+              Top performers couldn&apos;t be loaded.
             </p>
-          )
-        ) : null}
+          )}
+        </section>
+      )}
+
+      <section className="pt-8" aria-labelledby="browse-heading">
+        <h2 id="browse-heading" className="text-label uppercase text-text-secondary">
+          Browse by category
+        </h2>
 
         {categories.status === "fulfilled" ? (
           <div className="flex flex-wrap gap-2 pt-4">
@@ -112,14 +231,20 @@ export default async function FundsPage({ searchParams }: PageProps) {
                 No funds have been ingested yet.
               </p>
             ) : (
-              categories.value.categories.map((category) => (
-                <span
-                  key={category.scheme_type}
-                  className="rounded border border-border px-3 py-1 text-label uppercase text-text-secondary"
+              categories.value.categories.map((c) => (
+                <Link
+                  key={c.scheme_type}
+                  href={buildHref({ category: c.scheme_type })}
+                  aria-current={category === c.scheme_type ? "true" : undefined}
+                  className={
+                    category === c.scheme_type
+                      ? "rounded border border-accent bg-elevated px-3 py-1 text-label uppercase text-text-primary"
+                      : "rounded border border-border px-3 py-1 text-label uppercase text-text-secondary transition-colors hover:border-accent hover:text-text-primary"
+                  }
                 >
-                  {category.scheme_type}{" "}
-                  <span className="tabular-nums text-text-primary">{category.count}</span>
-                </span>
+                  {c.scheme_type}{" "}
+                  <span className="tabular-nums text-text-primary">{c.count}</span>
+                </Link>
               ))
             )}
           </div>

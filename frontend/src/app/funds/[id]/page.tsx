@@ -15,6 +15,7 @@ import { notFound } from "next/navigation";
 
 import { Disclaimer } from "@/components/Disclaimer";
 import { FundReturns } from "@/components/FundReturns";
+import { NavChart } from "@/components/NavChart";
 import { PastPerformanceRating } from "@/components/PastPerformanceRating";
 import { formatDate } from "@/lib/format";
 import { fetchFundDetail } from "@/lib/api";
@@ -75,6 +76,15 @@ export default async function FundDetailPage({ params }: PageProps) {
         </h2>
         <PastPerformanceRating rating={fund.star_rating} showBasis />
       </section>
+
+      {fund.nav_points > 0 ? (
+        <section className="flex flex-col gap-3 pt-8" aria-labelledby="nav-heading">
+          <h2 id="nav-heading" className="font-display text-card-heading text-text-primary">
+            NAV history
+          </h2>
+          <NavChart history={fund.nav_history} />
+        </section>
+      ) : null}
 
       <Disclaimer />
     </main>

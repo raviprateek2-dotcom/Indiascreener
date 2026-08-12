@@ -18,7 +18,11 @@ class MutualFund(Base):
     scheme_name: Mapped[str] = mapped_column(String(255), nullable=False)
     isin: Mapped[str | None] = mapped_column(String(16), unique=True)
     scheme_type: Mapped[str | None] = mapped_column(String(64))
-    category_id: Mapped[int | None] = mapped_column()
+    # Real /mutual_fund_search categoryId values are non-numeric codes
+    # (e.g. "MFCAT002", live-tested) -- was modeled as Integer, which
+    # could never have held a real value; fixed via migration
+    # c5f8b2d61a7e (safe: this column had been NULL for every row).
+    category_id: Mapped[str | None] = mapped_column(String(32))
 
 
 class NavHistory(Base):

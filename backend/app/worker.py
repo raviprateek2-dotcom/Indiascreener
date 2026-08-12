@@ -48,6 +48,7 @@ from __future__ import annotations
 import calendar
 import datetime as dt
 import logging
+import re
 from typing import Any
 
 from arq.connections import RedisSettings
@@ -80,7 +81,12 @@ from app.services.bhavcopy.client import BhavcopyClient
 from app.services.bhavcopy.parser import parse_bhavcopy_ohlc
 from app.services.indianapi import parsers, technicals, validation
 from app.services.indianapi.budget import Priority, record_call, should_allow
-from app.services.indianapi.client import CircuitOpenError, ForbiddenEndpointError, IndianApiClient
+from app.services.indianapi.client import (
+    CircuitOpenError,
+    ForbiddenEndpointError,
+    IndianApiClient,
+    UnexpectedShapeError,
+)
 from app.services.indianapi.locking import JobAlreadyRunningError, job_lock
 from app.services.screener.snapshot import get_cached_snapshot, refresh_snapshot_cache
 
@@ -183,6 +189,7 @@ async def _do_ingest_market_wide(db: Session, client: IndianApiClient) -> tuple[
 
     for cache_type, path in _MARKET_WIDE_SNAPSHOT_ENDPOINTS:
         try:
+            raw: dict | list
             if cache_type in _LIST_SHAPED_SNAPSHOT_TYPES:
                 raw = await client.get_list(path)
             else:
@@ -200,7 +207,10 @@ async def _do_ingest_market_wide(db: Session, client: IndianApiClient) -> tuple[
             # endpoints carry the same category under camelCase keys.
             # Filtering on the way out would be a denylist; rule 2
             # requires the allowlist to run before the data lands.
-            payload = parsers.SNAPSHOT_PARSERS[cache_type](raw)
+            # SNAPSHOT_PARSERS' key/shape pairing is exactly what
+            # _LIST_SHAPED_SNAPSHOT_TYPES governs above -- always the
+            # matching parser for whichever shape `raw` really is here.
+            payload = parsers.SNAPSHOT_PARSERS[cache_type](raw)  # type: ignore[arg-type]
             if existing is None:
                 db.add(SnapshotCache(type=cache_type, data_json=payload, refreshed_at=now))
             else:
@@ -216,11 +226,11 @@ async def _do_ingest_market_wide(db: Session, client: IndianApiClient) -> tuple[
 
     # /ipo -> content.ipo_data
     try:
-        raw = await client.get_object("/ipo")
+        ipo_raw = await client.get_object("/ipo")
         record_call(db, "/ipo")
         existing_symbols = {s for (s,) in db.query(Company.symbol).all()}
         for bucket in ("upcoming", "listed"):
-            for item in raw.get(bucket) or []:
+            for item in ipo_raw.get(bucket) or []:
                 parsed = parsers.parse_ipo_item(item)
                 symbol = parsed["symbol"] if parsed["symbol"] in existing_symbols else None
                 row = db.query(IpoData).filter(IpoData.company_name == parsed["name"]).one_or_none()
@@ -852,6 +862,16 @@ def _parse_action_date(value: str) -> dt.date | None:
     return None
 
 
+def _parse_commodity_expiry(value: Any) -> dt.date | None:
+    # Real /commodities items carry expiry like "30 Sep 2026".
+    if not isinstance(value, str):
+        return None
+    try:
+        return dt.datetime.strptime(value, "%d %b %Y").date()
+    except ValueError:
+        return None
+
+
 async def ingest_corporate_actions_weekly(ctx: dict[str, Any]) -> None:
     job_type = "ingest_corporate_actions_weekly"
     try:
@@ -1236,6 +1256,102 @@ def _write_mutual_funds(db: Session, raw: dict) -> tuple[int, int]:
 
 
 # --------------------------------------------------------------------------
+# Mutual fund details — weekly. /mutual_fund_search backfills isin/
+# category_id, which /mutual_funds (the bulk endpoint above) never
+# carries. Real-tested this session: searching a fund's own full
+# scheme_name mostly returns an error envelope (a dict, not a list) --
+# only a short fund-house-name prefix reliably returns real matches.
+# So this searches by prefix, not by our own funds' full names, and
+# only writes on an unambiguous single match -- silence over attaching
+# the wrong ISIN to the wrong fund.
+# --------------------------------------------------------------------------
+
+_FUND_NAME_NOISE = frozenset({"regular", "direct", "growth", "plan", "fund"})
+
+
+def _normalize_fund_name(name: str) -> str:
+    cleaned = re.sub(r"[^a-z0-9 ]", " ", name.lower())
+    words = [w for w in cleaned.split() if w not in _FUND_NAME_NOISE]
+    return " ".join(words)
+
+
+def _fund_house_prefixes(db: Session) -> list[str]:
+    names = {name for (name,) in db.query(MutualFund.scheme_name).all() if name}
+    return sorted({name.split()[0] for name in names if name.split()})
+
+
+async def ingest_fund_details_weekly(ctx: dict[str, Any]) -> None:
+    job_type = "ingest_fund_details_weekly"
+    try:
+        with job_lock(job_type, ttl_seconds=3600):
+            db = SessionLocal()
+            run = _start_job_run(db, job_type)
+            succeeded = failed = 0
+            try:
+                if should_allow(db, Priority.LOW):
+                    prefixes = _fund_house_prefixes(db)
+                    async with IndianApiClient() as client:
+                        for prefix in prefixes:
+                            try:
+                                s, f = await _ingest_fund_details_one(db, client, prefix)
+                                succeeded += s
+                                failed += f
+                            except (ForbiddenEndpointError, CircuitOpenError):
+                                raise
+                            except Exception:  # noqa: BLE001
+                                logger.exception(
+                                    "fund details ingestion failed for prefix %s", prefix
+                                )
+                                failed += 1
+                                db.rollback()
+                _finish_job_run(db, run, succeeded, failed)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("ingest_fund_details_weekly failed")
+                _finish_job_run(db, run, succeeded, failed, notes=str(exc)[:255])
+            finally:
+                db.close()
+    except JobAlreadyRunningError:
+        logger.info("%s already running, skipping this tick", job_type)
+
+
+async def _ingest_fund_details_one(
+    db: Session, client: IndianApiClient, prefix: str
+) -> tuple[int, int]:
+    try:
+        results = await client.get_list("/mutual_fund_search", {"query": prefix})
+    except UnexpectedShapeError:
+        # No matches for this prefix -- a real, observed response shape
+        # (an {"info": ...} dict instead of an empty list), not a
+        # failure worth counting or retrying.
+        record_call(db, "/mutual_fund_search")
+        return 0, 0
+    record_call(db, "/mutual_fund_search")
+
+    our_funds = db.query(MutualFund).filter(MutualFund.scheme_name.ilike(f"{prefix}%")).all()
+    by_normalized: dict[str, list[MutualFund]] = {}
+    for fund in our_funds:
+        by_normalized.setdefault(_normalize_fund_name(fund.scheme_name), []).append(fund)
+
+    succeeded = failed = 0
+    for item in results:
+        try:
+            parsed = parsers.parse_mutual_fund_search_item(item)
+            if not parsed["scheme_name"] or not parsed["isin"]:
+                continue
+            candidates = by_normalized.get(_normalize_fund_name(parsed["scheme_name"]))
+            if not candidates or len(candidates) != 1:
+                continue  # no match, or ambiguous -- skip rather than guess
+            fund = candidates[0]
+            fund.isin = parsed["isin"]
+            fund.category_id = parsed["category_id"]
+            succeeded += 1
+        except Exception:  # noqa: BLE001
+            failed += 1
+    db.commit()
+    return succeeded, failed
+
+
+# --------------------------------------------------------------------------
 # Commodities — daily.
 # --------------------------------------------------------------------------
 
@@ -1266,6 +1382,7 @@ async def ingest_commodities(ctx: dict[str, Any]) -> None:
                                     volume=int(parsed["total_quantity_traded"])
                                     if parsed["total_quantity_traded"]
                                     else None,
+                                    expiry_date=_parse_commodity_expiry(parsed["expiry_date"]),
                                 )
                             )
                             succeeded += 1
@@ -1689,6 +1806,7 @@ class WorkerSettings:
         ingest_corporate_actions_weekly,
         ingest_annual_ratios_weekly,
         ingest_mutual_funds,
+        ingest_fund_details_weekly,
         ingest_commodities,
         evaluate_alerts,
         send_daily_digest,
@@ -1709,6 +1827,10 @@ class WorkerSettings:
         # STANDARD-priority full-universe jobs on the same tick.
         cron(ingest_annual_ratios_weekly, hour=2, minute=30, weekday=2),  # Wednesday
         cron(ingest_mutual_funds, hour=14, minute=0),
+        # Weekly like the other reference-data jobs above -- isin/
+        # category_id don't change day to day. Friday, different slot
+        # from Sunday/Wednesday to avoid clustering.
+        cron(ingest_fund_details_weekly, hour=2, minute=45, weekday=4),  # Friday
         cron(ingest_commodities, hour=14, minute=15),
         # After ingest_price_technicals_daily (13:30) has refreshed the
         # screener snapshot this reads. Once daily, not hourly: these are

@@ -48,7 +48,13 @@ describe("IpoTracker", () => {
 });
 
 function quote(overrides: Partial<CommodityQuote> = {}): CommodityQuote {
-  return { symbol: "GOLD", price: 74250.5, volume: 1200, as_of: "2026-08-03T10:00:00", ...overrides };
+  return {
+    symbol: "GOLD",
+    contracts: [
+      { price: 74250.5, volume: 1200, expiry_date: null, as_of: "2026-08-03T10:00:00" },
+    ],
+    ...overrides,
+  };
 }
 
 describe("CommoditiesWidget", () => {
@@ -62,7 +68,17 @@ describe("CommoditiesWidget", () => {
   });
 
   it("renders a missing price as an em-dash, not a zero", () => {
-    render(<CommoditiesWidget commodities={[quote({ price: null })]} />);
+    render(
+      <CommoditiesWidget
+        commodities={[
+          quote({
+            contracts: [
+              { price: null, volume: 1200, expiry_date: null, as_of: "2026-08-03T10:00:00" },
+            ],
+          }),
+        ]}
+      />,
+    );
     expect(screen.getByText("—")).toBeInTheDocument();
     expect(screen.queryByText("0.00")).not.toBeInTheDocument();
   });

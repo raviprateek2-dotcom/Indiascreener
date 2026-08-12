@@ -24,12 +24,24 @@ from __future__ import annotations
 
 import datetime as dt
 
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, func
+from sqlalchemy.orm import Query, Session
 
 from app.models.funds import MutualFund, NavHistory, Returns
 
 SEARCH_LIMIT = 25
 NAV_HISTORY_DAYS = 1826  # 5y, matching the longest return period stored.
+
+# Sortable fields for search/category/top results. "name" is the
+# existing default (alphabetical); the rest read off the fund's latest
+# Returns row, joined in _funds_with_latest_returns_query below.
+_SORT_FIELDS = {
+    "name": MutualFund.scheme_name,
+    "return_1y": Returns.return_1y,
+    "return_3y": Returns.return_3y,
+    "return_5y": Returns.return_5y,
+    "star_rating": Returns.star_rating,
+}
 
 # Attached to every rating the API emits. Deliberately phrased as what
 # the number *is* rather than what it isn't, so it reads as information
@@ -97,7 +109,44 @@ def _fund_summary(fund: MutualFund, returns: Returns | None) -> dict:
     }
 
 
-def search_funds(db: Session, query: str, limit: int = SEARCH_LIMIT) -> dict:
+def _funds_with_latest_returns_query(db: Session) -> Query:
+    """
+    MutualFund LEFT JOINed to its own latest Returns row, as
+    (MutualFund, Returns | None) tuples -- the join sort/top need,
+    since sorting or ranking by a return period has to happen in SQL
+    across the whole table, not just within an already-limited page
+    the way _latest_returns (used by build_fund_detail, one fund at a
+    time) does it.
+    """
+    latest = (
+        db.query(Returns.fund_id, func.max(Returns.as_of_date).label("max_date"))
+        .group_by(Returns.fund_id)
+        .subquery()
+    )
+    return (
+        db.query(MutualFund, Returns)
+        .outerjoin(latest, latest.c.fund_id == MutualFund.id)
+        .outerjoin(
+            Returns,
+            and_(Returns.fund_id == latest.c.fund_id, Returns.as_of_date == latest.c.max_date),
+        )
+    )
+
+
+def _apply_sort(query: Query, sort: str | None) -> Query:
+    column = _SORT_FIELDS.get(sort or "name", MutualFund.scheme_name)
+    if column is MutualFund.scheme_name:
+        return query.order_by(column.asc())
+    # Nulls last: a fund with no return data for this period shouldn't
+    # rank above or below real numbers based on the database's default
+    # null-ordering, which differs by column and isn't something a
+    # reader would expect to matter here.
+    return query.order_by(column.is_(None), column.desc())
+
+
+def search_funds(
+    db: Session, query: str, limit: int = SEARCH_LIMIT, sort: str | None = None
+) -> dict:
     """
     Case-insensitive substring match on scheme name.
 
@@ -108,18 +157,20 @@ def search_funds(db: Session, query: str, limit: int = SEARCH_LIMIT) -> dict:
     """
     cleaned = query.strip()
     if not cleaned:
-        return {"query": cleaned, "results": [], "returned": 0}
+        return {"query": cleaned, "results": [], "returned": 0, "sort": sort or "name"}
 
-    funds = (
-        db.query(MutualFund)
-        .filter(MutualFund.scheme_name.ilike(f"%{cleaned}%"))
-        .order_by(MutualFund.scheme_name.asc())
+    rows = (
+        _apply_sort(
+            _funds_with_latest_returns_query(db).filter(
+                MutualFund.scheme_name.ilike(f"%{cleaned}%")
+            ),
+            sort,
+        )
         .limit(limit)
         .all()
     )
-    returns = _latest_returns(db, [f.id for f in funds])
-    results = [_fund_summary(f, returns.get(f.id)) for f in funds]
-    return {"query": cleaned, "results": results, "returned": len(results)}
+    results = [_fund_summary(fund, returns) for fund, returns in rows]
+    return {"query": cleaned, "results": results, "returned": len(results), "sort": sort or "name"}
 
 
 def list_categories(db: Session) -> dict:
@@ -150,19 +201,48 @@ def list_categories(db: Session) -> dict:
     }
 
 
-def list_by_category(db: Session, scheme_type: str, limit: int = SEARCH_LIMIT) -> dict:
-    funds = (
-        db.query(MutualFund)
-        .filter(MutualFund.scheme_type == scheme_type)
-        .order_by(MutualFund.scheme_name.asc())
+def list_by_category(
+    db: Session, scheme_type: str, limit: int = SEARCH_LIMIT, sort: str | None = None
+) -> dict:
+    rows = (
+        _apply_sort(
+            _funds_with_latest_returns_query(db).filter(MutualFund.scheme_type == scheme_type),
+            sort,
+        )
         .limit(limit)
         .all()
     )
-    returns = _latest_returns(db, [f.id for f in funds])
     return {
         "scheme_type": scheme_type,
-        "results": [_fund_summary(f, returns.get(f.id)) for f in funds],
-        "returned": len(funds),
+        "results": [_fund_summary(fund, returns) for fund, returns in rows],
+        "returned": len(rows),
+        "sort": sort or "name",
+    }
+
+
+def list_top_performers(db: Session, period: str = "1y", limit: int = SEARCH_LIMIT) -> dict:
+    """
+    Funds ranked by a real returns column, descending, nulls excluded
+    entirely (not just sorted last) -- a "top performers" list showing
+    funds with no data for the period would misrepresent absence as a
+    genuine (zero) return.
+    """
+    sort_key = f"return_{period}"
+    column = _SORT_FIELDS.get(sort_key)
+    if column is None:
+        period, column = "1y", Returns.return_1y
+
+    rows = (
+        _funds_with_latest_returns_query(db)
+        .filter(column.isnot(None))
+        .order_by(column.desc())
+        .limit(limit)
+        .all()
+    )
+    return {
+        "period": period,
+        "results": [_fund_summary(fund, returns) for fund, returns in rows],
+        "returned": len(rows),
     }
 
 

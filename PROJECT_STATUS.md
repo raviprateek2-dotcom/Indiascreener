@@ -6903,3 +6903,91 @@ exist and are searchable.
   not assumed to be the same bug.
 - `/compare`'s blank `Sector` row is a pre-existing, separate data gap,
   not addressed this session.
+
+## Session (same day, continued): full staleness audit — "what all
+things are not updated?" surfaced two more real, long-standing bugs
+
+Manually retriggered the four core per-company jobs first
+(`ingest_stock_daily`, `ingest_price_technicals_daily`,
+`ingest_corporate_actions_weekly`, `ingest_bhavcopy_ohlc_daily`) per
+the user's request to refresh all 100 companies — all four came back
+100/100 (bhavcopy 99/100, `target_date=2026-08-11`, expected: today's
+NSE bhavcopy isn't published until after today's close). None of this
+session's other code changes touch these jobs' logic, so this was a
+straightforward re-run, not a bug hunt.
+
+Then went through every job type's latest `ops.job_runs` row to answer
+"what's not updated" for real, which surfaced two jobs that had never
+worked correctly:
+
+### `ingest_market_wide` — 2 of 7 sub-fetches silently failing every run
+`/NSE_most_active` and `/BSE_most_active` were being fetched with
+`client.get_object()`, which asserts a JSON object and raises
+`UnexpectedShapeError` on anything else. Both endpoints actually return
+a bare JSON array. `parsers.py`'s `parse_most_active` was *already*
+written correctly to accept a list (`raw: object`, no `.get()` calls
+that would break on one) — someone had already fixed the parsing side,
+per an existing comment about camelCase fields, but the fetch call
+site was never updated to match, so both calls failed on every single
+run since whenever this job was built. Fixed by fetching those two
+specific endpoints with `get_list()` instead of `get_object()`
+(`_LIST_SHAPED_SNAPSHOT_TYPES` set, checked in the existing per-endpoint
+loop in `_do_ingest_market_wide`).
+
+### `ingest_commodities` — 0 real rows ever written, always reported success
+The job's own `ops.job_runs` history showed `0 succeeded, 0 failed`
+looking identical to "nothing to do," which is why it read as
+successful for its entire history. Called `/commodities` directly:
+86 real items came back immediately. The bug was in
+`parse_commodity_item`: it assumed camelCase field names
+(`commoditySymbol`, `lastTradedPrice`, `lastTradedTime`,
+`openInterest`, `expiryDate`) that don't exist anywhere in the real
+response — this endpoint's items are snake_case
+(`last_traded_price`, `last_traded_time`, `open_interest`), and the
+actual symbol-equivalent field is called `product` (e.g. `"GOLDTEN"`),
+not `commoditySymbol` at all. Since `commodity_symbol` came back `None`
+for every item, `ingest_commodities`' own `if not parsed
+["commodity_symbol"]: continue` guard silently skipped all 86 items
+every single run — this job has most likely never written a single
+real commodity row since it was built, which also explains the
+homepage's permanent "No commodity prices have been ingested yet."
+Fixed by correcting the field names to match the real response
+(`total_quantity_traded` already had a working snake_case fallback and
+was left alone).
+
+### Verified for real
+- Rebuilt and restarted `backend`/`worker` with both fixes, retriggered
+  both jobs.
+- `ingest_market_wide`: 7 succeeded, 0 failed (up from 5/2) —
+  `market_pulse.snapshot_cache` rows for `most_active_nse`/
+  `most_active_bse` now have a real, current `refreshed_at`.
+- `ingest_commodities`: 87 succeeded, 0 failed (up from a permanent
+  0/0) — `market_pulse.commodities` went from 0 rows to 87, confirmed
+  via `GET /market/commodities` returning real symbols
+  (ALUMINI, COPPER, CRUDEOIL, ...) with real prices.
+- Homepage's Commodities section still showed the old empty state
+  immediately after the fix — confirmed this is the same `next:
+  {revalidate: 300}` 5-minute fetch cache seen with `/funds` earlier
+  this session, not a new bug; the API-level fix was verified directly
+  rather than waiting out the cache before reporting it as fixed.
+
+### Full staleness picture, as of this audit
+**Fresh and correct**: `ingest_stock_daily`, `ingest_price_technicals_
+daily`, `ingest_corporate_actions_weekly`, `ingest_bhavcopy_ohlc_daily`,
+`ingest_mutual_funds`, `ingest_market_wide`, `ingest_commodities`,
+`evaluate_alerts` (ran clean, "0 fired" — no alerts configured/
+triggered, not stale).
+
+**Still genuinely not updated / known-broken**:
+- `ingest_annual_ratios_weekly` (`working_capital_days`): last run
+  failed 100/100 — IndianAPI is still rejecting every `stock_name`
+  value tried. 30 of 100 companies have real historical data from the
+  one earlier run that worked; the rest have none. Left on its weekly
+  cron per the earlier decision, not manually retried further this
+  session — retriggering repeatedly against a paid API with no new
+  signal it'll behave differently isn't a good use of real quota.
+- BAJAJ-AUTO: permanently missing price data — confirmed real,
+  standalone IndianAPI-side fault for this one symbol, not fixable
+  from here.
+- 6 of 252 mutual funds still unclassified after the `scheme_type` fix
+  — not investigated further.

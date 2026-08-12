@@ -356,13 +356,21 @@ def parse_mutual_fund_search_item(raw: dict) -> dict:
 
 
 def parse_commodity_item(raw: dict) -> dict:
+    # Real /commodities items are snake_case, unlike most of IndianAPI's
+    # other endpoints -- the camelCase field names this originally
+    # assumed (commoditySymbol/lastTradedPrice/etc.) never matched a
+    # single real item, so commodity_symbol was always None and every
+    # item was silently skipped by the "not parsed['commodity_symbol']"
+    # guard in _do_ingest... this job has likely never written a real
+    # row since it was built. "product" (e.g. "GOLDTEN") is the closest
+    # real field to a symbol -- confirmed via a live captured response.
     return {
-        "commodity_symbol": raw.get("commoditySymbol"),
-        "last_traded_price": raw.get("lastTradedPrice"),
-        "last_traded_time": raw.get("lastTradedTime"),
+        "commodity_symbol": raw.get("product"),
+        "last_traded_price": raw.get("last_traded_price"),
+        "last_traded_time": raw.get("last_traded_time"),
         "total_quantity_traded": raw.get("totalVolume") or raw.get("total_quantity_traded"),
-        "open_interest": raw.get("openInterest"),
-        "expiry_date": raw.get("expiryDate"),
+        "open_interest": raw.get("open_interest"),
+        "expiry_date": raw.get("expiry"),
     }
 
 

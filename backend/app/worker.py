@@ -165,6 +165,13 @@ _MARKET_WIDE_SNAPSHOT_ENDPOINTS: list[tuple[str, str]] = [
     ("most_active_bse", "/BSE_most_active"),
     ("52wk_hilo", "/fetch_52_week_high_low_data"),
 ]
+# /NSE_most_active and /BSE_most_active return a bare JSON array, not an
+# object like every other endpoint in the list above -- parse_most_active
+# was already written to expect that shape (see parsers.py), but this
+# call site was still asserting an object via get_object, so both calls
+# raised UnexpectedShapeError on every real run and never once wrote
+# real data.
+_LIST_SHAPED_SNAPSHOT_TYPES = frozenset({"most_active_nse", "most_active_bse"})
 
 
 async def _do_ingest_market_wide(db: Session, client: IndianApiClient) -> tuple[int, int]:
@@ -176,7 +183,10 @@ async def _do_ingest_market_wide(db: Session, client: IndianApiClient) -> tuple[
 
     for cache_type, path in _MARKET_WIDE_SNAPSHOT_ENDPOINTS:
         try:
-            raw = await client.get_object(path)
+            if cache_type in _LIST_SHAPED_SNAPSHOT_TYPES:
+                raw = await client.get_list(path)
+            else:
+                raw = await client.get_object(path)
             record_call(db, path)
             existing = (
                 db.query(SnapshotCache).filter(SnapshotCache.type == cache_type).one_or_none()

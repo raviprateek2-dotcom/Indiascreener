@@ -399,6 +399,102 @@ def build_valuation_history_section(db: Session, symbol: str) -> list[dict]:
     ]
 
 
+def build_computed_valuation_history(db: Session, symbol: str) -> list[dict]:
+    """
+    Historical P/E and P/B computed from data already in our own
+    database -- real close prices (market_data.price_history) divided
+    by the most recently reported annual EPS / book value per share as
+    of each date -- not fetched from IndianAPI, which only ever gives
+    a single "current" value with no historical series at all.
+
+    **Explicitly a disclosed approximation, not a substitute for
+    build_valuation_history_section's real figures.** IndianAPI's own
+    "current" P/E/P/B (parse_stock_valuation's
+    pPerEExcludingExtraordinaryItemsMostRecentFiscalYear /
+    priceToBookMostRecentFiscalYear) is itself fiscal-year-based, not
+    trailing-twelve-month, which this replicates for consistency with
+    that figure rather than introducing a different methodology -- but
+    Annual.reported_date is the fiscal year-*end* date, not the real
+    public-disclosure date (Indian companies typically announce annual
+    results 4-8 weeks after fiscal year end), so a computed point right
+    around a fiscal year transition can lag what the market actually
+    knew by that window. Sanity-checked against RELIANCE's real
+    current figures before this was written: computed P/E 22.05 vs.
+    reported 22.18, computed P/B 1.97 vs. reported 1.98 -- close, not
+    identical, which is the expected shape of this approximation.
+
+    A price date is skipped (not fabricated) when there's no annual
+    row reported on or before it yet, or when the relevant denominator
+    (eps, shares_outstanding) is missing or non-positive for that year
+    -- same "don't compute over a hole" discipline as the CAGR section
+    and DuPont breakdown.
+    """
+    annual_rows = (
+        db.query(Annual)
+        .filter(Annual.symbol == symbol, Annual.reported_date.isnot(None))
+        .order_by(Annual.reported_date.asc())
+        .all()
+    )
+    if not annual_rows:
+        return []
+
+    price_rows = (
+        db.query(PriceHistory)
+        .filter(PriceHistory.symbol == symbol, PriceHistory.close.isnot(None))
+        .order_by(PriceHistory.date.asc())
+        .all()
+    )
+
+    result: list[dict] = []
+    annual_idx = 0
+    current: Annual | None = None
+    for price_row in price_rows:
+        close_value = price_row.close
+        if close_value is None:
+            continue
+
+        # annual_rows and price_rows are both date-ascending, so
+        # advancing `current` only ever moves forward -- a merge, not
+        # a fresh scan per price date.
+        while annual_idx < len(annual_rows):
+            candidate = annual_rows[annual_idx]
+            candidate_date = candidate.reported_date
+            if candidate_date is None or candidate_date > price_row.date:
+                break
+            current = candidate
+            annual_idx += 1
+        if current is None:
+            continue  # before this company's earliest real reported year
+
+        close = float(close_value)
+        eps = float(current.eps) if current.eps is not None else None
+        computed_pe = close / eps if eps is not None and eps > 0 else None
+
+        equity = float(current.total_equity) if current.total_equity is not None else None
+        shares = (
+            float(current.shares_outstanding) if current.shares_outstanding is not None else None
+        )
+        book_value_per_share = (
+            equity / shares if equity is not None and shares is not None and shares > 0 else None
+        )
+        computed_ptb = (
+            close / book_value_per_share
+            if book_value_per_share is not None and book_value_per_share > 0
+            else None
+        )
+
+        if computed_pe is None and computed_ptb is None:
+            continue
+        result.append(
+            {
+                "date": price_row.date.isoformat(),
+                "computed_pe": computed_pe,
+                "computed_ptb": computed_ptb,
+            }
+        )
+    return result
+
+
 def build_corporate_actions_section(db: Session, symbol: str) -> list[dict]:
     rows = (
         db.query(CorporateAction)
@@ -761,6 +857,7 @@ def build_company_detail(db: Session, symbol: str, user: Account | None = None) 
         "dupont": build_dupont_section(db, symbol),
         "shareholding": shareholding,
         "valuation_history": build_valuation_history_section(db, symbol),
+        "valuation_history_computed": build_computed_valuation_history(db, symbol),
         "corporate_actions": build_corporate_actions_section(db, symbol),
         "news": build_news_section(db, symbol),
         "peers": build_peers_section(db, symbol, company),

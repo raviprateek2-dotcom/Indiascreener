@@ -547,16 +547,29 @@ async def _ingest_one_stock(db: Session, client: IndianApiClient, symbol: str) -
 
     # Shareholding pattern — routed through parsers.parse_stock_shareholding()
     # so it goes through the same allowlist discipline as every other field
-    # (Prompt 13 audit, task #48).
-    fields = parsers.parse_stock_shareholding(raw)
-    if fields:
+    # (Prompt 13 audit, task #48). Written under each entry's own real
+    # holdingDate, not `today` -- IndianAPI returns up to 4 real
+    # historical quarters per call, and keying by ingestion date instead
+    # of the real reporting date was the root cause of a duplicate-row/
+    # missing-field bug found and fixed this session (see
+    # backend/scripts/backfill_shareholding_dii_public.py and
+    # reset_shareholding_history.py).
+    by_date = parsers.parse_stock_shareholding(raw)
+    for holding_date_str, fields in by_date.items():
+        try:
+            holding_date = dt.date.fromisoformat(holding_date_str)
+        except ValueError:
+            continue
         existing = (
             db.query(ShareholdingPattern)
-            .filter(ShareholdingPattern.symbol == symbol, ShareholdingPattern.as_of_date == today)
+            .filter(
+                ShareholdingPattern.symbol == symbol,
+                ShareholdingPattern.as_of_date == holding_date,
+            )
             .one_or_none()
         )
         if existing is None:
-            existing = ShareholdingPattern(symbol=symbol, as_of_date=today)
+            existing = ShareholdingPattern(symbol=symbol, as_of_date=holding_date)
             db.add(existing)
         for field_name, value in fields.items():
             setattr(existing, field_name, value)

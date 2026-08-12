@@ -233,50 +233,59 @@ def test_parse_news_item_decodes_entities_and_strips_tags() -> None:
     assert parsed["summary"] == "See full report — details inside."
 
 
-def test_parse_stock_shareholding_extracts_categories() -> None:
+def test_parse_stock_shareholding_extracts_all_real_dates() -> None:
     """parse_stock_shareholding routes shareholding through the parser
-    layer instead of reading raw directly (Prompt 13 audit, task #48).
+    layer instead of reading raw directly (Prompt 13 audit, task #48),
+    and keeps every real reporting date a category carries, not just
+    the latest (fixed the same session the dii_pct/public_pct
+    category-name bug below was discovered).
 
-    Category names below are the REAL ones IndianAPI returns (confirmed
-    via a live /stock call against BAJFINANCE, ITC, TCS, HDFCBANK,
-    RELIANCE -- identical every time), not fictional stand-ins. The
-    previous version of this fixture used names that happened to still
-    satisfy the parser's keyword list even though the real API doesn't
-    return them, which is exactly how dii_pct/public_pct being silently
-    None for every real company shipped undetected."""
+    Category names and the "holdingDate" key are the REAL ones
+    IndianAPI returns (confirmed via a live /stock call against
+    BAJFINANCE, ITC, TCS, HDFCBANK, RELIANCE -- identical every time),
+    not fictional stand-ins. An earlier version of this fixture used a
+    "date" key that was never actually exercised, since the prior
+    parser never read any date field -- exactly how dii_pct/public_pct
+    being silently None for every real company shipped undetected."""
     raw = {
         "shareholding": [
             {
                 "categoryName": "Shareholding of Promoter and Promoter Group",
                 "categories": [
-                    {"percentage": "50.30", "date": "2025-12-31"},
-                    {"percentage": "50.01", "date": "2026-03-31"},
+                    {"percentage": "50.30", "holdingDate": "2025-12-31"},
+                    {"percentage": "50.01", "holdingDate": "2026-03-31"},
                 ],
             },
             {
                 "categoryName": "FII",
-                "categories": [{"percentage": "23.45"}],
+                "categories": [
+                    {"percentage": "24.00", "holdingDate": "2025-12-31"},
+                    {"percentage": "23.45", "holdingDate": "2026-03-31"},
+                ],
             },
             {
                 "categoryName": "Mutual Fund/Insurance",
-                "categories": [{"percentage": "15.20"}],
+                "categories": [{"percentage": "15.20", "holdingDate": "2026-03-31"}],
             },
             {
                 "categoryName": "Other",
-                "categories": [{"percentage": "11.04"}],
+                "categories": [{"percentage": "11.04", "holdingDate": "2026-03-31"}],
             },
             {
                 "categoryName": "Empty Category",
-                "categories": [{"percentage": None}],
+                "categories": [{"percentage": None, "holdingDate": "2026-03-31"}],
             },
         ],
     }
-    fields = parsers.parse_stock_shareholding(raw)
-    assert fields["promoter_pct"] == 50.01  # latest entry
-    assert fields["fii_pct"] == 23.45
-    assert fields["dii_pct"] == 15.20
-    assert fields["public_pct"] == 11.04
-    assert len(fields) == 4  # empty category skipped
+    result = parsers.parse_stock_shareholding(raw)
+    assert result["2025-12-31"] == {"promoter_pct": 50.30, "fii_pct": 24.00}
+    assert result["2026-03-31"] == {
+        "promoter_pct": 50.01,
+        "fii_pct": 23.45,
+        "dii_pct": 15.20,
+        "public_pct": 11.04,
+    }
+    assert len(result) == 2  # exactly the 2 real dates present, nothing fabricated
 
 
 def test_parse_stock_shareholding_empty() -> None:

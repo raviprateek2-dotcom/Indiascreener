@@ -7386,3 +7386,122 @@ card headers too.
   candidate fields' 61-81%) was checked during scoping and excluded
   from this build along with the rest of the P&L-detail fields — not
   a balance-sheet/cash-flow item, out of this session's stated scope.
+
+## Session: real chart depth — shareholding's 4 hidden real quarters + computed valuation history (2026-08-12)
+
+User called charts the weakest part of the product ("I find charts here
+is the weakest link and i want to it our strong points") and asked
+whether more could be built from the API's real historical data.
+Investigated every chart against its actual data source before
+proposing anything:
+
+- **Shareholding was silently discarding 3 of 4 real quarters.**
+  `/stock`'s `shareholding[]` returns up to 4 real historical quarters
+  per category (confirmed live for RELIANCE: `2025-09-30`,
+  `2025-12-31`, `2026-03-31`, `2026-06-30`), but `parse_stock_
+  shareholding` kept only the last non-null entry per category, and
+  `worker.py` wrote it under `as_of_date=today` (ingestion date) rather
+  than the response's own `holdingDate`. This is the same root cause
+  behind this session's earlier `backfill_shareholding_dii_public.py`
+  fix — that fix correctly addressed the symptom that existed then
+  (missing `dii_pct`/`public_pct` on older rows), but not the deeper
+  mislabeling underneath it: even a "complete" row under the old scheme
+  represented an ingestion day, not a real quarter. This work
+  supersedes it by fixing the actual root, not by contradicting it.
+- **Price candles and the 5Y/MAX range: investigated and confirmed not
+  fixable, not proposed.** Candle backfill would mix Bhavcopy's raw
+  OHLC with IndianAPI's split/bonus-adjusted close (already a
+  deliberate, documented tradeoff). `/historical_data?period=3yr+` is
+  proxied server-side by IndianAPI to screener.in, and that upstream
+  call failed with `Connection refused` on 3 separate live attempts —
+  not a transient blip, nothing to build against.
+- **Valuation history (P/E, P/B): real, buildable, with a disclosed
+  tradeoff.** We already hold 248 real days of close price and 7 years
+  of real annual EPS/equity/shares outstanding — enough to compute a
+  genuine historical P/E/P/B series from data already in our own
+  database, zero new API calls. Caveat, disclosed in both the API
+  response and the UI: `Annual.reported_date` is fiscal year-end, not
+  real disclosure date (results typically land 4-8 weeks later), and
+  the underlying EPS is fiscal-year, not TTM — so a computed point near
+  a year transition can lag what the market actually knew that day.
+
+### Shareholding: ingest by real reporting date, not ingestion date
+- `parse_stock_shareholding` (`parsers.py`) rewritten to return **all**
+  real dated entries per category — `dict[str, dict[str, float]]` keyed
+  `{iso_date: {field_name: value}}` — instead of keeping only the
+  latest. Real per-entry date key is `holdingDate`, not `date`.
+- `worker.py`'s `ShareholdingPattern` write loops over every real date
+  the parser returns, upserting keyed on `(symbol, as_of_date=<real
+  date>)` instead of writing one row under `today`.
+- One-time `backend/scripts/reset_shareholding_history.py`: truncated
+  `fundamentals.shareholding_pattern` (confirmed 100% of the table's
+  417 rows were ingestion-date artifacts, none real reporting dates —
+  fully re-derivable from the API, nothing lost), then `ingest_stock_
+  daily` was retriggered for real via a new `backend/scripts/retrigger_
+  ingest_stock_daily.py` to repopulate.
+
+### Valuation history: computed extension, kept structurally separate
+- New `build_computed_valuation_history(db, symbol)` in
+  `company_detail.py`: for every `PriceHistory` row, finds the most
+  recent `Annual` row with `reported_date <= price.date`, computes
+  `computed_pe = close / eps` and `computed_ptb = close /
+  (total_equity / shares_outstanding)`, skipping (not fabricating) when
+  a denominator is missing or non-positive. Wired into `/companies/
+  {symbol}` as a new, separate `valuation_history_computed` field —
+  never merged into the real `valuation_history` rows, same provenance
+  discipline as never mixing Bhavcopy raw prices with IndianAPI's.
+- Sanity-checked by hand before writing any UI: RELIANCE's computed P/E
+  22.05 vs. real reported 22.18; computed P/B 1.97 vs. real 1.98.
+- `ValuationHistory.tsx`: both existing `LineChart`s (P/E, P/B) extended
+  with a second `<Line>` for the computed series — dashed, lower-
+  opacity, drawn under the solid real line — merged by date via a new
+  `mergeValuationSeries`. Legend: "Reported" vs. "Computed,
+  approximate". A plain-text methodology caption states the fiscal-
+  year-EPS/disclosure-lag caveat. The `current` value shown in text
+  always reads from the real series, never the computed one. The
+  sr-only `AccessibleTable` deliberately stays real-data-only (not a
+  248-row table), matching `PriceChart.tsx`'s existing precedent for
+  dense series.
+
+### Verified for real
+- `ruff`/`mypy` (backend, clean); `eslint`/`tsc --noEmit`/`vitest run`
+  (frontend) — `ValuationHistory.test.tsx`'s 7 existing calls needed a
+  `computed={[]}` prop added, plus 4 new tests covering the merged-
+  series rendering path, the computed-only non-empty state, the
+  disclosure text's presence/absence, and that the real current-value
+  reading is never overridden by a same-date computed value. New
+  `fixtures.ts` helpers: `makeComputedValuationPoint`/`
+  makeComputedValuationHistory`. Full suite: 54 files, 444 tests
+  passed. (Recharts' own `<Legend>` doesn't render under jsdom — no
+  ResizeObserver-driven layout there — so those 2 tests assert on the
+  plain-text disclosure paragraph instead, confirmed by a real run
+  showing the legend assertions fail in test but the legend renders
+  correctly in the live browser check below.)
+- `test_indianapi_parsers.py`'s shareholding test rewritten to assert
+  the new multi-date dict shape against real `holdingDate` keys (the
+  old fixture used a `"date"` key that was never actually exercised by
+  the pre-fix parser).
+- Real re-ingestion: `reset_shareholding_history.py` deleted 417 stale
+  rows; `ingest_stock_daily` retrigger succeeded for 100/100 tickers.
+  Post-ingestion DB check: 96 of 97 symbols with data now carry exactly
+  4 real dated rows each (RELIANCE's dates match the exact 4 quarters
+  found during investigation). One exception, HDFCBANK (8 rows,
+  `promoter_pct` null on the 4 newest) — checked directly against the
+  live `/stock` response and confirmed to be a genuine IndianAPI data
+  gap (its promoter category is stuck on stale 2022-2023 dates while
+  FII/DII/public are current), not a parsing bug; the code correctly
+  surfaced exactly what the API returned rather than papering over it.
+- Live browser check, RELIANCE: shareholding chart's x-axis now shows
+  all 4 real quarter-end dates (30 Sept 2025 / 31 Dec 2025 / 31 Mar
+  2026 / 30 Jun 2026) with distinct values per date, not a flat ~9-day
+  line. Valuation history: both P/E and P/B charts render a long dashed
+  "Computed, approximate" line spanning the full year with the short
+  solid "Reported" line overlaid at the recent end, correct legend, and
+  the methodology caption renders.
+- Rebuilt and restarted `backend`/`worker`/`frontend` against the live
+  stack.
+
+### Open items
+- None for this feature. HDFCBANK's stale-promoter-date gap is an
+  IndianAPI data quality issue, not something fixable on our end —
+  worth revisiting only if IndianAPI's own data ever catches up.

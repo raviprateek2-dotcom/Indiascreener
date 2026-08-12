@@ -95,7 +95,10 @@ export default async function CompanyDetailPage({ params }: PageProps) {
       <FinancialsTable financials={company.financials} />
       <DuPontBreakdown dupont={company.dupont} />
       <ShareholdingTrend shareholding={company.shareholding} />
-      <ValuationHistory history={company.valuation_history} />
+      <ValuationHistory
+        history={company.valuation_history}
+        computed={company.valuation_history_computed}
+      />
       <CorporateActionsTimeline actions={company.corporate_actions} />
       <PeerComparison
         peers={company.peers}

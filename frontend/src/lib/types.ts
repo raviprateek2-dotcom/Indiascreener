@@ -130,6 +130,18 @@ export type ValuationPoint = {
   ptb: number | null;
 };
 
+/**
+ * Computed from our own stored close prices and reported EPS/book
+ * value, not from IndianAPI (which gives no historical P/E/P/B series
+ * at all). Approximate — see ValuationHistory.tsx for the methodology
+ * and its disclosed limitation.
+ */
+export type ComputedValuationPoint = {
+  date: string;
+  computed_pe: number | null;
+  computed_ptb: number | null;
+};
+
 export type CorporateAction = {
   action_date: string;
   type: string;
@@ -225,6 +237,7 @@ export type CompanyDetail = {
   dupont: DuPont | null;
   shareholding: Shareholding;
   valuation_history: ValuationPoint[];
+  valuation_history_computed: ComputedValuationPoint[];
   corporate_actions: CorporateAction[];
   news: NewsArticle[];
   peers: Peer[];

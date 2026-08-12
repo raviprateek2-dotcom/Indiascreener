@@ -14,6 +14,7 @@
 import type {
   AnnualPeriod,
   CompanyDetail,
+  ComputedValuationPoint,
   CorporateAction,
   DuPont,
   NewsArticle,
@@ -175,6 +176,25 @@ export function makeValuationHistory(): ValuationPoint[] {
   ];
 }
 
+export function makeComputedValuationPoint(
+  overrides: Partial<ComputedValuationPoint> = {},
+): ComputedValuationPoint {
+  return {
+    date: "2026-01-15",
+    computed_pe: 25.1,
+    computed_ptb: 10.9,
+    ...overrides,
+  };
+}
+
+export function makeComputedValuationHistory(): ComputedValuationPoint[] {
+  return [
+    makeComputedValuationPoint({ date: "2025-08-11", computed_pe: 26.9, computed_ptb: 12.2 }),
+    makeComputedValuationPoint({ date: "2026-01-15" }),
+    makeComputedValuationPoint({ date: "2026-06-30", computed_pe: 22.0, computed_ptb: 10.1 }),
+  ];
+}
+
 export function makeCorporateAction(
   overrides: Partial<CorporateAction> = {},
 ): CorporateAction {
@@ -297,6 +317,7 @@ export function makeCompany(
     dupont: makeDuPont(),
     shareholding: makeShareholding(),
     valuation_history: makeValuationHistory(),
+    valuation_history_computed: makeComputedValuationHistory(),
     corporate_actions: [makeCorporateAction()],
     news: [makeNewsArticle()],
     peers: [makePeer()],

@@ -1,7 +1,9 @@
 "use client";
 
 /**
- * Valuation multiples over time — BUILD_PLAN.md Prompt 5, section 5.
+ * Valuation multiples over time — BUILD_PLAN.md Prompt 5, section 5;
+ * extended with a computed historical series (real chart-depth pass,
+ * same session as the balance sheet/cash flow additions).
  *
  * **Two separate charts, deliberately not one chart with two Y axes.**
  * P/E and P/B live on different scales, and a dual-axis chart would let
@@ -10,9 +12,20 @@
  * the data. On a page whose entire purpose is helping people read
  * financial data correctly, that's not a stylistic preference.
  *
+ * **Two series per chart, real ones solid, computed ones dashed.** The
+ * real `history` series only accumulates a handful of points (IndianAPI
+ * gives no historical P/E/P/B, only a daily "current" snapshot). The
+ * `computed` series (backend's `build_computed_valuation_history`) is a
+ * genuinely long real-price-driven approximation — real close price
+ * divided by the most recently reported annual EPS/book value — shown
+ * dashed and lower-opacity so it never reads as equivalent to the real
+ * figure. Overlaying rather than replacing lets a reader see for
+ * themselves how closely the two agree wherever both exist.
+ *
  * Follows the standing chart rule (docs/DESIGN_SYSTEM.md): each series
- * states its current value in text, and the full series is available as
- * an sr-only table. Colour is never the only carrier.
+ * states its current value in text (always from the real series, never
+ * the computed one), and the full merged series is available as an
+ * sr-only table. Colour is never the only carrier.
  *
  * Deliberately shows the series and stops. No "cheap"/"expensive"
  * framing, no fair-value band — those are judgements, and this is an
@@ -21,6 +34,7 @@
 
 import {
   CartesianGrid,
+  Legend,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -30,10 +44,19 @@ import {
 } from "recharts";
 
 import { formatDate, formatRatio } from "@/lib/format";
-import type { ValuationPoint } from "@/lib/types";
+import type { ComputedValuationPoint, ValuationPoint } from "@/lib/types";
 import { useThemeColors } from "@/lib/useThemeColors";
 
 type MetricKey = "pe" | "ptb";
+
+type MergedPoint = {
+  date: string;
+  label: string;
+  pe: number | null;
+  ptb: number | null;
+  computed_pe: number | null;
+  computed_ptb: number | null;
+};
 
 // Token names, resolved per-render by useThemeColors -- see
 // ShareholdingTrend for the same pattern and why Recharts needs it
@@ -52,10 +75,48 @@ const TOKENS = [
   "--color-text-primary",
 ] as const;
 
+/** Union of both series' dates, real values winning where both exist
+ * for the same date -- the merge exists to overlay, not to prefer one
+ * source silently. */
+function mergeValuationSeries(
+  history: ValuationPoint[],
+  computed: ComputedValuationPoint[],
+): MergedPoint[] {
+  const byDate = new Map<string, MergedPoint>();
+  for (const point of computed) {
+    byDate.set(point.date, {
+      date: point.date,
+      label: formatDate(point.date),
+      pe: null,
+      ptb: null,
+      computed_pe: point.computed_pe,
+      computed_ptb: point.computed_ptb,
+    });
+  }
+  for (const point of history) {
+    const existing = byDate.get(point.date);
+    if (existing) {
+      existing.pe = point.pe;
+      existing.ptb = point.ptb;
+    } else {
+      byDate.set(point.date, {
+        date: point.date,
+        label: formatDate(point.date),
+        pe: point.pe,
+        ptb: point.ptb,
+        computed_pe: null,
+        computed_ptb: null,
+      });
+    }
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 function latestValue(history: ValuationPoint[], key: MetricKey): number | null {
   // Walk backwards to the most recent *present* value — the newest row
   // having a null for one metric shouldn't blank out that metric's
-  // current reading when an earlier real value exists.
+  // current reading when an earlier real value exists. Always the real
+  // series: the "current" figure never comes from the computed one.
   for (let i = history.length - 1; i >= 0; i -= 1) {
     const value = history[i][key];
     if (value !== null) return value;
@@ -74,10 +135,11 @@ function MetricChart({
   label: string;
   color: string;
   dataKey: MetricKey;
-  data: (ValuationPoint & { label: string })[];
+  data: MergedPoint[];
   current: number | null;
   colors: Record<string, string>;
 }) {
+  const computedKey = `computed_${dataKey}` as const;
   return (
     <div className="flex flex-1 flex-col gap-3">
       <div className="flex items-baseline gap-3">
@@ -123,10 +185,25 @@ function MetricChart({
                 formatRatio(typeof value === "number" ? value : null)
               }
             />
+            <Legend
+              wrapperStyle={{ fontSize: 11, color: colors["--color-text-secondary"] }}
+            />
+            <Line
+              type="monotone"
+              dataKey={computedKey}
+              name="Computed, approximate"
+              stroke={color}
+              strokeWidth={1.5}
+              strokeDasharray="4 3"
+              strokeOpacity={0.55}
+              dot={false}
+              connectNulls={false}
+              isAnimationActive={false}
+            />
             <Line
               type="monotone"
               dataKey={dataKey}
-              name={label}
+              name="Reported"
               stroke={color}
               strokeWidth={2}
               dot={false}
@@ -170,12 +247,16 @@ function AccessibleTable({ history }: { history: ValuationPoint[] }) {
   );
 }
 
-export function ValuationHistory({ history }: { history: ValuationPoint[] }) {
+export function ValuationHistory({
+  history,
+  computed,
+}: {
+  history: ValuationPoint[];
+  computed: ComputedValuationPoint[];
+}) {
   const colors = useThemeColors(TOKENS);
-  const chartData = history.map((point) => ({
-    ...point,
-    label: formatDate(point.date),
-  }));
+  const chartData = mergeValuationSeries(history, computed);
+  const hasComputed = computed.length > 0;
 
   // Data-driven rather than hardcoded: if a verified EV/EBITDA source is
   // ever added upstream, this note disappears on its own instead of
@@ -191,7 +272,7 @@ export function ValuationHistory({ history }: { history: ValuationPoint[] }) {
         Valuation history
       </h2>
 
-      {history.length === 0 ? (
+      {history.length === 0 && computed.length === 0 ? (
         <p className="rounded-md border border-border bg-surface px-4 py-6 text-body text-text-secondary">
           No valuation history has been ingested for this company yet.
         </p>
@@ -220,6 +301,27 @@ export function ValuationHistory({ history }: { history: ValuationPoint[] }) {
               />
             ))}
           </div>
+
+          {/* The chart itself is aria-hidden (it's decorative relative
+              to the sr-only table below and the text current-value
+              readings above), so this is the only place a screen
+              reader user learns the dashed computed series exists at
+              all -- plain text, not a second 248-row table, matching
+              PriceChart.tsx's "a table of hundreds of points is not a
+              real accessible summary" reasoning for its own dense
+              series. */}
+          {hasComputed ? (
+            <p className="text-body text-text-secondary">
+              The dashed line is computed from historical close price
+              divided by the most recently reported annual EPS or book
+              value — not IndianAPI&apos;s own figure, which only ever
+              gives a single current reading with no history behind it.
+              Real results are typically disclosed several weeks after
+              the fiscal year ends, so a computed point right around a
+              year transition can lag what the market actually knew
+              that day. The solid line is the real reported figure.
+            </p>
+          ) : null}
 
           {/* Said out loud rather than quietly omitted: people coming
               from other screeners expect EV/EBITDA, and an absent row

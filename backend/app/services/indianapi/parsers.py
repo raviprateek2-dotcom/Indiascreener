@@ -153,34 +153,48 @@ _SHAREHOLDING_CATEGORY_MAP = {
 }
 
 
-def parse_stock_shareholding(raw: dict) -> dict[str, float]:
-    """Extract shareholding percentages from /stock's `shareholding[]`.
+def parse_stock_shareholding(raw: dict) -> dict[str, dict[str, float]]:
+    """Extract shareholding percentages from /stock's `shareholding[]`,
+    for every real reporting date the response carries -- not just the
+    latest.
 
-    Moved here from worker.py (Prompt 13 audit, task #48) so that
-    shareholding goes through the same allowlist-parser discipline as
-    every other field — previously it read ``raw`` directly, bypassing
-    ``parse_stock()``.
+    IndianAPI returns up to 4 real historical quarters per category in
+    a single response (confirmed live for RELIANCE: holdingDate
+    2025-09-30, 2025-12-31, 2026-03-31, 2026-06-30, each with a real
+    percentage) -- the previous version of this function kept only the
+    last non-null entry per category, silently discarding real history
+    that's already in every call this app makes. Moved here from
+    worker.py (Prompt 13 audit, task #48) so shareholding goes through
+    the same allowlist-parser discipline as every other field.
 
-    Returns a dict mapping DB column names (promoter_pct, fii_pct, etc.)
-    to float percentages. Empty dict if no usable data.
+    Returns `{holding_date_iso: {db_column_name: percentage}}`, e.g.
+    `{"2026-06-30": {"promoter_pct": 50.48, "fii_pct": 17.19}}`. The
+    real per-entry date key is `"holdingDate"` (confirmed live) -- not
+    `"date"`, which an earlier version of this function's test fixture
+    assumed but which was never actually exercised, since the old code
+    never read any date field at all.
     """
-    fields: dict[str, float] = {}
+    result: dict[str, dict[str, float]] = {}
     for category in raw.get("shareholding") or []:
         name = (category.get("categoryName") or "").lower()
-        latest = None
-        for entry in category.get("categories") or []:
-            if entry.get("percentage") is not None:
-                latest = entry
-        if latest is None:
-            continue
-        for keyword, field_name in _SHAREHOLDING_CATEGORY_MAP.items():
+        field_name = None
+        for keyword, mapped_field in _SHAREHOLDING_CATEGORY_MAP.items():
             if keyword in name:
-                try:
-                    fields[field_name] = float(latest["percentage"])
-                except (TypeError, ValueError):
-                    pass
+                field_name = mapped_field
                 break
-    return fields
+        if field_name is None:
+            continue
+        for entry in category.get("categories") or []:
+            holding_date = entry.get("holdingDate")
+            percentage = entry.get("percentage")
+            if holding_date is None or percentage is None:
+                continue
+            try:
+                value = float(percentage)
+            except (TypeError, ValueError):
+                continue
+            result.setdefault(holding_date, {})[field_name] = value
+    return result
 
 
 def parse_stock_dividends(raw: dict) -> list[dict]:

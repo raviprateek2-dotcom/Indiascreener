@@ -6353,4 +6353,68 @@ once Cloudflare's tunnel is in the path.
   at something timing-sensitive in how the browser's HTML parser and
   React's Flight client interact with data delivered through an extra
   proxy hop, not at any setting found and tested so far.
+
+## Session continued: isolated to Cloudflare's proxy itself; likely Free-tier structural limit, not a toggle
+
+Picked the hosts-file diagnostic back up, but without touching the
+user's real hosts file (a system-level change worth avoiding without
+asking): stood up a throwaway `caddy:2-alpine` container, unrelated to
+`caddy-beta`, proxying straight to `frontend:3000` and published on
+`localhost:8888` — same reverse-proxy hop and header handling as
+production, zero `cloudflared`/Cloudflare involvement. **The screener
+rendered and worked perfectly** — metric/condition/value dropdowns,
+Add a rule, Run screen, presets, the theme toggle, all responsive.
+This is the decisive result: Caddy's reverse_proxy is not the cause.
+The crash is specifically something Cloudflare's edge does to
+`beta.thescreener.in` traffic that a local Caddy hop does not.
+Container removed immediately after the test.
+
+That pointed straight at a script this session had already spotted but
+not yet chased down: every response through Cloudflare (but not
+through direct Caddy) carries an appended
+`window.__CF$cv$params=...; .../cdn-cgi/challenge-platform/scripts/jsd/main.js`
+snippet — Cloudflare's own bot/TLS-fingerprinting challenge injection,
+which creates a hidden iframe and loads a script into it on
+`DOMContentLoaded`, exactly the kind of DOM mutation that can race
+React 19's hydration. Found the toggle for it: Security → Settings →
+Bot traffic → **Bot fight mode**, which was ON with "JS Detections: On".
+Turned it off, confirmed the dashboard reflects Off, waited 10+
+seconds for propagation, and re-curled the live page:
+**`__CF$cv$params` is still present in the response, and the crash
+still reproduces on every load.**
+
+This means the injected challenge script is not actually gated by the
+Bot Fight Mode toggle — it's very likely a baseline part of how
+Cloudflare's Free-tier proxy handles all HTTPS traffic (TLS/JA3
+fingerprinting for their own bot-scoring), not something switched off
+per-zone from this dashboard at all. Every other independently-tested
+candidate (Caddy double-compression, Cloudflare's page cache, Rocket
+Loader, HTTP/3 vs HTTP/2) has already been ruled out earlier this
+session. Since a Cloudflare Tunnel's public hostname is *always*
+proxied — there is no "grey-cloud"/DNS-only mode for a CNAME pointing
+at a tunnel — there is no remaining dashboard lever to pull for this
+specific interim-hosting shape on the Free plan.
+
+**This is now a real architectural finding, not a bug still being
+chased**: the Cloudflare Tunnel path for this specific app (Next.js 16
++ React 19 streaming SSR hydration) appears structurally incompatible
+with Cloudflare's Free-plan edge processing, independent of anything
+in this codebase. Reported to the user rather than continuing to guess
+further Cloudflare settings — this is a hosting-path decision, not
+something to keep unilaterally routing around.
+
+### Open items
+- **Decision needed from the user**: whether to (a) try a paid
+  Cloudflare plan tier to see if it exposes a way to disable the
+  challenge-script injection, (b) pursue an interim hosting path other
+  than a Cloudflare Tunnel (e.g. a different tunnel provider, or a
+  cheap early VPS sooner than the planned 14B timeline), or (c) accept
+  and investigate whether the app itself can be made more resilient to
+  a third-party DOM mutation racing hydration (harder, and fragile
+  against unknowable future injected-script behavior).
+- Bot fight mode left OFF in the Cloudflare dashboard (no observed
+  downside, matches the earlier Rocket Loader decision) even though it
+  didn't resolve this — reasonable security hygiene regardless.
+- Beta remains not usable for real closed-beta users until one of the
+  above is resolved.
 - Everything else from prior sessions' open-items lists is unchanged.

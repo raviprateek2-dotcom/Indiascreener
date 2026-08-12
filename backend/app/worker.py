@@ -45,6 +45,7 @@ shareholding pattern (which was fully inspected) is ingested.
 
 from __future__ import annotations
 
+import calendar
 import datetime as dt
 import logging
 from typing import Any
@@ -963,6 +964,162 @@ def _extract_ratio_or_amount(header: list, row: list) -> str | None:
 
 
 # --------------------------------------------------------------------------
+# Per-company: annual ratio history — weekly (this data changes at most
+# once a year, on a new annual filing; daily calls would just burn
+# budget on numbers that never moved). Prompt 15 session finding: this
+# endpoint's own values are less precise than what _write_fundamentals
+# already computes from /stock's raw INC/BAL/CAS (whole-number rounded
+# ratios vs our own decimal precision), so this never overwrites an
+# existing Annual row's computed fields -- it only (a) fills
+# working_capital_days, the one ratio here with no other source, and
+# (b) backfills years further back than /stock reaches at all, where
+# an approximate real number beats no number.
+# --------------------------------------------------------------------------
+
+_MONTH_ABBR = {
+    "Jan": 1,
+    "Feb": 2,
+    "Mar": 3,
+    "Apr": 4,
+    "May": 5,
+    "Jun": 6,
+    "Jul": 7,
+    "Aug": 8,
+    "Sep": 9,
+    "Oct": 10,
+    "Nov": 11,
+    "Dec": 12,
+}
+
+
+def _parse_annual_ratio_period(label: str) -> tuple[dt.date, str] | None:
+    """Parses a /historical_stats (stats=ratios) period label -- real
+    captured shape is "Mon YYYY", e.g. "Mar 2026" -- into (period end
+    date, fiscal_year label).
+
+    Only "Mar" periods are treated as a fiscal year end. Every real
+    sample captured this session was March (standard Apr-Mar Indian FY,
+    matching _annual_fiscal_year_label's own assumption elsewhere in
+    this file); a non-March label would mean a company with a
+    non-standard fiscal year, which hasn't been verified against a real
+    response and is skipped rather than guessed at.
+    """
+    parts = label.split()
+    if len(parts) != 2:
+        return None
+    month_abbr, year_str = parts
+    month = _MONTH_ABBR.get(month_abbr)
+    if month != 3 or not year_str.isdigit():
+        return None
+    year = int(year_str)
+    last_day = calendar.monthrange(year, month)[1]
+    return dt.date(year, month, last_day), f"{year - 1}-{year}"
+
+
+# Real /historical_stats (stats=ratios) key -> Annual column. Only
+# columns _write_fundamentals never populates get overwritten on an
+# existing row (working_capital_days); the rest are only used to seed
+# a brand-new row for a year /stock's own data doesn't reach.
+_ANNUAL_RATIO_FIELDS = {
+    "ROCE %": "roce",
+    "Debtor Days": "receivable_days",
+    "Inventory Days": "inventory_days",
+    "Days Payable": "payable_days",
+    "Cash Conversion Cycle": "cash_conversion_cycle",
+    "Working Capital Days": "working_capital_days",
+}
+# Fields _write_fundamentals already populates from /stock's own raw
+# financials, more precisely (decimal, not this endpoint's rounded
+# whole numbers) -- never overwritten on a row that already exists.
+_ANNUAL_RATIO_NEVER_OVERWRITE = frozenset(
+    {"roce", "receivable_days", "inventory_days", "payable_days", "cash_conversion_cycle"}
+)
+
+
+async def ingest_annual_ratios_weekly(ctx: dict[str, Any]) -> None:
+    job_type = "ingest_annual_ratios_weekly"
+    try:
+        with job_lock(job_type, ttl_seconds=3600):
+            db = SessionLocal()
+            run = _start_job_run(db, job_type)
+            succeeded = failed = 0
+            try:
+                symbols = _active_symbols(db)
+                async with IndianApiClient() as client:
+                    for symbol in symbols:
+                        if not should_allow(db, Priority.STANDARD):
+                            break
+                        try:
+                            await _ingest_annual_ratios_one(db, client, symbol)
+                            succeeded += 1
+                        except (ForbiddenEndpointError, CircuitOpenError):
+                            raise
+                        except Exception:  # noqa: BLE001
+                            logger.exception("annual ratios ingestion failed for %s", symbol)
+                            failed += 1
+                            db.rollback()
+                _finish_job_run(db, run, succeeded, failed)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("ingest_annual_ratios_weekly failed")
+                _finish_job_run(db, run, succeeded, failed, notes=str(exc)[:255])
+            finally:
+                db.close()
+    except JobAlreadyRunningError:
+        logger.info("%s already running, skipping this tick", job_type)
+
+
+async def _ingest_annual_ratios_one(db: Session, client: IndianApiClient, symbol: str) -> None:
+    raw = await client.get_object("/historical_stats", {"stock_name": symbol, "stats": "ratios"})
+    record_call(db, "/historical_stats")
+    parsed = parsers.parse_historical_stats(raw)
+
+    # Collect every period label across all metrics -- a metric can be
+    # legitimately absent for one year (e.g. no inventory for a bank)
+    # without dropping that year for every other metric.
+    all_labels: set[str] = set()
+    for series in parsed.values():
+        all_labels.update(series.keys())
+
+    if not all_labels:
+        # parse_historical_stats drops every non-dict top-level key, so an
+        # error envelope like {"info": "Not a valid script_code"} silently
+        # parses to {} and this loop becomes a no-op -- without this check
+        # that reads as "nothing to write" and the caller counts it as a
+        # success instead of surfacing the real vendor error.
+        raise ValueError(f"no usable ratio data for {symbol}: {raw}")
+
+    for label in all_labels:
+        period = _parse_annual_ratio_period(label)
+        if period is None:
+            continue
+        period_end, fiscal_year = period
+
+        row = (
+            db.query(Annual)
+            .filter(Annual.symbol == symbol, Annual.fiscal_year == fiscal_year)
+            .one_or_none()
+        )
+        is_new_row = row is None
+        if is_new_row:
+            row = Annual(
+                symbol=symbol,
+                fiscal_year=fiscal_year,
+                basis="consolidated",
+                reported_date=period_end,
+            )
+            db.add(row)
+
+        for source_key, column in _ANNUAL_RATIO_FIELDS.items():
+            if not is_new_row and column in _ANNUAL_RATIO_NEVER_OVERWRITE:
+                continue  # our own /stock-derived value is more precise
+            value = _to_float((parsed.get(source_key) or {}).get(label))
+            if value is not None:
+                setattr(row, column, value)
+
+    db.commit()
+
+
+# --------------------------------------------------------------------------
 # Mutual funds — daily (NAVs settle once a day).
 # --------------------------------------------------------------------------
 
@@ -1512,6 +1669,7 @@ class WorkerSettings:
         ingest_price_technicals_daily,
         ingest_bhavcopy_ohlc_daily,
         ingest_corporate_actions_weekly,
+        ingest_annual_ratios_weekly,
         ingest_mutual_funds,
         ingest_commodities,
         evaluate_alerts,
@@ -1528,6 +1686,10 @@ class WorkerSettings:
         # fetches consistently 404, the prior trading day's is reliable.
         cron(ingest_bhavcopy_ohlc_daily, hour=3, minute=0),
         cron(ingest_corporate_actions_weekly, hour=2, minute=0, weekday=6),  # Sunday
+        # Weekly like corporate actions (this data changes at most once a
+        # year), offset to a different day/hour to avoid clustering both
+        # STANDARD-priority full-universe jobs on the same tick.
+        cron(ingest_annual_ratios_weekly, hour=2, minute=30, weekday=2),  # Wednesday
         cron(ingest_mutual_funds, hour=14, minute=0),
         cron(ingest_commodities, hour=14, minute=15),
         # After ingest_price_technicals_daily (13:30) has refreshed the

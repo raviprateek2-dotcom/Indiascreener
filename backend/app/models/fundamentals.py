@@ -89,6 +89,13 @@ class Annual(Base):
     ocf_to_net_profit: Mapped[float | None] = mapped_column(Numeric(9, 4))
     fcf_capex_intensity: Mapped[float | None] = mapped_column(Numeric(9, 4))
 
+    # From IndianAPI's /historical_stats (stats=ratios) -- the one
+    # metric among that endpoint's ratio set with no existing column;
+    # see migration 9f2c6b418d3a. Only ever written by
+    # ingest_annual_ratios_weekly, never by the /stock-derived
+    # computation above.
+    working_capital_days: Mapped[float | None] = mapped_column(Numeric(9, 4))
+
 
 class Quarterly(Base):
     __tablename__ = "quarterly"

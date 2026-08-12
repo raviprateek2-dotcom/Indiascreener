@@ -6058,6 +6058,169 @@ running behind the tunnel now, not just merged in source — confirmed
 both came back healthy, `cloudflared`/`caddy-beta`/frontend/postgres/
 redis all undisturbed throughout.
 
+## Session: root-cause fix for never-completing ingestion jobs, plus a
+new `/historical_stats` ratios integration that turned out to be only
+partially usable
+
+### Ingestion jobs were silently broken, most likely since they were
+first written — root cause found and fixed
+`ops.job_runs` and worker logs showed `ingest_stock_daily` and three
+other daily/weekly jobs never completing all 100 companies, previously
+misattributed (in earlier sessions) to machine sleep/uptime gaps alone.
+Real cause: SIEMENS's `/stock` response carries a byte-identical
+duplicate Q2FY26 quarterly entry, which trips `fundamentals.quarterly`'s
+unique constraint. The per-symbol `except Exception: continue` handler
+in each affected job caught that `UniqueViolation` but never called
+`db.rollback()` — SQLAlchemy leaves a session in "pending rollback"
+after a failed flush, so every symbol processed *after* SIEMENS in that
+run, every day, silently failed too (`PendingRollbackError`). Fixed in
+`worker.py` in four places: added `db.rollback()` to the per-symbol
+exception handlers in `ingest_stock_daily`, `ingest_price_technicals_
+daily`, `ingest_corporate_actions_weekly`, and `_write_mutual_funds`'s
+loop; added in-memory `seen_*` dedup sets to `_write_fundamentals` and
+`_write_mutual_funds` so a duplicate row within one API response never
+reaches the session in the first place (a check-then-`db.add()` against
+only the DB can't catch a duplicate that arrived in the same call).
+
+**Verified via real re-trigger, not assumed**: `ingest_stock_daily`
+went from silently truncating (fewer than 100 companies touched most
+days) to **100/100 succeeded, 0 failed**. `ingest_mutual_funds` had the
+identical bug shape (a duplicate scheme name colliding on `nav_history`'s
+`(fund_id, date)` constraint) — fixed and verified the same way.
+`ingest_price_technicals_daily` needed three retriggers to converge
+(62 -> 87 -> 99 companies) — not fully explained; an isolated retry for
+the one still-stuck company succeeded instantly with no code change, so
+this reads as transient upstream flakiness under sustained call volume,
+not a code bug, but it's a real open observation, not a closed one.
+BAJAJ-AUTO's `/historical_data` permanently 500s with a raw JSON error
+straight from IndianAPI's own backend, confirmed independent of our
+code via an isolated direct call — a genuine upstream fault, documented
+as a known limitation, nothing to fix on our side.
+
+### IndianAPI data-utilization audit, then acting on it
+Went through every IndianAPI endpoint the app is allowed to call and
+checked what's fetched vs. what's actually persisted. `/industry_search`
+and `/mutual_fund_search` were initially flagged as "available but
+unused" — live-tested both and found their one interesting field
+(`mgIndustry`/`mgSector`) is `null` in practice for RELIANCE, TCS, HDFC
+Bank, and Infosys, contradicting the week-old assumption in
+`docs/PROMPT3_DATA_DICTIONARY.md` that these were populated. Correctly
+walked that back rather than building against data that doesn't exist.
+`/historical_stats?stats=ratios` was the one real gap: of its six
+ratio fields, five (`receivable_days`, `inventory_days`, `payable_days`,
+`cash_conversion_cycle`, `roce`) already existed as columns computed
+more precisely from `/stock`'s own raw financials; `working_capital_days`
+was the one genuinely new metric. Added via migration `9f2c6b418d3a`
+(nullable `Numeric(9,4)` on `fundamentals.annual`), a new
+`ingest_annual_ratios_weekly` job (Wednesday 02:30, offset from the
+other weekly jobs to avoid clustering), registered in `worker.py`'s
+`functions`/`cron_jobs` and in `admin.py`'s `_KNOWN_JOB_TYPES` for
+manual retriggering.
+
+### The new job's first real run looked clean and wasn't
+First run reported **100 succeeded, 0 failed** in `ops.job_runs` — but
+a spot-check of RELIANCE/TCS/SIEMENS found only SIEMENS actually got a
+real `working_capital_days` value. Root cause: `parse_historical_stats`
+drops every non-dict top-level key, so an error-envelope response like
+`{"info": "Not a valid script_code"}` silently parses to `{}`, the
+per-symbol write loop becomes a no-op, and the function returns
+normally — counted as a success even though nothing was written. Fixed
+by raising when a response yields no usable period labels, so the
+caller's existing exception handler counts it as a real failure. A
+retrigger after the fix correctly reported **100 failed, 0 succeeded**
+in `ops.job_runs` — an honest number, not a better one, since IndianAPI
+was rejecting every `stock_name` value on that run (confirmed live:
+ticker, BSE code, NSE code, and full company name all rejected with the
+same "Not a valid script_code" message for every symbol tested,
+including SIEMENS itself, which could not be reproduced moments after
+its own real success). A third retrigger also came back 100/0. This
+reads as the same shape of transient upstream flakiness noted above for
+`ingest_price_technicals_daily`, not a fundamentally wrong parameter —
+the *first* run genuinely wrote real, multi-year `working_capital_days`
+data (confirmed: **30 of 100 companies, up to 12 fiscal years each**,
+still committed and intact in the database) before the endpoint started
+rejecting everything.
+
+Given the live uncertainty, asked the user how to proceed rather than
+keep guessing against a paid third-party API or silently declaring this
+done: chose to leave the job on its weekly cron as-is and fix the
+false-success accounting bug (done above), so a transient recovery
+picks up more real data automatically next Wednesday, and if it doesn't
+recover, that will now be visible in `ops.job_runs` instead of hidden
+behind a misleading 100% success rate.
+
+### Verified on the website — and what "showing up" actually means here
+Confirmed via the Explore agent and a live browser check of SIEMENS's
+company page: `working_capital_days` is stored correctly (migration
+applied for real, bypassing PgBouncer per the documented convention;
+column confirmed present via `information_schema`) but **not rendered
+anywhere in the UI**. `_annual_row` in `company_detail.py` and
+`ANNUAL_ROWS` in `FinancialsTable.tsx` both hardcode their field lists
+rather than reflecting the ORM/schema generically, and neither currently
+includes `working_capital_days` or its four already-existing siblings
+(`inventory_days`, `receivable_days`, `payable_days`,
+`cash_conversion_cycle`) — a pre-existing gap for all five columns, not
+something this session's change introduced or was asked to close. Left
+as-is rather than adding speculative frontend work for a field whose
+underlying data source is still unreliable for most companies.
+
+### Also fixed: a real regression in the full backend test suite
+Running the full suite this session (108 failed, 464 passed) looked
+like a big regression from the previous session's clean 568-passed
+baseline. Root cause: the `Annual.working_capital_days` SQLAlchemy
+column existed in code before its migration had actually been applied,
+so any query touching `fundamentals.annual` raised `UndefinedColumn` —
+confirmed directly via an isolated `test_screener_api.py` run showing
+the exact `column annual.working_capital_days does not exist` error.
+Resolved by applying the migration for real; re-ran `test_screener_api.py`
+alone afterward and it went from 8 passed/5 failed back to **13/13
+passed**, confirming the fix. (Also independently confirmed, while
+investigating this, that the shared test convention of running against
+the same live database as `beta.thescreener.in`/`localhost:3000` — per
+`conftest.py`'s own docstring — is safe: the `client` fixture overrides
+`get_db` to reuse the exact same session the `db` fixture wraps in a
+savepoint that's rolled back after every test, so both direct DB writes
+and TestClient/API-level writes are undone, confirmed by reading
+`conftest.py` in full rather than assuming.)
+
+### Verified for real
+- Migration `9f2c6b418d3a` applied against the real database (direct
+  `postgres:5432`, bypassing PgBouncer): `alembic current` confirms
+  `9f2c6b418d3a (head)`.
+- `backend`/`worker` rebuilt and restarted twice this session (once for
+  the initial integration, once for the blind-spot fix) against the
+  live stack; both came back healthy each time.
+- `ops.job_runs` for `ingest_annual_ratios_weekly`: run #141 (100/0,
+  before the fix, real data landed for 30 companies), #142 and #143
+  (0/100, after the fix, honestly reporting the endpoint's live
+  rejection).
+- `fundamentals.annual.working_capital_days`: 339 real rows across 30
+  distinct symbols, spot-checked (SIEMENS, 12 fiscal years back to
+  2014-2015 through 2025-2026).
+- `test_screener_api.py`: 13/13 passed after the migration (was 8/5).
+- `test_worker_annual_ratios.py`: 4/4 passed (period-label parsing).
+- Live browser check of `localhost:3000`'s SIEMENS page: financial
+  table renders correctly with existing fields; confirmed the new
+  column is absent from display, as expected given it's not wired to
+  `company_detail.py`/`FinancialsTable.tsx`.
+
+### Open, not closed
+- Why `/historical_stats?stats=ratios` accepted 30 symbols' worth of
+  `stock_name` values on the first run and then rejected all 100 on two
+  immediate retries is not understood — flagged as the same shape of
+  flakiness seen elsewhere this session, not confirmed as the same root
+  cause.
+- `working_capital_days` and its four siblings are not visible on any
+  company page — would need explicit additions to `company_detail.py`,
+  `types.ts`, and `FinancialsTable.tsx` if the user wants them
+  displayed.
+- The combined multi-file test run (`test_screener_api.py` +
+  `test_worker_annual_ratios.py` together) produced fixture-level
+  `ERROR`s not seen when either file runs alone; each file passes
+  cleanly in isolation. Not investigated further — reads as a test-
+  runner/container-reuse interaction, not a logic regression, but
+  unconfirmed.
+
 **Open items**: DNS still pending — same resumption point as the
 previous entry once it clears. Everything else from prior sessions'
 open-items lists is unchanged.

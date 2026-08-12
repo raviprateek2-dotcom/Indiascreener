@@ -7297,3 +7297,92 @@ report, not the same filing missing two fields.
 - None outstanding for this specific bug. The 2 ADANIENSOL rows are
   correctly `NULL` (real missing data for a genuinely different
   quarter), not a residual bug.
+
+## Session (same day, continued): Balance Sheet + Cash Flow sections
+— real data that was being received all along, just never shown
+
+User asked directly whether balance sheet and cash flow data was even
+being received for companies.
+
+### The answer: yes, ingested correctly, never exposed
+Checked `fundamentals.annual` directly: real values for `total_assets`,
+`total_equity`, `total_debt`, `cash`, current assets/liabilities,
+inventory, receivables, payables, `operating_cash_flow`,
+`capital_expenditures`, `fcf`, etc. — 691 of 861 annual rows (80%)
+across 97 companies. Confirmed **annual-only** by checking a live
+`/stock` response directly: IndianAPI's quarterly/interim periods
+never carry balance-sheet or cash-flow figures at all, only
+income-statement ones — a real constraint of the data source, not
+something ingestion is missing.
+
+But none of it was reachable: `company_detail.py`'s `_annual_row`
+only returned revenue/net_profit/eps/roe/roce/debt_to_equity/
+net_margin/asset_turnover/equity_multiplier/operating_profit/opm_pct;
+`FinancialsTable.tsx`'s row arrays rendered that same set. Same shape
+as this session's earlier fund `asset_size`/`day_change_pct` gap —
+real ingested data sitting unused because nothing in the API or UI
+ever asked for it.
+
+### Built via a scoped plan (EnterPlanMode), user confirmed before starting
+Scoped deliberately to balance sheet + cash flow line items only, as
+asked — not the additional P&L-detail fields also sitting unused on
+`Annual` (`gross_profit`, `cost_of_revenue`, `depreciation_
+amortization`, `interest_expense`, `income_tax_expense`, `income_
+before_tax`, `ebitda`) and not `shares_outstanding` (a count, not a
+rupee amount — no existing formatter fits it). Those stay for a
+separate request if wanted.
+
+- `_annual_row`: +15 fields (12 balance sheet: `total_assets`,
+  `total_liabilities`, `total_equity`, `total_debt`, `cash`,
+  `total_current_assets`, `total_current_liabilities`,
+  `total_inventory`, `accounts_receivable`, `accounts_payable`,
+  `net_ppe`, `retained_earnings`; 3 cash flow: `operating_cash_flow`,
+  `capital_expenditures`, `fcf`). No new backend section function
+  needed — rides the existing per-period `annual` array every
+  `/companies/{symbol}` caller already gets.
+- `AnnualPeriod` (`types.ts`): same 15 fields.
+- `FinancialsTable.tsx`: two new sections ("Balance sheet" / "Cash
+  flow"), placed after the existing `CompoundedGrowth` section,
+  **reusing the existing generic `PeriodTable`/`CardView` components
+  directly** rather than new rendering logic — just new row-definition
+  arrays. Annual-only, shown only under the Annual tab (matching
+  `CompoundedGrowth`'s own existing behavior, not the "always visible"
+  idea in the original plan draft — the actual codebase precedent won
+  once found, for consistency with an established pattern rather than
+  introducing a second, different annual-only-section convention).
+
+### A real accessibility bug found by the test suite, not assumed away
+Adding the two new sections broke 2 existing tests: `getByRole` calls
+for `columnheader`/`heading` named "FY2024" started matching multiple
+elements. Not a test-matching inconvenience — a genuine issue: three
+separate tables/card-stacks now each had an element literally named
+"FY2024" with nothing to tell a screen-reader user which one they were
+in. Fixed by extending both `PeriodTable` and `CardView` with an
+optional `sectionLabel` prop that qualifies the accessible name (`aria-
+label="FY2024 — Balance sheet"` for the table's column header; `"FY2024
+— Balance sheet"` as the visible card heading) while leaving the main
+financials table's plain "FY2024" untouched — the same disambiguation
+pattern this file already used for the CAGR table's row headers
+(`aria-label={`${row.label} CAGR`}`), just applied to the new column/
+card headers too.
+
+### Verified for real
+- `ruff`/`mypy` (backend); `eslint`/`tsc --noEmit`/`vitest run`
+  (frontend) — a shared test fixture (`src/test/fixtures.ts`'s
+  `makeAnnual`) needed the same 15 fields added, same as this
+  session's other `AnnualPeriod`-shape changes. Full suite: 54 files,
+  440 tests passed, including the 2 that initially broke.
+- Live browser check, real data, two different companies: RELIANCE
+  and TCS both render correct multi-year Balance Sheet and Cash Flow
+  figures. `capital_expenditures`' negative stored sign displays
+  correctly (e.g. "₹-1.23 L" for RELIANCE FY2025-26) with no special-
+  casing needed in the formatter.
+- Rebuilt and restarted `backend`/`frontend` against the live stack;
+  no migration needed (no schema change — these columns already
+  existed and were already populated).
+
+### Open items
+- None. `interest_expense` (37% coverage, notably lower than the other
+  candidate fields' 61-81%) was checked during scoping and excluded
+  from this build along with the rest of the P&L-detail fields — not
+  a balance-sheet/cash-flow item, out of this session's stated scope.

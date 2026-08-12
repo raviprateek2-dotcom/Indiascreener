@@ -43,6 +43,23 @@ export type AnnualPeriod = {
   equity_multiplier: number | null;
   operating_profit: number | null;
   opm_pct: number | null;
+  // Balance sheet and cash flow -- real, annual-only (IndianAPI never
+  // carries these for quarterly/interim periods).
+  total_assets: number | null;
+  total_liabilities: number | null;
+  total_equity: number | null;
+  total_debt: number | null;
+  cash: number | null;
+  total_current_assets: number | null;
+  total_current_liabilities: number | null;
+  total_inventory: number | null;
+  accounts_receivable: number | null;
+  accounts_payable: number | null;
+  net_ppe: number | null;
+  retained_earnings: number | null;
+  operating_cash_flow: number | null;
+  capital_expenditures: number | null;
+  fcf: number | null;
 };
 
 export type QuarterlyPeriod = {

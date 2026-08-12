@@ -228,6 +228,41 @@ def _annual_row(a: Annual) -> dict:
         ),
         "operating_profit": float(a.operating_profit) if a.operating_profit is not None else None,
         "opm_pct": float(a.opm_pct) if a.opm_pct is not None else None,
+        # Balance sheet and cash flow -- real, already-ingested fields
+        # that sat on this model unused until this session (user asked
+        # directly whether we were receiving this data; we were, it
+        # just was never exposed). Annual-only: confirmed live against
+        # /stock that IndianAPI's quarterly/interim periods never
+        # carry balance-sheet or cash-flow figures at all.
+        "total_assets": float(a.total_assets) if a.total_assets is not None else None,
+        "total_liabilities": (
+            float(a.total_liabilities) if a.total_liabilities is not None else None
+        ),
+        "total_equity": float(a.total_equity) if a.total_equity is not None else None,
+        "total_debt": float(a.total_debt) if a.total_debt is not None else None,
+        "cash": float(a.cash) if a.cash is not None else None,
+        "total_current_assets": (
+            float(a.total_current_assets) if a.total_current_assets is not None else None
+        ),
+        "total_current_liabilities": (
+            float(a.total_current_liabilities) if a.total_current_liabilities is not None else None
+        ),
+        "total_inventory": float(a.total_inventory) if a.total_inventory is not None else None,
+        "accounts_receivable": (
+            float(a.accounts_receivable) if a.accounts_receivable is not None else None
+        ),
+        "accounts_payable": (float(a.accounts_payable) if a.accounts_payable is not None else None),
+        "net_ppe": float(a.net_ppe) if a.net_ppe is not None else None,
+        "retained_earnings": (
+            float(a.retained_earnings) if a.retained_earnings is not None else None
+        ),
+        "operating_cash_flow": (
+            float(a.operating_cash_flow) if a.operating_cash_flow is not None else None
+        ),
+        "capital_expenditures": (
+            float(a.capital_expenditures) if a.capital_expenditures is not None else None
+        ),
+        "fcf": float(a.fcf) if a.fcf is not None else None,
     }
 
 

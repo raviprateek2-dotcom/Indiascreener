@@ -147,6 +147,111 @@ const QUARTERLY_ROWS: Row<QuarterlyPeriod>[] = [
   },
 ];
 
+// Real, ingested data that sat unused until this session (the user
+// asked directly whether we were receiving balance sheet/cash flow
+// data -- we were, just never exposed). Annual-only: IndianAPI's
+// quarterly/interim periods never carry these figures at all,
+// confirmed against a live /stock response, so there's no
+// QUARTERLY_ROWS equivalent and no toggle for it -- same reasoning as
+// CompoundedGrowth below, which is annual-only for the same real
+// reason and follows the same "only shown under the Annual tab"
+// convention.
+const BALANCE_SHEET_ROWS: Row<AnnualPeriod>[] = [
+  {
+    label: "Total assets",
+    render: (p) => formatIndianCurrencyScaled(p.total_assets),
+    rawValue: (p) => p.total_assets,
+    highlightYoy: true,
+  },
+  {
+    label: "Total liabilities",
+    render: (p) => formatIndianCurrencyScaled(p.total_liabilities),
+    rawValue: (p) => p.total_liabilities,
+    highlightYoy: true,
+  },
+  {
+    label: "Total equity",
+    render: (p) => formatIndianCurrencyScaled(p.total_equity),
+    rawValue: (p) => p.total_equity,
+    highlightYoy: true,
+  },
+  {
+    label: "Total debt",
+    render: (p) => formatIndianCurrencyScaled(p.total_debt),
+    rawValue: (p) => p.total_debt,
+    highlightYoy: true,
+  },
+  {
+    label: "Cash",
+    render: (p) => formatIndianCurrencyScaled(p.cash),
+    rawValue: (p) => p.cash,
+    highlightYoy: true,
+  },
+  {
+    label: "Current assets",
+    render: (p) => formatIndianCurrencyScaled(p.total_current_assets),
+    rawValue: (p) => p.total_current_assets,
+    highlightYoy: true,
+  },
+  {
+    label: "Current liabilities",
+    render: (p) => formatIndianCurrencyScaled(p.total_current_liabilities),
+    rawValue: (p) => p.total_current_liabilities,
+    highlightYoy: true,
+  },
+  {
+    label: "Inventory",
+    render: (p) => formatIndianCurrencyScaled(p.total_inventory),
+    rawValue: (p) => p.total_inventory,
+    highlightYoy: true,
+  },
+  {
+    label: "Receivables",
+    render: (p) => formatIndianCurrencyScaled(p.accounts_receivable),
+    rawValue: (p) => p.accounts_receivable,
+    highlightYoy: true,
+  },
+  {
+    label: "Payables",
+    render: (p) => formatIndianCurrencyScaled(p.accounts_payable),
+    rawValue: (p) => p.accounts_payable,
+    highlightYoy: true,
+  },
+  {
+    label: "Net PP&E",
+    render: (p) => formatIndianCurrencyScaled(p.net_ppe),
+    rawValue: (p) => p.net_ppe,
+    highlightYoy: true,
+  },
+  {
+    label: "Retained earnings",
+    render: (p) => formatIndianCurrencyScaled(p.retained_earnings),
+    rawValue: (p) => p.retained_earnings,
+    highlightYoy: true,
+  },
+];
+
+const CASH_FLOW_ROWS: Row<AnnualPeriod>[] = [
+  {
+    label: "Operating cash flow",
+    render: (p) => formatIndianCurrencyScaled(p.operating_cash_flow),
+    rawValue: (p) => p.operating_cash_flow,
+    highlightYoy: true,
+  },
+  {
+    label: "Capital expenditures",
+    render: (p) => formatIndianCurrencyScaled(p.capital_expenditures),
+    rawValue: (p) => p.capital_expenditures,
+    highlightYoy: true,
+  },
+  {
+    label: "Free cash flow",
+    render: (p) => formatIndianCurrencyScaled(p.fcf),
+    rawValue: (p) => p.fcf,
+    highlightYoy: true,
+  },
+];
+
 // Quarterly periods are one quarter apart, so a true year-on-year
 // comparison needs 4 periods back, not 1 -- QoQ and YoY are different
 // questions and the prompt asks specifically for YoY.
@@ -399,12 +504,23 @@ function PeriodTable<T>({
   periodLabel,
   caption,
   periodsBack,
+  sectionLabel,
 }: {
   rows: Row<T>[];
   periods: T[];
   periodLabel: (period: T) => string;
   caption: string;
   periodsBack: number;
+  /**
+   * Same disambiguation this file already applies to the CAGR table's
+   * row headers (see isYoyOutlier's caller below, `aria-label={...
+   * CAGR}`): when this table is one of several on the page sharing the
+   * same period labels (e.g. "FY2024" in the main table, Balance
+   * sheet, and Cash flow), the visible text stays identical but the
+   * accessible name gets qualified so a screen reader user navigating
+   * by column header can tell them apart.
+   */
+  sectionLabel?: string;
 }) {
   return (
     // Horizontal scroll rather than shrinking figures below a legible
@@ -425,6 +541,7 @@ function PeriodTable<T>({
               <th
                 key={i}
                 scope="col"
+                aria-label={sectionLabel ? `${periodLabel(period)} — ${sectionLabel}` : undefined}
                 className="px-4 py-2 text-right text-label uppercase tabular-nums text-text-secondary"
               >
                 {periodLabel(period)}
@@ -492,11 +609,22 @@ function CardView<T>({
   periods,
   periodLabel,
   periodsBack,
+  sectionLabel,
 }: {
   rows: Row<T>[];
   periods: T[];
   periodLabel: (period: T) => string;
   periodsBack: number;
+  /**
+   * Distinguishes this section's period cards from another section's
+   * identically-labelled ones (e.g. "FY2025" appears once for the main
+   * financials table and again for Balance sheet/Cash flow) -- without
+   * it, a screen reader hits several same-named headings with no way
+   * to tell them apart. Omitted for the main financials table, which
+   * owns the bare period label unqualified (existing behaviour,
+   * unchanged).
+   */
+  sectionLabel?: string;
 }) {
   // Newest first for cards -- a reader flipping through periods on a
   // phone wants the latest one up top, unlike the table's oldest-first
@@ -510,7 +638,9 @@ function CardView<T>({
           key={index}
           className="flex flex-col gap-3 rounded-md border border-border bg-surface p-4"
         >
-          <h3 className="text-card-heading text-text-primary">{periodLabel(period)}</h3>
+          <h3 className="text-card-heading text-text-primary">
+            {sectionLabel ? `${periodLabel(period)} — ${sectionLabel}` : periodLabel(period)}
+          </h3>
           <dl className="flex flex-col gap-2">
             {rows.map((row) => {
               const value = row.render(period);
@@ -538,6 +668,48 @@ function CardView<T>({
           </dl>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** A titled Balance Sheet / Cash Flow section, reusing PeriodTable/
+ * CardView exactly like the main annual table does -- same generic
+ * components, just a different rows array, same heading convention as
+ * CompoundedGrowth. */
+function FinancialSection({
+  title,
+  rows,
+  annual,
+  layout,
+  caption,
+}: {
+  title: string;
+  rows: Row<AnnualPeriod>[];
+  annual: AnnualPeriod[];
+  layout: Layout;
+  caption: string;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      <h3 className="text-label uppercase text-text-secondary">{title}</h3>
+      {layout === "table" ? (
+        <PeriodTable
+          rows={rows}
+          periods={annual}
+          periodLabel={(p) => p.fiscal_year}
+          caption={caption}
+          periodsBack={PERIODS_PER_YEAR.annual}
+          sectionLabel={title}
+        />
+      ) : (
+        <CardView
+          rows={rows}
+          periods={annual}
+          periodLabel={(p) => p.fiscal_year}
+          periodsBack={PERIODS_PER_YEAR.annual}
+          sectionLabel={title}
+        />
+      )}
     </div>
   );
 }
@@ -594,6 +766,20 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
               />
             )}
             <CompoundedGrowth annual={financials.annual} />
+            <FinancialSection
+              title="Balance sheet"
+              rows={BALANCE_SHEET_ROWS}
+              annual={financials.annual}
+              layout={layout}
+              caption="Balance sheet by fiscal year"
+            />
+            <FinancialSection
+              title="Cash flow"
+              rows={CASH_FLOW_ROWS}
+              annual={financials.annual}
+              layout={layout}
+              caption="Cash flow by fiscal year"
+            />
           </>
         ) : (
           <EmptyState basis="annual" />

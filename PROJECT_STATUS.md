@@ -6418,3 +6418,121 @@ something to keep unilaterally routing around.
 - Beta remains not usable for real closed-beta users until one of the
   above is resolved.
 - Everything else from prior sessions' open-items lists is unchanged.
+
+## Session: Cloudflare Tunnel deferred to next month; completed Prompt 15c/15d's non-beta-dependent work
+
+User's call: shelve the Cloudflare Tunnel hosting problem until next
+month rather than continue chasing it, and use this session to
+complete whatever else in Prompt 15 doesn't depend on the beta being
+live. Two of Prompt 15's four sub-parts genuinely don't: 15c's
+competitive pricing scan (interviewing beta users is the other half of
+15c, and that part is still blocked) and 15d's unit economics model.
+Both completed for real this session, plus a real health check on the
+still-running 15a soak.
+
+**15a soak — real numbers, not "seems fine"**: queried `ops.job_runs`,
+`ops.data_quality_flags`, `ops.api_usage_log` directly. Every `failed`
+row in the last 14 days is a pre-soak orphan from the 14A dev-iteration
+container restarts (already explained in a prior session, cleaned up
+by `sweep_stale_job_runs` on 2026-08-09) — **zero genuine ingestion
+failures since the soak window actually started**. `sweep_stale_job_runs`
+itself is running correctly (25 successful sweeps, most recent
+2026-08-12 03:45, today). API usage: 914 IndianAPI requests this month
+against the ~50,000/month free-tier ceiling — comfortably inside
+budget. One open data-quality flag, and it's the already-known,
+already-explained MOTHERSON `currentPrice` one from 14A, still sitting
+unreviewed in the queue as intended (that's what the queue is for, not
+a problem). Soak remains calendar-blocked, not effort-blocked — nothing
+to build here, just kept honest.
+
+**15c — competitive pricing scan (real, same-day, cited)**: fetched
+each provider's own current pricing page directly, 2026-08-12, not
+from memory or a stale search snippet (in Trendlyne's case the search
+result and the live page actually disagreed — used the live page):
+
+| Product | Monthly | Annual | Annual ₹/mo equiv. |
+|---|---|---|---|
+| Screener.in (Active Investor) | — (annual only) | ₹4,999 | ₹417 |
+| Tickertape Pro | ₹399 | ₹2,999 | ₹250 |
+| Trendlyne GuruQ (India) | ₹310 | ₹2,190 | ₹182 |
+| Tijori Finance | ₹330 | ₹3,500 | ₹292 |
+| **IndiScreener (proposed)** | **₹349** | — | — |
+
+₹349/mo lands mid-pack: above Trendlyne GuruQ and Tijori (the two
+closest feature-comparables — India-only screening/watchlists/alerts,
+no US-market or intraday scope), close to Tickertape's undiscounted
+rate, below Screener.in's implied monthly rate. Real caveat worth
+keeping: Trendlyne's backtesting and Tijori's deeper research tools
+sit above IndiScreener's current feature set at this price point
+(Prompt 22 backtesting isn't built; sector/macro research isn't in
+scope) — this scan says the price isn't obviously wrong, not that it's
+confirmed. The other half of 15c (interviewing real beta users on
+willingness to pay) is still genuinely blocked on the beta being live.
+
+**15d — unit economics model (real spreadsheet, cited assumptions)**:
+built as an actual `.xlsx`, not a markdown table pretending to be one
+— `docs/PROMPT15_UNIT_ECONOMICS.xlsx`, three tabs (Assumptions, Unit
+Economics, Competitive Scan — the 15c table above lives here too, with
+its own formula-linked reference to the proposed price). Every cost
+line is either a real, cited rate or explicitly flagged red as
+unfilled:
+
+- Razorpay: 2% + 18% GST on that fee (confirmed via razorpay.com/pricing).
+- WhatsApp Business API (India, per-message): Meta's own utility-template
+  rate (₹0.115, aggregated from several 2026 pricing guides since Meta's
+  interactive rate-card tool wasn't scrapable directly) plus a
+  conservative/realistic/high BSP-markup range (₹0.25/₹0.50/₹0.85,
+  since no BSP has actually been chosen yet — this is a real gap, not
+  an oversight).
+- Telegram: free, confirmed.
+- Kite Connect (only relevant if Prompt 24 ships): ₹500/month, confirmed
+  via Zerodha's own pricing (revised down from ₹2,000 — real, current).
+- VPS + backups + CDN: ₹2,000/month estimate, explicitly marked as an
+  estimate pending 14B's actual provider/size choice.
+- **IndianAPI subscription: left at ₹0 and flagged red** — the real
+  tier cost isn't published anywhere externally (indianapi.in's
+  pricing tab requires dashboard login, confirmed by direct fetch);
+  this is the same gap `docs/BUILD_PLAN.md` already flagged
+  ("IndianAPI's commercial terms... read the real contract, don't
+  assume"). Every downstream formula already references this cell, so
+  filling in the real number from the account's own billing page
+  recalculates the whole break-even automatically — nothing else in
+  the model needs to change.
+
+**The actual answer to the question Prompt 15d exists to answer**: at
+₹349/mo, contribution margin after GST and Razorpay fees is ₹287.53/user.
+Against that, even the *high* BSP-markup scenario (₹0.965/message) puts
+the break-even at ~298 WhatsApp alerts/month (~10/day) before a user
+stops being profitable — WhatsApp cost is not the binding constraint
+at this price for any realistic alert volume, it only bites a small
+minority of very high-frequency users. Practical recommendation for
+Prompt 20's alert-cap decision: default to Telegram (free at any
+volume), offer WhatsApp as an explicit opt-in, cap *WhatsApp*
+specifically at something comfortably under the realistic break-even
+(e.g. 10-15/day) as a margin of safety against an unverified BSP quote,
+not because the arithmetic demands it. Separately, fixed costs (VPS
+only, since IndianAPI's real cost isn't known yet) need ~7 paying
+users to break even — a real number, but a floor, not the true one,
+until IndianAPI's actual bill is filled in.
+
+Built with `openpyxl`; recalculated for real via a Linux LibreOffice
+container (the skill's own `recalc.py` doesn't run on this machine —
+native Windows Python lacks `socket.AF_UNIX`, which the script
+assumes) — verified afterward by reading back every formula cell with
+`data_only=True`: zero formula errors, every cross-sheet reference
+resolves, every computed value matches independent manual arithmetic
+(e.g. `287.53/0.965 = 297.95` ✓).
+
+### Open items
+- **IndianAPI's real subscription cost** — fill in `Assumptions!B22`
+  in `docs/PROMPT15_UNIT_ECONOMICS.xlsx` from the account's actual
+  billing page; every downstream formula already depends on it.
+- **A real BSP quote for WhatsApp** (Gupshup/Interakt/AiSensy or
+  similar) once Prompt 20's WhatsApp channel is actually being built —
+  the ₹0.25/0.50/0.85 markup range is a reported range, not a quote.
+- **A real VPS quote** once 14B's actual provider/size is chosen,
+  replacing the ₹2,000/mo estimate.
+- 15c's beta-interview half and 15b generally remain blocked on the
+  Cloudflare Tunnel hosting problem, deferred to next month per the
+  user.
+- Everything else from prior sessions' open-items lists is unchanged.

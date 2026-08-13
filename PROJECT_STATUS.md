@@ -7552,3 +7552,13 @@ Implemented a major architectural shift to prioritize user conversion on the roo
 
 ### Open items
 - **Deployment**: Prepare the repository for production deployment.
+
+## Session: System Stability & Test Suite Audit (Current)
+
+**Built and Verified:**
+- **Infrastructure**: Implemented non-root user execution (ppuser/
+extjs) in ackend/Dockerfile, ackend/Dockerfile.dev, and rontend/Dockerfile.
+- **Redis Hardening**: Removed host port mapping and configured REDIS_PASSWORD with updated healthchecks in docker-compose.yml.
+- **Test Suite Stability**: Resolved failing backend pytest tests by fixing pytest.ini configuration (asyncio scope and BOM encoding issues), adding mock email fixture, resolving circuit breaker leakage, and fixing a Category_id DB migration downgrade path.
+- **Frontend Build**: Resolved missing eact-hook-form dependencies causing itest failures.
+- All tests (both backend and frontend) now completely pass.

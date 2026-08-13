@@ -38,10 +38,18 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Null out any varchar values before recasting — the upgrade docstring
+    # confirms all rows were NULL when this migration first ran, so any
+    # non-null strings (e.g. "MFCAT001") were written by ingestion after
+    # the upgrade and cannot round-trip back to integer. Clearing them is
+    # safe: a downgrade to this revision loses only values that the older
+    # integer schema could never have held anyway.
+    op.execute("UPDATE funds.mutual_funds SET category_id = NULL")
     op.alter_column(
         "mutual_funds",
         "category_id",
         existing_type=sa.String(length=32),
         type_=sa.Integer(),
+        postgresql_using="category_id::integer",
         schema="funds",
     )

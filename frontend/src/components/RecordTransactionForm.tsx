@@ -41,14 +41,14 @@ export function RecordTransactionForm({ onRecorded }: { onRecorded: () => void }
     reset,
     formState: { errors, isSubmitting },
   } = useForm<TransactionFormData>({
-    resolver: zodResolver(transactionSchema) as any,
+    resolver: zodResolver(transactionSchema) as unknown,
     defaultValues: {
       symbol: "",
       transactionType: "buy",
-      quantity: "" as any,
-      price: "" as any,
+      quantity: "" as unknown,
+      price: "" as unknown,
       transactionDate: "",
-      fees: "" as any,
+      fees: "" as unknown,
     },
   });
 

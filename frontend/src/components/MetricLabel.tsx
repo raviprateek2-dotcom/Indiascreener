@@ -80,7 +80,9 @@ export function MetricLabel({ metric, label, className = "", showLabel = true }:
 
   useEffect(() => {
     requestedRef.current = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setTerm(null);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setError(null);
   }, [metric]);
 

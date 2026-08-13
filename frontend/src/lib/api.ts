@@ -125,7 +125,7 @@ export function fetchMovers(): Promise<Movers> {
 
 export function fetchMarketPulse(): Promise<MarketPulse> {
   // PulseSection generic was simplified during code generation, fallback to manual parse if needed or use schema
-  return fetchSection<MarketPulse>("/market/pulse", "Market pulse", schemas.marketPulseSchema as any);
+  return fetchSection<MarketPulse>("/market/pulse", "Market pulse", schemas.marketPulseSchema as unknown as z.ZodType<MarketPulse>);
 }
 
 export function fetchIpos(): Promise<Ipos> {

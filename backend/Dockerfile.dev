@@ -9,6 +9,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt requirements-dev.txt .
 RUN pip install --no-cache-dir -r requirements-dev.txt
 
+# Run as a non-root user — mirrors the production Dockerfile's non-root
+# pattern. Source is volume-mounted in docker-compose.dev.yml so this only
+# needs to match ownership of the pre-installed site-packages volume.
+RUN addgroup --system --gid 1001 appgroup \
+    && adduser --system --uid 1001 --ingroup appgroup --no-create-home appuser
+USER appuser
+
 # Source is volume-mounted in docker-compose.dev.yml — don't COPY app code
 # here, it would shadow the mount and defeat hot reload.
 

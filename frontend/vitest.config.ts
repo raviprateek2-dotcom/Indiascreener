@@ -1,5 +1,5 @@
+/// <reference types="vitest" />
 import { defineConfig } from "vitest/config";
-// @ts-ignore - TS complains about d.mts during NextJS build
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 

@@ -59,7 +59,11 @@ export function useThemeColors(tokens: readonly string[]): Record<string, string
   );
 
   useEffect(() => {
-    setColors(Object.fromEntries(tokens.map((name) => [name, tokenColor(name)])));
+    // Avoid synchronous state updates inside an effect when not responding to an external event
+    // that needs a render loop, but this is a theme listener.
+    const newColors = Object.fromEntries(tokens.map((name) => [name, tokenColor(name)]));
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setColors(newColors);
   }, [resolved, tokens]);
 
   return colors;

@@ -38,6 +38,7 @@ ingestion. Two consequences, both learned the hard way:
 from __future__ import annotations
 
 from collections.abc import Generator
+from unittest.mock import MagicMock, patch
 
 import pytest
 import redis as redis_lib
@@ -77,6 +78,42 @@ def _ensure_schema() -> None:
 @pytest.fixture(autouse=True)
 def _flush_rate_limits() -> None:
     redis_lib.from_url(settings.redis_url).flushdb()
+
+
+@pytest.fixture(autouse=True)
+def mock_email_send() -> Generator[MagicMock, None, None]:
+    """Patch resend.Emails.send for every test so no test ever hits the real
+    Resend API, regardless of whether RESEND_API_KEY is set in the environment.
+
+    Without this, tests that trigger signup/password-reset calls fail with
+    resend.exceptions.ValidationError when RESEND_API_KEY is a real key but
+    the recipient address is a synthetic @example.com test address — Resend
+    rejects those in production. The mock captures calls so tests that want
+    to assert a verification email was sent can still do so via the return
+    value.
+    """
+    with patch("resend.Emails.send", return_value={"id": "mock-email-id"}) as mock_send:
+        yield mock_send
+
+
+@pytest.fixture(autouse=True)
+def reset_circuit_breaker() -> None:
+    """Reset the module-level circuit breaker singleton between every test.
+
+    IndianApiClient shares a single _GLOBAL_CIRCUIT instance across all
+    instances. Without this reset, test_circuit_opens_after_threshold_failures
+    leaves the breaker in the OPEN state, causing every subsequent test that
+    creates an IndianApiClient to get CircuitOpenError immediately instead of
+    testing the behavior it intends to test.
+    """
+    import app.services.indianapi.client as _client_module
+
+    _client_module._GLOBAL_CIRCUIT.consecutive_failures = 0
+    _client_module._GLOBAL_CIRCUIT.opened_at = None
+    yield
+    # Reset again after the test to leave a clean state for the next one.
+    _client_module._GLOBAL_CIRCUIT.consecutive_failures = 0
+    _client_module._GLOBAL_CIRCUIT.opened_at = None
 
 
 @pytest.fixture

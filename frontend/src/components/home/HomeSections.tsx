@@ -7,7 +7,7 @@ import { MoversList } from "@/components/MoversList";
 import { NewsBriefing } from "@/components/NewsBriefing";
 import { QuickScreensGrid } from "@/components/QuickScreensGrid";
 import { StaleDataBanner } from "@/components/StaleDataBanner";
-import { Skeleton, SkeletonLines } from "@/components/Skeleton";
+import { Skeleton } from "@/components/Skeleton";
 import {
   fetchBriefing,
   fetchCommodities,
@@ -128,87 +128,97 @@ export function CommoditiesSkeleton() {
 // -----------------------------------------------------------------------------
 
 export async function HeatmapSection() {
+  let data;
   try {
-    const data = await fetchHeatmap();
-    return (
-      <>
-        <StaleDataBanner refreshedAt={data.snapshot_refreshed_at} />
-        <MarketHeatmap
-          tiles={data.tiles}
-          priced={data.priced}
-          count={data.count}
-        />
-      </>
-    );
+    data = await fetchHeatmap();
   } catch {
     return <SectionUnavailable label="The heatmap" />;
   }
+  
+  return (
+    <>
+      <StaleDataBanner refreshedAt={data.snapshot_refreshed_at} />
+      <MarketHeatmap
+        tiles={data.tiles}
+        priced={data.priced}
+        count={data.count}
+      />
+    </>
+  );
 }
 
 export async function MoversSection() {
+  let data;
   try {
-    const data = await fetchMovers();
-    return (
-      <MoversList
-        gainers={data.gainers}
-        losers={data.losers}
-        rankedFrom={data.ranked_from}
-        total={data.total}
-      />
-    );
+    data = await fetchMovers();
   } catch {
     return <SectionUnavailable label="Today's movers" />;
   }
+  
+  return (
+    <MoversList
+      gainers={data.gainers}
+      losers={data.losers}
+      rankedFrom={data.ranked_from}
+      total={data.total}
+    />
+  );
 }
 
 export async function PulseSection() {
+  let data;
   try {
-    const data = await fetchMarketPulse();
-    return <MarketPulse pulse={data} />;
+    data = await fetchMarketPulse();
   } catch {
     return <SectionUnavailable label="Market pulse" />;
   }
+  return <MarketPulse pulse={data} />;
 }
 
 export async function QuickScreensSection() {
+  let screens;
   try {
-    const data = await fetchQuickScreens();
-    return <QuickScreensGrid screens={data} />;
+    screens = await fetchQuickScreens();
   } catch {
     return <SectionUnavailable label="Quick screens" />;
   }
+  return <QuickScreensGrid screens={screens} />;
 }
 
 export async function NewsSection() {
+  let data;
   try {
-    const data = await fetchBriefing();
-    return (
-      <NewsBriefing
-        market={data.market}
-        company={data.company}
-        stale={data.stale}
-        windowDays={data.window_days}
-      />
-    );
+    data = await fetchBriefing();
   } catch {
     return <SectionUnavailable label="News" />;
   }
+  
+  return (
+    <NewsBriefing
+      market={data.market}
+      company={data.company}
+      stale={data.stale}
+      windowDays={data.window_days}
+    />
+  );
 }
 
 export async function IpoSection() {
+  let data;
   try {
-    const data = await fetchIpos();
-    return <IpoTracker upcoming={data.upcoming} listed={data.listed} />;
+    data = await fetchIpos();
   } catch {
     return <SectionUnavailable label="The IPO tracker" />;
   }
+  return <IpoTracker upcoming={data.upcoming} listed={data.listed} />;
 }
 
 export async function CommoditiesSection() {
+  let data;
   try {
-    const data = await fetchCommodities();
-    return <CommoditiesWidget commodities={data.commodities} />;
+    data = await fetchCommodities();
   } catch {
     return <SectionUnavailable label="Commodities" />;
   }
+  return <CommoditiesWidget commodities={data.commodities} />;
 }

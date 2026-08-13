@@ -164,8 +164,11 @@ def test_commodities_return_only_the_latest_row_per_symbol(db: Session) -> None:
     db.commit()
 
     commodities = {c["symbol"]: c for c in market_pulse.build_commodities(db)}
-    assert commodities["ZQGOLD"]["price"] == 105.0
-    assert commodities["ZQGOLD"]["as_of"].startswith("2026-08-03")
+    # build_commodities groups by symbol with a "contracts" list — each contract
+    # carries its own price. Since we inserted only two timestamps and the
+    # "newer" one is picked, there's exactly one contract for ZQGOLD.
+    assert commodities["ZQGOLD"]["contracts"][0]["price"] == 105.0
+    assert commodities["ZQGOLD"]["contracts"][0]["as_of"].startswith("2026-08-03")
 
 
 # Briefing fixtures are dated ahead of real ingested news on purpose.

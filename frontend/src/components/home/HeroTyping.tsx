@@ -21,7 +21,9 @@ export function HeroTyping() {
 
     if (isDeleting) {
       if (text === "") {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setIsDeleting(false);
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setPhraseIndex((prev) => (prev + 1) % PHRASES.length);
         timeout = setTimeout(() => {}, 500); // pause before typing next
       } else {

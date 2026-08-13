@@ -3,9 +3,11 @@ services:
     ports:
       - "5432:5432"
 
-  redis:
-    ports:
-      - "6379:6379"
+  # Redis port intentionally NOT published to the host in dev.
+  # requirepass is already set in docker-compose.yml; publishing 6379
+  # to the host on a shared/public network would expose it despite auth.
+  # Access Redis for debugging via: docker compose exec redis redis-cli -a <password>
+  redis: {}
 
   backend:
     build:

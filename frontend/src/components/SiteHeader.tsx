@@ -31,7 +31,7 @@ import { ThemeToggle } from "./ThemeToggle";
 import { logout as logoutRequest } from "@/lib/session";
 
 const PUBLIC_LINKS = [
-  { href: "/markets", label: "Markets" },
+  { href: "/", label: "Markets" },
   { href: "/screener", label: "Screener" },
   { href: "/discover", label: "Discover" },
   { href: "/compare", label: "Compare" },

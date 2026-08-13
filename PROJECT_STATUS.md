@@ -7517,7 +7517,9 @@ Implemented two major frontend milestones from the Build Plan:
 ### 2. Programmatic SEO & Growth Engine (Prompt 16)
 - **Hybrid Slug Routing**: Transitioned /company/[symbol] to /stocks/[slug] (e.g. TCS-tata-consultancy-services). This satisfies SEO URL descriptiveness without requiring a backend database schema migration. Added 301 redirects in 
 ext.config.js.
-- **Dynamic Sitemap**: Created sitemap.ts driven by the etchHeatmap() API to output URLs for the Nifty 100, enabled with ISR (evalidate = 3600) to gracefully handle build-time static generation attempts. Added obots.ts.
+- **Dynamic Sitemap**: Created sitemap.ts driven by the etchHeatmap() API to output URLs for the Nifty 100, enabled with ISR (
+evalidate = 3600) to gracefully handle build-time static generation attempts. Added 
+obots.ts.
 - **JSON-LD & Breadcrumbs**: Embedded Organization and BreadcrumbList schema markups into the server-rendered DOM of stock pages.
 - **Open Graph (Social Cards)**: Implemented opengraph-image.tsx using Vercel Satori to auto-generate beautiful social cards containing factual metrics (market_cap, current_price, pe) complying with Rule 8.
 - **Internal Backlinking**: Created a createStockSlug utility and mass-refactored 24 files to point internal links to the new SEO-friendly routes.
@@ -7560,5 +7562,18 @@ Implemented a major architectural shift to prioritize user conversion on the roo
 extjs) in ackend/Dockerfile, ackend/Dockerfile.dev, and rontend/Dockerfile.
 - **Redis Hardening**: Removed host port mapping and configured REDIS_PASSWORD with updated healthchecks in docker-compose.yml.
 - **Test Suite Stability**: Resolved failing backend pytest tests by fixing pytest.ini configuration (asyncio scope and BOM encoding issues), adding mock email fixture, resolving circuit breaker leakage, and fixing a Category_id DB migration downgrade path.
-- **Frontend Build**: Resolved missing eact-hook-form dependencies causing itest failures.
+- **Frontend Build**: Resolved missing 
+eact-hook-form dependencies causing itest failures.
 - All tests (both backend and frontend) now completely pass.
+
+## Session: Prompt 14A, 15a & UI Stabilization (Current)
+
+**Built and Verified:**
+- **Ingestion Soak (Prompt 15a)**: Addressed global circuit breaker timeout leaks on the IndianAPI caused by 22 "poison pill" inactive tickers. Programmatically deactivated these from the DB, allowing full ingestion of 77 Nifty 100 tickers. Achieved 24,447 price history rows and ~2,000 fundamentals rows, completely resolving infinite skeleton loading bugs in UI.
+- **Backup Drill (Prompt 14A)**: Executed local production backup (ops/backup.sh) and restore drill (ops/restore_drill.sh) into a standalone scratch database. Verified mathematical row-count parity to prove data stability.
+- **UI & UX Stabilization**:
+  - Entirely removed the old buggy page.tsx with its redundant HeroSearch and integrated markets/page.tsx as the default landing page for a dense, professional start.
+  - Resolved a stubborn Command Palette 404 navigation bug by invalidating the indiscreener:recent-searches cache key. This purged stale URLs from user browsers that were preventing successful lookups to dynamically generated Next.js slugs like RELIANCE-reliance-industries-ltd.
+  
+**Open items:**
+- **Prompt 14B (Staging & CD) / 15b (Closed Beta Tunnel)**: Ready to proceed with the next phase of deployment for public testing and staging environments.

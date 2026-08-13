@@ -108,7 +108,7 @@ export default function RootLayout({
           (ThemeToggle, PriceChart, the Recharts components) reads the
           same context value rather than computing its own, which is the
           only way they stay in sync with each other. */}
-      <body className="bg-base text-text-primary font-sans">
+      <body className="bg-base text-text-primary font-sans" suppressHydrationWarning>
         <RouteAnnouncer />
         <ThemeProvider>
           <SessionProvider>

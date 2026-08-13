@@ -21,7 +21,7 @@ export function Footer() {
           
           <div className="flex flex-col gap-3">
             <h3 className="text-label uppercase text-text-primary">Product</h3>
-            <Link href="/markets" className="text-body text-text-secondary hover:text-text-primary transition-colors">Markets</Link>
+            <Link href="/" className="text-body text-text-secondary hover:text-text-primary transition-colors">Markets</Link>
             <Link href="/screener" className="text-body text-text-secondary hover:text-text-primary transition-colors">Screener</Link>
             <Link href="/compare" className="text-body text-text-secondary hover:text-text-primary transition-colors">Compare</Link>
             <Link href="/funds" className="text-body text-text-secondary hover:text-text-primary transition-colors">Funds</Link>

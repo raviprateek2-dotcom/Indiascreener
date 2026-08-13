@@ -12,7 +12,7 @@ export function HeroSearch() {
   }, []);
 
   function triggerSearch() {
-    window.dispatchEvent(
+    document.dispatchEvent(
       new KeyboardEvent("keydown", { key: "k", metaKey: true })
     );
   }

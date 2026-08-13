@@ -45,24 +45,25 @@ export function CommoditiesWidget({ commodities }: { commodities: CommodityQuote
           All contracts
         </Link>
       </div>
-      <dl className="flex flex-wrap gap-x-8 gap-y-3">
+      <div className="flex w-full items-center gap-4 overflow-x-auto rounded-xl border border-border bg-surface p-4">
         {commodities.map((quote) => {
           const nearest = quote.contracts[0] ?? null;
           return (
-            <div key={quote.symbol} className="flex flex-col gap-0.5">
+            <div
+              key={quote.symbol}
+              className="flex min-w-[140px] shrink-0 flex-col gap-0.5 rounded-lg border border-border/50 bg-base px-3 py-2"
+            >
               <dt className="text-label uppercase text-text-secondary">{quote.symbol}</dt>
-              <dd className="text-body tabular-nums text-text-primary">
+              <dd className="text-body font-medium tabular-nums text-text-primary">
                 {nearest?.price == null ? EM_DASH : formatRatio(nearest.price)}
               </dd>
-              {/* Per-quote, not per-page: commodities ingest on their own
-                  cadence and must not inherit the equity data's freshness. */}
               <dd className="text-label text-text-secondary">
                 {nearest ? formatDate(nearest.as_of) : EM_DASH}
               </dd>
             </div>
           );
         })}
-      </dl>
+      </div>
     </section>
   );
 }

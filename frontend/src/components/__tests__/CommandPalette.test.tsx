@@ -82,9 +82,9 @@ describe("CommandPalette", () => {
     const item = await screen.findByText("Tata Consultancy Services Ltd.");
     fireEvent.click(item);
 
-    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/company/TCS"));
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/stocks/TCS-tata-consultancy-services-ltd"));
     const stored = JSON.parse(window.localStorage.getItem("indiscreener:recent-searches") ?? "[]");
-    expect(stored[0]).toMatchObject({ href: "/company/TCS", label: "Tata Consultancy Services Ltd." });
+    expect(stored[0]).toMatchObject({ href: "/stocks/TCS-tata-consultancy-services-ltd", label: "Tata Consultancy Services Ltd." });
   });
 
   it("navigates to a preset screen via the existing share-link URL scheme", async () => {
@@ -99,7 +99,7 @@ describe("CommandPalette", () => {
   it("shows a Recent group on the next open, from a prior real selection", async () => {
     window.localStorage.setItem(
       "indiscreener:recent-searches",
-      JSON.stringify([{ label: "Tata Consultancy Services Ltd.", sublabel: "TCS", href: "/company/TCS" }]),
+      JSON.stringify([{ label: "Tata Consultancy Services Ltd.", sublabel: "TCS", href: "/stocks/TCS-tata-consultancy-services-ltd" }]),
     );
     renderPalette();
     fireEvent.click(screen.getByRole("button", { name: /open command palette/i }));

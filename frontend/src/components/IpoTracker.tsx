@@ -28,7 +28,7 @@ function IpoRow({ ipo }: { ipo: Ipo }) {
             produce a dead link. */}
         {ipo.symbol ? (
           <Link
-            href={`/company/${ipo.symbol}`}
+            href={`/stocks/${ipo.symbol}`}
             className="text-body text-text-primary underline decoration-border underline-offset-4 transition-colors hover:decoration-accent"
           >
             {ipo.company_name}
@@ -66,9 +66,14 @@ function Column({ heading, ipos }: { heading: string; ipos: Ipo[] }) {
         </p>
       ) : (
         <ul className="flex flex-col">
-          {ipos.map((ipo) => (
+          {ipos.slice(0, 3).map((ipo) => (
             <IpoRow key={ipo.company_name} ipo={ipo} />
           ))}
+          {ipos.length > 3 && (
+            <li className="py-2 text-label text-text-secondary">
+              + {ipos.length - 3} more {heading.toLowerCase()}
+            </li>
+          )}
         </ul>
       )}
     </div>

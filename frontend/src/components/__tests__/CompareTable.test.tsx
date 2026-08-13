@@ -53,7 +53,7 @@ describe("CompareTable", () => {
     render(<CompareTable compare={makeCompare()} />);
     expect(screen.getByRole("link", { name: "ZQ One" })).toHaveAttribute(
       "href",
-      "/company/ZQONE",
+      "/stocks/ZQONE",
     );
   });
 

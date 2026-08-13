@@ -91,7 +91,7 @@ export function CompareTable({ compare }: { compare: CustomCompare }) {
                 {compare.results.map((row) => (
                   <th key={row.symbol} scope="col" className="px-4 py-2 text-right">
                     <Link
-                      href={`/company/${row.symbol}`}
+                      href={`/stocks/${row.symbol}`}
                       className="text-text-primary underline decoration-border underline-offset-4 transition-colors hover:decoration-accent"
                     >
                       {row.name}

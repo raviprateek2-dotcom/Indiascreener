@@ -101,7 +101,7 @@ describe("MarketHeatmap", () => {
     render(<MarketHeatmap tiles={[tile()]} priced={1} count={1} />);
     expect(screen.getByRole("link", { name: /ZQ Alpha Ltd/i })).toHaveAttribute(
       "href",
-      "/company/ZQA",
+      "/stocks/ZQA-zq-alpha-ltd",
     );
   });
 

@@ -13,78 +13,69 @@
  * discovered one row at a time.
  */
 
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 
 import { importTransactionsCsv, recordTransaction } from "@/lib/session";
+
+const transactionSchema = z.object({
+  symbol: z.string().min(1, "Enter a symbol").transform(val => val.trim().toUpperCase()),
+  transactionType: z.enum(["buy", "sell"]),
+  quantity: z.coerce.number().positive("Quantity must be positive"),
+  price: z.coerce.number().min(0, "Price can't be negative"),
+  transactionDate: z.string().min(1, "Choose a date"),
+  fees: z.string().optional().transform(val => (val && val.trim() ? Number(val) : null)).refine(val => val === null || val >= 0, "Fees cannot be negative"),
+});
+
+type TransactionFormData = z.infer<typeof transactionSchema>;
 
 const CSV_COLUMNS_HINT =
   "symbol,transaction_type,quantity,price,transaction_date,fees";
 
 export function RecordTransactionForm({ onRecorded }: { onRecorded: () => void }) {
-  const [symbol, setSymbol] = useState("");
-  const [transactionType, setTransactionType] = useState<"buy" | "sell">("buy");
-  const [quantity, setQuantity] = useState("");
-  const [price, setPrice] = useState("");
-  const [transactionDate, setTransactionDate] = useState("");
-  const [fees, setFees] = useState("");
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<TransactionFormData>({
+    resolver: zodResolver(transactionSchema) as any,
+    defaultValues: {
+      symbol: "",
+      transactionType: "buy",
+      quantity: "" as any,
+      price: "" as any,
+      transactionDate: "",
+      fees: "" as any,
+    },
+  });
+
   const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
   const [importErrors, setImportErrors] = useState<string[]>([]);
   const [importing, setImporting] = useState(false);
   const [importedCount, setImportedCount] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function onSubmit(data: TransactionFormData) {
     setFormError(null);
 
-    const parsedQuantity = Number(quantity);
-    const parsedPrice = Number(price);
-    if (!symbol.trim()) {
-      setFormError("Enter a company symbol.");
-      return;
-    }
-    if (!Number.isFinite(parsedQuantity) || parsedQuantity <= 0) {
-      setFormError("Quantity must be a positive number.");
-      return;
-    }
-    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
-      setFormError("Price can't be negative.");
-      return;
-    }
-    if (!transactionDate) {
-      setFormError("Choose a transaction date.");
-      return;
-    }
-    const parsedFees = fees.trim() ? Number(fees) : null;
-    if (parsedFees !== null && (isNaN(parsedFees) || parsedFees < 0)) {
-      setFormError("Fees cannot be negative.");
-      return;
-    }
-
-    setSubmitting(true);
     try {
       await recordTransaction({
-        symbol: symbol.trim().toUpperCase(),
-        transaction_type: transactionType,
-        quantity: parsedQuantity,
-        price: parsedPrice,
-        transaction_date: transactionDate,
-        fees: parsedFees,
+        symbol: data.symbol,
+        transaction_type: data.transactionType,
+        quantity: data.quantity,
+        price: data.price,
+        transaction_date: data.transactionDate,
+        fees: data.fees as number | null,
       });
-      setSymbol("");
-      setQuantity("");
-      setPrice("");
-      setTransactionDate("");
-      setFees("");
+      reset();
       onRecorded();
     } catch (caught) {
-      // The server's own reason -- "Unknown symbol: 'ZZZ'" is actionable,
-      // a generic "couldn't save" isn't.
       setFormError(caught instanceof Error ? caught.message : "Couldn't record that transaction.");
     }
-    setSubmitting(false);
   }
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -116,7 +107,7 @@ export function RecordTransactionForm({ onRecorded }: { onRecorded: () => void }
 
   return (
     <div className="flex flex-col gap-6">
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+      <form onSubmit={handleSubmit(onSubmit as any)} className="flex flex-col gap-4" noValidate>
         {formError ? (
           <p
             role="alert"
@@ -127,17 +118,17 @@ export function RecordTransactionForm({ onRecorded }: { onRecorded: () => void }
         ) : null}
 
         <div className="flex flex-wrap items-end gap-3">
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5 relative">
             <label htmlFor="txn-symbol" className="text-label uppercase text-text-secondary">
               Symbol
             </label>
             <input
               id="txn-symbol"
-              value={symbol}
-              onChange={(e) => setSymbol(e.target.value)}
+              {...register("symbol")}
               placeholder="TCS"
-              className="w-32 rounded-md border border-border bg-surface px-3 py-2 text-body uppercase text-text-primary focus:border-accent focus:outline-none"
+              className={`w-32 rounded-md border bg-surface px-3 py-2 text-body uppercase text-text-primary focus:border-accent focus:outline-none ${errors.symbol ? 'border-loss' : 'border-border'}`}
             />
+            {errors.symbol && <span className="absolute -bottom-5 left-0 text-xs text-loss w-max">{errors.symbol.message}</span>}
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -146,25 +137,23 @@ export function RecordTransactionForm({ onRecorded }: { onRecorded: () => void }
               <label className="flex items-center gap-2 text-body text-text-primary">
                 <input
                   type="radio"
-                  name="txn-type"
-                  checked={transactionType === "buy"}
-                  onChange={() => setTransactionType("buy")}
+                  value="buy"
+                  {...register("transactionType")}
                 />
                 Buy
               </label>
               <label className="flex items-center gap-2 text-body text-text-primary">
                 <input
                   type="radio"
-                  name="txn-type"
-                  checked={transactionType === "sell"}
-                  onChange={() => setTransactionType("sell")}
+                  value="sell"
+                  {...register("transactionType")}
                 />
                 Sell
               </label>
             </div>
           </div>
 
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5 relative">
             <label htmlFor="txn-quantity" className="text-label uppercase text-text-secondary">
               Quantity
             </label>
@@ -173,13 +162,13 @@ export function RecordTransactionForm({ onRecorded }: { onRecorded: () => void }
               type="number"
               min={0}
               step="any"
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-              className="w-28 rounded-md border border-border bg-surface px-3 py-2 text-body tabular-nums text-text-primary focus:border-accent focus:outline-none"
+              {...register("quantity")}
+              className={`w-28 rounded-md border bg-surface px-3 py-2 text-body tabular-nums text-text-primary focus:border-accent focus:outline-none ${errors.quantity ? 'border-loss' : 'border-border'}`}
             />
+            {errors.quantity && <span className="absolute -bottom-5 left-0 text-xs text-loss w-max">{errors.quantity.message}</span>}
           </div>
 
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5 relative">
             <label htmlFor="txn-price" className="text-label uppercase text-text-secondary">
               Price
             </label>
@@ -188,26 +177,26 @@ export function RecordTransactionForm({ onRecorded }: { onRecorded: () => void }
               type="number"
               min={0}
               step="any"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              className="w-28 rounded-md border border-border bg-surface px-3 py-2 text-body tabular-nums text-text-primary focus:border-accent focus:outline-none"
+              {...register("price")}
+              className={`w-28 rounded-md border bg-surface px-3 py-2 text-body tabular-nums text-text-primary focus:border-accent focus:outline-none ${errors.price ? 'border-loss' : 'border-border'}`}
             />
+            {errors.price && <span className="absolute -bottom-5 left-0 text-xs text-loss w-max">{errors.price.message}</span>}
           </div>
 
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5 relative">
             <label htmlFor="txn-date" className="text-label uppercase text-text-secondary">
               Date
             </label>
             <input
               id="txn-date"
               type="date"
-              value={transactionDate}
-              onChange={(e) => setTransactionDate(e.target.value)}
-              className="rounded-md border border-border bg-surface px-3 py-2 text-body text-text-primary focus:border-accent focus:outline-none"
+              {...register("transactionDate")}
+              className={`rounded-md border bg-surface px-3 py-2 text-body text-text-primary focus:border-accent focus:outline-none ${errors.transactionDate ? 'border-loss' : 'border-border'}`}
             />
+            {errors.transactionDate && <span className="absolute -bottom-5 left-0 text-xs text-loss w-max">{errors.transactionDate.message}</span>}
           </div>
 
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5 relative">
             <label htmlFor="txn-fees" className="text-label uppercase text-text-secondary">
               Fees (optional)
             </label>
@@ -216,18 +205,18 @@ export function RecordTransactionForm({ onRecorded }: { onRecorded: () => void }
               type="number"
               min={0}
               step="any"
-              value={fees}
-              onChange={(e) => setFees(e.target.value)}
-              className="w-24 rounded-md border border-border bg-surface px-3 py-2 text-body tabular-nums text-text-primary focus:border-accent focus:outline-none"
+              {...register("fees")}
+              className={`w-24 rounded-md border bg-surface px-3 py-2 text-body tabular-nums text-text-primary focus:border-accent focus:outline-none ${errors.fees ? 'border-loss' : 'border-border'}`}
             />
+            {errors.fees && <span className="absolute -bottom-5 left-0 text-xs text-loss w-max">{errors.fees.message}</span>}
           </div>
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={isSubmitting}
             className="rounded-md bg-accent px-4 py-2.5 text-body font-medium text-[color:theme(colors.base)] transition-opacity hover:opacity-90 disabled:opacity-60"
           >
-            {submitting ? "Adding…" : "Add transaction"}
+            {isSubmitting ? "Adding…" : "Add transaction"}
           </button>
         </div>
       </form>

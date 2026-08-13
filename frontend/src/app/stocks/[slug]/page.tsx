@@ -12,30 +12,43 @@
  */
 
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import type { Metadata } from "next";
+
+import dynamic from "next/dynamic";
 
 import { CompanyActions } from "@/components/CompanyActions";
 import { CorporateActionsTimeline } from "@/components/CorporateActionsTimeline";
 import { Disclaimer } from "@/components/Disclaimer";
-import { DuPontBreakdown } from "@/components/DuPontBreakdown";
 import { NewsFeed } from "@/components/NewsFeed";
 import { Observations } from "@/components/Observations";
 import { PeerComparison } from "@/components/PeerComparison";
-import { PriceChart } from "@/components/PriceChart";
-import { FinancialsTable } from "@/components/FinancialsTable";
-import { ShareholdingTrend } from "@/components/ShareholdingTrend";
 import { SnapshotHeader } from "@/components/SnapshotHeader";
-import { ValuationHistory } from "@/components/ValuationHistory";
+
+import {
+  PriceChart,
+  FinancialsTable,
+  DuPontBreakdown,
+  ShareholdingTrend,
+  ValuationHistory
+} from "@/components/ClientDynamicComponents";
 import { fetchCompanyDetail, fetchPriceSeries } from "@/lib/api";
 
 type PageProps = {
-  params: Promise<{ symbol: string }>;
+  params: Promise<{ slug: string }>;
 };
+
+function parseSymbolFromSlug(slug: string): string {
+  // If the slug is "TCS-tata-consultancy-services", it will return "TCS"
+  // If the slug is just "TCS", it will return "TCS"
+  return slug.split("-")[0].toUpperCase();
+}
 
 export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
-  const { symbol } = await params;
+  const { slug } = await params;
+  const symbol = parseSymbolFromSlug(slug);
   const company = await fetchCompanyDetail(symbol);
 
   if (!company) {
@@ -61,12 +74,20 @@ export async function generateMetadata({
       title: `${company.name} (${company.symbol})`,
       description,
       type: "website",
+      siteName: "IndiScreener",
+      locale: "en_IN",
+    },
+    twitter: {
+      card: "summary",
+      title: `${company.name} (${company.symbol})`,
+      description,
     },
   };
 }
 
 export default async function CompanyDetailPage({ params }: PageProps) {
-  const { symbol } = await params;
+  const { slug } = await params;
+  const symbol = parseSymbolFromSlug(slug);
   // Fetched together rather than sequentially -- the chart's first
   // render shouldn't wait on the detail request to finish.
   const [company, priceSeries] = await Promise.all([
@@ -78,8 +99,78 @@ export default async function CompanyDetailPage({ params }: PageProps) {
     notFound();
   }
 
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: company.name,
+    tickerSymbol: company.symbol,
+    url: `https://indiscreener.com/stocks/${slug}`,
+  };
+
+  const breadcrumbLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Home",
+        item: "https://indiscreener.com/",
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Stocks",
+        item: "https://indiscreener.com/screener",
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: company.name,
+        item: `https://indiscreener.com/stocks/${slug}`,
+      },
+    ],
+  };
+
   return (
     <main className="mx-auto max-w-6xl px-6 py-10 lg:px-8 lg:py-14">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+      />
+
+      <nav aria-label="Breadcrumb" className="mb-6">
+        <ol className="flex items-center space-x-2 text-sm text-text-secondary">
+          <li>
+            <Link href="/" className="hover:text-text-primary transition-colors">
+              Home
+            </Link>
+          </li>
+          <li>
+            <span aria-hidden="true" className="mx-2">
+              /
+            </span>
+          </li>
+          <li>
+            <Link href="/screener" className="hover:text-text-primary transition-colors">
+              Stocks
+            </Link>
+          </li>
+          <li>
+            <span aria-hidden="true" className="mx-2">
+              /
+            </span>
+          </li>
+          <li className="text-text-primary font-medium" aria-current="page">
+            {company.symbol}
+          </li>
+        </ol>
+      </nav>
+
       <SnapshotHeader company={company} />
 
       {/* A client island on a server-rendered page: only this strip is

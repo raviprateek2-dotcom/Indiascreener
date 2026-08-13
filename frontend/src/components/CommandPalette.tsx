@@ -28,6 +28,7 @@
 import { Command } from "cmdk";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createStockSlug } from "@/lib/slugify";
 
 import { useSession } from "./SessionProvider";
 import { useTheme } from "./ThemeProvider";
@@ -215,10 +216,10 @@ export function CommandPalette() {
                     key={c.symbol}
                     value={`stock ${c.symbol} ${c.name}`}
                     onSelect={() =>
-                      go(`/company/${c.symbol}`, {
+                      go(`/stocks/${createStockSlug(c.symbol, c.name)}`, {
                         label: c.name,
                         sublabel: c.symbol,
-                        href: `/company/${c.symbol}`,
+                        href: `/stocks/${createStockSlug(c.symbol, c.name)}`,
                       })
                     }
                     className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-body text-text-primary aria-selected:bg-elevated"

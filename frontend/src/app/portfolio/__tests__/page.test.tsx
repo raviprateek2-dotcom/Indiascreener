@@ -246,7 +246,7 @@ describe("PortfolioPage", () => {
     fireEvent.change(screen.getByLabelText(/^date$/i), { target: { value: "2025-02-01" } });
     fireEvent.click(screen.getByRole("button", { name: /add transaction/i }));
 
-    expect(await screen.findByText(/quantity must be a positive number/i)).toBeInTheDocument();
+    expect(await screen.findByText(/quantity must be positive/i)).toBeInTheDocument();
     expect(mocks.recordTransaction).not.toHaveBeenCalled();
   });
 

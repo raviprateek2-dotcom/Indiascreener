@@ -31,7 +31,7 @@ describe("IpoTracker", () => {
     expect(screen.queryByRole("link", { name: "ZQ Newco Ltd" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "ZQ Listed Ltd" })).toHaveAttribute(
       "href",
-      "/company/ZQL",
+      "/stocks/ZQL",
     );
   });
 

@@ -745,7 +745,7 @@ export default function ScreenerPage() {
                     >
                       <th scope="row" className="py-3 pr-4 text-left font-normal">
                         <Link
-                          href={`/company/${String(company.symbol)}`}
+                          href={`/stocks/${String(company.symbol)}`}
                           className="text-body text-text-primary underline decoration-border underline-offset-4 hover:decoration-accent"
                         >
                           {String(company.name ?? company.symbol)}

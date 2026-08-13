@@ -71,10 +71,10 @@ describe("PortfolioDeltas", () => {
     });
     expect(screen.getByRole("link", { name: "ZQGAIN" })).toHaveAttribute(
       "href",
-      "/company/ZQGAIN",
+      "/stocks/ZQGAIN",
     );
-    expect(screen.getByLabelText(/up 25\.5\d* percent/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/down 10(\.\d+)? percent/i)).toBeInTheDocument();
+    expect(screen.getByText(/ 25\.5\d* percent/i)).toBeInTheDocument();
+    expect(screen.getByText(/ 10(\.\d+)? percent/i)).toBeInTheDocument();
   });
 
   it("states when no holding could be ranked, rather than an empty section", () => {

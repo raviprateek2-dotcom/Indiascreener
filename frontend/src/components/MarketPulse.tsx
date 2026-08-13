@@ -66,7 +66,7 @@ function ItemRow({ item }: { item: PulseItem }) {
     <li className="flex items-baseline justify-between gap-3 border-b border-border/40 py-2 last:border-b-0">
       {symbol ? (
         <Link
-          href={`/company/${symbol}`}
+          href={`/stocks/${symbol}`}
           className="min-w-0 flex-1 truncate text-body text-text-primary underline decoration-border underline-offset-4 transition-colors hover:decoration-accent"
         >
           {name}

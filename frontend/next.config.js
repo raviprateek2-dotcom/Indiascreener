@@ -28,4 +28,13 @@ export default withSentryConfig(nextConfig, {
   sourcemaps: {
     disable: true,
   },
+  async redirects() {
+    return [
+      {
+        source: "/company/:slug",
+        destination: "/stocks/:slug",
+        permanent: true, // 301 redirect for SEO
+      },
+    ];
+  },
 });

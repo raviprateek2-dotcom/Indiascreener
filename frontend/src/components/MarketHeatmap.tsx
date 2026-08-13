@@ -42,6 +42,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { createStockSlug } from "@/lib/slugify";
 
 import { Treemap } from "./Treemap";
 import { EM_DASH, formatIndianCurrencyScaled, formatPercent } from "@/lib/format";
@@ -115,7 +116,7 @@ function Tile({ tile }: { tile: HeatmapTile }) {
 
   return (
     <Link
-      href={`/company/${tile.symbol}`}
+      href={`/stocks/${createStockSlug(tile.symbol, tile.name)}`}
       aria-label={label}
       title={`${tile.name} · ${formatIndianCurrencyScaled(tile.market_cap)}`}
       className={[

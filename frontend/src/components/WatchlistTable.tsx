@@ -89,7 +89,7 @@ export function WatchlistTable({
             <tr key={item.symbol} className="border-b border-border/40 last:border-b-0">
               <th scope="row" className="py-3 pr-4 text-left font-normal">
                 <Link
-                  href={`/company/${item.symbol}`}
+                  href={`/stocks/${item.symbol}`}
                   className="text-body text-text-primary underline decoration-border underline-offset-4 hover:decoration-accent"
                 >
                   {item.name ?? item.symbol}

@@ -18,7 +18,10 @@
  */
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 
 import { useSession } from "./SessionProvider";
 import { ApiError, login, signup } from "@/lib/session";
@@ -36,77 +39,75 @@ const CONSENT_VERSION = "v1";
 // rule on its own.
 const MIN_PASSWORD_LENGTH = 10;
 
+const loginSchema = z.object({
+  email: z.string().min(1, "Email is required").email("Invalid email address"),
+  password: z.string().min(1, "Password is required"),
+  consent: z.boolean().optional(),
+});
+
+const signupSchema = loginSchema.extend({
+  password: z.string().min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`),
+  consent: z.boolean().refine((val) => val === true, "You must agree to the terms to create an account"),
+});
+
+type AuthFormData = z.infer<typeof signupSchema>;
+
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
   const { refresh } = useSession();
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [consent, setConsent] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
   const isSignup = mode === "signup";
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError(null);
-    setSubmitting(true);
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<AuthFormData>({
+    resolver: zodResolver(isSignup ? signupSchema : loginSchema) as any,
+    defaultValues: {
+      email: "",
+      password: "",
+      consent: false,
+    },
+  });
+
+  const [apiError, setApiError] = useState<string | null>(null);
+
+  async function onSubmit(data: AuthFormData) {
+    setApiError(null);
 
     try {
-      if (!email) {
-        setError("Email is required");
-        setSubmitting(false);
-        return;
-      }
-      if (!password) {
-        setError("Password is required");
-        setSubmitting(false);
-        return;
-      }
-      if (isSignup && password.length < MIN_PASSWORD_LENGTH) {
-        setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
-        setSubmitting(false);
-        return;
-      }
-      if (isSignup && !consent) {
-        setError("You must agree to the terms to create an account");
-        setSubmitting(false);
-        return;
-      }
-
       if (isSignup) {
         await signup({
-          email,
-          password,
-          consent_given: consent,
+          email: data.email,
+          password: data.password,
+          consent_given: data.consent as boolean,
           consent_version: CONSENT_VERSION,
         });
       } else {
-        await login(email, password);
+        await login(data.email, data.password);
       }
       await refresh();
       router.push("/");
     } catch (caught) {
-      setError(
+      setApiError(
         caught instanceof ApiError
           ? caught.message
           : "Couldn't reach the server. Check your connection and try again.",
       );
-      setSubmitting(false);
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
-      {error ? (
+    <form onSubmit={handleSubmit(onSubmit as any)} className="flex flex-col gap-5" noValidate>
+      {apiError ? (
         // role="alert" so it's announced when it appears, rather than
         // being a colour change a screen reader never mentions.
         <p
           role="alert"
           className="rounded-md border-l-4 border-loss bg-surface px-4 py-3 text-body text-text-primary"
         >
-          {error}
+          {apiError}
         </p>
       ) : null}
 
@@ -114,13 +115,13 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         <span className="text-label uppercase text-text-secondary">Email</span>
         <input
           type="email"
-          name="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
+          {...register("email")}
           autoComplete="email"
           className="rounded-md border border-border bg-surface px-3 py-2 text-body text-text-primary focus:border-accent focus:outline-none"
         />
+        {errors.email && (
+          <span className="text-sm text-loss" role="alert">{errors.email.message}</span>
+        )}
       </label>
 
       {/* The hint is a sibling of the label, not a child of it. Inside
@@ -133,15 +134,14 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           <span className="text-label uppercase text-text-secondary">Password</span>
           <input
             type="password"
-            name="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            minLength={isSignup ? MIN_PASSWORD_LENGTH : undefined}
+            {...register("password")}
             autoComplete={isSignup ? "new-password" : "current-password"}
             aria-describedby={isSignup ? "password-hint" : undefined}
             className="rounded-md border border-border bg-surface px-3 py-2 text-body text-text-primary focus:border-accent focus:outline-none"
           />
+          {errors.password && (
+            <span className="text-sm text-loss" role="alert">{errors.password.message}</span>
+          )}
         </label>
         {isSignup ? (
           <span id="password-hint" className="text-label text-text-secondary">
@@ -156,22 +156,25 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         <label className="flex items-start gap-3">
           <input
             type="checkbox"
-            checked={consent}
-            onChange={(e) => setConsent(e.target.checked)}
-            required
+            {...register("consent")}
             className="mt-1"
           />
-          <span className="text-body text-text-secondary">
-            I understand IndiScreener is an informational tool, not investment
-            advice, and I agree to my account data being stored so the service
-            can work.
-          </span>
+          <div className="flex flex-col">
+            <span className="text-body text-text-secondary">
+              I understand IndiScreener is an informational tool, not investment
+              advice, and I agree to my account data being stored so the service
+              can work.
+            </span>
+            {errors.consent && (
+              <span className="text-sm text-loss mt-1" role="alert">{errors.consent.message}</span>
+            )}
+          </div>
         </label>
       ) : null}
 
       <button
         type="submit"
-        disabled={submitting}
+        disabled={isSubmitting}
         /* The dark foreground is written as an explicit theme lookup
            because `text-base` is ambiguous: Tailwind ships it as a
            font-size utility, and this config also defines a `base`
@@ -180,7 +183,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
            one control that carries the accent colour. */
         className="rounded-md bg-accent px-4 py-2.5 text-body font-medium text-[color:theme(colors.base)] transition-opacity hover:opacity-90 disabled:opacity-60"
       >
-        {submitting
+        {isSubmitting
           ? isSignup
             ? "Creating account…"
             : "Signing in…"

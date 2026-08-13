@@ -6,9 +6,11 @@ import { OfflineBanner } from "@/components/OfflineBanner";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
 import { SessionProvider } from "@/components/SessionProvider";
 import { SiteHeader } from "@/components/SiteHeader";
+import { Footer } from "@/components/Footer";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { UmamiScript } from "@/components/UmamiScript";
 import { WebVitals } from "@/components/WebVitals";
+import { RouteAnnouncer } from "@/components/RouteAnnouncer";
 import { themeInitScript } from "@/lib/theme";
 
 // Design system typography — see tailwind.config.cjs and
@@ -37,6 +39,19 @@ export const metadata: Metadata = {
     capable: true,
     statusBarStyle: "black-translucent",
     title: "IndiScreener",
+  },
+  openGraph: {
+    title: "IndiScreener",
+    description: "Fundamental and technical stock screening for Nifty 100 Indian listed companies.",
+    url: "https://indiscreener.com",
+    siteName: "IndiScreener",
+    locale: "en_IN",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "IndiScreener",
+    description: "Fundamental and technical stock screening for Nifty 100 Indian listed companies.",
   },
 };
 
@@ -94,11 +109,13 @@ export default function RootLayout({
           same context value rather than computing its own, which is the
           only way they stay in sync with each other. */}
       <body className="bg-base text-text-primary font-sans">
+        <RouteAnnouncer />
         <ThemeProvider>
           <SessionProvider>
             <OfflineBanner />
             <SiteHeader />
             {children}
+            <Footer />
           </SessionProvider>
         </ThemeProvider>
         <ServiceWorkerRegistration />

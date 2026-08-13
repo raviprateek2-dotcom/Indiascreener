@@ -45,7 +45,7 @@ function ArticleRow({ article }: { article: BriefingArticle }) {
       )}
       {article.symbol ? (
         <Link
-          href={`/company/${article.symbol}`}
+          href={`/stocks/${article.symbol}`}
           className="w-fit text-label text-text-secondary underline decoration-border underline-offset-4 hover:decoration-accent"
         >
           {article.symbol}

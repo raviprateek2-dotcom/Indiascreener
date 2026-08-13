@@ -26,7 +26,7 @@
  */
 
 import Link from "next/link";
-import { useCallback, useState, useEffect } from "react";
+import { useCallback, useState, useEffect, useOptimistic, useTransition } from "react";
 
 import { useSession } from "./SessionProvider";
 import { trackWatchlistAdd, trackWatchlistRemove } from "@/lib/analytics";
@@ -54,26 +54,38 @@ export function CompanyActions({ symbol, name }: { symbol: string; name: string 
       ? (watchlist.data?.items.find((item) => item.symbol === symbol) ?? null)
       : null;
 
+  const [optimisticEntry, addOptimisticEntry] = useOptimistic(
+    entry,
+    (state, newEntry: typeof entry) => newEntry
+  );
+  
+  const [isPending, startTransition] = useTransition();
+
   async function toggle() {
-    setPending(true);
     setError(null);
-    try {
-      if (entry) {
-        await removeFromWatchlist(entry.id);
-        trackWatchlistRemove(symbol);
-      } else {
-        await addToWatchlist(symbol);
-        trackWatchlistAdd(symbol);
+    const wasInWatchlist = !!optimisticEntry;
+    
+    startTransition(async () => {
+      // Optimsitically update
+      addOptimisticEntry(wasInWatchlist ? null : { id: -1, symbol, added_at: new Date().toISOString() } as any);
+      
+      try {
+        if (wasInWatchlist && entry) {
+          await removeFromWatchlist(entry.id);
+          trackWatchlistRemove(symbol);
+        } else if (!wasInWatchlist) {
+          await addToWatchlist(symbol);
+          trackWatchlistAdd(symbol);
+        }
+        watchlist.reload();
+      } catch (caught) {
+        setError(
+          caught instanceof Error
+            ? caught.message
+            : "That couldn't be saved. Nothing has changed.",
+        );
       }
-      watchlist.reload();
-    } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : "That couldn't be saved. Nothing has changed.",
-      );
-    }
-    setPending(false);
+    });
   }
 
   if (status === "checking") {
@@ -103,27 +115,27 @@ export function CompanyActions({ symbol, name }: { symbol: string; name: string 
         <button
           type="button"
           onClick={toggle}
-          disabled={pending || watchlist.loading}
+          disabled={isPending || watchlist.loading}
           // The label states the action, not the state: "Watching" alone
           // would leave a screen-reader user unsure whether pressing it
           // adds or removes.
           aria-label={
-            entry
+            optimisticEntry
               ? `Remove ${name} from your watchlist`
               : `Add ${name} to your watchlist`
           }
           className={[
             "rounded-md px-4 py-2 text-body transition-colors",
             effectivelyMobile ? "flex-1" : "",
-            entry
+            optimisticEntry
               ? "border border-border text-text-primary hover:bg-elevated"
               : "bg-accent font-medium text-[color:theme(colors.base)] hover:opacity-90",
             "disabled:opacity-60",
           ].join(" ")}
         >
-          {pending
+          {isPending
             ? "Saving…"
-            : entry
+            : optimisticEntry
               ? "On your watchlist · Remove"
               : "Add to watchlist"}
         </button>

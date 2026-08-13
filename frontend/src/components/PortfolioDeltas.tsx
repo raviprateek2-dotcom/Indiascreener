@@ -132,7 +132,7 @@ function MoverRow({ mover }: { mover: PortfolioMover }) {
   return (
     <li className="flex items-baseline justify-between gap-4 border-b border-border/40 py-2 last:border-b-0">
       <Link
-        href={`/company/${mover.symbol}`}
+        href={`/stocks/${mover.symbol}`}
         className="min-w-0 flex-1 truncate text-body text-text-primary underline decoration-border underline-offset-4 transition-colors hover:decoration-accent"
       >
         {mover.symbol}

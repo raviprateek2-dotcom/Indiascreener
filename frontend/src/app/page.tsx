@@ -1,180 +1,118 @@
-/**
- * Home page -- BUILD_PLAN.md Prompt 6; reordered in Prompt 19 per
- * BUILD_PLAN_V2's "Home order: palette -> index ribbon -> treemap ->
- * Market Pulse -> quick-screens grid with live match counts -> results
- * calendar -> news -> IPOs."
- *
- * Two items from that order are deliberately absent, not silently
- * dropped:
- * - **Index ribbon**: no genuine Nifty-index-level data source exists
- *   (see market_data.py's IndexHistory docstring -- a decision from
- *   Prompt 3, re-confirmed rather than re-litigated here). Flagged for
- *   a fresh check as a follow-up task rather than faked with a proxy.
- * - **Results calendar**: no data model or ingestion for earnings/
- *   results dates exists anywhere in this codebase. Also flagged as a
- *   follow-up rather than built on invented data.
- * The command palette itself lives in SiteHeader (global, in every
- * page's header), not here.
- *
- * Two sections that were fully built on the backend but never actually
- * called by this app are wired in for the first time: the quick-screens
- * grid (GET /screener/presets/live, Prompt 19's own new endpoint) and
- * the news briefing (GET /market/briefing, built in Prompt 7 and never
- * consumed until now).
- *
- * Movers and Commodities aren't named in BUILD_PLAN_V2's order list but
- * were already real, working sections -- kept rather than dropped,
- * placed where they read naturally (movers beside the heatmap they
- * summarise; commodities last, as the supporting widget its own
- * docstring already calls it).
- *
- * Sections are fetched with `allSettled`, not `all`. They come from
- * different ingestion paths with different cadences and can fail
- * independently -- a stale commodities feed shouldn't blank the heatmap.
- * A section that rejects renders its own failure state and the rest of
- * the page stands.
- */
-
 import type { Metadata } from "next";
 
-import { CommoditiesWidget } from "@/components/CommoditiesWidget";
-import { Disclaimer } from "@/components/Disclaimer";
-import { IpoTracker } from "@/components/IpoTracker";
-import { MarketHeatmap } from "@/components/MarketHeatmap";
-import { MarketPulse } from "@/components/MarketPulse";
-import { MoversList } from "@/components/MoversList";
-import { NewsBriefing } from "@/components/NewsBriefing";
-import { OnboardingBanner } from "@/components/OnboardingBanner";
-import { QuickScreensGrid } from "@/components/QuickScreensGrid";
-import { StaleDataBanner } from "@/components/StaleDataBanner";
-import {
-  fetchBriefing,
-  fetchCommodities,
-  fetchHeatmap,
-  fetchIpos,
-  fetchMarketPulse,
-  fetchMovers,
-  fetchQuickScreens,
-} from "@/lib/api";
+import { HeroTyping } from "@/components/home/HeroTyping";
+import { HeroSearch } from "@/components/home/HeroSearch";
 
-/**
- * Rendered per request, not prerendered at build time.
- *
- * Without this the page builds as static (ISR). During `docker build`
- * the backend isn't running, so every section's fetch rejects,
- * `allSettled` catches them, and the HTML baked into the image is one
- * where all five sections read "couldn't be loaded" -- served to the
- * first visitors after each deploy until revalidation replaces it. The
- * build passes precisely *because* the error handling works, which is
- * what makes it easy to miss.
- *
- * This is live market data on the page most likely to be a first
- * impression, so per-request is correct anyway. The upstream calls keep
- * their own `revalidate: 300`, so the backend isn't hit on every view.
- */
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "IndiScreener — Nifty 100 stock screening",
   description:
-    "Fundamental and technical screening for Nifty 100 Indian listed companies. Today's movers, sector heatmap and company fundamentals. Informational only — not investment advice.",
+    "Fundamental and technical screening for Nifty 100 Indian listed companies. Navigate markets at the speed of thought. Informational only — not investment advice.",
 };
 
-function SectionUnavailable({ label }: { label: string }) {
+export default function Home() {
   return (
-    <section className="pt-10">
-      <p className="rounded-md border-l-4 border-warning bg-surface px-4 py-3 text-body text-text-secondary">
-        {label} couldn&apos;t be loaded right now. The rest of the page is
-        unaffected.
-      </p>
-    </section>
-  );
-}
+    <main className="flex flex-col items-center">
+      {/* Section A: Minimal Hero & Search */}
+      <section className="flex w-full flex-col items-center justify-center px-6 py-20 lg:py-32 bg-gradient-to-b from-base to-surface/30">
+        <div className="flex w-full max-w-4xl flex-col items-center gap-8 text-center">
+          <h1 className="font-display text-4xl leading-tight text-text-primary sm:text-5xl lg:text-6xl">
+            <HeroTyping />
+            <br />
+            at the speed of thought.
+          </h1>
+          
+          <p className="max-w-2xl text-lg text-text-secondary">
+            Zero clutter. Zero noise. Just signal. The fastest fundamental screener for Indian equities.
+          </p>
 
-export default async function Home() {
-  const [heatmap, movers, pulse, quickScreens, briefing, ipos, commodities] =
-    await Promise.allSettled([
-      fetchHeatmap(),
-      fetchMovers(),
-      fetchMarketPulse(),
-      fetchQuickScreens(),
-      fetchBriefing(),
-      fetchIpos(),
-      fetchCommodities(),
-    ]);
+          <HeroSearch />
 
-  return (
-    <main className="mx-auto max-w-6xl px-6 py-10 lg:px-8 lg:py-14">
-      <header className="flex flex-col gap-2 pb-6">
-        <h1 className="font-display text-hero text-text-primary">IndiScreener</h1>
-        <p className="text-body text-text-secondary">
-          Fundamental and technical screening for Nifty 100 companies.
-        </p>
-      </header>
+          <div className="mt-4 flex items-center justify-center gap-2 text-label text-text-secondary">
+            <span>100% Free</span>
+            <span>&bull;</span>
+            <span>No credit card required</span>
+            <span>&bull;</span>
+            <span>Data powered by NSE/BSE</span>
+          </div>
+        </div>
+      </section>
 
-      <OnboardingBanner />
+      {/* Section B: Product Preview */}
+      <section className="w-full px-6 py-12 lg:px-8 max-w-6xl -mt-8 relative z-10">
+        <div className="rounded-xl border border-border bg-surface p-2 shadow-2xl backdrop-blur-sm">
+          <div className="rounded-lg border border-border/50 bg-base p-6 md:p-12 aspect-[16/9] flex items-center justify-center relative overflow-hidden">
+            {/* Minimal mockup illustration */}
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-accent/10 via-base to-base" />
+            <div className="relative flex flex-col gap-4 w-full max-w-3xl">
+              <div className="h-8 w-1/3 rounded bg-elevated" />
+              <div className="h-64 w-full rounded border border-border bg-surface" />
+              <div className="flex gap-4">
+                <div className="h-24 w-1/4 rounded bg-elevated" />
+                <div className="h-24 w-1/4 rounded bg-elevated" />
+                <div className="h-24 w-1/4 rounded bg-elevated" />
+                <div className="h-24 w-1/4 rounded bg-elevated" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-      {heatmap.status === "fulfilled" ? (
-        <StaleDataBanner refreshedAt={heatmap.value.snapshot_refreshed_at} />
-      ) : null}
+      {/* Section C: Feature Showcase */}
+      <section className="w-full max-w-6xl px-6 py-20 lg:px-8 lg:py-32">
+        <div className="flex flex-col items-center gap-4 text-center pb-16">
+          <h2 className="font-display text-3xl text-text-primary sm:text-4xl">Why IndiScreener?</h2>
+          <p className="max-w-xl text-body text-text-secondary">
+            Built for power users who demand speed, accuracy, and beauty.
+          </p>
+        </div>
 
-      {heatmap.status === "fulfilled" ? (
-        <MarketHeatmap
-          tiles={heatmap.value.tiles}
-          priced={heatmap.value.priced}
-          count={heatmap.value.count}
-        />
-      ) : (
-        <SectionUnavailable label="The heatmap" />
-      )}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
+          <div className="flex flex-col gap-3 items-center text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-accent/10 text-accent mb-2">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            </div>
+            <h3 className="text-xl font-medium text-text-primary">Lightning Fast</h3>
+            <p className="text-body text-text-secondary">
+              Navigate markets instantly. Press <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-sm text-text-primary">⌘K</kbd> to jump anywhere in milliseconds.
+            </p>
+          </div>
 
-      {movers.status === "fulfilled" ? (
-        <MoversList
-          gainers={movers.value.gainers}
-          losers={movers.value.losers}
-          rankedFrom={movers.value.ranked_from}
-          total={movers.value.total}
-        />
-      ) : (
-        <SectionUnavailable label="Today's movers" />
-      )}
+          <div className="flex flex-col gap-3 items-center text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-accent/10 text-accent mb-2">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12V7H5a2 2 0 0 1-2-2 2 2 0 0 1 2-2h14v4"/><path d="M3 15h18v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6Z"/></svg>
+            </div>
+            <h3 className="text-xl font-medium text-text-primary">Deep Fundamentals</h3>
+            <p className="text-body text-text-secondary">
+              Access 10+ years of pristine financial data, ratios, and peer comparisons for Nifty 100 stocks.
+            </p>
+          </div>
 
-      {pulse.status === "fulfilled" ? (
-        <MarketPulse pulse={pulse.value} />
-      ) : (
-        <SectionUnavailable label="Market pulse" />
-      )}
+          <div className="flex flex-col gap-3 items-center text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-accent/10 text-accent mb-2">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+            </div>
+            <h3 className="text-xl font-medium text-text-primary">Beautifully Ad-Free</h3>
+            <p className="text-body text-text-secondary">
+              Zero flashing banners. Zero popups. Just a meticulously crafted dark/light mode interface.
+            </p>
+          </div>
+        </div>
+      </section>
 
-      {quickScreens.status === "fulfilled" ? (
-        <QuickScreensGrid screens={quickScreens.value} />
-      ) : (
-        <SectionUnavailable label="Quick screens" />
-      )}
-
-      {briefing.status === "fulfilled" ? (
-        <NewsBriefing
-          market={briefing.value.market}
-          company={briefing.value.company}
-          stale={briefing.value.stale}
-          windowDays={briefing.value.window_days}
-        />
-      ) : (
-        <SectionUnavailable label="News" />
-      )}
-
-      {ipos.status === "fulfilled" ? (
-        <IpoTracker upcoming={ipos.value.upcoming} listed={ipos.value.listed} />
-      ) : (
-        <SectionUnavailable label="The IPO tracker" />
-      )}
-
-      {commodities.status === "fulfilled" ? (
-        <CommoditiesWidget commodities={commodities.value.commodities} />
-      ) : (
-        <SectionUnavailable label="Commodities" />
-      )}
-
-      <Disclaimer />
+      {/* Section D: Final CTA */}
+      <section className="w-full max-w-4xl px-6 py-20 text-center">
+        <div className="rounded-2xl border border-border bg-surface p-10 md:p-16 flex flex-col items-center gap-6 shadow-sm">
+          <h2 className="font-display text-3xl text-text-primary sm:text-4xl">Ready to find your next winner?</h2>
+          <p className="text-body text-text-secondary max-w-lg">
+            Join thousands of investors using IndiScreener to cut through the noise and make data-driven decisions.
+          </p>
+          <a href="/signup" className="mt-4 rounded-lg bg-accent px-8 py-3 font-medium text-base text-black transition-transform hover:scale-105 active:scale-95">
+            Create your free account
+          </a>
+        </div>
+      </section>
     </main>
   );
 }

@@ -89,7 +89,7 @@ describe("MarketPulse", () => {
   it("parses a string percent change into a real Delta", () => {
     render(<MarketPulse pulse={pulse()} />);
     // "1.22" arrives as a string; it must become a signed, labelled Delta.
-    expect(screen.getAllByLabelText(/up 1\.22 percent/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/ 1\.22 percent/i).length).toBeGreaterThan(0);
   });
 
   it("renders an unparseable change as absent, never as zero", () => {

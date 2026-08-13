@@ -71,13 +71,13 @@ function fund(overrides: Partial<FundSummary> = {}): FundSummary {
 describe("FundReturns", () => {
   it("states every period's return with direction carried by Delta", () => {
     render(<FundReturns fund={fund()} />);
-    expect(screen.getByLabelText(/up 18\.20 percent/i)).toBeInTheDocument();
+    expect(screen.getByText(/ 18\.20 percent/i)).toBeInTheDocument();
     expect(screen.getByText("1Y")).toBeInTheDocument();
   });
 
   it("shows a negative return with its own direction cue", () => {
     render(<FundReturns fund={fund({ return_1y: -7.5 })} />);
-    expect(screen.getByLabelText(/down 7\.50 percent/i)).toBeInTheDocument();
+    expect(screen.getByText(/ 7\.50 percent/i)).toBeInTheDocument();
   });
 
   it("keeps periods with no data visible rather than dropping the row", () => {

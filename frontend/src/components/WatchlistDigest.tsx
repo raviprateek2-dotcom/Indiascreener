@@ -54,7 +54,7 @@ export function WatchlistDigest({ digest }: { digest: Digest }) {
                 className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border/40 py-2.5 last:border-b-0"
               >
                 <Link
-                  href={`/company/${move.symbol}`}
+                  href={`/stocks/${move.symbol}`}
                   className="text-body text-text-primary underline decoration-border underline-offset-4 hover:decoration-accent"
                 >
                   {move.symbol}

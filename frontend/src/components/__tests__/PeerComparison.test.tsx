@@ -21,7 +21,7 @@ describe("PeerComparison", () => {
     );
     expect(screen.getByRole("link", { name: "ZQ Peer Industries" })).toHaveAttribute(
       "href",
-      "/company/ZQPEER",
+      "/stocks/ZQPEER-zq-peer-industries",
     );
   });
 

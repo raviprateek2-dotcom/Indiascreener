@@ -40,7 +40,7 @@ describe("NewsBriefing", () => {
         windowDays={3}
       />,
     );
-    expect(screen.getByRole("link", { name: "TCS" })).toHaveAttribute("href", "/company/TCS");
+    expect(screen.getByRole("link", { name: "TCS" })).toHaveAttribute("href", "/stocks/TCS");
   });
 
   it("links the headline out to the real source, opened in a new tab", () => {

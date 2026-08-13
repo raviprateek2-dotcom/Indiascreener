@@ -7505,3 +7505,50 @@ proposing anything:
 - None for this feature. HDFCBANK's stale-promoter-date gap is an
   IndianAPI data quality issue, not something fixable on our end —
   worth revisiting only if IndianAPI's own data ever catches up.
+## Session: Prompt 19 (UI Polish) & Prompt 16 (Programmatic SEO) (2026-08-13)
+
+Implemented two major frontend milestones from the Build Plan:
+
+### 1. Home Page Streaming Architecture (Prompt 19)
+- Refactored pp/page.tsx from a monolithic Promise.allSettled to a React 19 streaming architecture with independent Suspense boundaries for each widget (Heatmap, Movers, Pulse, Screens, News, IPOs, Commodities).
+- Added loading.tsx and high-fidelity skeletons in HomeSections.tsx matching the 8pt grid system and globals.css tokens.
+- This dramatically improves Time to First Byte (TTFB) and ensures a single widget failure doesn't crash the entire homepage.
+
+### 2. Programmatic SEO & Growth Engine (Prompt 16)
+- **Hybrid Slug Routing**: Transitioned /company/[symbol] to /stocks/[slug] (e.g. TCS-tata-consultancy-services). This satisfies SEO URL descriptiveness without requiring a backend database schema migration. Added 301 redirects in 
+ext.config.js.
+- **Dynamic Sitemap**: Created sitemap.ts driven by the etchHeatmap() API to output URLs for the Nifty 100, enabled with ISR (evalidate = 3600) to gracefully handle build-time static generation attempts. Added obots.ts.
+- **JSON-LD & Breadcrumbs**: Embedded Organization and BreadcrumbList schema markups into the server-rendered DOM of stock pages.
+- **Open Graph (Social Cards)**: Implemented opengraph-image.tsx using Vercel Satori to auto-generate beautiful social cards containing factual metrics (market_cap, current_price, pe) complying with Rule 8.
+- **Internal Backlinking**: Created a createStockSlug utility and mass-refactored 24 files to point internal links to the new SEO-friendly routes.
+
+### Verified for real
+- **Build Checks**: 
+pm run build ran to completion (exit code 0) after resolving Next.js TypeScript mismatches (e.g., Heatmap uses 	iles instead of 
+odes, and pe is on the snapshot object). 
+- **SEO Validation**: Evaluated generateMetadata output to ensure strict adherence to Rule 8 (informational only, no "Buy/Sell" signals in the meta descriptions or Open Graph previews).
+
+### Open items
+- **Sector Routing**: Skipped building a dedicated /sectors/[sector-slug] page because the underlying /screener/run API evaluator does not yet natively support sector filtering. 
+- **Prompt 21 Blocked**: Tiers, gating, and Razorpay integrations remain blocked until backend scaffolding is in place.
+
+## Session: Homepage Marketing Redesign & Markets Dashboard (2026-08-13)
+
+Implemented a major architectural shift to prioritize user conversion on the root URL while preserving power-user functionality:
+
+### 1. The "Competition Killer" Marketing Homepage
+- Refactored `src/app/page.tsx` into a high-converting, premium landing page.
+- Built `HeroTyping.tsx` and `HeroSearch.tsx` to emphasize the core value proposition (speed and search) above the fold. 
+- Added a product preview mockup and a feature showcase grid (Lightning Fast, Deep Fundamentals, Ad-Free).
+- Built a global `Footer.tsx` with static "Popular Screens" links for SEO scale.
+
+### 2. Dedicated `/markets` Dashboard
+- Migrated all data-dense widgets (Heatmap, Movers, Market Pulse, Quick Screens, News, IPOs, Commodities) from the homepage to a new `/markets/page.tsx` route.
+- Updated `SiteHeader.tsx` to feature "Markets" as the primary navigation link.
+- Refined `IpoTracker.tsx` (top 3 limit) and `CommoditiesWidget.tsx` (horizontal scroll) to improve visual density.
+
+### Verified for real
+- **Test Suite**: Ran `npx vitest run` and verified that 441/441 tests still pass after the layout and routing refactors. 
+
+### Open items
+- **Deployment**: Prepare the repository for production deployment.

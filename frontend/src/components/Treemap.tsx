@@ -117,7 +117,7 @@ function Tile({
 
   return (
     <Link
-      href={`/company/${tile.symbol}`}
+      href={`/stocks/${tile.symbol}`}
       aria-label={label}
       title={`${tile.name} · ${formatIndianCurrencyScaled(tile.market_cap)}`}
       style={{ flexGrow: weight, flexBasis: 0, backgroundColor: background }}

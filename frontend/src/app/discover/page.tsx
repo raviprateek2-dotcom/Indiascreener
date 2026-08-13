@@ -12,7 +12,6 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 
 import { CloneScreenButton } from "@/components/CloneScreenButton";
-import { Disclaimer } from "@/components/Disclaimer";
 import { ReportScreenButton } from "@/components/ReportScreenButton";
 import { SkeletonLines } from "@/components/Skeleton";
 import { formatDate } from "@/lib/format";
@@ -116,8 +115,6 @@ export default function DiscoverPage() {
           ))}
         </ul>
       )}
-
-      <Disclaimer />
     </main>
   );
 }

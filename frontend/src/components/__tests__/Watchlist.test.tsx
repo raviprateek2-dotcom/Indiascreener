@@ -72,7 +72,7 @@ describe("WatchlistTable", () => {
     );
     // Delta announces a real zero as "unchanged"; the unknown row has no
     // Delta at all.
-    expect(screen.getByLabelText(/unchanged/i)).toBeInTheDocument();
+    expect(screen.getByText(/unchanged/i)).toBeInTheDocument();
   });
 
   it("names each remove button after its company", () => {

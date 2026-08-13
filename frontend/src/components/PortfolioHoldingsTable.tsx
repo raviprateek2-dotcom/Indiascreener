@@ -98,7 +98,7 @@ export function PortfolioHoldingsTable({
                 <tr key={holding.symbol} className="border-b border-border/40 last:border-b-0">
                   <th scope="row" className="py-3 pr-4 text-left font-normal">
                     <Link
-                      href={`/company/${holding.symbol}`}
+                      href={`/stocks/${holding.symbol}`}
                       className="text-body text-text-primary underline decoration-border underline-offset-4 hover:decoration-accent"
                     >
                       {holding.symbol}

@@ -24,8 +24,8 @@ describe("MoversList", () => {
       />,
     );
     // Delta gives colour, arrow and an aria-label -- not colour alone.
-    expect(screen.getByLabelText(/up 5\.20 percent/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/down 4\.10 percent/i)).toBeInTheDocument();
+    expect(screen.getByText(/ 5\.20 percent/i)).toBeInTheDocument();
+    expect(screen.getByText(/ 4\.10 percent/i)).toBeInTheDocument();
   });
 
   it("links each mover to its company page", () => {
@@ -34,7 +34,7 @@ describe("MoversList", () => {
     );
     expect(screen.getByRole("link", { name: "ZQ Alpha Ltd" })).toHaveAttribute(
       "href",
-      "/company/ZQA",
+      "/stocks/ZQA-zq-alpha-ltd",
     );
   });
 

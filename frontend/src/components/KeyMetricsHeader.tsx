@@ -3,7 +3,7 @@
 /**
  * Editable key-metrics header — BUILD_PLAN_V2 Prompt 18c.
  *
- * The server-rendered page (app/company/[symbol]/page.tsx) always ships
+ * The server-rendered page (app/stocks/[symbol]/page.tsx) always ships
  * `initialKeyMetrics`: the platform default, computed cookie-lessly so
  * the cached SSR HTML is identical for every visitor. This component is
  * the client island that swaps in a signed-in visitor's own selection

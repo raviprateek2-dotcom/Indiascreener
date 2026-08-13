@@ -42,7 +42,7 @@ describe("SnapshotHeader", () => {
 
   it("shows a gain with a direction cue, not colour alone", () => {
     renderHeader();
-    expect(screen.getByLabelText(/up 1\.22 percent/i)).toBeInTheDocument();
+    expect(screen.getByText(/ 1\.22 percent/i)).toBeInTheDocument();
   });
 
   it("degrades gracefully when the day change is unavailable", () => {

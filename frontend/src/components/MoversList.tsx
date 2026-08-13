@@ -19,13 +19,14 @@ import Link from "next/link";
 
 import { Delta } from "./Delta";
 import { formatCurrency } from "@/lib/format";
+import { createStockSlug } from "@/lib/slugify";
 import type { Mover } from "@/lib/types";
 
 function MoverRow({ mover }: { mover: Mover }) {
   return (
     <li className="flex items-baseline justify-between gap-4 border-b border-border/40 py-2 last:border-b-0">
       <Link
-        href={`/company/${mover.symbol}`}
+        href={`/stocks/${createStockSlug(mover.symbol, mover.name)}`}
         className="min-w-0 flex-1 truncate text-body text-text-primary underline decoration-border underline-offset-4 transition-colors hover:decoration-accent"
       >
         {mover.name}

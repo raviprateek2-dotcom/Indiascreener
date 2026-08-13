@@ -35,6 +35,7 @@
 import Link from "next/link";
 
 import { EM_DASH, formatIndianCurrencyScaled, formatMetricValue, formatRatio } from "@/lib/format";
+import { createStockSlug } from "@/lib/slugify";
 import type { Peer, PeerPercentile } from "@/lib/types";
 
 function PercentileBar({ percentile }: { percentile: PeerPercentile }) {
@@ -148,8 +149,8 @@ export function PeerComparison({
                   <tr key={peer.symbol} className="border-b border-border/40">
                     <th scope="row" className="py-2.5 pr-6 text-left font-normal">
                       <Link
-                        href={`/company/${peer.symbol}`}
-                        className="text-text-primary underline decoration-border underline-offset-4 transition-colors hover:decoration-accent"
+                        href={`/stocks/${createStockSlug(peer.symbol, peer.name)}`}
+                        className="truncate font-medium text-text-primary underline decoration-border/50 underline-offset-4 hover:decoration-accent"
                       >
                         {peer.name}
                       </Link>

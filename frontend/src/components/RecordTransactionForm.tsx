@@ -57,6 +57,11 @@ export function RecordTransactionForm({ onRecorded }: { onRecorded: () => void }
       setFormError("Choose a transaction date.");
       return;
     }
+    const parsedFees = fees.trim() ? Number(fees) : null;
+    if (parsedFees !== null && (isNaN(parsedFees) || parsedFees < 0)) {
+      setFormError("Fees cannot be negative.");
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -66,7 +71,7 @@ export function RecordTransactionForm({ onRecorded }: { onRecorded: () => void }
         quantity: parsedQuantity,
         price: parsedPrice,
         transaction_date: transactionDate,
-        fees: fees.trim() ? Number(fees) : null,
+        fees: parsedFees,
       });
       setSymbol("");
       setQuantity("");

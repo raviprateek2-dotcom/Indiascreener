@@ -26,7 +26,7 @@
  * page. Revisit once Slice D defines a real glossary-term route.
  */
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { trackMetricTooltip } from "@/lib/analytics";
 import { fetchGlossaryTerm } from "@/lib/session";
@@ -77,6 +77,12 @@ export function MetricLabel({ metric, label, className = "", showLabel = true }:
   // (`term || loading`) can't do this because `loading` only updates on
   // the next render, one tick after the check would need it.
   const requestedRef = useRef(false);
+
+  useEffect(() => {
+    requestedRef.current = false;
+    setTerm(null);
+    setError(null);
+  }, [metric]);
 
   const handleOpenChange = useCallback(
     (open: boolean) => {

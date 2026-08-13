@@ -54,6 +54,27 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     setSubmitting(true);
 
     try {
+      if (!email) {
+        setError("Email is required");
+        setSubmitting(false);
+        return;
+      }
+      if (!password) {
+        setError("Password is required");
+        setSubmitting(false);
+        return;
+      }
+      if (isSignup && password.length < MIN_PASSWORD_LENGTH) {
+        setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
+        setSubmitting(false);
+        return;
+      }
+      if (isSignup && !consent) {
+        setError("You must agree to the terms to create an account");
+        setSubmitting(false);
+        return;
+      }
+
       if (isSignup) {
         await signup({
           email,

@@ -35,20 +35,8 @@ export function Delta({ value, format = "percent", decimals = 2, className = "" 
   const ariaLabel = `${direction} ${magnitude}${format === "percent" ? " percent" : ""}`;
 
   return (
-    <span
-      // A bare <span> defaults to the ARIA "generic" role, and current
-      // ARIA rules (correctly, per a real axe-core finding during
-      // Prompt 19.9's accessibility pass) disallow `aria-label` on a
-      // generic role -- it has no accessible-name-bearing semantics to
-      // attach the label to. `role="text"` (a de-facto,
-      // widely-supported role for exactly this "one accessible name
-      // for a visually-composed run of text" case) gives it one,
-      // without changing anything about how this renders or how
-      // existing tests query it.
-      role="text"
-      className={`tabular-nums font-sans ${colorClass} ${className}`}
-      aria-label={ariaLabel}
-    >
+    <span className={`tabular-nums font-sans ${colorClass} ${className}`}>
+      <span className="sr-only">{ariaLabel}</span>
       <span aria-hidden="true">
         {arrow} {sign}
         {magnitude}

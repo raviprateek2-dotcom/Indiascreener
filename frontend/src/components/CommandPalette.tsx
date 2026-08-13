@@ -102,18 +102,21 @@ export function CommandPalette() {
   }, [loadedOnce]);
 
   useEffect(() => {
+    if (open) {
+      openPalette();
+    }
+  }, [open, openPalette]);
+
+  useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setOpen((prev) => {
-          if (!prev) openPalette();
-          return !prev;
-        });
+        setOpen((prev) => !prev);
       }
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [openPalette]);
+  }, []);
 
   function go(href: string, entry?: RecentEntry) {
     if (entry) pushRecent(entry);

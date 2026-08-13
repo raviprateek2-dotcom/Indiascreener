@@ -70,6 +70,9 @@ class _CircuitState:
     opened_at: float | None = None
 
 
+_GLOBAL_CIRCUIT = _CircuitState()
+
+
 class IndianApiClient:
     def __init__(self, transport: httpx.AsyncBaseTransport | None = None) -> None:
         # `transport` is test-only — lets tests inject httpx.MockTransport
@@ -81,7 +84,7 @@ class IndianApiClient:
             timeout=20.0,
             transport=transport,
         )
-        self._circuit = _CircuitState()
+        self._circuit = _GLOBAL_CIRCUIT
 
     async def aclose(self) -> None:
         await self._client.aclose()

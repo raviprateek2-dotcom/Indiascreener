@@ -44,7 +44,11 @@ function IpoRow({ ipo }: { ipo: Ipo }) {
         {ipo.issue_size ? <span>{ipo.issue_size}</span> : null}
         {ipo.open_date || ipo.close_date ? (
           <span className="tabular-nums">
-            {formatDate(ipo.open_date)} — {formatDate(ipo.close_date)}
+            {ipo.open_date && ipo.close_date
+              ? `${formatDate(ipo.open_date)} — ${formatDate(ipo.close_date)}`
+              : ipo.open_date
+                ? `Opens ${formatDate(ipo.open_date)}`
+                : `Closes ${formatDate(ipo.close_date)}`}
           </span>
         ) : null}
       </div>

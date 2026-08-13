@@ -17,7 +17,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 
 import { useSession } from "./SessionProvider";
 import { verifyEmail } from "@/lib/session";
@@ -48,8 +48,12 @@ export function VerifyEmailPanel() {
    */
   const status: Status = !token ? MISSING_TOKEN : (result ?? { state: "checking" });
 
+  const calledRef = useRef(false);
+
   useEffect(() => {
     if (!token) return;
+    if (calledRef.current) return;
+    calledRef.current = true;
 
     let cancelled = false;
     void verifyEmail(token)

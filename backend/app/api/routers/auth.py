@@ -23,7 +23,7 @@ annotation instead of the module-wide future import.
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_client_ip, get_current_user, get_db, verify_csrf
@@ -47,7 +47,7 @@ from app.schemas.auth import (
     LoginRequest,
     MessageResponse,
     PasswordResetConfirmRequest,
-    PasswordResetRequestRequest,
+    PasswordResetRequest,
     SignupRequest,
     UserPublic,
 )
@@ -60,6 +60,9 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 def _issue_session(db: Session, request: Request, response: Response, account: Account) -> None:
     """Creates a refresh token row, issues fresh access/refresh/csrf
     cookies. Shared by signup, login, and refresh."""
+
+    # Prune expired tokens globally so the table doesn't grow unbounded
+    db.execute(delete(RefreshToken).where(RefreshToken.expires_at < datetime.now(UTC)))
     raw_refresh = generate_opaque_token()
     db.add(
         RefreshToken(
@@ -250,7 +253,7 @@ def verify_email(token: str, db: Session = Depends(get_db)) -> MessageResponse:
 @router.post("/password-reset/request", response_model=MessageResponse)
 @limiter.limit(settings.rate_limit_password_reset)
 def request_password_reset(
-    request: Request, body: PasswordResetRequestRequest, db: Session = Depends(get_db)
+    request: Request, body: PasswordResetRequest, db: Session = Depends(get_db)
 ) -> MessageResponse:
     account = db.execute(select(Account).where(Account.email == body.email)).scalar_one_or_none()
 
@@ -305,12 +308,11 @@ def confirm_password_reset(
 
     # Revoke every existing refresh token for this account — a password
     # reset should end every other session, not just this request.
-    for token_row in db.execute(
-        select(RefreshToken).where(
-            RefreshToken.user_id == account.id, RefreshToken.revoked_at.is_(None)
-        )
-    ).scalars():
-        token_row.revoked_at = now
+    db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == account.id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
 
     db.commit()
     audit.record_event(

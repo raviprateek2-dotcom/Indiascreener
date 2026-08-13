@@ -52,7 +52,7 @@ echo "[deploy] $ENVIRONMENT_NAME -> $IMAGE_TAG_ARG"
 # ever touches in that file. Every other value is set by hand once at
 # setup time (see .env.prod.example / .env.staging.example).
 if grep -q '^IMAGE_TAG=' .env; then
-  sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=${IMAGE_TAG_ARG}/" .env
+  sed -i "s|^IMAGE_TAG=.*|IMAGE_TAG=${IMAGE_TAG_ARG}|" .env
 else
   echo "IMAGE_TAG=${IMAGE_TAG_ARG}" >> .env
 fi
@@ -85,4 +85,6 @@ done
 echo "[deploy] FAILED: backend never reported healthy after ${HEALTH_ATTEMPTS} attempts" >&2
 echo "[deploy] Last backend logs:" >&2
 $COMPOSE logs --tail=100 backend >&2 || true
+echo "[deploy] Rolling back (bringing stack down)..." >&2
+$COMPOSE down >&2 || true
 exit 1

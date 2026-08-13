@@ -81,9 +81,9 @@ export default function RootLayout({
             each theme's real accent (globals.css's light/dark
             --color-accent) instead of a third, unrelated value. */}
         {/* eslint-disable-next-line no-restricted-syntax */}
-        <meta name="theme-color" content="#F0B429" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#89620A" media="(prefers-color-scheme: light)" />
         {/* eslint-disable-next-line no-restricted-syntax */}
-        <meta name="theme-color" content="#89620A" media="(prefers-color-scheme: dark)" />
+        <meta name="theme-color" content="#F0B429" media="(prefers-color-scheme: dark)" />
       </head>
       {/* SessionProvider and ThemeProvider are client components wrapping
           server-rendered children — the pages themselves stay server

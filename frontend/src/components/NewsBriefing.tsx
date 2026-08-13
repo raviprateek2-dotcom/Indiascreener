@@ -29,14 +29,20 @@ function ArticleRow({ article }: { article: BriefingArticle }) {
           </span>
         ) : null}
       </div>
-      <a
-        href={article.source_url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-body text-text-primary underline decoration-border underline-offset-4 transition-colors hover:decoration-accent"
-      >
-        {article.title}
-      </a>
+      {article.source_url ? (
+        <a
+          href={article.source_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-body text-text-primary underline decoration-border underline-offset-4 transition-colors hover:decoration-accent"
+        >
+          {article.title}
+        </a>
+      ) : (
+        <span className="text-body text-text-primary">
+          {article.title}
+        </span>
+      )}
       {article.symbol ? (
         <Link
           href={`/company/${article.symbol}`}

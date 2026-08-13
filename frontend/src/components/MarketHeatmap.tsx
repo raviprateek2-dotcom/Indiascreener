@@ -153,6 +153,7 @@ function ViewToggle({ value, onChange }: { value: ViewMode; onChange: (v: ViewMo
             role="tab"
             type="button"
             aria-selected={selected}
+            aria-controls="heatmap-panel"
             onClick={() => onChange(option.key)}
             className={[
               "rounded px-3 py-1.5 text-label uppercase transition-colors",
@@ -202,11 +203,13 @@ export function MarketHeatmap({
         <p className="rounded-md border border-border bg-surface px-4 py-6 text-body text-text-secondary">
           No index constituents have been ingested yet.
         </p>
-      ) : view === "treemap" ? (
-        <Treemap tiles={tiles} />
       ) : (
-        <div className="flex flex-col gap-5">
-          {groups.map((group) => (
+        <div role="tabpanel" id="heatmap-panel" className="flex flex-col gap-5">
+          {view === "treemap" ? (
+            <Treemap tiles={tiles} />
+          ) : (
+            <div className="flex flex-col gap-5">
+              {groups.map((group) => (
             <div key={group.sector} className="flex flex-col gap-2">
               <h3 className="text-label uppercase text-text-secondary">{group.sector}</h3>
               <div className="grid grid-cols-3 gap-1 sm:grid-cols-5 lg:grid-cols-8">
@@ -216,6 +219,8 @@ export function MarketHeatmap({
               </div>
             </div>
           ))}
+            </div>
+          )}
         </div>
       )}
     </section>

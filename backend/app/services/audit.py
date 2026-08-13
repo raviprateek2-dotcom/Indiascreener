@@ -13,7 +13,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -47,18 +47,16 @@ def recent_failed_login_count(db: Session, *, ip_address: str | None, email: str
     single IP hammering many accounts, are both the pattern this is meant
     to catch)."""
     window_start = datetime.now(UTC) - timedelta(minutes=settings.failed_login_window_minutes)
-    stmt = select(AuditLog).where(
+    conditions = [AuditLog.details_json["email"].as_string() == email]
+    if ip_address is not None:
+        conditions.append(AuditLog.ip_address == ip_address)
+
+    stmt = select(func.count(AuditLog.id)).where(
         AuditLog.event_type == "failed_login",
         AuditLog.occurred_at >= window_start,
+        or_(*conditions),
     )
-    rows = db.execute(stmt).scalars().all()
-    matching = [
-        row
-        for row in rows
-        if (row.details_json or {}).get("email") == email
-        or (ip_address is not None and row.ip_address == ip_address)
-    ]
-    return len(matching)
+    return db.execute(stmt).scalar() or 0
 
 
 def is_suspicious(db: Session, *, ip_address: str | None, email: str) -> bool:

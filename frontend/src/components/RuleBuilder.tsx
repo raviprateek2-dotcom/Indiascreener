@@ -179,7 +179,7 @@ export function ruleToCondition(
 
   if (rule.operator === "between") {
     const upper = Number(rule.value2);
-    if (rule.value2.trim() === "" || Number.isNaN(upper)) {
+    if (!rule.value2 || rule.value2.trim() === "" || Number.isNaN(upper)) {
       return { error: "A 'between' rule needs both a lower and an upper value." };
     }
     if (value > upper) {

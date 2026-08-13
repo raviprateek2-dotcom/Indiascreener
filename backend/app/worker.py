@@ -221,6 +221,7 @@ async def _do_ingest_market_wide(db: Session, client: IndianApiClient) -> tuple[
         except (ForbiddenEndpointError, CircuitOpenError):
             raise
         except Exception:  # noqa: BLE001
+            db.rollback()
             logger.exception("market-wide snapshot failed: %s", path)
             failed += 1
 
@@ -254,6 +255,7 @@ async def _do_ingest_market_wide(db: Session, client: IndianApiClient) -> tuple[
     except (ForbiddenEndpointError, CircuitOpenError):
         raise
     except Exception:  # noqa: BLE001
+        db.rollback()
         logger.exception("ipo ingestion failed")
         failed += 1
 
@@ -285,6 +287,7 @@ async def _do_ingest_market_wide(db: Session, client: IndianApiClient) -> tuple[
     except (ForbiddenEndpointError, CircuitOpenError):
         raise
     except Exception:  # noqa: BLE001
+        db.rollback()
         logger.exception("news ingestion failed")
         failed += 1
 
@@ -417,6 +420,14 @@ def _write_fundamentals(db: Session, symbol: str, raw: dict) -> None:
     # that gap without depending on autoflush timing.
     seen_annual: set[str] = set()
     seen_quarterly: set[str] = set()
+
+    existing_annuals = {
+        a.fiscal_year: a for a in db.query(Annual).filter(Annual.symbol == symbol).all()
+    }
+    existing_quarterlies = {
+        q.quarter: q for q in db.query(Quarterly).filter(Quarterly.symbol == symbol).all()
+    }
+
     for period in parsers.parse_stock_financials(raw):
         end_date = dt.date.fromisoformat(period["end_date"])
         if period["period_type"] == "Annual":
@@ -424,11 +435,7 @@ def _write_fundamentals(db: Session, symbol: str, raw: dict) -> None:
             if fy is None or fy in seen_annual:
                 continue
             seen_annual.add(fy)
-            row = (
-                db.query(Annual)
-                .filter(Annual.symbol == symbol, Annual.fiscal_year == fy)
-                .one_or_none()
-            )
+            row = existing_annuals.get(fy)
             if row is None:
                 row = Annual(symbol=symbol, fiscal_year=fy, basis="consolidated")
                 db.add(row)
@@ -487,11 +494,7 @@ def _write_fundamentals(db: Session, symbol: str, raw: dict) -> None:
             if q is None or q in seen_quarterly:
                 continue
             seen_quarterly.add(q)
-            qrow = (
-                db.query(Quarterly)
-                .filter(Quarterly.symbol == symbol, Quarterly.quarter == q)
-                .one_or_none()
-            )
+            qrow = existing_quarterlies.get(q)
             if qrow is None:
                 qrow = Quarterly(symbol=symbol, quarter=q, basis="consolidated")
                 db.add(qrow)

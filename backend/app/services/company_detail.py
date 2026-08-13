@@ -44,6 +44,7 @@ from __future__ import annotations
 import datetime as dt
 import statistics
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.content import NewsArticle
@@ -151,11 +152,17 @@ def _trailing_dividend_per_share(db: Session, symbol: str) -> float | None:
     distinguish "verified zero dividends" from "no dividend data
     ingested yet" -- both would otherwise look like a 0% yield."""
     cutoff = dt.date.today() - dt.timedelta(days=TRAILING_DIVIDEND_WINDOW_DAYS)
-    rows = db.query(DividendRecord).filter(DividendRecord.symbol == symbol).all()
-    if not rows:
+    has_records = (
+        db.query(DividendRecord.id).filter(DividendRecord.symbol == symbol).limit(1).scalar()
+    )
+    if not has_records:
         return None
-    total = sum(float(r.amount_per_share) for r in rows if r.ex_date >= cutoff)
-    return total
+    total = (
+        db.query(func.sum(DividendRecord.amount_per_share))
+        .filter(DividendRecord.symbol == symbol, DividendRecord.ex_date >= cutoff)
+        .scalar()
+    )
+    return float(total) if total is not None else 0.0
 
 
 def _latest_annual(db: Session, symbol: str) -> Annual | None:

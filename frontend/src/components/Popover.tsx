@@ -27,7 +27,7 @@
  * component.
  */
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -74,7 +74,7 @@ export function Popover({
   // before paint — ahead of the passive [open] effect below that reads
   // it, so the ordering guarantee this pattern needs is unaffected.
   const onOpenChangeRef = useRef(onOpenChange);
-  useLayoutEffect(() => {
+  useEffect(() => {
     onOpenChangeRef.current = onOpenChange;
   });
 

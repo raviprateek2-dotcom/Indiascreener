@@ -46,6 +46,7 @@ import {
 import { formatDate, formatRatio } from "@/lib/format";
 import type { ComputedValuationPoint, ValuationPoint } from "@/lib/types";
 import { useThemeColors } from "@/lib/useThemeColors";
+import { useMemo } from "react";
 
 type MetricKey = "pe" | "ptb";
 
@@ -255,7 +256,7 @@ export function ValuationHistory({
   computed: ComputedValuationPoint[];
 }) {
   const colors = useThemeColors(TOKENS);
-  const chartData = mergeValuationSeries(history, computed);
+  const chartData = useMemo(() => mergeValuationSeries(history, computed), [history, computed]);
   const hasComputed = computed.length > 0;
 
   // Data-driven rather than hardcoded: if a verified EV/EBITDA source is

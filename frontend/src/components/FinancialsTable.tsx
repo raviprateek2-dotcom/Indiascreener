@@ -428,6 +428,7 @@ function BasisToggle({
             role="tab"
             type="button"
             aria-selected={selected}
+            aria-controls="financials-panel"
             disabled={option.disabled}
             onClick={() => onChange(option.key)}
             className={[
@@ -461,6 +462,7 @@ function LayoutToggle({ value, onChange }: { value: Layout; onChange: (next: Lay
             role="tab"
             type="button"
             aria-selected={selected}
+            aria-controls="financials-panel"
             onClick={() => onChange(option.key)}
             className={[
               "rounded px-3 py-1.5 text-label uppercase transition-colors",
@@ -746,7 +748,8 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
         {financials.basis_available.join(", ")} · amounts in ₹
       </p>
 
-      {active === "annual" ? (
+      <div role="tabpanel" id="financials-panel" className="flex flex-col gap-5">
+        {active === "annual" ? (
         financials.annual.length > 0 ? (
           <>
             {layout === "table" ? (
@@ -804,6 +807,7 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
       ) : (
         <EmptyState basis="quarterly" />
       )}
+      </div>
     </section>
   );
 }

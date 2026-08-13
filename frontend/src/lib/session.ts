@@ -50,6 +50,8 @@ import type {
   WatchlistDigest,
   XirrResponse,
 } from "./types";
+import { z } from "zod";
+import * as schemas from "./schemas";
 
 const BASE = "/api/backend";
 
@@ -71,7 +73,7 @@ function csrfToken(): string | null {
 
 async function request<T>(
   path: string,
-  init: { method?: string; body?: unknown } = {},
+  init: { method?: string; body?: unknown; schema?: z.ZodType<T> } = {},
 ): Promise<T> {
   const method = init.method ?? "GET";
   const headers: Record<string, string> = {};
@@ -106,7 +108,7 @@ async function request<T>(
     throw new ApiError(res.status, detail);
   }
 
-  return payload as T;
+  return init.schema ? init.schema.parse(payload) : (payload as T);
 }
 
 // --- companies (Prompt 19 command palette) -------------------------------
@@ -363,11 +365,16 @@ export function fetchGlossaryTerm(slug: string): Promise<GlossaryTerm> {
   const cached = glossaryCache.get(slug);
   if (cached) return cached;
 
-  const promise = request<GlossaryTerm>(`learn/glossary/${encodeURIComponent(slug)}`);
+  const promise = request<GlossaryTerm>(`learn/glossary/${encodeURIComponent(slug)}`, {
+    schema: schemas.glossaryTermSchema,
+  });
   // A failed fetch (network error, unknown slug) must not be remembered
   // as the permanent answer -- evict on rejection so the next popover
   // open gets a fresh attempt instead of a cached failure forever.
   promise.catch(() => glossaryCache.delete(slug));
+  if (glossaryCache.size > 1000) {
+    glossaryCache.clear();
+  }
   glossaryCache.set(slug, promise);
   return promise;
 }

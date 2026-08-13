@@ -7,6 +7,7 @@ and audit logging).
 
 from __future__ import annotations
 
+import secrets
 import uuid
 
 import jwt
@@ -91,5 +92,5 @@ def verify_csrf(
     if request.method in SAFE_METHODS:
         return
     header_token = request.headers.get(CSRF_HEADER)
-    if not csrf_cookie or not header_token or csrf_cookie != header_token:
+    if not csrf_cookie or not header_token or not secrets.compare_digest(csrf_cookie, header_token):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="CSRF check failed")

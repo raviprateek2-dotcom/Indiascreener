@@ -71,15 +71,17 @@ export function ScreenerLiveDemo() {
     () =>
       runScreen({
         query: { type: "condition", metric, operator: "gte", value: PERMISSIVE_THRESHOLD },
-      }).then((result) =>
-        result.results
+      }).then((result) => ({
+        values: result.results
           .map((row) => row[metric])
           .filter((v): v is number => typeof v === "number"),
-      ),
+        metric,
+      })),
     [metric],
   );
   const valuesResource = useAsyncResource(loadValues);
-  const values = valuesResource.data;
+  const valuesData = valuesResource.data;
+  const values = valuesData?.metric === metric ? valuesData.values : null;
 
   // Seeds the threshold at the metric's median the first time its values
   // load, so the chart opens on a meaningful split instead of an empty

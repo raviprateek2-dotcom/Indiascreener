@@ -80,9 +80,12 @@ export function NotificationBell() {
   }
 
   async function handleMarkRead(id: string) {
+    const target = notifications?.find((n) => n.id === id);
+    if (!target || target.read_at) return;
+
     setNotifications((prev) =>
       prev
-        ? prev.map((n) => (n.id === id && !n.read_at ? { ...n, read_at: new Date().toISOString() } : n))
+        ? prev.map((n) => (n.id === id ? { ...n, read_at: new Date().toISOString() } : n))
         : prev,
     );
     setUnreadCount((prev) => Math.max(0, prev - 1));

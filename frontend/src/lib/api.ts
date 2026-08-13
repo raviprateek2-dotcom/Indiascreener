@@ -34,6 +34,8 @@ import type {
   PriceSeries,
   QuickScreen,
 } from "./types";
+import { z } from "zod";
+import * as schemas from "./schemas";
 
 function apiBaseUrl(): string {
   const url = process.env.INTERNAL_API_URL;
@@ -71,7 +73,7 @@ export async function fetchCompanyDetail(
     );
   }
 
-  return (await res.json()) as CompanyDetail;
+  return schemas.companyDetailSchema.parse(await res.json()) as CompanyDetail;
 }
 
 /**
@@ -96,7 +98,7 @@ export async function fetchPriceSeries(
     );
   }
 
-  return (await res.json()) as PriceSeries;
+  return schemas.priceSeriesSchema.parse(await res.json()) as PriceSeries;
 }
 
 /**
@@ -105,50 +107,51 @@ export async function fetchPriceSeries(
  * empty section shouldn't blank the page. Callers use Promise.allSettled
  * and render what resolved.
  */
-async function fetchSection<T>(path: string, label: string): Promise<T> {
+async function fetchSection<T>(path: string, label: string, schema: z.ZodType<T>): Promise<T> {
   const res = await fetch(`${apiBaseUrl()}${path}`, { next: { revalidate: 300 } });
   if (!res.ok) {
     throw new Error(`${label} request failed: ${res.status} ${res.statusText}`);
   }
-  return (await res.json()) as T;
+  return schema.parse(await res.json());
 }
 
 export function fetchHeatmap(): Promise<Heatmap> {
-  return fetchSection<Heatmap>("/market/heatmap", "Heatmap");
+  return fetchSection<Heatmap>("/market/heatmap", "Heatmap", schemas.heatmapSchema);
 }
 
 export function fetchMovers(): Promise<Movers> {
-  return fetchSection<Movers>("/market/movers", "Movers");
+  return fetchSection<Movers>("/market/movers", "Movers", schemas.moversSchema);
 }
 
 export function fetchMarketPulse(): Promise<MarketPulse> {
-  return fetchSection<MarketPulse>("/market/pulse", "Market pulse");
+  // PulseSection generic was simplified during code generation, fallback to manual parse if needed or use schema
+  return fetchSection<MarketPulse>("/market/pulse", "Market pulse", schemas.marketPulseSchema as any);
 }
 
 export function fetchIpos(): Promise<Ipos> {
-  return fetchSection<Ipos>("/market/ipos", "IPOs");
+  return fetchSection<Ipos>("/market/ipos", "IPOs", schemas.iposSchema);
 }
 
 export function fetchCommodities(): Promise<Commodities> {
-  return fetchSection<Commodities>("/market/commodities", "Commodities");
+  return fetchSection<Commodities>("/market/commodities", "Commodities", schemas.commoditiesSchema);
 }
 
 export function fetchBriefing(): Promise<Briefing> {
-  return fetchSection<Briefing>("/market/briefing", "Briefing");
+  return fetchSection<Briefing>("/market/briefing", "Briefing", schemas.briefingSchema);
 }
 
 export function fetchQuickScreens(): Promise<QuickScreen[]> {
-  return fetchSection<QuickScreen[]>("/screener/presets/live", "Quick screens");
+  return fetchSection<QuickScreen[]>("/screener/presets/live", "Quick screens", z.array(schemas.quickScreenSchema));
 }
 
 export function fetchFundSearch(query: string, sort?: FundSort): Promise<FundSearchResult> {
   const params = new URLSearchParams({ q: query });
   if (sort) params.set("sort", sort);
-  return fetchSection<FundSearchResult>(`/funds/search?${params}`, "Fund search");
+  return fetchSection<FundSearchResult>(`/funds/search?${params}`, "Fund search", schemas.fundSearchResultSchema);
 }
 
 export function fetchFundCategories(): Promise<FundCategories> {
-  return fetchSection<FundCategories>("/funds/categories", "Fund categories");
+  return fetchSection<FundCategories>("/funds/categories", "Fund categories", schemas.fundCategoriesSchema);
 }
 
 export function fetchFundsByCategory(
@@ -159,6 +162,7 @@ export function fetchFundsByCategory(
   return fetchSection<FundCategoryResult>(
     `/funds/categories/${encodeURIComponent(schemeType)}${params}`,
     "Funds by category",
+    schemas.fundCategoryResultSchema,
   );
 }
 
@@ -166,6 +170,7 @@ export function fetchTopPerformers(period = "1y"): Promise<FundTopPerformers> {
   return fetchSection<FundTopPerformers>(
     `/funds/top?period=${encodeURIComponent(period)}`,
     "Top performers",
+    schemas.fundTopPerformersSchema,
   );
 }
 
@@ -178,7 +183,7 @@ export async function fetchFundDetail(fundId: string): Promise<FundDetail | null
   if (!res.ok) {
     throw new Error(`Fund request failed for ${fundId}: ${res.status} ${res.statusText}`);
   }
-  return (await res.json()) as FundDetail;
+  return schemas.fundDetailSchema.parse(await res.json()) as FundDetail;
 }
 
 export const MIN_COMPARE_SYMBOLS = 2;
@@ -205,7 +210,7 @@ export async function fetchCustomCompare(
     );
   }
 
-  return (await res.json()) as CustomCompare;
+  return schemas.customCompareSchema.parse(await res.json()) as CustomCompare;
 }
 
 // --- learning layer -------------------------------------------------------
@@ -216,11 +221,11 @@ export async function fetchCustomCompare(
 /** Unfiltered when `q` is omitted -- a few dozen rows, safe to list whole. */
 export function fetchGlossaryList(q?: string): Promise<GlossaryList> {
   const query = q ? `?q=${encodeURIComponent(q)}` : "";
-  return fetchSection<GlossaryList>(`/learn/glossary${query}`, "Glossary");
+  return fetchSection<GlossaryList>(`/learn/glossary${query}`, "Glossary", schemas.glossaryListSchema);
 }
 
 export function fetchArticleList(): Promise<ArticleList> {
-  return fetchSection<ArticleList>("/learn/articles", "Article index");
+  return fetchSection<ArticleList>("/learn/articles", "Article index", schemas.articleListSchema);
 }
 
 /** Null for an unknown slug, so the caller can render notFound(). */
@@ -233,5 +238,5 @@ export async function fetchArticleDetail(slug: string): Promise<ArticleDetail | 
   if (!res.ok) {
     throw new Error(`Article request failed for ${slug}: ${res.status} ${res.statusText}`);
   }
-  return (await res.json()) as ArticleDetail;
+  return schemas.articleDetailSchema.parse(await res.json()) as ArticleDetail;
 }

@@ -23,6 +23,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     String,
     Text,
     UniqueConstraint,
@@ -329,7 +330,10 @@ class Notification(Base):
     """
 
     __tablename__ = "notifications"
-    __table_args__ = {"schema": "users"}
+    __table_args__ = (
+        Index("ix_notifications_user_created", "user_id", "created_at"),
+        {"schema": "users"},
+    )
 
     id: Mapped[uuid_module.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid_module.uuid4

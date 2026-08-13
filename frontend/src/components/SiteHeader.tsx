@@ -50,7 +50,7 @@ const PRIVATE_LINKS = [
 ];
 
 export function SiteHeader() {
-  const { status, user, refresh } = useSession();
+  const session = useSession();
   const pathname = usePathname();
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
@@ -63,7 +63,7 @@ export function SiteHeader() {
       // Even a failed logout call should drop the local session rather
       // than leave someone apparently signed in on a shared machine.
     }
-    await refresh();
+    await session.refresh();
     setSigningOut(false);
     router.push("/");
   }
@@ -73,11 +73,11 @@ export function SiteHeader() {
   // PRIVATE_LINKS above (app/api/deps.py::get_current_admin is the real
   // gate, see app/admin/page.tsx's own comment on this).
   const links =
-    status === "signed-in"
+    session.status === "signed-in"
       ? [
           ...PUBLIC_LINKS,
           ...PRIVATE_LINKS,
-          ...(user.is_admin ? [{ href: "/admin", label: "Admin" }] : []),
+          ...(session.user.is_admin ? [{ href: "/admin", label: "Admin" }] : []),
         ]
       : PUBLIC_LINKS;
 
@@ -117,9 +117,9 @@ export function SiteHeader() {
           <CommandPalette />
           <NotificationBell />
           <ThemeToggle />
-          {status === "checking" ? null : status === "signed-in" ? (
+          {session.status === "checking" ? null : session.status === "signed-in" ? (
             <>
-              <span className="text-label text-text-secondary">{user.email}</span>
+              <span className="text-label text-text-secondary">{session.user.email}</span>
               <button
                 type="button"
                 onClick={handleSignOut}

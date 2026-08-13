@@ -329,7 +329,7 @@ def list_presets_with_live_counts(db: Session = Depends(get_db)) -> list[PresetW
         try:
             parsed = parse_query(preset.query)
             match_count: int | None = len(run_screen(parsed, rows))
-        except Exception:  # noqa: BLE001 -- see community.py's _live_match_count
+        except _QUERY_ERRORS:
             match_count = None
         results.append(
             PresetWithLiveCount(

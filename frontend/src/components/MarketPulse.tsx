@@ -170,6 +170,7 @@ function TabButton({
       type="button"
       role="tab"
       aria-selected={active}
+      aria-controls="pulse-panel"
       onClick={() => onSelect(tab.key)}
       className={[
         "rounded px-3 py-1.5 text-label uppercase transition-colors",
@@ -218,7 +219,7 @@ export function MarketPulse({ pulse }: { pulse: MarketPulseData }) {
 
       {tab === "trending" ? (
         pulse.trending.available && pulse.trending.data ? (
-          <div className="flex flex-col gap-8 lg:flex-row lg:gap-10">
+          <div role="tabpanel" id="pulse-panel" className="flex flex-col gap-8 lg:flex-row lg:gap-10">
             <List heading="Trending gainers" items={pulse.trending.data.top_gainers} />
             <List heading="Trending losers" items={pulse.trending.data.top_losers} />
           </div>
@@ -229,7 +230,7 @@ export function MarketPulse({ pulse }: { pulse: MarketPulseData }) {
 
       {tab === "shockers" ? (
         pulse.shockers.available && pulse.shockers.data ? (
-          <div className="flex flex-col gap-8 lg:flex-row lg:gap-10">
+          <div role="tabpanel" id="pulse-panel" className="flex flex-col gap-8 lg:flex-row lg:gap-10">
             <List heading="Price shockers (NSE)" items={pulse.shockers.data.nse} />
             <List heading="Price shockers (BSE)" items={pulse.shockers.data.bse} />
           </div>
@@ -240,7 +241,9 @@ export function MarketPulse({ pulse }: { pulse: MarketPulseData }) {
 
       {tab === "most_active_nse" ? (
         pulse.most_active_nse.available && pulse.most_active_nse.data ? (
-          <List heading="Most active (NSE)" items={pulse.most_active_nse.data.items} />
+          <div role="tabpanel" id="pulse-panel">
+            <List heading="Most active (NSE)" items={pulse.most_active_nse.data.items} />
+          </div>
         ) : (
           <Unavailable label="Most active (NSE)" />
         )
@@ -248,7 +251,9 @@ export function MarketPulse({ pulse }: { pulse: MarketPulseData }) {
 
       {tab === "most_active_bse" ? (
         pulse.most_active_bse.available && pulse.most_active_bse.data ? (
-          <List heading="Most active (BSE)" items={pulse.most_active_bse.data.items} />
+          <div role="tabpanel" id="pulse-panel">
+            <List heading="Most active (BSE)" items={pulse.most_active_bse.data.items} />
+          </div>
         ) : (
           <Unavailable label="Most active (BSE)" />
         )
@@ -256,7 +261,7 @@ export function MarketPulse({ pulse }: { pulse: MarketPulseData }) {
 
       {tab === "high_low" ? (
         pulse.high_low_52wk.available && pulse.high_low_52wk.data ? (
-          <div className="flex flex-col gap-8">
+          <div role="tabpanel" id="pulse-panel" className="flex flex-col gap-8">
             <div className="flex flex-col gap-8 lg:flex-row lg:gap-10">
               <HighLowList
                 heading="52W high (NSE)"

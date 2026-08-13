@@ -59,13 +59,7 @@ export function useThemeColors(tokens: readonly string[]): Record<string, string
   );
 
   useEffect(() => {
-    // Deferred to a microtask for the same reason as ThemeProvider's own
-    // mount effect: a setState call directly in the effect body reads as
-    // a synchronous update to react-hooks/set-state-in-effect, even
-    // though this is a one-shot correction, not a loop.
-    void Promise.resolve().then(() => {
-      setColors(Object.fromEntries(tokens.map((name) => [name, tokenColor(name)])));
-    });
+    setColors(Object.fromEntries(tokens.map((name) => [name, tokenColor(name)])));
   }, [resolved, tokens]);
 
   return colors;

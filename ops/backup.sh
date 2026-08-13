@@ -118,6 +118,7 @@ fi
 # new critical table is added (payments.* in Prompt 21, for instance)
 # instead of silently trusting a wildcard to catch it.
 echo "[backup] Recording row-count manifest"
+TMP_COUNTS=$(mktemp)
 docker compose exec -T postgres psql \
   -U "$POSTGRES_USER" \
   -d "$POSTGRES_DB" \
@@ -132,7 +133,7 @@ docker compose exec -T postgres psql \
     UNION ALL SELECT 'market_data.price_history', count(*) FROM market_data.price_history
     UNION ALL SELECT 'fundamentals.annual', count(*) FROM fundamentals.annual
     UNION ALL SELECT 'fundamentals.quarterly', count(*) FROM fundamentals.quarterly
-  " > /tmp/indiscreener_backup_counts.csv
+  " > "$TMP_COUNTS"
 
 # NOTE: the CSV is passed as a file path argument, not piped via stdin.
 # `python3 -` already consumes stdin as the script source (the heredoc
@@ -141,7 +142,7 @@ docker compose exec -T postgres psql \
 # script's own `sys.stdin` reads nothing. Caught only by running this for
 # real (docker + psql); the earlier sandbox-only test ran the extracted
 # heredoc standalone and never exercised this exact command line.
-"$PYTHON_BIN" - "$MANIFEST_FILE" "$TIMESTAMP" "$DUMP_FILE" /tmp/indiscreener_backup_counts.csv <<'PYEOF'
+"$PYTHON_BIN" - "$MANIFEST_FILE" "$TIMESTAMP" "$DUMP_FILE" "$TMP_COUNTS" <<'PYEOF'
 import json
 import os
 import sys
@@ -171,7 +172,7 @@ for table, count in counts.items():
     print(f"  {table}: {count}")
 PYEOF
 
-rm -f /tmp/indiscreener_backup_counts.csv
+rm -f "$TMP_COUNTS"
 
 # --- Retention ----------------------------------------------------------
 echo "[backup] Pruning dumps older than ${BACKUP_RETENTION_DAYS} days"

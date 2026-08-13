@@ -28,7 +28,7 @@ class LoginRequest(BaseModel):
     password: str
 
 
-class PasswordResetRequestRequest(BaseModel):
+class PasswordResetRequest(BaseModel):
     email: EmailStr
 
 

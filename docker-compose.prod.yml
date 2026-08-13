@@ -38,19 +38,25 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
       POSTGRES_DB: ${POSTGRES_DB:-indiscreener}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+    - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-indiscreener}"]
       interval: 5s
       timeout: 5s
       retries: 10
 
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
   pgbouncer:
     image: edoburu/pgbouncer:v1.25.2-p0
     container_name: indiscreener-prod-pgbouncer
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-indiscreener}
+      DATABASE_URL: 
+        postgresql://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-indiscreener}
       AUTH_TYPE: scram-sha-256
       POOL_MODE: transaction
       MAX_CLIENT_CONN: "200"
@@ -66,13 +72,18 @@ services:
       postgres:
         condition: service_healthy
 
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
   redis:
     image: redis:7-alpine
     container_name: indiscreener-prod-redis
     restart: unless-stopped
     command: redis-server --appendonly yes --appendfsync everysec
     volumes:
-      - redis_data:/data
+    - redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -81,28 +92,40 @@ services:
 
   # Own Postgres, same reasoning as docker-compose.yml: analytics data
   # isn't part of the 9-table backup/restore-drill manifest.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
   umami_postgres:
     image: postgres:16-alpine
     container_name: indiscreener-prod-umami-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${UMAMI_POSTGRES_USER:-umami}
-      POSTGRES_PASSWORD: ${UMAMI_POSTGRES_PASSWORD:?UMAMI_POSTGRES_PASSWORD must be set}
+      POSTGRES_PASSWORD: ${UMAMI_POSTGRES_PASSWORD:?UMAMI_POSTGRES_PASSWORD must
+        be set}
       POSTGRES_DB: ${UMAMI_POSTGRES_DB:-umami}
     volumes:
-      - umami_postgres_data:/var/lib/postgresql/data
+    - umami_postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${UMAMI_POSTGRES_USER:-umami}"]
       interval: 5s
       timeout: 5s
       retries: 10
 
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
   umami:
     image: ghcr.io/umami-software/umami:postgresql-latest
     container_name: indiscreener-prod-umami
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://${UMAMI_POSTGRES_USER:-umami}:${UMAMI_POSTGRES_PASSWORD}@umami_postgres:5432/${UMAMI_POSTGRES_DB:-umami}
+      DATABASE_URL: 
+        postgresql://${UMAMI_POSTGRES_USER:-umami}:${UMAMI_POSTGRES_PASSWORD}@umami_postgres:5432/${UMAMI_POSTGRES_DB:-umami}
       APP_SECRET: ${UMAMI_APP_SECRET:?UMAMI_APP_SECRET must be set}
     depends_on:
       umami_postgres:
@@ -116,13 +139,19 @@ services:
     # No published port — Caddy reaches this by container name and
     # terminates the public analytics.<domain> hostname itself.
 
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
   backend:
-    image: ghcr.io/${GH_OWNER}/indiscreener-backend:${IMAGE_TAG:-latest}
+    image: ghcr.io/${GH_OWNER}/indiscreener-backend:${IMAGE_TAG}
     container_name: indiscreener-prod-backend
     restart: unless-stopped
     env_file: .env
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@pgbouncer:5432/${POSTGRES_DB:-indiscreener}
+      DATABASE_URL: 
+        postgresql+psycopg://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@pgbouncer:5432/${POSTGRES_DB:-indiscreener}
       REDIS_URL: redis://redis:6379/0
       ENVIRONMENT: production
       APP_ENV: production
@@ -138,19 +167,26 @@ services:
     # reach this container. /health (with DB error detail) stays
     # Docker-network-only, never routed through Caddy.
 
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
   worker:
-    image: ghcr.io/${GH_OWNER}/indiscreener-backend:${IMAGE_TAG:-latest}
+    image: ghcr.io/${GH_OWNER}/indiscreener-backend:${IMAGE_TAG}
     container_name: indiscreener-prod-worker
     restart: unless-stopped
     env_file: .env
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@pgbouncer:5432/${POSTGRES_DB:-indiscreener}
+      DATABASE_URL: 
+        postgresql+psycopg://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@pgbouncer:5432/${POSTGRES_DB:-indiscreener}
       REDIS_URL: redis://redis:6379/0
       ENVIRONMENT: production
       APP_ENV: production
     command: arq app.worker.WorkerSettings
     healthcheck:
-      test: ["CMD-SHELL", "python -c \"import sys; sys.exit(0 if b'arq' in open('/proc/1/cmdline','rb').read() else 1)\""]
+      test: ["CMD-SHELL", "python -c \"import sys; sys.exit(0 if b'arq' in open('/proc/1/cmdline','rb').read()
+          else 1)\""]
       interval: 10s
       timeout: 5s
       start_period: 10s
@@ -163,8 +199,13 @@ services:
       redis:
         condition: service_healthy
 
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
   frontend:
-    image: ghcr.io/${GH_OWNER}/indiscreener-frontend:${IMAGE_TAG:-latest}
+    image: ghcr.io/${GH_OWNER}/indiscreener-frontend:${IMAGE_TAG}
     container_name: indiscreener-prod-frontend
     restart: unless-stopped
     env_file: .env
@@ -182,6 +223,11 @@ services:
     # No published port — Caddy reaches this by container name and
     # terminates indiscreener.<domain> itself.
 
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
 volumes:
   postgres_data:
   redis_data:

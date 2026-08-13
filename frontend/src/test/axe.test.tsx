@@ -28,7 +28,7 @@ import { axe } from "vitest-axe";
 // outside a real Next.js app router tree -- mocked the same way
 // CommandPalette.test.tsx already does for its own tests.
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn(), back: vi.fn() }),
 }));
 
 import { BottomSheet } from "@/components/BottomSheet";

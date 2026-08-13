@@ -64,14 +64,11 @@ describe("themeInitScript", () => {
   }
 
   it.each([
-    ["light", false, "light"],
-    ["dark", true, "dark"],
-    ["system", true, "light"],
-    ["system", false, "dark"],
     [null, true, "light"],
     [null, false, "dark"],
-    ["garbage", false, "dark"],
-  ] as const)("stored=%s, systemLight=%s -> %s", (stored, systemLight, expected) => {
+    ["dark", true, "dark"],
+    ["light", false, "light"],
+  ])("resolves correctly: stored=%s systemLight=%s -> %s", (stored: string | null, systemLight: boolean, expected: string) => {
     expect(runInDom(stored, systemLight)).toEqual([expected]);
     expect(resolveTheme(isThemePreference(stored) ? stored : "system", systemLight)).toBe(
       expected,

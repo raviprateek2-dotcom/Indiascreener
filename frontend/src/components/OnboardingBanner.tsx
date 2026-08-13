@@ -29,7 +29,7 @@
  */
 
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, useState, useEffect } from "react";
 
 export const ONBOARDING_STORAGE_KEY = "indiscreener-onboarding-dismissed";
 
@@ -78,6 +78,8 @@ function getServerSnapshot(): boolean {
 
 export function OnboardingBanner() {
   const dismissed = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   function dismiss() {
     sessionDismissed = true;
@@ -89,7 +91,7 @@ export function OnboardingBanner() {
     notifyListeners();
   }
 
-  if (dismissed) return null;
+  if (!mounted || dismissed) return null;
 
   return (
     <div

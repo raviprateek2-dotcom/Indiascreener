@@ -26,7 +26,7 @@
  */
 
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { useCallback, useState, useEffect } from "react";
 
 import { useSession } from "./SessionProvider";
 import { trackWatchlistAdd, trackWatchlistRemove } from "@/lib/analytics";
@@ -37,6 +37,10 @@ import { useIsMobile } from "@/lib/useIsMobile";
 export function CompanyActions({ symbol, name }: { symbol: string; name: string }) {
   const { status } = useSession();
   const isMobile = useIsMobile();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const effectivelyMobile = mounted ? isMobile : false;
+  
   const loadWatchlist = useCallback(() => fetchEnrichedWatchlist(), []);
   const watchlist = useAsyncResource(loadWatchlist);
 
@@ -94,7 +98,7 @@ export function CompanyActions({ symbol, name }: { symbol: string; name: string 
   }
 
   const actions = (
-    <div className={isMobile ? "flex flex-col gap-2 px-4 py-3" : "flex flex-col gap-2"}>
+    <div className={effectivelyMobile ? "flex flex-col gap-2 px-4 py-3" : "flex flex-col gap-2"}>
       <div className="flex flex-wrap gap-3">
         <button
           type="button"
@@ -110,7 +114,7 @@ export function CompanyActions({ symbol, name }: { symbol: string; name: string 
           }
           className={[
             "rounded-md px-4 py-2 text-body transition-colors",
-            isMobile ? "flex-1" : "",
+            effectivelyMobile ? "flex-1" : "",
             entry
               ? "border border-border text-text-primary hover:bg-elevated"
               : "bg-accent font-medium text-[color:theme(colors.base)] hover:opacity-90",
@@ -133,7 +137,7 @@ export function CompanyActions({ symbol, name }: { symbol: string; name: string 
           href={`/alerts?symbol=${encodeURIComponent(symbol)}`}
           className={[
             "rounded-md border border-border px-4 py-2 text-body text-text-primary transition-colors hover:bg-elevated",
-            isMobile ? "flex-1 text-center" : "",
+            effectivelyMobile ? "flex-1 text-center" : "",
           ].join(" ")}
         >
           Set an alert
@@ -148,7 +152,7 @@ export function CompanyActions({ symbol, name }: { symbol: string; name: string 
     </div>
   );
 
-  if (!isMobile) return actions;
+  if (!effectivelyMobile) return actions;
 
   return (
     <>

@@ -38,6 +38,7 @@
  */
 
 import Link from "next/link";
+import { useMemo } from "react";
 
 import { groupBySector } from "./MarketHeatmap";
 import { EM_DASH, formatIndianCurrencyScaled, formatPercent } from "@/lib/format";
@@ -143,10 +144,12 @@ export function Treemap({ tiles }: { tiles: HeatmapTile[] }) {
     parseRgb(colors["--color-gain-strong"]),
   ];
 
-  const groups = groupBySector(tiles).map((group) => ({
-    ...group,
-    weight: group.tiles.reduce((sum, t) => sum + tileWeight(t), 0),
-  }));
+  const groups = useMemo(() => {
+    return groupBySector(tiles).map((group) => ({
+      ...group,
+      weight: group.tiles.reduce((sum, t) => sum + tileWeight(t), 0),
+    }));
+  }, [tiles]);
 
   if (tiles.length === 0) return null;
 

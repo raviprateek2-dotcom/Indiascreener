@@ -148,6 +148,7 @@ fi
 # --- Compare row counts against the manifest ------------------------
 echo "[restore-drill] Comparing restored row counts against manifest"
 
+TMP_COUNTS=$(mktemp)
 $COMPOSE exec -T postgres psql \
   -U "$POSTGRES_USER" \
   -d "$POSTGRES_DB" \
@@ -162,13 +163,13 @@ $COMPOSE exec -T postgres psql \
     UNION ALL SELECT 'market_data.price_history', count(*) FROM market_data.price_history
     UNION ALL SELECT 'fundamentals.annual', count(*) FROM fundamentals.annual
     UNION ALL SELECT 'fundamentals.quarterly', count(*) FROM fundamentals.quarterly
-  " > /tmp/indiscreener_restored_counts.csv
+  " > "$TMP_COUNTS"
 
 set +e
 # See ops/backup.sh for why the CSV is a file-path argument, not stdin:
 # `python3 -` reads the script itself from the heredoc via fd 0, which
 # silently overrides an earlier `< file` redirect on the same fd.
-"$PYTHON_BIN" - "$LATEST_MANIFEST" /tmp/indiscreener_restored_counts.csv <<'PYEOF'
+"$PYTHON_BIN" - "$LATEST_MANIFEST" "$TMP_COUNTS" <<'PYEOF'
 import json
 import sys
 
@@ -212,5 +213,5 @@ sys.exit(0)
 PYEOF
 RESULT=$?
 set -e
-rm -f /tmp/indiscreener_restored_counts.csv
+rm -f "$TMP_COUNTS"
 exit $RESULT

@@ -7577,3 +7577,52 @@ eact-hook-form dependencies causing itest failures.
   
 **Open items:**
 - **Prompt 14B (Staging & CD) / 15b (Closed Beta Tunnel)**: Ready to proceed with the next phase of deployment for public testing and staging environments.
+
+## Session: ECC Integration (2026-08-14)
+
+Extracted and adapted components from the ECC (Everything Claude Code) framework
+(github.com/affaan-m/ECC) — an open-source agent harness with 68 agents, 284
+skills, hooks, and rules. Cherry-picked the subset relevant to IndiScreener's
+stack and customized each with project-specific context (non-negotiable rules,
+schema namespaces, IndianAPI constraints, Docker workflow).
+
+### What was added
+
+**10 Specialized Agents** (`.claude/agents/`):
+- `fastapi-reviewer.md` — FastAPI backend review with IndiScreener-specific checks (field stripping, background-only API calls, per-user isolation)
+- `python-reviewer.md` — Python code quality (PEP 8, type hints, security, async patterns)
+- `typescript-reviewer.md` — Next.js frontend TypeScript review
+- `react-reviewer.md` — React/Recharts component review (hooks, a11y, render perf, RSC boundaries)
+- `database-reviewer.md` — PostgreSQL schema/query review (schema namespaces, PgBouncer, per-user isolation)
+- `security-reviewer.md` — OWASP Top 10 + IndiScreener-specific security (SEBI-adjacent compliance)
+- `performance-optimizer.md` — Full-stack performance (screener queries, Recharts, Redis, bundle size)
+- `build-error-resolver.md` — Minimal-diff build fix specialist
+- `planner.md` — Implementation planning with non-negotiable compliance checks
+- `tdd-guide.md` — TDD enforcement across FastAPI and Next.js
+
+**4 Rules** (`.claude/rules/`):
+- `security.md` — Mandatory security checklist including IndiScreener-specific items
+- `testing.md` — 80% coverage requirement, TDD workflow, test commands
+- `coding-style.md` — Immutability, KISS/DRY/YAGNI, file organization
+- `performance.md` — Database, frontend, and API performance guidelines
+
+**5 Skills** (`.claude/skills/`):
+- `fastapi-patterns/` — Project structure, dependency injection, service layers, field stripping
+- `database-migrations/` — Safe PostgreSQL migrations with PgBouncer bypass, zero-downtime patterns
+- `api-design/` — REST design for stock screening endpoints
+- `docker-patterns/` — Docker Compose dev/prod patterns for IndiScreener
+- `e2e-testing/` — Playwright E2E with Page Object Model for screener/watchlist flows
+
+### How these are used
+
+- **Agents** are invoked automatically or via the Agent tool when Claude Code delegates specialized reviews or tasks
+- **Rules** are loaded into every session, providing always-on coding standards
+- **Skills** activate on demand when working in their domain (e.g., writing a migration triggers `database-migrations`)
+
+### What was NOT adopted (and why)
+
+- ECC's plugin system, hook framework, session management scripts — overhead we don't need
+- Language-specific agents/rules for Go, Rust, Swift, C++, Dart, etc. — not our stack
+- MCP server configs — we have our own setup
+- Cross-platform adapters (Cursor, Gemini, Codex) — we use Claude Code only
+- GAN, ML, homelab, marketing, investor materials skills — irrelevant domains

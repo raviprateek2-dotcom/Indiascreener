@@ -17,6 +17,7 @@ import type {
   ComputedValuationPoint,
   CorporateAction,
   DuPont,
+  IndicatorPoint,
   NewsArticle,
   Peer,
   PeerPercentile,
@@ -269,6 +270,20 @@ export function makeCandlePoint(overrides: Partial<PricePoint> = {}): PricePoint
     close: 102,
     volume: 2000,
     has_ohlc: true,
+    ...overrides,
+  };
+}
+
+export function makeIndicatorPoint(
+  overrides: Partial<IndicatorPoint> = {},
+): IndicatorPoint {
+  return {
+    date: "2026-07-03",
+    sma_50: 100.5,
+    sma_200: 98.2,
+    rsi_14: 55.3,
+    macd: 1.25,
+    macd_signal: 0.98,
     ...overrides,
   };
 }

@@ -29,7 +29,7 @@
  * candles. That's the honest reading of WCAG 1.1.1 for a dense series.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CandlestickSeries,
   ColorType,
@@ -38,13 +38,22 @@ import {
   createChart,
   createSeriesMarkers,
   type IChartApi,
+  type IRange,
   type Time,
 } from "lightweight-charts";
 
 import { useTheme } from "@/components/ThemeProvider";
+import { MACDChart } from "@/components/MACDChart";
+import { RSIChart } from "@/components/RSIChart";
 import { EM_DASH, formatCurrency, formatDate } from "@/lib/format";
 import { tokenColor } from "@/lib/theme";
 import type { PriceRange, PriceSeries } from "@/lib/types";
+
+type IndicatorVisibility = {
+  sma: boolean;
+  rsi: boolean;
+  macd: boolean;
+};
 
 const RANGES: { key: PriceRange; label: string }[] = [
   { key: "1m", label: "1M" },
@@ -75,6 +84,8 @@ function chartColors() {
     down: tokenColor("--color-loss-strong"),
     closeLine: tokenColor("--color-text-secondary"),
     marker: tokenColor("--color-accent"),
+    sma50: tokenColor("--color-series-3"),
+    sma200: tokenColor("--color-series-4"),
   };
 }
 
@@ -107,6 +118,17 @@ export function PriceChart({
   const { resolved } = useTheme();
 
   const [range, setRange] = useState<PriceRange>("1y");
+  const [indicators, setIndicators] = useState<IndicatorVisibility>({
+    sma: true,
+    rsi: false,
+    macd: false,
+  });
+  const [syncRange, setSyncRange] = useState<IRange<number> | null>(null);
+
+  const handleLogicalRangeChange = useCallback(
+    (r: IRange<number> | null) => setSyncRange(r),
+    [],
+  );
 
   /**
    * One settled result rather than three loosely-coupled flags.
@@ -239,13 +261,47 @@ export function PriceChart({
       }
     }
 
+    if (indicators.sma && series.indicators.length > 0) {
+      const sma50Data = series.indicators
+        .filter((d) => d.sma_50 !== null)
+        .map((d) => ({ time: d.date as Time, value: d.sma_50 as number }));
+
+      const sma200Data = series.indicators
+        .filter((d) => d.sma_200 !== null)
+        .map((d) => ({ time: d.date as Time, value: d.sma_200 as number }));
+
+      if (sma50Data.length > 0) {
+        const sma50Series = chart.addSeries(LineSeries, {
+          color: COLORS.sma50,
+          lineWidth: 1,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          title: "SMA 50",
+        });
+        sma50Series.setData(sma50Data);
+      }
+
+      if (sma200Data.length > 0) {
+        const sma200Series = chart.addSeries(LineSeries, {
+          color: COLORS.sma200,
+          lineWidth: 1,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          title: "SMA 200",
+        });
+        sma200Series.setData(sma200Data);
+      }
+    }
+
     chart.timeScale().fitContent();
+
+    chart.timeScale().subscribeVisibleLogicalRangeChange(handleLogicalRangeChange);
 
     return () => {
       chart.remove();
       chartRef.current = null;
     };
-  }, [series, resolved]);
+  }, [series, resolved, indicators.sma, handleLogicalRangeChange]);
 
   return (
     <section className="flex flex-col gap-5 pt-10" aria-labelledby="price-chart-heading">
@@ -311,6 +367,42 @@ export function PriceChart({
             </span>
           </div>
 
+          {series.indicators.length > 0 ? (
+            <div
+              role="group"
+              aria-label="Technical indicator toggles"
+              className="flex flex-wrap gap-2"
+            >
+              {(
+                [
+                  { key: "sma", label: "SMA 50/200" },
+                  { key: "rsi", label: "RSI" },
+                  { key: "macd", label: "MACD" },
+                ] as const
+              ).map(({ key, label }) => {
+                const active = indicators[key];
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      setIndicators((prev) => ({ ...prev, [key]: !prev[key] }))
+                    }
+                    className={[
+                      "rounded border px-3 py-1 text-label transition-colors",
+                      active
+                        ? "border-accent bg-accent/10 text-accent"
+                        : "border-border text-text-secondary hover:text-text-primary",
+                    ].join(" ")}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+
           <div className="relative">
             <div
               ref={containerRef}
@@ -324,6 +416,22 @@ export function PriceChart({
               </p>
             ) : null}
           </div>
+
+          {indicators.rsi ? (
+            <RSIChart
+              indicators={series.indicators}
+              onLogicalRangeChange={handleLogicalRangeChange}
+              logicalRange={syncRange}
+            />
+          ) : null}
+
+          {indicators.macd ? (
+            <MACDChart
+              indicators={series.indicators}
+              onLogicalRangeChange={handleLogicalRangeChange}
+              logicalRange={syncRange}
+            />
+          ) : null}
 
           {failed ? (
             <p className="rounded-md border-l-4 border-warning bg-surface px-4 py-3 text-body text-text-secondary">

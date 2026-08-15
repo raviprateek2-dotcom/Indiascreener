@@ -1,9 +1,22 @@
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { PriceChart } from "../PriceChart";
 import { ThemeProvider } from "../ThemeProvider";
-import { makeCandlePoint, makeCloseOnlyPoint, makePriceSeries } from "@/test/fixtures";
+import {
+  makeCandlePoint,
+  makeCloseOnlyPoint,
+  makeIndicatorPoint,
+  makePriceSeries,
+} from "@/test/fixtures";
+
+vi.mock("@/components/RSIChart", () => ({
+  RSIChart: () => <div data-testid="rsi-chart-mock" />,
+}));
+
+vi.mock("@/components/MACDChart", () => ({
+  MACDChart: () => <div data-testid="macd-chart-mock" />,
+}));
 
 /**
  * PriceChart reads the theme via `useTheme()`, which throws outside a
@@ -41,12 +54,18 @@ const addSeries = vi.fn((_definition: unknown, _options?: unknown) => ({
 vi.mock("lightweight-charts", () => ({
   createChart: vi.fn(() => ({
     addSeries,
-    timeScale: () => ({ fitContent: vi.fn() }),
+    timeScale: () => ({
+      fitContent: vi.fn(),
+      subscribeVisibleLogicalRangeChange: vi.fn(),
+      unsubscribeVisibleLogicalRangeChange: vi.fn(),
+      setVisibleLogicalRange: vi.fn(),
+    }),
     remove: vi.fn(),
   })),
   createSeriesMarkers: vi.fn(),
   CandlestickSeries: "CandlestickSeries",
   LineSeries: "LineSeries",
+  HistogramSeries: "HistogramSeries",
   ColorType: { Solid: "solid" },
   CrosshairMode: { Normal: 0 },
 }));
@@ -204,6 +223,58 @@ describe("PriceChart", () => {
 
       expect(fetchMock).not.toHaveBeenCalled();
       vi.unstubAllGlobals();
+    });
+  });
+
+  describe("indicator toggles", () => {
+    const seriesWithIndicators = makePriceSeries({
+      indicators: [
+        makeIndicatorPoint({ date: "2026-07-01" }),
+        makeIndicatorPoint({ date: "2026-07-02" }),
+        makeIndicatorPoint({ date: "2026-07-03" }),
+      ],
+    });
+
+    it("shows toggle buttons when indicators are available", () => {
+      renderChart(
+        <PriceChart symbol="ZQTEST" initialSeries={seriesWithIndicators} />,
+      );
+      expect(screen.getByRole("button", { name: "SMA 50/200" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "RSI" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "MACD" })).toBeInTheDocument();
+    });
+
+    it("hides toggle buttons when no indicators are available", () => {
+      renderChart(<PriceChart symbol="ZQTEST" initialSeries={makePriceSeries()} />);
+      expect(screen.queryByRole("button", { name: "SMA 50/200" })).not.toBeInTheDocument();
+    });
+
+    it("SMA toggle is on by default", () => {
+      renderChart(
+        <PriceChart symbol="ZQTEST" initialSeries={seriesWithIndicators} />,
+      );
+      expect(screen.getByRole("button", { name: "SMA 50/200" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+    });
+
+    it("RSI sub-chart appears when toggled on", () => {
+      renderChart(
+        <PriceChart symbol="ZQTEST" initialSeries={seriesWithIndicators} />,
+      );
+      expect(screen.queryByTestId("rsi-chart-mock")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "RSI" }));
+      expect(screen.getByTestId("rsi-chart-mock")).toBeInTheDocument();
+    });
+
+    it("MACD sub-chart appears when toggled on", () => {
+      renderChart(
+        <PriceChart symbol="ZQTEST" initialSeries={seriesWithIndicators} />,
+      );
+      expect(screen.queryByTestId("macd-chart-mock")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "MACD" }));
+      expect(screen.getByTestId("macd-chart-mock")).toBeInTheDocument();
     });
   });
 });

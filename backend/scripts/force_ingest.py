@@ -116,6 +116,7 @@ async def run_price_technicals_ingestion(symbols: list[str]) -> None:
 
 async def main() -> None:
     price_only = "--price-only" in sys.argv
+    no_verify = "--no-verify" in sys.argv
     db = SessionLocal()
     symbols = _active_symbols(db)
     db.close()
@@ -125,6 +126,16 @@ async def main() -> None:
         await run_stock_ingestion(symbols)
 
     await run_price_technicals_ingestion(symbols)
+
+    if not no_verify:
+        from scripts.verify_ingestion import run_verification
+
+        logger.info("Running post-ingestion verification...")
+        db = SessionLocal()
+        try:
+            run_verification(db)
+        finally:
+            db.close()
 
 
 asyncio.run(main())

@@ -707,12 +707,13 @@ async def _ingest_price_technicals_one(db: Session, client: IndianApiClient, sym
     volume_points = {v[0]: v[1] for v in (by_metric.get("Volume") or [])}
 
     if not price_points:
+        logger.warning("no price points returned for %s — skipping", symbol)
         return
 
     dates = [p[0] for p in price_points]
     closes = [_to_float(p[1]) for p in price_points]
     if any(c is None for c in closes):
-        # Don't silently compute technicals over a series with holes.
+        logger.warning("null close values in series for %s — skipping", symbol)
         return
     closes_f: list[float] = closes  # type: ignore[assignment]
 

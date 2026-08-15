@@ -62,7 +62,7 @@ describe("Treemap", () => {
     renderTreemap([tile()]);
     expect(screen.getByRole("link", { name: /ZQ Alpha Ltd/i })).toHaveAttribute(
       "href",
-      "/stocks/ZQA",
+      "/stocks/ZQA-zq-alpha-ltd",
     );
   });
 

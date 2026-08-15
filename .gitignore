@@ -34,6 +34,9 @@ backend/scripts/output/
 # ops/deploy_remote.sh, not source.
 /ops/deployed_versions.log
 
+# Worker logs
+worker.log
+
 # OS
 .DS_Store
 

@@ -21,4 +21,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute(
+        "UPDATE market_data.price_history SET volume = 2147483647 " "WHERE volume > 2147483647"
+    )
     op.execute("ALTER TABLE market_data.price_history ALTER COLUMN volume TYPE INTEGER")

@@ -42,6 +42,7 @@ import { useMemo } from "react";
 
 import { groupBySector } from "./MarketHeatmap";
 import { EM_DASH, formatIndianCurrencyScaled, formatPercent } from "@/lib/format";
+import { createStockSlug } from "@/lib/slugify";
 import type { HeatmapTile } from "@/lib/types";
 import { useThemeColors } from "@/lib/useThemeColors";
 
@@ -117,7 +118,7 @@ function Tile({
 
   return (
     <Link
-      href={`/stocks/${tile.symbol}`}
+      href={`/stocks/${createStockSlug(tile.symbol, tile.name)}`}
       aria-label={label}
       title={`${tile.name} · ${formatIndianCurrencyScaled(tile.market_cap)}`}
       style={{ flexGrow: weight, flexBasis: 0, backgroundColor: background }}

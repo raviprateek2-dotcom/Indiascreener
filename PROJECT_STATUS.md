@@ -7070,6 +7070,75 @@ through Jan 2027 expiries, ascending) instead of 1 arbitrary row,
 confirmed by calling `build_commodities()` directly against the live
 database.
 
+---
+
+## Session: 2026-08-15 — Post-Nifty-250 stabilisation, migration test safety fix, data recovery
+
+### Critical fix: Alembic env.py overwrote scratch DB URL with live DB
+
+`backend/alembic/env.py` line 10 unconditionally ran
+`config.set_main_option("sqlalchemy.url", settings.database_url)`,
+overwriting any URL the caller had already set. The migration test in
+`test_migrations.py` was rewritten (previous session) to use a scratch
+database (`indiscreener_migration_test`), but because `env.py` silently
+replaced the scratch URL with the live one, `alembic downgrade base`
+ran against the live database — twice — wiping all data both times.
+
+**Fix**: guarded the override with
+`if not config.get_main_option("sqlalchemy.url")`. Since `alembic.ini`
+intentionally omits `sqlalchemy.url`, a pre-set value can only come
+from an explicit caller (e.g., the test). Normal CLI/worker usage falls
+through to `settings.database_url` as before.
+
+**Verified**: migration test now completes in 8 seconds (not 8 minutes)
+using the scratch DB; live DB retains 250 companies after the test runs.
+
+### Data restored and re-ingested
+
+Restored from `backups/indiscreener_20260813T161756Z.dump` (Nifty 100
+era). Applied `alembic upgrade head` (ticker_id + volume BIGINT
+migrations). Re-seeded 250 companies. Ran `force_ingest.py`:
+- Stock phase: 250/250 succeeded, 0 failed
+- Price/technicals phase: 250/250 succeeded, 0 failed
+- Final data: 250 companies, 246 with sector, 246 with ticker_id,
+  61,061 price history rows, 61,063 technical indicator rows
+
+Fresh backup taken: `backups/indiscreener_20260815T171200Z.dump`.
+
+### Other fixes
+
+- **Sector backfill**: re-added `industry` field to `parsers.parse_stock()`
+  (removed during Prompt 13 audit as "dead"); worker now backfills
+  `Company.sector` and `Company.industry` from API data. 246/250
+  companies now have sector data (59 distinct sectors).
+- **Treemap slug links**: `Treemap.tsx` now uses `createStockSlug()`
+  for proper SEO slug links (`/stocks/TCS-tata-consultancy-services-ltd`)
+  instead of bare symbols.
+- **Volume BIGINT downgrade**: migration `f7b2e3a19d85` downgrade now
+  clamps oversized volumes before narrowing to INTEGER.
+- **Logo caching**: 247 logos cached for companies with ticker_id.
+- **`.gitignore`**: added `worker.log`.
+
+### Test results
+
+- **Frontend**: 441/441 passed (54 test files)
+- **Backend**: 573/573 passed (excluding migration tests)
+- **Migration tests**: 2/2 passed (scratch DB approach verified safe)
+
+### Visual verification
+
+Heatmap grid and treemap views both render correctly with 250 tiles,
+sector grouping working (59 sectors), color gradient functional,
+SEO slug links verified in DOM.
+
+### Open questions
+
+- Prompt 21 (Monetisation) remains blocked on VPS/pricing decisions.
+- 4 companies still missing sector data (likely no API response for
+  the `industry` field).
+- Parser test updated to expect `industry` in output — was previously
+  asserting it was absent.
+
 ### Frontend: new `/commodities` page, funds page overhauled
 - New `frontend/src/app/commodities/page.tsx`: every real contract per
   symbol, URL-driven sort (`?sort=symbol|price`), added to

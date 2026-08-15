@@ -525,6 +525,10 @@ async def _ingest_one_stock(db: Session, client: IndianApiClient, symbol: str) -
             company.exchange_bse = parsed["exchange_code_bse"]
         if not company.ticker_id and parsed.get("ticker_id"):
             company.ticker_id = parsed["ticker_id"]
+        if not company.sector and parsed.get("industry"):
+            company.sector = parsed["industry"]
+        if not company.industry and parsed.get("industry"):
+            company.industry = parsed["industry"]
 
     # Fundamentals — reuses this same /stock response's financials[]
     # array, no extra API call. Field names verified for real against a

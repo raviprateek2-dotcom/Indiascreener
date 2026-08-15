@@ -159,8 +159,9 @@ def parse_stock(raw: dict) -> dict:
     """
     company_profile = raw.get("companyProfile") or {}
     return {
-        # Used by _ingest_one_stock to backfill Company.exchange_bse.
+        # Used by _ingest_one_stock to backfill Company fields.
         "exchange_code_bse": company_profile.get("exchangeCodeBse"),
+        "industry": raw.get("industry"),
         # Used for price-series validation.
         "current_price_bse": _get(raw, "currentPrice", "BSE"),
         "current_price_nse": _get(raw, "currentPrice", "NSE"),

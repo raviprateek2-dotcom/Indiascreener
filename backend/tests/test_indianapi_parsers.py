@@ -86,7 +86,9 @@ def test_parse_stock_excludes_analyst_fields() -> None:
     assert len(parsed["recent_news"]) == 1
     # Confirm dead fields are no longer computed.
     assert "company_name" not in parsed
-    assert "industry" not in parsed
+    # "industry" is intentionally kept — worker uses it to backfill
+    # Company.sector and Company.industry.
+    assert parsed["industry"] == "Oil & Gas Operations"
     assert "stock_technical_data" not in parsed
     assert "financials" not in parsed
     assert "key_metrics" not in parsed

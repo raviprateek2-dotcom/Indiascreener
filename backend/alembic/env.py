@@ -7,7 +7,14 @@ from app.core.config import settings
 from app.db.base import Base
 
 config = context.config
-config.set_main_option("sqlalchemy.url", settings.database_url)
+# Only fall back to settings.database_url when no explicit URL has been
+# provided.  alembic.ini intentionally omits sqlalchemy.url so that the
+# live connection string is never stored in version control; tests that
+# need a scratch database set it via alembic_cfg.set_main_option() before
+# calling command.upgrade/downgrade — this guard ensures env.py respects
+# that instead of blindly overwriting it with the live URL.
+if not config.get_main_option("sqlalchemy.url"):
+    config.set_main_option("sqlalchemy.url", settings.database_url)
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)

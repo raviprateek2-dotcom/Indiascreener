@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from sqlalchemy import Date, ForeignKey, Index, Numeric, String
+from sqlalchemy import BigInteger, Date, ForeignKey, Index, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -33,7 +33,7 @@ class PriceHistory(Base):
     high: Mapped[float | None] = mapped_column(Numeric(18, 4))
     low: Mapped[float | None] = mapped_column(Numeric(18, 4))
     close: Mapped[float | None] = mapped_column(Numeric(18, 4))
-    volume: Mapped[int | None] = mapped_column()
+    volume: Mapped[int | None] = mapped_column(BigInteger)
     split_adjusted: Mapped[bool] = mapped_column(default=False)
 
 

@@ -7783,10 +7783,90 @@ API budget analysis confirmed ~18,200 calls/month at 250 companies
 - Auth/security/portfolio isolation
 
 ### Open / next steps
-- User needs to download `ind_nifty500list.csv` from niftyindices.com
-  and place at `backend/scripts/output/nifty500_official.csv`
-- Run `docker compose exec backend python scripts/seed_companies.py`
-- Run logo caching for new companies
-- Visual testing of heatmap/treemap with 250 tiles
+- Visual testing of heatmap/treemap with 250 tiles (data is loaded)
 - Backend and frontend tests not yet run (need Docker containers)
-  in both stock detail header and command palette
+
+---
+
+## Session: Data Population — 2026-08-15
+
+### What was done
+1. **CSV source switch**: Changed from Nifty 500 CSV (which lacked a
+   Weight column) to Nifty LargeMidcap 250 index CSV — exactly 250
+   companies, no weight sorting needed. Updated `seed_companies.py`
+   accordingly (removed MAX_COMPANIES, changed sanity check bounds).
+
+2. **Seeded 250 companies**: Ran `seed_companies.py` — 250 companies
+   created/updated in the database with NIFTY500 index membership.
+
+3. **Stock data ingestion**: Created `force_ingest.py` to bypass the
+   `_is_business_day()` check (Aug 15, 2026 is Saturday). Ran
+   `ingest_stock_daily` for all 250 symbols — populates ValuationHistory
+   (P/E, P/B, market_cap, etc.).
+
+4. **Price/technicals ingestion**: Extended `force_ingest.py` with a
+   second phase for `ingest_price_technicals_daily` and a `--price-only`
+   flag. Ran for all 250 symbols — 250 succeeded, 0 failed. Populates
+   PriceHistory (close, volume) and TechnicalIndicator (RSI, MACD, EMA,
+   Bollinger, OBV, etc.) with ~1 year of daily data each.
+
+5. **Pre-commit lint fixes**: Fixed ~15 eslint/tsc errors across
+   frontend files (unescaped entities, null vs undefined types,
+   setState-in-effect warnings, hex color restrictions in OG image
+   generators, unused imports/vars, stale eslint-disable directives).
+
+### Verified
+- VOLTAS company page: all key metrics displaying (Market Cap ₹43,842 cr,
+  P/E 113.51x, P/B 6.69x, price ₹1,320.50, etc.)
+- Price chart: 246 trading days rendered
+- PriceHistory: 55,649 rows across 226 symbols
+- ValuationHistory: populated for all 250 symbols
+- 24 symbols without price history (likely recently listed or API gaps)
+
+### Open / next steps
+- 24 symbols missing PriceHistory — investigate if API returns empty data
+- Logo caching for new companies
+- Visual testing of heatmap/treemap with 250 tiles loaded
+
+---
+
+## Session: Data gaps investigation & fix — 2026-08-15
+
+### Problem
+AXISBANK (and ~35 other companies) showed no Market Cap, P/E, or P/B on
+their detail pages despite ingestion having run successfully.
+
+### Root causes found
+1. **`keyMetrics: null` from IndianAPI** — ~14% of Nifty 250 companies
+   persistently return `keyMetrics: null` from `/stock`. This caused
+   `parse_stock_valuation()` to return all-None values and no
+   ValuationHistory row to be written.
+2. **INTEGER overflow for IDEA's volume** — Vodafone Idea (penny stock)
+   has daily volumes up to 3.6B, exceeding PostgreSQL INTEGER max (2.1B).
+3. **Stale Redis screener snapshot cache** — built before fixes, served
+   null market_cap to the key metrics header via `get_cached_snapshot()`.
+
+### Fixes applied
+1. **`parsers.py` — `stockDetailsReusableData` fallback**: When
+   `keyMetrics` is null, `parse_stock_valuation()` now falls back to
+   `stockDetailsReusableData` for `marketCap` and
+   `pPerEBasicExcludingExtraordinaryItemsTTM` (TTM P/E). Added
+   `_safe_float()` helper. Result: 244/250 now have ValuationHistory
+   (up from 215).
+2. **`market_data.py` + migration** — Changed `PriceHistory.volume` from
+   INTEGER to BigInteger. Migration `f7b2e3a19d85` alters the column.
+   IDEA now ingests successfully.
+3. **Refreshed Redis snapshot cache** — ran `refresh_snapshot_cache()` to
+   rebuild from updated ValuationHistory data.
+
+### Verified
+- AXISBANK: Market Cap 3,78,812.22 ₹ cr now displays on detail page
+- BIOCON: Market Cap 67,616.01 ₹ cr displays (previously null keyMetrics)
+- 244/250 companies have ValuationHistory with market_cap
+- 248/250 companies have PriceHistory
+
+### Known persistent API limitations (unfixable)
+- **6 companies with null market_cap**: APLAPOLLO, DIVISLAB, ICICIGI, LT,
+  M&M, M&MFIN — API returns wrong company or UNKNOWN for these symbols
+- **2 companies with no price data**: BAJAJ-AUTO, NAM-INDIA — hyphens in
+  NSE symbols cause API to misresolve (BAJAJ-AUTO → Bajaj Finance)

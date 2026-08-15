@@ -51,6 +51,16 @@ import re
 from typing import Any
 
 
+def _safe_float(value: Any) -> float | None:
+    if value is None or value == "" or value == "-":
+        return None
+    try:
+        f = float(value)
+        return f if f != 0.0 else None
+    except (TypeError, ValueError):
+        return None
+
+
 def _get(d: dict | None, *path: str) -> Any:
     """Safe nested dict lookup — returns None instead of raising if any
     level is missing, since IndianAPI responses are not guaranteed to
@@ -713,11 +723,18 @@ def parse_stock_financials(raw: dict) -> list[dict]:
 
 
 def parse_stock_valuation(raw: dict) -> dict:
-    """pe/ptb/market_cap from /stock's keyMetrics — real field names
-    confirmed from a captured Reliance response (see
-    docs/PROMPT3_DATA_DICTIONARY.md), not guessed at. No verified field
-    for EV/EBITDA anywhere in keyMetrics, so it's not extracted here —
-    left null downstream rather than estimated from unrelated figures."""
+    """pe/ptb/market_cap from /stock's keyMetrics, with a fallback to
+    stockDetailsReusableData when keyMetrics is null (observed for ~14%
+    of Nifty 250 companies as of 2026-08-15 — persistent, not transient).
+
+    Primary source: keyMetrics dict (real field names confirmed from a
+    captured Reliance response, see docs/PROMPT3_DATA_DICTIONARY.md).
+    Fallback source: stockDetailsReusableData flat dict — always present,
+    carries marketCap and pPerEBasicExcludingExtraordinaryItemsTTM (a TTM
+    P/E rather than fiscal-year, but better than null).
+
+    No verified field for EV/EBITDA or P/B in the fallback, so those stay
+    null when keyMetrics is absent."""
     km = raw.get("keyMetrics") or {}
 
     def _find(category: str, key: str) -> float | None:
@@ -730,11 +747,16 @@ def parse_stock_valuation(raw: dict) -> dict:
                     return None
         return None
 
-    return {
-        "pe": _find("valuation", "pPerEExcludingExtraordinaryItemsMostRecentFiscalYear"),
-        "ptb": _find("valuation", "priceToBookMostRecentFiscalYear"),
-        "market_cap": _find("priceandVolume", "marketCap"),
-    }
+    pe = _find("valuation", "pPerEExcludingExtraordinaryItemsMostRecentFiscalYear")
+    ptb = _find("valuation", "priceToBookMostRecentFiscalYear")
+    market_cap = _find("priceandVolume", "marketCap")
+
+    if pe is None and ptb is None and market_cap is None:
+        reusable = raw.get("stockDetailsReusableData") or {}
+        market_cap = _safe_float(reusable.get("marketCap"))
+        pe = _safe_float(reusable.get("pPerEBasicExcludingExtraordinaryItemsTTM"))
+
+    return {"pe": pe, "ptb": ptb, "market_cap": market_cap}
 
 
 def parse_ipo_item(raw: dict) -> dict:

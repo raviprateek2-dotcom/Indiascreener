@@ -7939,3 +7939,42 @@ their detail pages despite ingestion having run successfully.
   M&M, M&MFIN — API returns wrong company or UNKNOWN for these symbols
 - **2 companies with no price data**: BAJAJ-AUTO, NAM-INDIA — hyphens in
   NSE symbols cause API to misresolve (BAJAJ-AUTO → Bajaj Finance)
+
+---
+
+## Session: 2026-08-15 — Post-ingestion verification + Chart upgrades
+
+### Post-ingestion verification (new)
+1. **`backend/scripts/verify_ingestion.py`** — Checks data coverage across
+   all tables (companies, prices, technicals, valuations, snapshot cache).
+   Writes gaps to `ops.data_quality_flags`. Supports `--retry` to re-attempt
+   failed symbols, then re-verifies.
+2. **Wired into `force_ingest.py`** — Runs automatically after ingestion
+   unless `--no-verify` flag is passed.
+3. **Fixed silent success bug** in `worker.py` — `_ingest_price_technicals_one`
+   now logs warnings for empty price series and null close values instead
+   of returning silently.
+
+### Chart upgrades — technical indicator visualization
+Technical indicators (SMA 50/200, RSI 14, MACD/signal) were fully computed,
+stored in `market_data.technical_indicators`, and served via the API's
+`PriceSeries.indicators` array — but never rendered in any frontend chart.
+
+1. **SMA 50/200 overlays** on the candlestick chart (blue + purple LineSeries)
+2. **RSI (14) sub-chart** (`RSIChart.tsx`) — separate lightweight-charts
+   instance below the price chart, with overbought (70) / oversold (30)
+   dashed bands and 0–100 fixed scale.
+3. **MACD sub-chart** (`MACDChart.tsx`) — histogram (green/red bars for
+   MACD − signal), MACD line (blue), signal line (gold).
+4. **Toggle controls** — three `aria-pressed` buttons (SMA 50/200, RSI,
+   MACD). SMA is on by default; RSI and MACD are off until toggled.
+5. **Time scale sync** — all charts stay in sync via
+   `subscribeVisibleLogicalRangeChange`.
+6. **Theme-aware** — all colors use design system tokens via `tokenColor()`.
+
+### Verified
+- TCS: all three chart panels render correctly, SMA overlay tracks price
+- RELIANCE: same — all indicators render, toggles work
+- 446/446 frontend tests pass (16 PriceChart-specific)
+- No console errors on fresh page load
+- Pre-commit hooks pass (eslint, tsc --noEmit)

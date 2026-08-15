@@ -18,7 +18,7 @@
  * treemap, not a true area-optimal one -- close enough that "largest
  * market cap renders the largest tile" holds exactly (this prompt's
  * own verify bar), without the complexity of a real squarify
- * algorithm for a 100-item, sector-bucketed dataset.
+ * algorithm for a 250-item, sector-bucketed dataset.
  *
  * **Colour is decorative here, same discipline as MarketHeatmap.**
  * The gradient (loss-strong -> heat-flat -> gain-strong, continuous,
@@ -122,7 +122,7 @@ function Tile({
       title={`${tile.name} · ${formatIndianCurrencyScaled(tile.market_cap)}`}
       style={{ flexGrow: weight, flexBasis: 0, backgroundColor: background }}
       className={[
-        "flex min-h-[46px] min-w-[64px] items-end justify-start p-1 transition-opacity hover:opacity-80",
+        "flex min-h-[36px] min-w-[52px] items-end justify-start p-1 transition-opacity hover:opacity-80",
         known ? "" : "border border-dashed border-border",
       ].join(" ")}
     >
@@ -155,7 +155,7 @@ export function Treemap({ tiles }: { tiles: HeatmapTile[] }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:gap-2" style={{ minHeight: 320 }}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:gap-2" style={{ minHeight: 440 }}>
         {groups.map((group) => (
           <div
             key={group.sector}
@@ -177,7 +177,7 @@ export function Treemap({ tiles }: { tiles: HeatmapTile[] }) {
           same discipline as ShareholdingTrend's sr-only table. */}
       <table className="sr-only">
         <caption>
-          Nifty 100 companies, sector-grouped, with market cap and day
+          Nifty 250 companies, sector-grouped, with market cap and day
           change — the same data the treemap encodes as area and colour
         </caption>
         <thead>

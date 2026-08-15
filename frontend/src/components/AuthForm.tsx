@@ -42,7 +42,7 @@ const MIN_PASSWORD_LENGTH = 10;
 const loginSchema = z.object({
   email: z.string().min(1, "Email is required").email("Invalid email address"),
   password: z.string().min(1, "Password is required"),
-  consent: z.boolean().optional(),
+  consent: z.boolean(),
 });
 
 const signupSchema = loginSchema.extend({
@@ -63,7 +63,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<AuthFormData>({
-    resolver: zodResolver(isSignup ? signupSchema : loginSchema) as any,
+    resolver: zodResolver(isSignup ? signupSchema : loginSchema),
     defaultValues: {
       email: "",
       password: "",
@@ -99,7 +99,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit as any)} className="flex flex-col gap-5" noValidate>
+    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5" noValidate>
       {apiError ? (
         // role="alert" so it's announced when it appears, rather than
         // being a colour change a screen reader never mentions.

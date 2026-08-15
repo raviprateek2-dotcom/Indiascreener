@@ -1,6 +1,6 @@
 """
 End-to-end smoke test: run two real jobs (one market-wide, one
-per-company against a couple of Nifty 100 symbols) directly — bypassing
+per-company against a couple of Nifty 250 symbols) directly — bypassing
 arq's queue/cron, just awaiting the job functions — against the real
 IndianAPI and real database. Unit tests cover the pieces in isolation;
 this is the only thing that proves the whole pipeline actually works
@@ -35,7 +35,7 @@ async def main() -> None:
     db = SessionLocal()
     symbols = (
         db.query(IndexMembership.symbol)
-        .filter(IndexMembership.index_name == "NIFTY100", IndexMembership.effective_to.is_(None))
+        .filter(IndexMembership.index_name == "NIFTY500", IndexMembership.effective_to.is_(None))
         .limit(2)
         .all()
     )

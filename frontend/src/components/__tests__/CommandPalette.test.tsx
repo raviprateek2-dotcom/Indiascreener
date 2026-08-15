@@ -83,7 +83,7 @@ describe("CommandPalette", () => {
     fireEvent.click(item);
 
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/stocks/TCS-tata-consultancy-services-ltd"));
-    const stored = JSON.parse(window.localStorage.getItem("indiscreener:recent-searches") ?? "[]");
+    const stored = JSON.parse(window.localStorage.getItem("indiscreener:recent-searches-v2") ?? "[]");
     expect(stored[0]).toMatchObject({ href: "/stocks/TCS-tata-consultancy-services-ltd", label: "Tata Consultancy Services Ltd." });
   });
 
@@ -98,7 +98,7 @@ describe("CommandPalette", () => {
 
   it("shows a Recent group on the next open, from a prior real selection", async () => {
     window.localStorage.setItem(
-      "indiscreener:recent-searches",
+      "indiscreener:recent-searches-v2",
       JSON.stringify([{ label: "Tata Consultancy Services Ltd.", sublabel: "TCS", href: "/stocks/TCS-tata-consultancy-services-ltd" }]),
     );
     renderPalette();

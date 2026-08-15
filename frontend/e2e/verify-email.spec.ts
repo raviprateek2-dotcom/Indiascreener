@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test } from '@playwright/test';
 
 test.describe('Email Verification', () => {
   test('Verify email panel handles Strict Mode double-firing', async ({ page }) => {

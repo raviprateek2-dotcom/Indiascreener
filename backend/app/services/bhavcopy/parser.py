@@ -15,8 +15,8 @@ against a live file (2026-07-31's Bhavcopy):
 (bonds included) -- not a useful filter. `SctySrs == "EQ"` is what
 actually isolates ordinary equity shares from the ~55 other series codes
 present (bonds, SGBs, preference shares, etc.) -- confirmed against the
-real file: 2409 of 3440 rows were EQ, and all 100 of this project's
-seeded NIFTY100 members were found among them under `TckrSymb`, matching
+real file: 2409 of 3440 rows were EQ, and all of this project's
+seeded NIFTY500 members were found among them under `TckrSymb`, matching
 `core.companies.symbol` with no translation needed.
 """
 

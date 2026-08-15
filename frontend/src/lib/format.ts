@@ -42,7 +42,7 @@ export function formatCurrency(
 
 /**
  * Large amounts on the Indian scale: ₹1.23 Cr / ₹45.60 L.
- * Market caps are stored in rupees, so a Nifty 100 company lands in
+ * Market caps are stored in rupees, so a Nifty 250 company lands in
  * crores; anything smaller than a lakh is shown in full rather than as
  * a misleading "0.00 L".
  */

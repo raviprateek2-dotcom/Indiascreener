@@ -36,6 +36,7 @@ from app.api.routers import (  # noqa: E402
     companies,
     funds,
     learn,
+    logos,
     market,
     notifications,
     portfolio,
@@ -86,6 +87,7 @@ app.include_router(funds.router)
 app.include_router(learn.router)
 app.include_router(portfolio.router)
 app.include_router(admin.router)
+app.include_router(logos.router)
 
 
 @contextmanager

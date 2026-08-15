@@ -25,6 +25,7 @@ class Company(Base):
     exchange_bse: Mapped[str | None] = mapped_column(String(16))
     exchange_nse: Mapped[str | None] = mapped_column(String(16))
     listing_date: Mapped[dt.date | None] = mapped_column(Date)
+    ticker_id: Mapped[str | None] = mapped_column(String(16))
 
 
 class IndexMembership(Base):

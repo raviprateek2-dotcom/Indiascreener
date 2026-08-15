@@ -21,10 +21,8 @@ export function HeroTyping() {
 
     if (isDeleting) {
       if (text === "") {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setIsDeleting(false);
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setPhraseIndex((prev) => (prev + 1) % PHRASES.length);
+        setIsDeleting(false); // eslint-disable-line react-hooks/set-state-in-effect -- typing animation state machine
+        setPhraseIndex((prev) => (prev + 1) % PHRASES.length); // eslint-disable-line react-hooks/set-state-in-effect -- typing animation state machine
         timeout = setTimeout(() => {}, 500); // pause before typing next
       } else {
         timeout = setTimeout(() => setText(text.slice(0, -1)), 50);

@@ -6,9 +6,9 @@ being verified is that the SQL correlated-subquery pattern in
 snapshot.py._latest_per_symbol actually picks the newest row per symbol
 and not, say, the first one inserted.
 
-Uses synthetic symbols (ZQTEST*), never real Nifty 100 tickers: the test
+Uses synthetic symbols (ZQTEST*), never real Nifty 250 tickers: the test
 `db` fixture wraps each test in a savepoint that's rolled back afterward,
-but scripts/seed_nifty100.py has already committed the real ~100
+but scripts/seed_companies.py has already committed the real ~250
 constituents (TCS, INFY, etc.) to this same database outside any test
 transaction, so a real ticker would collide on `companies_pkey` — as it
 did on the first run of this file. It also means `build_snapshot`/
@@ -59,13 +59,13 @@ def _seed_two_companies(db: Session) -> None:
         [
             IndexMembership(
                 symbol=SYM_A,
-                index_name="NIFTY100",
+                index_name="NIFTY500",
                 effective_from=dt.date(2020, 1, 1),
                 effective_to=None,
             ),
             IndexMembership(
                 symbol=SYM_B,
-                index_name="NIFTY100",
+                index_name="NIFTY500",
                 effective_from=dt.date(2020, 1, 1),
                 effective_to=None,
             ),
@@ -190,7 +190,7 @@ def test_build_snapshot_picks_latest_row_per_symbol_and_table(db: Session) -> No
     assert b["prev_volume"] is None
 
 
-def test_company_outside_nifty100_membership_is_excluded(db: Session) -> None:
+def test_company_outside_nifty500_membership_is_excluded(db: Session) -> None:
     _seed_two_companies(db)
     db.add(Company(symbol="ZQNOTINDEX", name="Not In Index", sector="IT"))
     db.commit()
@@ -204,8 +204,8 @@ def test_refresh_snapshot_cache_writes_to_redis_and_get_cached_reads_it(db: Sess
     redis_client.delete(CACHE_KEY)
 
     count = refresh_snapshot_cache(db)
-    # The real ~100 Nifty 100 constituents seeded by scripts/seed_nifty100.py
-    # are in this same NIFTY100 membership set, so count is at least our
+    # The real ~250 Nifty 250 constituents seeded by scripts/seed_companies.py
+    # are in this same NIFTY500 membership set, so count is at least our
     # two plus whatever's real — not an exact number.
     assert count >= 2
 

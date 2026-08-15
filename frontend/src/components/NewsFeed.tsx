@@ -22,10 +22,15 @@
 import { formatDate } from "@/lib/format";
 import type { NewsArticle } from "@/lib/types";
 
+function isAbsoluteUrl(url: string): boolean {
+  return url.startsWith("http://") || url.startsWith("https://");
+}
+
 function Headline({ article }: { article: NewsArticle }) {
-  const title = article.source_url ? (
+  const hasLink = article.source_url && isAbsoluteUrl(article.source_url);
+  const title = hasLink ? (
     <a
-      href={article.source_url}
+      href={article.source_url ?? undefined}
       target="_blank"
       rel="noopener noreferrer"
       className="text-card-heading text-text-primary underline decoration-border underline-offset-4 transition-colors hover:decoration-accent"

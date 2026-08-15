@@ -31,7 +31,7 @@ def _seed_golden_cross_company(db: Session) -> None:
     db.add(Company(symbol=SYM, name="ZQ Technical API Test Co", sector="IT"))
     db.add(
         IndexMembership(
-            symbol=SYM, index_name="NIFTY100", effective_from=dt.date(2020, 1, 1), effective_to=None
+            symbol=SYM, index_name="NIFTY500", effective_from=dt.date(2020, 1, 1), effective_to=None
         )
     )
     # Yesterday: sma_50 below sma_200. Today: sma_50 above -- a genuine
@@ -54,7 +54,7 @@ def _seed_bullish_engulfing_company(db: Session) -> None:
     db.add(
         IndexMembership(
             symbol=SYM_CANDLE,
-            index_name="NIFTY100",
+            index_name="NIFTY500",
             effective_from=dt.date(2020, 1, 1),
             effective_to=None,
         )

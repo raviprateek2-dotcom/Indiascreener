@@ -30,10 +30,10 @@ Cron times are UTC (container default) and have NOT been verified
 against real NSE market-hours behavior in a live deployment — treat as a
 reasonable first pass, not a tuned production schedule.
 
-Nifty 100 membership itself is NOT ingested here — NSE's constituent
+Index membership itself is NOT ingested here — NSE's constituent
 sheet isn't reachable from environments this project has tested against
 without a browser-like User-Agent, and the index only rebalances
-semi-annually anyway. See scripts/seed_nifty100.py, run manually.
+semi-annually anyway. See scripts/seed_companies.py, run manually.
 
 NOT YET IMPLEMENTED (flagged rather than guessed at): full annual/
 quarterly financial-statement ingestion from /stock's
@@ -92,7 +92,7 @@ from app.services.screener.snapshot import get_cached_snapshot, refresh_snapshot
 
 logger = logging.getLogger("indianapi.worker")
 
-INDEX_NAME = "NIFTY100"
+INDEX_NAME = "NIFTY500"
 
 
 def _is_business_day(today: dt.date | None = None) -> bool:
@@ -127,6 +127,12 @@ def _start_job_run(db: Session, job_type: str) -> JobRun:
 
 
 def _finish_job_run(db: Session, run: JobRun, succeeded: int, failed: int, notes: str = "") -> None:
+    # Always rollback before writing the final status — if the caller's
+    # try-block left the session in a failed state (PendingRollbackError),
+    # this clears it so the JobRun update can commit.  On success paths
+    # where the prior transaction was already committed, rollback is a
+    # harmless no-op that starts a fresh transaction.
+    db.rollback()
     run.completed_at = dt.datetime.now(dt.UTC)
     run.status = "failed" if failed and not succeeded else "success"
     run.tickers_succeeded = succeeded
@@ -514,8 +520,11 @@ async def _ingest_one_stock(db: Session, client: IndianApiClient, symbol: str) -
     today = dt.date.today()
 
     company = db.get(Company, symbol)
-    if company is not None and not company.exchange_bse and parsed["exchange_code_bse"]:
-        company.exchange_bse = parsed["exchange_code_bse"]
+    if company is not None:
+        if not company.exchange_bse and parsed["exchange_code_bse"]:
+            company.exchange_bse = parsed["exchange_code_bse"]
+        if not company.ticker_id and parsed.get("ticker_id"):
+            company.ticker_id = parsed["ticker_id"]
 
     # Fundamentals — reuses this same /stock response's financials[]
     # array, no extra API call. Field names verified for real against a
@@ -1811,6 +1820,72 @@ async def send_daily_digest(ctx: dict[str, Any]) -> None:
 
 
 # --------------------------------------------------------------------------
+# Logo caching — downloads company logos from the CDN URL embedded in
+# IndianAPI's /stock response, stores them locally so the frontend
+# serves them from our own backend (no external CDN in the user's browser).
+# --------------------------------------------------------------------------
+
+LOGO_DIR = "/app/data/logos"
+_LOGO_URL_TEMPLATE = "https://www.livemint.com/lm-img/markets/logo/tr/{ticker_id}.png"
+
+
+async def cache_company_logos(ctx: dict[str, Any]) -> None:
+    job_type = "cache_company_logos"
+    try:
+        with job_lock(job_type, ttl_seconds=600):
+            db = SessionLocal()
+            run = _start_job_run(db, job_type)
+            succeeded = failed = 0
+            try:
+                import pathlib
+
+                import httpx
+
+                logo_dir = pathlib.Path(LOGO_DIR)
+                logo_dir.mkdir(parents=True, exist_ok=True)
+
+                rows = (
+                    db.query(Company.symbol, Company.ticker_id)
+                    .filter(Company.ticker_id.isnot(None))
+                    .all()
+                )
+
+                async with httpx.AsyncClient(timeout=15) as http:
+                    for symbol, ticker_id in rows:
+                        dest = logo_dir / f"{symbol}.png"
+                        if dest.exists() and dest.stat().st_size > 0:
+                            succeeded += 1
+                            continue
+                        url = _LOGO_URL_TEMPLATE.format(ticker_id=ticker_id)
+                        try:
+                            resp = await http.get(url)
+                            if resp.status_code == 200 and len(resp.content) > 100:
+                                dest.write_bytes(resp.content)
+                                succeeded += 1
+                                logger.info("cached logo for %s", symbol)
+                            else:
+                                logger.warning(
+                                    "logo download failed for %s (status=%d, size=%d)",
+                                    symbol,
+                                    resp.status_code,
+                                    len(resp.content),
+                                )
+                                failed += 1
+                        except Exception:  # noqa: BLE001
+                            logger.exception("logo download error for %s", symbol)
+                            failed += 1
+
+                _finish_job_run(db, run, succeeded, failed)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("cache_company_logos failed")
+                _finish_job_run(db, run, succeeded, failed, notes=str(exc)[:255])
+            finally:
+                db.close()
+    except JobAlreadyRunningError:
+        logger.info("%s already running, skipping this tick", job_type)
+
+
+# --------------------------------------------------------------------------
 # arq wiring
 # --------------------------------------------------------------------------
 
@@ -1829,6 +1904,7 @@ class WorkerSettings:
         evaluate_alerts,
         send_daily_digest,
         sweep_stale_job_runs,
+        cache_company_logos,
     ]
     cron_jobs = [
         cron(ingest_market_wide, hour={0, 6, 12, 18}, minute=5),
@@ -1864,9 +1940,12 @@ class WorkerSettings:
         cron(send_daily_digest, hour=3, minute=15),
         # Hourly, offset from every other job's minute to avoid clustering.
         cron(sweep_stale_job_runs, minute=45),
+        # Weekly (logos don't change) — after ingest_stock_daily has had a
+        # chance to populate ticker_id on any new companies.
+        cron(cache_company_logos, hour=15, minute=0, weekday=6),  # Sunday
     ]
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
-    # Generous but bounded — a full Nifty 100 pass making a real network
+    # Generous but bounded — a full Nifty 250 pass making a real network
     # call per company shouldn't be treated as stuck at 1x the naive
     # estimate.
-    job_timeout = 1800
+    job_timeout = 3600

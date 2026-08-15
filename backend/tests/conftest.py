@@ -19,7 +19,7 @@ tripped by one test would bleed into the next one and cause flaky
 failures unrelated to what that test is actually checking.
 
 **The database is real and already populated.** Ingested market data
-(Nifty 100 constituents, IPOs, price history, market-pulse snapshots) is
+(Nifty 250 constituents, IPOs, price history, market-pulse snapshots) is
 committed outside the test transaction and grows between runs, so a test
 that assumes it owns a table passes today and fails after the next
 ingestion. Two consequences, both learned the hard way:

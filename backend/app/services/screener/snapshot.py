@@ -1,10 +1,10 @@
 """
 Builds the flat per-company snapshot the screener evaluator runs
 against: latest fundamentals + valuation + technicals + shareholding for
-every Nifty 100 company, as one row per symbol. Cached in Redis (key
+every Nifty 250 company, as one row per symbol. Cached in Redis (key
 `screener:snapshot`, JSON-encoded) so a screener request doesn't re-run
 several latest-per-symbol queries against Postgres on every call — with
-only ~100 companies this would be fast either way, but the cache also
+only ~250 companies this would be fast either way, but the cache also
 gives a natural place to control freshness (rebuilt once after each
 day's ingestion, not on every page view).
 
@@ -48,7 +48,7 @@ from app.models.market_data import (
 
 CACHE_KEY = "screener:snapshot"
 CACHE_TTL_SECONDS = 60 * 60 * 12  # rebuilt after ingestion; 12h is just a safety net
-INDEX_NAME = "NIFTY100"
+INDEX_NAME = "NIFTY500"
 
 # One row of _latest_n_per_symbol's output: field name -> its _coerce()d
 # value. Named rather than left as a bare `dict` so `.get(field)` carries
@@ -752,5 +752,7 @@ def get_cached_snapshot(db: Session) -> tuple[list[dict], str | None]:
 
     refresh_snapshot_cache(db)
     cached = client.get(CACHE_KEY)
+    if cached is None:
+        return [], None
     parsed = json.loads(cached)
     return parsed["rows"], parsed["refreshed_at"]

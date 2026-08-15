@@ -39,7 +39,7 @@ def _seed_one_company(db: Session) -> None:
     db.add(Company(symbol=SYM, name="ZQ API Test Co", sector="IT"))
     db.add(
         IndexMembership(
-            symbol=SYM, index_name="NIFTY100", effective_from=dt.date(2020, 1, 1), effective_to=None
+            symbol=SYM, index_name="NIFTY500", effective_from=dt.date(2020, 1, 1), effective_to=None
         )
     )
     db.add(
@@ -148,7 +148,7 @@ def test_run_sort_and_pagination(client: TestClient, db: Session) -> None:
     db.add(
         IndexMembership(
             symbol="ZQAPITEST2",
-            index_name="NIFTY100",
+            index_name="NIFTY500",
             effective_from=dt.date(2020, 1, 1),
             effective_to=None,
         )
@@ -174,7 +174,7 @@ def test_run_sort_and_pagination(client: TestClient, db: Session) -> None:
         # symbols, not as global first place.
         #
         # This previously asserted results[0] was ZQAPITEST2, which
-        # quietly depended on no real Nifty 100 constituent having a P/E
+        # quietly depended on no real Nifty 250 constituent having a P/E
         # below 5.0. That held until IOC's real ingested P/E dropped
         # under it, at which point a correct sort failed the test. The
         # snapshot is built from live data, so any assertion about

@@ -21,10 +21,10 @@ describe("CorporateActionsTimeline", () => {
         ]}
       />,
     );
-    const items = screen.getAllByRole("listitem");
-    expect(within(items[0]).getByText("Dividend")).toBeInTheDocument();
-    expect(within(items[1]).getByText("Split")).toBeInTheDocument();
-    expect(within(items[2]).getByText("Bonus")).toBeInTheDocument();
+    const rows = screen.getAllByRole("row").filter((r) => !r.querySelector("th"));
+    expect(within(rows[0]).getByText("Dividend")).toBeInTheDocument();
+    expect(within(rows[1]).getByText("Split")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("Bonus")).toBeInTheDocument();
   });
 
   it("groups actions under their year", () => {
@@ -37,21 +37,19 @@ describe("CorporateActionsTimeline", () => {
         ]}
       />,
     );
-    const years = screen.getAllByRole("heading", { level: 3 });
-    expect(years.map((h) => h.textContent)).toEqual(["2026", "2025"]);
-    // Two actions in 2026, one in 2025.
-    expect(within(screen.getAllByRole("list")[0]).getAllByRole("listitem")).toHaveLength(2);
+    const rows = screen.getAllByRole("row").filter((r) => !r.querySelector("th"));
+    expect(rows).toHaveLength(3);
+    expect(within(rows[0]).getByText("2026")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("2025")).toBeInTheDocument();
   });
 
   it("does not shift a 1 January action into the previous year", () => {
-    // Parsing ISO dates through Date() can shift across a timezone
-    // boundary; the year is taken from the string instead.
     render(
       <CorporateActionsTimeline
         actions={[makeCorporateAction({ action_date: "2026-01-01" })]}
       />,
     );
-    expect(screen.getByRole("heading", { level: 3, name: "2026" })).toBeInTheDocument();
+    expect(screen.getByText("2026")).toBeInTheDocument();
   });
 
   it("renders a missing ratio or amount as an em-dash", () => {
@@ -66,6 +64,6 @@ describe("CorporateActionsTimeline", () => {
   it("renders an empty state when nothing has been ingested", () => {
     render(<CorporateActionsTimeline actions={[]} />);
     expect(screen.getByText(/no corporate actions/i)).toBeInTheDocument();
-    expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 });

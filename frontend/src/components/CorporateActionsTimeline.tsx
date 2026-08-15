@@ -1,33 +1,15 @@
 /**
  * Corporate actions — BUILD_PLAN.md Prompt 5, section 6.
  *
- * A dated timeline rather than a table: these are discrete events with
- * an inherent chronology, and grouping by year makes "what happened
- * recently" and "how regularly does this company pay out" both readable
- * at a glance. Editorial layout per docs/DESIGN_SYSTEM.md — density
- * serves the financials table, not this.
- *
- * Newest first, which inverts the backend's ascending order. That's a
- * display choice: the API returns chronological order because that's the
- * natural storage order, but a reader arriving at this section wants the
- * most recent action first.
- *
- * `ratio_or_amount` is rendered exactly as reported. The source mixes
- * formats — a ratio like "1:1", a percentage, a rupee figure — and
- * coercing them into a single numeric type would invent precision that
- * isn't in the data.
- *
- * The price-chart overlay of these same events belongs with the
- * candlestick chart, not here.
+ * Compact horizontal table grouped by year, newest first. Each action
+ * is a single row: date | type | value — dense enough that a 20-year
+ * history fits without dominating the page.
  */
 
 import { EM_DASH, formatDate } from "@/lib/format";
 import type { CorporateAction } from "@/lib/types";
 
 function yearOf(isoDate: string): string {
-  // Slicing beats `new Date().getFullYear()` here: the API returns plain
-  // ISO dates, and parsing them into a Date drags in timezone shifts
-  // that can move a 1 January action into the previous year.
   return isoDate.slice(0, 4);
 }
 
@@ -50,6 +32,13 @@ function groupByYearDescending(
   }
   return groups;
 }
+
+const TYPE_COLORS: Record<string, string> = {
+  dividend: "text-gain",
+  bonus: "text-accent",
+  split: "text-accent",
+  rights: "text-text-primary",
+};
 
 export function CorporateActionsTimeline({
   actions,
@@ -75,32 +64,44 @@ export function CorporateActionsTimeline({
           No corporate actions have been ingested for this company yet.
         </p>
       ) : (
-        <div className="flex flex-col gap-6">
-          {groups.map((group) => (
-            <div key={group.year} className="flex flex-col gap-2">
-              <h3 className="text-label uppercase tabular-nums text-text-secondary">
-                {group.year}
-              </h3>
-              <ul className="flex flex-col border-l border-border">
-                {group.actions.map((action) => (
-                  <li
+        <div className="overflow-x-auto rounded-md border border-border">
+          <table className="w-full text-left">
+            <thead>
+              <tr className="border-b border-border bg-elevated text-label uppercase text-text-secondary">
+                <th className="whitespace-nowrap px-4 py-2 font-semibold">Year</th>
+                <th className="whitespace-nowrap px-4 py-2 font-semibold">Date</th>
+                <th className="whitespace-nowrap px-4 py-2 font-semibold">Type</th>
+                <th className="whitespace-nowrap px-4 py-2 font-semibold">Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              {groups.map((group) =>
+                group.actions.map((action, idx) => (
+                  <tr
                     key={`${action.action_date}-${action.type}-${action.ratio_or_amount ?? ""}`}
-                    className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2.5 pl-4"
+                    className="border-b border-border last:border-0 hover:bg-elevated/50"
                   >
-                    <span className="w-28 shrink-0 text-table-cell tabular-nums text-text-secondary">
+                    <td className="whitespace-nowrap px-4 py-2 tabular-nums text-table-cell text-text-secondary">
+                      {idx === 0 ? group.year : ""}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-2 tabular-nums text-table-cell text-text-secondary">
                       {formatDate(action.action_date)}
-                    </span>
-                    <span className="rounded border border-border px-2 py-0.5 text-label uppercase text-text-secondary">
-                      {action.type}
-                    </span>
-                    <span className="text-body tabular-nums text-text-primary">
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-2">
+                      <span
+                        className={`text-table-cell font-medium uppercase ${TYPE_COLORS[action.type.toLowerCase()] ?? "text-text-secondary"}`}
+                      >
+                        {action.type}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-2 tabular-nums text-table-cell text-text-primary">
                       {action.ratio_or_amount ?? EM_DASH}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+                    </td>
+                  </tr>
+                )),
+              )}
+            </tbody>
+          </table>
         </div>
       )}
     </section>

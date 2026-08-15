@@ -1,7 +1,7 @@
 {
   "name": "IndiScreener",
   "short_name": "IndiScreener",
-  "description": "Fundamental and technical stock screening for Nifty 100 Indian listed companies.",
+  "description": "Fundamental and technical stock screening for Nifty 250 Indian listed companies.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0d1117",

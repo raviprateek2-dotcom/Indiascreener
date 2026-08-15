@@ -139,7 +139,7 @@ async def retrigger_job(job_type: str) -> str:
     """Enqueues one whole-universe run of `job_type` via arq -- see
     PROJECT_STATUS.md's Prompt 11 session for why this re-triggers a
     full data type rather than a single company: every existing ingest_*
-    job in worker.py loops over the whole Nifty 100 universe internally,
+    job in worker.py loops over the whole Nifty 250 universe internally,
     and none accept a symbol parameter. Scoping to one company would
     mean changing all 6 job functions' signatures and their Redis lock
     keys (currently keyed only by job_type) -- decided with the user to

@@ -30,6 +30,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createStockSlug } from "@/lib/slugify";
 
+import { CompanyLogo } from "./CompanyLogo";
 import { useSession } from "./SessionProvider";
 import { useTheme } from "./ThemeProvider";
 import { fetchCompanyList, fetchDiscoverFeed, fetchScreenerPresets } from "@/lib/session";
@@ -104,7 +105,7 @@ export function CommandPalette() {
 
   useEffect(() => {
     if (open) {
-      openPalette();
+      openPalette(); // eslint-disable-line react-hooks/set-state-in-effect -- sync external `open` prop into internal state
     }
   }, [open, openPalette]);
 
@@ -115,8 +116,15 @@ export function CommandPalette() {
         setOpen((prev) => !prev);
       }
     }
+    function onCustomOpen() {
+      setOpen(true);
+    }
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("open-command-palette", onCustomOpen);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("open-command-palette", onCustomOpen);
+    };
   }, []);
 
   function go(href: string, entry?: RecentEntry) {
@@ -141,8 +149,22 @@ export function CommandPalette() {
         className="flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-label text-text-secondary transition-colors hover:text-text-primary"
         aria-label="Open command palette (Ctrl+K or Cmd+K)"
       >
-        <span aria-hidden="true">⌘K</span>
-        <span className="hidden sm:inline">Search</span>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          className="size-4"
+          aria-hidden="true"
+        >
+          <path
+            fillRule="evenodd"
+            d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z"
+            clipRule="evenodd"
+          />
+        </svg>
+        <kbd className="hidden rounded border border-border bg-elevated px-1.5 py-0.5 text-label text-text-secondary sm:inline-block">
+          ⌘K
+        </kbd>
       </button>
 
       <Command.Dialog
@@ -222,10 +244,11 @@ export function CommandPalette() {
                         href: `/stocks/${createStockSlug(c.symbol, c.name)}`,
                       })
                     }
-                    className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-body text-text-primary aria-selected:bg-elevated"
+                    className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-body text-text-primary aria-selected:bg-elevated"
                   >
-                    <span className="truncate">{c.name}</span>
-                    <span className="shrink-0 tabular-nums text-label text-text-secondary">
+                    <CompanyLogo symbol={c.symbol} name={c.name} size={24} />
+                    <span className="min-w-0 truncate">{c.name}</span>
+                    <span className="ml-auto shrink-0 tabular-nums text-label text-text-secondary">
                       {c.symbol}
                     </span>
                   </Command.Item>

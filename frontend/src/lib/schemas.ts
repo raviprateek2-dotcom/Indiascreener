@@ -259,8 +259,6 @@ export const portfolioDeltasSchema = z.object({
     disclaimer: z.string()
 });
 
-export const marketPulseSchema = z.any();
-
 export const pulseItemSchema = z.object({
     ticker_id: z.string().nullable(),
     company_name: z.string().nullable(),
@@ -282,6 +280,25 @@ export const highLowItemSchema = z.object({
     price: z.union([z.number(), z.string()]).nullable(),
     week_52_high: z.union([z.number(), z.string()]).nullable(),
     week_52_low: z.union([z.number(), z.string()]).nullable()
+});
+
+const pulseSectionSchema = <T extends z.ZodTypeAny>(dataSchema: T) =>
+    z.object({
+        available: z.boolean(),
+        refreshed_at: z.string().nullable(),
+        data: dataSchema.nullable(),
+    });
+
+export const marketPulseSchema = z.object({
+    trending: pulseSectionSchema(z.object({ top_gainers: z.array(pulseItemSchema), top_losers: z.array(pulseItemSchema) })),
+    shockers: pulseSectionSchema(z.object({ nse: z.array(pulseItemSchema), bse: z.array(pulseItemSchema) })),
+    most_active_nse: pulseSectionSchema(z.object({ items: z.array(pulseItemSchema) })),
+    most_active_bse: pulseSectionSchema(z.object({ items: z.array(pulseItemSchema) })),
+    high_low_52wk: pulseSectionSchema(z.object({
+        nse: z.object({ high: z.array(highLowItemSchema), low: z.array(highLowItemSchema) }),
+        bse: z.object({ high: z.array(highLowItemSchema), low: z.array(highLowItemSchema) }),
+    })),
+    disclaimer: z.string(),
 });
 
 export const ipoSchema = z.object({

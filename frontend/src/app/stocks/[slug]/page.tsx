@@ -15,8 +15,6 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
 
-import dynamic from "next/dynamic";
-
 import { CompanyActions } from "@/components/CompanyActions";
 import { CorporateActionsTimeline } from "@/components/CorporateActionsTimeline";
 import { Disclaimer } from "@/components/Disclaimer";
@@ -136,11 +134,11 @@ export default async function CompanyDetailPage({ params }: PageProps) {
     <main className="mx-auto max-w-6xl px-6 py-10 lg:px-8 lg:py-14">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd).replace(/</g, "\\u003c") }}
       />
 
       <nav aria-label="Breadcrumb" className="mb-6">

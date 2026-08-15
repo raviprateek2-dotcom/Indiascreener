@@ -47,7 +47,7 @@ ARTICLES: list[dict[str, str]] = [
         "content_markdown": (
             "A screen narrows a list of companies down to the ones that match "
             "a set of numeric conditions you choose. On this app, the list "
-            "you're narrowing is the Nifty 100, and the conditions are built "
+            "you're narrowing is the Nifty 250, and the conditions are built "
             "from figures already tracked for each company: things like "
             "return on equity, price-to-earnings, debt relative to equity, "
             "moving averages, or how much of a company promoters hold.\n"

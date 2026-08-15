@@ -3,8 +3,8 @@ Company detail page -- BUILD_PLAN.md Prompt 5. Tests both the service
 layer (app/services/company_detail.py) directly and the HTTP layer
 (app/api/routers/companies.py), against the real Postgres test fixture
 (see conftest.py) -- same synthetic-symbol discipline as
-test_screener_snapshot.py, since scripts/seed_nifty100.py has already
-committed the real ~100 constituents outside any test transaction.
+test_screener_snapshot.py, since scripts/seed_companies.py has already
+committed the real ~250 constituents outside any test transaction.
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ def _seed_base_company(db: Session) -> None:
         [
             IndexMembership(
                 symbol=s,
-                index_name="NIFTY100",
+                index_name="NIFTY500",
                 effective_from=dt.date(2020, 1, 1),
                 effective_to=None,
             )
@@ -372,13 +372,13 @@ def test_peer_percentile_section_computes_real_percentile_and_median(db: Session
             Company(symbol=peer_c, name="ZQ Detail Peer C", industry="Software"),
             IndexMembership(
                 symbol=peer_b,
-                index_name="NIFTY100",
+                index_name="NIFTY500",
                 effective_from=dt.date(2020, 1, 1),
                 effective_to=None,
             ),
             IndexMembership(
                 symbol=peer_c,
-                index_name="NIFTY100",
+                index_name="NIFTY500",
                 effective_from=dt.date(2020, 1, 1),
                 effective_to=None,
             ),
@@ -422,13 +422,13 @@ def test_peer_percentile_section_omits_metric_when_self_value_missing(db: Sessio
             Company(symbol=peer_c, name="ZQ Detail Peer C", industry="Software"),
             IndexMembership(
                 symbol=peer_b,
-                index_name="NIFTY100",
+                index_name="NIFTY500",
                 effective_from=dt.date(2020, 1, 1),
                 effective_to=None,
             ),
             IndexMembership(
                 symbol=peer_c,
-                index_name="NIFTY100",
+                index_name="NIFTY500",
                 effective_from=dt.date(2020, 1, 1),
                 effective_to=None,
             ),
@@ -608,9 +608,9 @@ def test_get_company_detail_200_includes_observations_and_threshold(
 # --- 19.1: company roster for the command palette ---
 
 
-def test_list_all_companies_scopes_to_nifty100_index_membership(db: Session) -> None:
+def test_list_all_companies_scopes_to_nifty500_index_membership(db: Session) -> None:
     _seed_base_company(db)
-    # A company that exists but isn't a current Nifty 100 constituent
+    # A company that exists but isn't a current Nifty 250 constituent
     # (no IndexMembership row) must not appear.
     db.add(Company(symbol="ZQNOTINDEX", name="ZQ Not In Index", industry="Software"))
     db.commit()

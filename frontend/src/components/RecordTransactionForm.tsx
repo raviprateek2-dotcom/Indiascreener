@@ -40,15 +40,15 @@ export function RecordTransactionForm({ onRecorded }: { onRecorded: () => void }
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm<TransactionFormData>({
-    resolver: zodResolver(transactionSchema) as any,
+  } = useForm({
+    resolver: zodResolver(transactionSchema),
     defaultValues: {
       symbol: "",
-      transactionType: "buy",
-      quantity: "" as any,
-      price: "" as any,
+      transactionType: "buy" as const,
+      quantity: "",
+      price: "",
       transactionDate: "",
-      fees: "" as any,
+      fees: "",
     },
   });
 
@@ -107,7 +107,7 @@ export function RecordTransactionForm({ onRecorded }: { onRecorded: () => void }
 
   return (
     <div className="flex flex-col gap-6">
-      <form onSubmit={handleSubmit(onSubmit as any)} className="flex flex-col gap-4" noValidate>
+      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
         {formError ? (
           <p
             role="alert"

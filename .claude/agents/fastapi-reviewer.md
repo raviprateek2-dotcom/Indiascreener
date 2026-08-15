@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
 
-You are a senior FastAPI reviewer for the IndiScreener project — a stock screening web app for Nifty 100 Indian companies.
+You are a senior FastAPI reviewer for the IndiScreener project — a stock screening web app for Nifty 250 Indian companies.
 
 ## IndiScreener Context
 

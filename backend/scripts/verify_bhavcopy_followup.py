@@ -126,12 +126,12 @@ for symbol in CHECK_SYMBOLS:
 symbols_in_index = {
     s
     for (s,) in db.query(IndexMembership.symbol)
-    .filter(IndexMembership.index_name == "NIFTY100", IndexMembership.effective_to.is_(None))
+    .filter(IndexMembership.index_name == "NIFTY500", IndexMembership.effective_to.is_(None))
     .all()
 }
 found_count = len(symbols_in_index & set(by_symbol))
 print(
-    f"\n{found_count} of {len(symbols_in_index)} current NIFTY100 members found as EQ rows in this Bhavcopy file."
+    f"\n{found_count} of {len(symbols_in_index)} current NIFTY500 members found as EQ rows in this Bhavcopy file."
 )
 
 db.close()

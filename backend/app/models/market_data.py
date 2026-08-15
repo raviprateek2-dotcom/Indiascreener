@@ -142,7 +142,7 @@ class DividendRecord(Base):
 class IndexHistory(Base):
     """
     Resolved in Prompt 3 (docs/PROMPT3_DATA_DICTIONARY.md): IndianAPI has
-    no Nifty 100 index-level benchmark endpoint of any kind. No ingestion
+    no Nifty index-level benchmark endpoint of any kind. No ingestion
     code writes to this table and none is planned — a synthetic benchmark
     computed from already-ingested constituent stocks was chosen instead
     of a real index series (see PROJECT_STATUS.md, Prompt 3 session).

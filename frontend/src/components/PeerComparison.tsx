@@ -22,7 +22,7 @@
  *    The percentile bars are neutral-toned for the same reason — a
  *    fill position, not a green/red verdict.
  *
- * Peer selection is industry-based within the Nifty 100, which is a
+ * Peer selection is industry-based within the Nifty 250, which is a
  * real limitation rather than a neutral choice: a conglomerate's listed
  * industry classification may not describe everything it competes in.
  * Said plainly under the table rather than left for the reader to
@@ -114,7 +114,7 @@ export function PeerComparison({
       {peers.length === 0 ? (
         <p className="rounded-md border border-border bg-surface px-4 py-6 text-body text-text-secondary">
           {industry
-            ? `No other Nifty 100 company is listed under ${industry}, or there are too few for a meaningful comparison.`
+            ? `No other Nifty 250 company is listed under ${industry}, or there are too few for a meaningful comparison.`
             : "No industry classification is recorded for this company, so peers can't be identified."}
         </p>
       ) : (
@@ -123,7 +123,7 @@ export function PeerComparison({
           <div className="overflow-x-auto">
             <table className="w-full min-w-max border-collapse text-table-cell">
               <caption className="sr-only">
-                Industry peers within the Nifty 100, ordered by market capitalisation
+                Industry peers within the Nifty 250, ordered by market capitalisation
               </caption>
               <thead>
                 <tr className="border-b border-border">
@@ -168,7 +168,7 @@ export function PeerComparison({
           </div>
 
           <p className="text-body text-text-secondary">
-            Peers are other Nifty 100 companies sharing this company&apos;s listed
+            Peers are other Nifty 250 companies sharing this company&apos;s listed
             industry classification, ordered by market capitalisation. A listed
             industry doesn&apos;t always describe what a company actually competes
             in, so treat this as a starting point rather than a definitive peer

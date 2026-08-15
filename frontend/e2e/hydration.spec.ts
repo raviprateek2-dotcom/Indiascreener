@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test } from '@playwright/test';
 
 test.describe('Hydration and Theming', () => {
   test('Check for hydration mismatch on mobile view', async ({ page }) => {

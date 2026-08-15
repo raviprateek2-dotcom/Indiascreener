@@ -20,6 +20,7 @@ this file needs a forward reference, use a quoted string on just that
 annotation instead of the module-wide future import.
 """
 
+import logging
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -54,7 +55,15 @@ from app.schemas.auth import (
 from app.services import audit, email
 from app.services.rate_limit import limiter
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+# Pre-computed dummy hash so login always runs Argon2 verify regardless
+# of whether the account exists — eliminates the timing side-channel
+# that would otherwise let an attacker distinguish "no such account"
+# from "wrong password" by measuring response time.
+_DUMMY_ARGON2_HASH = hash_password("timing-equalization-dummy")
 
 
 def _issue_session(db: Session, request: Request, response: Response, account: Account) -> None:
@@ -130,7 +139,10 @@ def signup(
     )
 
     verify_url = f"{settings.frontend_base_url}/verify-email?token={verify_token}"
-    email.send_verification_email(to=account.email, verify_url=verify_url)
+    try:
+        email.send_verification_email(to=account.email, verify_url=verify_url)
+    except Exception:
+        logger.exception("Failed to send verification email to %s", account.email)
 
     return account
 
@@ -145,7 +157,10 @@ def login(
         select(Account).where(Account.email == body.email)
     ).scalar_one_or_none()
 
-    if account is None or not verify_password(body.password, account.password_hash):
+    pw_valid = verify_password(
+        body.password, account.password_hash if account is not None else _DUMMY_ARGON2_HASH
+    )
+    if account is None or not pw_valid:
         audit.record_event(
             db,
             event_type="failed_login",
@@ -273,7 +288,10 @@ def request_password_reset(
         )
         db.commit()
         reset_url = f"{settings.frontend_base_url}/reset-password?token={raw_token}"
-        email.send_password_reset_email(to=account.email, reset_url=reset_url)
+        try:
+            email.send_password_reset_email(to=account.email, reset_url=reset_url)
+        except Exception:
+            logger.exception("Failed to send password reset email to %s", account.email)
         audit.record_event(
             db,
             event_type="password_reset_requested",

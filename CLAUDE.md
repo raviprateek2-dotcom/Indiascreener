@@ -1,7 +1,7 @@
 # IndiScreener
 
 ## What This Is
-A stock screening web app for Nifty 100 Indian listed companies —
+A stock screening web app for Nifty 250 Indian listed companies —
 fundamental + technical screening. This is a real startup, aimed at real
 users, not a demo. It is SEBI-adjacent: an informational tool, never
 investment advice.

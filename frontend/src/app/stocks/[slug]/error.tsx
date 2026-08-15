@@ -23,8 +23,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 
 export default function CompanyError({ reset }: { error: Error; reset: () => void }) {
-  const params = useParams<{ symbol: string }>();
-  const symbol = params?.symbol;
+  const params = useParams<{ slug: string }>();
+  const slug = params?.slug;
+  const symbol = slug?.split("-")[0]?.toUpperCase();
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 px-6 py-20 text-center">

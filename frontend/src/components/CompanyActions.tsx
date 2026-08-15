@@ -38,7 +38,7 @@ export function CompanyActions({ symbol, name }: { symbol: string; name: string 
   const { status } = useSession();
   const isMobile = useIsMobile();
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => setMounted(true), []); // eslint-disable-line react-hooks/set-state-in-effect -- hydration guard
   const effectivelyMobile = mounted ? isMobile : false;
   
   const loadWatchlist = useCallback(() => fetchEnrichedWatchlist(), []);
@@ -54,20 +54,36 @@ export function CompanyActions({ symbol, name }: { symbol: string; name: string 
       ? (watchlist.data?.items.find((item) => item.symbol === symbol) ?? null)
       : null;
 
+  type OptimisticEntry = typeof entry;
+
   const [optimisticEntry, addOptimisticEntry] = useOptimistic(
     entry,
-    (state, newEntry: typeof entry) => newEntry
+    (_state: OptimisticEntry, newEntry: OptimisticEntry) => newEntry
   );
-  
+
   const [isPending, startTransition] = useTransition();
 
   async function toggle() {
     setError(null);
     const wasInWatchlist = !!optimisticEntry;
-    
+
     startTransition(async () => {
-      // Optimsitically update
-      addOptimisticEntry(wasInWatchlist ? null : { id: -1, symbol, added_at: new Date().toISOString() } as any);
+      const placeholder: OptimisticEntry = wasInWatchlist ? null : {
+        id: -1,
+        symbol,
+        name: null,
+        sector: null,
+        day_change_pct: null,
+        data_available: false,
+        close: null,
+        pe: null,
+        roe: null,
+        market_cap: null,
+        rsi_14: null,
+        sma_50: null,
+        sma_200: null,
+      };
+      addOptimisticEntry(placeholder);
       
       try {
         if (wasInWatchlist && entry) {

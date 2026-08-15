@@ -7,6 +7,15 @@ const nextConfig = {
   // node_modules tree in the final image.
   output: "standalone",
   reactStrictMode: true,
+  async redirects() {
+    return [
+      {
+        source: "/company/:slug",
+        destination: "/stocks/:slug",
+        permanent: true, // 301 redirect for SEO
+      },
+    ];
+  },
 };
 
 export default withSentryConfig(nextConfig, {
@@ -27,14 +36,5 @@ export default withSentryConfig(nextConfig, {
   // de-minified on Sentry's side until a real project is wired up here.
   sourcemaps: {
     disable: true,
-  },
-  async redirects() {
-    return [
-      {
-        source: "/company/:slug",
-        destination: "/stocks/:slug",
-        permanent: true, // 301 redirect for SEO
-      },
-    ];
   },
 });

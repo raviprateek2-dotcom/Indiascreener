@@ -15,7 +15,7 @@ from app.services.screener.snapshot import build_snapshot
 # Prompt 17 Slice D's momentum presets (golden crossover, RSI reversal,
 # 52W breakout) test for a specific technical EVENT on a specific day
 # -- confirmed for real, doing a full production backfill in the same
-# session that added them: real Nifty 100 data can genuinely and
+# session that added them: real Nifty 250 data can genuinely and
 # correctly show zero matches for these on any given day (RSI Reversal
 # did, the day this was verified), which is not a bug. Asserting
 # "always non-empty" for these three specifically would make the test
@@ -44,8 +44,8 @@ def test_presets_by_slug_matches_presets_list() -> None:
 
 
 def test_every_preset_runs_without_error_against_real_production_data(db: Session) -> None:
-    """Runs every preset against the real seeded Nifty 100 snapshot
-    (scripts/seed_nifty100.py's rows, already committed outside any
+    """Runs every preset against the real seeded Nifty 250 snapshot
+    (scripts/seed_companies.py's rows, already committed outside any
     test transaction -- see test_screener_snapshot.py's own docstring
     for why that data is present here). Non-day-specific presets must
     return a real, non-empty, plausible result set (Slice D's own
@@ -53,7 +53,7 @@ def test_every_preset_runs_without_error_against_real_production_data(db: Sessio
     checked for running cleanly, not for a specific count -- see this
     module's own comment above."""
     rows = build_snapshot(db)
-    assert len(rows) > 0, "expected the real seeded Nifty 100 companies to be present"
+    assert len(rows) > 0, "expected the real seeded Nifty 250 companies to be present"
 
     for preset in PRESETS:
         query = parse_query(preset.query)

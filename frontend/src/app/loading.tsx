@@ -19,7 +19,7 @@ export default function HomeLoading() {
             IndiScreener
           </h1>
           <p className="text-body text-text-secondary max-w-2xl">
-            Fundamental and technical screening for Nifty 100 companies.
+            Fundamental and technical screening for Nifty 250 companies.
             <br className="hidden sm:block" /> Use{" "}
             <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-sm text-text-primary">
               ⌘K

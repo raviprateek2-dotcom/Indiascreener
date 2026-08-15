@@ -33,7 +33,7 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "IndiScreener",
   description:
-    "Fundamental and technical stock screening for Nifty 100 Indian listed companies. Informational only — not investment advice.",
+    "Fundamental and technical stock screening for Nifty 250 Indian listed companies. Informational only — not investment advice.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -42,7 +42,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "IndiScreener",
-    description: "Fundamental and technical stock screening for Nifty 100 Indian listed companies.",
+    description: "Fundamental and technical stock screening for Nifty 250 Indian listed companies.",
     url: "https://indiscreener.com",
     siteName: "IndiScreener",
     locale: "en_IN",
@@ -51,7 +51,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "IndiScreener",
-    description: "Fundamental and technical stock screening for Nifty 100 Indian listed companies.",
+    description: "Fundamental and technical stock screening for Nifty 250 Indian listed companies.",
   },
 };
 

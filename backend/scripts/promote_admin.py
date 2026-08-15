@@ -1,6 +1,6 @@
 """
 Flip an existing account's is_admin flag to true -- nothing seeds an
-admin account by default (seed_nifty100.py/seed_presets.py seed data,
+admin account by default (seed_companies.py/seed_presets.py seed data,
 not people), so this is how you get your own dev account into the admin
 dashboard the first time.
 

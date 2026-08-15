@@ -1,4 +1,4 @@
-"""Quick check: is core.companies populated with the real Nifty 100 list yet?
+"""Quick check: is core.companies populated with the real Nifty 250 list yet?
 Prompt 3 Step 1 required this before ingestion; confirming it wasn't
 skipped before building the pipeline against an empty table.
 

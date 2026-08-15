@@ -2,12 +2,12 @@
 Company detail page assembly -- BUILD_PLAN.md Prompt 5.
 
 Deliberately independent of app/services/screener/snapshot.py: that
-module builds a Redis-cached, whole-Nifty-100 flat row set purpose-built
+module builds a Redis-cached, whole-Nifty-250 flat row set purpose-built
 for the screener's filter/sort use case. This page needs one company's
 full history across several tables, not a single latest-row-per-table
 flattening, so it queries directly and scopes every query to the
 requested symbol -- no dependency on screener cache freshness or
-schema, and no cost from deserializing all ~100 companies to read one.
+schema, and no cost from deserializing all ~250 companies to read one.
 
 Real, deliberate scope boundaries (not silent omissions):
 
@@ -33,7 +33,7 @@ Real, deliberate scope boundaries (not silent omissions):
   as `basis_available=["consolidated"]`, not a fake toggle with no real
   second option behind it.
 - **Benchmark overlay**: omitted entirely (no field, not even null) --
-  Prompt 3 confirmed no genuine Nifty 100 index-level data source exists
+  Prompt 3 confirmed no genuine Nifty index-level data source exists
   anywhere in IndianAPI (see market_data.IndexHistory's docstring).
   Per BUILD_PLAN.md Prompt 5: "don't fake it with a proxy -- omit the
   feature and note why."
@@ -61,7 +61,7 @@ from app.services.key_metrics import resolve_key_metrics
 from app.services.screener.metrics import METRICS
 from app.services.screener.snapshot import get_cached_snapshot
 
-INDEX_NAME = "NIFTY100"
+INDEX_NAME = "NIFTY500"
 NEWS_LIMIT = 20
 PEER_LIMIT = 5
 # Any meaningful promoter pledge is worth surfacing in an informational
@@ -542,7 +542,7 @@ def build_news_section(db: Session, symbol: str, limit: int = NEWS_LIMIT) -> lis
 def build_peers_section(
     db: Session, symbol: str, company: Company, limit: int = PEER_LIMIT
 ) -> list[dict]:
-    """Sector-based peer comparison, scoped to the Nifty 100 universe.
+    """Sector-based peer comparison, scoped to the Nifty 250 universe.
     Uses direct queries (not the screener's Redis snapshot) so this page
     doesn't depend on screener cache freshness.
 
@@ -630,7 +630,7 @@ def build_peers_section(
 def build_peer_percentile_section(
     db: Session, symbol: str, company: Company, key_metrics: list[str] = DEFAULT_KEY_METRICS
 ) -> list[dict]:
-    """Prompt 18a -- per-metric percentile rank against real Nifty 100
+    """Prompt 18a -- per-metric percentile rank against real Nifty 250
     industry peers (Company.industry; see build_peers_section's
     docstring for why industry, not sector). Deliberately NOT a single
     blended score: each metric in `key_metrics` gets its own real
@@ -647,7 +647,7 @@ def build_peer_percentile_section(
 
     Reuses the screener's Redis-cached snapshot (get_cached_snapshot)
     rather than direct queries: it already has every metric this needs,
-    pre-computed, for all ~100 companies -- the same reuse
+    pre-computed, for all ~250 companies -- the same reuse
     community.py's discover_feed already relies on. Falls back to a
     fresh Postgres build on a cold cache (see snapshot.py), never
     IndianAPI, so this stays a live-request-safe read (Rule 5).
@@ -877,13 +877,13 @@ def build_company_detail(db: Session, symbol: str, user: Account | None = None) 
 
 
 def list_all_companies(db: Session) -> list[dict]:
-    """Prompt 19 -- the full Nifty 100 roster (symbol, name, industry),
+    """Prompt 19 -- the full Nifty 250 roster (symbol, name, industry),
     for the command palette's stock search and any other "pick a
     company by name" UI. A real, dedicated endpoint rather than reusing
     the heatmap/movers payloads: those can legitimately be empty or
     partial during a pricing-data outage, while "which companies does
     this app cover" should stay available regardless. Sourced from
-    Company + IndexMembership directly, same real Nifty 100 scoping as
+    Company + IndexMembership directly, same real Nifty 250 scoping as
     build_peers_section, ordered by name for a stable, alphabetic
     picker rather than insertion order."""
     rows = (

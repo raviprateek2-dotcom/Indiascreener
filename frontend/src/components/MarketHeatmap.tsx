@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Nifty 100 heatmap -- BUILD_PLAN.md Prompt 6; a second, market-cap-
+ * Nifty 250 heatmap -- BUILD_PLAN.md Prompt 6; a second, market-cap-
  * weighted treemap view added alongside it in Prompt 19.
  *
  * **The hardest case for the "colour is never the only carrier" rule.**
@@ -187,7 +187,7 @@ export function MarketHeatmap({
     <section className="flex flex-col gap-5 pt-10" aria-labelledby="heatmap-heading">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 id="heatmap-heading" className="font-display text-section-heading text-text-primary">
-          Nifty 100 today
+          Nifty 250 today
         </h2>
         <div className="flex items-center gap-4">
           {/* Said plainly rather than leaving dashed tiles unexplained. */}
@@ -213,7 +213,7 @@ export function MarketHeatmap({
               {groups.map((group) => (
             <div key={group.sector} className="flex flex-col gap-2">
               <h3 className="text-label uppercase text-text-secondary">{group.sector}</h3>
-              <div className="grid grid-cols-3 gap-1 sm:grid-cols-5 lg:grid-cols-8">
+              <div className="grid grid-cols-4 gap-1 sm:grid-cols-6 lg:grid-cols-10">
                 {group.tiles.map((tile) => (
                   <Tile key={tile.symbol} tile={tile} />
                 ))}

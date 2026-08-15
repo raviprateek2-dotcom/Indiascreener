@@ -77,9 +77,6 @@ export default async function LearnArticlePage({ params }: PageProps) {
         </h1>
       </header>
 
-      {/* eslint-disable-next-line react/no-danger -- see file header:
-          sanitised server-side by app/services/sanitize.py, never raw
-          markdown or unsanitised HTML. */}
       <div className="learn-article" dangerouslySetInnerHTML={{ __html: article.html }} />
 
       {article.slug === "how-screening-works" ? <ScreenerLiveDemo /> : null}

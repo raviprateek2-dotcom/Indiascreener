@@ -5,7 +5,7 @@ Two sources, deliberately different:
 
 - **Heatmap and gainers/losers** are derived from the screener's existing
   Redis snapshot (`screener/snapshot.py`), which already holds symbol,
-  name, sector, close and prev_close for every Nifty 100 constituent and
+  name, sector, close and prev_close for every Nifty 250 constituent and
   is rebuilt after each ingestion run. Issuing a second set of
   latest-price-per-symbol queries for the home page would duplicate the
   most expensive query in the codebase to produce identical numbers, and
@@ -58,10 +58,10 @@ def _day_change_pct(close: object, prev_close: object) -> float | None:
 
 def build_heatmap(snapshot_rows: list[dict]) -> list[dict]:
     """
-    One tile per Nifty 100 constituent. Companies whose day change can't
+    One tile per Nifty 250 constituent. Companies whose day change can't
     be computed are still returned, with `day_change_pct: None`, so the
     UI can render them as explicitly unknown rather than dropping them
-    and quietly showing 97 tiles where 100 are expected.
+    and quietly showing fewer tiles than expected.
     """
     tiles = []
     for row in snapshot_rows:

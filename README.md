@@ -1,6 +1,6 @@
 # IndiScreener
 
-A fundamental + technical stock screening web app for Nifty 100 Indian
+A fundamental + technical stock screening web app for Nifty 250 Indian
 listed companies. This is informational tooling only — never investment
 or tax advice — and every screening/signal page carries a visible
 disclaimer to that effect. See `CLAUDE.md` for the full set of
@@ -45,9 +45,9 @@ non-negotiable product/compliance rules this codebase is built against.
    docker compose exec -e DATABASE_URL="postgresql+psycopg://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-indiscreener}" \
      backend alembic upgrade head
    ```
-4. Seed the Nifty 100 universe:
+4. Seed the Nifty 250 universe:
    ```
-   docker compose exec backend python scripts/seed_nifty100.py
+   docker compose exec backend python scripts/seed_companies.py
    docker compose exec backend python scripts/seed_presets.py
    ```
 5. Backend: http://localhost:8000/health — Frontend: http://localhost:3000

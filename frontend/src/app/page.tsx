@@ -17,6 +17,7 @@ import {
   QuickScreensSection,
   QuickScreensSkeleton,
 } from "@/components/home/HomeSections";
+import { HeroSearch } from "@/components/HeroSearch";
 
 export const dynamic = "force-dynamic";
 
@@ -29,13 +30,14 @@ export const metadata: Metadata = {
 export default function MarketsPage() {
   return (
     <main className="mx-auto max-w-6xl px-6 py-10 lg:px-8 lg:py-14">
-      <header className="flex flex-col gap-2 pb-12 pt-6">
+      <header className="flex flex-col items-center gap-4 pb-12 pt-6 text-center">
         <h1 className="font-display text-hero text-text-primary">
           Markets Overview
         </h1>
         <p className="max-w-2xl text-body text-text-secondary">
-          Live snapshot of today's market health, movers, and new listings.
+          Live snapshot of today&apos;s market health, movers, and new listings.
         </p>
+        <HeroSearch />
       </header>
 
       <Suspense fallback={<HeatmapSkeleton />}>

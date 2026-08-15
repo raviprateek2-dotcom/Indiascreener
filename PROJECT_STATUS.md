@@ -7626,3 +7626,167 @@ schema namespaces, IndianAPI constraints, Docker workflow).
 - MCP server configs — we have our own setup
 - Cross-platform adapters (Cursor, Gemini, Codex) — we use Claude Code only
 - GAN, ML, homelab, marketing, investor materials skills — irrelevant domains
+
+---
+
+## Session: Ultra-Stability Audit (2026-08-14)
+
+### What was done
+Full 5-phase stability audit before new feature work:
+- **Phase 1**: Rebuilt full codebase context — 14 routers, 69 components, 21 migrations, 9 DB schemas, 441 tests
+- **Phase 2**: Change analysis of 4 major commits (116 files, ~3800 lines)
+- **Phase 3**: Deep audit via 4 specialist agents (architecture, backend, frontend, infrastructure)
+- **Phase 4**: Fixed 11 of 12 critical/high issues found
+
+### Issues found and fixed (11/12 critical+high)
+1. **CRITICAL**: `next.config.js` — `redirects()` was inside Sentry config, not `nextConfig`. All `/company/:slug` links returned 404. Moved to correct location.
+2. **CRITICAL**: `worker.py` — 11 outer except blocks called `_finish_job_run()` without `db.rollback()`, causing `PendingRollbackError` that left JobRun rows stuck at "running". Fixed by adding `db.rollback()` at top of `_finish_job_run()`.
+3. **HIGH**: `discover/page.tsx` — missing `<Disclaimer />` (Rule 4 violation). Added.
+4. **HIGH**: `opengraph-image.tsx` — `params` not typed as Promise for Next.js 16. Fixed.
+5. **HIGH**: `error.tsx` — `useParams<{ symbol }>` should be `<{ slug }>` after route migration. Fixed.
+6. **HIGH**: `CommandPalette.test.tsx` — stale localStorage key. Updated to `"indiscreener:recent-searches-v2"`.
+7. **HIGH**: `docker-compose.prod.yml` — Redis had no `--requirepass`, `REDIS_URL` had no password. Fixed both.
+8. **HIGH**: `docker-compose.prod.yml` — no container hardening. Added `security_opt`, `cap_drop`, `read_only`, `tmpfs` to backend/worker/frontend.
+9. **HIGH**: `auth.py` login — timing side-channel (Argon2 skipped for missing accounts). Added `_DUMMY_ARGON2_HASH` constant-time equalization.
+10. **HIGH**: `auth.py` signup — email send failure crashed request after account commit. Wrapped in try/except.
+11. **HIGH**: `auth.py` password-reset — email send failure crashed endpoint and leaked timing. Wrapped in try/except.
+
+### Remaining (non-blocking)
+- **1 HIGH**: `CompanyActions.tsx:70` `as any` cast — type safety issue, no runtime impact. Needs type investigation.
+- **3 MEDIUM**: `z.any()` MarketPulse schema, `as any` in AuthForm/RecordTransactionForm, unguarded `json.loads(None)` in snapshot.py
+- **6 LOW**: JSON-LD escaping, dead import, .env.example gaps, unused npm deps, stale Dockerfile comment
+
+### Verified passing (14/14 non-negotiable rules)
+All CLAUDE.md rules verified clean. See audit report artifact for full details.
+
+### Open questions
+None — ready for Phase 5 new feature work.
+
+---
+
+## Session: Phase 4 Completion — All Audit Findings Fixed (2026-08-14)
+
+### What was done
+Fixed all remaining 10 findings (1 HIGH + 3 MEDIUM + 6 LOW) from the ultra-stability audit, completing Phase 4 in full.
+
+### Remaining fixes applied
+12. **HIGH**: `CompanyActions.tsx:70` — replaced `as any` cast with type-safe `WatchlistRow` placeholder (all 13 fields: nulls for unknowns, -1 for id, false for data_available)
+13. **MEDIUM**: `schemas.ts` — replaced `z.any()` MarketPulse schema with proper `pulseSectionSchema` helper using existing `pulseItemSchema`/`highLowItemSchema`; removed `as unknown as z.ZodType<MarketPulse>` double cast in `api.ts`
+14. **MEDIUM**: `AuthForm.tsx` + `RecordTransactionForm.tsx` — aligned Zod schemas with form types (loginSchema consent: `z.boolean()` not `.optional()`), removed all `as any` casts from zodResolver/handleSubmit/defaults
+15. **MEDIUM**: `snapshot.py` — added None guard after cold-cache refresh, returns `([], None)` gracefully instead of `json.loads(None)` crash
+16. **LOW**: `stocks/[slug]/page.tsx` — added `.replace(/</g, "\\u003c")` to both JSON-LD `JSON.stringify()` calls; removed dead `import dynamic`
+17. **LOW**: `.env.example` — uncommented `INDIANAPI_KEY` with placeholder; added VAPID key section
+18. **LOW**: `backend/Dockerfile` — removed stale "python:3.11-slim" comment (actual: 3.12-slim)
+19. **LOW**: `frontend/package.json` — removed 3 unused deps: `fast-equals`, `pathe`, `ts-interface-checker`
+
+### Verification
+- TypeScript: **0 errors** (`npx tsc --noEmit`)
+- Frontend tests: **54 files, 441 tests, 0 failures** (`vitest run`)
+- Backend syntax: verified via `ast.parse()` (full pytest requires Docker env vars)
+- All 14 non-negotiable CLAUDE.md rules: passing
+
+### Audit scorecard
+- **21/21 findings fixed** (2 critical + 10 high + 3 medium + 6 low)
+- **14/14 rules verified passing**
+- **Phase 4: COMPLETE**
+
+### Status
+Phase 5 ready — standing by for new feature work.
+
+---
+
+## Session: 2026-08-14 — UI polish + company logos
+
+### Built and verified
+
+1. **Corporate actions redesign**: Vertical timeline → horizontal table layout
+   (Year/Date/Type/Value columns, grouped by year descending). Tests updated.
+
+2. **Search bar redesign**: Hero search on homepage + compact ⌘K icon in header.
+   Custom DOM event pattern (`open-command-palette`) connects HeroSearch → CommandPalette.
+
+3. **News 404 fix**: IndianAPI returned relative Livemint paths for per-company news.
+   Fixed at three layers: backend parser (`_normalize_news_url`), frontend guard
+   (`isAbsoluteUrl`), and DB migration of 1,658 existing rows.
+
+4. **Company logos (self-hosted)**:
+   - DB: `ticker_id VARCHAR(16)` added to `core.companies` (alembic migration)
+   - Parser: `_extract_ticker_id()` pulls tickerId from `/stock`'s corporate action data
+   - Worker: `_ingest_one_stock` populates `ticker_id`; new `cache_company_logos` task
+     downloads PNGs from IndianAPI's CDN to a Docker volume (`logo_data`)
+   - Backend: `GET /logos/{symbol}.png` serves cached files with 7-day Cache-Control
+   - Frontend: `CompanyLogo` component with `ref` callback for SSR hydration fix,
+     colored-initial avatar fallback, routed through `/api/backend/logos/` proxy
+   - Docker: `logo_data` volume shared between backend and worker containers;
+     Dockerfile updated with `mkdir + chown` for non-root container user
+   - Result: 98/100 companies have real logos; LT and M&M have empty IndianAPI
+     responses (no tickerId anywhere), fall back to colored initials
+   - Logos appear in: stock detail page header, command palette search results
+
+### Verification
+- Frontend tests: **54 files, 441 tests, 0 failures**
+- Logo endpoint: `GET /logos/RELIANCE.png` → 200, 32KB
+- Visual: Reliance logo (flame mark) and TCS logo (wordmark) render correctly
+
+---
+
+## Session 2026-08-15: Upgrade from Nifty 100 to Nifty 250 (sourced from Nifty 500)
+
+### Context
+User requested expanding company coverage from 100 to 250 companies.
+API budget analysis confirmed ~18,200 calls/month at 250 companies
+(36% of the 50,000 monthly budget) — well within capacity.
+
+### What changed
+
+1. **New seed script** (`backend/scripts/seed_companies.py`):
+   - Reads NSE's Nifty 500 CSV, sorts by weight, seeds top 250
+   - `INDEX_NAME = "NIFTY500"` (source index), `MAX_COMPANIES = 250`
+   - One-time migration: closes out all old `NIFTY100` memberships
+   - Old `seed_nifty100.py` kept for reference but no longer used
+
+2. **INDEX_NAME changed** from `"NIFTY100"` to `"NIFTY500"` in:
+   - `backend/app/worker.py`
+   - `backend/app/services/screener/snapshot.py`
+   - `backend/app/services/company_detail.py`
+   - `backend/scripts/smoke_test_worker.py`
+   - `backend/scripts/verify_bhavcopy_followup.py`
+
+3. **Timeouts and limits**:
+   - arq `job_timeout`: 1800 → 3600 (250 companies take ~2.5x longer)
+   - Screener page-size cap: `le=100` → `le=250` in both
+     `screener.py` and `technical_screener.py`
+
+4. **Frontend text**: "Nifty 100" → "Nifty 250" across ~20 files:
+   - layout.tsx (meta, OpenGraph, Twitter), loading.tsx, compare/page.tsx
+   - screener/page.tsx (disclaimer, empty states, "list of 250 companies")
+   - MarketHeatmap, OnboardingBanner, ScreenerLiveDemo, PeerComparison,
+     Treemap, AdminJobRunsPanel, types.ts, format.ts, route.ts
+   - manifest.json, README.md
+
+5. **Layout adjustments for 250 tiles**:
+   - MarketHeatmap grid: `grid-cols-3/5/8` → `grid-cols-4/6/10`
+   - Treemap: minHeight 320 → 440, tile minimums reduced
+
+6. **Test files**: All `index_name="NIFTY100"` → `"NIFTY500"` in 4 test
+   files; test function names updated; test assertions updated for
+   "Nifty 250" text
+
+7. **Docs**: CLAUDE.md, agent definitions, backend docstrings/comments all
+   updated. Historical docs (PROJECT_STATUS.md, BUILD_PLAN.md) left as-is.
+
+### What needs NO changes
+- Database schema (no migrations needed)
+- Worker loop logic (`_active_symbols()` queries dynamically)
+- Bhavcopy parser (already processes all EQ rows)
+- IndianAPI client, budget governor, logo caching, Docker config
+- Auth/security/portfolio isolation
+
+### Open / next steps
+- User needs to download `ind_nifty500list.csv` from niftyindices.com
+  and place at `backend/scripts/output/nifty500_official.csv`
+- Run `docker compose exec backend python scripts/seed_companies.py`
+- Run logo caching for new companies
+- Visual testing of heatmap/treemap with 250 tiles
+- Backend and frontend tests not yet run (need Docker containers)
+  in both stock detail header and command palette

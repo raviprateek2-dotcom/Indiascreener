@@ -11,6 +11,7 @@
  * one of the details that reads as polish immediately.
  */
 
+import { CompanyLogo } from "./CompanyLogo";
 import { Delta } from "./Delta";
 import { KeyMetricsHeader } from "./KeyMetricsHeader";
 import { formatCurrency, formatDate } from "@/lib/format";
@@ -30,7 +31,8 @@ export function SnapshotHeader({ company }: { company: CompanyDetail }) {
   return (
     <header className="flex flex-col gap-6 border-b border-border pb-8">
       <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <CompanyLogo symbol={company.symbol} name={company.name} size={40} />
           <h1 className="font-display text-section-heading text-text-primary">
             {company.name}
           </h1>

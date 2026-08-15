@@ -30,8 +30,8 @@ MAX_COMPARE_SYMBOLS = 4
 
 @router.get("")
 def list_companies(db: Session = Depends(get_db)) -> dict:
-    """Prompt 19 -- the full Nifty 100 roster, for the command
-    palette's stock search. No pagination: 100 rows is small enough to
+    """Prompt 19 -- the full Nifty 250 roster, for the command
+    palette's stock search. No pagination: 250 rows is small enough to
     ship whole, and a client-side filter over the full list is simpler
     and faster than a debounced per-keystroke search endpoint for a
     universe this size."""

@@ -4,7 +4,7 @@ in-memory dict, nothing else. No eval/exec, no dynamic SQL construction,
 no getattr-by-string-name on anything. CLAUDE.md rule 3.
 
 Deliberately operates on the cached per-company snapshot (see
-snapshot.py), not the database directly — with only ~100 companies in
+snapshot.py), not the database directly — with only ~250 companies in
 the whole universe, filtering in Python over a small in-memory list is
 simpler and more auditable than building a dynamic SQL WHERE clause from
 user input would be, and sidesteps that entire class of risk rather than

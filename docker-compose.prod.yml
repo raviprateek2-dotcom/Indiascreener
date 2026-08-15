@@ -81,11 +81,11 @@ services:
     image: redis:7-alpine
     container_name: indiscreener-prod-redis
     restart: unless-stopped
-    command: redis-server --appendonly yes --appendfsync everysec
+    command: redis-server --appendonly yes --appendfsync everysec --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
     volumes:
     - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -152,9 +152,16 @@ services:
     environment:
       DATABASE_URL: 
         postgresql+psycopg://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@pgbouncer:5432/${POSTGRES_DB:-indiscreener}
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       ENVIRONMENT: production
       APP_ENV: production
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
     depends_on:
       pgbouncer:
         condition: service_healthy
@@ -162,10 +169,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    # No published port — only Caddy's narrow /healthz route and the
-    # frontend's server-side proxy (frontend/src/app/api/backend) ever
-    # reach this container. /health (with DB error detail) stays
-    # Docker-network-only, never routed through Caddy.
 
     logging:
       driver: json-file
@@ -178,11 +181,18 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      DATABASE_URL: 
+      DATABASE_URL:
         postgresql+psycopg://${POSTGRES_USER:-indiscreener}:${POSTGRES_PASSWORD}@pgbouncer:5432/${POSTGRES_DB:-indiscreener}
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       ENVIRONMENT: production
       APP_ENV: production
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
     command: arq app.worker.WorkerSettings
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import sys; sys.exit(0 if b'arq' in open('/proc/1/cmdline','rb').read()
@@ -217,11 +227,16 @@ services:
       # unlike NEXT_PUBLIC_* which is fixed at image build time.
       APP_ENV: production
       HOSTNAME: "0.0.0.0"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
     depends_on:
       backend:
         condition: service_healthy
-    # No published port — Caddy reaches this by container name and
-    # terminates indiscreener.<domain> itself.
 
     logging:
       driver: json-file

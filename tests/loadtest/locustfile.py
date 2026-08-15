@@ -29,7 +29,7 @@ import random
 
 from locust import HttpUser, between, task
 
-# Real Nifty 100 symbols for realistic company-page traffic.
+# Real Nifty 250 symbols for realistic company-page traffic.
 SAMPLE_SYMBOLS = [
     "RELIANCE", "TCS", "HDFCBANK", "INFY", "ICICIBANK",
     "HINDUNILVR", "ITC", "SBIN", "BHARTIARTL", "KOTAKBANK",

@@ -63,7 +63,7 @@ describe("PeerComparison", () => {
   it("explains an empty peer set by naming the industry", () => {
     render(<PeerComparison peers={[]} industry="Diversified" percentiles={[]} />);
     expect(
-      screen.getByText(/no other nifty 100 company is listed under diversified/i),
+      screen.getByText(/no other nifty 250 company is listed under diversified/i),
     ).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });

@@ -161,6 +161,8 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     env_file: .env
+    volumes:
+    - logo_data:/app/data/logos
     environment:
       # Routed through PgBouncer (transaction pooling), not straight to
       # postgres: the screener's snapshot-building queries plus the arq
@@ -196,6 +198,8 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     env_file: .env
+    volumes:
+    - logo_data:/app/data/logos
     environment:
       # Routed through PgBouncer (transaction pooling), not straight to
       # postgres: the screener's snapshot-building queries plus the arq
@@ -285,3 +289,4 @@ volumes:
   postgres_data:
   redis_data:
   umami_postgres_data:
+  logo_data:

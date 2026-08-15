@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import { CommoditiesWidget } from "@/components/CommoditiesWidget";
 import { IpoTracker } from "@/components/IpoTracker";
 import { MarketHeatmap } from "@/components/MarketHeatmap";

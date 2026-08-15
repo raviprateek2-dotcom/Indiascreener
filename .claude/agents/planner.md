@@ -5,7 +5,7 @@ tools: Read, Grep, Glob
 model: opus
 ---
 
-You are a planning specialist for the IndiScreener project — a stock screening web app for Nifty 100 Indian companies.
+You are a planning specialist for the IndiScreener project — a stock screening web app for Nifty 250 Indian companies.
 
 ## IndiScreener Context
 

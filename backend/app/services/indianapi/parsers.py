@@ -66,6 +66,26 @@ def _get(d: dict | None, *path: str) -> Any:
 _TAG_RE = re.compile(r"<[^>]+>")
 
 
+_LIVEMINT_BASE = "https://www.livemint.com"
+
+
+def _normalize_news_url(url: Any) -> Any:
+    """Turn relative news paths into absolute URLs.
+
+    IndianAPI's per-company ``recentNews`` sometimes returns bare paths
+    like ``/market/some-article.html`` (Livemint content served without
+    the domain).  These break the frontend because they resolve against
+    our own origin.  Prefix them so they point to the real source.
+    """
+    if not isinstance(url, str) or not url:
+        return url
+    if url.startswith(("http://", "https://")):
+        return url
+    if url.startswith("/"):
+        return _LIVEMINT_BASE + url
+    return url
+
+
 def _clean_news_text(value: Any) -> Any:
     """Decode HTML entities and strip embedded markup from free-text news
     fields.
@@ -96,6 +116,24 @@ def _clean_news_text(value: Any) -> Any:
     return re.sub(r"\s+", " ", decoded).strip()
 
 
+def _extract_ticker_id(raw: dict) -> str | None:
+    """Pull the company's own tickerId from stockCorporateActionData.
+
+    Every corporate-action entry (dividend, bonus, AGM, board meeting)
+    carries the same tickerId for this company. We grab the first one
+    found across all categories."""
+    scad = raw.get("stockCorporateActionData")
+    if not isinstance(scad, dict):
+        return None
+    for entries in scad.values():
+        if not isinstance(entries, list):
+            continue
+        for entry in entries:
+            if isinstance(entry, dict) and isinstance(entry.get("tickerId"), str):
+                return entry["tickerId"]
+    return None
+
+
 def parse_stock(raw: dict) -> dict:
     """Allowlist parser for /stock — returns only the fields worker.py's
     ``_ingest_one_stock`` actually reads plus those used by
@@ -118,11 +156,15 @@ def parse_stock(raw: dict) -> dict:
         "current_price_nse": _get(raw, "currentPrice", "NSE"),
         "year_high": raw.get("yearHigh"),
         "year_low": raw.get("yearLow"),
+        # IndianAPI's internal ticker ID — extracted from the first
+        # corporate-action entry that carries one. Used to construct the
+        # logo image URL for self-hosted caching.
+        "ticker_id": _extract_ticker_id(raw),
         # News feed.
         "recent_news": [
             {
                 "headline": _clean_news_text(item.get("headline")),
-                "url": item.get("url"),
+                "url": _normalize_news_url(item.get("url")),
                 "date": item.get("date"),
                 "summary": _clean_news_text(item.get("summary")),
             }
@@ -526,7 +568,7 @@ def parse_stock_financials(raw: dict) -> list[dict]:
         # 3650 days (10 years) is a real sanity bound, not an arbitrary
         # cutoff: no real business takes a decade to turn over
         # inventory or pay a supplier. Found the hard way doing a real
-        # bulk backfill across all 100 Nifty 100 companies -- IRFC (a
+        # bulk backfill across all Nifty 250 companies -- IRFC (a
         # lending/leasing NBFC) reports a real but tiny non-zero
         # cost_of_revenue (0.15, vs a NULL for banks, which already
         # degrade correctly), and dividing by it produced

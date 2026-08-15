@@ -32,7 +32,7 @@ import httpx
 FRONTEND = "http://frontend:3000"
 PROXY = f"{FRONTEND}/api/backend"
 
-# Seeded by scripts/seed_nifty100.py; the alert's symbol FK needs a real
+# Seeded by scripts/seed_companies.py; the alert's symbol FK needs a real
 # company.
 SYMBOL = "TCS"
 

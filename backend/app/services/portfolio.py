@@ -641,7 +641,7 @@ def capital_gains_report(
 # AMFI's actual rule ranks every listed company by market cap and draws
 # the Large/Mid/Small boundary at the 100th/250th company, re-published
 # every 6 months; this system only has market-cap *values* for the
-# Nifty 100 universe, not a full-market rank, so an absolute rupee
+# Nifty 250 universe, not a full-market rank, so an absolute rupee
 # threshold is the honest substitute -- not represented as the official
 # classification anywhere in this payload or its docs.
 LARGE_CAP_MIN_CR = 20_000

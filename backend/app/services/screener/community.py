@@ -78,7 +78,7 @@ def discover_feed(
     (popularity) or updated_at (recency). Live match count is computed
     fresh against the current cached snapshot on every call, not
     stored -- a stale count from when the screen was published would
-    be actively misleading (Nifty 100 membership and company
+    be actively misleading (Nifty 250 membership and company
     fundamentals both change over time).
 
     `share_slug IS NOT NULL` is a real filter, not defensive noise:

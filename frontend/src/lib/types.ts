@@ -162,9 +162,9 @@ export type NewsArticle = {
 };
 
 /**
- * Industry peers within the Nifty 100, ranked by market cap descending
+ * Industry peers within the Nifty 250, ranked by market cap descending
  * (companies with no market cap sort last, not as zero). Empty when the
- * company has no industry recorded or no other Nifty 100 company shares
+ * company has no industry recorded or no other Nifty 250 company shares
  * it — an absence of peers, not an error.
  */
 export type Peer = {
@@ -820,7 +820,7 @@ export type ScreenerPreset = {
   query: Record<string, unknown>;
 };
 
-/** Prompt 19 — the full Nifty 100 roster, for the command palette's
+/** Prompt 19 — the full Nifty 250 roster, for the command palette's
  * stock search. */
 export type CompanyRosterItem = {
   symbol: string;

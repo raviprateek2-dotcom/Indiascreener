@@ -66,7 +66,7 @@ const ALLOWED: Rule[] = [
   // data either way; the symbol charset matches what the backend itself
   // uppercases requests to.
   { pattern: /^companies\/[A-Z0-9]{1,20}$/, methods: ["GET"] },
-  // Prompt 19 -- full Nifty 100 roster, for the command palette's stock
+  // Prompt 19 -- full Nifty 250 roster, for the command palette's stock
   // search. Public, no auth, same posture as company detail above.
   { pattern: /^companies$/, methods: ["GET"] },
   // Public, but proxied like everything else so the browser has exactly
@@ -163,6 +163,9 @@ const ALLOWED: Rule[] = [
   { pattern: /^admin\/screen-reports$/, methods: ["GET"] },
   { pattern: /^admin\/screen-reports\/\d+\/takedown$/, methods: ["POST"] },
   { pattern: /^admin\/screen-reports\/\d+\/dismiss$/, methods: ["POST"] },
+  // Company logos -- served from locally cached PNGs (worker downloads
+  // from CDN, backend serves from volume). Public, no auth.
+  { pattern: /^logos\/[A-Z0-9&_-]{1,32}\.png$/, methods: ["GET"] },
 ];
 
 // Headers worth passing upstream. Everything else is dropped rather than

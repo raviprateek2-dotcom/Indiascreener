@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax -- OG image generator: hex colors required, CSS vars not available */
 import { ImageResponse } from "next/og";
 import { fetchCompanyDetail } from "@/lib/api";
 import { formatIndianCurrencyScaled, formatRatio } from "@/lib/format";
@@ -18,8 +19,9 @@ function parseSymbolFromSlug(slug: string): string {
   return slug.split("-")[0].toUpperCase();
 }
 
-export default async function Image({ params }: { params: { slug: string } }) {
-  const symbol = parseSymbolFromSlug(params.slug);
+export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const symbol = parseSymbolFromSlug(slug);
   
   try {
     const company = await fetchCompanyDetail(symbol);
@@ -157,7 +159,7 @@ export default async function Image({ params }: { params: { slug: string } }) {
       ),
       { ...size }
     );
-  } catch (error) {
+  } catch (_error) {
     return new ImageResponse(
       (
         <div

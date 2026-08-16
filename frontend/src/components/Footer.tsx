@@ -25,6 +25,7 @@ export function Footer() {
             <Link href="/screener" className="text-body text-text-secondary hover:text-text-primary transition-colors">Screener</Link>
             <Link href="/compare" className="text-body text-text-secondary hover:text-text-primary transition-colors">Compare</Link>
             <Link href="/funds" className="text-body text-text-secondary hover:text-text-primary transition-colors">Funds</Link>
+            <Link href="/commodities" className="text-body text-text-secondary hover:text-text-primary transition-colors">Commodities</Link>
             <Link href="/calculator" className="text-body text-text-secondary hover:text-text-primary transition-colors">Calculator</Link>
           </div>
 

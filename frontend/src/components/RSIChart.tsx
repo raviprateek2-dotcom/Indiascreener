@@ -109,6 +109,7 @@ export function RSIChart({
       chart.remove();
       chartRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recreate chart on theme or dataset change
   }, [data.length, resolved]);
 
   useEffect(() => {

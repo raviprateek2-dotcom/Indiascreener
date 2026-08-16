@@ -1,33 +1,35 @@
 # Project Status
 
-## Session: IndiScreener V2 Platform Upgrade (Phases 1, 2, 3) — Completed & Fully Verified
+## Session: Full-Site QA & Audit, Learn Academy Perfection, & Platform Upgrades — Completed & Verified
 
 ### Executive Accomplishments
-- **Phase 1: Quick Wins (Motion & Layout)**:
-  - Mobile slide-out drawer navigation on `< 768px` viewports (`SiteHeader.tsx`).
-  - Toast notification system with `sonner` (`Toaster.tsx`).
-  - Micro-interactions (`.press-scale`, `.card-hover`, `.animate-fade-in`) & `:focus-visible` token styling.
-  - Skip-to-content accessibility link (`<a href="#main-content">`).
-  - About (`/about`), Terms (`/terms`), and Privacy (`/privacy`) pages.
-  - Unified `Button.tsx` component with variants and loading states.
-- **Phase 2: Structural Upgrades (Progressive Disclosure)**:
-  - 5-tab Information Architecture on Stock Detail pages (`StockDetailTabs.tsx` with URL hash syncing).
-  - Screener column header sorting, page size selector, and pagination controls (`screener/page.tsx`).
-  - Inline autocomplete company picker with popular presets (`CompareCompanyPicker.tsx`).
-  - Wide `max-w-7xl` data density layout on Screener, Compare, and Portfolio.
-  - Collapsible return visit hero (`MarketsHero.tsx`).
-  - FinancialsTable modular decomposition (`financialsRows.ts`, `FinancialsPeriodTable.tsx`, `FinancialsCardView.tsx`, `CompoundedGrowth.tsx`).
-- **Phase 3: Deep Architecture & Performance**:
-  - `optimizePackageImports` treeshaking configuration for `recharts`, `cmdk`, and `sonner`.
-  - Component memoization with `React.memo` and `useMemo` in `PriceChart`, `DuPontBreakdown`, `ShareholdingTrend`, `ValuationHistory`, and `MarketHeatmap`.
-  - In-memory stale-while-revalidate client resource cache in `useAsyncResource.ts`.
-  - Bundle analyzer setup with `@next/bundle-analyzer` and `npm run analyze`.
+- **Full Educational Ecosystem & Academy Perfection (`/learn` & `/learn/[slug]`)**:
+  - Seeded all **14 SEBI-compliant educational masterclass articles** across Fundamentals, Technicals, Valuation, Shareholding, Corporate Actions, and Mutual Funds.
+  - Seeded all **86 financial metric and ratio glossary terms** with plain-language explanations into Postgres.
+  - Redesigned `/learn` index into a high-density knowledge academy with interactive category filter pills (**All**, **Fundamentals**, **Valuation**, **Technicals**, **Shareholding**, **Corporate Actions**, **Mutual Funds**, **Screening**), search bar, read time badges, and responsive card grid.
+  - Upgraded `/learn/[slug]` with breadcrumb navigation, publication metadata, practical screener callouts, and reciprocal Next/Previous guide navigation cards.
+- **Comprehensive SEO & Title Template Normalization**:
+  - Set `metadataBase: new URL("https://indiscreener.com")`, title template `%s · IndiScreener`, OpenGraph, Twitter, and robot tags in `layout.tsx`.
+  - Normalized titles across all child routes (`/calculator`, `/commodities`, `/compare`, `/funds`, `/funds/[id]`, `/stocks/[slug]`, `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/verify-email`, `/about`, `/terms`, `/privacy`) to prevent title tag duplication (`... · IndiScreener · IndiScreener`).
+  - Expanded `sitemap.ts` to dynamically index all 13 core pages, all Nifty 250 stock pages, and all educational learning guides.
+- **Footer Links & Header Parity Verification**:
+  - Validated all 15 navigation, product, explore, and legal links in `Footer.tsx` with automated HTTP verification (100% 200 OK responses).
+  - Added `Commodities` (`/commodities`) navigation link to Footer Product column for 1:1 header parity.
+- **React 19 & Hook Lifecycle Modernization**:
+  - Modernized `MetricLabel.tsx` to use render-time state resets instead of synchronous `useEffect` calls, eliminating React 19 anti-patterns.
+  - Updated `CompanyActions.tsx`, `CompanyLogo.tsx`, and chart components (`MACDChart.tsx`, `RSIChart.tsx`, `VolumeChart.tsx`) for strict linting compliance.
+  - Synchronized `StockDetailTabs.test.tsx` and `SnapshotExtras.tsx` for dynamic module imports.
+- **Hydration & React 19 Mismatch Fixes**:
+  - Replaced SSR-divergent `localStorage` and hash reads in `MarketsHero.tsx` and `StockDetailTabs.tsx` with `useSyncExternalStore` and `getServerSnapshot` to eliminate all client-server hydration mismatch errors.
+- **Fluid Scrolling & Global UX Polish**:
+  - Added global `html { scroll-behavior: smooth; scroll-padding-top: 5rem; }` in `globals.css` so in-page anchor links and URL hash navigation glide smoothly and land with clear clearance beneath sticky navigation headers.
 
 ### Verification Metrics
+- **Docker Health**: All 6 core containers (`fp-frontend-1`, `fp-backend-1`, `fp-postgres-1`, `fp-redis-1`, `fp-worker-1`, `fp-pgbouncer-1`) running healthy.
 - **Vitest**: 60 / 60 test files passed (477 / 477 tests passed, 100% pass rate).
+- **Pytest (Backend)**: 575 / 575 tests passed (100% pass rate).
 - **TypeScript**: `npx tsc --noEmit` clean with 0 errors.
-- **Next.js Production Build**: `npm run build` compiled all 31 routes and static pages with 0 errors.
-- **Design Tokens**: 100% compliance, 0 raw hex in component styles.
+- **ESLint**: 0 errors, 0 warnings.
 
 ---
 

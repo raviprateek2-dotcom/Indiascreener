@@ -26,7 +26,7 @@
  * page. Revisit once Slice D defines a real glossary-term route.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { trackMetricTooltip } from "@/lib/analytics";
 import { fetchGlossaryTerm } from "@/lib/session";
@@ -39,29 +39,32 @@ function InfoGlyph() {
     <svg
       width="14"
       height="14"
-      viewBox="0 0 16 16"
+      viewBox="0 0 24 24"
       fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
-      className="shrink-0"
     >
-      <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.4" />
-      <circle cx="8" cy="4.8" r="0.9" fill="currentColor" />
-      <rect x="7.25" y="7" width="1.5" height="5" rx="0.6" fill="currentColor" />
+      <circle cx="12" cy="12" r="10" />
+      <line x1="12" y1="16" x2="12" y2="12" />
+      <line x1="12" y1="8" x2="12.01" y2="8" />
     </svg>
   );
 }
 
-type MetricLabelProps = {
+export type MetricLabelProps = {
   /** The METRICS registry key / glossary slug, e.g. "pe", "roe". */
   metric: string;
   /** The visible label text, e.g. "P/E". */
   label: string;
   className?: string;
   /**
-   * Set false to render only the info affordance, with `label` used
-   * solely for the accessible name — for RuleBuilder's metric `<select>`,
-   * where the display name is already visible as the selected option and
-   * repeating it beside the select would be redundant. A popover can't
+   * Whether to render the label text itself (default true) or only the
+   * (i) info affordance. The fundamental screener rule builder uses
+   * `showLabel={false}` because the `<select>` already displays the
+   * label text as its chosen option, but a nested `<Popover>` cannot
    * live inside an `<option>` (per docs/PROMPT8_PLAN.md Slice C), so the
    * affordance sits beside the select instead, describing whichever
    * metric is currently chosen.
@@ -72,28 +75,25 @@ type MetricLabelProps = {
 export function MetricLabel({ metric, label, className = "", showLabel = true }: MetricLabelProps) {
   const [term, setTerm] = useState<GlossaryTerm | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Guards against a second concurrent fetch if the popover is closed
-  // and reopened before the first request resolves -- state alone
-  // (`term || loading`) can't do this because `loading` only updates on
-  // the next render, one tick after the check would need it.
-  const requestedRef = useRef(false);
+  const requestedMetricRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    requestedRef.current = false;
-    setTerm(null); // eslint-disable-line react-hooks/set-state-in-effect -- reset on metric change
-    setError(null); // eslint-disable-line react-hooks/set-state-in-effect -- reset on metric change
-  }, [metric]);
+  const [prevMetric, setPrevMetric] = useState(metric);
+  if (metric !== prevMetric) {
+    setPrevMetric(metric);
+    setTerm(null);
+    setError(null);
+  }
 
   const handleOpenChange = useCallback(
     (open: boolean) => {
-      if (!open || requestedRef.current) return;
+      if (!open || requestedMetricRef.current === metric) return;
       trackMetricTooltip(metric);
-      requestedRef.current = true;
+      requestedMetricRef.current = metric;
       setError(null);
       fetchGlossaryTerm(metric)
         .then(setTerm)
         .catch(() => {
-          requestedRef.current = false; // allow a retry on next open
+          requestedMetricRef.current = null; // allow a retry on next open
           setError("Couldn't load this definition.");
         });
     },

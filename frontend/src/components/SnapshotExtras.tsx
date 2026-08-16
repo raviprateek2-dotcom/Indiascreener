@@ -173,3 +173,5 @@ export function SnapshotExtrasSection({ extras }: { extras: SnapshotExtras }) {
     </section>
   );
 }
+
+export { SnapshotExtrasSection as SnapshotExtras };

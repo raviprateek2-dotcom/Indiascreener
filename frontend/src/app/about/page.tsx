@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Disclaimer } from "@/components/Disclaimer";
 
 export const metadata: Metadata = {
-  title: "About the Project — The IndiScreener Story",
+  title: "About the Project",
   description:
     "Why IndiScreener was built: creating an uncompromising, high-speed, zero-clutter financial screening platform for Indian equity markets.",
 };

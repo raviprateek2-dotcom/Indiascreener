@@ -125,6 +125,7 @@ export function MACDChart({
       chart.remove();
       chartRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recreate chart on theme or dataset availability change
   }, [hasData, resolved]);
 
   useEffect(() => {

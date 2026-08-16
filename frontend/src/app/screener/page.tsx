@@ -313,6 +313,7 @@ export default function ScreenerPage() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run only on initial mount to load shared query
   }, []);
 
   const rulesSection = (

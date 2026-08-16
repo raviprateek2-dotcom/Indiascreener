@@ -64,6 +64,7 @@ export function CompanyLogo({
   }
 
   return (
+    // eslint-disable-next-line @next/next/no-img-element -- direct img element allows seamless naturalWidth verification and inline error fallback
     <img
       ref={imgRef}
       src={src}

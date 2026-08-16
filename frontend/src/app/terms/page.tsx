@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Disclaimer } from "@/components/Disclaimer";
 
 export const metadata: Metadata = {
-  title: "Terms of Service — IndiScreener",
+  title: "Terms of Service",
   description:
     "Terms and conditions for using IndiScreener. Fundamental financial research and screening platform.",
 };

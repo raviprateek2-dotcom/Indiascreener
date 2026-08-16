@@ -44,7 +44,6 @@ export function CompanyActions({ symbol, name }: { symbol: string; name: string 
   const loadWatchlist = useCallback(() => fetchEnrichedWatchlist(), []);
   const watchlist = useAsyncResource(loadWatchlist);
 
-  const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Derived from the loaded list rather than tracked separately, so the

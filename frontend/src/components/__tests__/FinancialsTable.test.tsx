@@ -6,8 +6,8 @@ import { makeAnnual, makeFinancials } from "@/test/fixtures";
 describe("FinancialsTable", () => {
   it("defaults to annual and renders a column per fiscal year", () => {
     render(<FinancialsTable financials={makeFinancials()} />);
-    expect(screen.getByRole("columnheader", { name: "FY2024" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "FY2025" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /^FY2024(?! —)/ })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /^FY2025(?! —)/ })).toBeInTheDocument();
     expect(screen.getByRole("rowheader", { name: "Revenue" })).toBeInTheDocument();
     expect(screen.getByRole("rowheader", { name: "ROCE" })).toBeInTheDocument();
   });
@@ -22,7 +22,7 @@ describe("FinancialsTable", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "Quarterly" }));
 
-    expect(screen.getByRole("columnheader", { name: "Q1 FY2026" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /^Q1 FY2026/ })).toBeInTheDocument();
     // ROCE is annual-only -- it must not leak into the quarterly view.
     expect(screen.queryByRole("rowheader", { name: "ROCE" })).not.toBeInTheDocument();
   });
@@ -158,9 +158,11 @@ describe("FinancialsTable", () => {
       // The wide periods-as-columns table is gone -- the small
       // compounded-growth summary table (a separate, deliberately
       // still-tabular block) is untouched by this toggle.
-      expect(screen.queryByRole("columnheader", { name: "FY2025" })).not.toBeInTheDocument();
-      expect(screen.getByRole("heading", { name: "FY2025" })).toBeInTheDocument();
-      expect(screen.getByRole("heading", { name: "FY2024" })).toBeInTheDocument();
+      expect(screen.queryByRole("columnheader", { name: /^FY2025(?! —)/ })).not.toBeInTheDocument();
+      const fy2025Cards = screen.getAllByRole("heading", { name: /^FY2025/ });
+      expect(fy2025Cards.length).toBeGreaterThanOrEqual(1);
+      const fy2024Cards = screen.getAllByRole("heading", { name: /^FY2024/ });
+      expect(fy2024Cards.length).toBeGreaterThanOrEqual(1);
     });
 
     it("orders cards newest first", () => {
@@ -169,7 +171,7 @@ describe("FinancialsTable", () => {
       // Matched by name pattern, not heading level -- the compounded
       // growth block below the cards has its own h3 and isn't part of
       // what this test is checking the order of.
-      const headings = screen.getAllByRole("heading", { name: /^FY\d{4}$/ });
+      const headings = screen.getAllByRole("heading", { name: /^FY\d{4}/ });
       expect(headings[0]).toHaveTextContent("FY2025");
       expect(headings[1]).toHaveTextContent("FY2024");
     });

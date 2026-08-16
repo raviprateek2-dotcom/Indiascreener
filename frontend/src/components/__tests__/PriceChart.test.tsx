@@ -10,6 +10,10 @@ import {
   makePriceSeries,
 } from "@/test/fixtures";
 
+vi.mock("@/components/VolumeChart", () => ({
+  VolumeChart: () => <div data-testid="volume-chart-mock" />,
+}));
+
 vi.mock("@/components/RSIChart", () => ({
   RSIChart: () => <div data-testid="rsi-chart-mock" />,
 }));
@@ -224,6 +228,11 @@ describe("PriceChart", () => {
       expect(fetchMock).not.toHaveBeenCalled();
       vi.unstubAllGlobals();
     });
+  });
+
+  it("renders the volume sub-chart when price data has volume", () => {
+    renderChart(<PriceChart symbol="ZQTEST" initialSeries={makePriceSeries()} />);
+    expect(screen.getByTestId("volume-chart-mock")).toBeInTheDocument();
   });
 
   describe("indicator toggles", () => {

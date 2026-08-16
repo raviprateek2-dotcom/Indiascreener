@@ -118,7 +118,7 @@ function Tile({ tile }: { tile: HeatmapTile }) {
     <Link
       href={`/stocks/${createStockSlug(tile.symbol, tile.name)}`}
       aria-label={label}
-      title={`${tile.name} · ${formatIndianCurrencyScaled(tile.market_cap)}`}
+      title={`${tile.name}${tile.close !== null ? ` · ₹${tile.close.toLocaleString("en-IN")}` : ""} · ${formatIndianCurrencyScaled(tile.market_cap)}`}
       className={[
         "flex flex-col justify-between rounded-sm px-2 py-1.5 transition-opacity hover:opacity-80",
         tileClass(change),

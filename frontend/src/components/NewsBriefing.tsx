@@ -43,6 +43,9 @@ function ArticleRow({ article }: { article: BriefingArticle }) {
           {article.title}
         </span>
       )}
+      {article.summary ? (
+        <p className="text-label text-text-secondary">{article.summary}</p>
+      ) : null}
       {article.symbol ? (
         <Link
           href={`/stocks/${article.symbol}`}

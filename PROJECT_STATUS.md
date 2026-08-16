@@ -7978,3 +7978,139 @@ stored in `market_data.technical_indicators`, and served via the API's
 - 446/446 frontend tests pass (16 PriceChart-specific)
 - No console errors on fresh page load
 - Pre-commit hooks pass (eslint, tsc --noEmit)
+
+### Deep scan: backend → frontend gap analysis (2026-08-15)
+Comprehensive two-agent scan cataloging all data computed/stored by the
+backend that has no frontend consumer.
+
+**High-value gaps (7):**
+- Volume bars on price chart — `PricePoint.volume` fetched but never charted
+- 7 technical indicator columns not in price API: `ema_20/50/200`,
+  `bollinger_pct_b`, `obv`, `volatility_20d`, `volume_ratio`
+- 24 annual financial columns never served by company detail API (gross_profit,
+  EBITDA, current_ratio, quick_ratio, ROA, ROIC, working capital cycle, etc.)
+- Composite scores (piotroski_f_score, altman_z_score, graham_number) — in
+  screener but not on company detail page
+- 15 growth CAGR/quarterly growth fields — filterable but never displayed
+- Advanced valuation (peg_ratio, earnings_yield, price_to_fcf, fcf_yield,
+  payout_ratio, net_net_ratio) — same
+- 52-week high/low/distance — screener-only, not on stock detail page
+
+**Moderate gaps (8):** Capital gains trade details, Market Pulse dropping
+9 of 12 fields, margin trend deltas, FII/DII ownership change QoQ,
+dividend history records, announcements (stored but no API), XIRR context
+fields, portfolio dividend per-symbol breakdown.
+
+**Minor (20+):** Typed-only fields across listing_date, reported_date,
+book_value_per_share, briefing summary, notifications kind, etc.
+
+Full report published as artifact.
+
+## Session: Gap fix sprint — 2026-08-16
+
+### Completed (all 16 gaps fixed)
+
+**High-value gaps (7) — all resolved in prior session:**
+1. Volume bars sub-chart on price chart (VolumeChart.tsx)
+2. 7 missing technical indicators (ema_20/50/200, bollinger_pct_b, obv, volatility_20d, volume_ratio) exposed in price_series.py and frontend types
+3. 24 missing annual financial columns exposed in company_detail.py _annual_row()
+4. Composite scores section on company detail page (SnapshotExtras.tsx)
+5. Growth CAGR table (3x6) on company detail page
+6. Advanced valuation ratios on company detail page
+7. 52-week high/low on stock detail page
+
+**Moderate gaps (8) — resolved this session:**
+8. Capital gains trade detail columns: buy_price, sell_price, cost_basis, proceeds, holding_period_days now rendered in GainsTable (CapitalGainsPanel.tsx)
+9. Market Pulse card details: price, net_change, volume now shown in ItemRow; volume shown for most_active tabs (MarketPulse.tsx)
+10-11. Margin/ownership trends already done in prior session
+
+12. Dividend history: new build_dividend_history() in company_detail.py, new DividendHistory.tsx component, wired into stock detail page
+13. Announcements: new build_announcements_section() in company_detail.py, new Announcements.tsx component, wired into stock detail page
+14. XIRR context: current_portfolio_value and cash_flow_count now displayed in portfolio XIRR section
+15. Portfolio dividend per-symbol breakdown: DividendTracking now shows per-symbol rows under each FY total (PortfolioDeltas.tsx)
+
+**Minor gaps (20+) — resolved this session:**
+16. listing_date shown in SnapshotHeader next to sector/industry
+16. book_value_per_share shown in SnapshotHeader price area
+16. reported_date shown as sublabel on financial period column headers (PeriodTable/CardView)
+16. HeatmapTile.close shown in tooltip on both grid and treemap tiles
+16. Notification kind badge displayed in NotificationBell
+16. Briefing article summary rendered in NewsBriefing.tsx
+
+### Verification
+- `npx tsc --noEmit`: clean, no type errors
+- `npx vitest run`: 447 tests pass across 54 test files
+- Test fixes: FinancialsTable column header matchers updated for sublabel text, PortfolioDeltas dividend row test updated for per-symbol breakdown rows
+
+### Files modified (this session)
+- backend/app/services/company_detail.py — build_dividend_history(), build_announcements_section(), imports
+- frontend/src/components/CapitalGainsPanel.tsx — 5 new columns in GainsTable
+- frontend/src/components/MarketPulse.tsx — price, net_change, volume in ItemRow
+- frontend/src/components/DividendHistory.tsx — NEW
+- frontend/src/components/Announcements.tsx — NEW
+- frontend/src/components/SnapshotHeader.tsx — listing_date, book_value_per_share
+- frontend/src/components/FinancialsTable.tsx — reported_date sublabel, formatDate import
+- frontend/src/components/PortfolioDeltas.tsx — per-symbol dividend breakdown rows
+- frontend/src/components/MarketHeatmap.tsx — close price in tooltip
+- frontend/src/components/Treemap.tsx — close price in tooltip
+- frontend/src/components/NotificationBell.tsx — kind badge
+- frontend/src/components/NewsBriefing.tsx — article summary
+- frontend/src/app/stocks/[slug]/page.tsx — DividendHistory, Announcements imports/renders
+- frontend/src/app/portfolio/page.tsx — XIRR current_portfolio_value, cash_flow_count
+- frontend/src/lib/types.ts — DividendRecord, AnnouncementRecord types, CompanyDetail fields
+- frontend/src/lib/schemas.ts — dividend_history, announcements schemas
+- frontend/src/test/fixtures.ts — makeDividendRecord, makeAnnouncement factories
+- frontend/src/components/__tests__/FinancialsTable.test.tsx — regex matchers for sublabel
+- frontend/src/components/__tests__/PortfolioDeltas.test.tsx — per-symbol row indexing
+
+### Gap Verification Audit (2026-08-16)
+Independent code audit run by 5 parallel agents, each checking backend-serves + frontend-renders with file:line evidence.
+
+| # | Gap | Verdict | Frontend evidence | Backend evidence |
+|---|-----|---------|-------------------|------------------|
+| 1 | Volume bars | PASS | VolumeChart.tsx → PriceChart.tsx:474 | price_series.py:89 |
+| 2 | 7 technical indicators | PASS | PriceChart.tsx:305-346 | price_series.py:102-108 |
+| 3 | 24 annual financial columns | PASS | FinancialsTable.tsx INCOME_DETAIL_ROWS + RATIO_ROWS | company_detail.py:238-338 |
+| 4 | Composite scores | PASS | SnapshotExtras.tsx:93-100 | company_detail.py:929-931 |
+| 5 | Growth CAGRs | PASS | SnapshotExtras.tsx:102-149 | company_detail.py:941-956 |
+| 6 | Advanced valuation | PASS | SnapshotExtras.tsx:81-91 | company_detail.py:932-938 |
+| 7 | 52-week high/low | PASS | SnapshotExtras.tsx:72-79 | company_detail.py:939-941 |
+| 8 | Capital gains columns | PASS | CapitalGainsPanel.tsx:77-137 | portfolio.py:601-606 |
+| 9 | Market Pulse details | PASS | MarketPulse.tsx:62-97 | parsers.py:308-313 |
+| 10 | Margin trend deltas | PASS | SnapshotExtras.tsx:157-160 | snapshot.py:651-654 |
+| 11 | FII/DII ownership change | PASS | SnapshotExtras.tsx:161-162 | snapshot.py:638-643 |
+| 12 | Dividend history | PASS | DividendHistory.tsx → page.tsx:195 | company_detail.py:144-157 |
+| 13 | Announcements | PASS | Announcements.tsx → page.tsx:196 | company_detail.py:610-628 |
+| 14 | XIRR context fields | PASS | portfolio/page.tsx:166-175 | Already served |
+| 15 | Portfolio dividend breakdown | PASS | PortfolioDeltas.tsx:250-256 | Already served |
+| 16 | 6 minor fields | PASS | listing_date, reported_date, book_value, summary, close tooltip, kind badge | Already served |
+
+Result: **16/16 PASS** — all frontend-backend gaps from the deep scan are confirmed fixed.
+
+### Additional minor typed-only gaps fixed (2026-08-16, second pass)
+Six remaining typed-only fields that were missed in the original 16-gap fix — each had useful user-facing data sitting in the API response but never displayed.
+
+| Field | Component | What changed |
+|---|---|---|
+| `Snapshot.dividend_yield` | SnapshotHeader.tsx | Div yield shown next to book value; uses `dividend_yield_available` flag to distinguish "no data" from "real zero" |
+| `WatchlistDigest.since` | WatchlistDigest.tsx | "since {date}" appended to price section heading |
+| `WatchlistMove.from_date` / `to_date` | WatchlistDigest.tsx | Dates shown inline after from_close/to_close prices |
+| Per-holding `cost_value` | PortfolioHoldingsTable.tsx | New "Cost" column between Avg cost and LTP |
+| `PortfolioMover.unrealized_pnl` | PortfolioDeltas.tsx | Absolute P&L shown alongside percentage in MoverRow |
+
+Intentionally left as typed-only (11 items — architectural overlap or internal metadata, not user-facing):
+- `AnnualPeriod.asset_turnover` / `equity_multiplier` (DuPont uses own type)
+- `Financials.annual_periods_available` / `quarterly_periods_available` (component uses .length)
+- `Ipo.status` (redundant with upcoming/listed array split)
+- `FundSummary.category_id` (raw code, no lookup table)
+- `Briefing.newest_published_at` (internal metadata)
+- `Notification.related_alert_id` (internal linking)
+- `User.is_active` (AdminAccount handles this separately)
+- `Snapshot.dividend_yield_available` (boolean flag, used as guard not display)
+- `PortfolioMovers.unranked_symbols` (edge case metadata)
+- Disclaimers (hardcoded component is correct; only portfolio needs dynamic text)
+
+### Verification
+- `npx tsc --noEmit`: clean
+- `npx vitest run`: 447 tests pass across 54 test files
+- Test fix: portfolio page test updated to `getAllByText` for cost_value duplicate match

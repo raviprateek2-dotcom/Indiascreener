@@ -159,7 +159,12 @@ export function NotificationBell() {
             ].join(" ");
             const content = (
               <div className="flex flex-col gap-0.5">
-                <span className="text-body font-medium text-text-primary">{n.title}</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="text-body font-medium text-text-primary">{n.title}</span>
+                  <span className="rounded border border-border px-1 py-0.5 text-[0.6rem] uppercase text-text-secondary">
+                    {n.kind}
+                  </span>
+                </span>
                 <span className="text-label text-text-secondary">{n.body}</span>
                 <span className="text-label text-text-secondary">
                   {formatRelativeAge(n.created_at)}

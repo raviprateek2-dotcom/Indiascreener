@@ -44,7 +44,31 @@ export const annualPeriodSchema = z.object({
     retained_earnings: z.number().nullable(),
     operating_cash_flow: z.number().nullable(),
     capital_expenditures: z.number().nullable(),
-    fcf: z.number().nullable()
+    fcf: z.number().nullable(),
+    gross_profit: z.number().nullable(),
+    cost_of_revenue: z.number().nullable(),
+    depreciation_amortization: z.number().nullable(),
+    interest_expense: z.number().nullable(),
+    income_tax_expense: z.number().nullable(),
+    income_before_tax: z.number().nullable(),
+    ebitda: z.number().nullable(),
+    shares_outstanding: z.number().nullable(),
+    gross_margin: z.number().nullable(),
+    ebitda_margin: z.number().nullable(),
+    current_ratio: z.number().nullable(),
+    quick_ratio: z.number().nullable(),
+    inventory_days: z.number().nullable(),
+    receivable_days: z.number().nullable(),
+    payable_days: z.number().nullable(),
+    cash_conversion_cycle: z.number().nullable(),
+    fixed_asset_turnover: z.number().nullable(),
+    interest_coverage: z.number().nullable(),
+    net_debt_to_ebitda: z.number().nullable(),
+    roa: z.number().nullable(),
+    roic: z.number().nullable(),
+    ocf_to_net_profit: z.number().nullable(),
+    fcf_capex_intensity: z.number().nullable(),
+    working_capital_days: z.number().nullable()
 });
 
 export const quarterlyPeriodSchema = z.object({
@@ -176,6 +200,52 @@ export const companyDetailSchema = z.object({
     peer_percentiles: z.array(peerPercentileSchema),
     observations: z.array(z.string()),
     roce_observation_threshold_pct: z.number(),
+    snapshot_extras: z.object({
+        piotroski_f_score: z.number().nullable(),
+        altman_z_score: z.number().nullable(),
+        graham_number: z.number().nullable(),
+        peg_ratio: z.number().nullable(),
+        earnings_yield: z.number().nullable(),
+        price_to_fcf: z.number().nullable(),
+        fcf_yield: z.number().nullable(),
+        payout_ratio: z.number().nullable(),
+        net_net_ratio: z.number().nullable(),
+        high_52wk: z.number().nullable(),
+        low_52wk: z.number().nullable(),
+        high_52wk_distance: z.number().nullable(),
+        revenue_cagr_1y: z.number().nullable(),
+        revenue_cagr_3y: z.number().nullable(),
+        revenue_cagr_5y: z.number().nullable(),
+        net_profit_cagr_1y: z.number().nullable(),
+        net_profit_cagr_3y: z.number().nullable(),
+        net_profit_cagr_5y: z.number().nullable(),
+        eps_cagr_1y: z.number().nullable(),
+        eps_cagr_3y: z.number().nullable(),
+        eps_cagr_5y: z.number().nullable(),
+        revenue_growth_qoq: z.number().nullable(),
+        revenue_growth_yoy: z.number().nullable(),
+        net_profit_growth_qoq: z.number().nullable(),
+        net_profit_growth_yoy: z.number().nullable(),
+        eps_growth_qoq: z.number().nullable(),
+        eps_growth_yoy: z.number().nullable(),
+        gross_margin_change_1y: z.number().nullable(),
+        ebitda_margin_change_1y: z.number().nullable(),
+        net_margin_change_1y: z.number().nullable(),
+        opm_pct_change_1y: z.number().nullable(),
+        fii_pct_change: z.number().nullable(),
+        dii_pct_change: z.number().nullable()
+    }),
+    dividend_history: z.array(z.object({
+        ex_date: z.string(),
+        amount_per_share: z.number(),
+        dividend_type: z.string().nullable(),
+    })),
+    announcements: z.array(z.object({
+        date: z.string(),
+        category: z.string(),
+        title: z.string(),
+        source_url: z.string().nullable(),
+    })),
     disclaimer: z.string()
 });
 
@@ -437,7 +507,14 @@ export const indicatorPointSchema = z.object({
     sma_200: z.number().nullable(),
     rsi_14: z.number().nullable(),
     macd: z.number().nullable(),
-    macd_signal: z.number().nullable()
+    macd_signal: z.number().nullable(),
+    ema_20: z.number().nullable(),
+    ema_50: z.number().nullable(),
+    ema_200: z.number().nullable(),
+    bollinger_pct_b: z.number().nullable(),
+    obv: z.number().nullable(),
+    volatility_20d: z.number().nullable(),
+    volume_ratio: z.number().nullable()
 });
 
 export const priceRangeSchema = z.union([z.literal("1m"), z.literal("6m"), z.literal("1y"), z.literal("5y"), z.literal("max")]);

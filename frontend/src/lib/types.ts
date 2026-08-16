@@ -60,6 +60,30 @@ export type AnnualPeriod = {
   operating_cash_flow: number | null;
   capital_expenditures: number | null;
   fcf: number | null;
+  gross_profit: number | null;
+  cost_of_revenue: number | null;
+  depreciation_amortization: number | null;
+  interest_expense: number | null;
+  income_tax_expense: number | null;
+  income_before_tax: number | null;
+  ebitda: number | null;
+  shares_outstanding: number | null;
+  gross_margin: number | null;
+  ebitda_margin: number | null;
+  current_ratio: number | null;
+  quick_ratio: number | null;
+  inventory_days: number | null;
+  receivable_days: number | null;
+  payable_days: number | null;
+  cash_conversion_cycle: number | null;
+  fixed_asset_turnover: number | null;
+  interest_coverage: number | null;
+  net_debt_to_ebitda: number | null;
+  roa: number | null;
+  roic: number | null;
+  ocf_to_net_profit: number | null;
+  fcf_capex_intensity: number | null;
+  working_capital_days: number | null;
 };
 
 export type QuarterlyPeriod = {
@@ -253,7 +277,59 @@ export type CompanyDetail = {
    * never a silent, undisclosed number. Hardcoded pending Prompt 23's
    * admin editor. */
   roce_observation_threshold_pct: number;
+  snapshot_extras: SnapshotExtras;
+  dividend_history: DividendRecord[];
+  announcements: AnnouncementRecord[];
   disclaimer: string;
+};
+
+export type DividendRecord = {
+  ex_date: string;
+  amount_per_share: number;
+  dividend_type: string | null;
+};
+
+export type AnnouncementRecord = {
+  date: string;
+  category: string;
+  title: string;
+  source_url: string | null;
+};
+
+export type SnapshotExtras = {
+  piotroski_f_score: number | null;
+  altman_z_score: number | null;
+  graham_number: number | null;
+  peg_ratio: number | null;
+  earnings_yield: number | null;
+  price_to_fcf: number | null;
+  fcf_yield: number | null;
+  payout_ratio: number | null;
+  net_net_ratio: number | null;
+  high_52wk: number | null;
+  low_52wk: number | null;
+  high_52wk_distance: number | null;
+  revenue_cagr_1y: number | null;
+  revenue_cagr_3y: number | null;
+  revenue_cagr_5y: number | null;
+  net_profit_cagr_1y: number | null;
+  net_profit_cagr_3y: number | null;
+  net_profit_cagr_5y: number | null;
+  eps_cagr_1y: number | null;
+  eps_cagr_3y: number | null;
+  eps_cagr_5y: number | null;
+  revenue_growth_qoq: number | null;
+  revenue_growth_yoy: number | null;
+  net_profit_growth_qoq: number | null;
+  net_profit_growth_yoy: number | null;
+  eps_growth_qoq: number | null;
+  eps_growth_yoy: number | null;
+  gross_margin_change_1y: number | null;
+  ebitda_margin_change_1y: number | null;
+  net_margin_change_1y: number | null;
+  opm_pct_change_1y: number | null;
+  fii_pct_change: number | null;
+  dii_pct_change: number | null;
 };
 
 export type HeatmapTile = {
@@ -558,6 +634,13 @@ export type IndicatorPoint = {
   rsi_14: number | null;
   macd: number | null;
   macd_signal: number | null;
+  ema_20: number | null;
+  ema_50: number | null;
+  ema_200: number | null;
+  bollinger_pct_b: number | null;
+  obv: number | null;
+  volatility_20d: number | null;
+  volume_ratio: number | null;
 };
 
 export type PriceRange = "1m" | "6m" | "1y" | "5y" | "max";

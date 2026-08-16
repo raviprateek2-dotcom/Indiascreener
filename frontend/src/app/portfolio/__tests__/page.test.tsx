@@ -148,7 +148,7 @@ describe("PortfolioPage", () => {
     // TCS also appears as a plain-text symbol in the transaction ledger
     // below, so scope to the holdings table's link specifically.
     expect(await screen.findByRole("link", { name: "TCS" })).toBeInTheDocument();
-    expect(screen.getByText(/₹35,000\.00/)).toBeInTheDocument(); // avg cost * qty region has this too, but at least one match
+    expect(screen.getAllByText(/₹35,000\.00/).length).toBeGreaterThanOrEqual(1);
   });
 
   it("flags a holding with no live price instead of showing a fabricated figure", async () => {

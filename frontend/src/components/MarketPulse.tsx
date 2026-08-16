@@ -57,8 +57,11 @@ function asNumber(value: number | string | null): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function ItemRow({ item }: { item: PulseItem }) {
+function ItemRow({ item, showVolume }: { item: PulseItem; showVolume?: boolean }) {
   const change = asNumber(item.percent_change);
+  const netChange = asNumber(item.net_change);
+  const price = asNumber(item.price);
+  const volume = asNumber(item.volume);
   const name = item.company_name ?? item.ticker_id ?? "Unknown";
   const symbol = item.ticker_id;
 
@@ -74,12 +77,30 @@ function ItemRow({ item }: { item: PulseItem }) {
       ) : (
         <span className="min-w-0 flex-1 truncate text-body text-text-primary">{name}</span>
       )}
-      <span className="shrink-0 text-table-cell">
-        {change === null ? (
-          <span className="tabular-nums text-text-secondary">{EM_DASH}</span>
-        ) : (
-          <Delta value={change} />
+      <span className="flex shrink-0 items-baseline gap-4 text-table-cell">
+        {price !== null && (
+          <span className="tabular-nums text-text-secondary">{formatCurrency(price)}</span>
         )}
+        {showVolume && volume !== null && (
+          <span className="tabular-nums text-text-secondary">{volume.toLocaleString("en-IN")}</span>
+        )}
+        <span className="inline-flex items-baseline gap-1">
+          {netChange !== null && (
+            <span
+              className={[
+                "tabular-nums",
+                netChange > 0 ? "text-gain" : netChange < 0 ? "text-loss" : "text-text-secondary",
+              ].join(" ")}
+            >
+              {netChange > 0 ? "+" : ""}{formatCurrency(netChange)}
+            </span>
+          )}
+          {change === null ? (
+            <span className="tabular-nums text-text-secondary">{EM_DASH}</span>
+          ) : (
+            <Delta value={change} />
+          )}
+        </span>
       </span>
     </li>
   );
@@ -101,7 +122,7 @@ function HighLowRow({ item, bound }: { item: HighLowItem; bound: "high" | "low" 
   );
 }
 
-function List({ heading, items }: { heading: string; items: PulseItem[] }) {
+function List({ heading, items, showVolume }: { heading: string; items: PulseItem[]; showVolume?: boolean }) {
   return (
     <div className="flex flex-1 flex-col gap-2">
       <h3 className="text-label uppercase text-text-secondary">{heading}</h3>
@@ -110,7 +131,7 @@ function List({ heading, items }: { heading: string; items: PulseItem[] }) {
       ) : (
         <ul className="flex flex-col">
           {items.map((item, i) => (
-            <ItemRow key={item.ticker_id ?? `${heading}-${i}`} item={item} />
+            <ItemRow key={item.ticker_id ?? `${heading}-${i}`} item={item} showVolume={showVolume} />
           ))}
         </ul>
       )}
@@ -242,7 +263,7 @@ export function MarketPulse({ pulse }: { pulse: MarketPulseData }) {
       {tab === "most_active_nse" ? (
         pulse.most_active_nse.available && pulse.most_active_nse.data ? (
           <div role="tabpanel" id="pulse-panel">
-            <List heading="Most active (NSE)" items={pulse.most_active_nse.data.items} />
+            <List heading="Most active (NSE)" items={pulse.most_active_nse.data.items} showVolume />
           </div>
         ) : (
           <Unavailable label="Most active (NSE)" />
@@ -252,7 +273,7 @@ export function MarketPulse({ pulse }: { pulse: MarketPulseData }) {
       {tab === "most_active_bse" ? (
         pulse.most_active_bse.available && pulse.most_active_bse.data ? (
           <div role="tabpanel" id="pulse-panel">
-            <List heading="Most active (BSE)" items={pulse.most_active_bse.data.items} />
+            <List heading="Most active (BSE)" items={pulse.most_active_bse.data.items} showVolume />
           </div>
         ) : (
           <Unavailable label="Most active (BSE)" />

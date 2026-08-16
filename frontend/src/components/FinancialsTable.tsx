@@ -27,6 +27,7 @@ import { useState } from "react";
 import { MetricLabel } from "@/components/MetricLabel";
 import {
   EM_DASH,
+  formatDate,
   formatIndianCurrencyScaled,
   formatPercent,
   formatRatio,
@@ -228,6 +229,139 @@ const BALANCE_SHEET_ROWS: Row<AnnualPeriod>[] = [
     render: (p) => formatIndianCurrencyScaled(p.retained_earnings),
     rawValue: (p) => p.retained_earnings,
     highlightYoy: true,
+  },
+];
+
+const INCOME_DETAIL_ROWS: Row<AnnualPeriod>[] = [
+  {
+    label: "Gross profit",
+    render: (p) => formatIndianCurrencyScaled(p.gross_profit),
+    rawValue: (p) => p.gross_profit,
+    highlightYoy: true,
+  },
+  {
+    label: "Cost of revenue",
+    render: (p) => formatIndianCurrencyScaled(p.cost_of_revenue),
+    rawValue: (p) => p.cost_of_revenue,
+    highlightYoy: true,
+  },
+  {
+    label: "EBITDA",
+    render: (p) => formatIndianCurrencyScaled(p.ebitda),
+    rawValue: (p) => p.ebitda,
+    highlightYoy: true,
+  },
+  {
+    label: "Depreciation & amortization",
+    render: (p) => formatIndianCurrencyScaled(p.depreciation_amortization),
+    rawValue: (p) => p.depreciation_amortization,
+    highlightYoy: true,
+  },
+  {
+    label: "Interest expense",
+    render: (p) => formatIndianCurrencyScaled(p.interest_expense),
+    rawValue: (p) => p.interest_expense,
+    highlightYoy: true,
+  },
+  {
+    label: "Income before tax",
+    render: (p) => formatIndianCurrencyScaled(p.income_before_tax),
+    rawValue: (p) => p.income_before_tax,
+    highlightYoy: true,
+  },
+  {
+    label: "Income tax expense",
+    render: (p) => formatIndianCurrencyScaled(p.income_tax_expense),
+    rawValue: (p) => p.income_tax_expense,
+    highlightYoy: true,
+  },
+  {
+    label: "Shares outstanding",
+    render: (p) => formatIndianCurrencyScaled(p.shares_outstanding),
+    rawValue: (p) => p.shares_outstanding,
+  },
+];
+
+const RATIO_ROWS: Row<AnnualPeriod>[] = [
+  {
+    label: "Gross margin",
+    render: (p) => formatPercent(p.gross_margin),
+    rawValue: (p) => p.gross_margin,
+  },
+  {
+    label: "EBITDA margin",
+    render: (p) => formatPercent(p.ebitda_margin),
+    rawValue: (p) => p.ebitda_margin,
+  },
+  {
+    label: "ROA",
+    render: (p) => formatPercent(p.roa),
+    rawValue: (p) => p.roa,
+  },
+  {
+    label: "ROIC",
+    render: (p) => formatPercent(p.roic),
+    rawValue: (p) => p.roic,
+  },
+  {
+    label: "Current ratio",
+    render: (p) => formatRatio(p.current_ratio),
+    rawValue: (p) => p.current_ratio,
+  },
+  {
+    label: "Quick ratio",
+    render: (p) => formatRatio(p.quick_ratio),
+    rawValue: (p) => p.quick_ratio,
+  },
+  {
+    label: "Interest coverage",
+    render: (p) => formatRatio(p.interest_coverage),
+    rawValue: (p) => p.interest_coverage,
+  },
+  {
+    label: "Net debt / EBITDA",
+    render: (p) => formatRatio(p.net_debt_to_ebitda),
+    rawValue: (p) => p.net_debt_to_ebitda,
+  },
+  {
+    label: "OCF / Net profit",
+    render: (p) => formatRatio(p.ocf_to_net_profit),
+    rawValue: (p) => p.ocf_to_net_profit,
+  },
+  {
+    label: "FCF / Capex intensity",
+    render: (p) => formatRatio(p.fcf_capex_intensity),
+    rawValue: (p) => p.fcf_capex_intensity,
+  },
+  {
+    label: "Fixed asset turnover",
+    render: (p) => formatRatio(p.fixed_asset_turnover),
+    rawValue: (p) => p.fixed_asset_turnover,
+  },
+  {
+    label: "Inventory days",
+    render: (p) => formatRatio(p.inventory_days),
+    rawValue: (p) => p.inventory_days,
+  },
+  {
+    label: "Receivable days",
+    render: (p) => formatRatio(p.receivable_days),
+    rawValue: (p) => p.receivable_days,
+  },
+  {
+    label: "Payable days",
+    render: (p) => formatRatio(p.payable_days),
+    rawValue: (p) => p.payable_days,
+  },
+  {
+    label: "Cash conversion cycle",
+    render: (p) => formatRatio(p.cash_conversion_cycle),
+    rawValue: (p) => p.cash_conversion_cycle,
+  },
+  {
+    label: "Working capital days",
+    render: (p) => formatRatio(p.working_capital_days),
+    rawValue: (p) => p.working_capital_days,
   },
 ];
 
@@ -504,6 +638,7 @@ function PeriodTable<T>({
   rows,
   periods,
   periodLabel,
+  periodSubLabel,
   caption,
   periodsBack,
   sectionLabel,
@@ -511,6 +646,7 @@ function PeriodTable<T>({
   rows: Row<T>[];
   periods: T[];
   periodLabel: (period: T) => string;
+  periodSubLabel?: (period: T) => string | null;
   caption: string;
   periodsBack: number;
   /**
@@ -539,16 +675,20 @@ function PeriodTable<T>({
             >
               Metric
             </th>
-            {periods.map((period, i) => (
-              <th
-                key={i}
-                scope="col"
-                aria-label={sectionLabel ? `${periodLabel(period)} — ${sectionLabel}` : undefined}
-                className="px-4 py-2 text-right text-label uppercase tabular-nums text-text-secondary"
-              >
-                {periodLabel(period)}
-              </th>
-            ))}
+            {periods.map((period, i) => {
+              const sub = periodSubLabel?.(period);
+              return (
+                <th
+                  key={i}
+                  scope="col"
+                  aria-label={sectionLabel ? `${periodLabel(period)} — ${sectionLabel}` : undefined}
+                  className="px-4 py-2 text-right text-label uppercase tabular-nums text-text-secondary"
+                >
+                  {periodLabel(period)}
+                  {sub ? <span className="block text-[0.625rem] normal-case text-text-secondary/60">{sub}</span> : null}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>
@@ -610,12 +750,14 @@ function CardView<T>({
   rows,
   periods,
   periodLabel,
+  periodSubLabel,
   periodsBack,
   sectionLabel,
 }: {
   rows: Row<T>[];
   periods: T[];
   periodLabel: (period: T) => string;
+  periodSubLabel?: (period: T) => string | null;
   periodsBack: number;
   /**
    * Distinguishes this section's period cards from another section's
@@ -642,6 +784,11 @@ function CardView<T>({
         >
           <h3 className="text-card-heading text-text-primary">
             {sectionLabel ? `${periodLabel(period)} — ${sectionLabel}` : periodLabel(period)}
+            {periodSubLabel?.(period) ? (
+              <span className="ml-2 text-label font-normal normal-case text-text-secondary">
+                {periodSubLabel(period)}
+              </span>
+            ) : null}
           </h3>
           <dl className="flex flex-col gap-2">
             {rows.map((row) => {
@@ -757,6 +904,7 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
                 rows={ANNUAL_ROWS}
                 periods={financials.annual}
                 periodLabel={(p) => p.fiscal_year}
+                periodSubLabel={(p) => p.reported_date ? formatDate(p.reported_date) : null}
                 caption="Annual financial results by fiscal year"
                 periodsBack={PERIODS_PER_YEAR.annual}
               />
@@ -765,6 +913,7 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
                 rows={ANNUAL_ROWS}
                 periods={financials.annual}
                 periodLabel={(p) => p.fiscal_year}
+                periodSubLabel={(p) => p.reported_date ? formatDate(p.reported_date) : null}
                 periodsBack={PERIODS_PER_YEAR.annual}
               />
             )}
@@ -783,6 +932,20 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
               layout={layout}
               caption="Cash flow by fiscal year"
             />
+            <FinancialSection
+              title="Income statement detail"
+              rows={INCOME_DETAIL_ROWS}
+              annual={financials.annual}
+              layout={layout}
+              caption="Income statement detail by fiscal year"
+            />
+            <FinancialSection
+              title="Financial ratios"
+              rows={RATIO_ROWS}
+              annual={financials.annual}
+              layout={layout}
+              caption="Financial ratios by fiscal year"
+            />
           </>
         ) : (
           <EmptyState basis="annual" />
@@ -793,6 +956,7 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
             rows={QUARTERLY_ROWS}
             periods={financials.quarterly}
             periodLabel={(p) => p.quarter}
+            periodSubLabel={(p) => p.reported_date ? formatDate(p.reported_date) : null}
             caption="Quarterly financial results"
             periodsBack={PERIODS_PER_YEAR.quarterly}
           />
@@ -801,6 +965,7 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
             rows={QUARTERLY_ROWS}
             periods={financials.quarterly}
             periodLabel={(p) => p.quarter}
+            periodSubLabel={(p) => p.reported_date ? formatDate(p.reported_date) : null}
             periodsBack={PERIODS_PER_YEAR.quarterly}
           />
         )

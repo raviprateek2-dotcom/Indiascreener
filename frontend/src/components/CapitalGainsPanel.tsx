@@ -72,6 +72,36 @@ function GainsTable({
                 </th>
                 <th
                   scope="col"
+                  className="py-2 pr-4 text-right text-label uppercase text-text-secondary"
+                >
+                  Buy price
+                </th>
+                <th
+                  scope="col"
+                  className="py-2 pr-4 text-right text-label uppercase text-text-secondary"
+                >
+                  Sell price
+                </th>
+                <th
+                  scope="col"
+                  className="py-2 pr-4 text-right text-label uppercase text-text-secondary"
+                >
+                  Cost
+                </th>
+                <th
+                  scope="col"
+                  className="py-2 pr-4 text-right text-label uppercase text-text-secondary"
+                >
+                  Proceeds
+                </th>
+                <th
+                  scope="col"
+                  className="py-2 pr-4 text-right text-label uppercase text-text-secondary"
+                >
+                  Days held
+                </th>
+                <th
+                  scope="col"
                   className="py-2 text-right text-label uppercase text-text-secondary"
                 >
                   Gain
@@ -90,6 +120,21 @@ function GainsTable({
                   </td>
                   <td className="py-3 pr-4 text-right tabular-nums text-text-primary">
                     {gain.quantity}
+                  </td>
+                  <td className="py-3 pr-4 text-right tabular-nums text-text-secondary">
+                    {formatCurrency(gain.buy_price)}
+                  </td>
+                  <td className="py-3 pr-4 text-right tabular-nums text-text-secondary">
+                    {formatCurrency(gain.sell_price)}
+                  </td>
+                  <td className="py-3 pr-4 text-right tabular-nums text-text-secondary">
+                    {formatCurrency(gain.cost_basis)}
+                  </td>
+                  <td className="py-3 pr-4 text-right tabular-nums text-text-secondary">
+                    {formatCurrency(gain.proceeds)}
+                  </td>
+                  <td className="py-3 pr-4 text-right tabular-nums text-text-secondary">
+                    {gain.holding_period_days}
                   </td>
                   <td
                     className={[

@@ -46,6 +46,7 @@ export function WatchlistDigest({ digest }: { digest: Digest }) {
         <section aria-labelledby="digest-moves">
           <h3 id="digest-moves" className="text-label uppercase text-text-secondary">
             Price, last {digest.window_days} days
+            <span className="normal-case"> (since {formatDate(digest.since)})</span>
           </h3>
           <ul className="flex flex-col pt-2">
             {digest.moves.map((move) => (
@@ -60,7 +61,11 @@ export function WatchlistDigest({ digest }: { digest: Digest }) {
                   {move.symbol}
                 </Link>
                 <span className="text-table-cell tabular-nums text-text-secondary">
-                  {formatCurrency(move.from_close)} → {formatCurrency(move.to_close)}
+                  {formatCurrency(move.from_close)}
+                  <span className="text-label text-text-secondary/60"> {formatDate(move.from_date)}</span>
+                  {" → "}
+                  {formatCurrency(move.to_close)}
+                  <span className="text-label text-text-secondary/60"> {formatDate(move.to_date)}</span>
                 </span>
                 <Delta value={move.change_pct} />
               </li>

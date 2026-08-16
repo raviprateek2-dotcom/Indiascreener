@@ -99,6 +99,13 @@ def _indicator_row(row: TechnicalIndicators) -> dict:
         "rsi_14": float(row.rsi_14) if row.rsi_14 is not None else None,
         "macd": float(row.macd) if row.macd is not None else None,
         "macd_signal": float(row.macd_signal) if row.macd_signal is not None else None,
+        "ema_20": float(row.ema_20) if row.ema_20 is not None else None,
+        "ema_50": float(row.ema_50) if row.ema_50 is not None else None,
+        "ema_200": float(row.ema_200) if row.ema_200 is not None else None,
+        "bollinger_pct_b": float(row.bollinger_pct_b) if row.bollinger_pct_b is not None else None,
+        "obv": float(row.obv) if row.obv is not None else None,
+        "volatility_20d": float(row.volatility_20d) if row.volatility_20d is not None else None,
+        "volume_ratio": float(row.volume_ratio) if row.volume_ratio is not None else None,
     }
 
 

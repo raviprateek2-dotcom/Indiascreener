@@ -144,24 +144,37 @@ export default function PortfolioPage() {
             Holdings
           </h2>
           {xirr.data ? (
-            <span className="text-label uppercase text-text-secondary">
-              XIRR{" "}
-              <span
-                className={[
-                  "tabular-nums font-medium",
-                  xirr.data.xirr === null
-                    ? "text-text-secondary"
-                    : xirr.data.xirr > 0
-                      ? "text-gain"
-                      : xirr.data.xirr < 0
-                        ? "text-loss"
-                        : "text-text-secondary",
-                ].join(" ")}
-              >
-                {xirr.data.xirr === null ? "—" : formatPercent(xirr.data.xirr * 100, 1)}
-              </span>{" "}
-              as of {formatDate(xirr.data.as_of)}
-            </span>
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <span className="text-label uppercase text-text-secondary">
+                XIRR{" "}
+                <span
+                  className={[
+                    "tabular-nums font-medium",
+                    xirr.data.xirr === null
+                      ? "text-text-secondary"
+                      : xirr.data.xirr > 0
+                        ? "text-gain"
+                        : xirr.data.xirr < 0
+                          ? "text-loss"
+                          : "text-text-secondary",
+                  ].join(" ")}
+                >
+                  {xirr.data.xirr === null ? "—" : formatPercent(xirr.data.xirr * 100, 1)}
+                </span>{" "}
+                as of {formatDate(xirr.data.as_of)}
+              </span>
+              {xirr.data.current_portfolio_value !== null && (
+                <span className="text-label uppercase text-text-secondary">
+                  Value{" "}
+                  <span className="tabular-nums font-medium text-text-primary">
+                    {formatCurrency(xirr.data.current_portfolio_value)}
+                  </span>
+                </span>
+              )}
+              <span className="text-label uppercase text-text-secondary">
+                {xirr.data.cash_flow_count} cash flows
+              </span>
+            </div>
           ) : null}
         </div>
 

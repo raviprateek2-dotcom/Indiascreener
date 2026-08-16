@@ -12,10 +12,12 @@
  */
 
 import type {
+  AnnouncementRecord,
   AnnualPeriod,
   CompanyDetail,
   ComputedValuationPoint,
   CorporateAction,
+  DividendRecord,
   DuPont,
   IndicatorPoint,
   NewsArticle,
@@ -28,6 +30,7 @@ import type {
   Shareholding,
   ShareholdingPoint,
   Snapshot,
+  SnapshotExtras,
   ValuationPoint,
 } from "@/lib/types";
 
@@ -79,6 +82,30 @@ export function makeAnnual(overrides: Partial<AnnualPeriod> = {}): AnnualPeriod 
     operating_cash_flow: 7.0e11,
     capital_expenditures: -3.0e11,
     fcf: 4.0e11,
+    gross_profit: 1.2e12,
+    cost_of_revenue: 1.2e12,
+    depreciation_amortization: 1.5e11,
+    interest_expense: 5.0e10,
+    income_tax_expense: 1.8e11,
+    income_before_tax: 6.6e11,
+    ebitda: 7.7e11,
+    shares_outstanding: 3.6e9,
+    gross_margin: 50.0,
+    ebitda_margin: 32.1,
+    current_ratio: 1.88,
+    quick_ratio: 1.5,
+    inventory_days: 45.6,
+    receivable_days: 30.4,
+    payable_days: 38.0,
+    cash_conversion_cycle: 38.0,
+    fixed_asset_turnover: 1.33,
+    interest_coverage: 12.4,
+    net_debt_to_ebitda: 0.78,
+    roa: 9.6,
+    roic: 15.2,
+    ocf_to_net_profit: 1.46,
+    fcf_capex_intensity: 0.43,
+    working_capital_days: 42.5,
     ...overrides,
   };
 }
@@ -284,6 +311,13 @@ export function makeIndicatorPoint(
     rsi_14: 55.3,
     macd: 1.25,
     macd_signal: 0.98,
+    ema_20: 101.2,
+    ema_50: 100.8,
+    ema_200: 97.5,
+    bollinger_pct_b: 0.65,
+    obv: 1250000,
+    volatility_20d: 0.0234,
+    volume_ratio: 1.15,
     ...overrides,
   };
 }
@@ -341,6 +375,73 @@ export function makeCompany(
       "ROCE above 20% in each of the last 3 financial years (2023-2024, 2024-2025, 2025-2026).",
     ],
     roce_observation_threshold_pct: 20,
+    snapshot_extras: makeSnapshotExtras(),
+    dividend_history: [makeDividendRecord()],
+    announcements: [makeAnnouncement()],
+    ...overrides,
+  };
+}
+
+export function makeAnnouncement(
+  overrides: Partial<AnnouncementRecord> = {},
+): AnnouncementRecord {
+  return {
+    date: "2026-07-10",
+    category: "Board Meeting",
+    title: "Board meeting to consider Q1 FY2027 results",
+    source_url: "https://example.com/ann/123",
+    ...overrides,
+  };
+}
+
+export function makeDividendRecord(
+  overrides: Partial<DividendRecord> = {},
+): DividendRecord {
+  return {
+    ex_date: "2026-05-20",
+    amount_per_share: 12.0,
+    dividend_type: "Final",
+    ...overrides,
+  };
+}
+
+export function makeSnapshotExtras(
+  overrides: Partial<SnapshotExtras> = {},
+): SnapshotExtras {
+  return {
+    piotroski_f_score: 7,
+    altman_z_score: 4.2,
+    graham_number: 2800,
+    peg_ratio: 1.5,
+    earnings_yield: 3.52,
+    price_to_fcf: 22.5,
+    fcf_yield: 4.44,
+    payout_ratio: 35.0,
+    net_net_ratio: null,
+    high_52wk: 3800,
+    low_52wk: 2900,
+    high_52wk_distance: -7.89,
+    revenue_cagr_1y: 12.5,
+    revenue_cagr_3y: 15.2,
+    revenue_cagr_5y: 18.1,
+    net_profit_cagr_1y: 14.3,
+    net_profit_cagr_3y: 16.8,
+    net_profit_cagr_5y: 20.2,
+    eps_cagr_1y: 13.1,
+    eps_cagr_3y: 15.5,
+    eps_cagr_5y: 19.0,
+    revenue_growth_qoq: 3.2,
+    revenue_growth_yoy: 12.5,
+    net_profit_growth_qoq: 4.1,
+    net_profit_growth_yoy: 14.3,
+    eps_growth_qoq: 3.8,
+    eps_growth_yoy: 13.1,
+    gross_margin_change_1y: 1.5,
+    ebitda_margin_change_1y: 0.8,
+    net_margin_change_1y: 0.3,
+    opm_pct_change_1y: 0.5,
+    fii_pct_change: -0.5,
+    dii_pct_change: 1.2,
     ...overrides,
   };
 }

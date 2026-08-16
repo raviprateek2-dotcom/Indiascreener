@@ -77,6 +77,12 @@ export function PortfolioHoldingsTable({
                   scope="col"
                   className="py-2 pr-4 text-right text-label uppercase text-text-secondary"
                 >
+                  Cost
+                </th>
+                <th
+                  scope="col"
+                  className="py-2 pr-4 text-right text-label uppercase text-text-secondary"
+                >
                   LTP
                 </th>
                 <th
@@ -114,6 +120,9 @@ export function PortfolioHoldingsTable({
                   </td>
                   <td className="py-3 pr-4 text-right tabular-nums text-text-primary">
                     {formatCurrency(holding.avg_cost)}
+                  </td>
+                  <td className="py-3 pr-4 text-right tabular-nums text-text-primary">
+                    {formatCurrency(holding.cost_value)}
                   </td>
                   <td
                     className={[

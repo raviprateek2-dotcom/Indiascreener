@@ -16,11 +16,14 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { CompanyActions } from "@/components/CompanyActions";
+import { Announcements } from "@/components/Announcements";
 import { CorporateActionsTimeline } from "@/components/CorporateActionsTimeline";
 import { Disclaimer } from "@/components/Disclaimer";
+import { DividendHistory } from "@/components/DividendHistory";
 import { NewsFeed } from "@/components/NewsFeed";
 import { Observations } from "@/components/Observations";
 import { PeerComparison } from "@/components/PeerComparison";
+import { SnapshotExtrasSection } from "@/components/SnapshotExtras";
 import { SnapshotHeader } from "@/components/SnapshotHeader";
 
 import {
@@ -182,12 +185,15 @@ export default async function CompanyDetailPage({ params }: PageProps) {
       />
       <PriceChart symbol={company.symbol} initialSeries={priceSeries} />
       <FinancialsTable financials={company.financials} />
+      <SnapshotExtrasSection extras={company.snapshot_extras} />
       <DuPontBreakdown dupont={company.dupont} />
       <ShareholdingTrend shareholding={company.shareholding} />
       <ValuationHistory
         history={company.valuation_history}
         computed={company.valuation_history_computed}
       />
+      <DividendHistory records={company.dividend_history} />
+      <Announcements records={company.announcements} />
       <CorporateActionsTimeline actions={company.corporate_actions} />
       <PeerComparison
         peers={company.peers}

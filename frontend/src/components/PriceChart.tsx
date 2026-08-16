@@ -45,14 +45,17 @@ import {
 import { useTheme } from "@/components/ThemeProvider";
 import { MACDChart } from "@/components/MACDChart";
 import { RSIChart } from "@/components/RSIChart";
+import { VolumeChart } from "@/components/VolumeChart";
 import { EM_DASH, formatCurrency, formatDate } from "@/lib/format";
 import { tokenColor } from "@/lib/theme";
 import type { PriceRange, PriceSeries } from "@/lib/types";
 
 type IndicatorVisibility = {
   sma: boolean;
+  ema: boolean;
   rsi: boolean;
   macd: boolean;
+  bollinger: boolean;
 };
 
 const RANGES: { key: PriceRange; label: string }[] = [
@@ -86,6 +89,10 @@ function chartColors() {
     marker: tokenColor("--color-accent"),
     sma50: tokenColor("--color-series-3"),
     sma200: tokenColor("--color-series-4"),
+    ema20: tokenColor("--color-series-1"),
+    ema50: tokenColor("--color-series-2"),
+    ema200: tokenColor("--color-series-5"),
+    bollinger: tokenColor("--color-accent"),
   };
 }
 
@@ -120,8 +127,10 @@ export function PriceChart({
   const [range, setRange] = useState<PriceRange>("1y");
   const [indicators, setIndicators] = useState<IndicatorVisibility>({
     sma: true,
+    ema: false,
     rsi: false,
     macd: false,
+    bollinger: false,
   });
   const [syncRange, setSyncRange] = useState<IRange<number> | null>(null);
 
@@ -293,6 +302,49 @@ export function PriceChart({
       }
     }
 
+    if (indicators.ema && series.indicators.length > 0) {
+      const emaConfigs = [
+        { field: "ema_20" as const, color: COLORS.ema20, title: "EMA 20" },
+        { field: "ema_50" as const, color: COLORS.ema50, title: "EMA 50" },
+        { field: "ema_200" as const, color: COLORS.ema200, title: "EMA 200" },
+      ];
+      for (const cfg of emaConfigs) {
+        const data = series.indicators
+          .filter((d) => d[cfg.field] !== null)
+          .map((d) => ({ time: d.date as Time, value: d[cfg.field] as number }));
+        if (data.length > 0) {
+          const s = chart.addSeries(LineSeries, {
+            color: cfg.color,
+            lineWidth: 1,
+            priceLineVisible: false,
+            lastValueVisible: false,
+            title: cfg.title,
+          });
+          s.setData(data);
+        }
+      }
+    }
+
+    if (indicators.bollinger && series.indicators.length > 0) {
+      const bData = series.indicators
+        .filter((d) => d.bollinger_pct_b !== null)
+        .map((d) => ({ time: d.date as Time, value: d.bollinger_pct_b as number }));
+      if (bData.length > 0) {
+        const bSeries = chart.addSeries(LineSeries, {
+          color: COLORS.bollinger,
+          lineWidth: 1,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          title: "%B",
+          priceScaleId: "bollinger",
+        });
+        bSeries.setData(bData);
+        chart.priceScale("bollinger").applyOptions({
+          scaleMargins: { top: 0.8, bottom: 0 },
+        });
+      }
+    }
+
     chart.timeScale().fitContent();
 
     chart.timeScale().subscribeVisibleLogicalRangeChange(handleLogicalRangeChange);
@@ -301,7 +353,7 @@ export function PriceChart({
       chart.remove();
       chartRef.current = null;
     };
-  }, [series, resolved, indicators.sma, handleLogicalRangeChange]);
+  }, [series, resolved, indicators.sma, indicators.ema, indicators.bollinger, handleLogicalRangeChange]);
 
   return (
     <section className="flex flex-col gap-5 pt-10" aria-labelledby="price-chart-heading">
@@ -376,6 +428,8 @@ export function PriceChart({
               {(
                 [
                   { key: "sma", label: "SMA 50/200" },
+                  { key: "ema", label: "EMA 20/50/200" },
+                  { key: "bollinger", label: "%B" },
                   { key: "rsi", label: "RSI" },
                   { key: "macd", label: "MACD" },
                 ] as const
@@ -416,6 +470,12 @@ export function PriceChart({
               </p>
             ) : null}
           </div>
+
+          <VolumeChart
+            prices={series.prices}
+            onLogicalRangeChange={handleLogicalRangeChange}
+            logicalRange={syncRange}
+          />
 
           {indicators.rsi ? (
             <RSIChart

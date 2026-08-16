@@ -120,7 +120,7 @@ function Tile({
     <Link
       href={`/stocks/${createStockSlug(tile.symbol, tile.name)}`}
       aria-label={label}
-      title={`${tile.name} · ${formatIndianCurrencyScaled(tile.market_cap)}`}
+      title={`${tile.name}${tile.close !== null ? ` · ₹${tile.close.toLocaleString("en-IN")}` : ""} · ${formatIndianCurrencyScaled(tile.market_cap)}`}
       style={{ flexGrow: weight, flexBasis: 0, backgroundColor: background }}
       className={[
         "flex min-h-[36px] min-w-[52px] items-end justify-start p-1 transition-opacity hover:opacity-80",

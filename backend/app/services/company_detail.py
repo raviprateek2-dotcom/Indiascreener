@@ -47,7 +47,7 @@ import statistics
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models.content import NewsArticle
+from app.models.content import Announcement, NewsArticle
 from app.models.core import Company, IndexMembership
 from app.models.fundamentals import Annual, Quarterly, ShareholdingPattern
 from app.models.market_data import (
@@ -139,6 +139,23 @@ def _latest_valuation(db: Session, symbol: str) -> ValuationHistory | None:
         .order_by(ValuationHistory.date.desc())
         .first()
     )
+
+
+def build_dividend_history(db: Session, symbol: str) -> list[dict]:
+    rows = (
+        db.query(DividendRecord)
+        .filter(DividendRecord.symbol == symbol)
+        .order_by(DividendRecord.ex_date.desc())
+        .all()
+    )
+    return [
+        {
+            "ex_date": r.ex_date.isoformat(),
+            "amount_per_share": float(r.amount_per_share),
+            "dividend_type": r.dividend_type,
+        }
+        for r in rows
+    ]
 
 
 TRAILING_DIVIDEND_WINDOW_DAYS = 365
@@ -270,6 +287,52 @@ def _annual_row(a: Annual) -> dict:
             float(a.capital_expenditures) if a.capital_expenditures is not None else None
         ),
         "fcf": float(a.fcf) if a.fcf is not None else None,
+        "gross_profit": float(a.gross_profit) if a.gross_profit is not None else None,
+        "cost_of_revenue": float(a.cost_of_revenue) if a.cost_of_revenue is not None else None,
+        "depreciation_amortization": (
+            float(a.depreciation_amortization) if a.depreciation_amortization is not None else None
+        ),
+        "interest_expense": float(a.interest_expense) if a.interest_expense is not None else None,
+        "income_tax_expense": (
+            float(a.income_tax_expense) if a.income_tax_expense is not None else None
+        ),
+        "income_before_tax": (
+            float(a.income_before_tax) if a.income_before_tax is not None else None
+        ),
+        "ebitda": float(a.ebitda) if a.ebitda is not None else None,
+        "shares_outstanding": (
+            float(a.shares_outstanding) if a.shares_outstanding is not None else None
+        ),
+        "gross_margin": float(a.gross_margin) if a.gross_margin is not None else None,
+        "ebitda_margin": float(a.ebitda_margin) if a.ebitda_margin is not None else None,
+        "current_ratio": float(a.current_ratio) if a.current_ratio is not None else None,
+        "quick_ratio": float(a.quick_ratio) if a.quick_ratio is not None else None,
+        "inventory_days": float(a.inventory_days) if a.inventory_days is not None else None,
+        "receivable_days": float(a.receivable_days) if a.receivable_days is not None else None,
+        "payable_days": float(a.payable_days) if a.payable_days is not None else None,
+        "cash_conversion_cycle": (
+            float(a.cash_conversion_cycle) if a.cash_conversion_cycle is not None else None
+        ),
+        "fixed_asset_turnover": (
+            float(a.fixed_asset_turnover) if a.fixed_asset_turnover is not None else None
+        ),
+        "interest_coverage": (
+            float(a.interest_coverage) if a.interest_coverage is not None else None
+        ),
+        "net_debt_to_ebitda": (
+            float(a.net_debt_to_ebitda) if a.net_debt_to_ebitda is not None else None
+        ),
+        "roa": float(a.roa) if a.roa is not None else None,
+        "roic": float(a.roic) if a.roic is not None else None,
+        "ocf_to_net_profit": (
+            float(a.ocf_to_net_profit) if a.ocf_to_net_profit is not None else None
+        ),
+        "fcf_capex_intensity": (
+            float(a.fcf_capex_intensity) if a.fcf_capex_intensity is not None else None
+        ),
+        "working_capital_days": (
+            float(a.working_capital_days) if a.working_capital_days is not None else None
+        ),
     }
 
 
@@ -534,6 +597,32 @@ def build_news_section(db: Session, symbol: str, limit: int = NEWS_LIMIT) -> lis
             "summary": r.summary,
             "source_url": r.source_url,
             "source_name": r.source_name,
+        }
+        for r in rows
+    ]
+
+
+ANNOUNCEMENTS_LIMIT = 20
+
+
+def build_announcements_section(
+    db: Session,
+    symbol: str,
+    limit: int = ANNOUNCEMENTS_LIMIT,
+) -> list[dict]:
+    rows = (
+        db.query(Announcement)
+        .filter(Announcement.symbol == symbol)
+        .order_by(Announcement.date.desc())
+        .limit(limit)
+        .all()
+    )
+    return [
+        {
+            "date": r.date.isoformat(),
+            "category": r.category,
+            "title": r.title,
+            "source_url": r.source_url,
         }
         for r in rows
     ]
@@ -836,6 +925,55 @@ def build_key_metrics_section(db: Session, symbol: str, key_metrics: list[str]) 
     ]
 
 
+_SNAPSHOT_EXTRA_FIELDS = [
+    "piotroski_f_score",
+    "altman_z_score",
+    "graham_number",
+    "peg_ratio",
+    "earnings_yield",
+    "price_to_fcf",
+    "fcf_yield",
+    "payout_ratio",
+    "net_net_ratio",
+    "high_52wk",
+    "low_52wk",
+    "high_52wk_distance",
+    "revenue_cagr_1y",
+    "revenue_cagr_3y",
+    "revenue_cagr_5y",
+    "net_profit_cagr_1y",
+    "net_profit_cagr_3y",
+    "net_profit_cagr_5y",
+    "eps_cagr_1y",
+    "eps_cagr_3y",
+    "eps_cagr_5y",
+    "revenue_growth_qoq",
+    "revenue_growth_yoy",
+    "net_profit_growth_qoq",
+    "net_profit_growth_yoy",
+    "eps_growth_qoq",
+    "eps_growth_yoy",
+    "gross_margin_change_1y",
+    "ebitda_margin_change_1y",
+    "net_margin_change_1y",
+    "opm_pct_change_1y",
+    "fii_pct_change",
+    "dii_pct_change",
+]
+
+
+def build_snapshot_extras(db: Session, symbol: str) -> dict:
+    """Fields from the screener's cached snapshot that add value on the
+    company detail page -- composite scores, CAGRs, valuation ratios,
+    52-week data, margin trends, and ownership changes. Reuses the same
+    Redis-cached snapshot (no extra queries, no IndianAPI calls)."""
+    rows, _refreshed_at = get_cached_snapshot(db)
+    self_row = next((r for r in rows if r.get("symbol") == symbol), None)
+    if self_row is None:
+        return {field: None for field in _SNAPSHOT_EXTRA_FIELDS}
+    return {field: self_row.get(field) for field in _SNAPSHOT_EXTRA_FIELDS}
+
+
 def build_company_detail(db: Session, symbol: str, user: Account | None = None) -> dict | None:
     company = _company_or_none(db, symbol)
     if company is None:
@@ -873,6 +1011,9 @@ def build_company_detail(db: Session, symbol: str, user: Account | None = None) 
             financials["annual"], shareholding["trend"], peer_percentiles, company.industry
         ),
         "roce_observation_threshold_pct": ROCE_OBSERVATION_THRESHOLD_PCT,
+        "snapshot_extras": build_snapshot_extras(db, symbol),
+        "dividend_history": build_dividend_history(db, symbol),
+        "announcements": build_announcements_section(db, symbol),
     }
 
 

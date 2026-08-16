@@ -93,9 +93,11 @@ describe("PortfolioDeltas", () => {
       dividends: { by_financial_year: dividendYears },
     });
     const rows = screen.getAllByRole("row").slice(1); // drop header row
+    // rows[0] = FY 2025-2026 total, rows[1] = TCS breakdown, rows[2] = FY 2024-2025 total, rows[3] = TCS breakdown
     expect(within(rows[0]).getByText("2025-2026")).toBeInTheDocument();
     expect(within(rows[0]).getByText("₹350.00")).toBeInTheDocument();
-    expect(within(rows[1]).getByText("2024-2025")).toBeInTheDocument();
+    expect(within(rows[1]).getByText("TCS")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("2024-2025")).toBeInTheDocument();
   });
 
   it("states plainly when no dividend data applies yet", () => {

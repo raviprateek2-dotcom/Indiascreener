@@ -141,6 +141,9 @@ function MoverRow({ mover }: { mover: PortfolioMover }) {
         {formatCurrency(mover.market_value)}
       </span>
       <span className="shrink-0 text-table-cell">
+        <Delta value={mover.unrealized_pnl} format="absolute" decimals={0} />
+      </span>
+      <span className="shrink-0 text-table-cell">
         <Delta value={mover.unrealized_pnl_pct} />
       </span>
     </li>
@@ -238,7 +241,7 @@ function DividendTracking({ byFinancialYear }: { byFinancialYear: DividendFinanc
               </tr>
             </thead>
             <tbody>
-              {[...byFinancialYear].reverse().map((row) => (
+              {[...byFinancialYear].reverse().flatMap((row) => [
                 <tr key={row.financial_year} className="border-b border-border/40">
                   <th scope="row" className="py-2.5 pr-6 text-left font-normal text-text-primary">
                     {row.financial_year}
@@ -246,8 +249,18 @@ function DividendTracking({ byFinancialYear }: { byFinancialYear: DividendFinanc
                   <td className="px-4 py-2.5 text-right tabular-nums text-text-primary">
                     {formatCurrency(row.total)}
                   </td>
-                </tr>
-              ))}
+                </tr>,
+                ...row.by_symbol.map((s) => (
+                  <tr key={`${row.financial_year}-${s.symbol}`} className="border-b border-border/20">
+                    <td className="py-1.5 pl-6 pr-6 text-left text-text-secondary">
+                      {s.symbol}
+                    </td>
+                    <td className="px-4 py-1.5 text-right tabular-nums text-text-secondary">
+                      {formatCurrency(s.amount)}
+                    </td>
+                  </tr>
+                )),
+              ])}
             </tbody>
           </table>
         </div>

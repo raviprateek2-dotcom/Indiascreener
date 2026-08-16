@@ -48,6 +48,7 @@ export function SnapshotHeader({ company }: { company: CompanyDetail }) {
           <p className="text-body text-text-secondary">
             {company.sector}
             {company.industry ? ` · ${company.industry}` : null}
+            {company.listing_date ? ` · Listed ${formatDate(company.listing_date)}` : null}
           </p>
         ) : null}
       </div>
@@ -69,6 +70,24 @@ export function SnapshotHeader({ company }: { company: CompanyDetail }) {
         {snapshot.as_of ? (
           <span className="text-label text-text-secondary">
             as of {formatDate(snapshot.as_of)}
+          </span>
+        ) : null}
+        {snapshot.book_value_per_share !== null ? (
+          <span className="text-label text-text-secondary">
+            Book value{" "}
+            <span className="tabular-nums text-text-primary">
+              {formatCurrency(snapshot.book_value_per_share)}
+            </span>
+          </span>
+        ) : null}
+        {snapshot.dividend_yield_available ? (
+          <span className="text-label text-text-secondary">
+            Div yield{" "}
+            <span className="tabular-nums text-text-primary">
+              {snapshot.dividend_yield !== null
+                ? `${snapshot.dividend_yield.toFixed(2)}%`
+                : "0.00%"}
+            </span>
           </span>
         ) : null}
       </div>

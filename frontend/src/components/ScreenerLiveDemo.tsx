@@ -23,17 +23,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 
+import { ScreenerDistributionChart } from "./ScreenerDistributionChart";
 import { fetchScreenerMetrics, runScreen } from "@/lib/session";
 import { useAsyncResource } from "@/lib/useAsyncResource";
 import { useThemeColors } from "@/lib/useThemeColors";
@@ -93,11 +84,9 @@ export function ScreenerLiveDemo() {
   const seededMetricRef = useRef<string | null>(null);
   useEffect(() => {
     if (!values || values.length === 0 || seededMetricRef.current === metric) return;
-    void Promise.resolve().then(() => {
-      const sorted = [...values].sort((a, b) => a - b);
-      setThreshold(Math.round(sorted[Math.floor(sorted.length / 2)] * 100) / 100);
-      seededMetricRef.current = metric;
-    });
+    const sorted = [...values].sort((a, b) => a - b);
+    setThreshold(Math.round(sorted[Math.floor(sorted.length / 2)] * 100) / 100);
+    seededMetricRef.current = metric;
   }, [values, metric]);
 
   const matchedCount = useMemo(
@@ -128,6 +117,7 @@ export function ScreenerLiveDemo() {
   const selectedMetric = metricsResource.data?.find((m) => m.name === metric) ?? null;
 
   function handleMetricChange(name: string) {
+    seededMetricRef.current = null;
     setMetric(name);
     setThreshold(null);
   }
@@ -191,46 +181,7 @@ export function ScreenerLiveDemo() {
 
       {values && values.length > 0 ? (
         <>
-          <div className="h-48 pt-4" aria-hidden="true">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={buckets} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
-                <CartesianGrid stroke={colors["--color-elevated"]} strokeDasharray="2 4" vertical={false} />
-                <XAxis
-                  dataKey="label"
-                  stroke={colors["--color-text-secondary"]}
-                  tick={{ fill: colors["--color-text-secondary"], fontSize: 10 }}
-                  tickLine={false}
-                />
-                <YAxis
-                  allowDecimals={false}
-                  stroke={colors["--color-text-secondary"]}
-                  tick={{ fill: colors["--color-text-secondary"], fontSize: 10 }}
-                  tickLine={false}
-                  axisLine={false}
-                  width={28}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: colors["--color-surface"],
-                    border: `1px solid ${colors["--color-border"]}`,
-                    borderRadius: "6px",
-                    fontSize: "13px",
-                  }}
-                  labelStyle={{ color: colors["--color-text-primary"] }}
-                  itemStyle={{ color: colors["--color-text-secondary"] }}
-                  formatter={(value: number) => [`${value} companies`, "Count"]}
-                />
-                <Bar dataKey="count" isAnimationActive={false}>
-                  {buckets.map((b, i) => (
-                    <Cell
-                      key={i}
-                      fill={b.matches ? colors["--color-series-1"] : colors["--color-elevated"]}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <ScreenerDistributionChart buckets={buckets} colors={colors} />
 
           {/* Text alternative for the chart -- WCAG 1.1.1, same discipline
               as ShareholdingTrend's AccessibleTable. */}

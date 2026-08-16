@@ -10,17 +10,17 @@ export function Footer() {
           <div className="flex flex-col gap-4 md:col-span-1">
             <Link
               href="/"
-              className="font-display text-card-heading text-text-primary"
+              className="font-display text-card-heading text-text-primary tracking-tight"
             >
               IndiScreener
             </Link>
-            <p className="text-body text-text-secondary">
-              Zero clutter. Zero noise. Just signal. Navigate the markets at the speed of thought.
+            <p className="text-body text-text-secondary leading-relaxed">
+              Zero clutter. Zero noise. Just signal. Navigate the Indian stock markets at the speed of thought.
             </p>
           </div>
           
           <div className="flex flex-col gap-3">
-            <h3 className="text-label uppercase text-text-primary">Product</h3>
+            <h3 className="text-label uppercase text-text-primary font-semibold">Product</h3>
             <Link href="/" className="text-body text-text-secondary hover:text-text-primary transition-colors">Markets</Link>
             <Link href="/screener" className="text-body text-text-secondary hover:text-text-primary transition-colors">Screener</Link>
             <Link href="/compare" className="text-body text-text-secondary hover:text-text-primary transition-colors">Compare</Link>
@@ -29,18 +29,19 @@ export function Footer() {
           </div>
 
           <div className="flex flex-col gap-3">
-            <h3 className="text-label uppercase text-text-primary">Popular Screens</h3>
+            <h3 className="text-label uppercase text-text-primary font-semibold">Explore</h3>
+            <Link href="/about" className="text-body text-text-secondary hover:text-text-primary transition-colors">About the Project</Link>
+            <Link href="/learn" className="text-body text-text-secondary hover:text-text-primary transition-colors">Learning Hub</Link>
             <Link href="/screener?share=top-dividend" className="text-body text-text-secondary hover:text-text-primary transition-colors">Top Dividend Stocks</Link>
             <Link href="/screener?share=debt-free-midcaps" className="text-body text-text-secondary hover:text-text-primary transition-colors">Debt-Free Midcaps</Link>
-            <Link href="/screener?share=high-growth" className="text-body text-text-secondary hover:text-text-primary transition-colors">High Growth & ROE</Link>
-            <Link href="/screener?share=value-buys" className="text-body text-text-secondary hover:text-text-primary transition-colors">Undervalued Gems</Link>
             <Link href="/discover" className="text-body text-text-secondary hover:text-text-primary transition-colors">All Community Screens</Link>
           </div>
 
           <div className="flex flex-col gap-3">
-            <h3 className="text-label uppercase text-text-primary">Legal</h3>
-            <span className="text-body text-text-secondary">Terms of Service</span>
-            <span className="text-body text-text-secondary">Privacy Policy</span>
+            <h3 className="text-label uppercase text-text-primary font-semibold">Legal & Ethos</h3>
+            <Link href="/about" className="text-body text-text-secondary hover:text-text-primary transition-colors">Philosophy & Team</Link>
+            <Link href="/terms" className="text-body text-text-secondary hover:text-text-primary transition-colors">Terms of Service</Link>
+            <Link href="/privacy" className="text-body text-text-secondary hover:text-text-primary transition-colors">Privacy Policy</Link>
           </div>
         </div>
 
@@ -49,7 +50,7 @@ export function Footer() {
             &copy; {currentYear} IndiScreener. All rights reserved. Data is provided for informational purposes only and does not constitute investment advice.
           </p>
           <p className="text-label text-text-secondary shrink-0">
-            Powered by NSE / BSE Data
+            Powered by NSE / BSE Historical Fundamentals
           </p>
         </div>
       </div>

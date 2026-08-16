@@ -41,7 +41,7 @@
  */
 
 import Link from "next/link";
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { createStockSlug } from "@/lib/slugify";
 
 import { Treemap } from "./Treemap";
@@ -105,7 +105,7 @@ export function groupBySector(tiles: HeatmapTile[]): { sector: string; tiles: He
     .sort((a, b) => b.tiles.length - a.tiles.length);
 }
 
-function Tile({ tile }: { tile: HeatmapTile }) {
+const Tile = memo(function Tile({ tile }: { tile: HeatmapTile }) {
   const change = tile.day_change_pct;
   const label =
     change === null
@@ -137,7 +137,7 @@ function Tile({ tile }: { tile: HeatmapTile }) {
       </span>
     </Link>
   );
-}
+});
 
 function ViewToggle({ value, onChange }: { value: ViewMode; onChange: (v: ViewMode) => void }) {
   const options: { key: ViewMode; label: string }[] = [
@@ -171,7 +171,7 @@ function ViewToggle({ value, onChange }: { value: ViewMode; onChange: (v: ViewMo
   );
 }
 
-export function MarketHeatmap({
+function MarketHeatmapComponent({
   tiles,
   priced,
   count,
@@ -181,7 +181,7 @@ export function MarketHeatmap({
   count: number;
 }) {
   const [view, setView] = useState<ViewMode>("grid");
-  const groups = groupBySector(tiles);
+  const groups = useMemo(() => groupBySector(tiles), [tiles]);
 
   return (
     <section className="flex flex-col gap-5 pt-10" aria-labelledby="heatmap-heading">
@@ -227,3 +227,5 @@ export function MarketHeatmap({
     </section>
   );
 }
+
+export const MarketHeatmap = memo(MarketHeatmapComponent);

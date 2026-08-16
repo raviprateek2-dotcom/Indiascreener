@@ -29,7 +29,7 @@
  * candles. That's the honest reading of WCAG 1.1.1 for a dense series.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CandlestickSeries,
   ColorType,
@@ -113,7 +113,7 @@ function summarise(series: PriceSeries) {
   };
 }
 
-export function PriceChart({
+function PriceChartComponent({
   symbol,
   initialSeries,
 }: {
@@ -532,3 +532,5 @@ export function PriceChart({
     </section>
   );
 }
+
+export const PriceChart = memo(PriceChartComponent);

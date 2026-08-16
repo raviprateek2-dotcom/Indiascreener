@@ -1,27 +1,20 @@
 "use client";
 
 /**
- * The fundamental screener -- BUILD_PLAN.md Prompt 4's UI, which the
- * backend has had since Prompt 4 and the product has been missing since.
+ * The fundamental screener — BUILD_PLAN.md Prompt 4 + V2 Upgrade Phase 2.
  *
- * Rules are built with the shared RuleBuilder, so this page and the
- * alerts page offer exactly the metrics the evaluator accepts. The one
- * difference is the node type: this DSL discriminates on
- * `type: "condition"` because it also accepts `"group"`, while alerts
- * use `"metric"` because they also accept `"corporate_action"`.
- *
- * AND/OR is a single top-level group rather than arbitrary nesting.
- * BUILD_PLAN asks for AND/OR chaining, and the parser supports depth up
- * to 8, but a nested-group builder is a much harder interface to use
- * well and nothing in the product needs it yet. The query shape sent is
- * already a group, so nesting can be added later without changing the
- * wire format or the parser.
+ * Upgrades:
+ * - Sortable columns with ascending/descending toggles
+ * - Cursor & offset pagination with configurable page size (25, 50, 100, All/250)
+ * - Wider max-w-7xl data canvas
+ * - Uses shared Button component
  */
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { BottomSheet } from "@/components/BottomSheet";
+import { Button } from "@/components/Button";
 import { Disclaimer } from "@/components/Disclaimer";
 import { MetricLabel } from "@/components/MetricLabel";
 import { RuleBuilder, ruleToCondition, type Rule } from "@/components/RuleBuilder";
@@ -56,15 +49,6 @@ function emptyRule(): Rule {
   return { metric: "pe", operator: "lt", value: "", value2: "" };
 }
 
-/**
- * The reverse of ruleToCondition, for loading a preset or shared query
- * back into the builder.
- *
- * Only the flat single-group shape this page produces round-trips.
- * Anything nested is left alone rather than flattened: silently
- * discarding a nested group would show the reader a set of rules that
- * isn't the query they loaded, which is worse than showing none.
- */
 function queryToRules(query: Record<string, unknown>): Rule[] {
   const conditions = Array.isArray(query.conditions) ? query.conditions : [];
   const flat = conditions.filter(
@@ -84,13 +68,6 @@ function queryToRules(query: Record<string, unknown>): Rule[] {
   });
 }
 
-/**
- * The DSL parser (Prompt 17 Slice B) returns a bare `{type: "condition"}`
- * node, not a group, when the text has no AND/OR at all -- the visual
- * builder's own single-rule case is always a one-child group instead
- * (see buildQuery below), so this normalises the two to the same shape
- * before anything compares or converts between them.
- */
 function toGroupShape(query: Record<string, unknown>): Record<string, unknown> {
   if (query.type === "condition") {
     return { type: "group", logic: "AND", conditions: [query] };
@@ -98,16 +75,6 @@ function toGroupShape(query: Record<string, unknown>): Record<string, unknown> {
   return query;
 }
 
-/**
- * Whether a DSL-parsed query can be shown in the visual builder at
- * all -- true only for a single flat group of plain conditions, the
- * only shape the builder's UI can render (see this file's own top
- * comment: "a nested-group builder is a much harder interface to use
- * well"). Checked explicitly, before ever calling queryToRules, so a
- * query that can't be represented gets a real message instead of
- * silently landing on an empty rule set that looks like "no rules"
- * rather than "too complex to show here."
- */
 function isRepresentableInVisualBuilder(query: Record<string, unknown>): boolean {
   const grouped = toGroupShape(query);
   const conditions = Array.isArray(grouped.conditions) ? grouped.conditions : [];
@@ -127,12 +94,6 @@ export default function ScreenerPage() {
 
   const [logic, setLogic] = useState<"AND" | "OR">("AND");
   const [rules, setRules] = useState<Rule[]>([emptyRule()]);
-  // Prompt 19 -- mobile bottom-sheet filter drawer. isMobile decides
-  // whether the rules section below renders inline (desktop, as
-  // always) or inside a BottomSheet (mobile) -- a single JSX tree
-  // placed in one location per render, never both at once, so the
-  // rule-builder's own state never has two independent copies to
-  // drift apart.
   const isMobile = useIsMobile();
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [result, setResult] = useState<ScreenerRunResult | null>(null);
@@ -145,22 +106,17 @@ export default function ScreenerPage() {
   const [makePublic, setMakePublic] = useState(false);
   const [sharing, setSharing] = useState(false);
 
-  // Prompt 17 Slice B -- text-query mode. `mode` decides which input
-  // the page shows; `ranQuery` below (already existed for visual mode)
-  // is what export/share act on regardless of which mode produced it.
+  // Sorting & Pagination state
+  const [sortBy, setSortBy] = useState<string | null>("market_cap");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+
   const [mode, setMode] = useState<"visual" | "text">("visual");
   const [dslText, setDslText] = useState("");
   const [dslError, setDslError] = useState<string | null>(null);
 
-  // Bound to a const so the null check below narrows inside the map
-  // callback too. Reaching through `metrics.data` there loses the
-  // narrowing, and the honest fix is to hold the value rather than
-  // assert it with `!`.
   const registry = metrics.data;
-
-  // Kept so export and share act on what produced the results on screen,
-  // not on rules edited since. Sending the current form would export a
-  // different set than the one being looked at.
   const [ranQuery, setRanQuery] = useState<object | null>(null);
 
   function buildQuery(): { query: object } | { error: string } {
@@ -173,22 +129,26 @@ export default function ScreenerPage() {
     return { query: { type: "group", logic, conditions } };
   }
 
-  async function handleRun() {
-    if (mode === "text") {
-      await handleRunDsl();
-      return;
-    }
-    const built = buildQuery();
-    if ("error" in built) {
-      setError(built.error);
-      return;
-    }
+  async function executeScreenQuery(
+    targetQuery: object,
+    targetSortBy = sortBy,
+    targetSortDir = sortDir,
+    targetPage = page,
+    targetPageSize = pageSize,
+  ) {
     setError(null);
     setRunning(true);
     setShareUrl(null);
     try {
-      setResult(await runScreen({ query: built.query, limit: 100 }));
-      setRanQuery(built.query);
+      const res = await runScreen({
+        query: targetQuery,
+        sort_by: targetSortBy,
+        sort_dir: targetSortDir,
+        limit: targetPageSize,
+        offset: (targetPage - 1) * targetPageSize,
+      });
+      setResult(res);
+      setRanQuery(targetQuery);
       trackScreenRun({ type: "fundamental", ruleCount: rules.length });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The screen couldn't be run.");
@@ -196,9 +156,21 @@ export default function ScreenerPage() {
     setRunning(false);
   }
 
-  // Re-parses on every run, not just on blur/toggle, so a query is
-  // never run against a stale parse of text the user has since edited.
-  async function handleRunDsl() {
+  async function handleRun() {
+    setPage(1);
+    if (mode === "text") {
+      await handleRunDsl(1);
+      return;
+    }
+    const built = buildQuery();
+    if ("error" in built) {
+      setError(built.error);
+      return;
+    }
+    await executeScreenQuery(built.query, sortBy, sortDir, 1, pageSize);
+  }
+
+  async function handleRunDsl(targetPage = 1) {
     setDslError(null);
     let query: Record<string, unknown>;
     try {
@@ -207,23 +179,40 @@ export default function ScreenerPage() {
       setDslError(caught instanceof Error ? caught.message : "That query couldn't be parsed.");
       return;
     }
-    setError(null);
-    setRunning(true);
-    setShareUrl(null);
-    try {
-      setResult(await runScreen({ query, limit: 100 }));
-      setRanQuery(query);
-      trackScreenRun({ type: "fundamental", ruleCount: rules.length });
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The screen couldn't be run.");
-    }
-    setRunning(false);
+    await executeScreenQuery(query, sortBy, sortDir, targetPage, pageSize);
   }
 
-  // Visual -> text: render whatever's currently built in the rule
-  // builder as DSL text. Only ever called with a query the builder
-  // itself produced, so it's always representable -- no "can't show
-  // this" case exists in this direction.
+  const handleSort = (columnKey: string) => {
+    let nextDir: "asc" | "desc" = "desc";
+    if (sortBy === columnKey) {
+      nextDir = sortDir === "asc" ? "desc" : "asc";
+    } else if (columnKey === "pe" || columnKey === "debt_to_equity") {
+      nextDir = "asc";
+    }
+    setSortBy(columnKey);
+    setSortDir(nextDir);
+    setPage(1);
+
+    if (ranQuery) {
+      void executeScreenQuery(ranQuery, columnKey, nextDir, 1, pageSize);
+    }
+  };
+
+  const handlePageChange = (newPage: number) => {
+    setPage(newPage);
+    if (ranQuery) {
+      void executeScreenQuery(ranQuery, sortBy, sortDir, newPage, pageSize);
+    }
+  };
+
+  const handlePageSizeChange = (newPageSize: number) => {
+    setPageSize(newPageSize);
+    setPage(1);
+    if (ranQuery) {
+      void executeScreenQuery(ranQuery, sortBy, sortDir, 1, newPageSize);
+    }
+  };
+
   async function handleSwitchToText() {
     const built = buildQuery();
     if ("error" in built) {
@@ -239,13 +228,6 @@ export default function ScreenerPage() {
     setMode("text");
   }
 
-  // Text -> visual: parse the current text and, only if it's a single
-  // flat group of plain conditions, sync it into `rules`. A query using
-  // parentheses to nest groups can't be shown in the visual builder at
-  // all (see this file's top comment) -- rather than silently falling
-  // back to an empty rule set, this blocks the switch and says why,
-  // leaving the DSL text untouched so the query can still be run from
-  // text mode.
   async function handleSwitchToVisual() {
     setDslError(null);
     let query: Record<string, unknown>;
@@ -293,10 +275,6 @@ export default function ScreenerPage() {
         name: shareName.trim(),
         type: "fundamental",
         query: ranQuery,
-        // The backend silently forces this to false for a signed-out
-        // caller (screener.py's create_share) -- the checkbox is
-        // disabled with explanatory text below rather than letting
-        // that happen invisibly.
         is_public: makePublic,
         description: shareDescription.trim() || undefined,
       });
@@ -309,9 +287,6 @@ export default function ScreenerPage() {
     setSharing(false);
   }
 
-  // A shared link loads the query it names. Runs automatically, because
-  // arriving at a share link and having to press a button to see what
-  // was shared is a pointless extra step.
   useEffect(() => {
     const slug = new URLSearchParams(window.location.search).get("share");
     if (!slug) return;
@@ -321,7 +296,13 @@ export default function ScreenerPage() {
         if (cancelled) return;
         setRanQuery(shared.query);
         setRules(queryToRules(shared.query));
-        return runScreen({ query: shared.query, limit: 100 });
+        return runScreen({
+          query: shared.query,
+          sort_by: sortBy,
+          sort_dir: sortDir,
+          limit: pageSize,
+          offset: (page - 1) * pageSize,
+        });
       })
       .then((ran) => {
         if (!cancelled && ran) setResult(ran);
@@ -334,18 +315,13 @@ export default function ScreenerPage() {
     };
   }, []);
 
-  // Prompt 19 -- one JSX element tree, evaluated once per render, then
-  // placed either inline (desktop) or inside the mobile BottomSheet
-  // below -- never both, so the rule builder's own state can never end
-  // up with two independent copies to drift apart. See the render
-  // below for where this actually lands.
   const rulesSection = (
     <section aria-labelledby="rules-heading" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="rules-heading" className="font-display text-card-heading text-text-primary">
           Your rules
         </h2>
-        <fieldset className="flex items-center gap-1 rounded-md border border-border p-1">
+        <fieldset className="flex items-center gap-1 rounded-md border border-border p-1 bg-surface">
           <legend className="sr-only">Rule entry mode</legend>
           {(["visual", "text"] as const).map((option) => (
             <button
@@ -358,9 +334,9 @@ export default function ScreenerPage() {
                 else void handleSwitchToVisual();
               }}
               className={[
-                "rounded px-3 py-1 text-label uppercase transition-colors",
+                "rounded px-3 py-1 text-label uppercase transition-colors press-scale",
                 mode === option
-                  ? "bg-accent text-[color:theme(colors.base)]"
+                  ? "bg-accent text-[color:theme(colors.base)] font-medium"
                   : "text-text-secondary hover:text-text-primary",
               ].join(" ")}
             >
@@ -398,21 +374,21 @@ export default function ScreenerPage() {
             value={dslText}
             onChange={(event) => setDslText(event.target.value)}
             placeholder="Market Cap > 5000 AND P/E < 25 AND ROE > 15"
-            className="w-full rounded-md border border-border bg-surface px-3 py-2 font-mono text-body text-text-primary"
+            className="w-full rounded-md border border-border bg-surface px-3 py-2 font-mono text-body text-text-primary focus:border-accent focus:outline-none"
           />
           <p className="text-label text-text-secondary">
             Metric names, comparisons (&gt;, &lt;, &gt;=, &lt;=, =, !=), AND/OR,
             &quot;between X and Y&quot;, and parentheses for grouping.
           </p>
           <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
+            <Button
+              variant="primary"
               onClick={handleRun}
-              disabled={running || !dslText.trim()}
-              className="rounded-md bg-accent px-4 py-2 text-body font-medium text-[color:theme(colors.base)] transition-opacity hover:opacity-90 disabled:opacity-60"
+              loading={running}
+              disabled={!dslText.trim()}
             >
               {running ? "Running…" : "Run screen"}
-            </button>
+            </Button>
           </div>
         </div>
       ) : metrics.loading ? (
@@ -422,8 +398,7 @@ export default function ScreenerPage() {
           role="alert"
           className="rounded-md border-l-4 border-loss bg-surface px-4 py-3 text-body text-text-primary"
         >
-          The metric list couldn&apos;t be loaded, so the screener can&apos;t
-          run right now.
+          The metric list couldn&apos;t be loaded, so the screener can&apos;t run right now.
         </p>
       ) : (
         <>
@@ -433,7 +408,7 @@ export default function ScreenerPage() {
               {(["AND", "OR"] as const).map((option) => (
                 <label
                   key={option}
-                  className="flex items-center gap-2 text-body text-text-primary"
+                  className="flex items-center gap-2 text-body text-text-primary cursor-pointer select-none"
                 >
                   <input
                     type="radio"
@@ -463,7 +438,7 @@ export default function ScreenerPage() {
                   type="button"
                   onClick={() => setRules(rules.filter((_, i) => i !== index))}
                   aria-label={`Remove rule ${index + 1}`}
-                  className="pb-2 text-label uppercase text-text-secondary transition-colors hover:text-loss"
+                  className="pb-2 text-label uppercase text-text-secondary transition-colors hover:text-loss press-scale"
                 >
                   Remove
                 </button>
@@ -472,29 +447,31 @@ export default function ScreenerPage() {
           ))}
 
           <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
+            <Button
+              variant="outline"
               onClick={() => setRules([...rules, emptyRule()])}
-              className="rounded-md border border-border px-4 py-2 text-body text-text-primary transition-colors hover:bg-elevated"
             >
               Add a rule
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="primary"
               onClick={handleRun}
-              disabled={running}
-              className="rounded-md bg-accent px-4 py-2 text-body font-medium text-[color:theme(colors.base)] transition-opacity hover:opacity-90 disabled:opacity-60"
+              loading={running}
             >
               {running ? "Running…" : "Run screen"}
-            </button>
+            </Button>
           </div>
         </>
       )}
     </section>
   );
 
+  const totalPages = result ? Math.ceil(result.total_matched / pageSize) : 1;
+  const startRow = result ? (page - 1) * pageSize + 1 : 0;
+  const endRow = result ? Math.min(page * pageSize, result.total_matched) : 0;
+
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-8 px-6 py-10 lg:px-8 lg:py-14">
+    <main id="main-content" className="mx-auto flex max-w-7xl flex-col gap-8 px-6 py-10 lg:px-8 lg:py-14">
       <div className="flex flex-col gap-2">
         <h1 className="font-display text-section-heading text-text-primary">Screener</h1>
         <p className="text-body text-text-secondary">
@@ -510,11 +487,6 @@ export default function ScreenerPage() {
           </h2>
           <div className="flex flex-wrap gap-2">
             {presets.data.map((preset) => (
-              // Loads the preset's rules into the builder rather than
-              // running an opaque named thing. Seeing and editing what a
-              // preset filters on is how someone learns what the rules
-              // mean; a button that just produces a list asks to be
-              // trusted instead.
               <button
                 key={preset.slug}
                 type="button"
@@ -523,9 +495,10 @@ export default function ScreenerPage() {
                   setLogic(preset.query.logic === "OR" ? "OR" : "AND");
                   setResult(null);
                   setError(null);
+                  setPage(1);
                 }}
                 title={preset.description}
-                className="rounded border border-border px-3 py-1.5 text-label uppercase text-text-secondary transition-colors hover:text-text-primary"
+                className="rounded border border-border px-3 py-1.5 text-label uppercase text-text-secondary transition-colors hover:text-text-primary hover:bg-surface press-scale"
               >
                 {preset.name}
               </button>
@@ -538,7 +511,7 @@ export default function ScreenerPage() {
         <button
           type="button"
           onClick={() => setFilterSheetOpen(true)}
-          className="flex items-center justify-center gap-2 rounded-md border border-border px-4 py-2.5 text-body text-text-primary transition-colors hover:bg-elevated"
+          className="flex items-center justify-center gap-2 rounded-md border border-border px-4 py-2.5 text-body text-text-primary transition-colors hover:bg-elevated press-scale"
         >
           Filters{rules.length > 1 ? ` (${rules.length})` : ""}
         </button>
@@ -560,34 +533,64 @@ export default function ScreenerPage() {
         <section aria-labelledby="results-heading" className="flex flex-col gap-4">
           <StaleDataBanner refreshedAt={result.snapshot_refreshed_at} />
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2
-              id="results-heading"
-              className="font-display text-card-heading text-text-primary"
-            >
-              {result.total_matched} match{result.total_matched === 1 ? "" : "es"}
-            </h2>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={() => handleExport("csv")}
-                className="text-label uppercase text-text-secondary transition-colors hover:text-text-primary"
+            <div className="flex items-baseline gap-3">
+              <h2
+                id="results-heading"
+                className="font-display text-card-heading text-text-primary"
               >
-                Export CSV
-              </button>
-              <button
-                type="button"
-                onClick={() => handleExport("xlsx")}
-                className="text-label uppercase text-text-secondary transition-colors hover:text-text-primary"
-              >
-                Export Excel
-              </button>
-              <button
-                type="button"
-                onClick={() => setShareFormOpen(true)}
-                className="text-label uppercase text-text-secondary transition-colors hover:text-text-primary"
-              >
-                Share
-              </button>
+                {result.total_matched} match{result.total_matched === 1 ? "" : "es"}
+              </h2>
+              {result.total_matched > 0 ? (
+                <span className="text-label text-text-secondary">
+                  Showing {startRow}–{endRow}
+                </span>
+              ) : null}
+            </div>
+
+            <div className="flex items-center gap-4">
+              {/* Page size picker */}
+              <div className="flex items-center gap-1.5 text-label text-text-secondary">
+                <span>Per page:</span>
+                {[25, 50, 100, 250].map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    onClick={() => handlePageSizeChange(size)}
+                    className={[
+                      "px-2 py-0.5 rounded text-label transition-colors press-scale",
+                      pageSize === size
+                        ? "bg-elevated text-text-primary border border-border font-medium"
+                        : "text-text-secondary hover:text-text-primary",
+                    ].join(" ")}
+                  >
+                    {size === 250 ? "All" : size}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleExport("csv")}
+                  className="rounded border border-border px-2.5 py-1 text-label uppercase text-text-secondary transition-colors hover:text-text-primary hover:bg-surface press-scale"
+                >
+                  Export CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleExport("xlsx")}
+                  className="rounded border border-border px-2.5 py-1 text-label uppercase text-text-secondary transition-colors hover:text-text-primary hover:bg-surface press-scale"
+                >
+                  Export Excel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShareFormOpen(true)}
+                  className="rounded border border-border px-2.5 py-1 text-label uppercase text-text-secondary transition-colors hover:text-text-primary hover:bg-surface press-scale"
+                >
+                  Share
+                </button>
+              </div>
             </div>
           </div>
 
@@ -625,7 +628,7 @@ export default function ScreenerPage() {
                   className="rounded-md border border-border bg-base px-3 py-2 text-body text-text-primary focus:border-accent focus:outline-none"
                 />
               </div>
-              <label className="flex items-start gap-2">
+              <label className="flex items-start gap-2 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={makePublic}
@@ -645,21 +648,21 @@ export default function ScreenerPage() {
                 </span>
               </label>
               <div className="flex gap-2">
-                <button
+                <Button
                   type="submit"
-                  disabled={sharing || !shareName.trim()}
-                  className="self-start rounded-md bg-accent px-4 py-2 text-body font-medium text-[color:theme(colors.base)] transition-opacity hover:opacity-90 disabled:opacity-60"
+                  variant="primary"
+                  loading={sharing}
+                  disabled={!shareName.trim()}
                 >
                   {sharing ? "Sharing…" : "Create link"}
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="outline"
                   onClick={() => setShareFormOpen(false)}
                   disabled={sharing}
-                  className="rounded-md border border-border px-4 py-2 text-body text-text-secondary transition-colors hover:bg-elevated disabled:opacity-60"
                 >
                   Cancel
-                </button>
+                </Button>
               </div>
             </form>
           ) : null}
@@ -667,7 +670,7 @@ export default function ScreenerPage() {
           {shareUrl ? (
             <p className="rounded-md border border-border bg-surface px-4 py-3 text-body text-text-primary">
               <span className="text-text-secondary">Shareable link: </span>
-              <code className="break-all">{shareUrl}</code>
+              <code className="break-all font-mono text-accent">{shareUrl}</code>
             </p>
           ) : null}
 
@@ -708,45 +711,58 @@ export default function ScreenerPage() {
               )}
             </p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto rounded-lg border border-border bg-surface">
               <table className="w-full border-collapse text-table-cell">
                 <caption className="sr-only">
                   Companies matching your rules, {result.returned} of{" "}
                   {result.total_matched} shown.
                 </caption>
                 <thead>
-                  <tr className="border-b border-border text-left">
-                    <th scope="col" className="py-2 pr-4 text-label uppercase text-text-secondary">
+                  <tr className="border-b border-border text-left bg-base/50">
+                    <th scope="col" className="py-3 px-4 text-label uppercase text-text-secondary">
                       Company
                     </th>
-                    {RESULT_COLUMNS.map((column) => (
-                      <th
-                        key={column.key}
-                        scope="col"
-                        // Pinned explicitly so the header's accessible
-                        // name stays the plain column label rather than
-                        // absorbing MetricLabel's info-button aria-label
-                        // too -- see FinancialsTable.tsx's identical fix.
-                        aria-label={column.label}
-                        className="py-2 pr-4 text-right text-label uppercase text-text-secondary"
-                      >
-                        <span className="inline-flex justify-end">
-                          <MetricLabel metric={column.key} label={column.label} />
-                        </span>
-                      </th>
-                    ))}
+                    {RESULT_COLUMNS.map((column) => {
+                      const isSorted = sortBy === column.key;
+                      return (
+                        <th
+                          key={column.key}
+                          scope="col"
+                          aria-label={column.label}
+                          aria-sort={isSorted ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
+                          className="py-3 px-4 text-right text-label uppercase text-text-secondary select-none"
+                        >
+                          <div className="inline-flex items-center justify-end gap-1">
+                            <MetricLabel metric={column.key} label={column.label} />
+                            <button
+                              type="button"
+                              onClick={() => handleSort(column.key)}
+                              aria-label={`Sort by ${column.label}`}
+                              title={`Sort by ${column.label}`}
+                              className="inline-flex items-center justify-center p-0.5 rounded hover:bg-elevated hover:text-text-primary transition-colors cursor-pointer text-xs press-scale"
+                            >
+                              {isSorted ? (
+                                <span className="text-accent">{sortDir === "asc" ? "▲" : "▼"}</span>
+                              ) : (
+                                <span className="text-text-secondary/50 hover:text-text-secondary">⇅</span>
+                              )}
+                            </button>
+                          </div>
+                        </th>
+                      );
+                    })}
                   </tr>
                 </thead>
                 <tbody>
                   {result.results.map((company) => (
                     <tr
                       key={String(company.symbol)}
-                      className="border-b border-border/40 last:border-b-0"
+                      className="border-b border-border/40 last:border-b-0 hover:bg-base/30 transition-colors"
                     >
-                      <th scope="row" className="py-3 pr-4 text-left font-normal">
+                      <th scope="row" className="py-3.5 px-4 text-left font-normal">
                         <Link
                           href={`/stocks/${String(company.symbol)}`}
-                          className="text-body text-text-primary underline decoration-border underline-offset-4 hover:decoration-accent"
+                          className="text-body text-text-primary font-medium underline decoration-border underline-offset-4 hover:decoration-accent hover:text-accent transition-colors"
                         >
                           {String(company.name ?? company.symbol)}
                         </Link>
@@ -757,7 +773,7 @@ export default function ScreenerPage() {
                           <td
                             key={column.key}
                             className={[
-                              "py-3 pr-4 text-right tabular-nums",
+                              "py-3.5 px-4 text-right tabular-nums",
                               value === null || value === undefined
                                 ? "text-text-secondary"
                                 : "text-text-primary",
@@ -773,6 +789,60 @@ export default function ScreenerPage() {
               </table>
             </div>
           )}
+
+          {/* Pagination Controls */}
+          {result && totalPages > 1 ? (
+            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
+              <span className="text-label text-text-secondary">
+                Page {page} of {totalPages} ({result.total_matched} total matches)
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={page <= 1 || running}
+                  onClick={() => handlePageChange(page - 1)}
+                >
+                  Previous
+                </Button>
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                    let pageNum = i + 1;
+                    if (totalPages > 5 && page > 3) {
+                      pageNum = page - 3 + i + 1;
+                      if (pageNum > totalPages) {
+                        pageNum = totalPages - 4 + i;
+                      }
+                    }
+                    return (
+                      <button
+                        key={pageNum}
+                        type="button"
+                        onClick={() => handlePageChange(pageNum)}
+                        disabled={running}
+                        className={[
+                          "h-8 w-8 rounded text-label font-medium transition-all press-scale",
+                          page === pageNum
+                            ? "bg-accent text-[color:theme(colors.base)]"
+                            : "border border-border text-text-secondary hover:text-text-primary hover:bg-surface",
+                        ].join(" ")}
+                      >
+                        {pageNum}
+                      </button>
+                    );
+                  })}
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={page >= totalPages || running}
+                  onClick={() => handlePageChange(page + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </section>
       ) : null}
 

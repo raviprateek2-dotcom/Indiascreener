@@ -187,6 +187,59 @@
   @apply mt-6 border-border;
 }
 
+/*
+ * Micro-interactions & animations — V2 Platform Upgrade.
+ *
+ * Subtle, purposeful motion that improves tactile feel without visual noise.
+ * Respects prefers-reduced-motion (instant transitions when active).
+ */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 150ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-slide-in {
+  animation: slideInRight 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Micro-interaction classes */
+.press-scale {
+  transition: transform 100ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.press-scale:active {
+  transform: scale(0.97);
+}
+
+.card-hover {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease;
+}
+.card-hover:hover {
+  transform: translateY(-1px);
+}
+
+/* Focus visible styles for keyboard navigation */
+:focus-visible {
+  outline: 2px solid rgb(var(--color-accent));
+  outline-offset: 2px;
+}
+
 /* BUILD_PLAN Prompt 8: "purposeful [motion] only". This is also a real
    WCAG 2.3.3 (Animation from Interactions) concern, not just a style
    preference -- users who set prefers-reduced-motion get essentially

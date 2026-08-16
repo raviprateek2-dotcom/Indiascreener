@@ -43,10 +43,11 @@ import {
   YAxis,
 } from "recharts";
 
+import { memo, useMemo } from "react";
+
 import { formatDate, formatRatio } from "@/lib/format";
 import type { ComputedValuationPoint, ValuationPoint } from "@/lib/types";
 import { useThemeColors } from "@/lib/useThemeColors";
-import { useMemo } from "react";
 
 type MetricKey = "pe" | "ptb";
 
@@ -248,7 +249,7 @@ function AccessibleTable({ history }: { history: ValuationPoint[] }) {
   );
 }
 
-export function ValuationHistory({
+function ValuationHistoryComponent({
   history,
   computed,
 }: {
@@ -341,3 +342,5 @@ export function ValuationHistory({
     </section>
   );
 }
+
+export const ValuationHistory = memo(ValuationHistoryComponent);

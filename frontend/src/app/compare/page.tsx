@@ -1,18 +1,13 @@
 /**
- * Custom Compare — BUILD_PLAN.md Prompt 5.
+ * Custom Compare — BUILD_PLAN.md Prompt 5 + V2 Upgrade Phase 2.
  *
- * Server-rendered and driven entirely by the `symbols` query parameter,
- * which makes every comparison a shareable URL with no client state to
- * reconstruct — the same property that makes the screener's share links
- * work.
- *
- * Invalid input (wrong symbol count) renders an explanation rather than
- * a 404 or an error page: it's user-correctable, and telling someone
- * what's wrong is more useful than telling them nothing exists.
+ * Server-rendered comparison table driven by the `symbols` query parameter.
+ * Includes interactive CompareCompanyPicker to search and add/remove companies dynamically.
  */
 
 import type { Metadata } from "next";
 
+import { CompareCompanyPicker } from "@/components/CompareCompanyPicker";
 import { CompareTable } from "@/components/CompareTable";
 import { Disclaimer } from "@/components/Disclaimer";
 import {
@@ -59,23 +54,31 @@ export default async function ComparePage({ searchParams }: PageProps) {
   const compare = outOfRange ? null : await fetchCustomCompare(symbols);
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10 lg:px-8 lg:py-14">
-      <h1 className="font-display text-section-heading text-text-primary">
-        Compare companies
-      </h1>
+    <main id="main-content" className="mx-auto max-w-7xl px-6 py-10 lg:px-8 lg:py-14 flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <h1 className="font-display text-section-heading text-text-primary">
+          Compare companies
+        </h1>
+        <p className="text-body text-text-secondary">
+          Analyze business models, valuations, margin trends, and balance sheets side by side.
+        </p>
+      </div>
 
-      <div className="pt-6">
+      <CompareCompanyPicker
+        currentSymbols={symbols}
+        minSymbols={MIN_COMPARE_SYMBOLS}
+        maxSymbols={MAX_COMPARE_SYMBOLS}
+      />
+
+      <div>
         {symbols.length === 0 ? (
           <Explanation>
-            Add a <code>symbols</code> parameter to compare companies — for
-            example <code>?symbols=TCS,INFY,WIPRO</code>. Between{" "}
-            {MIN_COMPARE_SYMBOLS} and {MAX_COMPARE_SYMBOLS} symbols.
+            Select 2 to 4 companies above or use a popular pair to compare their fundamentals side by side.
           </Explanation>
         ) : outOfRange ? (
           <Explanation>
             Comparison needs between {MIN_COMPARE_SYMBOLS} and{" "}
-            {MAX_COMPARE_SYMBOLS} distinct symbols — {symbols.length} were
-            given.
+            {MAX_COMPARE_SYMBOLS} distinct symbols — {symbols.length} selected.
           </Explanation>
         ) : compare === null ? (
           <Explanation>

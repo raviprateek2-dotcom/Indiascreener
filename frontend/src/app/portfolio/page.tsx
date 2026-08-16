@@ -132,7 +132,7 @@ export default function PortfolioPage() {
   }
 
   return (
-    <main className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-10 lg:px-8 lg:py-14">
+    <main id="main-content" className="mx-auto flex max-w-7xl flex-col gap-10 px-6 py-10 lg:px-8 lg:py-14">
       <h1 className="font-display text-section-heading text-text-primary">Your portfolio</h1>
 
       <section className="flex flex-col gap-4" aria-labelledby="holdings-heading">

@@ -21,6 +21,7 @@
  * the worst offender.
  */
 
+import { memo, useMemo } from "react";
 import {
   Area,
   AreaChart,
@@ -120,15 +121,19 @@ function AccessibleTable({ trend }: { trend: ShareholdingPoint[] }) {
   );
 }
 
-export function ShareholdingTrend({ shareholding }: { shareholding: Shareholding }) {
+function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholding }) {
   const colors = useThemeColors(TOKENS);
   const { trend } = shareholding;
   const latest = trend.length > 0 ? trend[trend.length - 1] : null;
 
-  const chartData = trend.map((point) => ({
-    ...point,
-    label: formatDate(point.as_of_date),
-  }));
+  const chartData = useMemo(
+    () =>
+      trend.map((point) => ({
+        ...point,
+        label: formatDate(point.as_of_date),
+      })),
+    [trend],
+  );
 
   return (
     <section
@@ -246,3 +251,5 @@ export function ShareholdingTrend({ shareholding }: { shareholding: Shareholding
     </section>
   );
 }
+
+export const ShareholdingTrend = memo(ShareholdingTrendComponent);

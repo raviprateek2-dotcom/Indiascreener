@@ -13,6 +13,8 @@ import { WebVitals } from "@/components/WebVitals";
 import { RouteAnnouncer } from "@/components/RouteAnnouncer";
 import { themeInitScript } from "@/lib/theme";
 
+import { Toaster } from "@/components/Toaster";
+
 // Design system typography — see tailwind.config.cjs and
 // docs/DESIGN_SYSTEM.md. `display` (Fraunces) is headings/editorial only;
 // `subsets`+`display: "swap"` keep this from costing real load time on
@@ -109,6 +111,12 @@ export default function RootLayout({
           same context value rather than computing its own, which is the
           only way they stay in sync with each other. */}
       <body className="bg-base text-text-primary font-sans" suppressHydrationWarning>
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-accent focus:px-4 focus:py-2 focus:text-body focus:font-medium focus:text-[color:theme(colors.base)] focus:shadow-lg"
+        >
+          Skip to content
+        </a>
         <RouteAnnouncer />
         <ThemeProvider>
           <SessionProvider>
@@ -116,6 +124,7 @@ export default function RootLayout({
             <SiteHeader />
             {children}
             <Footer />
+            <Toaster />
           </SessionProvider>
         </ThemeProvider>
         <ServiceWorkerRegistration />

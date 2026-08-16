@@ -1,14 +1,13 @@
 /**
- * Company detail page — BUILD_PLAN.md Prompt 5.
+ * Company detail page — BUILD_PLAN.md Prompt 5 + V2 Upgrade Phase 2.
  *
  * Server-rendered, per BUILD_PLAN's explicit instruction: this is the
  * page most likely to be linked and shared, so it needs real HTML and
  * real meta/OG tags rather than a client-side fetch behind a spinner.
  *
- * Sections land one at a time (snapshot header first). The remaining
- * ones — financials, DuPont, shareholding, valuation history, corporate
- * actions, news, peers, custom compare, candlestick chart — are already
- * served by the API and get added with their own components.
+ * Header, action bar, and observations are persistently visible, while
+ * the remaining sections are organized into 5 structured tabs via StockDetailTabs
+ * with URL hash synchronization (#overview, #financials, etc.).
  */
 
 import { notFound } from "next/navigation";
@@ -16,23 +15,10 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { CompanyActions } from "@/components/CompanyActions";
-import { Announcements } from "@/components/Announcements";
-import { CorporateActionsTimeline } from "@/components/CorporateActionsTimeline";
 import { Disclaimer } from "@/components/Disclaimer";
-import { DividendHistory } from "@/components/DividendHistory";
-import { NewsFeed } from "@/components/NewsFeed";
 import { Observations } from "@/components/Observations";
-import { PeerComparison } from "@/components/PeerComparison";
-import { SnapshotExtrasSection } from "@/components/SnapshotExtras";
 import { SnapshotHeader } from "@/components/SnapshotHeader";
-
-import {
-  PriceChart,
-  FinancialsTable,
-  DuPontBreakdown,
-  ShareholdingTrend,
-  ValuationHistory
-} from "@/components/ClientDynamicComponents";
+import { StockDetailTabs } from "@/components/StockDetailTabs";
 import { fetchCompanyDetail, fetchPriceSeries } from "@/lib/api";
 
 type PageProps = {
@@ -134,7 +120,7 @@ export default async function CompanyDetailPage({ params }: PageProps) {
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10 lg:px-8 lg:py-14">
+    <main id="main-content" className="mx-auto max-w-6xl px-6 py-10 lg:px-8 lg:py-14">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
@@ -183,25 +169,13 @@ export default async function CompanyDetailPage({ params }: PageProps) {
         observations={company.observations}
         roceThresholdPct={company.roce_observation_threshold_pct}
       />
-      <PriceChart symbol={company.symbol} initialSeries={priceSeries} />
-      <FinancialsTable financials={company.financials} />
-      <SnapshotExtrasSection extras={company.snapshot_extras} />
-      <DuPontBreakdown dupont={company.dupont} />
-      <ShareholdingTrend shareholding={company.shareholding} />
-      <ValuationHistory
-        history={company.valuation_history}
-        computed={company.valuation_history_computed}
-      />
-      <DividendHistory records={company.dividend_history} />
-      <Announcements records={company.announcements} />
-      <CorporateActionsTimeline actions={company.corporate_actions} />
-      <PeerComparison
-        peers={company.peers}
-        industry={company.industry}
-        percentiles={company.peer_percentiles}
-      />
-      <NewsFeed news={company.news} />
-      <Disclaimer />
+
+      {/* Tabbed sections */}
+      <StockDetailTabs company={company} priceSeries={priceSeries} />
+
+      <div className="mt-12">
+        <Disclaimer />
+      </div>
     </main>
   );
 }

@@ -1,3 +1,4 @@
+import withBundleAnalyzer from "@next/bundle-analyzer";
 import { withSentryConfig } from "@sentry/nextjs";
 
 /** @type {import('next').NextConfig} */
@@ -7,6 +8,9 @@ const nextConfig = {
   // node_modules tree in the final image.
   output: "standalone",
   reactStrictMode: true,
+  experimental: {
+    optimizePackageImports: ["recharts", "cmdk", "sonner"],
+  },
   async redirects() {
     return [
       {
@@ -18,7 +22,11 @@ const nextConfig = {
   },
 };
 
-export default withSentryConfig(nextConfig, {
+const configWithAnalyzer = withBundleAnalyzer({
+  enabled: process.env.ANALYZE === "true",
+})(nextConfig);
+
+export default withSentryConfig(configWithAnalyzer, {
   silent: true,
   // `disableLogger` (the option this project's docs/examples typically
   // show) is deprecated as of this installed SDK version -- confirmed

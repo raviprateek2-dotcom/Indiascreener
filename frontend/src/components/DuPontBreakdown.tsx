@@ -15,6 +15,7 @@
  * "better" is a judgement this tool deliberately doesn't make.
  */
 
+import { memo } from "react";
 import { formatPercent, formatRatio } from "@/lib/format";
 import type { DuPont } from "@/lib/types";
 
@@ -70,7 +71,7 @@ function EmptyState() {
   );
 }
 
-export function DuPontBreakdown({ dupont }: { dupont: DuPont | null }) {
+function DuPontBreakdownComponent({ dupont }: { dupont: DuPont | null }) {
   const diverges =
     dupont !== null &&
     dupont.reported_roe !== null &&
@@ -145,3 +146,5 @@ export function DuPontBreakdown({ dupont }: { dupont: DuPont | null }) {
     </section>
   );
 }
+
+export const DuPontBreakdown = memo(DuPontBreakdownComponent);

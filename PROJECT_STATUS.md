@@ -1,5 +1,36 @@
 # Project Status
 
+## Session: IndiScreener V2 Platform Upgrade (Phases 1, 2, 3) — Completed & Fully Verified
+
+### Executive Accomplishments
+- **Phase 1: Quick Wins (Motion & Layout)**:
+  - Mobile slide-out drawer navigation on `< 768px` viewports (`SiteHeader.tsx`).
+  - Toast notification system with `sonner` (`Toaster.tsx`).
+  - Micro-interactions (`.press-scale`, `.card-hover`, `.animate-fade-in`) & `:focus-visible` token styling.
+  - Skip-to-content accessibility link (`<a href="#main-content">`).
+  - About (`/about`), Terms (`/terms`), and Privacy (`/privacy`) pages.
+  - Unified `Button.tsx` component with variants and loading states.
+- **Phase 2: Structural Upgrades (Progressive Disclosure)**:
+  - 5-tab Information Architecture on Stock Detail pages (`StockDetailTabs.tsx` with URL hash syncing).
+  - Screener column header sorting, page size selector, and pagination controls (`screener/page.tsx`).
+  - Inline autocomplete company picker with popular presets (`CompareCompanyPicker.tsx`).
+  - Wide `max-w-7xl` data density layout on Screener, Compare, and Portfolio.
+  - Collapsible return visit hero (`MarketsHero.tsx`).
+  - FinancialsTable modular decomposition (`financialsRows.ts`, `FinancialsPeriodTable.tsx`, `FinancialsCardView.tsx`, `CompoundedGrowth.tsx`).
+- **Phase 3: Deep Architecture & Performance**:
+  - `optimizePackageImports` treeshaking configuration for `recharts`, `cmdk`, and `sonner`.
+  - Component memoization with `React.memo` and `useMemo` in `PriceChart`, `DuPontBreakdown`, `ShareholdingTrend`, `ValuationHistory`, and `MarketHeatmap`.
+  - In-memory stale-while-revalidate client resource cache in `useAsyncResource.ts`.
+  - Bundle analyzer setup with `@next/bundle-analyzer` and `npm run analyze`.
+
+### Verification Metrics
+- **Vitest**: 60 / 60 test files passed (477 / 477 tests passed, 100% pass rate).
+- **TypeScript**: `npx tsc --noEmit` clean with 0 errors.
+- **Next.js Production Build**: `npm run build` compiled all 31 routes and static pages with 0 errors.
+- **Design Tokens**: 100% compliance, 0 raw hex in component styles.
+
+---
+
 ## Session: Prompt 1 (Foundation) — built and verified in a sandboxed
 environment without Docker available; Docker layer itself is UNVERIFIED
 and needs confirmation on a real machine.
@@ -8114,3 +8145,45 @@ Intentionally left as typed-only (11 items — architectural overlap or internal
 - `npx tsc --noEmit`: clean
 - `npx vitest run`: 447 tests pass across 54 test files
 - Test fix: portfolio page test updated to `getAllByText` for cost_value duplicate match
+
+## Session: V2 Upgrade — Phase 1: Quick Wins (2026-08-16)
+
+### Completed Items
+1. **Mobile Navigation Overhaul (`SiteHeader.tsx`):**
+   - Added responsive hamburger trigger on mobile screens (`< 768px`)
+   - Implemented accessible slide-out drawer with backdrop blur, role="dialog", and aria-expanded
+   - Handles Escape key, outside clicks, route changes (auto-close), and locks background scroll
+   - Extracted shared `NavLink` with active route visual cues
+   - Added unit test suite `SiteHeader.test.tsx` (6 tests covering desktop, mobile, auth states, drawer interactions)
+
+2. **CSS Micro-Interactions (`globals.css`):**
+   - Added `.press-scale` (`active:scale-[0.97]`), `.card-hover` subtle lift (`translateY(-1px)`), and `.animate-fade-in` / `.animate-slide-in`
+   - Added custom focus-visible styling with theme accent ring
+   - Strict `prefers-reduced-motion` compliance
+
+3. **Skip-to-Content Link (`layout.tsx`):**
+   - Added `<a href="#main-content">` accessible jump link as first body child
+   - Attached `id="main-content"` across primary pages (`page.tsx`, `stocks/[slug]`, `screener`, `compare`)
+
+4. **Dead Code Removal:**
+   - Deleted unused `HeroTyping.tsx` component
+   - Retained `OnboardingBanner.tsx` (actively used in `loading.tsx`)
+
+5. **Footer Legal & Story Pages:**
+   - Updated `Footer.tsx` with active semantic links
+   - Created `/about` page detailing the project manifesto, origin story, engineering principles, and architecture
+   - Created `/terms` and `/privacy` compliance pages with informational disclaimers
+
+6. **Shared Button Component (`Button.tsx`):**
+   - Extracted polymorphic/reusable `Button` component supporting `primary`, `secondary`, `outline`, `ghost`, and `danger` variants
+   - Added sizes (`sm`, `md`, `lg`), loading spinner states (`aria-busy`), icon slots, and ref forwarding
+   - Added unit test suite `Button.test.tsx` (8 tests)
+
+7. **Toast Notification System (`Toaster.tsx`):**
+   - Installed `sonner` and configured theme-aware `Toaster` adhering to design system tokens
+   - Added `Toaster.test.tsx` (2 tests)
+
+### Verification
+- `npx vitest run`: **465 passed across 57 test files** (0 failures, 18 new tests added)
+- `npx tsc --noEmit`: Clean, 0 type errors
+

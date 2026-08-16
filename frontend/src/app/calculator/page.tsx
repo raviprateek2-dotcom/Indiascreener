@@ -12,7 +12,7 @@ import type { Metadata } from "next";
 import { SipCalculator } from "@/components/SipCalculator";
 
 export const metadata: Metadata = {
-  title: "SIP & lumpsum calculator · IndiScreener",
+  title: "SIP & Lumpsum Calculator",
   description:
     "Project a SIP or lumpsum investment's growth at a rate you choose. An arithmetic projection, not a forecast — informational only, not investment advice.",
 };

@@ -39,7 +39,7 @@ export async function generateMetadata({
   const company = await fetchCompanyDetail(symbol);
 
   if (!company) {
-    return { title: "Company not found · IndiScreener" };
+    return { title: "Company Not Found" };
   }
 
   // Deliberately factual and free of any signal language — this text is
@@ -55,7 +55,7 @@ export async function generateMetadata({
     .join(" · ");
 
   return {
-    title: `${company.name} (${company.symbol}) · IndiScreener`,
+    title: `${company.name} (${company.symbol})`,
     description,
     openGraph: {
       title: `${company.name} (${company.symbol})`,

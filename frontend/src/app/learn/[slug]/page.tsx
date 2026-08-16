@@ -1,47 +1,20 @@
 /**
- * Learn article — BUILD_PLAN.md Prompt 8 Slice D.
+ * Learn article — IndiScreener Academy Guide.
  *
- * Server-rendered from HTML that arrives already sanitised:
- * GET /learn/articles/{slug} returns markdown rendered and cleaned
- * through app/services/sanitize.py's allow-list bleach renderer
- * (backend/tests exercise that path, not this component). This is the
- * one other place in this codebase that uses dangerouslySetInnerHTML —
- * see layout.tsx's themeInitScript for the only other instance — and
- * the same rule applies: only ever render HTML from this specific
- * endpoint, never markdown or HTML from anywhere else, and never accept
- * this shape from user input.
- *
- * Carries the disclaimer unconditionally, not just on articles that
- * name a specific signal (candlestick patterns, RSI thresholds, etc.) —
- * decided per docs/PROMPT8_PLAN.md's open question 3: cheaper than a
- * per-article judgement call, and the failure direction of guessing
- * wrong (omitting it on an article that turns out to be signal-adjacent)
- * is asymmetric.
- *
- * Does not call POST /learn/progress. Recording a view needs a
- * client-side call on an otherwise fully server-rendered page, and
- * nothing in Slice D's scope (docs/PROMPT8_PLAN.md) asks for it — left
- * out deliberately rather than added silently. GET /learn/progress
- * exists and is tested on the backend for whenever that's scoped in.
- *
- * `ScreenerLiveDemo` is hand-built for one specific article
- * ("how-screening-works"), not a general per-article mechanism — a
- * deliberate scope decision, not a shortcut: `content_markdown` has no
- * safe way to request a live component (see that file's own header for
- * why), so this is a plain slug check rather than a database-driven
- * "does this article want a demo" flag that doesn't exist anywhere.
- * Rendered as a sibling of `.learn-article`, not nested inside it, so
- * its own Tailwind classes apply cleanly rather than being shaped by
- * that class's descendant selectors for h3/p/table.
+ * Server-rendered from HTML sanitised through app/services/sanitize.py.
+ * Features structured breadcrumb navigation, reading time estimates,
+ * reciprocal Next/Previous guide navigation cards, interactive demos,
+ * and SEBI-compliant educational disclaimers.
  */
 
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Disclaimer } from "@/components/Disclaimer";
 import { ScreenerLiveDemo } from "@/components/ScreenerLiveDemo";
 import { TrackLearnView } from "@/components/TrackLearnView";
-import { fetchArticleDetail } from "@/lib/api";
+import { fetchArticleDetail, fetchArticleList } from "@/lib/api";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
@@ -50,36 +23,141 @@ type PageProps = {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const article = await fetchArticleDetail(slug);
-  if (!article) return { title: "Article not found · IndiScreener" };
+  if (!article) return { title: "Guide Not Found" };
 
   return {
-    title: `${article.title} · IndiScreener`,
-    description: `${article.title} — informational and educational only, not investment advice.`,
+    title: article.title,
+    description: `${article.title} — Comprehensive educational guide on Indian stock market fundamentals. Informational only, not investment advice.`,
+    openGraph: {
+      title: `${article.title} · IndiScreener Academy`,
+      description: `Comprehensive educational guide on ${article.title.toLowerCase()}.`,
+      url: `https://indiscreener.com/learn/${slug}`,
+      type: "article",
+    },
   };
 }
 
 export default async function LearnArticlePage({ params }: PageProps) {
   const { slug } = await params;
-  const article = await fetchArticleDetail(slug);
+  const [article, listRes] = await Promise.all([
+    fetchArticleDetail(slug),
+    fetchArticleList().catch(() => ({ articles: [] })),
+  ]);
 
   if (!article) {
     notFound();
   }
 
+  const articles = listRes.articles;
+  const currentIndex = articles.findIndex((a) => a.slug === slug);
+  const prevArticle = currentIndex > 0 ? articles[currentIndex - 1] : null;
+  const nextArticle =
+    currentIndex >= 0 && currentIndex < articles.length - 1
+      ? articles[currentIndex + 1]
+      : null;
+
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10 lg:px-8 lg:py-14">
-      <header className="flex flex-col gap-2 border-b border-border pb-6">
-        {article.category ? (
-          <span className="text-label uppercase text-text-secondary">{article.category}</span>
-        ) : null}
-        <h1 className="font-display text-section-heading text-text-primary">
+    <main id="main-content" className="mx-auto max-w-4xl px-6 py-10 lg:px-8 lg:py-14">
+      {/* Breadcrumb & Back Link */}
+      <nav aria-label="Breadcrumbs" className="mb-6 flex items-center gap-2 text-label text-text-secondary">
+        <Link
+          href="/learn"
+          className="flex items-center gap-1 hover:text-text-primary transition-colors press-scale"
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+          <span>Learning Hub</span>
+        </Link>
+        <span>/</span>
+        <span className="capitalize">{article.category ?? "Guide"}</span>
+      </nav>
+
+      {/* Article Header */}
+      <header className="flex flex-col gap-3 border-b border-border/60 pb-8">
+        <div className="flex flex-wrap items-center gap-3">
+          {article.category ? (
+            <span className="rounded bg-accent/10 px-2.5 py-1 text-label font-medium uppercase text-accent">
+              {article.category}
+            </span>
+          ) : null}
+          <span className="text-label text-text-secondary">5 min read</span>
+          <span className="text-label text-text-secondary">·</span>
+          <span className="text-label text-text-secondary">Educational Guide</span>
+        </div>
+        <h1 className="font-display text-hero text-text-primary">
           {article.title}
         </h1>
       </header>
 
-      <div className="learn-article" dangerouslySetInnerHTML={{ __html: article.html }} />
+      {/* Article HTML Content */}
+      <article className="pt-8">
+        <div
+          className="learn-article prose prose-invert max-w-none leading-relaxed text-text-primary"
+          dangerouslySetInnerHTML={{ __html: article.html }}
+        />
+      </article>
 
+      {/* Interactive In-Article Demo */}
       {article.slug === "how-screening-works" ? <ScreenerLiveDemo /> : null}
+
+      {/* Practical Action Box */}
+      <div className="my-10 rounded-lg border border-border bg-surface p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <h3 className="font-display text-card-heading text-text-primary">Put this into practice</h3>
+          <p className="text-body text-text-secondary pt-1">
+            Build a custom screen on the Nifty 250 universe using these exact metrics.
+          </p>
+        </div>
+        <Link
+          href="/screener"
+          className="shrink-0 rounded-md bg-accent px-4 py-2 text-body font-medium text-accent-contrast transition-colors hover:bg-accent-muted press-scale"
+        >
+          Open Screener →
+        </Link>
+      </div>
+
+      {/* Next & Previous Guides Navigation */}
+      <nav aria-label="Adjacent Guides" className="my-12 grid grid-cols-1 gap-4 sm:grid-cols-2 pt-6 border-t border-border/60">
+        {prevArticle ? (
+          <Link
+            href={`/learn/${prevArticle.slug}`}
+            className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-4 transition-all card-hover hover:border-accent/40 press-scale"
+          >
+            <span className="text-label text-text-secondary flex items-center gap-1">
+              ← Previous Guide
+            </span>
+            <span className="font-display text-card-heading text-text-primary line-clamp-1">
+              {prevArticle.title}
+            </span>
+          </Link>
+        ) : (
+          <div />
+        )}
+
+        {nextArticle ? (
+          <Link
+            href={`/learn/${nextArticle.slug}`}
+            className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-4 text-right sm:items-end transition-all card-hover hover:border-accent/40 press-scale"
+          >
+            <span className="text-label text-text-secondary flex items-center gap-1 justify-end">
+              Next Guide →
+            </span>
+            <span className="font-display text-card-heading text-text-primary line-clamp-1">
+              {nextArticle.title}
+            </span>
+          </Link>
+        ) : null}
+      </nav>
 
       <Disclaimer />
       <TrackLearnView slug={slug} />

@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { ResetPasswordForm } from "@/components/ResetPasswordForm";
 
 export const metadata: Metadata = {
-  title: "Set a new password · IndiScreener",
+  title: "Set a New Password",
   robots: { index: false, follow: false },
 };
 

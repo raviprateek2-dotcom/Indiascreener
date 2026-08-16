@@ -17,7 +17,7 @@ import { fetchCommodities } from "@/lib/api";
 import type { CommodityQuote } from "@/lib/types";
 
 export const metadata: Metadata = {
-  title: "Commodities · IndiScreener",
+  title: "Commodities",
   description:
     "Real futures contract prices across gold, silver, base metals, and energy, as reported by our data provider. Informational only — not investment advice.",
 };

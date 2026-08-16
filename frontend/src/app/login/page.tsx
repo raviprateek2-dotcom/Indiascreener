@@ -4,7 +4,7 @@ import Link from "next/link";
 import { AuthForm } from "@/components/AuthForm";
 
 export const metadata: Metadata = {
-  title: "Sign in · IndiScreener",
+  title: "Sign In",
   // noindex: a sign-in form has nothing to offer search, and indexing it
   // just competes with the pages that do.
   robots: { index: false, follow: true },

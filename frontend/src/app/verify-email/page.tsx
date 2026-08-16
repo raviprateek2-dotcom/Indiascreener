@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { VerifyEmailPanel } from "@/components/VerifyEmailPanel";
 
 export const metadata: Metadata = {
-  title: "Verify your email · IndiScreener",
+  title: "Verify Your Email",
   robots: { index: false, follow: false },
 };
 

@@ -21,7 +21,7 @@ type PageProps = {
 };
 
 export const metadata: Metadata = {
-  title: "Compare companies · IndiScreener",
+  title: "Compare Companies",
   description:
     "Compare fundamentals for 2-4 Nifty 250 companies side by side. Informational only — not investment advice.",
 };

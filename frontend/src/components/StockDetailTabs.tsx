@@ -11,9 +11,10 @@
  * 5. News (Curated company news feed)
  *
  * Synchronizes with URL hash (#overview, #financials, etc.) for deep linking and sharing.
+ * Uses useSyncExternalStore with getServerSnapshot to prevent SSR hydration mismatches.
  */
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { CompanyDetail, PriceSeries } from "@/lib/types";
 
 import { Announcements } from "@/components/Announcements";
@@ -49,6 +50,23 @@ function isValidTab(tab: string): tab is TabId {
   return TABS.some((t) => t.id === tab);
 }
 
+function getHashSnapshot(): TabId {
+  if (typeof window !== "undefined") {
+    const hash = window.location.hash.replace("#", "").toLowerCase();
+    if (isValidTab(hash)) return hash;
+  }
+  return "overview";
+}
+
+function getHashServerSnapshot(): TabId {
+  return "overview";
+}
+
+function subscribeHash(callback: () => void) {
+  window.addEventListener("hashchange", callback);
+  return () => window.removeEventListener("hashchange", callback);
+}
+
 export function StockDetailTabs({
   company,
   priceSeries,
@@ -56,28 +74,13 @@ export function StockDetailTabs({
   company: CompanyDetail;
   priceSeries: PriceSeries | null;
 }) {
-  const [activeTab, setActiveTab] = useState<TabId>(() => {
-    if (typeof window !== "undefined") {
-      const hash = window.location.hash.replace("#", "").toLowerCase();
-      if (isValidTab(hash)) return hash;
-    }
-    return "overview";
-  });
+  const hashTab = useSyncExternalStore(subscribeHash, getHashSnapshot, getHashServerSnapshot);
+  const [selectedTab, setSelectedTab] = useState<TabId | null>(null);
 
-  // Sync tab with external hash changes
-  useEffect(() => {
-    function handleHashChange() {
-      const hash = window.location.hash.replace("#", "").toLowerCase();
-      if (isValidTab(hash)) {
-        setActiveTab(hash);
-      }
-    }
-    window.addEventListener("hashchange", handleHashChange);
-    return () => window.removeEventListener("hashchange", handleHashChange);
-  }, []);
+  const activeTab = selectedTab ?? hashTab;
 
   const handleTabChange = (tabId: TabId) => {
-    setActiveTab(tabId);
+    setSelectedTab(tabId);
     if (typeof window !== "undefined") {
       window.history.replaceState(null, "", `#${tabId}`);
     }

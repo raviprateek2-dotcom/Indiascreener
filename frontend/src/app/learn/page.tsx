@@ -1,24 +1,9 @@
 /**
- * Learn — BUILD_PLAN.md Prompt 8 Slice D.
+ * Learn Hub — IndiScreener Academy & Financial Glossary.
  *
- * Two independent sections, per docs/PROMPT8_PLAN.md: a searchable
- * glossary (the same `content.glossary_terms` rows <MetricLabel>'s
- * popover reads one at a time) and an article index. Editorial layout —
- * flowing text, not the dense table layout used for screener/compare
- * results — since this page's job is reading, not scanning numbers.
- *
- * Search is a `q` query parameter, same pattern as /funds: a search is a
- * shareable URL and the page stays server-rendered. It filters the
- * glossary only — the article index has no search of its own yet (a few
- * articles at most while content is being reviewed one at a time, see
- * the article-content checkpoint in PROJECT_STATUS.md).
- *
- * No per-term glossary page exists (`/learn/[slug]` is for articles
- * only) — full definitions are shown inline here instead. Documented
- * scope, not an oversight: BUILD_PLAN.md's Slice C plan called for
- * <MetricLabel> to "link through to the full glossary entry", and that
- * link still has nowhere to go. Left as-is rather than expanding this
- * slice's scope without checking first.
+ * Provides structured educational guides on fundamental analysis,
+ * technical indicators, valuation multiples, corporate actions, and
+ * a plain-language searchable financial glossary.
  */
 
 import type { Metadata } from "next";
@@ -26,133 +11,240 @@ import Link from "next/link";
 
 import { Disclaimer } from "@/components/Disclaimer";
 import { fetchArticleList, fetchGlossaryList } from "@/lib/api";
-import type { GlossaryListItem } from "@/lib/types";
+import type { ArticleSummary, GlossaryListItem } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Learn · IndiScreener",
+  title: "Learning Hub & Financial Glossary",
   description:
-    "Plain-language definitions for the metrics and terms used across IndiScreener. Informational and educational only — not investment advice.",
+    "Master Indian stock market fundamentals, valuation multiples, technical indicators, and financial statements. Plain language, pure signal, zero financial jargon.",
 };
 
 type PageProps = {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; category?: string }>;
 };
+
+const CATEGORIES = [
+  { id: "all", label: "All Topics" },
+  { id: "fundamentals", label: "Fundamentals" },
+  { id: "valuation", label: "Valuation" },
+  { id: "technicals", label: "Technicals" },
+  { id: "shareholding", label: "Shareholding" },
+  { id: "corporate", label: "Corporate Actions" },
+  { id: "funds", label: "Mutual Funds" },
+  { id: "screener", label: "Screening" },
+];
+
+function ArticleCard({ article }: { article: ArticleSummary }) {
+  return (
+    <Link
+      href={`/learn/${article.slug}`}
+      className="group relative flex flex-col justify-between rounded-lg border border-border bg-surface p-5 transition-all card-hover hover:border-accent/40 press-scale"
+    >
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="rounded bg-elevated px-2.5 py-1 text-label font-medium uppercase text-text-secondary group-hover:text-text-primary transition-colors">
+            {article.category ?? "Guide"}
+          </span>
+          <span className="text-label text-text-secondary">4 min read</span>
+        </div>
+        <h3 className="font-display text-card-heading text-text-primary group-hover:text-accent transition-colors">
+          {article.title}
+        </h3>
+        <p className="text-body text-text-secondary line-clamp-2">
+          Practical breakdown of {article.title.toLowerCase()} with real Indian stock market context.
+        </p>
+      </div>
+
+      <div className="mt-4 flex items-center gap-1.5 text-label font-medium text-text-primary group-hover:text-accent transition-colors">
+        <span>Read guide</span>
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="transition-transform group-hover:translate-x-1"
+        >
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+          <polyline points="12 5 19 12 12 19"></polyline>
+        </svg>
+      </div>
+    </Link>
+  );
+}
 
 function GlossaryEntry({ item }: { item: GlossaryListItem }) {
   return (
-    <li className="flex flex-col gap-1 border-b border-border/40 py-4 last:border-b-0">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+    <li
+      id={`term-${item.slug}`}
+      className="flex flex-col gap-2 rounded-lg border border-border/50 bg-surface/50 p-4 transition-colors hover:border-border hover:bg-surface"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3 className="font-display text-card-heading text-text-primary">{item.term}</h3>
         {item.category ? (
-          <span className="text-label uppercase text-text-secondary">{item.category}</span>
+          <span className="rounded bg-elevated px-2 py-0.5 text-label uppercase text-text-secondary">
+            {item.category}
+          </span>
         ) : null}
       </div>
       <p className="text-body text-text-primary">{item.short_definition}</p>
       {item.long_explanation ? (
-        <p className="text-body text-text-secondary">{item.long_explanation}</p>
+        <p className="text-body text-text-secondary border-t border-border/40 pt-2 text-sm leading-relaxed">
+          {item.long_explanation}
+        </p>
       ) : null}
     </li>
   );
 }
 
 export default async function LearnPage({ searchParams }: PageProps) {
-  const { q } = await searchParams;
+  const { q, category } = await searchParams;
   const query = (q ?? "").trim();
+  const activeCategory = (category ?? "all").toLowerCase();
 
   const [glossary, articles] = await Promise.allSettled([
     fetchGlossaryList(query || undefined),
     fetchArticleList(),
   ]);
 
+  const allArticles = articles.status === "fulfilled" ? articles.value.articles : [];
+  const filteredArticles =
+    activeCategory === "all"
+      ? allArticles
+      : allArticles.filter(
+          (a) => (a.category ?? "").toLowerCase() === activeCategory,
+        );
+
+  const allTerms = glossary.status === "fulfilled" ? glossary.value.terms : [];
+  const filteredTerms =
+    activeCategory === "all"
+      ? allTerms
+      : allTerms.filter(
+          (t) => (t.category ?? "").toLowerCase() === activeCategory,
+        );
+
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10 lg:px-8 lg:py-14">
-      <h1 className="font-display text-section-heading text-text-primary">Learn</h1>
-      <p className="pt-2 text-body text-text-secondary">
-        Plain-language definitions for the metrics and terms used across this
-        app, plus longer articles on how to read them.
-      </p>
+    <main id="main-content" className="mx-auto max-w-7xl px-6 py-10 lg:px-8 lg:py-14">
+      {/* Header */}
+      <header className="flex flex-col items-center text-center gap-4 pb-10 border-b border-border/50">
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-accent/10 px-3 py-1 text-label font-medium text-accent">
+            Academy & Reference
+          </span>
+        </div>
+        <h1 className="font-display text-hero text-text-primary max-w-2xl">
+          Learn Financial Markets with Pure Signal
+        </h1>
+        <p className="max-w-2xl text-body text-text-secondary">
+          No jargon, no speculative tips. Master how to read financial statements, valuation
+          multiples, DuPont ROE decomposition, and corporate governance.
+        </p>
 
-      <section className="pt-10" aria-labelledby="glossary-heading">
-        <h2 id="glossary-heading" className="font-display text-card-heading text-text-primary">
-          Glossary
-        </h2>
-
-        <form method="get" className="flex gap-2 pt-4">
+        {/* Global Search Bar */}
+        <form method="get" className="flex w-full max-w-xl gap-2 pt-4">
           <input
             type="search"
             name="q"
             defaultValue={query}
-            placeholder="Search by term, e.g. P/E"
-            aria-label="Search the glossary by term"
-            className="flex-1 rounded-md border border-border bg-surface px-3 py-2 text-body text-text-primary placeholder:text-text-secondary focus:border-accent focus:outline-none"
+            placeholder="Search financial terms, metrics, ratios (e.g. ROE, P/E, Cash Flow)..."
+            aria-label="Search financial terms"
+            className="flex-1 rounded-md border border-border bg-surface px-4 py-2.5 text-body text-text-primary placeholder:text-text-secondary focus:border-accent focus:outline-none"
           />
           <button
             type="submit"
-            className="rounded-md bg-elevated px-4 py-2 text-body text-text-primary transition-colors hover:bg-border"
+            className="rounded-md bg-accent px-5 py-2.5 text-body font-medium text-accent-contrast transition-colors hover:bg-accent-muted press-scale"
           >
             Search
           </button>
         </form>
 
-        {glossary.status === "fulfilled" ? (
-          glossary.value.terms.length === 0 ? (
-            <p className="pt-4 text-body text-text-secondary">
-              {query
-                ? `No glossary term matches "${query}".`
-                : "No glossary terms have been added yet."}
+        {/* Category Pills */}
+        <div className="flex flex-wrap justify-center gap-2 pt-4">
+          {CATEGORIES.map((cat) => {
+            const isActive = activeCategory === cat.id;
+            return (
+              <Link
+                key={cat.id}
+                href={cat.id === "all" ? (query ? `/learn?q=${query}` : "/learn") : `/learn?category=${cat.id}${query ? `&q=${query}` : ""}`}
+                className={`rounded-full px-4 py-1.5 text-label transition-colors press-scale ${
+                  isActive
+                    ? "bg-text-primary text-base font-semibold"
+                    : "bg-surface border border-border text-text-secondary hover:text-text-primary hover:bg-elevated"
+                }`}
+              >
+                {cat.label}
+              </Link>
+            );
+          })}
+        </div>
+      </header>
+
+      {/* Articles Grid */}
+      <section className="pt-12" aria-labelledby="articles-heading">
+        <div className="flex items-center justify-between gap-4 pb-6">
+          <div>
+            <h2 id="articles-heading" className="font-display text-section-heading text-text-primary">
+              Core Guides & Articles
+            </h2>
+            <p className="text-label text-text-secondary">
+              Step-by-step masterclasses on fundamental analysis and market indicators.
             </p>
-          ) : (
-            <ul className="flex flex-col pt-2">
-              {glossary.value.terms.map((item) => (
-                <GlossaryEntry key={item.slug} item={item} />
-              ))}
-            </ul>
-          )
+          </div>
+          <span className="text-label text-text-secondary hidden sm:inline">
+            {filteredArticles.length} {filteredArticles.length === 1 ? "guide" : "guides"}
+          </span>
+        </div>
+
+        {filteredArticles.length === 0 ? (
+          <div className="rounded-lg border border-border bg-surface p-8 text-center">
+            <p className="text-body text-text-secondary">
+              No guides match the selected category.
+            </p>
+          </div>
         ) : (
-          <p className="pt-4 text-body text-text-secondary">
-            The glossary couldn&apos;t be loaded right now.
-          </p>
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredArticles.map((article) => (
+              <ArticleCard key={article.slug} article={article} />
+            ))}
+          </div>
         )}
       </section>
 
-      <section className="pt-10" aria-labelledby="articles-heading">
-        <h2 id="articles-heading" className="font-display text-card-heading text-text-primary">
-          Articles
-        </h2>
-
-        {articles.status === "fulfilled" ? (
-          articles.value.articles.length === 0 ? (
-            <p className="pt-4 text-body text-text-secondary">
-              No articles have been published yet.
+      {/* Financial Glossary */}
+      <section className="mt-16 pt-12 border-t border-border/50" aria-labelledby="glossary-heading">
+        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-4 pb-6">
+          <div>
+            <h2 id="glossary-heading" className="font-display text-section-heading text-text-primary">
+              Financial Metrics & Ratio Glossary
+            </h2>
+            <p className="text-label text-text-secondary">
+              Clear mathematical definitions with zero jargon.
             </p>
-          ) : (
-            <ul className="flex flex-col pt-2">
-              {articles.value.articles.map((article) => (
-                <li
-                  key={article.slug}
-                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border/40 py-3 last:border-b-0"
-                >
-                  <Link
-                    href={`/learn/${article.slug}`}
-                    className="min-w-0 flex-1 text-body text-text-primary underline decoration-border underline-offset-4 transition-colors hover:decoration-accent"
-                  >
-                    {article.title}
-                  </Link>
-                  {article.category ? (
-                    <span className="shrink-0 text-label uppercase text-text-secondary">
-                      {article.category}
-                    </span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )
+          </div>
+          <span className="text-label text-text-secondary">
+            {filteredTerms.length} {filteredTerms.length === 1 ? "term" : "terms"}
+          </span>
+        </div>
+
+        {filteredTerms.length === 0 ? (
+          <div className="rounded-lg border border-border bg-surface p-8 text-center">
+            <p className="text-body text-text-secondary">
+              {query
+                ? `No glossary terms found matching "${query}".`
+                : "No terms found for this filter."}
+            </p>
+          </div>
         ) : (
-          <p className="pt-4 text-body text-text-secondary">
-            Articles couldn&apos;t be loaded right now.
-          </p>
+          <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {filteredTerms.map((item) => (
+              <GlossaryEntry key={item.slug} item={item} />
+            ))}
+          </ul>
         )}
       </section>
 

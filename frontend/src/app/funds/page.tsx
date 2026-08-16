@@ -31,7 +31,7 @@ import type { FundSort, FundSummary } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Mutual funds · IndiScreener",
+  title: "Mutual Funds",
   description:
     "Search and browse mutual funds with past returns across 1M to 5Y. Informational only — not investment advice.",
 };

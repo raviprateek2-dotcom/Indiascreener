@@ -29,12 +29,10 @@ type PageProps = {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
   const fund = await fetchFundDetail(id);
-  if (!fund) return { title: "Fund not found · IndiScreener" };
+  if (!fund) return { title: "Fund Not Found" };
 
   return {
-    title: `${fund.scheme_name} · IndiScreener`,
-    // Factual, and carries the informational-only posture into link
-    // previews where the on-page disclaimer isn't visible.
+    title: fund.scheme_name,
     description: `${fund.scheme_name} past returns from 1 month to 5 years. Informational only — not investment advice.`,
   };
 }

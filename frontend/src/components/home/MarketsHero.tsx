@@ -4,25 +4,38 @@
  * Markets page hero header — V2 Platform Upgrade.
  *
  * Automatically compacts on return visits to prioritize live market data
- * (Sector Heatmap, Movers, Pulse) above the fold, with an toggle to expand.
+ * (Sector Heatmap, Movers, Pulse) above the fold, with a toggle to expand.
+ *
+ * Uses useSyncExternalStore with getServerSnapshot to prevent SSR hydration mismatches.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { HeroSearch } from "@/components/HeroSearch";
 
 const VISITED_KEY = "indiscreener_markets_visited";
 
-export function MarketsHero() {
-  const [collapsed, setCollapsed] = useState<boolean>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        return localStorage.getItem(VISITED_KEY) === "true";
-      } catch {
-        return false;
-      }
-    }
+function subscribe(callback: () => void) {
+  window.addEventListener("storage", callback);
+  return () => window.removeEventListener("storage", callback);
+}
+
+function getSnapshot(): boolean {
+  try {
+    return localStorage.getItem(VISITED_KEY) === "true";
+  } catch {
     return false;
-  });
+  }
+}
+
+function getServerSnapshot(): boolean {
+  return false;
+}
+
+export function MarketsHero() {
+  const initialVisited = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const [overrideCollapsed, setOverrideCollapsed] = useState<boolean | null>(null);
+
+  const collapsed = overrideCollapsed ?? initialVisited;
 
   useEffect(() => {
     try {
@@ -49,7 +62,7 @@ export function MarketsHero() {
           </div>
           <button
             type="button"
-            onClick={() => setCollapsed(false)}
+            onClick={() => setOverrideCollapsed(false)}
             aria-label="Expand hero banner"
             title="Expand hero banner"
             className="rounded-md border border-border p-2 text-text-secondary hover:text-text-primary hover:bg-surface transition-colors press-scale"
@@ -87,7 +100,7 @@ export function MarketsHero() {
       </div>
       <button
         type="button"
-        onClick={() => setCollapsed(true)}
+        onClick={() => setOverrideCollapsed(true)}
         className="text-label text-text-secondary hover:text-text-primary transition-colors flex items-center gap-1 mt-1 press-scale"
       >
         <span>Compact view</span>

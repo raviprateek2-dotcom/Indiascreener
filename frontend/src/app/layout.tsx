@@ -33,9 +33,26 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "IndiScreener",
+  metadataBase: new URL("https://indiscreener.com"),
+  title: {
+    default: "IndiScreener — Financial Intelligence for Indian Markets",
+    template: "%s · IndiScreener",
+  },
   description:
-    "Fundamental and technical stock screening for Nifty 250 Indian listed companies. Informational only — not investment advice.",
+    "Fundamental and technical stock screening, financial statements, and valuation analytics for Nifty 250 Indian listed companies. Pure signal, zero clutter.",
+  keywords: [
+    "Stock Screener India",
+    "Nifty 250",
+    "Indian Stock Market",
+    "Fundamental Analysis",
+    "NSE Bhavcopy",
+    "DuPont ROE Analysis",
+    "Technical Indicators",
+    "Financial Ratios",
+  ],
+  authors: [{ name: "IndiScreener Team" }],
+  creator: "IndiScreener",
+  publisher: "IndiScreener",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -43,8 +60,9 @@ export const metadata: Metadata = {
     title: "IndiScreener",
   },
   openGraph: {
-    title: "IndiScreener",
-    description: "Fundamental and technical stock screening for Nifty 250 Indian listed companies.",
+    title: "IndiScreener — Financial Intelligence for Indian Markets",
+    description:
+      "Fundamental and technical stock screening, financial statements, and valuation analytics for Nifty 250 Indian listed companies.",
     url: "https://indiscreener.com",
     siteName: "IndiScreener",
     locale: "en_IN",
@@ -52,8 +70,13 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "IndiScreener",
-    description: "Fundamental and technical stock screening for Nifty 250 Indian listed companies.",
+    title: "IndiScreener — Financial Intelligence for Indian Markets",
+    description:
+      "Fundamental and technical stock screening, financial statements, and valuation analytics for Nifty 250 Indian listed companies.",
+  },
+  robots: {
+    index: true,
+    follow: true,
   },
 };
 

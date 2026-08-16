@@ -5,7 +5,7 @@ import { AuthForm } from "@/components/AuthForm";
 import { Disclaimer } from "@/components/Disclaimer";
 
 export const metadata: Metadata = {
-  title: "Create account · IndiScreener",
+  title: "Create Account",
   robots: { index: false, follow: true },
 };
 

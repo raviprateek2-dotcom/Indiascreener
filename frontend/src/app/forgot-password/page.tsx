@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { ForgotPasswordForm } from "@/components/ForgotPasswordForm";
 
 export const metadata: Metadata = {
-  title: "Reset your password · IndiScreener",
+  title: "Reset Your Password",
   robots: { index: false, follow: false },
 };
 

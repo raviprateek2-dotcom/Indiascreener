@@ -26,9 +26,10 @@ type PageProps = {
 };
 
 function parseSymbolFromSlug(slug: string): string {
-  // If the slug is "TCS-tata-consultancy-services", it will return "TCS"
-  // If the slug is just "TCS", it will return "TCS"
-  return slug.split("-")[0].toUpperCase();
+  const decoded = decodeURIComponent(slug).trim();
+  // Split on the boundary where lowercase slug begins: e.g. "BAJAJ-AUTO-bajaj-auto-ltd" -> "BAJAJ-AUTO"
+  const parts = decoded.split(/-(?=[a-z])/);
+  return (parts[0] || decoded).toUpperCase();
 }
 
 export async function generateMetadata({

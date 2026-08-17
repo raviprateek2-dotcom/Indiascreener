@@ -205,6 +205,7 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
                   tick={{ fill: colors["--color-text-secondary"], fontSize: 11 }}
                   tickLine={false}
                   axisLine={{ stroke: colors["--color-elevated"] }}
+                  minTickGap={24}
                 />
                 <YAxis
                   unit="%"

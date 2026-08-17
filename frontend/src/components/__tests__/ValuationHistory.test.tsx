@@ -115,4 +115,11 @@ describe("ValuationHistory", () => {
     expect(within(currentReadings()).getByText("28.40")).toBeInTheDocument();
     expect(within(currentReadings()).queryByText("999.00")).not.toBeInTheDocument();
   });
+
+  it("renders time period tabs when data exists", () => {
+    renderChart(<ValuationHistory history={makeValuationHistory()} computed={[]} />);
+    for (const label of ["1Y", "3Y", "5Y", "Max"]) {
+      expect(screen.getByRole("tab", { name: label })).toBeInTheDocument();
+    }
+  });
 });

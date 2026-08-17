@@ -643,11 +643,13 @@ export type IndicatorPoint = {
   volume_ratio: number | null;
 };
 
-export type PriceRange = "1m" | "6m" | "1y" | "5y" | "max";
+export type PriceRange = "1w" | "1m" | "3m" | "6m" | "1y" | "3y" | "5y" | "max" | "all";
 
 export type PriceSeries = {
   symbol: string;
   range: string;
+  interval?: string;
+  history_start_date?: string | null;
   prices: PricePoint[];
   indicators: IndicatorPoint[];
   corporate_actions: CorporateAction[];

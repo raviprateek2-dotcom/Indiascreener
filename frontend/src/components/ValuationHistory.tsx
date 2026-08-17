@@ -43,13 +43,14 @@ import {
   YAxis,
 } from "recharts";
 
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 
 import { formatDate, formatRatio } from "@/lib/format";
 import type { ComputedValuationPoint, ValuationPoint } from "@/lib/types";
 import { useThemeColors } from "@/lib/useThemeColors";
 
 type MetricKey = "pe" | "ptb";
+type ValuationHorizon = "1y" | "3y" | "5y" | "max";
 
 type MergedPoint = {
   date: string;
@@ -59,6 +60,13 @@ type MergedPoint = {
   computed_pe: number | null;
   computed_ptb: number | null;
 };
+
+const HORIZONS: { key: ValuationHorizon; label: string; days: number | null }[] = [
+  { key: "1y", label: "1Y", days: 365 },
+  { key: "3y", label: "3Y", days: 1095 },
+  { key: "5y", label: "5Y", days: 1826 },
+  { key: "max", label: "Max", days: null },
+];
 
 // Token names, resolved per-render by useThemeColors -- see
 // ShareholdingTrend for the same pattern and why Recharts needs it
@@ -114,6 +122,22 @@ function mergeValuationSeries(
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/**
+ * Adaptive decimation algorithm: downsamples large multi-year/max
+ * datasets so Recharts renders lightweight SVG paths with instant response.
+ */
+function downsampleValuationPoints(points: MergedPoint[], targetCount = 280): MergedPoint[] {
+  if (points.length <= targetCount) return points;
+  const result: MergedPoint[] = [points[0]];
+  const step = (points.length - 2) / (targetCount - 2);
+  for (let i = 1; i < targetCount - 1; i++) {
+    const idx = Math.round(i * step);
+    if (points[idx]) result.push(points[idx]);
+  }
+  result.push(points[points.length - 1]);
+  return result;
+}
+
 function latestValue(history: ValuationPoint[], key: MetricKey): number | null {
   // Walk backwards to the most recent *present* value — the newest row
   // having a null for one metric shouldn't blank out that metric's
@@ -165,7 +189,7 @@ function MetricChart({
               tick={{ fill: colors["--color-text-secondary"], fontSize: 11 }}
               tickLine={false}
               axisLine={{ stroke: colors["--color-elevated"] }}
-              minTickGap={24}
+              minTickGap={28}
             />
             <YAxis
               stroke={colors["--color-text-secondary"]}
@@ -209,8 +233,6 @@ function MetricChart({
               stroke={color}
               strokeWidth={2}
               dot={false}
-              // Gaps stay gaps: a missing reading is not interpolated
-              // into a line that implies data we don't have.
               connectNulls={false}
               isAnimationActive={false}
             />
@@ -256,23 +278,63 @@ function ValuationHistoryComponent({
   history: ValuationPoint[];
   computed: ComputedValuationPoint[];
 }) {
+  const [horizon, setHorizon] = useState<ValuationHorizon>("max");
   const colors = useThemeColors(TOKENS);
-  const chartData = useMemo(() => mergeValuationSeries(history, computed), [history, computed]);
-  const hasComputed = computed.length > 0;
 
-  // Data-driven rather than hardcoded: if a verified EV/EBITDA source is
-  // ever added upstream, this note disappears on its own instead of
-  // becoming a stale lie.
+  const fullChartData = useMemo(() => mergeValuationSeries(history, computed), [history, computed]);
+
+  // Filter and downsample for the selected horizon
+  const displayChartData = useMemo(() => {
+    if (fullChartData.length === 0) return [];
+    const selected = HORIZONS.find((h) => h.key === horizon);
+    if (!selected || selected.days === null) {
+      return downsampleValuationPoints(fullChartData);
+    }
+    const latestDate = fullChartData[fullChartData.length - 1].date;
+    const cutoff = new Date(latestDate);
+    cutoff.setDate(cutoff.getDate() - selected.days);
+    const cutoffStr = cutoff.toISOString().slice(0, 10);
+    const filtered = fullChartData.filter((p) => p.date >= cutoffStr);
+    return downsampleValuationPoints(filtered);
+  }, [fullChartData, horizon]);
+
+  const hasComputed = computed.length > 0;
   const evEbitdaMissing = history.every((point) => point.ev_ebitda === null);
 
   return (
     <section className="flex flex-col gap-5 pt-10" aria-labelledby="valuation-heading">
-      <h2
-        id="valuation-heading"
-        className="font-display text-section-heading text-text-primary"
-      >
-        Valuation history
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2
+          id="valuation-heading"
+          className="font-display text-section-heading text-text-primary"
+        >
+          Valuation history
+        </h2>
+        {fullChartData.length > 0 ? (
+          <div role="tablist" aria-label="Valuation history period" className="flex gap-1">
+            {HORIZONS.map((h) => {
+              const selected = h.key === horizon;
+              return (
+                <button
+                  key={h.key}
+                  role="tab"
+                  type="button"
+                  aria-selected={selected}
+                  onClick={() => setHorizon(h.key)}
+                  className={[
+                    "rounded px-2.5 py-1 text-label uppercase transition-colors press-scale",
+                    selected
+                      ? "bg-elevated text-text-primary font-medium shadow-sm"
+                      : "text-text-secondary hover:text-text-primary hover:bg-elevated/50",
+                  ].join(" ")}
+                >
+                  {h.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
 
       {history.length === 0 && computed.length === 0 ? (
         <p className="rounded-md border border-border bg-surface px-4 py-6 text-body text-text-secondary">
@@ -280,12 +342,6 @@ function ValuationHistoryComponent({
         </p>
       ) : (
         <>
-          {/* Labelled group, same pattern as ShareholdingTrend's legend:
-              every section carrying an sr-only text alternative
-              necessarily duplicates its labels and values, so the
-              on-screen readings need their own named region to be
-              distinguishable — for screen readers first, and for tests
-              as a consequence. */}
           <div
             role="group"
             aria-label="Current valuation multiples"
@@ -297,21 +353,13 @@ function ValuationHistoryComponent({
                 label={m.label}
                 color={colors[m.token]}
                 dataKey={m.key}
-                data={chartData}
+                data={displayChartData}
                 current={latestValue(history, m.key)}
                 colors={colors}
               />
             ))}
           </div>
 
-          {/* The chart itself is aria-hidden (it's decorative relative
-              to the sr-only table below and the text current-value
-              readings above), so this is the only place a screen
-              reader user learns the dashed computed series exists at
-              all -- plain text, not a second 248-row table, matching
-              PriceChart.tsx's "a table of hundreds of points is not a
-              real accessible summary" reasoning for its own dense
-              series. */}
           {hasComputed ? (
             <p className="text-body text-text-secondary">
               The dashed line is computed from historical close price
@@ -325,9 +373,6 @@ function ValuationHistoryComponent({
             </p>
           ) : null}
 
-          {/* Said out loud rather than quietly omitted: people coming
-              from other screeners expect EV/EBITDA, and an absent row
-              looks like an oversight unless the absence is explained. */}
           {evEbitdaMissing ? (
             <p className="text-body text-text-secondary">
               EV/EBITDA is not shown — there is no verified source for it in

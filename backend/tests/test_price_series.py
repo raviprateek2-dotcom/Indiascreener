@@ -213,3 +213,36 @@ def test_prices_endpoint_400s_for_unknown_range(client: TestClient, db: Session)
     _seed_company(db)
     resp = client.get(f"/companies/{SYM}/prices?range=forever")
     assert resp.status_code == 400
+
+
+def test_prices_endpoint_400s_for_unknown_interval(client: TestClient, db: Session) -> None:
+    _seed_company(db)
+    resp = client.get(f"/companies/{SYM}/prices?range=1y&interval=hourly")
+    assert resp.status_code == 400
+
+
+def test_extended_ranges_and_interval_aggregation(client: TestClient, db: Session) -> None:
+    _seed_company(db)
+    db.add_all(
+        [
+            _with_ohlc(dt.date(2026, 7, 6), 100.0),
+            _with_ohlc(dt.date(2026, 7, 7), 102.0),
+            _with_ohlc(dt.date(2026, 7, 8), 104.0),
+            _with_ohlc(dt.date(2026, 7, 13), 110.0),
+        ]
+    )
+    db.commit()
+
+    # 1w range
+    res_1w = price_series.build_price_series(db, SYM, "1w", today=dt.date(2026, 7, 13))
+    assert res_1w is not None
+    assert res_1w["range"] == "1w"
+
+    # weekly aggregation
+    res_agg = price_series.build_price_series(
+        db, SYM, "max", interval="1w", today=dt.date(2026, 7, 13)
+    )
+    assert res_agg is not None
+    assert res_agg["interval"] == "1w"
+    assert len(res_agg["prices"]) == 2  # 2 weeks
+    assert res_agg["history_start_date"] == "2026-07-06"

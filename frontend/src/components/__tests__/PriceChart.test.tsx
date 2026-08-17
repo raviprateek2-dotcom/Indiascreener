@@ -77,7 +77,7 @@ vi.mock("lightweight-charts", () => ({
 describe("PriceChart", () => {
   it("offers every range as a tab, with 1Y selected by default", () => {
     renderChart(<PriceChart symbol="ZQTEST" initialSeries={makePriceSeries()} />);
-    for (const label of ["1M", "6M", "1Y", "5Y", "Max"]) {
+    for (const label of ["1W", "1M", "3M", "6M", "1Y", "3Y", "5Y", "Max"]) {
       expect(screen.getByRole("tab", { name: label })).toBeInTheDocument();
     }
     expect(screen.getByRole("tab", { name: "1Y" })).toHaveAttribute(

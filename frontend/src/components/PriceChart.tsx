@@ -59,11 +59,29 @@ type IndicatorVisibility = {
 };
 
 const RANGES: { key: PriceRange; label: string }[] = [
+  { key: "1w", label: "1W" },
   { key: "1m", label: "1M" },
+  { key: "3m", label: "3M" },
   { key: "6m", label: "6M" },
   { key: "1y", label: "1Y" },
+  { key: "3y", label: "3Y" },
   { key: "5y", label: "5Y" },
   { key: "max", label: "Max" },
+];
+
+const MONTH_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
 ];
 
 /**
@@ -122,6 +140,9 @@ function PriceChartComponent({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
+  const cacheRef = useRef<Record<string, PriceSeries>>(
+    initialSeries ? { "1y": initialSeries } : {},
+  );
   const { resolved } = useTheme();
 
   const [range, setRange] = useState<PriceRange>("1y");
@@ -139,21 +160,6 @@ function PriceChartComponent({
     [],
   );
 
-  /**
-   * One settled result rather than three loosely-coupled flags.
-   *
-   * `loading` is *derived* — "what's displayed isn't what's selected" —
-   * instead of being its own boolean set at the top of the effect. That
-   * removes the synchronous setState the effect used to do on every
-   * range change, which React flags (react-hooks/set-state-in-effect)
-   * because it triggers a cascading render.
-   *
-   * It also makes two previously-representable wrong states impossible:
-   * loading while already showing the selected range, and a stale
-   * `failed` left over from a period the reader has since switched away
-   * from. The symbol is part of the key so a navigation between company
-   * pages refetches rather than showing the previous company's prices.
-   */
   const [settled, setSettled] = useState<{
     symbol: string;
     range: PriceRange;
@@ -165,22 +171,25 @@ function PriceChartComponent({
   const failed = settled.failed;
   const loading = settled.symbol !== symbol || settled.range !== range;
 
-  // Range changes refetch through the same-origin proxy; the first
-  // render uses the server-fetched series so the page is complete
-  // without waiting on the client.
+  // Range changes fetch through the proxy, reusing cached ranges when available
   useEffect(() => {
     if (!loading) return;
 
+    if (cacheRef.current[range] && settled.symbol === symbol) {
+      setSettled({ symbol, range, series: cacheRef.current[range], failed: false });
+      return;
+    }
+
     let cancelled = false;
-    fetch(`/api/companies/${encodeURIComponent(symbol)}/prices?range=${range}`)
+    fetch(`/api/companies/${encodeURIComponent(symbol)}/prices?range=${range}&interval=auto`)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
       .then((data: PriceSeries) => {
-        if (!cancelled) setSettled({ symbol, range, series: data, failed: false });
+        if (!cancelled) {
+          cacheRef.current[range] = data;
+          setSettled({ symbol, range, series: data, failed: false });
+        }
       })
       .catch(() => {
-        // Keep whatever last loaded. Blanking the chart would take away
-        // context the reader already had, to report a failure the
-        // message below already states.
         if (!cancelled) {
           setSettled((prev) => ({ symbol, range, series: prev.series, failed: true }));
         }
@@ -189,7 +198,7 @@ function PriceChartComponent({
     return () => {
       cancelled = true;
     };
-  }, [symbol, range, loading]);
+  }, [symbol, range, loading, settled.symbol]);
 
   const summary = useMemo(() => (series ? summarise(series) : null), [series]);
 
@@ -197,10 +206,6 @@ function PriceChartComponent({
     const container = containerRef.current;
     if (!container || !series) return;
 
-    // Resolved here, not at module scope: the values depend on which
-    // theme class is on <html>, and `resolved` in the dependency list
-    // rebuilds the chart when that changes. Without it, switching to
-    // light mode leaves a dark chart on a white page until reload.
     const COLORS = chartColors();
 
     const chart = createChart(container, {
@@ -214,7 +219,27 @@ function PriceChartComponent({
         horzLines: { color: COLORS.grid },
       },
       rightPriceScale: { borderColor: COLORS.border },
-      timeScale: { borderColor: COLORS.border, timeVisible: false },
+      timeScale: {
+        borderColor: COLORS.border,
+        timeVisible: false,
+        tickMarkFormatter: (time: Time) => {
+          if (typeof time === "string") {
+            const parts = time.split("-");
+            if (parts.length === 3) {
+              const [y, m, d] = parts;
+              const monthName = MONTH_NAMES[parseInt(m, 10) - 1] || m;
+              if (range === "1w" || range === "1m") {
+                return `${parseInt(d, 10)} ${monthName}`;
+              }
+              if (range === "3m" || range === "6m" || range === "1y") {
+                return `${monthName} '${y.slice(2)}`;
+              }
+              return y;
+            }
+          }
+          return String(time);
+        },
+      },
       crosshair: { mode: CrosshairMode.Normal },
       autoSize: true,
     });
@@ -346,14 +371,13 @@ function PriceChartComponent({
     }
 
     chart.timeScale().fitContent();
-
     chart.timeScale().subscribeVisibleLogicalRangeChange(handleLogicalRangeChange);
 
     return () => {
       chart.remove();
       chartRef.current = null;
     };
-  }, [series, resolved, indicators.sma, indicators.ema, indicators.bollinger, handleLogicalRangeChange]);
+  }, [series, resolved, indicators.sma, indicators.ema, indicators.bollinger, range, handleLogicalRangeChange]);
 
   return (
     <section className="flex flex-col gap-5 pt-10" aria-labelledby="price-chart-heading">
@@ -364,7 +388,7 @@ function PriceChartComponent({
         >
           Price
         </h2>
-        <div role="tablist" aria-label="Chart period" className="flex gap-1">
+        <div role="tablist" aria-label="Chart period" className="flex flex-wrap gap-1">
           {RANGES.map((option) => {
             const selected = option.key === range;
             return (
@@ -375,10 +399,10 @@ function PriceChartComponent({
                 aria-selected={selected}
                 onClick={() => setRange(option.key)}
                 className={[
-                  "rounded px-3 py-1.5 text-label uppercase transition-colors",
+                  "rounded px-2.5 py-1 text-label uppercase transition-colors press-scale",
                   selected
-                    ? "bg-elevated text-text-primary"
-                    : "text-text-secondary hover:text-text-primary",
+                    ? "bg-elevated text-text-primary font-medium shadow-sm"
+                    : "text-text-secondary hover:text-text-primary hover:bg-elevated/50",
                 ].join(" ")}
               >
                 {option.label}
@@ -397,7 +421,7 @@ function PriceChartComponent({
           <div
             role="group"
             aria-label="Price summary for the selected period"
-            className="flex flex-wrap gap-x-6 gap-y-2"
+            className="flex flex-wrap items-center gap-x-6 gap-y-2"
           >
             <span className="text-label uppercase text-text-secondary">
               Latest{" "}
@@ -417,6 +441,14 @@ function PriceChartComponent({
                 {formatCurrency(summary?.low ?? null)}
               </span>
             </span>
+            {(range === "max" || range === "5y") && (series.history_start_date || summary?.from) ? (
+              <span className="text-label text-text-secondary border-l border-border pl-4">
+                Since inception:{" "}
+                <span className="text-text-primary font-medium">
+                  {formatDate(series.history_start_date ?? summary?.from)}
+                </span>
+              </span>
+            ) : null}
           </div>
 
           {series.indicators.length > 0 ? (
@@ -444,10 +476,10 @@ function PriceChartComponent({
                       setIndicators((prev) => ({ ...prev, [key]: !prev[key] }))
                     }
                     className={[
-                      "rounded border px-3 py-1 text-label transition-colors",
+                      "rounded border px-3 py-1 text-label transition-colors press-scale",
                       active
-                        ? "border-accent bg-accent/10 text-accent"
-                        : "border-border text-text-secondary hover:text-text-primary",
+                        ? "border-accent bg-accent/10 text-accent font-medium"
+                        : "border-border text-text-secondary hover:text-text-primary hover:bg-elevated/50",
                     ].join(" ")}
                   >
                     {label}
@@ -465,9 +497,14 @@ function PriceChartComponent({
               data-testid="price-chart-canvas"
             />
             {loading ? (
-              <p className="absolute right-2 top-2 text-label uppercase text-text-secondary">
-                Loading…
-              </p>
+              <div className="absolute inset-0 flex items-center justify-center rounded bg-base/50 backdrop-blur-xs transition-opacity">
+                <div className="flex items-center gap-2 rounded-full border border-border bg-surface px-4 py-1.5 shadow-sm">
+                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+                  <span className="text-label font-medium uppercase text-text-primary">
+                    Loading {range.toUpperCase()} data…
+                  </span>
+                </div>
+              </div>
             ) : null}
           </div>
 
@@ -500,9 +537,6 @@ function PriceChartComponent({
             </p>
           ) : null}
 
-          {/* The handover between line and candles, said out loud. A
-              reader who sees the chart change shape partway along
-              deserves to know why rather than guess at it. */}
           {!series.ohlc_complete ? (
             <p className="text-body text-text-secondary">
               {series.ohlc_points === 0
@@ -513,9 +547,6 @@ function PriceChartComponent({
             </p>
           ) : null}
 
-          {/* Text alternative: a summary, not 1,200 rows. See the file
-              docstring for why a full table would be worse for the users
-              it's supposed to help. */}
           <p className="sr-only">
             {summary
               ? `Price series for ${symbol} from ${formatDate(summary.from)} to ${formatDate(

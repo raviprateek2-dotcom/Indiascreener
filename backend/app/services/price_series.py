@@ -38,30 +38,40 @@ from sqlalchemy.orm import Session
 from app.models.core import Company
 from app.models.market_data import CorporateAction, PriceHistory, TechnicalIndicators
 
-# Ranges the UI offers. `max` deliberately has no bound rather than a
-# large number of days -- "everything we hold" is a different statement
-# from "the last N years", and only the former is honest about a company
-# whose history is shorter than the window.
+# Ranges the UI offers. `max` and `all` deliberately have no bound rather
+# than a large number of days -- "everything we hold" is a different
+# statement from "the last N years", and only the former is honest about
+# a company whose history is shorter than the window.
 RANGE_DAYS: dict[str, int | None] = {
+    "1w": 7,
     "1m": 30,
+    "3m": 90,
     "6m": 182,
     "1y": 365,
+    "3y": 1095,
     "5y": 1826,
     "max": None,
+    "all": None,
 }
 DEFAULT_RANGE = "1y"
+VALID_INTERVALS = {"1d", "1w", "1m", "auto"}
 
 
 class UnknownRangeError(ValueError):
     """Raised for a range key outside RANGE_DAYS."""
 
 
+class UnknownIntervalError(ValueError):
+    """Raised for an interval key outside VALID_INTERVALS."""
+
+
 def _start_date(range_key: str, today: dt.date) -> dt.date | None:
-    if range_key not in RANGE_DAYS:
+    range_norm = range_key.lower().strip()
+    if range_norm not in RANGE_DAYS:
         raise UnknownRangeError(
             f"Unknown range {range_key!r}; expected one of {sorted(RANGE_DAYS)}"
         )
-    days = RANGE_DAYS[range_key]
+    days = RANGE_DAYS[range_norm]
     return None if days is None else today - dt.timedelta(days=days)
 
 
@@ -109,10 +119,83 @@ def _indicator_row(row: TechnicalIndicators) -> dict:
     }
 
 
+def _aggregate_prices_and_indicators(
+    prices: list[dict],
+    indicators: list[dict],
+    interval: str,
+) -> tuple[list[dict], list[dict]]:
+    """Downsamples daily prices and indicators into weekly or monthly
+    buckets to keep multi-year / all-time payloads lean and responsive.
+
+    Bucket OHLC rules:
+    - date: last date in bucket
+    - open: first row's open (if available, else first row's close)
+    - high: maximum high (or close) in bucket
+    - low: minimum low (or close) in bucket
+    - close: last row's close
+    - volume: sum of volume in bucket
+    - has_ohlc: true if all rows in bucket have true OHLC
+    """
+    if not prices or interval == "1d":
+        return prices, indicators
+
+    def _bucket_key(date_str: str) -> str:
+        d = dt.date.fromisoformat(date_str)
+        if interval == "1w":
+            # ISO year and week number
+            iso_year, iso_week, _ = d.isocalendar()
+            return f"{iso_year}-W{iso_week:02d}"
+        if interval == "1m":
+            return f"{d.year}-{d.month:02d}"
+        return date_str
+
+    # Map indicators by date for quick lookup
+    indicator_by_date = {ind["date"]: ind for ind in indicators}
+
+    agg_prices: list[dict] = []
+    agg_indicators: list[dict] = []
+
+    # Group price rows by bucket
+    from itertools import groupby
+
+    for _, group in groupby(prices, key=lambda p: _bucket_key(p["date"])):
+        bucket_prices = list(group)
+        if not bucket_prices:
+            continue
+
+        last_p = bucket_prices[-1]
+        first_p = bucket_prices[0]
+
+        has_all_ohlc = all(p["has_ohlc"] for p in bucket_prices)
+        highs = [p["high"] for p in bucket_prices if p["high"] is not None]
+        lows = [p["low"] for p in bucket_prices if p["low"] is not None]
+        volumes = [p["volume"] for p in bucket_prices if p["volume"] is not None]
+
+        agg_p = {
+            "date": last_p["date"],
+            "open": first_p["open"] if has_all_ohlc else None,
+            "high": max(highs) if highs and has_all_ohlc else None,
+            "low": min(lows) if lows and has_all_ohlc else None,
+            "close": last_p["close"],
+            "volume": sum(volumes) if volumes else None,
+            "has_ohlc": has_all_ohlc,
+        }
+        agg_prices.append(agg_p)
+
+        # Match indicator for the bucket's final date, or latest available in bucket
+        for p in reversed(bucket_prices):
+            if p["date"] in indicator_by_date:
+                agg_indicators.append(indicator_by_date[p["date"]])
+                break
+
+    return agg_prices, agg_indicators
+
+
 def build_price_series(
     db: Session,
     symbol: str,
     range_key: str = DEFAULT_RANGE,
+    interval: str = "1d",
     today: dt.date | None = None,
 ) -> dict | None:
     """
@@ -124,16 +207,19 @@ def build_price_series(
 
     `today` is injectable so tests pin a date rather than depending on
     when the suite happens to run.
-
-    The existence check is a single indexed lookup on purpose: routing a
-    404 through build_company_detail would run all eight of its section
-    queries just to learn whether one row exists.
     """
     if db.query(Company.symbol).filter(Company.symbol == symbol).first() is None:
         return None
 
+    range_norm = range_key.lower().strip()
+    interval_norm = interval.lower().strip()
+    if interval_norm not in VALID_INTERVALS:
+        raise UnknownIntervalError(
+            f"Unknown interval {interval!r}; expected one of {sorted(VALID_INTERVALS)}"
+        )
+
     today = today or dt.date.today()
-    start = _start_date(range_key, today)
+    start = _start_date(range_norm, today)
 
     price_query = db.query(PriceHistory).filter(PriceHistory.symbol == symbol)
     indicator_query = db.query(TechnicalIndicators).filter(TechnicalIndicators.symbol == symbol)
@@ -148,19 +234,42 @@ def build_price_series(
     indicator_rows = indicator_query.order_by(TechnicalIndicators.date.asc()).all()
     action_rows = action_query.order_by(CorporateAction.action_date.asc()).all()
 
-    prices = [_price_row(r) for r in price_rows]
-    ohlc_count = sum(1 for p in prices if p["has_ohlc"])
+    raw_prices = [_price_row(r) for r in price_rows]
+    raw_indicators = [_indicator_row(r) for r in indicator_rows]
 
-    # The earliest date with true OHLC, so the client can label where
-    # candles begin instead of leaving the reader to infer why the chart
-    # changes shape partway along.
+    # Resolve automatic downsampling if interval is auto
+    effective_interval = interval_norm
+    if effective_interval == "auto":
+        if len(raw_prices) > 2500:
+            effective_interval = "1m"
+        elif len(raw_prices) > 1000:
+            effective_interval = "1w"
+        else:
+            effective_interval = "1d"
+
+    prices, indicators = _aggregate_prices_and_indicators(
+        raw_prices, raw_indicators, effective_interval
+    )
+
+    ohlc_count = sum(1 for p in prices if p["has_ohlc"])
     ohlc_from = next((p["date"] for p in prices if p["has_ohlc"]), None)
+
+    # Inception / earliest recorded history date for this symbol across all time
+    earliest_row = (
+        db.query(PriceHistory.date)
+        .filter(PriceHistory.symbol == symbol)
+        .order_by(PriceHistory.date.asc())
+        .first()
+    )
+    history_start_date = earliest_row[0].isoformat() if earliest_row else None
 
     return {
         "symbol": symbol,
-        "range": range_key,
+        "range": range_norm,
+        "interval": effective_interval,
+        "history_start_date": history_start_date,
         "prices": prices,
-        "indicators": [_indicator_row(r) for r in indicator_rows],
+        "indicators": indicators,
         "corporate_actions": [
             {
                 "action_date": r.action_date.isoformat(),
@@ -172,7 +281,5 @@ def build_price_series(
         "points": len(prices),
         "ohlc_points": ohlc_count,
         "ohlc_from": ohlc_from,
-        # Stated as data, not left for the client to work out, so every
-        # consumer explains the gap the same way.
         "ohlc_complete": ohlc_count == len(prices) and len(prices) > 0,
     }

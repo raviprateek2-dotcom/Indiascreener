@@ -19,6 +19,11 @@
   - Modernized `MetricLabel.tsx` to use render-time state resets instead of synchronous `useEffect` calls, eliminating React 19 anti-patterns.
   - Updated `CompanyActions.tsx`, `CompanyLogo.tsx`, and chart components (`MACDChart.tsx`, `RSIChart.tsx`, `VolumeChart.tsx`) for strict linting compliance.
   - Synchronized `StockDetailTabs.test.tsx` and `SnapshotExtras.tsx` for dynamic module imports.
+- **Complete Historical Data & Charting Upgrades (1W, 1M, 3M, 6M, 1Y, 3Y, 5Y, MAX)**:
+  - Upgraded backend `price_series.py` service and `/companies/{symbol}/prices` endpoint with full time horizon support (`1w`, `1m`, `3m`, `6m`, `1y`, `3y`, `5y`, `max`, `all`), interval downsampling (`1d`, `1w`, `1m`, `auto`), and inception metadata (`history_start_date`).
+  - Enhanced `PriceChart.tsx` with all 8 range tabs, client-side range caching for instant tab switching, dynamic X-axis tick formatters, loading skeleton overlays, and inception date disclosures.
+  - Upgraded `ValuationHistory.tsx` with time horizon selector tabs (`1Y`, `3Y`, `5Y`, `Max`) and adaptive LTTB decimation downsampling for smooth Recharts SVG rendering.
+  - Added X-axis collision avoidance (`minTickGap`) to `ShareholdingTrend.tsx`.
 - **Custom Branded 404 Not-Found Page & Search Indexing**:
   - Implemented custom, token-compliant `not-found.tsx` with quick recovery routes (`Explore Markets`, `Stock Screener`, `Learning Hub`) and `⌘K` search shortcut indicator.
   - Expanded `CommandPalette.tsx` searchable page registry with `Commodities`, `Discover Screens`, `About the Project`, `My Screens`, and `Account Settings`.
@@ -30,8 +35,8 @@
 
 ### Verification Metrics
 - **Docker Health**: All 6 core containers (`fp-frontend-1`, `fp-backend-1`, `fp-postgres-1`, `fp-redis-1`, `fp-worker-1`, `fp-pgbouncer-1`) running healthy.
-- **Vitest**: 61 / 61 test files passed (478 / 478 tests passed, 100% pass rate).
-- **Pytest (Backend)**: 575 / 575 tests passed (100% pass rate).
+- **Vitest**: 61 / 61 test files passed (479 / 479 tests passed, 100% pass rate).
+- **Pytest (Backend)**: 577 / 577 tests passed (100% pass rate).
 - **TypeScript**: `npx tsc --noEmit` clean with 0 errors.
 - **ESLint**: 0 errors, 0 warnings.
 

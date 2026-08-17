@@ -62,6 +62,10 @@ def get_company_prices(
         price_series.DEFAULT_RANGE,
         description=f"One of {sorted(price_series.RANGE_DAYS)}",
     ),
+    interval: str = Query(
+        "1d",
+        description=f"One of {sorted(price_series.VALID_INTERVALS)}",
+    ),
     db: Session = Depends(get_db),
 ) -> dict:
     """
@@ -71,8 +75,10 @@ def get_company_prices(
     whole page's data on every range change.
     """
     try:
-        series = price_series.build_price_series(db, symbol.upper(), range)
-    except price_series.UnknownRangeError as exc:
+        series = price_series.build_price_series(
+            db, symbol.upper(), range_key=range, interval=interval
+        )
+    except (price_series.UnknownRangeError, price_series.UnknownIntervalError) as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
     if series is None:

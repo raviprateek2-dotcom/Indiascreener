@@ -137,9 +137,7 @@ def send_daily_digest_email(
     ]
     news_lines = [f"{n['symbol']}: {n['title']}" for n in news]
     action_lines = [f"{a['symbol']}: {a['type']} on {a['action_date']}" for a in upcoming_actions]
-    screen_lines = [
-        f"\"{s['screen_name']}\": {', '.join(s['new_symbols'])}" for s in screen_changes
-    ]
+    screen_lines = [f'"{s["screen_name"]}": {", ".join(s["new_symbols"])}' for s in screen_changes]
 
     total = len(move_lines) + len(news_lines) + len(action_lines) + len(screen_lines)
     subject = f"Your IndiScreener morning digest ({total} update{'s' if total != 1 else ''})"

@@ -461,7 +461,7 @@ def test_roce_observation_all_years_above_threshold(db: Session) -> None:
     ]
     obs = company_detail._roce_threshold_observation(annual_rows)
     assert obs == (
-        "ROCE above 20% in each of the last 3 financial years " "(2023-2024, 2024-2025, 2025-2026)."
+        "ROCE above 20% in each of the last 3 financial years (2023-2024, 2024-2025, 2025-2026)."
     )
 
 

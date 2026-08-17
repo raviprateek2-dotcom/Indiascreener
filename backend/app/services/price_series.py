@@ -32,6 +32,7 @@ from a date cutoff, so it stays correct if backfill policy ever changes.
 from __future__ import annotations
 
 import datetime as dt
+from typing import Any
 
 from sqlalchemy.orm import Session
 
@@ -282,4 +283,98 @@ def build_price_series(
         "ohlc_points": ohlc_count,
         "ohlc_from": ohlc_from,
         "ohlc_complete": ohlc_count == len(prices) and len(prices) > 0,
+    }
+
+
+def build_rebased_compare_series(
+    db: Session,
+    symbols: list[str],
+    range_key: str = "1y",
+    include_benchmark: bool = True,
+) -> dict:
+    """
+    Normalizes historical price series for multiple symbols + benchmark to 100.0 on start date.
+    Allows institutional visual performance comparisons across custom time horizons.
+    """
+    days = RANGE_DAYS.get(range_key.lower(), 365)
+    cutoff = (dt.date.today() - dt.timedelta(days=days)) if days else None
+
+    # Fetch price history for all requested symbols
+    query = db.query(PriceHistory.symbol, PriceHistory.date, PriceHistory.close)
+    if cutoff:
+        query = query.filter(PriceHistory.date >= cutoff)
+    rows = query.filter(PriceHistory.symbol.in_(symbols)).order_by(PriceHistory.date.asc()).all()
+
+    # Organize by symbol
+    sym_series: dict[str, dict[str, float]] = {s: {} for s in symbols}
+    all_dates_set: set[str] = set()
+
+    for sym, d, close in rows:
+        if close is not None and float(close) > 0:
+            d_str = d.isoformat()
+            sym_series[sym][d_str] = float(close)
+            all_dates_set.add(d_str)
+
+    # Benchmark: Nifty 500
+    if include_benchmark:
+        from app.models.market_data import IndexHistory
+
+        b_query = db.query(IndexHistory.date, IndexHistory.close).filter(
+            IndexHistory.index_name == "NIFTY500"
+        )
+        if cutoff:
+            b_query = b_query.filter(IndexHistory.date >= cutoff)
+        b_rows = b_query.order_by(IndexHistory.date.asc()).all()
+
+        sym_series["NIFTY500"] = {}
+        for d, close in b_rows:
+            if close is not None and float(close) > 0:
+                d_str = d.isoformat()
+                sym_series["NIFTY500"][d_str] = float(close)
+                all_dates_set.add(d_str)
+
+    sorted_dates = sorted(all_dates_set)
+    if not sorted_dates:
+        return {"symbols": symbols, "range": range_key, "timeline": [], "returns": {}}
+
+    # Find base values on start date
+    base_values: dict[str, float] = {}
+    for sym, date_map in sym_series.items():
+        for d in sorted_dates:
+            if d in date_map:
+                base_values[sym] = date_map[d]
+                break
+
+    # Build normalized timeline
+    timeline = []
+    for d in sorted_dates:
+        entry: dict[str, Any] = {"date": d}
+        for sym, date_map in sym_series.items():
+            base = base_values.get(sym)
+            curr = date_map.get(d)
+            if base and curr and base > 0:
+                entry[sym] = round((curr / base) * 100.0, 2)
+            else:
+                entry[sym] = None
+        timeline.append(entry)
+
+    # Compute overall period returns %
+    returns: dict[str, float] = {}
+    for sym, date_map in sym_series.items():
+        base = base_values.get(sym)
+        last_val = None
+        for d in reversed(sorted_dates):
+            if d in date_map:
+                last_val = date_map[d]
+                break
+        if base and last_val and base > 0:
+            returns[sym] = round(((last_val - base) / base) * 100.0, 2)
+        else:
+            returns[sym] = 0.0
+
+    return {
+        "symbols": symbols,
+        "range": range_key,
+        "timeline": timeline,
+        "returns": returns,
     }

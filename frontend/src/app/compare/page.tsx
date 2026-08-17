@@ -9,21 +9,23 @@ import type { Metadata } from "next";
 
 import { CompareCompanyPicker } from "@/components/CompareCompanyPicker";
 import { CompareTable } from "@/components/CompareTable";
+import { CompareRebasedChart } from "@/components/CompareRebasedChart";
 import { Disclaimer } from "@/components/Disclaimer";
 import {
   MAX_COMPARE_SYMBOLS,
   MIN_COMPARE_SYMBOLS,
   fetchCustomCompare,
+  fetchRebasedCompare,
 } from "@/lib/api";
 
 type PageProps = {
-  searchParams: Promise<{ symbols?: string }>;
+  searchParams: Promise<{ symbols?: string; range?: string }>;
 };
 
 export const metadata: Metadata = {
   title: "Compare Companies",
   description:
-    "Compare fundamentals for 2-4 Nifty 250 companies side by side. Informational only — not investment advice.",
+    "Compare fundamentals and normalized performance for 2-4 Nifty 500 companies side by side. Informational only — not investment advice.",
 };
 
 function parseSymbols(raw: string | undefined): string[] {
@@ -32,8 +34,6 @@ function parseSymbols(raw: string | undefined): string[] {
     .split(",")
     .map((s) => s.trim().toUpperCase())
     .filter(Boolean);
-  // Dedupe preserving order, mirroring the backend so the count check
-  // here and there agree on what "distinct symbols" means.
   return [...new Set(parsed)];
 }
 
@@ -46,21 +46,28 @@ function Explanation({ children }: { children: React.ReactNode }) {
 }
 
 export default async function ComparePage({ searchParams }: PageProps) {
-  const { symbols: raw } = await searchParams;
+  const { symbols: raw, range: rangeParam } = await searchParams;
   const symbols = parseSymbols(raw);
+  const range = rangeParam || "1y";
 
   const outOfRange =
     symbols.length < MIN_COMPARE_SYMBOLS || symbols.length > MAX_COMPARE_SYMBOLS;
-  const compare = outOfRange ? null : await fetchCustomCompare(symbols);
+
+  const [compare, rebased] = outOfRange
+    ? [null, null]
+    : await Promise.all([
+        fetchCustomCompare(symbols).catch(() => null),
+        fetchRebasedCompare(symbols, range).catch(() => null),
+      ]);
 
   return (
     <main id="main-content" className="mx-auto max-w-7xl px-6 py-10 lg:px-8 lg:py-14 flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <h1 className="font-display text-section-heading text-text-primary">
-          Compare companies
+          Compare Companies Studio
         </h1>
         <p className="text-body text-text-secondary">
-          Analyze business models, valuations, margin trends, and balance sheets side by side.
+          Analyze relative price outperformance, valuation multiples, margin trends, and balance sheets side by side.
         </p>
       </div>
 
@@ -69,6 +76,10 @@ export default async function ComparePage({ searchParams }: PageProps) {
         minSymbols={MIN_COMPARE_SYMBOLS}
         maxSymbols={MAX_COMPARE_SYMBOLS}
       />
+
+      {rebased && rebased.timeline.length > 0 && (
+        <CompareRebasedChart data={rebased} activeRange={range} />
+      )}
 
       <div>
         {symbols.length === 0 ? (
@@ -94,3 +105,4 @@ export default async function ComparePage({ searchParams }: PageProps) {
     </main>
   );
 }
+

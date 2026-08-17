@@ -30,10 +30,10 @@ formula.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 
 
-class MetricCategory(str, Enum):
+class MetricCategory(StrEnum):
     FUNDAMENTAL = "fundamental"
     TECHNICAL = "technical"
     VALUATION = "valuation"

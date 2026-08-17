@@ -1,0 +1,28 @@
+﻿# Development artifacts — never in the production image
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+
+# Tests — not needed at runtime
+tests/
+scripts/
+
+# Local secrets — these must never leak into an image layer
+.env
+.env.local
+.env.*.local
+
+# Editor / OS cruft
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Docker build artifacts
+*.log

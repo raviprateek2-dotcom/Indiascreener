@@ -22,7 +22,7 @@ user-supplied JSON. It does two passes on purpose, in this order:
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, TypeAdapter, model_validator
@@ -41,7 +41,7 @@ class UnknownMetricError(Exception):
     pass
 
 
-class Operator(str, Enum):
+class Operator(StrEnum):
     LT = "lt"
     LTE = "lte"
     GT = "gt"

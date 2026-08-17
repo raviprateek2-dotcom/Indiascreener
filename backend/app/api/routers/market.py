@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
 from app.core.disclaimers import SCREENING_DISCLAIMER
-from app.services import market_pulse
+from app.services import market_pulse, sector_rotation, technical_scanner
 from app.services.screener.snapshot import get_cached_snapshot
 
 router = APIRouter(prefix="/market", tags=["market"])
@@ -41,6 +41,36 @@ def get_market_breadth(db: Session = Depends(get_db)) -> dict:
     breadth["snapshot_refreshed_at"] = refreshed_at
     breadth["disclaimer"] = SCREENING_DISCLAIMER
     return breadth
+
+
+@router.get("/sectors/matrix")
+def get_sector_matrix(db: Session = Depends(get_db)) -> dict:
+    """
+    10-Sector Multi-Horizon Performance & Alpha Matrix vs Nifty 500.
+    """
+    data = sector_rotation.build_sector_matrix(db)
+    data["disclaimer"] = SCREENING_DISCLAIMER
+    return data
+
+
+@router.get("/institutional-flows")
+def get_institutional_flows(db: Session = Depends(get_db)) -> dict:
+    """
+    FII & DII Ownership Trends across trailing 4 quarters.
+    """
+    data = sector_rotation.build_institutional_ownership_trends(db)
+    data["disclaimer"] = SCREENING_DISCLAIMER
+    return data
+
+
+@router.get("/technical-signals")
+def get_technical_signals(db: Session = Depends(get_db)) -> dict:
+    """
+    Quantitative breakout signals: Golden Cross, 52W High Breakouts, Bollinger Squeeze, RSI/MACD.
+    """
+    signals = technical_scanner.scan_technical_signals(db)
+    signals["disclaimer"] = SCREENING_DISCLAIMER
+    return signals
 
 
 @router.get("/heatmap")
@@ -104,7 +134,6 @@ def get_briefing(db: Session = Depends(get_db)) -> dict:
 
 @router.get("/commodities")
 def get_commodities(db: Session = Depends(get_db)) -> dict:
-    return {
-        "commodities": market_pulse.build_commodities(db),
-        "disclaimer": SCREENING_DISCLAIMER,
-    }
+    commodities = market_pulse.build_commodities(db)
+    commodities["disclaimer"] = SCREENING_DISCLAIMER
+    return commodities

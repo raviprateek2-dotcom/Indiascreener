@@ -19,7 +19,13 @@ import { Disclaimer } from "@/components/Disclaimer";
 import { Observations } from "@/components/Observations";
 import { SnapshotHeader } from "@/components/SnapshotHeader";
 import { StockDetailTabs } from "@/components/StockDetailTabs";
-import { fetchCompanyDetail, fetchPriceSeries } from "@/lib/api";
+import {
+  fetchCompanyDetail,
+  fetchCompanyForensics,
+  fetchCompanyValuationBands,
+  fetchCompanyValuationModels,
+  fetchPriceSeries,
+} from "@/lib/api";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
@@ -27,7 +33,6 @@ type PageProps = {
 
 function parseSymbolFromSlug(slug: string): string {
   const decoded = decodeURIComponent(slug).trim();
-  // Split on the boundary where lowercase slug begins: e.g. "BAJAJ-AUTO-bajaj-auto-ltd" -> "BAJAJ-AUTO"
   const parts = decoded.split(/-(?=[a-z])/);
   return (parts[0] || decoded).toUpperCase();
 }
@@ -43,10 +48,6 @@ export async function generateMetadata({
     return { title: "Company Not Found" };
   }
 
-  // Deliberately factual and free of any signal language — this text is
-  // what gets syndicated into link previews, and CLAUDE.md rule 4's
-  // informational-only posture has to hold there too, where the on-page
-  // disclaimer isn't visible.
   const description = [
     `${company.name} (${company.symbol})`,
     company.industry,
@@ -76,11 +77,14 @@ export async function generateMetadata({
 export default async function CompanyDetailPage({ params }: PageProps) {
   const { slug } = await params;
   const symbol = parseSymbolFromSlug(slug);
-  // Fetched together rather than sequentially -- the chart's first
-  // render shouldn't wait on the detail request to finish.
-  const [company, priceSeries] = await Promise.all([
+
+  // Parallel server fetch of core company detail, price series, forensics, DCF model, and valuation bands
+  const [company, priceSeries, forensics, valuationModels, valuationBands] = await Promise.all([
     fetchCompanyDetail(symbol),
-    fetchPriceSeries(symbol, "1y"),
+    fetchPriceSeries(symbol, "1y").catch(() => null),
+    fetchCompanyForensics(symbol).catch(() => null),
+    fetchCompanyValuationModels(symbol).catch(() => null),
+    fetchCompanyValuationBands(symbol).catch(() => null),
   ]);
 
   if (!company) {
@@ -172,7 +176,13 @@ export default async function CompanyDetailPage({ params }: PageProps) {
       />
 
       {/* Tabbed sections */}
-      <StockDetailTabs company={company} priceSeries={priceSeries} />
+      <StockDetailTabs
+        company={company}
+        priceSeries={priceSeries}
+        forensics={forensics}
+        valuationModels={valuationModels}
+        valuationBands={valuationBands}
+      />
 
       <div className="mt-12">
         <Disclaimer />

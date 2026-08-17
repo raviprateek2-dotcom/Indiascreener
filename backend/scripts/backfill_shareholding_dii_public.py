@@ -48,13 +48,19 @@ from app.models.fundamentals import ShareholdingPattern
 def main() -> None:
     db = SessionLocal()
     try:
-        rows = db.query(ShareholdingPattern).order_by(ShareholdingPattern.symbol, ShareholdingPattern.as_of_date).all()
+        rows = (
+            db.query(ShareholdingPattern)
+            .order_by(ShareholdingPattern.symbol, ShareholdingPattern.as_of_date)
+            .all()
+        )
 
         # Most recent real (dii_pct IS NOT NULL) row per symbol.
         references: dict[str, ShareholdingPattern] = {}
         for row in rows:
             if row.dii_pct is not None:
-                references[row.symbol] = row  # rows are date-ascending, so last write wins = most recent
+                references[row.symbol] = (
+                    row  # rows are date-ascending, so last write wins = most recent
+                )
 
         backfilled = 0
         skipped = 0

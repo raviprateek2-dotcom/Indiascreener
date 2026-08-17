@@ -76,8 +76,7 @@ def upgrade() -> None:
     op.create_check_constraint(
         "ck_alerts_exactly_one_of_symbol_screen_id",
         "alerts",
-        "(symbol IS NOT NULL AND screen_id IS NULL) "
-        "OR (symbol IS NULL AND screen_id IS NOT NULL)",
+        "(symbol IS NOT NULL AND screen_id IS NULL) OR (symbol IS NULL AND screen_id IS NOT NULL)",
         schema="users",
     )
     op.add_column(

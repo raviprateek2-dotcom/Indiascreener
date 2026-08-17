@@ -62,6 +62,7 @@ function pushRecent(entry: RecentEntry) {
 
 const PAGES: { label: string; href: string; privateLink?: boolean }[] = [
   { label: "Home", href: "/" },
+  { label: "Markets & Sector Rotation", href: "/market" },
   { label: "Screener", href: "/screener" },
   { label: "Compare", href: "/compare" },
   { label: "Funds", href: "/funds" },
@@ -241,19 +242,24 @@ export function CommandPalette() {
                 {companies.map((c) => (
                   <Command.Item
                     key={c.symbol}
-                    value={`stock ${c.symbol} ${c.name}`}
+                    value={`stock ${c.symbol} ${c.name} ${c.industry || ""}`}
                     onSelect={() =>
                       go(`/stocks/${createStockSlug(c.symbol, c.name)}`, {
                         label: c.name,
-                        sublabel: c.symbol,
+                        sublabel: `${c.symbol} • ${c.industry || "Stock"}`,
                         href: `/stocks/${createStockSlug(c.symbol, c.name)}`,
                       })
                     }
                     className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-body text-text-primary aria-selected:bg-elevated"
                   >
                     <CompanyLogo symbol={c.symbol} name={c.name} size={24} />
-                    <span className="min-w-0 truncate">{c.name}</span>
-                    <span className="ml-auto shrink-0 tabular-nums text-label text-text-secondary">
+                    <div className="flex min-w-0 flex-col">
+                      <span className="truncate font-medium">{c.name}</span>
+                      {c.industry ? (
+                        <span className="truncate text-[11px] text-text-secondary">{c.industry}</span>
+                      ) : null}
+                    </div>
+                    <span className="ml-auto shrink-0 rounded border border-border px-1.5 py-0.5 text-xs font-semibold tabular-nums text-text-secondary">
                       {c.symbol}
                     </span>
                   </Command.Item>

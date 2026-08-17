@@ -1,21 +1,13 @@
 "use client";
 
-/**
- * Tabbed information architecture for the Company Detail Page — V2 Platform Upgrade.
- *
- * Groups 14 dense sections into 5 clean, focused tabs:
- * 1. Overview (Chart, Extras/Scores, DuPont, Valuation, Peers)
- * 2. Financials (Comprehensive Annual/Quarterly tables)
- * 3. Shareholding (Promoter, FII, DII, Public trends)
- * 4. Corporate (Actions timeline, Dividends, Announcements)
- * 5. News (Curated company news feed)
- *
- * Synchronizes with URL hash (#overview, #financials, etc.) for deep linking and sharing.
- * Uses useSyncExternalStore with getServerSnapshot to prevent SSR hydration mismatches.
- */
-
 import { useState, useSyncExternalStore } from "react";
-import type { CompanyDetail, PriceSeries } from "@/lib/types";
+import type {
+  CompanyDetail,
+  PriceSeries,
+  CompanyForensicsResponse,
+  ValuationModelsResponse,
+  ValuationBandsResponse,
+} from "@/lib/types";
 
 import { Announcements } from "@/components/Announcements";
 import { CorporateActionsTimeline } from "@/components/CorporateActionsTimeline";
@@ -23,6 +15,12 @@ import { DividendHistory } from "@/components/DividendHistory";
 import { NewsFeed } from "@/components/NewsFeed";
 import { PeerComparison } from "@/components/PeerComparison";
 import { SnapshotExtrasSection } from "@/components/SnapshotExtras";
+import { ForensicScorecard } from "@/components/ForensicScorecard";
+import { QVGMBadges } from "@/components/QVGMBadges";
+import { FinancialHealthSummary } from "@/components/FinancialHealthSummary";
+import { DcfCalculator } from "@/components/DcfCalculator";
+import { ValuationBandsChart } from "@/components/ValuationBandsChart";
+import { FactsheetModal } from "@/components/FactsheetModal";
 import {
   PriceChart,
   FinancialsTable,
@@ -31,7 +29,7 @@ import {
   ValuationHistory,
 } from "@/components/ClientDynamicComponents";
 
-export type TabId = "overview" | "financials" | "shareholding" | "corporate" | "news";
+export type TabId = "overview" | "valuation" | "forensics" | "financials" | "shareholding" | "corporate" | "news";
 
 interface TabConfig {
   id: TabId;
@@ -40,6 +38,8 @@ interface TabConfig {
 
 const TABS: TabConfig[] = [
   { id: "overview", label: "Overview" },
+  { id: "valuation", label: "Intrinsic Valuation & DCF" },
+  { id: "forensics", label: "Forensic Audit & Health" },
   { id: "financials", label: "Financials" },
   { id: "shareholding", label: "Shareholding" },
   { id: "corporate", label: "Corporate Actions & Filings" },
@@ -70,9 +70,15 @@ function subscribeHash(callback: () => void) {
 export function StockDetailTabs({
   company,
   priceSeries,
+  forensics,
+  valuationModels,
+  valuationBands,
 }: {
   company: CompanyDetail;
   priceSeries: PriceSeries | null;
+  forensics?: CompanyForensicsResponse | null;
+  valuationModels?: ValuationModelsResponse | null;
+  valuationBands?: ValuationBandsResponse | null;
 }) {
   const hashTab = useSyncExternalStore(subscribeHash, getHashSnapshot, getHashServerSnapshot);
   const [selectedTab, setSelectedTab] = useState<TabId | null>(null);
@@ -88,8 +94,8 @@ export function StockDetailTabs({
 
   return (
     <div className="flex flex-col gap-6 pt-6">
-      {/* Sticky Tab Bar */}
-      <div className="sticky top-0 z-20 -mx-6 bg-base/95 px-6 py-2.5 backdrop-blur border-b border-border sm:-mx-8 sm:px-8">
+      {/* Sticky Tab Bar & Action Deck */}
+      <div className="sticky top-0 z-20 -mx-6 bg-base/95 px-6 py-2.5 backdrop-blur border-b border-border sm:-mx-8 sm:px-8 flex items-center justify-between gap-4">
         <nav
           role="tablist"
           aria-label="Company sections"
@@ -118,6 +124,11 @@ export function StockDetailTabs({
             );
           })}
         </nav>
+
+        {/* 1-Click Institutional Factsheet PDF */}
+        <div className="hidden sm:block shrink-0">
+          <FactsheetModal company={company} forensics={forensics} valuation={valuationModels} />
+        </div>
       </div>
 
       {/* Tab Panels */}
@@ -131,6 +142,8 @@ export function StockDetailTabs({
           className={activeTab === "overview" ? "flex flex-col gap-8 animate-fade-in" : "hidden"}
         >
           <PriceChart symbol={company.symbol} initialSeries={priceSeries} />
+          {forensics && <QVGMBadges qvgm={forensics.qvgm_scores} />}
+          {forensics && <FinancialHealthSummary health={forensics.financial_health} />}
           <SnapshotExtrasSection extras={company.snapshot_extras} />
           <DuPontBreakdown dupont={company.dupont} />
           <ValuationHistory
@@ -144,7 +157,32 @@ export function StockDetailTabs({
           />
         </div>
 
-        {/* 2. Financials Tab */}
+        {/* 2. Intrinsic Valuation & DCF Tab */}
+        <div
+          role="tabpanel"
+          id="panel-valuation"
+          aria-labelledby="tab-valuation"
+          hidden={activeTab !== "valuation"}
+          className={activeTab === "valuation" ? "flex flex-col gap-8 animate-fade-in" : "hidden"}
+        >
+          {valuationModels && <DcfCalculator initialData={valuationModels} symbol={company.symbol} />}
+          {valuationBands && <ValuationBandsChart data={valuationBands} />}
+        </div>
+
+        {/* 3. Forensic Audit & Health Tab */}
+        <div
+          role="tabpanel"
+          id="panel-forensics"
+          aria-labelledby="tab-forensics"
+          hidden={activeTab !== "forensics"}
+          className={activeTab === "forensics" ? "flex flex-col gap-8 animate-fade-in" : "hidden"}
+        >
+          {forensics && <ForensicScorecard forensics={forensics} />}
+          {forensics && <QVGMBadges qvgm={forensics.qvgm_scores} />}
+          {forensics && <FinancialHealthSummary health={forensics.financial_health} />}
+        </div>
+
+        {/* 4. Financials Tab */}
         <div
           role="tabpanel"
           id="panel-financials"
@@ -155,7 +193,7 @@ export function StockDetailTabs({
           <FinancialsTable financials={company.financials} />
         </div>
 
-        {/* 3. Shareholding Tab */}
+        {/* 5. Shareholding Tab */}
         <div
           role="tabpanel"
           id="panel-shareholding"
@@ -166,7 +204,7 @@ export function StockDetailTabs({
           <ShareholdingTrend shareholding={company.shareholding} />
         </div>
 
-        {/* 4. Corporate Actions & Filings Tab */}
+        {/* 6. Corporate Actions & Filings Tab */}
         <div
           role="tabpanel"
           id="panel-corporate"
@@ -179,7 +217,7 @@ export function StockDetailTabs({
           <CorporateActionsTimeline actions={company.corporate_actions} />
         </div>
 
-        {/* 5. News Tab */}
+        {/* 7. News Tab */}
         <div
           role="tabpanel"
           id="panel-news"

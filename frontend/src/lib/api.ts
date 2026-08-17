@@ -13,6 +13,7 @@
  * "use client" module.
  */
 
+import type * as types from "./types";
 import type {
   ArticleDetail,
   ArticleList,
@@ -253,3 +254,80 @@ export async function fetchArticleDetail(slug: string): Promise<ArticleDetail | 
   }
   return schemas.articleDetailSchema.parse(await res.json()) as ArticleDetail;
 }
+
+// --- Institutional Financial Terminal APIs ---------------------------------
+
+export async function fetchCompanyForensics(symbol: string): Promise<types.CompanyForensicsResponse | null> {
+  const res = await fetch(`${apiBaseUrl()}/companies/${encodeURIComponent(symbol.toUpperCase())}/forensics`, {
+    next: { revalidate: 300 },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Forensics failed for ${symbol}: ${res.status}`);
+  return (await res.json()) as types.CompanyForensicsResponse;
+}
+
+export async function fetchCompanyValuationModels(
+  symbol: string,
+  wacc?: number,
+  terminalGrowth?: number,
+  revenueGrowth?: number,
+): Promise<types.ValuationModelsResponse | null> {
+  const params = new URLSearchParams();
+  if (wacc !== undefined) params.set("wacc", String(wacc));
+  if (terminalGrowth !== undefined) params.set("terminal_growth", String(terminalGrowth));
+  if (revenueGrowth !== undefined) params.set("revenue_growth", String(revenueGrowth));
+
+  const qs = params.toString() ? `?${params.toString()}` : "";
+  const res = await fetch(`${apiBaseUrl()}/companies/${encodeURIComponent(symbol.toUpperCase())}/valuation-models${qs}`, {
+    next: { revalidate: 300 },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Valuation models failed for ${symbol}: ${res.status}`);
+  return (await res.json()) as types.ValuationModelsResponse;
+}
+
+export async function fetchCompanyValuationBands(symbol: string): Promise<types.ValuationBandsResponse | null> {
+  const res = await fetch(`${apiBaseUrl()}/companies/${encodeURIComponent(symbol.toUpperCase())}/valuation-bands`, {
+    next: { revalidate: 300 },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Valuation bands failed for ${symbol}: ${res.status}`);
+  return (await res.json()) as types.ValuationBandsResponse;
+}
+
+export async function fetchRebasedCompare(
+  symbols: string[],
+  range = "1y",
+): Promise<types.RebasedCompareResponse | null> {
+  const query = encodeURIComponent(symbols.join(","));
+  const res = await fetch(`${apiBaseUrl()}/companies/compare/rebased?symbols=${query}&range=${range}`, {
+    next: { revalidate: 300 },
+  });
+  if (!res.ok) return null;
+  return (await res.json()) as types.RebasedCompareResponse;
+}
+
+export async function fetchSectorMatrix(): Promise<types.SectorMatrixResponse> {
+  const res = await fetch(`${apiBaseUrl()}/market/sectors/matrix`, {
+    next: { revalidate: 180 },
+  });
+  if (!res.ok) throw new Error(`Sector matrix failed: ${res.status}`);
+  return (await res.json()) as types.SectorMatrixResponse;
+}
+
+export async function fetchInstitutionalFlows(): Promise<types.InstitutionalFlowResponse> {
+  const res = await fetch(`${apiBaseUrl()}/market/institutional-flows`, {
+    next: { revalidate: 300 },
+  });
+  if (!res.ok) throw new Error(`Institutional flows failed: ${res.status}`);
+  return (await res.json()) as types.InstitutionalFlowResponse;
+}
+
+export async function fetchTechnicalSignals(): Promise<types.TechnicalSignalsResponse> {
+  const res = await fetch(`${apiBaseUrl()}/market/technical-signals`, {
+    next: { revalidate: 120 },
+  });
+  if (!res.ok) throw new Error(`Technical signals failed: ${res.status}`);
+  return (await res.json()) as types.TechnicalSignalsResponse;
+}
+

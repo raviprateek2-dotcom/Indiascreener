@@ -1,5 +1,47 @@
 # Project Status
 
+## Session: Advanced Institutional Financial Terminal Transformation — Completed & Verified
+
+### Executive Accomplishments
+- **Forensic Accounting & Multi-Factor Scoring Engine (`app.services.forensic_scores` & `app.services.factor_rankings`)**:
+  - **Piotroski F-Score (0–9)**: Precise 9-criteria financial health scorecard evaluating Profitability (Net Income, Operating Cash Flow, ROA Expansion, Quality of Earnings Accruals), Leverage & Liquidity (Long-Term Debt Trend, Current Ratio, Share Dilution), and Operating Efficiency (Gross Margin Expansion, Asset Turnover).
+  - **Altman Z''-Score (Distress Risk)**: Implemented the Emerging Markets 4-variable distress prediction model ($Z'' = 6.56X_1 + 3.26X_2 + 6.72X_3 + 1.05X_4$), categorizing companies into Safe Zone ($> 2.60$), Grey Zone ($1.10 - 2.60$), or Distress Zone ($< 1.10$).
+  - **Beneish M-Score (Earnings Manipulation Risk)**: 5-variable statistical model ($M = -4.84 + 0.920 \cdot DSRI + 0.528 \cdot GMI + 0.404 \cdot AQI + 0.892 \cdot SGI + 0.115 \cdot DEPI$) identifying aggressive revenue recognition and earnings distortion.
+  - **CAMEL Scorecard for Banking/NBFCs**: Specialized financial evaluation for banks covering Capital Adequacy (CAR), Asset Quality (NPA trends), Management Efficiency (Cost-to-Income), Earnings (NIM, ROA), and Liquidity (LCR).
+  - **QVGM Factor Percentile Ranks (0–100)**: Quantitative composite factor percentile scoring across Quality, Value, Growth, and Momentum vs sector and entire 500-stock universe.
+- **Intrinsic Valuation & Scenario Modeling Studio (`app.services.valuation_models`)**:
+  - **2-Stage Discounted Cash Flow (DCF)**: Interactive model with tunable WACC (8%–18%), 5Y growth rates, terminal growth rates (2%–7%), 5-year cash flow projection tables, and a 2D $5 \times 5$ sensitivity matrix.
+  - **Reverse DCF (Market Implied Growth)**: Back-calculates the exact 5-year FCF CAGR priced into the current market price, benchmarking against historical 3-year CAGR to evaluate market expectations.
+  - **Benjamin Graham Number & Peter Lynch Fair Value Multiples**: Rule-of-thumb valuation multiples ($V_{Graham} = \sqrt{22.5 \times EPS \times BVPS}$, $V_{Lynch} = EPS \times PEG \times Growth$) with margin of safety calculations.
+  - **Valuation Bands (+/- 1-sigma, 2-sigma Corridors)**: Statistical P/E and P/B valuation corridors overlaid directly on historical closing prices over trailing 1-year and 3-year windows.
+- **Macro & Sector Rotation Intelligence Hub (`app.services.sector_rotation` & `app.services.technical_scanner`)**:
+  - **10-Sector Outperformance Matrix**: Real-time excess returns ($\alpha$) and median valuation/ROE metrics across 10 official NSE sectoral benchmarks vs Nifty 500 across 1D, 1W, 1M, 3M, and 1Y horizons.
+  - **Institutional Smart-Money Flows**: Tracks aggregate quarterly FII vs DII ownership accumulation vs distribution drift and promoter pledge health across the Nifty 500.
+  - **Quantitative Breakout Signal Scanner**: Daily automated indicator scans detecting Golden Crosses (50 > 200 SMA), Death Crosses, 52W High Breakouts, Volatility Squeezes, RSI Oversold ($<33$), and MACD Bullish Crossovers.
+- **Next-Gen Frontend Institutional Components & Seamless Integration**:
+  - `ForensicScorecard.tsx`: Forensic audit meters with interactive 9-criteria collapsible checklist.
+  - `QVGMBadges.tsx`: 4-factor percentile badge cards with sector rank indicator.
+  - `FinancialHealthSummary.tsx`: Color-coded algorithmic strengths and risk factors.
+  - `DcfCalculator.tsx`: Client-side interactive DCF slider modeler with 5-year projection table and sensitivity matrix.
+  - `ValuationBandsChart.tsx`: Historical price channels with +/- 2-sigma valuation corridors.
+  - `SectorMatrixTable.tsx`: Multi-timeframe sector alpha ranking table.
+  - `InstitutionalFlowWidget.tsx`: FII vs DII ownership trends and drift indicators.
+  - `TechnicalSignalsDeck.tsx`: Real-time quantitative breakout signal cards.
+  - `CompareRebasedChart.tsx`: 100-base normalized performance comparison chart with range tabs.
+  - `FactsheetModal.tsx`: 1-click printable Institutional Factsheet (Executive Tear-Sheet).
+  - Enhanced `StockDetailTabs.tsx`: Added dedicated "Intrinsic Valuation & DCF" and "Forensic Audit & Health" tabs with hash URL deep-linking.
+  - Enhanced `ComparePage`: Integrated `CompareRebasedChart` with dynamic range selector.
+  - Created `/market` Macro & Sector Rotation Hub.
+  - Enhanced `CommandPalette.tsx`: Stock results badged with legal name, industry, and cap-tier.
+
+### Verification Metrics
+- **Automated Test Suite**: 67 / 67 test files passed (491 / 491 tests passed, 100% pass rate in Vitest).
+- **TypeScript**: `npx tsc --noEmit` verified clean with 0 errors across entire frontend.
+- **Backend API Endpoints**: Verified 100% HTTP 200 OK on live endpoints (`/companies/{symbol}/forensics`, `/companies/{symbol}/valuation-models`, `/companies/{symbol}/valuation-bands`, `/companies/compare/rebased`, `/market/sectors/matrix`, `/market/institutional-flows`, `/market/technical-signals`).
+- **Docker Stack**: Synced and live on `fp-backend-1`, `fp-frontend-1`, `fp-postgres-1`, `fp-redis-1`, `fp-worker-1`.
+
+---
+
 ## Session: 500-Stock Universe Master Expansion & Next-Gen Institutional UI/UX Transformation — Completed & Verified
 
 ### Executive Accomplishments

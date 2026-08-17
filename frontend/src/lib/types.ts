@@ -1268,3 +1268,269 @@ export type AdminAccount = {
   email_verified: boolean;
   consent_given_at: string | null;
 };
+
+// ==========================================
+// Institutional Intelligence Types
+// ==========================================
+
+export type PiotroskiCriterion = {
+  id: string;
+  name: string;
+  category: string;
+  passed: boolean;
+  detail: string;
+};
+
+export type PiotroskiFScore = {
+  score: number | null;
+  max_score: number;
+  rating: "strong" | "moderate" | "weak";
+  category: string;
+  criteria: PiotroskiCriterion[];
+};
+
+export type AltmanZScore = {
+  score: number | null;
+  zone: string;
+  zone_color: "green" | "amber" | "red" | "neutral";
+  description: string;
+  factors?: Record<string, number>;
+  note?: string;
+};
+
+export type BeneishMScore = {
+  score: number | null;
+  manipulation_risk: string;
+  risk_level: "green" | "red" | "neutral";
+  description: string;
+  indices?: Record<string, number>;
+};
+
+export type CamelPillar = {
+  name: string;
+  value: string;
+  benchmark: string;
+  status: string;
+};
+
+export type CamelScorecard = {
+  title: string;
+  net_profit: number;
+  pillars: CamelPillar[];
+};
+
+export type QvgmScores = {
+  symbol: string;
+  quality: number;
+  value: number;
+  growth: number;
+  momentum: number;
+  composite: number;
+  rank_in_sector: number | null;
+  total_in_sector: number | null;
+  sector: string | null;
+};
+
+export type FinancialHealth = {
+  symbol: string;
+  pros: string[];
+  cons: string[];
+};
+
+export type CompanyForensicsResponse = {
+  symbol: string;
+  name: string;
+  sector: string;
+  industry: string;
+  is_financial: boolean;
+  piotroski_f_score: PiotroskiFScore;
+  altman_z_score: AltmanZScore;
+  beneish_m_score: BeneishMScore;
+  camel_scorecard: CamelScorecard | null;
+  qvgm_scores: QvgmScores;
+  financial_health: FinancialHealth;
+  disclaimer: string;
+};
+
+export type DcfProjection = {
+  year: string;
+  growth_rate_pct: number;
+  projected_fcf_cr: number;
+  discount_factor: number;
+  present_value_cr: number;
+};
+
+export type SensitivityMatrix = {
+  terminal_growth_columns: number[];
+  rows: { wacc_pct: number; values: (number | null)[] }[];
+};
+
+export type DcfModel = {
+  symbol: string;
+  wacc_pct: number;
+  terminal_growth_pct: number;
+  assumed_growth_5y_pct: number;
+  base_fcf_cr: number;
+  sum_pv_fcf_cr: number;
+  pv_terminal_value_cr: number;
+  enterprise_value_cr: number;
+  equity_value_cr: number;
+  fair_value_per_share: number;
+  cmp: number;
+  margin_of_safety_pct: number;
+  valuation_verdict: "Undervalued" | "Fairly Valued" | "Overvalued";
+  projections: DcfProjection[];
+  sensitivity_matrix: SensitivityMatrix;
+};
+
+export type ReverseDcf = {
+  symbol: string;
+  cmp: number;
+  implied_fcf_cagr_5y: number;
+  historical_3y_cagr: number;
+  growth_premium_pct: number;
+  verdict: string;
+};
+
+export type GrahamAndLynch = {
+  symbol: string;
+  cmp: number;
+  eps_ttm: number;
+  bvps: number;
+  eps_growth_3y: number;
+  graham_number: number;
+  graham_discount_pct: number;
+  peter_lynch_fair_value: number;
+  peter_lynch_discount_pct: number;
+};
+
+export type ValuationModelsResponse = {
+  symbol: string;
+  dcf_model: DcfModel;
+  reverse_dcf: ReverseDcf;
+  graham_and_lynch: GrahamAndLynch;
+  disclaimer: string;
+};
+
+export type ValuationBandPoint = {
+  date: string;
+  close: number;
+  pe: number;
+  pe_median_line: number;
+  pe_plus_1sd: number;
+  pe_plus_2sd: number;
+  pe_minus_1sd: number;
+  pe_minus_2sd: number;
+};
+
+export type ValuationBandsResponse = {
+  symbol: string;
+  median_pe: number;
+  stdev_pe: number;
+  current_pe: number;
+  series: ValuationBandPoint[];
+  disclaimer: string;
+};
+
+export type SectorBenchmark = {
+  name: string;
+  level: number;
+  ret_1d: number;
+  ret_1w: number;
+  ret_1m: number;
+  ret_3m: number;
+  ret_1y: number;
+};
+
+export type SectorLeaderLag = {
+  symbol: string;
+  change_pct: number | null;
+};
+
+export type SectorItem = {
+  sector_name: string;
+  index_code: string;
+  index_name: string;
+  level: number;
+  ret_1d: number;
+  ret_1w: number;
+  ret_1m: number;
+  ret_3m: number;
+  ret_1y: number;
+  alpha_1y: number;
+  is_outperforming: boolean;
+  constituent_count: number;
+  total_mcap_cr: number;
+  median_pe: number;
+  median_roe: number;
+  leaders: SectorLeaderLag[];
+  laggers: SectorLeaderLag[];
+};
+
+export type SectorMatrixResponse = {
+  benchmark: SectorBenchmark;
+  sectors: SectorItem[];
+  disclaimer: string;
+};
+
+export type InstitutionalFlowTimelineItem = {
+  date: string;
+  avg_fii_pct: number;
+  avg_dii_pct: number;
+  avg_promoter_pct: number;
+  avg_promoter_pledge_pct: number;
+};
+
+export type InstitutionalFlowResponse = {
+  timeline: InstitutionalFlowTimelineItem[];
+  fii_net_drift_1y: number;
+  dii_net_drift_1y: number;
+  disclaimer: string;
+};
+
+export type TechnicalSignalStock = {
+  symbol: string;
+  name: string;
+  sector: string;
+  cap_tier: string;
+  cmp: number;
+  day_change_pct: number;
+  rsi_14: number;
+  sma_50: number;
+  sma_200: number;
+  dist_from_52w_high?: number;
+};
+
+export type TechnicalSignalGroup = {
+  title: string;
+  count: number;
+  stocks: TechnicalSignalStock[];
+};
+
+export type TechnicalSignalsResponse = {
+  snapshot_refreshed_at: string | null;
+  signals: {
+    golden_cross: TechnicalSignalGroup;
+    death_cross: TechnicalSignalGroup;
+    high_52w_breakout: TechnicalSignalGroup;
+    bollinger_squeeze: TechnicalSignalGroup;
+    rsi_oversold: TechnicalSignalGroup;
+    rsi_overbought: TechnicalSignalGroup;
+    macd_bullish: TechnicalSignalGroup;
+  };
+  disclaimer: string;
+};
+
+export type RebasedTimelineItem = {
+  date: string;
+  [symbol: string]: number | string | null;
+};
+
+export type RebasedCompareResponse = {
+  symbols: string[];
+  range: string;
+  timeline: RebasedTimelineItem[];
+  returns: Record<string, number>;
+  disclaimer: string;
+};
+

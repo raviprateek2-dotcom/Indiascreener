@@ -1,0 +1,431 @@
+{
+  "historical_data_filters": {
+    "price": {
+      "params": {
+        "stock_name": "BAJFINANCE",
+        "period": "1m",
+        "filter": "price"
+      },
+      "ok": true,
+      "shape": [
+        "error"
+      ],
+      "ohlc_key_hits": []
+    },
+    "ohlc": {
+      "params": {
+        "stock_name": "BAJFINANCE",
+        "period": "1m",
+        "filter": "ohlc"
+      },
+      "ok": false,
+      "error": "HTTP 422"
+    },
+    "candle": {
+      "params": {
+        "stock_name": "BAJFINANCE",
+        "period": "1m",
+        "filter": "candle"
+      },
+      "ok": false,
+      "error": "HTTP 422"
+    },
+    "candles": {
+      "params": {
+        "stock_name": "BAJFINANCE",
+        "period": "1m",
+        "filter": "candles"
+      },
+      "ok": false,
+      "error": "HTTP 422"
+    },
+    "candlestick": {
+      "params": {
+        "stock_name": "BAJFINANCE",
+        "period": "1m",
+        "filter": "candlestick"
+      },
+      "ok": false,
+      "error": "HTTP 422"
+    },
+    "intraday": {
+      "params": {
+        "stock_name": "BAJFINANCE",
+        "period": "1m",
+        "filter": "intraday"
+      },
+      "ok": false,
+      "error": "HTTP 422"
+    },
+    "daily": {
+      "params": {
+        "stock_name": "BAJFINANCE",
+        "period": "1m",
+        "filter": "daily"
+      },
+      "ok": false,
+      "error": "HTTP 422"
+    },
+    "open": {
+      "params": {
+        "stock_name": "BAJFINANCE",
+        "period": "1m",
+        "filter": "open"
+      },
+      "ok": false,
+      "error": "HTTP 422"
+    },
+    "high": {
+      "params": {
+        "stock_name": "BAJFINANCE",
+        "period": "1m",
+        "filter": "high"
+      },
+      "ok": false,
+      "error": "HTTP 422"
+    },
+    "low": {
+      "params": {
+        "stock_name": "BAJFINANCE",
+        "period": "1m",
+        "filter": "low"
+      },
+      "ok": false,
+      "error": "HTTP 422"
+    },
+    "volume": {
+      "params": {
+        "stock_name": "BAJFINANCE",
+        "period": "1m",
+        "filter": "volume"
+      },
+      "ok": false,
+      "error": "HTTP 422"
+    }
+  },
+  "endpoints": {
+    "/stock": {
+      "params": {
+        "name": "BAJFINANCE"
+      },
+      "ok": true,
+      "shape": [
+        "analystView",
+        "companyName",
+        "companyProfile",
+        "currentPrice",
+        "financials",
+        "futureExpiryDates",
+        "futureOverviewData",
+        "industry",
+        "initialStockFinancialData",
+        "keyMetrics",
+        "percentChange",
+        "recentNews",
+        "recosBar",
+        "riskMeter",
+        "shareholding",
+        "stockCorporateActionData",
+        "stockDetailsReusableData",
+        "stockFinancialData",
+        "stockTechnicalData",
+        "yearHigh",
+        "yearLow"
+      ],
+      "ohlc_key_hits": [
+        "companyProfile.peerCompanyList[0].ylow = 566.4",
+        "companyProfile.peerCompanyList[0].yhigh = 1108",
+        "companyProfile.peerCompanyList[1].ylow = 223.3",
+        "companyProfile.peerCompanyList[1].yhigh = 338.45",
+        "yearHigh = '1151.20'",
+        "yearLow = '787.92'",
+        "stockDetailsReusableData.yhigh = '1151.20'",
+        "stockDetailsReusableData.ylow = '787.92'",
+        "stockDetailsReusableData.high = '1177.60'",
+        "stockDetailsReusableData.low = '1139.50'",
+        "stockDetailsReusableData.peerCompanyList[0].ylow = 566.4",
+        "stockDetailsReusableData.peerCompanyList[0].yhigh = 1108",
+        "stockDetailsReusableData.peerCompanyList[1].ylow = 223.3",
+        "stockDetailsReusableData.peerCompanyList[1].yhigh = 338.45"
+      ],
+      "full_blocks": {
+        "currentPrice": {
+          "BSE": "1140.90",
+          "NSE": "1153"
+        },
+        "stockDetailsReusableData": {
+          "close": "1141.70",
+          "date": "03 Aug 2026",
+          "time": "10:29:42",
+          "price": "1140.90",
+          "percentChange": "-0.07",
+          "marketCap": "710319.43",
+          "yhigh": "1151.20",
+          "ylow": "787.92",
+          "high": "1177.60",
+          "low": "1139.50",
+          "pPerEBasicExcludingExtraordinaryItemsTTM": "30.76",
+          "currentDividendYieldCommonStockPrimaryIssueLTM": "0.47",
+          "totalDebtPerTotalEquityMostRecentQuarter": "-",
+          "priceYTDPricePercentChange": "15.72",
+          "price5DayPercentChange": "12.68",
+          "NetIncome": "19017.39",
+          "FiscalYear": "2026",
+          "interimNetIncome": "5985.75",
+          "stockAnalyst": [
+            {
+              "colorCode": "#02552E",
+              "ratingName": "Strong Buy",
+              "ratingValue": 1,
+              "numberOfAnalystsLatest": "13",
+              "numberOfAnalysts1WeekAgo": "12",
+              "numberOfAnalysts1MonthAgo": "12",
+              "numberOfAnalysts2MonthAgo": "12",
+              "numberOfAnalysts3MonthAgo": "12"
+            },
+            {
+              "colorCode": "#06AA5A",
+              "ratingName": "Buy",
+              "ratingValue": 2,
+              "numberOfAnalystsLatest": "12",
+              "numberOfAnalysts1WeekAgo": "12",
+              "numberOfAnalysts1MonthAgo": "12",
+              "numberOfAnalysts2MonthAgo": "12",
+              "numberOfAnalysts3MonthAgo": "12"
+            },
+            {
+              "colorCode": "#898989",
+              "ratingName": "Hold",
+              "ratingValue": 3,
+              "numberOfAnalystsLatest": "3",
+              "numberOfAnalysts1WeekAgo": "4",
+              "numberOfAnalysts1MonthAgo": "4",
+              "numberOfAnalysts2MonthAgo": "4",
+              "numberOfAnalysts3MonthAgo": "4"
+            },
+            {
+              "colorCode": "#FF0000",
+              "ratingName": "Sell",
+              "ratingValue": 4,
+              "numberOfAnalystsLatest": "5",
+              "numberOfAnalysts1WeekAgo": "5",
+              "numberOfAnalysts1MonthAgo": "5",
+              "numberOfAnalysts2MonthAgo": "5",
+              "numberOfAnalysts3MonthAgo": "5"
+            },
+            {
+              "colorCode": "#B40000",
+              "ratingName": "Strong Sell",
+              "ratingValue": 5,
+              "numberOfAnalystsLatest": "1",
+              "numberOfAnalysts1WeekAgo": "1",
+              "numberOfAnalysts1MonthAgo": "1",
+              "numberOfAnalysts2MonthAgo": "1",
+              "numberOfAnalysts3MonthAgo": "1"
+            },
+            {
+              "colorCode": "",
+              "ratingName": "Total",
+              "ratingValue": 6,
+              "numberOfAnalystsLatest": "34",
+              "numberOfAnalysts1WeekAgo": "34",
+              "numberOfAnalysts1MonthAgo": "34",
+              "numberOfAnalysts2MonthAgo": "34",
+              "numberOfAnalysts3MonthAgo": "34"
+            }
+          ],
+          "peerCompanyList": [
+            {
+              "tickerId": "S0003077",
+              "companyName": "Shriram Finance",
+              "priceToBookValueRatio": 2.95,
+              "priceToEarningsValueRatio": 13.87,
+              "marketCap": 253728.71,
+              "price": 1070,
+              "percentChange": 2.21,
+              "netChange": 23.15,
+              "returnOnAverageEquity5YearAverage": 16.15,
+              "returnOnAverageEquityTrailing12Month": 16.38,
+              "ltDebtPerEquityMostRecentFiscalYear": 184.95,
+              "netProfitMargin5YearAverage": 20.34,
+              "netProfitMarginPercentTrailing12Month": 20.94,
+              "dividendYieldIndicatedAnnualDividend": 1.04,
+              "totalSharesOutstanding": 237.13,
+              "languageSupport": "\u0936\u094d\u0930\u0940\u0930\u093e\u092e \u092b\u093e\u0907\u0928\u0947\u0902\u0938",
+              "imageUrl": "https://www.livemint.com/lm-img/markets/logo/tr/S0003077.png",
+              "overallRating": "Bullish",
+              "ylow": 566.4,
+              "yhigh": 1108
+            },
+            {
+              "tickerId": "S0005518",
+              "companyName": "Jio Financial Services",
+              "priceToBookValueRatio": 1.15,
+              "priceToEarningsValueRatio": 95.47,
+              "marketCap": 173002.31,
+              "price": 262,
+              "percentChange": 2.16,
+              "netChange": 5.55,
+              "returnOnAverageEquity5YearAverage": 1.11,
+              "returnOnAverageEquityTrailing12Month": null,
+              "ltDebtPerEquityMostRecentFiscalYear": 11.81,
+              "netProfitMargin5YearAverage": 72.61,
+              "netProfitMarginPercentTrailing12Month": 49.84,
+              "dividendYieldIndicatedAnnualDividend": 0.21,
+              "totalSharesOutstanding": 660.31,
+              "languageSupport": "\u091c\u093f\u092f\u094b \u092b\u093e\u0907\u0928\u0947\u0902\u0936\u093f\u092f\u0932 \u0938\u0930\u094d\u0935\u093f\u0938\u0947\u091c\u093c",
+              "imageUrl": "https://www.livemint.com/lm-img/markets/logo/tr/S0005518.png",
+              "overallRating": "Moderately Bullish",
+              "ylow": 223.3,
+              "yhigh": 338.45
+            },
+            {
+              "tickerId": "S0006565",
+              "companyName": "Tata Capital",
+              "priceToBookValueRatio": 3.26,
+              "priceToEarningsValueRatio": 20.47,
+              "marketCap": 155425.88,
+              "price": 366.15,
+              "percentChange": 0.33,
+              "netChange": 1.2,
+              "returnOnAverageEquity5YearAverage": 14.39,
+              "returnOnAverageEquityTrailing12Month": 12.26,
+              "ltDebtPerEquityMostRecentFiscalYear": 515.41,
+              "netProfitMargin5YearAverage": 16.7,
+              "netProfitMarginPercentTrailing12Month": 15.95,
+              "dividendYieldIndicatedAnnualDividend": 0.16,
+              "totalSharesOutstanding": 424.49,
+              "languageSupport": "Tata Capital",
+              "imageUrl": "https://www.livemint.com/lm-img/markets/logo/tr/S0006565.png",
+              "overallRating": "Bullish",
+              "ylow": 296.05,
+              "yhigh": 379.1
+            }
+          ],
+          "sectorPriceToEarningsValueRatio": "24.48",
+          "averageRating": "Buy",
+          "promoterShareHolding": null,
+          "mutualFundShareHolding": {
+            "holdingDate": "2026-06-30",
+            "percentage": "9.63"
+          }
+        }
+      }
+    },
+    "/historical_stats": {
+      "params": {
+        "stock_name": "BAJFINANCE",
+        "stats": "quarter_results"
+      },
+      "ok": true,
+      "shape": [
+        "info"
+      ],
+      "ohlc_key_hits": []
+    },
+    "/fetch_52_week_high_low_data": {
+      "params": {},
+      "ok": true,
+      "shape": [
+        "BSE_52WeekHighLow",
+        "NSE_52WeekHighLow"
+      ],
+      "ohlc_key_hits": [
+        "BSE_52WeekHighLow = '<dict len=2>'",
+        "BSE_52WeekHighLow.high52Week = '<list len=6>'",
+        "BSE_52WeekHighLow.high52Week[0].52_week_high = 599.8",
+        "BSE_52WeekHighLow.high52Week[1].52_week_high = 83.0",
+        "BSE_52WeekHighLow.low52Week = '<list len=6>'",
+        "BSE_52WeekHighLow.low52Week[0].52_week_low = 1662.5",
+        "BSE_52WeekHighLow.low52Week[1].52_week_low = 11.34",
+        "NSE_52WeekHighLow = '<dict len=2>'",
+        "NSE_52WeekHighLow.high52Week = '<list len=6>'",
+        "NSE_52WeekHighLow.high52Week[0].52_week_high = 641.95",
+        "NSE_52WeekHighLow.high52Week[1].52_week_high = 408.0",
+        "NSE_52WeekHighLow.low52Week = '<list len=6>'",
+        "NSE_52WeekHighLow.low52Week[0].52_week_low = 0.27",
+        "NSE_52WeekHighLow.low52Week[1].52_week_low = 2.76"
+      ]
+    },
+    "/NSE_most_active": {
+      "params": {},
+      "ok": true,
+      "shape": "<list len=10>",
+      "ohlc_key_hits": [
+        "[0].high = 257.06",
+        "[0].low = 247.0",
+        "[0].open = 247.5",
+        "[0].low_circuit_limit = 222.26",
+        "[0].52_week_low = 223.3",
+        "[0].52_week_high = 338.6",
+        "[1].high = 1151.5",
+        "[1].low = 1083.6",
+        "[1].open = 1095.0",
+        "[1].low_circuit_limit = 948.2",
+        "[1].52_week_low = 787.42",
+        "[1].52_week_high = 1101.83"
+      ]
+    },
+    "/BSE_most_active": {
+      "params": {},
+      "ok": true,
+      "shape": "<list len=10>",
+      "ohlc_key_hits": [
+        "[0].high = 48.15",
+        "[0].low = 47.14",
+        "[0].open = 47.43",
+        "[0].low_circuit_limit = 43.2",
+        "[0].52_week_low = 38.17",
+        "[0].52_week_high = 66.8",
+        "[1].high = 1151.2",
+        "[1].low = 1083.1",
+        "[1].open = 1089.0",
+        "[1].low_circuit_limit = 1027.55",
+        "[1].52_week_low = 787.92",
+        "[1].52_week_high = 1101.78"
+      ]
+    },
+    "/price_shockers": {
+      "params": {},
+      "ok": true,
+      "shape": [
+        "BSE_PriceShocker",
+        "NSE_PriceShocker"
+      ],
+      "ohlc_key_hits": [
+        "BSE_PriceShocker[0].high = '357.80'",
+        "BSE_PriceShocker[0].low = '320.00'",
+        "BSE_PriceShocker[0].open = '320.15'",
+        "BSE_PriceShocker[0].lowCircuitLimit = '278.20'",
+        "BSE_PriceShocker[0].yearHighDate = '2026-07-30'",
+        "BSE_PriceShocker[0].yearLowDate = '2026-04-02'",
+        "BSE_PriceShocker[0].yhigh = '338.20'",
+        "BSE_PriceShocker[0].ylow = '191.25'",
+        "BSE_PriceShocker[1].high = '330.65'",
+        "BSE_PriceShocker[1].low = '304.10'",
+        "BSE_PriceShocker[1].open = '305.10'",
+        "BSE_PriceShocker[1].lowCircuitLimit = '259.40'",
+        "BSE_PriceShocker[1].yearHighDate = '2025-08-25'",
+        "BSE_PriceShocker[1].yearLowDate = '2026-03-02'",
+        "BSE_PriceShocker[1].yhigh = '381.50'",
+        "BSE_PriceShocker[1].ylow = '200.60'",
+        "NSE_PriceShocker[0].high = '2509.90'",
+        "NSE_PriceShocker[0].low = '2321'",
+        "NSE_PriceShocker[0].open = '2329.50'",
+        "NSE_PriceShocker[0].lowCircuitLimit = '1845.60'",
+        "NSE_PriceShocker[0].yearHighDate = '2026-02-10'",
+        "NSE_PriceShocker[0].yearLowDate = '2026-06-11'",
+        "NSE_PriceShocker[0].yhigh = '2775'",
+        "NSE_PriceShocker[0].ylow = '1970'",
+        "NSE_PriceShocker[1].high = '327.65'",
+        "NSE_PriceShocker[1].low = '306.95'",
+        "NSE_PriceShocker[1].open = '312.50'",
+        "NSE_PriceShocker[1].lowCircuitLimit = '248.80'",
+        "NSE_PriceShocker[1].yearHighDate = '2026-07-30'",
+        "NSE_PriceShocker[1].yearLowDate = '2026-04-02'",
+        "NSE_PriceShocker[1].yhigh = '338.50'",
+        "NSE_PriceShocker[1].ylow = '191.31'"
+      ]
+    }
+  }
+}

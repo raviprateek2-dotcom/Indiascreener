@@ -46,4 +46,4 @@ except RuntimeError:
 sentry_sdk.flush(timeout=5)
 
 print(f"Sent event_id={event_id}")
-print("Check the Sentry project's Issues tab for " "'IndiScreener: verify_sentry.py test event'.")
+print("Check the Sentry project's Issues tab for 'IndiScreener: verify_sentry.py test event'.")

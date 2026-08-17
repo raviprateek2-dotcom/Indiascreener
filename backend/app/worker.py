@@ -94,6 +94,15 @@ logger = logging.getLogger("indianapi.worker")
 
 INDEX_NAME = "NIFTY500"
 
+# Vendor symbol alias mapping for IndianAPI endpoints
+INDIANAPI_SYMBOL_MAP: dict[str, str] = {
+    "BAJAJ-AUTO": "BAJAJ",
+    "NAM-INDIA": "NIPPON",
+    "LT": "LARSEN",
+    "M&M": "MAHINDRA",
+    "M&MFIN": "MAHFIN",
+}
+
 
 def _is_business_day(today: dt.date | None = None) -> bool:
     today = today or dt.date.today()
@@ -513,7 +522,8 @@ def _write_fundamentals(db: Session, symbol: str, raw: dict) -> None:
 
 
 async def _ingest_one_stock(db: Session, client: IndianApiClient, symbol: str) -> None:
-    raw = await client.get_object("/stock", {"name": symbol})
+    api_symbol = INDIANAPI_SYMBOL_MAP.get(symbol, symbol)
+    raw = await client.get_object("/stock", {"name": api_symbol})
     record_call(db, "/stock")
     parsed = parsers.parse_stock(raw)
 
@@ -686,6 +696,7 @@ async def ingest_price_technicals_daily(ctx: dict[str, Any]) -> None:
 
 
 async def _ingest_price_technicals_one(db: Session, client: IndianApiClient, symbol: str) -> None:
+    api_symbol = INDIANAPI_SYMBOL_MAP.get(symbol, symbol)
     # period=1yr confirmed daily granularity (~245 points, real-tested
     # against RELIANCE -- see PROJECT_STATUS.md's Prompt 17 session) —
     # extended from the original 6m (~121 points) specifically to have
@@ -695,7 +706,7 @@ async def _ingest_price_technicals_one(db: Session, client: IndianApiClient, sym
     # every row with period=1m). period=3yr+ is weekly, not daily. See
     # docs/PROMPT3_DATA_DICTIONARY.md.
     raw = await client.get_object(
-        "/historical_data", {"stock_name": symbol, "period": "1yr", "filter": "price"}
+        "/historical_data", {"stock_name": api_symbol, "period": "1yr", "filter": "price"}
     )
     record_call(db, "/historical_data")
     parsed = parsers.parse_historical_data(raw)
@@ -936,7 +947,8 @@ async def ingest_corporate_actions_weekly(ctx: dict[str, Any]) -> None:
 
 
 async def _ingest_corporate_actions_one(db: Session, client: IndianApiClient, symbol: str) -> None:
-    raw = await client.get_object("/corporate_actions", {"stock_name": symbol})
+    api_symbol = INDIANAPI_SYMBOL_MAP.get(symbol, symbol)
+    raw = await client.get_object("/corporate_actions", {"stock_name": api_symbol})
     record_call(db, "/corporate_actions")
     parsed = parsers.parse_corporate_actions(raw)
 
@@ -1129,7 +1141,10 @@ async def ingest_annual_ratios_weekly(ctx: dict[str, Any]) -> None:
 
 
 async def _ingest_annual_ratios_one(db: Session, client: IndianApiClient, symbol: str) -> None:
-    raw = await client.get_object("/historical_stats", {"stock_name": symbol, "stats": "ratios"})
+    api_symbol = INDIANAPI_SYMBOL_MAP.get(symbol, symbol)
+    raw = await client.get_object(
+        "/historical_stats", {"stock_name": api_symbol, "stats": "ratios"}
+    )
     record_call(db, "/historical_stats")
     parsed = parsers.parse_historical_stats(raw)
 

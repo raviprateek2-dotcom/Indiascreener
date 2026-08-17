@@ -10,6 +10,7 @@
  */
 
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { Disclaimer } from "@/components/Disclaimer";
 import { EM_DASH, formatDate, formatRatio } from "@/lib/format";
@@ -43,8 +44,8 @@ function SortLink({
   active: boolean;
 }) {
   return (
-    <a
-      href={`?sort=${value}`}
+    <Link
+      href={`/commodities?sort=${value}`}
       aria-current={active ? "true" : undefined}
       className={
         active
@@ -53,7 +54,7 @@ function SortLink({
       }
     >
       {label}
-    </a>
+    </Link>
   );
 }
 

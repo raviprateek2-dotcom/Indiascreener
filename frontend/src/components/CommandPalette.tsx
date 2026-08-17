@@ -65,11 +65,16 @@ const PAGES: { label: string; href: string; privateLink?: boolean }[] = [
   { label: "Screener", href: "/screener" },
   { label: "Compare", href: "/compare" },
   { label: "Funds", href: "/funds" },
+  { label: "Commodities", href: "/commodities" },
   { label: "Learn", href: "/learn" },
   { label: "Calculator", href: "/calculator" },
+  { label: "Discover Screens", href: "/discover" },
+  { label: "About the Project", href: "/about" },
   { label: "Watchlist", href: "/watchlist", privateLink: true },
   { label: "Alerts", href: "/alerts", privateLink: true },
   { label: "Portfolio", href: "/portfolio", privateLink: true },
+  { label: "My Screens", href: "/my-screens", privateLink: true },
+  { label: "Account Settings", href: "/account", privateLink: true },
 ];
 
 export function CommandPalette() {

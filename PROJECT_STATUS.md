@@ -19,6 +19,10 @@
   - Modernized `MetricLabel.tsx` to use render-time state resets instead of synchronous `useEffect` calls, eliminating React 19 anti-patterns.
   - Updated `CompanyActions.tsx`, `CompanyLogo.tsx`, and chart components (`MACDChart.tsx`, `RSIChart.tsx`, `VolumeChart.tsx`) for strict linting compliance.
   - Synchronized `StockDetailTabs.test.tsx` and `SnapshotExtras.tsx` for dynamic module imports.
+- **Custom Branded 404 Not-Found Page & Search Indexing**:
+  - Implemented custom, token-compliant `not-found.tsx` with quick recovery routes (`Explore Markets`, `Stock Screener`, `Learning Hub`) and `⌘K` search shortcut indicator.
+  - Expanded `CommandPalette.tsx` searchable page registry with `Commodities`, `Discover Screens`, `About the Project`, `My Screens`, and `Account Settings`.
+  - Added unit test suite `not-found.test.tsx`.
 - **Hydration & React 19 Mismatch Fixes**:
   - Replaced SSR-divergent `localStorage` and hash reads in `MarketsHero.tsx` and `StockDetailTabs.tsx` with `useSyncExternalStore` and `getServerSnapshot` to eliminate all client-server hydration mismatch errors.
 - **Fluid Scrolling & Global UX Polish**:
@@ -26,7 +30,7 @@
 
 ### Verification Metrics
 - **Docker Health**: All 6 core containers (`fp-frontend-1`, `fp-backend-1`, `fp-postgres-1`, `fp-redis-1`, `fp-worker-1`, `fp-pgbouncer-1`) running healthy.
-- **Vitest**: 60 / 60 test files passed (477 / 477 tests passed, 100% pass rate).
+- **Vitest**: 61 / 61 test files passed (478 / 478 tests passed, 100% pass rate).
 - **Pytest (Backend)**: 575 / 575 tests passed (100% pass rate).
 - **TypeScript**: `npx tsc --noEmit` clean with 0 errors.
 - **ESLint**: 0 errors, 0 warnings.

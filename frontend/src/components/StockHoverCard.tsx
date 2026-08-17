@@ -1,5 +1,6 @@
 "use client";
 
+import React from "react";
 import type { HeatmapTile } from "@/lib/types";
 import { formatCurrency, formatPercent, EM_DASH } from "@/lib/format";
 
@@ -11,26 +12,44 @@ export function StockHoverCard({ tile }: StockHoverCardProps) {
   const isGain = (tile.day_change_pct ?? 0) >= 0;
   const sign = isGain ? "+" : "";
 
-  const capTierBadge =
-    tile.cap_tier === "Large Cap"
-      ? "bg-indigo-950/60 text-indigo-300 border-indigo-700/50"
-      : tile.cap_tier === "Mid Cap"
-      ? "bg-teal-950/60 text-teal-300 border-teal-700/50"
-      : "bg-amber-950/60 text-amber-300 border-amber-700/50";
-
   return (
-    <div className="p-3 bg-surface-elevated border border-border/80 rounded-xl shadow-xl w-64 text-left pointer-events-none select-none z-50">
+    <div
+      style={{
+        padding: "0.75rem",
+        background: "var(--color-surface)",
+        border: "1px solid var(--color-border)",
+        borderRadius: "var(--radius-lg, 12px)",
+        boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3)",
+        width: "16rem",
+        textAlign: "left",
+        pointerEvents: "none",
+        userSelect: "none",
+        zIndex: 50,
+      }}
+    >
       {/* Header */}
-      <div className="flex items-start justify-between gap-1 mb-1.5">
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "0.25rem", marginBottom: "0.375rem" }}>
         <div>
-          <div className="font-bold text-sm text-text-primary tracking-tight">{tile.symbol}</div>
-          <div className="text-[11px] text-text-secondary truncate max-w-[150px]">
+          <div style={{ fontWeight: 700, fontSize: "0.875rem", color: "var(--color-text)", letterSpacing: "-0.01em" }}>
+            {tile.symbol}
+          </div>
+          <div style={{ fontSize: "11px", color: "var(--color-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "150px" }}>
             {tile.name}
           </div>
         </div>
         {tile.cap_tier && (
           <span
-            className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border uppercase tracking-wider ${capTierBadge}`}
+            style={{
+              fontSize: "10px",
+              fontWeight: 600,
+              padding: "0.125rem 0.375rem",
+              borderRadius: "4px",
+              border: "1px solid var(--color-border)",
+              background: "var(--color-bg)",
+              color: "var(--color-accent)",
+              textTransform: "uppercase",
+              letterSpacing: "0.05em",
+            }}
           >
             {tile.cap_tier}
           </span>
@@ -39,64 +58,80 @@ export function StockHoverCard({ tile }: StockHoverCardProps) {
 
       {/* Sector */}
       {tile.sector && (
-        <div className="text-[10px] font-medium text-text-muted mb-2">
+        <div style={{ fontSize: "10px", fontWeight: 500, color: "var(--color-muted)", marginBottom: "0.5rem" }}>
           {tile.sector}
         </div>
       )}
 
       {/* Price & Change Row */}
-      <div className="flex items-baseline justify-between py-1.5 border-y border-border/40 mb-2">
+      <div
+        style={{
+          display: "flex",
+          alignItems: "baseline",
+          justifyContent: "space-between",
+          padding: "0.375rem 0",
+          borderTop: "1px solid var(--color-border)",
+          borderBottom: "1px solid var(--color-border)",
+          marginBottom: "0.5rem",
+        }}
+      >
         <div>
-          <span className="text-[10px] text-text-secondary">Price: </span>
-          <span className="text-xs font-bold font-mono text-text-primary">
+          <span style={{ fontSize: "10px", color: "var(--color-muted)" }}>Price: </span>
+          <span style={{ fontSize: "0.75rem", fontWeight: 700, fontFamily: "monospace", color: "var(--color-text)" }}>
             {tile.close !== null ? formatCurrency(tile.close) : EM_DASH}
           </span>
         </div>
         <div
-          className={`text-xs font-bold font-mono ${
-            isGain ? "text-emerald-400" : "text-rose-400"
-          }`}
+          style={{
+            fontSize: "0.75rem",
+            fontWeight: 700,
+            fontFamily: "monospace",
+            color: isGain ? "var(--color-gain)" : "var(--color-loss)",
+          }}
         >
           {tile.day_change_pct !== null ? `${sign}${formatPercent(tile.day_change_pct, 2)}` : EM_DASH}
         </div>
       </div>
 
       {/* Valuation & Technicals Grid */}
-      <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
-        <div className="flex justify-between">
-          <span className="text-text-muted">M.Cap:</span>
-          <span className="font-mono text-text-secondary">
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: "0.5rem", rowGap: "0.25rem", fontSize: "11px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between" }}>
+          <span style={{ color: "var(--color-muted)" }}>M.Cap:</span>
+          <span style={{ fontFamily: "monospace", color: "var(--color-text)" }}>
             {tile.market_cap ? `₹${Math.round(tile.market_cap).toLocaleString("en-IN")}Cr` : EM_DASH}
           </span>
         </div>
-        <div className="flex justify-between">
-          <span className="text-text-muted">P/E:</span>
-          <span className="font-mono text-text-secondary">
+        <div style={{ display: "flex", justifyContent: "space-between" }}>
+          <span style={{ color: "var(--color-muted)" }}>P/E:</span>
+          <span style={{ fontFamily: "monospace", color: "var(--color-text)" }}>
             {tile.pe ? tile.pe.toFixed(1) : EM_DASH}
           </span>
         </div>
-        <div className="flex justify-between">
-          <span className="text-text-muted">52W Dist:</span>
+        <div style={{ display: "flex", justifyContent: "space-between" }}>
+          <span style={{ color: "var(--color-muted)" }}>52W Dist:</span>
           <span
-            className={`font-mono ${
-              (tile.high_52wk_distance ?? 0) >= -3 ? "text-emerald-400" : "text-text-secondary"
-            }`}
+            style={{
+              fontFamily: "monospace",
+              color: (tile.high_52wk_distance ?? 0) >= -3 ? "var(--color-gain)" : "var(--color-text)",
+            }}
           >
             {tile.high_52wk_distance !== undefined && tile.high_52wk_distance !== null
               ? `${tile.high_52wk_distance.toFixed(1)}%`
               : EM_DASH}
           </span>
         </div>
-        <div className="flex justify-between">
-          <span className="text-text-muted">RSI (14):</span>
+        <div style={{ display: "flex", justifyContent: "space-between" }}>
+          <span style={{ color: "var(--color-muted)" }}>RSI (14):</span>
           <span
-            className={`font-mono ${
-              (tile.rsi_14 ?? 50) > 70
-                ? "text-rose-400"
-                : (tile.rsi_14 ?? 50) < 30
-                ? "text-emerald-400"
-                : "text-text-secondary"
-            }`}
+            style={{
+              fontFamily: "monospace",
+              color:
+                (tile.rsi_14 ?? 50) > 70
+                  ? "var(--color-loss)"
+                  : (tile.rsi_14 ?? 50) < 30
+                  ? "var(--color-gain)"
+                  : "var(--color-text)",
+            }}
           >
             {tile.rsi_14 ? tile.rsi_14.toFixed(1) : EM_DASH}
           </span>

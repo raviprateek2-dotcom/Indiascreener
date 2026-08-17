@@ -41,7 +41,10 @@ export function CompanyActions({ symbol, name }: { symbol: string; name: string 
   useEffect(() => setMounted(true), []); // eslint-disable-line react-hooks/set-state-in-effect -- hydration guard
   const effectivelyMobile = mounted ? isMobile : false;
   
-  const loadWatchlist = useCallback(() => fetchEnrichedWatchlist(), []);
+  const loadWatchlist = useCallback(() => {
+    if (status !== "signed-in") return Promise.resolve(null);
+    return fetchEnrichedWatchlist();
+  }, [status]);
   const watchlist = useAsyncResource(loadWatchlist);
 
   const [error, setError] = useState<string | null>(null);

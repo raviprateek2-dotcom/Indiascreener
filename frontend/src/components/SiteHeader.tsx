@@ -23,6 +23,7 @@ import { logout as logoutRequest } from "@/lib/session";
 
 const PUBLIC_LINKS = [
   { href: "/", label: "Markets" },
+  { href: "/market", label: "Sector Matrix" },
   { href: "/screener", label: "Screener" },
   { href: "/discover", label: "Discover" },
   { href: "/compare", label: "Compare" },

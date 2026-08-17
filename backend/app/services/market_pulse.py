@@ -433,17 +433,22 @@ def build_briefing(db: Session) -> dict:
     }
 
 
-def build_commodities(db: Session) -> list[dict]:
-    items = db.query(Commodity).order_by(Commodity.category, Commodity.name).all()
-    return [
-        {
-            "name": c.name,
-            "category": c.category,
-            "unit": c.unit,
-            "price": float(c.price) if c.price is not None else None,
-            "change": float(c.change) if c.change is not None else None,
-            "change_pct": float(c.change_pct) if c.change_pct is not None else None,
-            "as_of": c.as_of.isoformat() if c.as_of else None,
+def build_commodities(db: Session) -> dict:
+    rows = (
+        db.query(Commodity)
+        .order_by(Commodity.commodity_symbol, Commodity.expiry_date.asc().nulls_last())
+        .all()
+    )
+    by_symbol: dict[str, list[dict]] = {}
+    for r in rows:
+        as_of_val = r.timestamp.isoformat() if r.timestamp else dt.datetime.now(dt.UTC).isoformat()
+        contract = {
+            "price": float(r.price) if r.price is not None else None,
+            "volume": r.volume,
+            "expiry_date": r.expiry_date.isoformat() if r.expiry_date else None,
+            "as_of": as_of_val,
         }
-        for c in items
-    ]
+        by_symbol.setdefault(r.commodity_symbol, []).append(contract)
+
+    commodities = [{"symbol": sym, "contracts": contracts} for sym, contracts in by_symbol.items()]
+    return {"commodities": commodities}

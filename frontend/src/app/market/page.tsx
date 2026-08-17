@@ -13,6 +13,8 @@ import {
   fetchTechnicalSignals,
 } from "@/lib/api";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Markets & Sector Rotation Intelligence",
   description:
@@ -23,9 +25,9 @@ export default async function MarketDashboardPage() {
   const [indices, breadth, sectorMatrix, flows, techSignals] = await Promise.all([
     fetchMarketIndices().catch(() => null),
     fetchMarketBreadth().catch(() => null),
-    fetchSectorMatrix(),
-    fetchInstitutionalFlows(),
-    fetchTechnicalSignals(),
+    fetchSectorMatrix().catch(() => null),
+    fetchInstitutionalFlows().catch(() => null),
+    fetchTechnicalSignals().catch(() => null),
   ]);
 
   return (
@@ -48,11 +50,11 @@ export default async function MarketDashboardPage() {
 
       {breadth && <MarketBreadthWidget breadth={breadth} />}
 
-      <SectorMatrixTable data={sectorMatrix} />
+      {sectorMatrix && <SectorMatrixTable data={sectorMatrix} />}
 
       <div className="grid grid-cols-1 gap-8">
-        <InstitutionalFlowWidget data={flows} />
-        <TechnicalSignalsDeck data={techSignals} />
+        {flows && <InstitutionalFlowWidget data={flows} />}
+        {techSignals && <TechnicalSignalsDeck data={techSignals} />}
       </div>
 
       <Disclaimer />

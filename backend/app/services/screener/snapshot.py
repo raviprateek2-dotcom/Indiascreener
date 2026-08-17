@@ -358,6 +358,15 @@ def build_snapshot(db: Session) -> list[dict]:
     shareholding = _latest_per_symbol(db, ShareholdingPattern, "as_of_date", symbols)
     hi_lo_52wk = _high_low_52wk(db, symbols)
 
+    membership_rows = (
+        db.query(IndexMembership.symbol, IndexMembership.index_name)
+        .filter(IndexMembership.symbol.in_(symbols), IndexMembership.effective_to.is_(None))
+        .all()
+    )
+    symbol_indices: dict[str, list[str]] = {}
+    for sym_m, idx_m in membership_rows:
+        symbol_indices.setdefault(sym_m, []).append(idx_m)
+
     # Prompt 17 Slice A: growth CAGR needs several fiscal years of
     # Annual, not just the latest row _latest_per_symbol above returns.
     # 6 years covers the 1/3/5Y horizons the plan asks for -- 10Y was
@@ -493,12 +502,30 @@ def build_snapshot(db: Session) -> list[dict]:
         dii_pct = _num(s, "dii_pct")
         prev_dii_pct = s_prev.get("dii_pct")
 
+        idx_list = symbol_indices.get(symbol, [])
+        if "NIFTY50" in idx_list or "NIFTYNEXT50" in idx_list or "NIFTY100" in idx_list:
+            cap_tier = "Large Cap"
+        elif "NIFTYMIDCAP150" in idx_list:
+            cap_tier = "Mid Cap"
+        elif "NIFTYSMALLCAP250" in idx_list:
+            cap_tier = "Small Cap"
+        else:
+            mcap_val = _num(v, "market_cap") or 0
+            if mcap_val >= 50000:
+                cap_tier = "Large Cap"
+            elif mcap_val >= 15000:
+                cap_tier = "Mid Cap"
+            else:
+                cap_tier = "Small Cap"
+
         snapshot.append(
             {
                 "symbol": symbol,
                 "name": company.name,
                 "sector": company.sector,
                 "industry": company.industry,
+                "cap_tier": cap_tier,
+                "indices": idx_list,
                 "revenue": _num(a, "revenue"),
                 "net_profit": _num(a, "net_profit"),
                 "eps": _num(a, "eps"),

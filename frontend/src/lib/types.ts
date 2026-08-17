@@ -336,10 +336,18 @@ export type HeatmapTile = {
   symbol: string;
   name: string;
   sector: string | null;
+  cap_tier?: string;
   close: number | null;
+  prev_close?: number | null;
   /** Null when the change can't be computed — never coerced to 0. */
   day_change_pct: number | null;
   market_cap: number | null;
+  pe?: number | null;
+  ptb?: number | null;
+  high_52wk_distance?: number | null;
+  rsi_14?: number | null;
+  volume?: number | null;
+  indices?: string[];
 };
 
 export type Heatmap = {
@@ -347,6 +355,8 @@ export type Heatmap = {
   count: number;
   /** How many tiles have a real day change, so the UI can say so. */
   priced: number;
+  index_filter?: string;
+  sector_filter?: string;
   snapshot_refreshed_at: string | null;
   disclaimer: string;
 };
@@ -354,8 +364,11 @@ export type Heatmap = {
 export type Mover = {
   symbol: string;
   name: string;
+  sector?: string | null;
+  cap_tier?: string;
   close: number | null;
   day_change_pct: number;
+  volume?: number | null;
 };
 
 export type Movers = {
@@ -364,6 +377,48 @@ export type Movers = {
   /** Companies with a computable change; the rest are ranked in neither. */
   ranked_from: number;
   total: number;
+  cap_tier?: string;
+  snapshot_refreshed_at: string | null;
+  disclaimer: string;
+};
+
+export type IndexBenchmark = {
+  index_name: string;
+  display_name: string;
+  level: number;
+  change: number;
+  pct_change: number;
+  high: number;
+  low: number;
+  sparkline: number[];
+  advances: number;
+  declines: number;
+  unchanged: number;
+  constituent_count: number;
+  rs_vs_nifty500: number;
+  is_outperforming: boolean;
+};
+
+export type MarketIndicesResponse = {
+  benchmarks: IndexBenchmark[];
+  sectorals: IndexBenchmark[];
+  nifty500_ret: number;
+  snapshot_refreshed_at: string | null;
+  disclaimer: string;
+};
+
+export type MarketBreadth = {
+  total_stocks: number;
+  advances: number;
+  declines: number;
+  unchanged: number;
+  advance_decline_ratio: number;
+  pct_above_20_dma: number;
+  pct_above_50_dma: number;
+  pct_above_200_dma: number;
+  high_52wk_count: number;
+  low_52wk_count: number;
+  sentiment_label: string;
   snapshot_refreshed_at: string | null;
   disclaimer: string;
 };

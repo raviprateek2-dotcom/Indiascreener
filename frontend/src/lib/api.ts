@@ -115,12 +115,25 @@ async function fetchSection<T>(path: string, label: string, schema: z.ZodType<T>
   return schema.parse(await res.json());
 }
 
-export function fetchHeatmap(): Promise<Heatmap> {
-  return fetchSection<Heatmap>("/market/heatmap", "Heatmap", schemas.heatmapSchema);
+export function fetchMarketIndices(): Promise<z.infer<typeof schemas.marketIndicesSchema>> {
+  return fetchSection("/market/indices", "Market indices", schemas.marketIndicesSchema);
 }
 
-export function fetchMovers(): Promise<Movers> {
-  return fetchSection<Movers>("/market/movers", "Movers", schemas.moversSchema);
+export function fetchMarketBreadth(): Promise<z.infer<typeof schemas.marketBreadthSchema>> {
+  return fetchSection("/market/breadth", "Market breadth", schemas.marketBreadthSchema);
+}
+
+export function fetchHeatmap(index?: string, sector?: string): Promise<Heatmap> {
+  const params = new URLSearchParams();
+  if (index && index !== "all") params.set("index", index);
+  if (sector && sector !== "all") params.set("sector", sector);
+  const qs = params.toString() ? `?${params.toString()}` : "";
+  return fetchSection<Heatmap>(`/market/heatmap${qs}`, "Heatmap", schemas.heatmapSchema);
+}
+
+export function fetchMovers(capTier?: string): Promise<Movers> {
+  const qs = capTier && capTier !== "all" ? `?cap_tier=${encodeURIComponent(capTier)}` : "";
+  return fetchSection<Movers>(`/market/movers${qs}`, "Movers", schemas.moversSchema);
 }
 
 export function fetchMarketPulse(): Promise<MarketPulse> {

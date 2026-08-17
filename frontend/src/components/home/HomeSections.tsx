@@ -1,17 +1,19 @@
 import { CommoditiesWidget } from "@/components/CommoditiesWidget";
 import { IpoTracker } from "@/components/IpoTracker";
-import { MarketHeatmap } from "@/components/MarketHeatmap";
 import { MarketPulse } from "@/components/MarketPulse";
 import { MoversList } from "@/components/MoversList";
 import { NewsBriefing } from "@/components/NewsBriefing";
 import { QuickScreensGrid } from "@/components/QuickScreensGrid";
 import { StaleDataBanner } from "@/components/StaleDataBanner";
 import { Skeleton } from "@/components/Skeleton";
+import { InteractiveMarketDeck } from "@/components/home/InteractiveMarketDeck";
 import {
   fetchBriefing,
   fetchCommodities,
   fetchHeatmap,
   fetchIpos,
+  fetchMarketBreadth,
+  fetchMarketIndices,
   fetchMarketPulse,
   fetchMovers,
   fetchQuickScreens,
@@ -35,11 +37,15 @@ function SectionUnavailable({ label }: { label: string }) {
 export function HeatmapSkeleton() {
   return (
     <section className="flex flex-col gap-5 pt-10" aria-hidden="true">
-      <div className="flex justify-between">
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-6 w-32" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <Skeleton className="h-28 w-full rounded-xl" />
+        <Skeleton className="h-28 w-full rounded-xl" />
+        <Skeleton className="h-28 w-full rounded-xl" />
+        <Skeleton className="h-28 w-full rounded-xl" />
+        <Skeleton className="h-28 w-full rounded-xl" />
       </div>
-      <Skeleton className="h-96 w-full" />
+      <Skeleton className="h-24 w-full rounded-xl" />
+      <Skeleton className="h-96 w-full rounded-xl" />
     </section>
   );
 }
@@ -127,20 +133,51 @@ export function CommoditiesSkeleton() {
 // -----------------------------------------------------------------------------
 
 export async function HeatmapSection() {
-  let data;
-  try {
-    data = await fetchHeatmap();
-  } catch {
+  const [indicesRes, breadthRes, heatmapRes] = await Promise.allSettled([
+    fetchMarketIndices(),
+    fetchMarketBreadth(),
+    fetchHeatmap(),
+  ]);
+
+  if (heatmapRes.status === "rejected") {
     return <SectionUnavailable label="The heatmap" />;
   }
-  
+
+  const heatmapData = heatmapRes.value;
+  const indicesData =
+    indicesRes.status === "fulfilled"
+      ? indicesRes.value
+      : { benchmarks: [], sectorals: [], nifty500_ret: 0.0, snapshot_refreshed_at: null, disclaimer: "" };
+
+  const breadthData =
+    breadthRes.status === "fulfilled"
+      ? breadthRes.value
+      : {
+          total_stocks: 500,
+          advances: 250,
+          declines: 250,
+          unchanged: 0,
+          advance_decline_ratio: 1.0,
+          pct_above_20_dma: 50.0,
+          pct_above_50_dma: 50.0,
+          pct_above_200_dma: 50.0,
+          high_52wk_count: 0,
+          low_52wk_count: 0,
+          sentiment_label: "Neutral",
+          snapshot_refreshed_at: null,
+          disclaimer: "",
+        };
+
   return (
     <>
-      <StaleDataBanner refreshedAt={data.snapshot_refreshed_at} />
-      <MarketHeatmap
-        tiles={data.tiles}
-        priced={data.priced}
-        count={data.count}
+      <StaleDataBanner refreshedAt={heatmapData.snapshot_refreshed_at} />
+      <InteractiveMarketDeck
+        benchmarks={indicesData.benchmarks}
+        sectorals={indicesData.sectorals}
+        breadth={breadthData}
+        tiles={heatmapData.tiles}
+        priced={heatmapData.priced}
+        count={heatmapData.count}
       />
     </>
   );
@@ -153,7 +190,7 @@ export async function MoversSection() {
   } catch {
     return <SectionUnavailable label="Today's movers" />;
   }
-  
+
   return (
     <MoversList
       gainers={data.gainers}
@@ -191,7 +228,7 @@ export async function NewsSection() {
   } catch {
     return <SectionUnavailable label="News" />;
   }
-  
+
   return (
     <NewsBriefing
       market={data.market}

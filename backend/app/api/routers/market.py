@@ -1,24 +1,20 @@
 """
-Home page / market discovery API -- BUILD_PLAN.md Prompt 6.
+Home page / market discovery API -- Indiscreener Next-Gen Platform.
 
-Public read, same posture as the screener and companies routers: nothing
-here mutates state or exposes per-user data, and CLAUDE.md rule 5
-(IndianAPI only from background jobs) holds by construction -- this
-module reads already-ingested tables and the screener's Redis snapshot,
-and never touches IndianApiClient.
-
-Split into several endpoints rather than one home-page payload. The
-sections have genuinely different refresh cadences and failure modes: the
-heatmap comes from our own prices, Market Pulse from cached vendor
-snapshots that can individually go stale, IPOs and commodities from
-separate ingestion paths. One combined endpoint would make a single slow
-or empty section degrade the whole page, and would stop the client from
-rendering what it already has.
+Public read endpoints:
+- GET /market/indices: Benchmark and sectoral index performance, sparklines, advance/decline
+- GET /market/breadth: Market health gauge (% stocks > 20/50/200 DMA, advance/decline ratio)
+- GET /market/heatmap: 500-stock heatmap with index and sector filters
+- GET /market/movers: Top gainers/losers with Cap-Tier badging and filter tabs
+- GET /market/pulse: Cached vendor snapshots (trending, shockers, 52W high/lows)
+- GET /market/ipos: Upcoming, current, and listed IPOs
+- GET /market/briefing: Market and company news briefing
+- GET /market/commodities: Precious metals, energy, and agri commodities
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
@@ -29,25 +25,57 @@ from app.services.screener.snapshot import get_cached_snapshot
 router = APIRouter(prefix="/market", tags=["market"])
 
 
-@router.get("/heatmap")
-def get_heatmap(db: Session = Depends(get_db)) -> dict:
+@router.get("/indices")
+def get_market_indices(db: Session = Depends(get_db)) -> dict:
     rows, refreshed_at = get_cached_snapshot(db)
-    tiles = market_pulse.build_heatmap(rows)
+    result = market_pulse.build_market_indices(db, rows)
+    result["snapshot_refreshed_at"] = refreshed_at
+    result["disclaimer"] = SCREENING_DISCLAIMER
+    return result
+
+
+@router.get("/breadth")
+def get_market_breadth(db: Session = Depends(get_db)) -> dict:
+    rows, refreshed_at = get_cached_snapshot(db)
+    breadth = market_pulse.build_market_breadth(rows)
+    breadth["snapshot_refreshed_at"] = refreshed_at
+    breadth["disclaimer"] = SCREENING_DISCLAIMER
+    return breadth
+
+
+@router.get("/heatmap")
+def get_heatmap(
+    index: str | None = Query(
+        default=None,
+        description="Index filter e.g. NIFTY50, NIFTYMIDCAP150, NIFTY_BANK",
+    ),
+    sector: str | None = Query(default=None, description="Sector filter"),
+    db: Session = Depends(get_db),
+) -> dict:
+    rows, refreshed_at = get_cached_snapshot(db)
+    tiles = market_pulse.build_heatmap(rows, index_filter=index, sector_filter=sector)
     return {
         "tiles": tiles,
         "count": len(tiles),
-        # How many tiles have a real day change, so the UI can say so
-        # instead of leaving the reader to wonder about grey tiles.
         "priced": sum(1 for t in tiles if t["day_change_pct"] is not None),
+        "index_filter": index or "all",
+        "sector_filter": sector or "all",
         "snapshot_refreshed_at": refreshed_at,
         "disclaimer": SCREENING_DISCLAIMER,
     }
 
 
 @router.get("/movers")
-def get_movers(db: Session = Depends(get_db)) -> dict:
+def get_movers(
+    cap_tier: str | None = Query(
+        default=None,
+        description="Cap tier filter: large, mid, small, all",
+    ),
+    limit: int = Query(default=10, ge=1, le=50),
+    db: Session = Depends(get_db),
+) -> dict:
     rows, refreshed_at = get_cached_snapshot(db)
-    movers = market_pulse.build_movers(rows)
+    movers = market_pulse.build_movers(rows, cap_tier=cap_tier, limit=limit)
     movers["snapshot_refreshed_at"] = refreshed_at
     movers["disclaimer"] = SCREENING_DISCLAIMER
     return movers

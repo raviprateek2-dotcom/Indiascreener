@@ -253,15 +253,25 @@ export const heatmapTileSchema = z.object({
     symbol: z.string(),
     name: z.string(),
     sector: z.string().nullable(),
+    cap_tier: z.string().optional(),
     close: z.number().nullable(),
+    prev_close: z.number().nullable().optional(),
     day_change_pct: z.number().nullable(),
-    market_cap: z.number().nullable()
+    market_cap: z.number().nullable(),
+    pe: z.number().nullable().optional(),
+    ptb: z.number().nullable().optional(),
+    high_52wk_distance: z.number().nullable().optional(),
+    rsi_14: z.number().nullable().optional(),
+    volume: z.number().nullable().optional(),
+    indices: z.array(z.string()).optional(),
 });
 
 export const heatmapSchema = z.object({
     tiles: z.array(heatmapTileSchema),
     count: z.number(),
     priced: z.number(),
+    index_filter: z.string().optional(),
+    sector_filter: z.string().optional(),
     snapshot_refreshed_at: z.string().nullable(),
     disclaimer: z.string()
 });
@@ -269,8 +279,11 @@ export const heatmapSchema = z.object({
 export const moverSchema = z.object({
     symbol: z.string(),
     name: z.string(),
+    sector: z.string().nullable().optional(),
+    cap_tier: z.string().optional(),
     close: z.number().nullable(),
-    day_change_pct: z.number()
+    day_change_pct: z.number(),
+    volume: z.number().nullable().optional(),
 });
 
 export const moversSchema = z.object({
@@ -278,6 +291,48 @@ export const moversSchema = z.object({
     losers: z.array(moverSchema),
     ranked_from: z.number(),
     total: z.number(),
+    cap_tier: z.string().optional(),
+    snapshot_refreshed_at: z.string().nullable(),
+    disclaimer: z.string()
+});
+
+export const indexBenchmarkSchema = z.object({
+    index_name: z.string(),
+    display_name: z.string(),
+    level: z.number(),
+    change: z.number(),
+    pct_change: z.number(),
+    high: z.number(),
+    low: z.number(),
+    sparkline: z.array(z.number()),
+    advances: z.number(),
+    declines: z.number(),
+    unchanged: z.number(),
+    constituent_count: z.number(),
+    rs_vs_nifty500: z.number(),
+    is_outperforming: z.boolean(),
+});
+
+export const marketIndicesSchema = z.object({
+    benchmarks: z.array(indexBenchmarkSchema),
+    sectorals: z.array(indexBenchmarkSchema),
+    nifty500_ret: z.number(),
+    snapshot_refreshed_at: z.string().nullable(),
+    disclaimer: z.string()
+});
+
+export const marketBreadthSchema = z.object({
+    total_stocks: z.number(),
+    advances: z.number(),
+    declines: z.number(),
+    unchanged: z.number(),
+    advance_decline_ratio: z.number(),
+    pct_above_20_dma: z.number(),
+    pct_above_50_dma: z.number(),
+    pct_above_200_dma: z.number(),
+    high_52wk_count: z.number(),
+    low_52wk_count: z.number(),
+    sentiment_label: z.string(),
     snapshot_refreshed_at: z.string().nullable(),
     disclaimer: z.string()
 });

@@ -209,6 +209,63 @@ PRESETS: list[PresetDef] = [
             ],
         },
     ),
+    PresetDef(
+        slug="smallcap-multibaggers",
+        name="Smallcap Multibaggers",
+        description="High-growth smallcaps with capital efficiency: Market Cap < ₹25,000 Cr, ROE >= 15%, ROCE >= 15%, Debt/Equity < 0.8.",  # noqa: E501
+        query={
+            "type": "group",
+            "logic": "AND",
+            "conditions": [
+                {"type": "condition", "metric": "market_cap", "operator": "lt", "value": 25000},
+                {"type": "condition", "metric": "roe", "operator": "gte", "value": 15},
+                {"type": "condition", "metric": "roce", "operator": "gte", "value": 15},
+                {"type": "condition", "metric": "debt_to_equity", "operator": "lt", "value": 0.8},
+            ],
+        },
+    ),
+    PresetDef(
+        slug="deep-value-graham",
+        name="Deep Value Graham Bargains",
+        description="Classic Graham value criteria with fundamental safety: P/B < 3.0, PE < 20, Piotroski F-Score >= 4.",  # noqa: E501
+        query={
+            "type": "group",
+            "logic": "AND",
+            "conditions": [
+                {"type": "condition", "metric": "ptb", "operator": "lt", "value": 3.0},
+                {"type": "condition", "metric": "pe", "operator": "lt", "value": 20},
+                {"type": "condition", "metric": "piotroski_f_score", "operator": "gte", "value": 4},
+            ],
+        },
+    ),
+    PresetDef(
+        slug="deleveraging-turnarounds",
+        name="Deleveraging Turnarounds",
+        description="Healthy balance sheet turnarounds: Debt/Equity < 0.6, ROCE >= 12%, Net Profit Margin >= 6%.",  # noqa: E501
+        query={
+            "type": "group",
+            "logic": "AND",
+            "conditions": [
+                {"type": "condition", "metric": "debt_to_equity", "operator": "lt", "value": 0.6},
+                {"type": "condition", "metric": "roce", "operator": "gte", "value": 12},
+                {"type": "condition", "metric": "net_margin", "operator": "gte", "value": 6},
+            ],
+        },
+    ),
+    PresetDef(
+        slug="smallcap-cash-cows",
+        name="Smallcap Cash Cows",
+        description="High cash generation in smallcaps: Market Cap < ₹25,000 Cr, Dividend Yield >= 2.0%, FCF Yield >= 1.5%.",  # noqa: E501
+        query={
+            "type": "group",
+            "logic": "AND",
+            "conditions": [
+                {"type": "condition", "metric": "market_cap", "operator": "lt", "value": 25000},
+                {"type": "condition", "metric": "dividend_yield", "operator": "gte", "value": 2.0},
+                {"type": "condition", "metric": "fcf_yield", "operator": "gte", "value": 1.5},
+            ],
+        },
+    ),
 ]
 
 PRESETS_BY_SLUG: dict[str, PresetDef] = {p.slug: p for p in PRESETS}

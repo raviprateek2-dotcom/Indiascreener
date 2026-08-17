@@ -70,9 +70,9 @@ export function NewsFeed({ news }: { news: NewsArticle[] }) {
         </p>
       ) : (
         <ul className="flex flex-col">
-          {news.map((article) => (
+          {news.map((article, idx) => (
             <Headline
-              key={`${article.published_at}-${article.title}`}
+              key={`${article.published_at}-${article.title}-${idx}`}
               article={article}
             />
           ))}

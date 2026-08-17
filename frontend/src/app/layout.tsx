@@ -89,6 +89,7 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${fraunces.variable} ${inter.variable}`}
+      data-scroll-behavior="smooth"
       // themeInitScript below runs before hydration and calls
       // classList.add("light"|"dark") directly on this element -- a
       // deliberate DOM mutation, not a bug, but one React can't know

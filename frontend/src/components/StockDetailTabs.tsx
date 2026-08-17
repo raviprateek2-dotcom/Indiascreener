@@ -125,8 +125,16 @@ export function StockDetailTabs({
           })}
         </nav>
 
-        {/* 1-Click Institutional Factsheet PDF */}
-        <div className="hidden sm:block shrink-0">
+        {/* 1-Click Institutional Factsheet PDF & 10Y Excel Model */}
+        <div className="hidden sm:flex items-center gap-2 shrink-0">
+          <a
+            href={`/api/companies/${encodeURIComponent(company.symbol)}/export-excel`}
+            download
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-surface text-text-primary text-xs font-semibold hover:bg-elevated transition-all"
+            title="Download 10-Year Financial Statements and DCF valuation model in Excel (.xlsx)"
+          >
+            <span>📊</span> 10Y Excel Model (.xlsx)
+          </a>
           <FactsheetModal company={company} forensics={forensics} valuation={valuationModels} />
         </div>
       </div>

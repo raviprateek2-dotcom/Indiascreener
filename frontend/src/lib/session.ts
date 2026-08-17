@@ -38,6 +38,7 @@ import type {
   KeyMetricsPreference,
   MyScreen,
   NotificationsResponse,
+  PortfolioAnalyticsResponse,
   PortfolioDeltas,
   ScreenerMetrics,
   ScreenerPreset,
@@ -585,3 +586,8 @@ export function deleteSelfAccount(): Promise<{ message: string }> {
 export function fetchCompanyDetailClient(symbol: string): Promise<CompanyDetail> {
   return request(`companies/${encodeURIComponent(symbol.toUpperCase())}`);
 }
+
+export function fetchPortfolioAnalytics(): Promise<PortfolioAnalyticsResponse> {
+  return request<PortfolioAnalyticsResponse>("portfolio/analytics");
+}
+

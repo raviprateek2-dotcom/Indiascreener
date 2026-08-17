@@ -1534,3 +1534,81 @@ export type RebasedCompareResponse = {
   disclaimer: string;
 };
 
+// ==========================================
+// Portfolio Risk & Factor Analytics Types
+// ==========================================
+
+export type PortfolioRiskMetrics = {
+  annualized_return_pct: number;
+  annualized_volatility_pct: number;
+  sharpe_ratio: number;
+  sortino_ratio: number;
+  treynor_ratio: number;
+  beta: number;
+  jensens_alpha_pct: number;
+  max_drawdown_pct: number;
+  daily_var_95_pct: number;
+  daily_var_95_amount: number;
+  risk_free_rate_pct: number;
+};
+
+export type MonteCarloPercentiles = {
+  p5_bear: number;
+  p25_lower: number;
+  p50_median: number;
+  p75_upper: number;
+  p95_bull: number;
+};
+
+export type MonteCarloSimulation = {
+  initial_value: number;
+  horizon_days: number;
+  simulations_count: number;
+  percentiles: MonteCarloPercentiles;
+  sample_trajectories: number[][];
+};
+
+export type DividendCalendarEvent = {
+  symbol: string;
+  ex_date: string | null;
+  amount_per_share: number;
+  quantity: number;
+  estimated_payout: number;
+};
+
+export type DividendCalendar = {
+  projected_annual_dividend: number;
+  portfolio_dividend_yield_pct: number;
+  events: DividendCalendarEvent[];
+};
+
+export type SectorWeight = {
+  sector: string;
+  weight_pct: number;
+  value_cr: number;
+};
+
+export type CapTierWeight = {
+  cap_tier: string;
+  weight_pct: number;
+};
+
+export type PortfolioConcentration = {
+  top3_weight_pct: number;
+  top5_weight_pct: number;
+  sector_weights: SectorWeight[];
+  cap_tier_weights: CapTierWeight[];
+  alerts: string[];
+};
+
+export type PortfolioAnalyticsResponse = {
+  has_holdings: boolean;
+  total_market_value: number;
+  risk_metrics: PortfolioRiskMetrics | null;
+  monte_carlo: MonteCarloSimulation | null;
+  dividend_calendar: DividendCalendar | null;
+  concentration: PortfolioConcentration | null;
+  disclaimer: string;
+};
+
+

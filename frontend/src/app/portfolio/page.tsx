@@ -34,11 +34,16 @@ import { RecordTransactionForm } from "@/components/RecordTransactionForm";
 import { useSession } from "@/components/SessionProvider";
 import { SkeletonLines } from "@/components/Skeleton";
 import { TransactionsList } from "@/components/TransactionsList";
+import { PortfolioRiskMatrix } from "@/components/portfolio/PortfolioRiskMatrix";
+import { MonteCarloChart } from "@/components/portfolio/MonteCarloChart";
+import { DividendCalendarWidget } from "@/components/portfolio/DividendCalendarWidget";
+import { ConcentrationRadar } from "@/components/portfolio/ConcentrationRadar";
 import { formatCurrency, formatDate, formatPercent } from "@/lib/format";
 import {
   deleteTransaction,
   fetchCapitalGains,
   fetchHoldings,
+  fetchPortfolioAnalytics,
   fetchPortfolioDeltas,
   fetchTransactions,
   fetchXirr,
@@ -52,10 +57,12 @@ export default function PortfolioPage() {
   const loadXirr = useCallback(() => fetchXirr(), []);
   const loadTransactions = useCallback(() => fetchTransactions(), []);
   const loadDeltas = useCallback(() => fetchPortfolioDeltas(), []);
+  const loadAnalytics = useCallback(() => fetchPortfolioAnalytics(), []);
   const holdings = useAsyncResource(loadHoldings);
   const xirr = useAsyncResource(loadXirr);
   const transactions = useAsyncResource(loadTransactions);
   const deltas = useAsyncResource(loadDeltas);
+  const analytics = useAsyncResource(loadAnalytics);
 
   const [financialYear, setFinancialYear] = useState(() => currentFinancialYear());
   const loadCapitalGains = useCallback(
@@ -73,6 +80,7 @@ export default function PortfolioPage() {
     transactions.reload();
     capitalGains.reload();
     deltas.reload();
+    analytics.reload();
   }
 
   async function handleDelete(transactionId: string) {
@@ -221,6 +229,34 @@ export default function PortfolioPage() {
           dividends={deltas.data.dividends}
         />
       ) : null}
+
+      {/* Institutional Risk & Factor Engine (Bloomberg PORT Equivalent) */}
+      {analytics.data?.has_holdings && (
+        <div className="flex flex-col gap-8">
+          {analytics.data.risk_metrics && (
+            <PortfolioRiskMatrix
+              metrics={analytics.data.risk_metrics}
+              totalMarketValue={analytics.data.total_market_value}
+            />
+          )}
+
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+            {analytics.data.monte_carlo && (
+              <MonteCarloChart data={analytics.data.monte_carlo} />
+            )}
+            {analytics.data.concentration && (
+              <ConcentrationRadar data={analytics.data.concentration} />
+            )}
+          </div>
+
+          {analytics.data.dividend_calendar && (
+            <DividendCalendarWidget
+              data={analytics.data.dividend_calendar}
+              totalMarketValue={analytics.data.total_market_value}
+            />
+          )}
+        </div>
+      )}
 
       <section className="flex flex-col gap-4" aria-labelledby="add-transaction-heading">
         <h2

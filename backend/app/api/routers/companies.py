@@ -202,3 +202,28 @@ def get_company_valuation_bands(
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown company: {symbol!r}")
     bands["disclaimer"] = SCREENING_DISCLAIMER
     return bands
+
+
+@router.get("/{symbol}/export-excel")
+def export_company_excel(
+    symbol: str,
+    db: Session = Depends(get_db),
+):
+    """
+    Exports full 10-year multi-sheet institutional financial model in Excel (.xlsx).
+    """
+    from fastapi.responses import Response
+
+    from app.services.financial_export import export_company_financial_model
+
+    try:
+        excel_stream = export_company_financial_model(db, symbol.upper())
+    except ValueError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown company: {symbol!r}") from None
+
+    filename = f"{symbol.upper()}_10Y_Financial_Model.xlsx"
+    return Response(
+        content=excel_stream.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

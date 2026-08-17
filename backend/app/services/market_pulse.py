@@ -420,11 +420,11 @@ def build_briefing(db: Session) -> dict:
             "id": art.id,
             "symbol": art.symbol,
             "title": art.title,
-            "source": art.source,
-            "url": art.url,
+            "source": art.source_name or "Financial Express",
+            "url": art.source_url,
             "published_at": art.published_at.isoformat() if art.published_at else None,
             "summary": art.summary,
-            "sentiment": art.sentiment,
+            "sentiment": "Neutral",
         }
 
     return {

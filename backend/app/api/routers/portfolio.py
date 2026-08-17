@@ -161,3 +161,20 @@ def get_capital_gains(
         )
     payload["disclaimer"] = CAPITAL_GAINS_DISCLAIMER
     return payload
+
+
+@router.get("/analytics")
+def get_portfolio_analytics(
+    db: Session = Depends(get_db),
+    user: Account = Depends(get_current_user),
+) -> dict:
+    """
+    Portfolio Risk & Factor Analytics Engine:
+    Beta, Sharpe, Sortino, VaR 95%, 1,000-path Monte Carlo simulation,
+    dividend cashflow calendar, and sector/cap-tier concentration metrics.
+    """
+    from app.services.portfolio_analytics import compute_portfolio_analytics
+
+    payload = compute_portfolio_analytics(db, user.id)
+    payload["disclaimer"] = CAPITAL_GAINS_DISCLAIMER
+    return payload

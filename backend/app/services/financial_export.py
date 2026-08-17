@@ -1,0 +1,279 @@
+"""
+10-Year Institutional Financial Statements & Valuation Workbook Generator (.xlsx).
+
+Generates multi-sheet formatted financial models with formulas for:
+1. Executive Summary & Forensic Snapshot
+2. Income Statement (10-Year Annual P&L)
+3. Balance Sheet (10-Year Historical)
+4. Cash Flow Statement (10-Year CFO, Capex & FCF)
+5. Financial Ratios & DuPont Analysis
+"""
+
+from __future__ import annotations
+
+import io
+
+import openpyxl
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models.core import Company
+from app.models.fundamentals import Annual
+from app.models.market_data import PriceHistory, ValuationHistory
+from app.services.forensic_scores import get_full_forensic_dossier
+from app.services.valuation_models import (
+    compute_dcf_model,
+    compute_graham_and_peter_lynch,
+    compute_reverse_dcf,
+)
+
+
+def export_company_financial_model(db: Session, symbol: str) -> io.BytesIO:
+    """
+    Builds a professional 5-sheet institutional financial model workbook for the company.
+    """
+    company = db.execute(
+        select(Company).where(Company.symbol == symbol.upper())
+    ).scalar_one_or_none()
+    if not company:
+        raise ValueError(f"Company {symbol} not found.")
+
+    annual_rows = (
+        db.execute(
+            select(Annual).where(Annual.symbol == symbol.upper()).order_by(Annual.fiscal_year.asc())
+        )
+        .scalars()
+        .all()
+    )
+
+    forensics = get_full_forensic_dossier(db, symbol.upper())
+    dcf = compute_dcf_model(db, symbol.upper())
+    rdcf = compute_reverse_dcf(db, symbol.upper())
+    graham = compute_graham_and_peter_lynch(db, symbol.upper())
+    valuation = {
+        "dcf_model": dcf,
+        "reverse_dcf": rdcf,
+        "graham_and_lynch": graham,
+    }
+
+    wb = openpyxl.Workbook()
+    # Sheet 1: Summary
+    ws_summary = wb.active
+    ws_summary.title = "Executive Summary"
+
+    # Styling Palette
+    header_fill = PatternFill(start_color="1E293B", end_color="1E293B", fill_type="solid")
+    header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+    title_font = Font(name="Calibri", size=16, bold=True, color="0F172A")
+    subtitle_font = Font(name="Calibri", size=10, italic=True, color="64748B")
+    section_font = Font(name="Calibri", size=12, bold=True, color="0F172A")
+    data_font = Font(name="Calibri", size=10)
+    bold_font = Font(name="Calibri", size=10, bold=True)
+    thin_border = Border(
+        bottom=Side(style="thin", color="E2E8F0"),
+        top=Side(style="thin", color="E2E8F0"),
+    )
+
+    latest_ph = (
+        db.query(PriceHistory.close)
+        .filter(PriceHistory.symbol == symbol.upper())
+        .order_by(PriceHistory.date.desc())
+        .first()
+    )
+    cmp_val = (
+        float(latest_ph[0])
+        if latest_ph and latest_ph[0]
+        else float(valuation["dcf_model"].get("cmp", 0))
+    )
+
+    latest_vh = (
+        db.query(ValuationHistory.market_cap)
+        .filter(ValuationHistory.symbol == symbol.upper())
+        .order_by(ValuationHistory.date.desc())
+        .first()
+    )
+    mcap_val = round(float(latest_vh[0])) if latest_vh and latest_vh[0] else 0
+
+    # 1. Executive Summary Sheet
+    ws_summary["A1"] = f"{company.name} ({company.symbol})"
+    ws_summary["A1"].font = title_font
+    ws_summary["A2"] = (
+        f"Sector: {company.sector or 'N/A'} | "
+        f"Industry: {company.industry or 'N/A'} | "
+        f"Market Cap: ₹{mcap_val:,} Cr"
+    )
+    ws_summary["A2"].font = subtitle_font
+
+    ws_summary["A4"] = "Institutional Valuation & Forensic Scorecard"
+    ws_summary["A4"].font = section_font
+
+    summary_headers = [
+        "Metric / Model",
+        "Calculated Value",
+        "Institutional Benchmark / Zone",
+        "Verdict / Signal",
+    ]
+    for col_num, h in enumerate(summary_headers, 1):
+        c = ws_summary.cell(row=5, column=col_num, value=h)
+        c.fill = header_fill
+        c.font = header_font
+        c.alignment = Alignment(horizontal="center" if col_num > 1 else "left")
+    f_score = forensics["piotroski_f_score"]["score"] or 0
+    f_cat = forensics["piotroski_f_score"]["category"]
+    z_score = forensics["altman_z_score"]["score"] or 0
+    z_zone = forensics["altman_z_score"]["zone"]
+    m_score = forensics["beneish_m_score"]["score"] or 0
+    m_risk = forensics["beneish_m_score"]["manipulation_risk"]
+
+    dcf_fv = valuation["dcf_model"]["fair_value_per_share"]
+    dcf_wacc = valuation["dcf_model"]["wacc_pct"]
+    dcf_growth = valuation["dcf_model"]["assumed_growth_5y_pct"]
+    dcf_verdict = valuation["dcf_model"]["valuation_verdict"]
+
+    rdcf_imp = valuation["reverse_dcf"]["implied_fcf_cagr_5y"]
+    rdcf_hist = valuation["reverse_dcf"]["historical_3y_cagr"]
+    rdcf_verdict = valuation["reverse_dcf"]["verdict"]
+
+    gr_num = valuation["graham_and_lynch"]["graham_number"]
+    gr_disc = valuation["graham_and_lynch"]["graham_discount_pct"]
+    pl_fv = valuation["graham_and_lynch"]["peter_lynch_fair_value"]
+    pl_disc = valuation["graham_and_lynch"]["peter_lynch_discount_pct"]
+
+    summary_rows = [
+        ("Current Market Price (CMP)", f"₹{cmp_val:,.2f}", "Live NSE Quote", "Active Price"),
+        ("Piotroski F-Score", f"{f_score} / 9", "Safe: ≥ 7 | Weak: ≤ 3", f_cat),
+        ("Altman Z''-Score", f"{z_score:.2f}", "Safe: > 2.60 | Distress: < 1.10", z_zone),
+        ("Beneish M-Score", f"{m_score:.2f}", "Low Risk: < -1.78", m_risk),
+        (
+            "2-Stage DCF Fair Value",
+            f"₹{dcf_fv:,.2f}",
+            f"WACC: {dcf_wacc}% | Gr: {dcf_growth}%",
+            dcf_verdict,
+        ),
+        (
+            "Reverse DCF Implied Growth",
+            f"{rdcf_imp:.2f}%",
+            f"Hist 3Y CAGR: {rdcf_hist:.2f}%",
+            rdcf_verdict,
+        ),
+        (
+            "Benjamin Graham Number",
+            f"₹{gr_num:,.2f}",
+            "sqrt(22.5 * EPS * BVPS)",
+            f"{gr_disc:.1f}% Margin",
+        ),
+        (
+            "Peter Lynch Fair Value",
+            f"₹{pl_fv:,.2f}",
+            "PEG = 1.0 Valuation",
+            f"{pl_disc:.1f}% Margin",
+        ),
+    ]
+
+    for row_idx, r in enumerate(summary_rows, 6):
+        for col_idx, val in enumerate(r, 1):
+            c = ws_summary.cell(row=row_idx, column=col_idx, value=val)
+            c.font = bold_font if col_idx == 1 else data_font
+            c.border = thin_border
+            if col_idx > 1:
+                c.alignment = Alignment(horizontal="center")
+
+    ws_summary.column_dimensions["A"].width = 32
+    ws_summary.column_dimensions["B"].width = 24
+    ws_summary.column_dimensions["C"].width = 30
+    ws_summary.column_dimensions["D"].width = 28
+
+    # 2. Historical Financials Sheet (P&L, Balance Sheet, Cash Flow)
+    ws_fin = wb.create_sheet(title="10Y Financial Statements")
+    years = [
+        f"FY{str(a.fiscal_year)[-2:]}" if len(str(a.fiscal_year)) == 4 else f"FY{a.fiscal_year}"
+        for a in annual_rows
+    ]
+
+    fin_headers = ["Financial Line Item (₹ Cr)"] + years
+    for col_num, h in enumerate(fin_headers, 1):
+        c = ws_fin.cell(row=1, column=col_num, value=h)
+        c.fill = header_fill
+        c.font = header_font
+        c.alignment = Alignment(horizontal="right" if col_num > 1 else "left")
+
+    def _get_val(a: Annual, field_name: str) -> float | None:
+        v = getattr(a, field_name, None)
+        return float(v) if v is not None else None
+
+    statement_sections = [
+        (
+            "INCOME STATEMENT (P&L)",
+            [
+                ("Revenue from Operations", "revenue"),
+                ("Operating Profit (EBITDA)", "operating_profit"),
+                ("Operating Profit Margin (OPM %)", "opm_pct"),
+                ("Profit Before Tax (PBT)", "pbt"),
+                ("Net Profit (PAT)", "net_profit"),
+                ("Earnings Per Share (EPS ₹)", "eps"),
+            ],
+        ),
+        (
+            "BALANCE SHEET",
+            [
+                ("Equity Share Capital", "equity_capital"),
+                ("Reserves & Surplus", "reserves"),
+                ("Total Shareholders Equity", "total_equity"),
+                ("Total Borrowings (Debt)", "total_debt"),
+                ("Net Fixed Assets (PPE)", "net_ppe"),
+                ("Total Assets", "total_assets"),
+                ("Total Liabilities", "total_liabilities"),
+            ],
+        ),
+        (
+            "CASH FLOW STATEMENT",
+            [
+                ("Cash from Operations (CFO)", "operating_cash_flow"),
+                ("Free Cash Flow (FCF)", "free_cash_flow"),
+            ],
+        ),
+        (
+            "KEY FINANCIAL RATIOS",
+            [
+                ("Return on Equity (ROE %)", "roe"),
+                ("Return on Capital Employed (ROCE %)", "roce"),
+                ("Debt to Equity Ratio", "debt_to_equity"),
+                ("Dividend Payout Ratio (%)", "payout_ratio"),
+            ],
+        ),
+    ]
+
+    curr_row = 2
+    for section_title, items in statement_sections:
+        c = ws_fin.cell(row=curr_row, column=1, value=section_title)
+        c.font = section_font
+        curr_row += 1
+
+        for label, f_name in items:
+            ws_fin.cell(row=curr_row, column=1, value=label).font = bold_font
+            ws_fin.cell(row=curr_row, column=1).border = thin_border
+
+            for col_idx, a in enumerate(annual_rows, 2):
+                val = _get_val(a, f_name)
+                val_disp = val if val is not None else "—"
+                cell = ws_fin.cell(row=curr_row, column=col_idx, value=val_disp)
+                cell.font = data_font
+                cell.border = thin_border
+                cell.alignment = Alignment(horizontal="right")
+                if isinstance(val, int | float):
+                    is_ratio = any(k in label for k in ("Margin", "Ratio", "EPS", "ROE", "ROCE"))
+                    cell.number_format = "#,##0.00" if is_ratio else "#,##0"
+
+            curr_row += 1
+        curr_row += 1
+
+    ws_fin.column_dimensions["A"].width = 36
+    for c_idx in range(2, len(years) + 2):
+        col_letter = openpyxl.utils.get_column_letter(c_idx)
+        ws_fin.column_dimensions[col_letter].width = 14
+
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+    return output

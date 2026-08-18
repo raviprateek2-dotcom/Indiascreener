@@ -163,7 +163,7 @@ def compute_portfolio_analytics(db: Session, user_id: uuid_module.UUID) -> dict[
         }
 
     # 3. Monte Carlo Simulation (1,000 paths, 252 steps)
-    random.seed(42)  # Deterministic seed for repeatable UI
+    rng = random.Random(42)
     num_simulations = 1000
     num_days = 252
     mu = annualized_return / TRADING_DAYS_PER_YEAR
@@ -178,7 +178,7 @@ def compute_portfolio_analytics(db: Session, user_id: uuid_module.UUID) -> dict[
         val = total_market_value
         path = [val] if sim < 5 else None
         for _ in range(num_days):
-            z = random.gauss(0, 1)
+            z = rng.gauss(0, 1)
             daily_shock = math.exp((mu - 0.5 * (sigma**2)) + sigma * z)
             val *= daily_shock
             if path is not None:
@@ -213,8 +213,7 @@ def compute_portfolio_analytics(db: Session, user_id: uuid_module.UUID) -> dict[
     div_stmt = (
         select(
             DividendRecord.symbol,
-            DividendRecord.amount,
-            DividendRecord.record_date,
+            DividendRecord.amount_per_share,
             DividendRecord.ex_date,
         )
         .where(
@@ -231,14 +230,14 @@ def compute_portfolio_analytics(db: Session, user_id: uuid_module.UUID) -> dict[
 
     for d in div_rows:
         qty = holding_quantities.get(d.symbol, 0.0)
-        payout = float(d.amount) * qty if d.amount else 0.0
+        payout = float(d.amount_per_share) * qty if d.amount_per_share else 0.0
         total_annual_dividend += payout
         if payout > 0:
             dividend_events.append(
                 {
                     "symbol": d.symbol,
                     "ex_date": d.ex_date.isoformat() if d.ex_date else None,
-                    "amount_per_share": float(d.amount) if d.amount else 0.0,
+                    "amount_per_share": float(d.amount_per_share) if d.amount_per_share else 0.0,
                     "quantity": qty,
                     "estimated_payout": round(payout, 2),
                 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useMemo } from "react";
 import type { PriceSeries, PricePoint } from "@/lib/types";
 import { formatCurrency, formatPercent, formatDate } from "@/lib/format";
 import { PriceChart } from "./PriceChart";
@@ -19,9 +19,6 @@ type CandlestickPattern = {
 };
 
 export function TechnicalChartStudio({ series, symbol, cmp }: TechnicalChartStudioProps) {
-  const [selectedRange, setSelectedRange] = useState<string>("1Y");
-
-  // Automated Candlestick Pattern Detection
   const detectedPatterns = useMemo<CandlestickPattern[]>(() => {
     const points = series.prices;
     if (!points || points.length < 5) return [];
@@ -99,7 +96,7 @@ export function TechnicalChartStudio({ series, symbol, cmp }: TechnicalChartStud
     }
 
     return patterns.slice(-6).reverse(); // Return last 6 detected patterns
-  }, [series.points]);
+  }, [series.prices]);
 
   return (
     <div

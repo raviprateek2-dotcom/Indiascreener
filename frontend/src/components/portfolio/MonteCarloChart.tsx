@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import type { MonteCarloSimulation } from "@/lib/types";
 
 interface MonteCarloChartProps {
@@ -8,7 +8,6 @@ interface MonteCarloChartProps {
 }
 
 export function MonteCarloChart({ data }: MonteCarloChartProps) {
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const { initial_value, percentiles, sample_trajectories, horizon_days, simulations_count } = data;
 
   // Chart dimensions

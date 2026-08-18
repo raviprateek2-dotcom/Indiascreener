@@ -2,7 +2,6 @@
 
 import React from "react";
 import type { PortfolioRiskMetrics } from "@/lib/types";
-import { formatCurrency, formatPercent } from "@/lib/format";
 
 interface PortfolioRiskMatrixProps {
   metrics: PortfolioRiskMetrics;

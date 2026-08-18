@@ -2,7 +2,7 @@
 
 import React from "react";
 import type { DividendCalendar } from "@/lib/types";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 
 interface DividendCalendarWidgetProps {
   data: DividendCalendar;

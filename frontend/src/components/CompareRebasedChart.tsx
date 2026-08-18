@@ -10,12 +10,12 @@ interface CompareRebasedChartProps {
 }
 
 const PALETTE = [
-  "var(--color-accent)",
-  "var(--color-gain)",
-  "var(--color-warning)",
-  "var(--color-loss)",
-  "var(--color-primary)",
-  "var(--color-text)",
+  "rgb(var(--color-accent))",
+  "rgb(var(--color-gain))",
+  "rgb(var(--color-accent-muted))",
+  "rgb(var(--color-loss))",
+  "rgb(var(--color-info))",
+  "rgb(var(--color-text-primary))",
 ];
 
 export function CompareRebasedChart({ data, onRangeChange, activeRange = "1y" }: CompareRebasedChartProps) {
@@ -103,8 +103,8 @@ export function CompareRebasedChart({ data, onRangeChange, activeRange = "1y" }:
     <div
       style={{
         borderRadius: "var(--radius-lg, 12px)",
-        border: "1px solid var(--color-border)",
-        background: "var(--color-surface)",
+        border: "1px solid rgb(var(--color-border))",
+        background: "rgb(var(--color-surface))",
         padding: "1.25rem",
         display: "flex",
         flexDirection: "column",
@@ -114,10 +114,10 @@ export function CompareRebasedChart({ data, onRangeChange, activeRange = "1y" }:
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
         <div>
-          <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "var(--color-text)" }}>
+          <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>
             Normalized Relative Performance (Base = 100)
           </h3>
-          <p style={{ margin: "0.2rem 0 0", fontSize: "0.78rem", color: "var(--color-muted)" }}>
+          <p style={{ margin: "0.2rem 0 0", fontSize: "0.78rem", color: "rgb(var(--color-text-secondary))" }}>
             Rebased multi-asset price trajectory vs Nifty 500 benchmark
           </p>
         </div>
@@ -128,8 +128,8 @@ export function CompareRebasedChart({ data, onRangeChange, activeRange = "1y" }:
               display: "inline-flex",
               padding: "0.2rem",
               borderRadius: "8px",
-              background: "var(--color-bg)",
-              border: "1px solid var(--color-border)",
+              background: "rgb(var(--color-base))",
+              border: "1px solid rgb(var(--color-border))",
               gap: "0.2rem",
             }}
           >
@@ -144,8 +144,8 @@ export function CompareRebasedChart({ data, onRangeChange, activeRange = "1y" }:
                   border: "none",
                   fontSize: "0.72rem",
                   fontWeight: activeRange === r.key ? 700 : 500,
-                  background: activeRange === r.key ? "var(--color-accent)" : "transparent",
-                  color: activeRange === r.key ? "var(--color-base)" : "var(--color-muted)",
+                  background: activeRange === r.key ? "rgb(var(--color-accent))" : "transparent",
+                  color: activeRange === r.key ? "rgb(var(--color-base))" : "rgb(var(--color-text-secondary))",
                   cursor: "pointer",
                 }}
               >
@@ -169,15 +169,15 @@ export function CompareRebasedChart({ data, onRangeChange, activeRange = "1y" }:
                 gap: "0.4rem",
                 padding: "0.25rem 0.5rem",
                 borderRadius: "6px",
-                background: "var(--color-bg)",
-                border: "1px solid var(--color-border)",
+                background: "rgb(var(--color-base))",
+                border: "1px solid rgb(var(--color-border))",
                 fontSize: "0.75rem",
                 fontWeight: 600,
               }}
             >
               <span style={{ width: "10px", height: "10px", borderRadius: "50%", background: color }} />
-              <span style={{ color: "var(--color-text)" }}>{sym}</span>
-              <span style={{ color: ret >= 0 ? "var(--color-gain)" : "var(--color-loss)", fontWeight: 700 }}>
+              <span style={{ color: "rgb(var(--color-text-primary))" }}>{sym}</span>
+              <span style={{ color: ret >= 0 ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))", fontWeight: 700 }}>
                 {ret >= 0 ? `+${ret.toFixed(1)}%` : `${ret.toFixed(1)}%`}
               </span>
             </div>
@@ -204,7 +204,7 @@ export function CompareRebasedChart({ data, onRangeChange, activeRange = "1y" }:
             y1={chartData.y100}
             x2={chartData.width - 20}
             y2={chartData.y100}
-            stroke="var(--color-border)"
+            stroke="rgb(var(--color-border))"
             strokeWidth="1"
             strokeDasharray="4 4"
           />
@@ -212,7 +212,7 @@ export function CompareRebasedChart({ data, onRangeChange, activeRange = "1y" }:
             x={40}
             y={chartData.y100 + 4}
             textAnchor="end"
-            fill="var(--color-muted)"
+            fill="rgb(var(--color-text-secondary))"
             fontSize="10"
             fontWeight="600"
           >
@@ -240,7 +240,7 @@ export function CompareRebasedChart({ data, onRangeChange, activeRange = "1y" }:
               y1={20}
               x2={chartData.getX(hoverIndex)}
               y2={270}
-              stroke="var(--color-border)"
+              stroke="rgb(var(--color-border))"
               strokeWidth="1"
               strokeDasharray="4 4"
             />
@@ -256,8 +256,8 @@ export function CompareRebasedChart({ data, onRangeChange, activeRange = "1y" }:
             gap: "0.85rem",
             padding: "0.45rem 0.75rem",
             borderRadius: "6px",
-            background: "var(--color-bg)",
-            border: "1px solid var(--color-border)",
+            background: "rgb(var(--color-base))",
+            border: "1px solid rgb(var(--color-border))",
             fontSize: "0.72rem",
           }}
         >

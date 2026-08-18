@@ -289,32 +289,42 @@ def compute_valuation_bands(db: Session, symbol: str) -> dict[str, Any]:
     if not vh_rows or not ph_rows:
         return {"dates": [], "series": []}
 
-    pes = [_to_f(v.pe) for v in vh_rows if v.pe is not None and _to_f(v.pe) > 0]
-    if len(pes) < 10:
+    trailing_1y = 250
+    vh_tail = vh_rows[-trailing_1y:] if len(vh_rows) > trailing_1y else vh_rows
+    pes_1y = [_to_f(v.pe) for v in vh_tail if v.pe is not None and _to_f(v.pe) > 0]
+    if len(pes_1y) < 10:
         return {"dates": [], "series": []}
 
-    median_pe = statistics.median(pes)
-    stdev_pe = statistics.stdev(pes) if len(pes) > 1 else (median_pe * 0.15)
+    median_pe = statistics.median(pes_1y)
+    stdev_pe = statistics.stdev(pes_1y) if len(pes_1y) > 1 else (median_pe * 0.15)
 
-    annuals = db.query(Annual).filter(Annual.symbol == symbol.upper()).all()
-    latest_eps = max(1.0, _to_f(annuals[-1].eps)) if annuals else 15.0
-
-    series = []
-    for ph, vh in zip(ph_rows, vh_rows, strict=False):
-        d_str = ph.date.isoformat()
+    paired = list(zip(ph_rows, vh_rows, strict=False))
+    raw_eps = []
+    for ph, vh in paired:
         close_p = _to_f(ph.close)
         pe_val = _to_f(vh.pe, median_pe)
+        raw_eps.append(close_p / pe_val if pe_val > 0 else 1.0)
 
+    smoothed_eps = []
+    window = 20
+    for i in range(len(raw_eps)):
+        start = max(0, i - window + 1)
+        chunk = sorted(raw_eps[start : i + 1])
+        smoothed_eps.append(chunk[len(chunk) // 2])
+
+    series = []
+    for idx, (ph, vh) in enumerate(paired):
+        eps = smoothed_eps[idx]
         series.append(
             {
-                "date": d_str,
-                "close": round(close_p, 2),
-                "pe": round(pe_val, 2),
-                "pe_median_line": round(latest_eps * median_pe, 2),
-                "pe_plus_1sd": round(latest_eps * (median_pe + stdev_pe), 2),
-                "pe_plus_2sd": round(latest_eps * (median_pe + 2 * stdev_pe), 2),
-                "pe_minus_1sd": round(latest_eps * max(2.0, median_pe - stdev_pe), 2),
-                "pe_minus_2sd": round(latest_eps * max(1.0, median_pe - 2 * stdev_pe), 2),
+                "date": ph.date.isoformat(),
+                "close": round(_to_f(ph.close), 2),
+                "pe": round(_to_f(vh.pe, median_pe), 2),
+                "pe_median_line": round(eps * median_pe, 2),
+                "pe_plus_1sd": round(eps * (median_pe + stdev_pe), 2),
+                "pe_plus_2sd": round(eps * (median_pe + 2 * stdev_pe), 2),
+                "pe_minus_1sd": round(eps * max(2.0, median_pe - stdev_pe), 2),
+                "pe_minus_2sd": round(eps * max(1.0, median_pe - 2 * stdev_pe), 2),
             }
         )
 
@@ -322,6 +332,6 @@ def compute_valuation_bands(db: Session, symbol: str) -> dict[str, Any]:
         "symbol": symbol.upper(),
         "median_pe": round(median_pe, 2),
         "stdev_pe": round(stdev_pe, 2),
-        "current_pe": round(pes[-1], 2),
+        "current_pe": round(pes_1y[-1], 2),
         "series": series[-250:],
     }

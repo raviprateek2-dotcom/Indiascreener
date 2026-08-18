@@ -29,8 +29,8 @@ export function SectorMatrixTable({ data }: SectorMatrixTableProps) {
     <div
       style={{
         borderRadius: "var(--radius-lg, 12px)",
-        border: "1px solid var(--color-border)",
-        background: "var(--color-surface)",
+        border: "1px solid rgb(var(--color-border))",
+        background: "rgb(var(--color-surface))",
         padding: "1.25rem",
         display: "flex",
         flexDirection: "column",
@@ -40,10 +40,10 @@ export function SectorMatrixTable({ data }: SectorMatrixTableProps) {
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem" }}>
         <div>
-          <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "var(--color-text)" }}>
+          <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>
             Sector Rotation & Outperformance Matrix
           </h3>
-          <p style={{ margin: "0.2rem 0 0", fontSize: "0.78rem", color: "var(--color-muted)" }}>
+          <p style={{ margin: "0.2rem 0 0", fontSize: "0.78rem", color: "rgb(var(--color-text-secondary))" }}>
             10 Official NSE Sectoral Benchmarks ranked by excess return (Alpha) vs {benchmark.name}
           </p>
         </div>
@@ -53,8 +53,8 @@ export function SectorMatrixTable({ data }: SectorMatrixTableProps) {
             display: "inline-flex",
             padding: "0.2rem",
             borderRadius: "8px",
-            background: "var(--color-bg)",
-            border: "1px solid var(--color-border)",
+            background: "rgb(var(--color-base))",
+            border: "1px solid rgb(var(--color-border))",
             gap: "0.25rem",
           }}
         >
@@ -69,8 +69,8 @@ export function SectorMatrixTable({ data }: SectorMatrixTableProps) {
                 border: "none",
                 fontSize: "0.75rem",
                 fontWeight: activeTf === tf.key ? 700 : 500,
-                background: activeTf === tf.key ? "var(--color-accent)" : "transparent",
-                color: activeTf === tf.key ? "var(--color-base)" : "var(--color-muted)",
+                background: activeTf === tf.key ? "rgb(var(--color-accent))" : "transparent",
+                color: activeTf === tf.key ? "rgb(var(--color-base))" : "rgb(var(--color-text-secondary))",
                 cursor: "pointer",
                 transition: "all 0.15s ease",
               }}
@@ -88,18 +88,18 @@ export function SectorMatrixTable({ data }: SectorMatrixTableProps) {
           alignItems: "center",
           padding: "0.6rem 0.85rem",
           borderRadius: "6px",
-          background: "var(--color-bg)",
-          border: "1px solid var(--color-border)",
+          background: "rgb(var(--color-base))",
+          border: "1px solid rgb(var(--color-border))",
           fontSize: "0.8rem",
           fontWeight: 600,
         }}
       >
-        <span style={{ color: "var(--color-muted)" }}>
-          Benchmark: <strong style={{ color: "var(--color-text)" }}>{benchmark.name} ({benchmark.level.toLocaleString()})</strong>
+        <span style={{ color: "rgb(var(--color-text-secondary))" }}>
+          Benchmark: <strong style={{ color: "rgb(var(--color-text-primary))" }}>{benchmark.name} ({benchmark.level.toLocaleString()})</strong>
         </span>
         <span>
           {timeframes.find((t) => t.key === activeTf)?.label} Return:{" "}
-          <strong style={{ color: benchmark[activeTf] >= 0 ? "var(--color-gain)" : "var(--color-loss)" }}>
+          <strong style={{ color: benchmark[activeTf] >= 0 ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))" }}>
             {benchmark[activeTf] >= 0 ? `+${benchmark[activeTf].toFixed(2)}%` : `${benchmark[activeTf].toFixed(2)}%`}
           </strong>
         </span>
@@ -115,7 +115,7 @@ export function SectorMatrixTable({ data }: SectorMatrixTableProps) {
           }}
         >
           <thead>
-            <tr style={{ borderBottom: "1px solid var(--color-border)", color: "var(--color-muted)" }}>
+            <tr style={{ borderBottom: "1px solid rgb(var(--color-border))", color: "rgb(var(--color-text-secondary))" }}>
               <th style={{ textAlign: "left", padding: "0.5rem 0.75rem" }}>Sector / Index</th>
               <th style={{ padding: "0.5rem 0.75rem" }}>Index Level</th>
               <th style={{ padding: "0.5rem 0.75rem" }}>1D Return</th>
@@ -135,26 +135,26 @@ export function SectorMatrixTable({ data }: SectorMatrixTableProps) {
                 <tr
                   key={s.index_code}
                   style={{
-                    borderBottom: "1px solid var(--color-border)",
+                    borderBottom: "1px solid rgb(var(--color-border))",
                     transition: "background 0.15s ease",
                   }}
                 >
                   <td style={{ textAlign: "left", padding: "0.6rem 0.75rem" }}>
-                    <div style={{ fontWeight: 700, color: "var(--color-text)" }}>
+                    <div style={{ fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>
                       {s.sector_name}
                     </div>
-                    <div style={{ fontSize: "0.7rem", color: "var(--color-muted)" }}>
+                    <div style={{ fontSize: "0.7rem", color: "rgb(var(--color-text-secondary))" }}>
                       {s.index_name} • {s.constituent_count} Stocks
                     </div>
                   </td>
-                  <td style={{ padding: "0.6rem 0.75rem", fontWeight: 600, color: "var(--color-text)" }}>
+                  <td style={{ padding: "0.6rem 0.75rem", fontWeight: 600, color: "rgb(var(--color-text-primary))" }}>
                     {s.level.toLocaleString()}
                   </td>
                   <td
                     style={{
                       padding: "0.6rem 0.75rem",
                       fontWeight: 600,
-                      color: s.ret_1d >= 0 ? "var(--color-gain)" : "var(--color-loss)",
+                      color: s.ret_1d >= 0 ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))",
                     }}
                   >
                     {s.ret_1d >= 0 ? `+${s.ret_1d.toFixed(2)}%` : `${s.ret_1d.toFixed(2)}%`}
@@ -163,7 +163,7 @@ export function SectorMatrixTable({ data }: SectorMatrixTableProps) {
                     style={{
                       padding: "0.6rem 0.75rem",
                       fontWeight: 600,
-                      color: s.ret_1m >= 0 ? "var(--color-gain)" : "var(--color-loss)",
+                      color: s.ret_1m >= 0 ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))",
                     }}
                   >
                     {s.ret_1m >= 0 ? `+${s.ret_1m.toFixed(2)}%` : `${s.ret_1m.toFixed(2)}%`}
@@ -172,7 +172,7 @@ export function SectorMatrixTable({ data }: SectorMatrixTableProps) {
                     style={{
                       padding: "0.6rem 0.75rem",
                       fontWeight: 700,
-                      color: s.ret_1y >= 0 ? "var(--color-gain)" : "var(--color-loss)",
+                      color: s.ret_1y >= 0 ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))",
                     }}
                   >
                     {s.ret_1y >= 0 ? `+${s.ret_1y.toFixed(2)}%` : `${s.ret_1y.toFixed(2)}%`}
@@ -184,17 +184,17 @@ export function SectorMatrixTable({ data }: SectorMatrixTableProps) {
                         borderRadius: "4px",
                         fontSize: "0.75rem",
                         fontWeight: 700,
-                        background: isOut ? "var(--color-gain-subtle, rgba(34, 197, 94, 0.15))" : "var(--color-loss-subtle, rgba(239, 68, 68, 0.15))",
-                        color: isOut ? "var(--color-gain)" : "var(--color-loss)",
+                        background: isOut ? "rgb(var(--color-gain) / 0.15)" : "rgb(var(--color-loss) / 0.15)",
+                        color: isOut ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))",
                       }}
                     >
                       {alpha >= 0 ? `+${alpha.toFixed(1)}%` : `${alpha.toFixed(1)}%`}
                     </span>
                   </td>
-                  <td style={{ padding: "0.6rem 0.75rem", color: "var(--color-text)" }}>
+                  <td style={{ padding: "0.6rem 0.75rem", color: "rgb(var(--color-text-primary))" }}>
                     {s.median_pe.toFixed(1)}x
                   </td>
-                  <td style={{ padding: "0.6rem 0.75rem", color: "var(--color-text)" }}>
+                  <td style={{ padding: "0.6rem 0.75rem", color: "rgb(var(--color-text-primary))" }}>
                     {s.median_roe.toFixed(1)}%
                   </td>
                   <td style={{ textAlign: "left", padding: "0.6rem 0.75rem" }}>
@@ -206,11 +206,11 @@ export function SectorMatrixTable({ data }: SectorMatrixTableProps) {
                           style={{
                             padding: "0.15rem 0.4rem",
                             borderRadius: "4px",
-                            background: "var(--color-bg)",
-                            border: "1px solid var(--color-border)",
+                            background: "rgb(var(--color-base))",
+                            border: "1px solid rgb(var(--color-border))",
                             fontSize: "0.7rem",
                             fontWeight: 600,
-                            color: "var(--color-accent)",
+                            color: "rgb(var(--color-accent))",
                             textDecoration: "none",
                           }}
                         >

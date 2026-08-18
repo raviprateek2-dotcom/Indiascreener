@@ -47,8 +47,8 @@ export function MonteCarloChart({ data }: MonteCarloChartProps) {
     <div
       style={{
         borderRadius: "var(--radius-lg, 12px)",
-        border: "1px solid var(--color-border)",
-        background: "var(--color-surface)",
+        border: "1px solid rgb(var(--color-border))",
+        background: "rgb(var(--color-surface))",
         padding: "1.25rem",
         display: "flex",
         flexDirection: "column",
@@ -58,10 +58,10 @@ export function MonteCarloChart({ data }: MonteCarloChartProps) {
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
         <div>
-          <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "var(--color-text)" }}>
+          <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>
             Monte Carlo Portfolio Simulation (1Y Horizon)
           </h3>
-          <p style={{ margin: "0.25rem 0 0", fontSize: "0.8rem", color: "var(--color-muted)" }}>
+          <p style={{ margin: "0.25rem 0 0", fontSize: "0.8rem", color: "rgb(var(--color-text-secondary))" }}>
             {simulations_count.toLocaleString()} stochastic Geometric Brownian Motion paths across 252 trading days
           </p>
         </div>
@@ -72,8 +72,8 @@ export function MonteCarloChart({ data }: MonteCarloChartProps) {
               fontWeight: 600,
               padding: "0.2rem 0.5rem",
               borderRadius: "4px",
-              background: "var(--color-gain-subtle, rgba(34,197,94,0.12))",
-              color: "var(--color-gain)",
+              background: "rgb(var(--color-gain) / 0.12)",
+              color: "rgb(var(--color-gain))",
             }}
           >
             95th Pctl: ₹{Math.round(percentiles.p95_bull).toLocaleString("en-IN")}
@@ -84,9 +84,9 @@ export function MonteCarloChart({ data }: MonteCarloChartProps) {
               fontWeight: 600,
               padding: "0.2rem 0.5rem",
               borderRadius: "4px",
-              background: "var(--color-bg)",
-              border: "1px solid var(--color-border)",
-              color: "var(--color-text)",
+              background: "rgb(var(--color-base))",
+              border: "1px solid rgb(var(--color-border))",
+              color: "rgb(var(--color-text-primary))",
             }}
           >
             Median (50th): ₹{Math.round(percentiles.p50_median).toLocaleString("en-IN")}
@@ -97,8 +97,8 @@ export function MonteCarloChart({ data }: MonteCarloChartProps) {
               fontWeight: 600,
               padding: "0.2rem 0.5rem",
               borderRadius: "4px",
-              background: "var(--color-loss-subtle, rgba(239,68,68,0.12))",
-              color: "var(--color-loss)",
+              background: "rgb(var(--color-loss) / 0.12)",
+              color: "rgb(var(--color-loss))",
             }}
           >
             5th Pctl: ₹{Math.round(percentiles.p5_bear).toLocaleString("en-IN")}
@@ -120,16 +120,15 @@ export function MonteCarloChart({ data }: MonteCarloChartProps) {
                   y1={yPos}
                   x2={width - padding.right}
                   y2={yPos}
-                  stroke="var(--color-border)"
+                  stroke="rgb(var(--color-border) / 0.6)"
                   strokeDasharray="4 4"
-                  strokeOpacity={0.6}
                 />
                 <text
                   x={padding.left - 8}
                   y={yPos + 4}
                   textAnchor="end"
                   fontSize="10"
-                  fill="var(--color-muted)"
+                  fill="rgb(var(--color-text-secondary))"
                   fontFamily="monospace"
                 >
                   ₹{(yVal / 1000).toFixed(0)}k
@@ -144,7 +143,7 @@ export function MonteCarloChart({ data }: MonteCarloChartProps) {
             y1={getY(initial_value)}
             x2={width - padding.right}
             y2={getY(initial_value)}
-            stroke="var(--color-muted)"
+            stroke="rgb(var(--color-text-secondary))"
             strokeWidth="1.5"
             strokeDasharray="2 2"
           />
@@ -155,9 +154,8 @@ export function MonteCarloChart({ data }: MonteCarloChartProps) {
               key={idx}
               d={d}
               fill="none"
-              stroke={idx === 0 ? "var(--color-gain)" : idx === 1 ? "var(--color-accent)" : idx === 2 ? "var(--color-loss)" : "var(--color-border)"}
+              stroke={idx === 0 ? "rgb(var(--color-gain) / 0.7)" : idx === 1 ? "rgb(var(--color-accent) / 0.7)" : idx === 2 ? "rgb(var(--color-loss) / 0.7)" : "rgb(var(--color-border) / 0.3)"}
               strokeWidth={idx < 3 ? "1.5" : "1"}
-              strokeOpacity={idx < 3 ? 0.7 : 0.3}
             />
           ))}
 
@@ -167,13 +165,13 @@ export function MonteCarloChart({ data }: MonteCarloChartProps) {
             const label = day === 0 ? "Today" : day === 63 ? "Q1 (3M)" : day === 126 ? "Q2 (6M)" : day === 189 ? "Q3 (9M)" : "1Y (252D)";
             return (
               <g key={day}>
-                <line x1={xPos} y1={padding.top + innerH} x2={xPos} y2={padding.top + innerH + 5} stroke="var(--color-border)" />
+                <line x1={xPos} y1={padding.top + innerH} x2={xPos} y2={padding.top + innerH + 5} stroke="rgb(var(--color-border))" />
                 <text
                   x={xPos}
                   y={padding.top + innerH + 18}
                   textAnchor="middle"
                   fontSize="10"
-                  fill="var(--color-muted)"
+                  fill="rgb(var(--color-text-secondary))"
                 >
                   {label}
                 </text>
@@ -191,38 +189,38 @@ export function MonteCarloChart({ data }: MonteCarloChartProps) {
           gap: "0.5rem",
           fontSize: "0.75rem",
           padding: "0.75rem",
-          background: "var(--color-bg)",
+          background: "rgb(var(--color-base))",
           borderRadius: "var(--radius-md, 8px)",
-          border: "1px solid var(--color-border)",
+          border: "1px solid rgb(var(--color-border))",
         }}
       >
         <div>
-          <span style={{ color: "var(--color-loss)", fontWeight: 600 }}>5th Pctl (Worst 5%):</span>
-          <div style={{ fontWeight: 700, color: "var(--color-text)", fontFamily: "monospace" }}>
+          <span style={{ color: "rgb(var(--color-loss))", fontWeight: 600 }}>5th Pctl (Worst 5%):</span>
+          <div style={{ fontWeight: 700, color: "rgb(var(--color-text-primary))", fontFamily: "monospace" }}>
             ₹{Math.round(percentiles.p5_bear).toLocaleString("en-IN")}
           </div>
         </div>
         <div>
-          <span style={{ color: "var(--color-warning)", fontWeight: 600 }}>25th Pctl:</span>
-          <div style={{ fontWeight: 700, color: "var(--color-text)", fontFamily: "monospace" }}>
+          <span style={{ color: "rgb(var(--color-accent-muted))", fontWeight: 600 }}>25th Pctl:</span>
+          <div style={{ fontWeight: 700, color: "rgb(var(--color-text-primary))", fontFamily: "monospace" }}>
             ₹{Math.round(percentiles.p25_lower).toLocaleString("en-IN")}
           </div>
         </div>
         <div>
-          <span style={{ color: "var(--color-text)", fontWeight: 600 }}>50th Pctl (Expected):</span>
-          <div style={{ fontWeight: 700, color: "var(--color-accent)", fontFamily: "monospace" }}>
+          <span style={{ color: "rgb(var(--color-text-primary))", fontWeight: 600 }}>50th Pctl (Expected):</span>
+          <div style={{ fontWeight: 700, color: "rgb(var(--color-accent))", fontFamily: "monospace" }}>
             ₹{Math.round(percentiles.p50_median).toLocaleString("en-IN")}
           </div>
         </div>
         <div>
-          <span style={{ color: "var(--color-gain)", fontWeight: 600 }}>75th Pctl:</span>
-          <div style={{ fontWeight: 700, color: "var(--color-text)", fontFamily: "monospace" }}>
+          <span style={{ color: "rgb(var(--color-gain))", fontWeight: 600 }}>75th Pctl:</span>
+          <div style={{ fontWeight: 700, color: "rgb(var(--color-text-primary))", fontFamily: "monospace" }}>
             ₹{Math.round(percentiles.p75_upper).toLocaleString("en-IN")}
           </div>
         </div>
         <div>
-          <span style={{ color: "var(--color-gain)", fontWeight: 600 }}>95th Pctl (Best 5%):</span>
-          <div style={{ fontWeight: 700, color: "var(--color-gain)", fontFamily: "monospace" }}>
+          <span style={{ color: "rgb(var(--color-gain))", fontWeight: 600 }}>95th Pctl (Best 5%):</span>
+          <div style={{ fontWeight: 700, color: "rgb(var(--color-gain))", fontFamily: "monospace" }}>
             ₹{Math.round(percentiles.p95_bull).toLocaleString("en-IN")}
           </div>
         </div>

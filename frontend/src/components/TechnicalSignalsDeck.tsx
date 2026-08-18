@@ -29,8 +29,8 @@ export function TechnicalSignalsDeck({ data }: TechnicalSignalsDeckProps) {
     <div
       style={{
         borderRadius: "var(--radius-lg, 12px)",
-        border: "1px solid var(--color-border)",
-        background: "var(--color-surface)",
+        border: "1px solid rgb(var(--color-border))",
+        background: "rgb(var(--color-surface))",
         padding: "1.25rem",
         display: "flex",
         flexDirection: "column",
@@ -40,10 +40,10 @@ export function TechnicalSignalsDeck({ data }: TechnicalSignalsDeckProps) {
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
         <div>
-          <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "var(--color-text)" }}>
+          <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>
             Quantitative Technical Breakout Signals
           </h3>
-          <p style={{ margin: "0.2rem 0 0", fontSize: "0.78rem", color: "var(--color-muted)" }}>
+          <p style={{ margin: "0.2rem 0 0", fontSize: "0.78rem", color: "rgb(var(--color-text-secondary))" }}>
             Real-time daily indicator scans across all 500 Nifty constituents
           </p>
         </div>
@@ -65,9 +65,9 @@ export function TechnicalSignalsDeck({ data }: TechnicalSignalsDeckProps) {
             style={{
               padding: "0.35rem 0.75rem",
               borderRadius: "6px",
-              border: activeTab === tab.key ? "1px solid var(--color-accent)" : "1px solid var(--color-border)",
-              background: activeTab === tab.key ? "var(--color-accent-subtle, rgba(59, 130, 246, 0.12))" : "var(--color-bg)",
-              color: activeTab === tab.key ? "var(--color-accent)" : "var(--color-muted)",
+              border: activeTab === tab.key ? "1px solid rgb(var(--color-accent))" : "1px solid rgb(var(--color-border))",
+              background: activeTab === tab.key ? "rgb(var(--color-accent) / 0.12)" : "rgb(var(--color-base))",
+              color: activeTab === tab.key ? "rgb(var(--color-accent))" : "rgb(var(--color-text-secondary))",
               fontSize: "0.75rem",
               fontWeight: activeTab === tab.key ? 700 : 500,
               cursor: "pointer",
@@ -85,8 +85,8 @@ export function TechnicalSignalsDeck({ data }: TechnicalSignalsDeckProps) {
                 fontWeight: 700,
                 padding: "0.1rem 0.35rem",
                 borderRadius: "999px",
-                background: "var(--color-surface)",
-                border: "1px solid var(--color-border)",
+                background: "rgb(var(--color-surface))",
+                border: "1px solid rgb(var(--color-border))",
               }}
             >
               {tab.count}
@@ -110,8 +110,8 @@ export function TechnicalSignalsDeck({ data }: TechnicalSignalsDeckProps) {
               style={{
                 padding: "0.75rem",
                 borderRadius: "8px",
-                border: "1px solid var(--color-border)",
-                background: "var(--color-bg)",
+                border: "1px solid rgb(var(--color-border))",
+                background: "rgb(var(--color-base))",
                 textDecoration: "none",
                 display: "flex",
                 flexDirection: "column",
@@ -120,23 +120,23 @@ export function TechnicalSignalsDeck({ data }: TechnicalSignalsDeckProps) {
               }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontWeight: 700, fontSize: "0.85rem", color: "var(--color-text)" }}>
+                <span style={{ fontWeight: 700, fontSize: "0.85rem", color: "rgb(var(--color-text-primary))" }}>
                   {s.symbol}
                 </span>
                 <span
                   style={{
                     fontSize: "0.75rem",
                     fontWeight: 700,
-                    color: s.day_change_pct >= 0 ? "var(--color-gain)" : "var(--color-loss)",
+                    color: s.day_change_pct >= 0 ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))",
                   }}
                 >
                   {s.day_change_pct >= 0 ? `+${s.day_change_pct.toFixed(2)}%` : `${s.day_change_pct.toFixed(2)}%`}
                 </span>
               </div>
-              <div style={{ fontSize: "0.72rem", color: "var(--color-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              <div style={{ fontSize: "0.72rem", color: "rgb(var(--color-text-secondary))", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {s.name}
               </div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "0.72rem", color: "var(--color-muted)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "0.72rem", color: "rgb(var(--color-text-secondary))" }}>
                 <span>CMP: ₹{s.cmp.toLocaleString()}</span>
                 <span>RSI: {s.rsi_14.toFixed(0)}</span>
               </div>
@@ -149,8 +149,8 @@ export function TechnicalSignalsDeck({ data }: TechnicalSignalsDeckProps) {
             padding: "2rem",
             textAlign: "center",
             borderRadius: "8px",
-            border: "1px dashed var(--color-border)",
-            color: "var(--color-muted)",
+            border: "1px dashed rgb(var(--color-border))",
+            color: "rgb(var(--color-text-secondary))",
             fontSize: "0.82rem",
           }}
         >

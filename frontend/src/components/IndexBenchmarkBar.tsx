@@ -104,7 +104,7 @@ export function IndexBenchmarkBar({
                 >
                   <polyline
                     fill="none"
-                    stroke={isGain ? "var(--color-gain)" : "var(--color-loss)"}
+                    stroke={isGain ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))"}
                     strokeWidth="1.75"
                     strokeLinecap="round"
                     strokeLinejoin="round"

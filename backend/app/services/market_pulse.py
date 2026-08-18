@@ -349,8 +349,8 @@ def build_market_pulse(db: Session) -> dict:
         "trending": section("trending"),
         "shockers": section("shockers"),
         "most_active_nse": section("most_active_nse"),
-        "high_52week": section("high_52week"),
-        "low_52week": section("low_52week"),
+        "most_active_bse": section("most_active_bse"),
+        "high_low_52wk": section("52wk_hilo"),
     }
 
 
@@ -372,23 +372,20 @@ def build_ipos(db: Session) -> dict:
     listed = (
         db.query(IpoData)
         .filter(IpoData.status == "listed")
-        .order_by(IpoData.listing_date.desc().nulls_last())
+        .order_by(IpoData.close_date.desc().nulls_last())
         .limit(10)
         .all()
     )
 
     def _row(ipo: IpoData) -> dict:
         return {
-            "symbol": ipo.symbol,
             "company_name": ipo.company_name,
+            "symbol": ipo.symbol,
             "status": ipo.status,
+            "price_band": ipo.price_band,
+            "issue_size": ipo.issue_size,
             "open_date": ipo.open_date.isoformat() if ipo.open_date else None,
             "close_date": ipo.close_date.isoformat() if ipo.close_date else None,
-            "listing_date": ipo.listing_date.isoformat() if ipo.listing_date else None,
-            "issue_size_cr": float(ipo.issue_size_cr) if ipo.issue_size_cr else None,
-            "issue_price": float(ipo.issue_price) if ipo.issue_price else None,
-            "listing_price": float(ipo.listing_price) if ipo.listing_price else None,
-            "listing_gain_pct": float(ipo.listing_gain_pct) if ipo.listing_gain_pct else None,
         }
 
     return {
@@ -417,19 +414,27 @@ def build_briefing(db: Session) -> dict:
 
     def _article(art: NewsArticle) -> dict:
         return {
-            "id": art.id,
             "symbol": art.symbol,
             "title": art.title,
-            "source": art.source_name or "Financial Express",
-            "url": art.source_url,
-            "published_at": art.published_at.isoformat() if art.published_at else None,
             "summary": art.summary,
-            "sentiment": "Neutral",
+            "published_at": art.published_at.isoformat() if art.published_at else "",
+            "source_name": art.source_name or "Financial Express",
+            "source_url": art.source_url or "",
         }
+
+    all_articles = market_news + company_news
+    newest = max(
+        (a.published_at for a in all_articles if a.published_at),
+        default=None,
+    )
+    stale = len(all_articles) == 0
 
     return {
         "market": [_article(a) for a in market_news],
-        "companies": [_article(a) for a in company_news],
+        "company": [_article(a) for a in company_news],
+        "window_days": BRIEFING_WINDOW_DAYS,
+        "newest_published_at": newest.isoformat() if newest else None,
+        "stale": stale,
     }
 
 

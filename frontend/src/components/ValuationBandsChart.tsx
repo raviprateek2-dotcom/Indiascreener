@@ -76,8 +76,8 @@ export function ValuationBandsChart({ data }: ValuationBandsChartProps) {
     <div
       style={{
         borderRadius: "var(--radius-lg, 12px)",
-        border: "1px solid var(--color-border)",
-        background: "var(--color-surface)",
+        border: "1px solid rgb(var(--color-border))",
+        background: "rgb(var(--color-surface))",
         padding: "1.25rem",
         display: "flex",
         flexDirection: "column",
@@ -87,17 +87,17 @@ export function ValuationBandsChart({ data }: ValuationBandsChartProps) {
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
         <div>
-          <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "var(--color-text)" }}>
+          <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>
             Historical Valuation Bands (+/- 2σ Corridors)
           </h3>
-          <p style={{ margin: "0.2rem 0 0", fontSize: "0.78rem", color: "var(--color-muted)" }}>
+          <p style={{ margin: "0.2rem 0 0", fontSize: "0.78rem", color: "rgb(var(--color-text-secondary))" }}>
             Price overlaid on trailing 1-Year Median P/E ({median_pe}x) and standard deviation channels
           </p>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", fontSize: "0.8rem" }}>
-          <span style={{ color: "var(--color-muted)" }}>Current P/E: <strong style={{ color: "var(--color-text)" }}>{current_pe}x</strong></span>
-          <span style={{ color: "var(--color-muted)" }}>Median P/E: <strong style={{ color: "var(--color-text)" }}>{median_pe}x</strong></span>
-          <span style={{ color: "var(--color-muted)" }}>σ: <strong style={{ color: "var(--color-text)" }}>{stdev_pe}x</strong></span>
+          <span style={{ color: "rgb(var(--color-text-secondary))" }}>Current P/E: <strong style={{ color: "rgb(var(--color-text-primary))" }}>{current_pe}x</strong></span>
+          <span style={{ color: "rgb(var(--color-text-secondary))" }}>Median P/E: <strong style={{ color: "rgb(var(--color-text-primary))" }}>{median_pe}x</strong></span>
+          <span style={{ color: "rgb(var(--color-text-secondary))" }}>σ: <strong style={{ color: "rgb(var(--color-text-primary))" }}>{stdev_pe}x</strong></span>
         </div>
       </div>
 
@@ -109,16 +109,16 @@ export function ValuationBandsChart({ data }: ValuationBandsChartProps) {
             gap: "1rem",
             padding: "0.5rem 0.75rem",
             borderRadius: "6px",
-            background: "var(--color-bg)",
-            border: "1px solid var(--color-border)",
+            background: "rgb(var(--color-base))",
+            border: "1px solid rgb(var(--color-border))",
             fontSize: "0.75rem",
           }}
         >
           <span>Date: <strong>{activePoint.date}</strong></span>
-          <span>Close Price: <strong style={{ color: "var(--color-accent)" }}>₹{activePoint.close.toFixed(2)}</strong></span>
+          <span>Close Price: <strong style={{ color: "rgb(var(--color-accent))" }}>₹{activePoint.close.toFixed(2)}</strong></span>
           <span>Median Band: <strong>₹{activePoint.pe_median_line.toFixed(2)}</strong></span>
-          <span>+2σ Upper: <strong style={{ color: "var(--color-loss)" }}>₹{activePoint.pe_plus_2sd.toFixed(2)}</strong></span>
-          <span>-2σ Lower: <strong style={{ color: "var(--color-gain)" }}>₹{activePoint.pe_minus_2sd.toFixed(2)}</strong></span>
+          <span>+2σ Upper: <strong style={{ color: "rgb(var(--color-loss))" }}>₹{activePoint.pe_plus_2sd.toFixed(2)}</strong></span>
+          <span>-2σ Lower: <strong style={{ color: "rgb(var(--color-gain))" }}>₹{activePoint.pe_minus_2sd.toFixed(2)}</strong></span>
         </div>
       )}
 
@@ -136,17 +136,17 @@ export function ValuationBandsChart({ data }: ValuationBandsChartProps) {
           }}
           onMouseLeave={() => setHoverIndex(null)}
         >
-          <path d={chartData.bandPath} fill="var(--color-accent-subtle, rgba(59, 130, 246, 0.05))" />
+          <path d={chartData.bandPath} fill="rgb(var(--color-accent) / 0.08)" />
 
-          <path d={chartData.pathPlus2} fill="none" stroke="var(--color-loss)" strokeOpacity="0.4" strokeWidth="1" strokeDasharray="3 3" />
-          <path d={chartData.pathPlus1} fill="none" stroke="var(--color-loss)" strokeOpacity="0.25" strokeWidth="1" strokeDasharray="2 2" />
+          <path d={chartData.pathPlus2} fill="none" stroke="rgb(var(--color-loss) / 0.4)" strokeWidth="1" strokeDasharray="3 3" />
+          <path d={chartData.pathPlus1} fill="none" stroke="rgb(var(--color-loss) / 0.25)" strokeWidth="1" strokeDasharray="2 2" />
 
-          <path d={chartData.pathMedian} fill="none" stroke="var(--color-warning)" strokeOpacity="0.8" strokeWidth="1.5" />
+          <path d={chartData.pathMedian} fill="none" stroke="rgb(var(--color-accent-muted))" strokeOpacity="0.8" strokeWidth="1.5" />
 
-          <path d={chartData.pathMinus1} fill="none" stroke="var(--color-gain)" strokeOpacity="0.25" strokeWidth="1" strokeDasharray="2 2" />
-          <path d={chartData.pathMinus2} fill="none" stroke="var(--color-gain)" strokeOpacity="0.4" strokeWidth="1" strokeDasharray="3 3" />
+          <path d={chartData.pathMinus1} fill="none" stroke="rgb(var(--color-gain) / 0.25)" strokeWidth="1" strokeDasharray="2 2" />
+          <path d={chartData.pathMinus2} fill="none" stroke="rgb(var(--color-gain) / 0.4)" strokeWidth="1" strokeDasharray="3 3" />
 
-          <path d={chartData.pathClose} fill="none" stroke="var(--color-accent)" strokeWidth="2.2" />
+          <path d={chartData.pathClose} fill="none" stroke="rgb(var(--color-accent))" strokeWidth="2.2" />
 
           {hoverIndex !== null && (
             <line
@@ -154,7 +154,7 @@ export function ValuationBandsChart({ data }: ValuationBandsChartProps) {
               y1={20}
               x2={chartData.getX(hoverIndex)}
               y2={270}
-              stroke="var(--color-border)"
+              stroke="rgb(var(--color-border))"
               strokeWidth="1"
               strokeDasharray="4 4"
             />
@@ -162,18 +162,18 @@ export function ValuationBandsChart({ data }: ValuationBandsChartProps) {
         </svg>
       </div>
 
-      <div style={{ display: "flex", justifyContent: "center", gap: "1.25rem", fontSize: "0.72rem", color: "var(--color-muted)", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", justifyContent: "center", gap: "1.25rem", fontSize: "0.72rem", color: "rgb(var(--color-text-secondary))", flexWrap: "wrap" }}>
         <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-          <span style={{ width: "12px", height: "2px", background: "var(--color-accent)" }} /> Close Price
+          <span style={{ width: "12px", height: "2px", background: "rgb(var(--color-accent))" }} /> Close Price
         </span>
         <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-          <span style={{ width: "12px", height: "2px", background: "var(--color-warning)" }} /> Median PE Multiple
+          <span style={{ width: "12px", height: "2px", background: "rgb(var(--color-accent-muted))" }} /> Median PE Multiple
         </span>
         <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-          <span style={{ width: "12px", height: "2px", background: "var(--color-loss)" }} /> +2σ Overvalued Channel
+          <span style={{ width: "12px", height: "2px", background: "rgb(var(--color-loss))" }} /> +2σ Overvalued Channel
         </span>
         <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-          <span style={{ width: "12px", height: "2px", background: "var(--color-gain)" }} /> -2σ Undervalued Channel
+          <span style={{ width: "12px", height: "2px", background: "rgb(var(--color-gain))" }} /> -2σ Undervalued Channel
         </span>
       </div>
     </div>

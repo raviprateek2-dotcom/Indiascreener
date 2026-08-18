@@ -11,9 +11,9 @@ export function QVGMBadges({ qvgm }: QVGMBadgesProps) {
   const { quality, value, growth, momentum, composite, rank_in_sector, total_in_sector, sector } = qvgm;
 
   const getBadgeColor = (score: number) => {
-    if (score >= 70) return "var(--color-gain)";
-    if (score >= 40) return "var(--color-warning)";
-    return "var(--color-loss)";
+    if (score >= 70) return "rgb(var(--color-gain))";
+    if (score >= 40) return "rgb(var(--color-accent-muted))";
+    return "rgb(var(--color-loss))";
   };
 
   const factors = [
@@ -27,8 +27,8 @@ export function QVGMBadges({ qvgm }: QVGMBadgesProps) {
     <div
       style={{
         borderRadius: "var(--radius-lg, 12px)",
-        border: "1px solid var(--color-border)",
-        background: "var(--color-surface)",
+        border: "1px solid rgb(var(--color-border))",
+        background: "rgb(var(--color-surface))",
         padding: "1.25rem",
         display: "flex",
         flexDirection: "column",
@@ -38,10 +38,10 @@ export function QVGMBadges({ qvgm }: QVGMBadgesProps) {
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
         <div>
-          <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "var(--color-text)" }}>
+          <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>
             Institutional Multi-Factor Profile (QVGM)
           </h3>
-          <p style={{ margin: "0.2rem 0 0", fontSize: "0.78rem", color: "var(--color-muted)" }}>
+          <p style={{ margin: "0.2rem 0 0", fontSize: "0.78rem", color: "rgb(var(--color-text-secondary))" }}>
             Composite 0–100 percentile ranks normalized across all 500 universe constituents
           </p>
         </div>
@@ -51,11 +51,11 @@ export function QVGMBadges({ qvgm }: QVGMBadgesProps) {
             style={{
               padding: "0.3rem 0.65rem",
               borderRadius: "999px",
-              background: "var(--color-accent-subtle, rgba(59, 130, 246, 0.12))",
-              color: "var(--color-accent)",
+              background: "rgb(var(--color-accent) / 0.12)",
+              color: "rgb(var(--color-accent))",
               fontSize: "0.78rem",
               fontWeight: 700,
-              border: "1px solid var(--color-border)",
+              border: "1px solid rgb(var(--color-border))",
             }}
           >
             Rank #{rank_in_sector} of {total_in_sector} in {sector}
@@ -65,7 +65,7 @@ export function QVGMBadges({ qvgm }: QVGMBadgesProps) {
               padding: "0.3rem 0.65rem",
               borderRadius: "999px",
               background: getBadgeColor(composite),
-              color: "var(--color-base)",
+              color: "rgb(var(--color-base))",
               fontSize: "0.78rem",
               fontWeight: 800,
             }}
@@ -88,15 +88,15 @@ export function QVGMBadges({ qvgm }: QVGMBadgesProps) {
             style={{
               padding: "0.85rem",
               borderRadius: "8px",
-              border: "1px solid var(--color-border)",
-              background: "var(--color-bg)",
+              border: "1px solid rgb(var(--color-border))",
+              background: "rgb(var(--color-base))",
               display: "flex",
               flexDirection: "column",
               gap: "0.35rem",
             }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-              <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--color-text)" }}>
+              <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>
                 {f.name}
               </span>
               <span
@@ -113,7 +113,7 @@ export function QVGMBadges({ qvgm }: QVGMBadgesProps) {
               style={{
                 height: "4px",
                 borderRadius: "2px",
-                background: "var(--color-border)",
+                background: "rgb(var(--color-border))",
                 overflow: "hidden",
               }}
             >
@@ -126,7 +126,7 @@ export function QVGMBadges({ qvgm }: QVGMBadgesProps) {
                 }}
               />
             </div>
-            <span style={{ fontSize: "0.68rem", color: "var(--color-muted)", marginTop: "0.2rem" }}>
+            <span style={{ fontSize: "0.68rem", color: "rgb(var(--color-text-secondary))", marginTop: "0.2rem" }}>
               {f.desc}
             </span>
           </div>

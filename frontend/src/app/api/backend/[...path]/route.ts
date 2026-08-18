@@ -65,7 +65,7 @@ const ALLOWED: Rule[] = [
   // to User B, which is exactly what CLAUDE.md rule 7 forbids. Public
   // data either way; the symbol charset matches what the backend itself
   // uppercases requests to.
-  { pattern: /^companies\/[A-Z0-9]{1,20}$/, methods: ["GET"] },
+  { pattern: /^companies\/[A-Z0-9&-]{1,20}$/, methods: ["GET"] },
   // Prompt 19 -- full Nifty 250 roster, for the command palette's stock
   // search. Public, no auth, same posture as company detail above.
   { pattern: /^companies$/, methods: ["GET"] },
@@ -132,6 +132,10 @@ const ALLOWED: Rule[] = [
   { pattern: /^portfolio\/xirr$/, methods: ["GET"] },
   { pattern: /^portfolio\/capital-gains$/, methods: ["GET"] },
   { pattern: /^portfolio\/deltas$/, methods: ["GET"] },
+  { pattern: /^portfolio\/analytics$/, methods: ["GET"] },
+  // Company Excel export (Prompt 21 -- 10Y financial model download).
+  // Public, no auth required; the backend streams an xlsx binary.
+  { pattern: /^companies\/[A-Z0-9&-]{1,20}\/export-excel$/, methods: ["GET"] },
   // Learning layer (Prompt 8 Slice B/C). Glossary/articles are public,
   // but proxied like screener/metrics above for the same reason -- one
   // path from browser to backend. Slug charset matches what

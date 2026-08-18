@@ -18,8 +18,8 @@ export function InstitutionalFlowWidget({ data }: InstitutionalFlowWidgetProps) 
     <div
       style={{
         borderRadius: "var(--radius-lg, 12px)",
-        border: "1px solid var(--color-border)",
-        background: "var(--color-surface)",
+        border: "1px solid rgb(var(--color-border))",
+        background: "rgb(var(--color-surface))",
         padding: "1.25rem",
         display: "flex",
         flexDirection: "column",
@@ -29,10 +29,10 @@ export function InstitutionalFlowWidget({ data }: InstitutionalFlowWidgetProps) 
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
         <div>
-          <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "var(--color-text)" }}>
+          <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>
             Institutional Ownership & Smart-Money Flows
           </h3>
-          <p style={{ margin: "0.2rem 0 0", fontSize: "0.78rem", color: "var(--color-muted)" }}>
+          <p style={{ margin: "0.2rem 0 0", fontSize: "0.78rem", color: "rgb(var(--color-text-secondary))" }}>
             Quarterly aggregate FII, DII, and Promoter holding dynamics across the Nifty 500
           </p>
         </div>
@@ -44,8 +44,8 @@ export function InstitutionalFlowWidget({ data }: InstitutionalFlowWidgetProps) 
               fontWeight: 700,
               padding: "0.25rem 0.6rem",
               borderRadius: "999px",
-              background: fii_net_drift_1y >= 0 ? "var(--color-gain-subtle, rgba(34, 197, 94, 0.15))" : "var(--color-loss-subtle, rgba(239, 68, 68, 0.15))",
-              color: fii_net_drift_1y >= 0 ? "var(--color-gain)" : "var(--color-loss)",
+              background: fii_net_drift_1y >= 0 ? "rgb(var(--color-gain) / 0.15)" : "rgb(var(--color-loss) / 0.15)",
+              color: fii_net_drift_1y >= 0 ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))",
             }}
           >
             FII 1Y Drift: {fii_net_drift_1y >= 0 ? `+${fii_net_drift_1y}%` : `${fii_net_drift_1y}%`}
@@ -56,8 +56,8 @@ export function InstitutionalFlowWidget({ data }: InstitutionalFlowWidgetProps) 
               fontWeight: 700,
               padding: "0.25rem 0.6rem",
               borderRadius: "999px",
-              background: dii_net_drift_1y >= 0 ? "var(--color-gain-subtle, rgba(34, 197, 94, 0.15))" : "var(--color-loss-subtle, rgba(239, 68, 68, 0.15))",
-              color: dii_net_drift_1y >= 0 ? "var(--color-gain)" : "var(--color-loss)",
+              background: dii_net_drift_1y >= 0 ? "rgb(var(--color-gain) / 0.15)" : "rgb(var(--color-loss) / 0.15)",
+              color: dii_net_drift_1y >= 0 ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))",
             }}
           >
             DII 1Y Drift: {dii_net_drift_1y >= 0 ? `+${dii_net_drift_1y}%` : `${dii_net_drift_1y}%`}
@@ -72,36 +72,36 @@ export function InstitutionalFlowWidget({ data }: InstitutionalFlowWidgetProps) 
           gap: "0.75rem",
         }}
       >
-        <div style={{ padding: "0.75rem", borderRadius: "6px", background: "var(--color-bg)", border: "1px solid var(--color-border)" }}>
-          <span style={{ fontSize: "0.72rem", color: "var(--color-muted)" }}>Foreign Inst. (FII)</span>
-          <div style={{ fontSize: "1.2rem", fontWeight: 800, color: "var(--color-accent)" }}>
+        <div style={{ padding: "0.75rem", borderRadius: "6px", background: "rgb(var(--color-base))", border: "1px solid rgb(var(--color-border))" }}>
+          <span style={{ fontSize: "0.72rem", color: "rgb(var(--color-text-secondary))" }}>Foreign Inst. (FII)</span>
+          <div style={{ fontSize: "1.2rem", fontWeight: 800, color: "rgb(var(--color-accent))" }}>
             {latest.avg_fii_pct.toFixed(1)}%
           </div>
-          <span style={{ fontSize: "0.68rem", color: "var(--color-muted)" }}>Average portfolio stake</span>
+          <span style={{ fontSize: "0.68rem", color: "rgb(var(--color-text-secondary))" }}>Average portfolio stake</span>
         </div>
 
-        <div style={{ padding: "0.75rem", borderRadius: "6px", background: "var(--color-bg)", border: "1px solid var(--color-border)" }}>
-          <span style={{ fontSize: "0.72rem", color: "var(--color-muted)" }}>Domestic Inst. (DII)</span>
-          <div style={{ fontSize: "1.2rem", fontWeight: 800, color: "var(--color-gain)" }}>
+        <div style={{ padding: "0.75rem", borderRadius: "6px", background: "rgb(var(--color-base))", border: "1px solid rgb(var(--color-border))" }}>
+          <span style={{ fontSize: "0.72rem", color: "rgb(var(--color-text-secondary))" }}>Domestic Inst. (DII)</span>
+          <div style={{ fontSize: "1.2rem", fontWeight: 800, color: "rgb(var(--color-gain))" }}>
             {latest.avg_dii_pct.toFixed(1)}%
           </div>
-          <span style={{ fontSize: "0.68rem", color: "var(--color-muted)" }}>Mutual funds & insurers</span>
+          <span style={{ fontSize: "0.68rem", color: "rgb(var(--color-text-secondary))" }}>Mutual funds & insurers</span>
         </div>
 
-        <div style={{ padding: "0.75rem", borderRadius: "6px", background: "var(--color-bg)", border: "1px solid var(--color-border)" }}>
-          <span style={{ fontSize: "0.72rem", color: "var(--color-muted)" }}>Promoter Holding</span>
-          <div style={{ fontSize: "1.2rem", fontWeight: 800, color: "var(--color-text)" }}>
+        <div style={{ padding: "0.75rem", borderRadius: "6px", background: "rgb(var(--color-base))", border: "1px solid rgb(var(--color-border))" }}>
+          <span style={{ fontSize: "0.72rem", color: "rgb(var(--color-text-secondary))" }}>Promoter Holding</span>
+          <div style={{ fontSize: "1.2rem", fontWeight: 800, color: "rgb(var(--color-text-primary))" }}>
             {latest.avg_promoter_pct.toFixed(1)}%
           </div>
-          <span style={{ fontSize: "0.68rem", color: "var(--color-muted)" }}>Insider ownership</span>
+          <span style={{ fontSize: "0.68rem", color: "rgb(var(--color-text-secondary))" }}>Insider ownership</span>
         </div>
 
-        <div style={{ padding: "0.75rem", borderRadius: "6px", background: "var(--color-bg)", border: "1px solid var(--color-border)" }}>
-          <span style={{ fontSize: "0.72rem", color: "var(--color-muted)" }}>Promoter Pledge</span>
-          <div style={{ fontSize: "1.2rem", fontWeight: 800, color: latest.avg_promoter_pledge_pct > 3 ? "var(--color-loss)" : "var(--color-gain)" }}>
+        <div style={{ padding: "0.75rem", borderRadius: "6px", background: "rgb(var(--color-base))", border: "1px solid rgb(var(--color-border))" }}>
+          <span style={{ fontSize: "0.72rem", color: "rgb(var(--color-text-secondary))" }}>Promoter Pledge</span>
+          <div style={{ fontSize: "1.2rem", fontWeight: 800, color: latest.avg_promoter_pledge_pct > 3 ? "rgb(var(--color-loss))" : "rgb(var(--color-gain))" }}>
             {latest.avg_promoter_pledge_pct.toFixed(2)}%
           </div>
-          <span style={{ fontSize: "0.68rem", color: "var(--color-muted)" }}>Low encumbered risk</span>
+          <span style={{ fontSize: "0.68rem", color: "rgb(var(--color-text-secondary))" }}>Low encumbered risk</span>
         </div>
       </div>
     </div>

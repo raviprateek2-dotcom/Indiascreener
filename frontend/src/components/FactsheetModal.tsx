@@ -27,9 +27,9 @@ export function FactsheetModal({ company, forensics, valuation }: FactsheetModal
           gap: "0.4rem",
           padding: "0.4rem 0.85rem",
           borderRadius: "6px",
-          border: "1px solid var(--color-border)",
-          background: "var(--color-surface)",
-          color: "var(--color-text)",
+          border: "1px solid rgb(var(--color-border))",
+          background: "rgb(var(--color-surface))",
+          color: "rgb(var(--color-text-primary))",
           fontSize: "0.8rem",
           fontWeight: 600,
           cursor: "pointer",
@@ -58,9 +58,9 @@ export function FactsheetModal({ company, forensics, valuation }: FactsheetModal
         >
           <div
             style={{
-              background: "var(--color-bg)",
+              background: "rgb(var(--color-base))",
               borderRadius: "12px",
-              border: "1px solid var(--color-border)",
+              border: "1px solid rgb(var(--color-border))",
               width: "100%",
               maxWidth: "840px",
               maxHeight: "90vh",
@@ -73,15 +73,15 @@ export function FactsheetModal({ company, forensics, valuation }: FactsheetModal
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid var(--color-border)", paddingBottom: "1rem" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid rgb(var(--color-border))", paddingBottom: "1rem" }}>
               <div>
-                <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-accent)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "rgb(var(--color-accent))", textTransform: "uppercase", letterSpacing: "0.05em" }}>
                   Institutional Research Tear-Sheet
                 </span>
-                <h2 style={{ margin: "0.2rem 0 0", fontSize: "1.4rem", fontWeight: 800, color: "var(--color-text)" }}>
+                <h2 style={{ margin: "0.2rem 0 0", fontSize: "1.4rem", fontWeight: 800, color: "rgb(var(--color-text-primary))" }}>
                   {company.name} ({company.symbol})
                 </h2>
-                <span style={{ fontSize: "0.8rem", color: "var(--color-muted)" }}>
+                <span style={{ fontSize: "0.8rem", color: "rgb(var(--color-text-secondary))" }}>
                   {company.sector} • {company.industry}
                 </span>
               </div>
@@ -93,8 +93,8 @@ export function FactsheetModal({ company, forensics, valuation }: FactsheetModal
                     padding: "0.4rem 0.85rem",
                     borderRadius: "6px",
                     border: "none",
-                    background: "var(--color-accent)",
-                    color: "var(--color-base)",
+                    background: "rgb(var(--color-accent))",
+                    color: "rgb(var(--color-base))",
                     fontSize: "0.8rem",
                     fontWeight: 700,
                     cursor: "pointer",
@@ -108,9 +108,9 @@ export function FactsheetModal({ company, forensics, valuation }: FactsheetModal
                   style={{
                     padding: "0.4rem 0.75rem",
                     borderRadius: "6px",
-                    border: "1px solid var(--color-border)",
+                    border: "1px solid rgb(var(--color-border))",
                     background: "transparent",
-                    color: "var(--color-muted)",
+                    color: "rgb(var(--color-text-secondary))",
                     fontSize: "0.8rem",
                     cursor: "pointer",
                   }}
@@ -127,38 +127,38 @@ export function FactsheetModal({ company, forensics, valuation }: FactsheetModal
                 gap: "0.75rem",
               }}
             >
-              <div style={{ padding: "0.6rem", borderRadius: "6px", background: "var(--color-surface)", border: "1px solid var(--color-border)" }}>
-                <span style={{ fontSize: "0.7rem", color: "var(--color-muted)" }}>CMP</span>
-                <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "var(--color-text)" }}>
+              <div style={{ padding: "0.6rem", borderRadius: "6px", background: "rgb(var(--color-surface))", border: "1px solid rgb(var(--color-border))" }}>
+                <span style={{ fontSize: "0.7rem", color: "rgb(var(--color-text-secondary))" }}>CMP</span>
+                <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "rgb(var(--color-text-primary))" }}>
                   ₹{company.snapshot.cmp?.toLocaleString() ?? "—"}
                 </div>
               </div>
 
-              <div style={{ padding: "0.6rem", borderRadius: "6px", background: "var(--color-surface)", border: "1px solid var(--color-border)" }}>
-                <span style={{ fontSize: "0.7rem", color: "var(--color-muted)" }}>Market Cap</span>
-                <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "var(--color-text)" }}>
+              <div style={{ padding: "0.6rem", borderRadius: "6px", background: "rgb(var(--color-surface))", border: "1px solid rgb(var(--color-border))" }}>
+                <span style={{ fontSize: "0.7rem", color: "rgb(var(--color-text-secondary))" }}>Market Cap</span>
+                <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "rgb(var(--color-text-primary))" }}>
                   ₹{company.snapshot.market_cap ? `${(company.snapshot.market_cap / 100).toFixed(0)} Cr` : "—"}
                 </div>
               </div>
 
-              <div style={{ padding: "0.6rem", borderRadius: "6px", background: "var(--color-surface)", border: "1px solid var(--color-border)" }}>
-                <span style={{ fontSize: "0.7rem", color: "var(--color-muted)" }}>P/E Ratio</span>
-                <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "var(--color-text)" }}>
+              <div style={{ padding: "0.6rem", borderRadius: "6px", background: "rgb(var(--color-surface))", border: "1px solid rgb(var(--color-border))" }}>
+                <span style={{ fontSize: "0.7rem", color: "rgb(var(--color-text-secondary))" }}>P/E Ratio</span>
+                <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "rgb(var(--color-text-primary))" }}>
                   {company.snapshot.pe?.toFixed(1) ?? "—"}x
                 </div>
               </div>
 
-              <div style={{ padding: "0.6rem", borderRadius: "6px", background: "var(--color-surface)", border: "1px solid var(--color-border)" }}>
-                <span style={{ fontSize: "0.7rem", color: "var(--color-muted)" }}>Return on Equity</span>
-                <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "var(--color-gain)" }}>
+              <div style={{ padding: "0.6rem", borderRadius: "6px", background: "rgb(var(--color-surface))", border: "1px solid rgb(var(--color-border))" }}>
+                <span style={{ fontSize: "0.7rem", color: "rgb(var(--color-text-secondary))" }}>Return on Equity</span>
+                <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "rgb(var(--color-gain))" }}>
                   {company.snapshot.roe?.toFixed(1) ?? "—"}%
                 </div>
               </div>
 
               {forensics && (
-                <div style={{ padding: "0.6rem", borderRadius: "6px", background: "var(--color-surface)", border: "1px solid var(--color-border)" }}>
-                  <span style={{ fontSize: "0.7rem", color: "var(--color-muted)" }}>Piotroski Score</span>
-                  <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "var(--color-gain)" }}>
+                <div style={{ padding: "0.6rem", borderRadius: "6px", background: "rgb(var(--color-surface))", border: "1px solid rgb(var(--color-border))" }}>
+                  <span style={{ fontSize: "0.7rem", color: "rgb(var(--color-text-secondary))" }}>Piotroski Score</span>
+                  <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "rgb(var(--color-gain))" }}>
                     {forensics.piotroski_f_score.score} / 9
                   </div>
                 </div>
@@ -166,18 +166,18 @@ export function FactsheetModal({ company, forensics, valuation }: FactsheetModal
             </div>
 
             {valuation && (
-              <div style={{ padding: "1rem", borderRadius: "8px", background: "var(--color-surface)", border: "1px solid var(--color-border)" }}>
+              <div style={{ padding: "1rem", borderRadius: "8px", background: "rgb(var(--color-surface))", border: "1px solid rgb(var(--color-border))" }}>
                 <h4 style={{ margin: "0 0 0.5rem", fontSize: "0.9rem", fontWeight: 700 }}>Intrinsic Valuation Summary</h4>
                 <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "1rem", fontSize: "0.8rem" }}>
                   <span>DCF Fair Value: <strong>₹{valuation.dcf_model.fair_value_per_share.toFixed(1)}</strong></span>
                   <span>Graham Number: <strong>₹{valuation.graham_and_lynch.graham_number.toFixed(1)}</strong></span>
                   <span>Reverse DCF Implied CAGR: <strong>{valuation.reverse_dcf.implied_fcf_cagr_5y.toFixed(1)}%</strong></span>
-                  <span>Verdict: <strong style={{ color: valuation.dcf_model.valuation_verdict === "Undervalued" ? "var(--color-gain)" : "var(--color-loss)" }}>{valuation.dcf_model.valuation_verdict}</strong></span>
+                  <span>Verdict: <strong style={{ color: valuation.dcf_model.valuation_verdict === "Undervalued" ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))" }}>{valuation.dcf_model.valuation_verdict}</strong></span>
                 </div>
               </div>
             )}
 
-            <div style={{ fontSize: "0.7rem", color: "var(--color-muted)", borderTop: "1px solid var(--color-border)", paddingTop: "0.75rem" }}>
+            <div style={{ fontSize: "0.7rem", color: "rgb(var(--color-text-secondary))", borderTop: "1px solid rgb(var(--color-border))", paddingTop: "0.75rem" }}>
               Indiscreener Institutional Platform • For informational and educational research purposes only. Not SEBI investment advice.
             </div>
           </div>

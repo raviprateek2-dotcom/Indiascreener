@@ -12,17 +12,17 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
   const { piotroski_f_score, altman_z_score, beneish_m_score, camel_scorecard, is_financial } = forensics;
 
   const getScoreColor = (score: number | null, max: number = 9) => {
-    if (score === null) return "var(--color-muted)";
+    if (score === null) return "rgb(var(--color-text-secondary))";
     const ratio = score / max;
-    if (ratio >= 0.75) return "var(--color-gain)";
-    if (ratio >= 0.45) return "var(--color-warning)";
-    return "var(--color-loss)";
+    if (ratio >= 0.75) return "rgb(var(--color-gain))";
+    if (ratio >= 0.45) return "rgb(var(--color-accent-muted))";
+    return "rgb(var(--color-loss))";
   };
 
   const getZoneColor = (zone: string) => {
-    if (zone === "green" || zone.includes("Safe") || zone.includes("Low Risk") || zone.includes("Robust") || zone.includes("Adequate")) return "var(--color-gain)";
-    if (zone === "amber" || zone.includes("Grey") || zone.includes("Moderate") || zone.includes("Fair")) return "var(--color-warning)";
-    return "var(--color-loss)";
+    if (zone === "green" || zone.includes("Safe") || zone.includes("Low Risk") || zone.includes("Robust") || zone.includes("Adequate")) return "rgb(var(--color-gain))";
+    if (zone === "amber" || zone.includes("Grey") || zone.includes("Moderate") || zone.includes("Fair")) return "rgb(var(--color-accent-muted))";
+    return "rgb(var(--color-loss))";
   };
 
   const pScore = piotroski_f_score.score;
@@ -31,8 +31,8 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
     <div
       style={{
         borderRadius: "var(--radius-lg, 12px)",
-        border: "1px solid var(--color-border)",
-        background: "var(--color-surface)",
+        border: "1px solid rgb(var(--color-border))",
+        background: "rgb(var(--color-surface))",
         padding: "1.25rem",
         display: "flex",
         flexDirection: "column",
@@ -42,10 +42,10 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
         <div>
-          <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "var(--color-text)" }}>
+          <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>
             Forensic Accounting & Health Audit
           </h3>
-          <p style={{ margin: "0.25rem 0 0", fontSize: "0.8rem", color: "var(--color-muted)" }}>
+          <p style={{ margin: "0.25rem 0 0", fontSize: "0.8rem", color: "rgb(var(--color-text-secondary))" }}>
             {is_financial
               ? "CAMEL Banking Model & Quality Factor Composite"
               : "Piotroski F-Score, Altman Z-Score Distress Model & Beneish Earnings Manipulation Checks"}
@@ -57,9 +57,9 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
             fontWeight: 600,
             padding: "0.25rem 0.6rem",
             borderRadius: "999px",
-            background: "var(--color-surface-hover, var(--color-bg))",
-            border: "1px solid var(--color-border)",
-            color: "var(--color-muted)",
+            background: "rgb(var(--color-base))",
+            border: "1px solid rgb(var(--color-border))",
+            color: "rgb(var(--color-text-secondary))",
           }}
         >
           {is_financial ? "Financial / Banking Institution" : "Standard Corporate Model"}
@@ -79,15 +79,15 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
           style={{
             padding: "1rem",
             borderRadius: "var(--radius-md, 8px)",
-            border: "1px solid var(--color-border)",
-            background: "var(--color-bg)",
+            border: "1px solid rgb(var(--color-border))",
+            background: "rgb(var(--color-base))",
             display: "flex",
             flexDirection: "column",
             gap: "0.5rem",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--color-muted)" }}>
+            <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "rgb(var(--color-text-secondary))" }}>
               Piotroski F-Score
             </span>
             <span
@@ -116,7 +116,7 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
             style={{
               height: "4px",
               borderRadius: "2px",
-              background: "var(--color-border)",
+              background: "rgb(var(--color-border))",
               overflow: "hidden",
               marginTop: "0.25rem",
             }}
@@ -137,15 +137,15 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
           style={{
             padding: "1rem",
             borderRadius: "var(--radius-md, 8px)",
-            border: "1px solid var(--color-border)",
-            background: "var(--color-bg)",
+            border: "1px solid rgb(var(--color-border))",
+            background: "rgb(var(--color-base))",
             display: "flex",
             flexDirection: "column",
             gap: "0.5rem",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--color-muted)" }}>
+            <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "rgb(var(--color-text-secondary))" }}>
               Altman Z-Score
             </span>
             <span
@@ -170,7 +170,7 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
           >
             ● {altman_z_score.zone}
           </div>
-          <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--color-muted)" }}>
+          <p style={{ margin: 0, fontSize: "0.75rem", color: "rgb(var(--color-text-secondary))" }}>
             {altman_z_score.description}
           </p>
         </div>
@@ -180,15 +180,15 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
           style={{
             padding: "1rem",
             borderRadius: "var(--radius-md, 8px)",
-            border: "1px solid var(--color-border)",
-            background: "var(--color-bg)",
+            border: "1px solid rgb(var(--color-border))",
+            background: "rgb(var(--color-base))",
             display: "flex",
             flexDirection: "column",
             gap: "0.5rem",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--color-muted)" }}>
+            <span style={{ fontSize: "0.8rem", fontWeight: 600, color: "rgb(var(--color-text-secondary))" }}>
               Beneish M-Score
             </span>
             <span
@@ -213,7 +213,7 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
           >
             ● {beneish_m_score.manipulation_risk}
           </div>
-          <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--color-muted)" }}>
+          <p style={{ margin: 0, fontSize: "0.75rem", color: "rgb(var(--color-text-secondary))" }}>
             {beneish_m_score.description}
           </p>
         </div>
@@ -225,18 +225,18 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
           style={{
             padding: "1rem",
             borderRadius: "var(--radius-md, 8px)",
-            border: "1px solid var(--color-border)",
-            background: "var(--color-bg)",
+            border: "1px solid rgb(var(--color-border))",
+            background: "rgb(var(--color-base))",
             display: "flex",
             flexDirection: "column",
             gap: "0.75rem",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--color-text)" }}>
+            <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>
               {camel_scorecard.title}
             </span>
-            <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--color-gain)" }}>
+            <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "rgb(var(--color-gain))" }}>
               Net Profit: ₹{camel_scorecard.net_profit.toLocaleString()} Cr
             </span>
           </div>
@@ -254,15 +254,15 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
                 style={{
                   padding: "0.5rem",
                   borderRadius: "6px",
-                  background: "var(--color-surface)",
-                  border: "1px solid var(--color-border)",
+                  background: "rgb(var(--color-surface))",
+                  border: "1px solid rgb(var(--color-border))",
                   fontSize: "0.75rem",
                 }}
               >
-                <span style={{ color: "var(--color-muted)", fontSize: "0.7rem", display: "block" }}>
+                <span style={{ color: "rgb(var(--color-text-secondary))", fontSize: "0.7rem", display: "block" }}>
                   {p.name}
                 </span>
-                <span style={{ fontWeight: 700, color: "var(--color-text)" }}>{p.value}</span>
+                <span style={{ fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>{p.value}</span>
                 <span
                   style={{
                     display: "block",
@@ -288,7 +288,7 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
             style={{
               background: "none",
               border: "none",
-              color: "var(--color-accent)",
+              color: "rgb(var(--color-accent))",
               fontSize: "0.82rem",
               fontWeight: 600,
               cursor: "pointer",
@@ -316,8 +316,8 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
                   style={{
                     padding: "0.6rem 0.75rem",
                     borderRadius: "6px",
-                    border: "1px solid var(--color-border)",
-                    background: "var(--color-bg)",
+                    border: "1px solid rgb(var(--color-border))",
+                    background: "rgb(var(--color-base))",
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
@@ -325,10 +325,10 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--color-text)" }}>
+                    <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "rgb(var(--color-text-primary))" }}>
                       {c.name}
                     </div>
-                    <div style={{ fontSize: "0.7rem", color: "var(--color-muted)" }}>
+                    <div style={{ fontSize: "0.7rem", color: "rgb(var(--color-text-secondary))" }}>
                       {c.category} • {c.detail}
                     </div>
                   </div>
@@ -338,8 +338,8 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
                       fontWeight: 700,
                       padding: "0.2rem 0.45rem",
                       borderRadius: "4px",
-                      background: c.passed ? "var(--color-gain-subtle, rgba(34, 197, 94, 0.15))" : "var(--color-loss-subtle, rgba(239, 68, 68, 0.15))",
-                      color: c.passed ? "var(--color-gain)" : "var(--color-loss)",
+                      background: c.passed ? "rgb(var(--color-gain) / 0.15)" : "rgb(var(--color-loss) / 0.15)",
+                      color: c.passed ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))",
                     }}
                   >
                     {c.passed ? "+1 Pass" : "0 Fail"}

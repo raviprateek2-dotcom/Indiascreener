@@ -102,8 +102,8 @@ export function TechnicalChartStudio({ series, symbol, cmp }: TechnicalChartStud
     <div
       style={{
         borderRadius: "var(--radius-lg, 12px)",
-        border: "1px solid var(--color-border)",
-        background: "var(--color-surface)",
+        border: "1px solid rgb(var(--color-border))",
+        background: "rgb(var(--color-surface))",
         padding: "1.25rem",
         display: "flex",
         flexDirection: "column",
@@ -113,10 +113,10 @@ export function TechnicalChartStudio({ series, symbol, cmp }: TechnicalChartStud
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
         <div>
-          <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "var(--color-text)" }}>
+          <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>
             Institutional Technical Studio & Price Action
           </h3>
-          <p style={{ margin: "0.25rem 0 0", fontSize: "0.8rem", color: "var(--color-muted)" }}>
+          <p style={{ margin: "0.25rem 0 0", fontSize: "0.8rem", color: "rgb(var(--color-text-secondary))" }}>
             Interactive TradingView Lightweight Charts, Moving Averages (20, 50, 200), Bollinger Bands, RSI & MACD
           </p>
         </div>
@@ -131,18 +131,18 @@ export function TechnicalChartStudio({ series, symbol, cmp }: TechnicalChartStud
           style={{
             padding: "1rem",
             borderRadius: "var(--radius-md, 8px)",
-            border: "1px solid var(--color-border)",
-            background: "var(--color-bg)",
+            border: "1px solid rgb(var(--color-border))",
+            background: "rgb(var(--color-base))",
             display: "flex",
             flexDirection: "column",
             gap: "0.75rem",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--color-text)" }}>
+            <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>
               Automated Candlestick Pattern Recognition
             </span>
-            <span style={{ fontSize: "0.75rem", color: "var(--color-muted)" }}>
+            <span style={{ fontSize: "0.75rem", color: "rgb(var(--color-text-secondary))" }}>
               Algorithmic scanning of OHLC price action
             </span>
           </div>
@@ -160,15 +160,15 @@ export function TechnicalChartStudio({ series, symbol, cmp }: TechnicalChartStud
                 style={{
                   padding: "0.6rem 0.75rem",
                   borderRadius: "6px",
-                  border: "1px solid var(--color-border)",
-                  background: "var(--color-surface)",
+                  border: "1px solid rgb(var(--color-border))",
+                  background: "rgb(var(--color-surface))",
                   display: "flex",
                   flexDirection: "column",
                   gap: "0.25rem",
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ fontWeight: 700, fontSize: "0.8rem", color: "var(--color-text)" }}>
+                  <span style={{ fontWeight: 700, fontSize: "0.8rem", color: "rgb(var(--color-text-primary))" }}>
                     {pat.name}
                   </span>
                   <span
@@ -179,22 +179,22 @@ export function TechnicalChartStudio({ series, symbol, cmp }: TechnicalChartStud
                       borderRadius: "4px",
                       background:
                         pat.type === "bullish"
-                          ? "var(--color-gain-subtle, rgba(34,197,94,0.12))"
+                          ? "rgb(var(--color-gain) / 0.12)"
                           : pat.type === "bearish"
-                          ? "var(--color-loss-subtle, rgba(239,68,68,0.12))"
-                          : "var(--color-bg)",
+                          ? "rgb(var(--color-loss) / 0.12)"
+                          : "rgb(var(--color-base))",
                       color:
                         pat.type === "bullish"
-                          ? "var(--color-gain)"
+                          ? "rgb(var(--color-gain))"
                           : pat.type === "bearish"
-                          ? "var(--color-loss)"
-                          : "var(--color-muted)",
+                          ? "rgb(var(--color-loss))"
+                          : "rgb(var(--color-text-secondary))",
                     }}
                   >
                     {pat.type.toUpperCase()}
                   </span>
                 </div>
-                <div style={{ fontSize: "0.72rem", color: "var(--color-muted)" }}>
+                <div style={{ fontSize: "0.72rem", color: "rgb(var(--color-text-secondary))" }}>
                   {formatDate(pat.date)} • {pat.description}
                 </div>
               </div>

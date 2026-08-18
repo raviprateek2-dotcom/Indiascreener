@@ -14,8 +14,8 @@ export function ConcentrationRadar({ data }: ConcentrationRadarProps) {
     <div
       style={{
         borderRadius: "var(--radius-lg, 12px)",
-        border: "1px solid var(--color-border)",
-        background: "var(--color-surface)",
+        border: "1px solid rgb(var(--color-border))",
+        background: "rgb(var(--color-surface))",
         padding: "1.25rem",
         display: "flex",
         flexDirection: "column",
@@ -25,10 +25,10 @@ export function ConcentrationRadar({ data }: ConcentrationRadarProps) {
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
         <div>
-          <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "var(--color-text)" }}>
+          <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>
             Portfolio Allocation & Concentration Risk
           </h3>
-          <p style={{ margin: "0.25rem 0 0", fontSize: "0.8rem", color: "var(--color-muted)" }}>
+          <p style={{ margin: "0.25rem 0 0", fontSize: "0.8rem", color: "rgb(var(--color-text-secondary))" }}>
             Sector weights, market cap distribution, and single-stock exposure thresholds
           </p>
         </div>
@@ -39,9 +39,9 @@ export function ConcentrationRadar({ data }: ConcentrationRadarProps) {
               fontWeight: 600,
               padding: "0.2rem 0.5rem",
               borderRadius: "4px",
-              background: top3_weight_pct > 50 ? "var(--color-warning-subtle, rgba(245,158,11,0.12))" : "var(--color-bg)",
-              border: "1px solid var(--color-border)",
-              color: top3_weight_pct > 50 ? "var(--color-warning)" : "var(--color-text)",
+              background: top3_weight_pct > 50 ? "rgb(var(--color-accent-muted) / 0.12)" : "rgb(var(--color-base))",
+              border: "1px solid rgb(var(--color-border))",
+              color: top3_weight_pct > 50 ? "rgb(var(--color-accent-muted))" : "rgb(var(--color-text-primary))",
             }}
           >
             Top 3: {top3_weight_pct.toFixed(1)}%
@@ -52,9 +52,9 @@ export function ConcentrationRadar({ data }: ConcentrationRadarProps) {
               fontWeight: 600,
               padding: "0.2rem 0.5rem",
               borderRadius: "4px",
-              background: top5_weight_pct > 70 ? "var(--color-warning-subtle, rgba(245,158,11,0.12))" : "var(--color-bg)",
-              border: "1px solid var(--color-border)",
-              color: top5_weight_pct > 70 ? "var(--color-warning)" : "var(--color-text)",
+              background: top5_weight_pct > 70 ? "rgb(var(--color-accent-muted) / 0.12)" : "rgb(var(--color-base))",
+              border: "1px solid rgb(var(--color-border))",
+              color: top5_weight_pct > 70 ? "rgb(var(--color-accent-muted))" : "rgb(var(--color-text-primary))",
             }}
           >
             Top 5: {top5_weight_pct.toFixed(1)}%
@@ -68,9 +68,9 @@ export function ConcentrationRadar({ data }: ConcentrationRadarProps) {
           style={{
             padding: "0.75rem 1rem",
             borderRadius: "6px",
-            background: "var(--color-warning-subtle, rgba(245,158,11,0.12))",
-            border: "1px solid var(--color-warning)",
-            color: "var(--color-warning)",
+            background: "rgb(var(--color-accent-muted) / 0.12)",
+            border: "1px solid rgb(var(--color-accent-muted))",
+            color: "rgb(var(--color-accent-muted))",
             fontSize: "0.8rem",
             fontWeight: 600,
             display: "flex",
@@ -86,14 +86,14 @@ export function ConcentrationRadar({ data }: ConcentrationRadarProps) {
 
       {/* Cap Tier Distribution Bar */}
       <div>
-        <div style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--color-muted)", marginBottom: "0.35rem" }}>
+        <div style={{ fontSize: "0.75rem", fontWeight: 600, color: "rgb(var(--color-text-secondary))", marginBottom: "0.35rem" }}>
           Market Cap Exposure
         </div>
         <div
           style={{
             height: "12px",
             borderRadius: "6px",
-            background: "var(--color-border)",
+            background: "rgb(var(--color-border))",
             display: "flex",
             overflow: "hidden",
           }}
@@ -105,10 +105,10 @@ export function ConcentrationRadar({ data }: ConcentrationRadarProps) {
                 width: `${ct.weight_pct}%`,
                 background:
                   ct.cap_tier === "Large Cap"
-                    ? "var(--color-accent)"
+                    ? "rgb(var(--color-accent))"
                     : ct.cap_tier === "Mid Cap"
-                    ? "var(--color-gain)"
-                    : "var(--color-warning)",
+                    ? "rgb(var(--color-gain))"
+                    : "rgb(var(--color-accent-muted))",
               }}
               title={`${ct.cap_tier}: ${ct.weight_pct.toFixed(1)}%`}
             />
@@ -124,14 +124,14 @@ export function ConcentrationRadar({ data }: ConcentrationRadarProps) {
                   borderRadius: "50%",
                   background:
                     ct.cap_tier === "Large Cap"
-                      ? "var(--color-accent)"
+                      ? "rgb(var(--color-accent))"
                       : ct.cap_tier === "Mid Cap"
-                      ? "var(--color-gain)"
-                      : "var(--color-warning)",
+                      ? "rgb(var(--color-gain))"
+                      : "rgb(var(--color-accent-muted))",
                 }}
               />
-              <span style={{ color: "var(--color-muted)" }}>{ct.cap_tier}:</span>
-              <span style={{ fontWeight: 700, color: "var(--color-text)" }}>{ct.weight_pct.toFixed(1)}%</span>
+              <span style={{ color: "rgb(var(--color-text-secondary))" }}>{ct.cap_tier}:</span>
+              <span style={{ fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>{ct.weight_pct.toFixed(1)}%</span>
             </div>
           ))}
         </div>
@@ -139,7 +139,7 @@ export function ConcentrationRadar({ data }: ConcentrationRadarProps) {
 
       {/* Sector Weights Grid */}
       <div>
-        <div style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--color-muted)", marginBottom: "0.5rem" }}>
+        <div style={{ fontSize: "0.75rem", fontWeight: 600, color: "rgb(var(--color-text-secondary))", marginBottom: "0.5rem" }}>
           Sector Allocation
         </div>
         <div
@@ -155,14 +155,14 @@ export function ConcentrationRadar({ data }: ConcentrationRadarProps) {
               style={{
                 padding: "0.6rem 0.75rem",
                 borderRadius: "6px",
-                border: "1px solid var(--color-border)",
-                background: "var(--color-bg)",
+                border: "1px solid rgb(var(--color-border))",
+                background: "rgb(var(--color-base))",
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
               }}
             >
-              <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--color-text)" }}>
+              <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "rgb(var(--color-text-primary))" }}>
                 {sec.sector}
               </span>
               <span
@@ -170,7 +170,7 @@ export function ConcentrationRadar({ data }: ConcentrationRadarProps) {
                   fontSize: "0.78rem",
                   fontWeight: 700,
                   fontFamily: "monospace",
-                  color: sec.weight_pct > 30 ? "var(--color-warning)" : "var(--color-accent)",
+                  color: sec.weight_pct > 30 ? "rgb(var(--color-accent-muted))" : "rgb(var(--color-accent))",
                 }}
               >
                 {sec.weight_pct.toFixed(1)}%

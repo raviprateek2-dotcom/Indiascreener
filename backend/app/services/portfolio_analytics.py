@@ -21,7 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.core import Company
-from app.models.market_data import DividendRecord, PriceHistory
+from app.models.market_data import DividendRecord, PriceHistory, ValuationHistory
 from app.services.portfolio import compute_holdings
 
 RISK_FREE_RATE_ANNUAL = 0.068  # 6.8% 10-year Indian Government Bond Yield
@@ -35,7 +35,7 @@ def compute_portfolio_analytics(db: Session, user_id: uuid_module.UUID) -> dict[
     """
     holdings_data = compute_holdings(db, user_id)
     holdings = holdings_data.get("holdings", [])
-    total_market_value = float(holdings_data.get("total_current_value", 0.0))
+    total_market_value = float(holdings_data.get("total_market_value", 0.0))
 
     if not holdings or total_market_value <= 0:
         return {
@@ -69,7 +69,7 @@ def compute_portfolio_analytics(db: Session, user_id: uuid_module.UUID) -> dict[
         all_dates.add(row.date)
 
     sorted_dates = sorted(all_dates)
-    weights = {h["symbol"]: float(h["current_value"]) / total_market_value for h in holdings}
+    weights = {h["symbol"]: float(h["market_value"]) / total_market_value for h in holdings}
 
     # Compute daily portfolio returns
     daily_returns: list[float] = []
@@ -255,23 +255,45 @@ def compute_portfolio_analytics(db: Session, user_id: uuid_module.UUID) -> dict[
 
     # 5. Concentration & Asset Allocation
     # Fetch company metadata for sectors & cap tiers
-    comp_stmt = select(Company.symbol, Company.sector, Company.industry, Company.market_cap).where(
+    comp_stmt = select(Company.symbol, Company.sector, Company.industry).where(
         Company.symbol.in_(symbols)
     )
     comp_rows = db.execute(comp_stmt).fetchall()
     comp_meta = {c.symbol: c for c in comp_rows}
 
+    # Latest market cap from ValuationHistory (market_cap lives there, not on Company)
+    from sqlalchemy import func
+
+    latest_vh = (
+        select(
+            ValuationHistory.symbol,
+            func.max(ValuationHistory.date).label("max_date"),
+        )
+        .where(ValuationHistory.symbol.in_(symbols))
+        .group_by(ValuationHistory.symbol)
+        .subquery()
+    )
+    mcap_stmt = select(ValuationHistory.symbol, ValuationHistory.market_cap).join(
+        latest_vh,
+        (ValuationHistory.symbol == latest_vh.c.symbol)
+        & (ValuationHistory.date == latest_vh.c.max_date),
+    )
+    mcap_rows = db.execute(mcap_stmt).fetchall()
+    mcap_map: dict[str, float] = {
+        r.symbol: float(r.market_cap) if r.market_cap else 0.0 for r in mcap_rows
+    }
+
     sector_totals: dict[str, float] = defaultdict(float)
     cap_tier_totals: dict[str, float] = defaultdict(float)
 
     for h in holdings:
-        val = float(h["current_value"])
+        val = float(h["market_value"])
         sym = h["symbol"]
         meta = comp_meta.get(sym)
         sec = meta.sector if meta and meta.sector else "Other"
         sector_totals[sec] += val
 
-        mcap = float(meta.market_cap) if meta and meta.market_cap else 0.0
+        mcap = mcap_map.get(sym, 0.0)
         if mcap >= 20000:
             cap_tier = "Large Cap"
         elif mcap >= 5000:
@@ -295,12 +317,12 @@ def compute_portfolio_analytics(db: Session, user_id: uuid_module.UUID) -> dict[
     ]
 
     # Top holdings concentration
-    sorted_holdings = sorted(holdings, key=lambda x: float(x["current_value"]), reverse=True)
-    top3_wt = sum(float(h["current_value"]) for h in sorted_holdings[:3]) / total_market_value * 100
-    top5_wt = sum(float(h["current_value"]) for h in sorted_holdings[:5]) / total_market_value * 100
+    sorted_holdings = sorted(holdings, key=lambda x: float(x["market_value"]), reverse=True)
+    top3_wt = sum(float(h["market_value"]) for h in sorted_holdings[:3]) / total_market_value * 100
+    top5_wt = sum(float(h["market_value"]) for h in sorted_holdings[:5]) / total_market_value * 100
 
     concentration_flags = []
-    if sorted_holdings and (float(sorted_holdings[0]["current_value"]) / total_market_value) > 0.25:
+    if sorted_holdings and (float(sorted_holdings[0]["market_value"]) / total_market_value) > 0.25:
         sym0 = sorted_holdings[0]["symbol"]
         concentration_flags.append(f"Single stock {sym0} exceeds 25% portfolio weight.")
     if sector_weights and sector_weights[0]["weight_pct"] > 35:

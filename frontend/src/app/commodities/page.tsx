@@ -13,6 +13,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Disclaimer } from "@/components/Disclaimer";
+import { CommodityEquityMatrix } from "@/components/CommodityEquityMatrix";
 import { EM_DASH, formatDate, formatRatio } from "@/lib/format";
 import { fetchCommodities } from "@/lib/api";
 import type { CommodityQuote } from "@/lib/types";
@@ -125,6 +126,10 @@ export default async function CommoditiesPage({ searchParams }: PageProps) {
           ))}
         </ul>
       )}
+
+      <div className="pt-8">
+        <CommodityEquityMatrix />
+      </div>
 
       <Disclaimer />
     </main>

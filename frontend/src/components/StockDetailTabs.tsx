@@ -7,6 +7,8 @@ import type {
   CompanyForensicsResponse,
   ValuationModelsResponse,
   ValuationBandsResponse,
+  AnalystSummaryResponse,
+  ForecastsResponse,
 } from "@/lib/types";
 
 import { Announcements } from "@/components/Announcements";
@@ -16,11 +18,16 @@ import { NewsFeed } from "@/components/NewsFeed";
 import { PeerComparison } from "@/components/PeerComparison";
 import { SnapshotExtrasSection } from "@/components/SnapshotExtras";
 import { ForensicScorecard } from "@/components/ForensicScorecard";
+import { IndiRadarScorecard } from "@/components/IndiRadarScorecard";
 import { QVGMBadges } from "@/components/QVGMBadges";
 import { FinancialHealthSummary } from "@/components/FinancialHealthSummary";
 import { DcfCalculator } from "@/components/DcfCalculator";
 import { ValuationBandsChart } from "@/components/ValuationBandsChart";
 import { FactsheetModal } from "@/components/FactsheetModal";
+import { AnalystConsensus } from "@/components/AnalystConsensus";
+import { RiskMeterWidget } from "@/components/RiskMeterWidget";
+import { TargetPriceSection } from "@/components/TargetPriceSection";
+import { ForecastsTable } from "@/components/ForecastsTable";
 import {
   PriceChart,
   FinancialsTable,
@@ -29,7 +36,7 @@ import {
   ValuationHistory,
 } from "@/components/ClientDynamicComponents";
 
-export type TabId = "overview" | "valuation" | "forensics" | "financials" | "shareholding" | "corporate" | "news";
+export type TabId = "overview" | "valuation" | "analyst" | "forensics" | "financials" | "shareholding" | "corporate" | "news";
 
 interface TabConfig {
   id: TabId;
@@ -39,6 +46,7 @@ interface TabConfig {
 const TABS: TabConfig[] = [
   { id: "overview", label: "Overview" },
   { id: "valuation", label: "Intrinsic Valuation & DCF" },
+  { id: "analyst", label: "Analyst & Forecasts" },
   { id: "forensics", label: "Forensic Audit & Health" },
   { id: "financials", label: "Financials" },
   { id: "shareholding", label: "Shareholding" },
@@ -73,12 +81,16 @@ export function StockDetailTabs({
   forensics,
   valuationModels,
   valuationBands,
+  analyst,
+  forecasts,
 }: {
   company: CompanyDetail;
   priceSeries: PriceSeries | null;
   forensics?: CompanyForensicsResponse | null;
   valuationModels?: ValuationModelsResponse | null;
   valuationBands?: ValuationBandsResponse | null;
+  analyst?: AnalystSummaryResponse | null;
+  forecasts?: ForecastsResponse | null;
 }) {
   const hashTab = useSyncExternalStore(subscribeHash, getHashSnapshot, getHashServerSnapshot);
   const [selectedTab, setSelectedTab] = useState<TabId | null>(null);
@@ -150,6 +162,16 @@ export function StockDetailTabs({
           className={activeTab === "overview" ? "flex flex-col gap-8 animate-fade-in" : "hidden"}
         >
           <PriceChart symbol={company.symbol} initialSeries={priceSeries} />
+          {analyst && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <AnalystConsensus consensus={analyst.consensus} />
+              <RiskMeterWidget riskMeter={analyst.risk_meter} />
+            </div>
+          )}
+          {analyst?.target_price && (
+            <TargetPriceSection targetPrice={analyst.target_price} cmp={company.snapshot?.cmp} />
+          )}
+          {forensics && <IndiRadarScorecard qvgm={forensics.qvgm_scores} forensics={forensics} />}
           {forensics && <QVGMBadges qvgm={forensics.qvgm_scores} />}
           {forensics && <FinancialHealthSummary health={forensics.financial_health} />}
           <SnapshotExtrasSection extras={company.snapshot_extras} />
@@ -175,6 +197,22 @@ export function StockDetailTabs({
         >
           {valuationModels && <DcfCalculator initialData={valuationModels} symbol={company.symbol} />}
           {valuationBands && <ValuationBandsChart data={valuationBands} />}
+        </div>
+
+        {/* 3. Analyst & Forecasts Tab */}
+        <div
+          role="tabpanel"
+          id="panel-analyst"
+          aria-labelledby="tab-analyst"
+          hidden={activeTab !== "analyst"}
+          className={activeTab === "analyst" ? "flex flex-col gap-8 animate-fade-in" : "hidden"}
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <AnalystConsensus consensus={analyst?.consensus} />
+            <RiskMeterWidget riskMeter={analyst?.risk_meter} />
+          </div>
+          <TargetPriceSection targetPrice={analyst?.target_price} cmp={company.snapshot?.cmp} />
+          <ForecastsTable forecastsData={forecasts} />
         </div>
 
         {/* 3. Forensic Audit & Health Tab */}

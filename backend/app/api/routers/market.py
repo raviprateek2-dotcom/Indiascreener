@@ -137,3 +137,15 @@ def get_commodities(db: Session = Depends(get_db)) -> dict:
     commodities = market_pulse.build_commodities(db)
     commodities["disclaimer"] = SCREENING_DISCLAIMER
     return commodities
+
+
+@router.get("/deals")
+def get_bulk_block_deals(
+    limit: int = Query(default=50, ge=1, le=100),
+    db: Session = Depends(get_db),
+) -> dict:
+    from app.services import bulk_block_deals
+
+    deals_data = bulk_block_deals.build_bulk_block_deals(db, limit=limit)
+    deals_data["disclaimer"] = SCREENING_DISCLAIMER
+    return deals_data

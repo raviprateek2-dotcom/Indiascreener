@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildGrowthSeries, lumpsumFutureValue, sipFutureValue } from "../sipCalculator";
+import {
+  buildGrowthSeries,
+  lumpsumFutureValue,
+  sipFutureValue,
+  stepUpSipFutureValue,
+  inflationAdjustedValue,
+} from "../sipCalculator";
 
 describe("lumpsumFutureValue", () => {
   it("matches a hand-computed compound interest figure", () => {
@@ -53,3 +59,34 @@ describe("buildGrowthSeries", () => {
     expect(buildGrowthSeries("sip", 1_000, 10, 7)).toHaveLength(8);
   });
 });
+
+describe("stepUpSipFutureValue", () => {
+  it("calculates step-up SIP with 10% annual increase correctly", () => {
+    const result = stepUpSipFutureValue(10_000, 12, 10, 10);
+    expect(result.totalInvested).toBeGreaterThan(12_00_000);
+    expect(result.futureValue).toBeGreaterThan(23_23_391);
+    expect(result.growthSeries).toHaveLength(11);
+  });
+
+  it("matches standard SIP when annualStepUpPct is 0", () => {
+    const stepUp = stepUpSipFutureValue(10_000, 12, 10, 0);
+    const standardFv = sipFutureValue(10_000, 12, 10);
+    expect(stepUp.totalInvested).toBe(12_00_000);
+    expect(stepUp.futureValue).toBeCloseTo(standardFv, -1);
+  });
+});
+
+describe("inflationAdjustedValue", () => {
+  it("adjusts future value downwards given positive inflation rate", () => {
+    const fv = 1_000_000;
+    const realVal = inflationAdjustedValue(fv, 6, 10);
+    expect(realVal).toBeLessThan(fv);
+    // 1,000,000 / (1.06^10) ≈ 558,395
+    expect(realVal).toBeCloseTo(558_395, -2);
+  });
+
+  it("returns future value unchanged when inflation is 0", () => {
+    expect(inflationAdjustedValue(500_000, 0, 5)).toBe(500_000);
+  });
+});
+

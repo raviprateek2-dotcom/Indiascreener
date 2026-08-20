@@ -17,9 +17,6 @@ import json
 from app.services.indianapi import parsers
 
 EXCLUDED_STRINGS = [
-    "analystView",
-    "recosBar",
-    "riskMeter",
     "futureExpiryDates",
     "futureOverviewData",
     "activeStockTrends",
@@ -29,7 +26,6 @@ EXCLUDED_STRINGS = [
     "shortTermTrends",
     "long_term_trend",
     "longTermTrends",
-    "Strong Buy",  # a real analystView.ratingName value seen live
     "Bearish",  # a real overallRating value seen live
 ]
 
@@ -42,7 +38,7 @@ def _assert_no_excluded_content(parsed: dict) -> None:
         ), f"excluded field/value '{excluded}' leaked into parsed output"
 
 
-def test_parse_stock_excludes_analyst_fields() -> None:
+def test_parse_stock_extracts_analyst_and_core_fields() -> None:
     raw = {
         "companyName": "Reliance Industries",
         "industry": "Oil & Gas Operations",
@@ -62,9 +58,11 @@ def test_parse_stock_excludes_analyst_fields() -> None:
         "keyMetrics": {},
         "futureExpiryDates": ["2024-06-28"],
         "futureOverviewData": {"some": "data"},
-        "analystView": {"ratingName": "Strong Buy", "ratingValue": 1},
-        "recosBar": {"tickerRatingValue": 1},
-        "riskMeter": {"categoryName": "Moderate risk"},
+        "analystView": [
+            {"ratingName": "Strong Buy", "ratingValue": 1, "numberOfAnalystsLatest": 24}
+        ],
+        "recosBar": {"tickerRatingValue": 1, "meanValue": 1.6},
+        "riskMeter": {"categoryName": "Moderate risk", "stdDev": 0.22},
         "shareholding": [{"categoryName": "Promoter", "categories": [{"percentage": "50.01"}]}],
         "stockCorporateActionData": {"bonus": [], "dividend": [], "splits": []},
         "stockDetailsReusableData": {
@@ -77,23 +75,165 @@ def test_parse_stock_excludes_analyst_fields() -> None:
 
     parsed = parsers.parse_stock(raw)
 
-    assert "analyst_view" not in parsed and "analystView" not in parsed
-    assert "reco" not in json.dumps(parsed).lower() or "recosBar" not in json.dumps(parsed)
-    _assert_no_excluded_content(parsed)
-    # Confirm the real, useful fields still made it through.
     assert parsed["exchange_code_bse"] == "500325"
+    assert parsed["isin"] == "INE002A01018"
     assert parsed["current_price_nse"] == "1307.80"
     assert len(parsed["recent_news"]) == 1
-    # Confirm dead fields are no longer computed.
-    assert "company_name" not in parsed
-    # "industry" is intentionally kept — worker uses it to backfill
-    # Company.sector and Company.industry.
     assert parsed["industry"] == "Oil & Gas Operations"
+    assert parsed["average_rating"] == "Strong Buy"
+    assert parsed["risk_meter"] == {"categoryName": "Moderate risk", "stdDev": 0.22}
     assert "stock_technical_data" not in parsed
     assert "financials" not in parsed
-    assert "key_metrics" not in parsed
-    assert "corporate_action_summary" not in parsed
-    assert "shareholding" not in parsed
+
+
+def test_parse_analyst_consensus() -> None:
+    raw = {
+        "analystView": [
+            {"ratingName": "Strong Buy", "ratingValue": 1, "numberOfAnalystsLatest": "22"},
+            {"ratingName": "Buy", "ratingValue": 2, "numberOfAnalystsLatest": "8"},
+            {"ratingName": "Hold", "ratingValue": 3, "numberOfAnalystsLatest": "4"},
+            {"ratingName": "Sell", "ratingValue": 4, "numberOfAnalystsLatest": "2"},
+            {"ratingName": "Strong Sell", "ratingValue": 5, "numberOfAnalystsLatest": "1"},
+            {"ratingName": "Total", "ratingValue": 6, "numberOfAnalystsLatest": "37"},
+        ],
+        "recosBar": {"tickerRatingValue": 1, "meanValue": 1.82},
+        "stockDetailsReusableData": {"averageRating": "Strong Buy"},
+    }
+
+    parsed = parsers.parse_analyst_consensus(raw)
+    assert parsed["strong_buy"] == 22
+    assert parsed["buy"] == 8
+    assert parsed["hold"] == 4
+    assert parsed["sell"] == 2
+    assert parsed["strong_sell"] == 1
+    assert parsed["total_analysts"] == 37
+    assert parsed["mean_rating"] == 1.82
+    assert parsed["consensus_rating_value"] == 1
+    assert parsed["consensus_label"] == "Strong Buy"
+
+
+def test_parse_risk_meter() -> None:
+    raw = {"riskMeter": {"categoryName": "Moderate risk", "stdDev": "0.2450"}}
+    parsed = parsers.parse_risk_meter(raw)
+    assert parsed["category_name"] == "Moderate risk"
+    assert parsed["std_dev"] == 0.2450
+
+    empty = parsers.parse_risk_meter({})
+    assert empty["category_name"] is None
+    assert empty["std_dev"] is None
+
+
+def test_parse_target_price() -> None:
+    raw = {
+        "priceTarget": {
+            "Mean": 1650.50,
+            "High": 1800.00,
+            "Low": 1400.00,
+            "Median": 1640.00,
+            "NumberOfEstimates": 32,
+            "StandardDeviation": 85.20,
+        },
+        "recommendation": {"Mean": 1.75, "NumberOfRecommendations": 32},
+        "priceTargetSnapshots": {
+            "PriceTargetSnapshot": [
+                {
+                    "Age": "OneWeekAgo",
+                    "Mean": 1640.00,
+                    "High": 1800.00,
+                    "Low": 1400.00,
+                    "Median": 1630.00,
+                    "NumberOfEstimates": 32,
+                    "StandardDeviation": 84.00,
+                }
+            ]
+        },
+    }
+
+    parsed = parsers.parse_target_price(raw)
+    assert parsed["target_mean"] == 1650.50
+    assert parsed["target_high"] == 1800.00
+    assert parsed["target_low"] == 1400.00
+    assert parsed["target_median"] == 1640.00
+    assert parsed["target_num_estimates"] == 32
+    assert parsed["target_std_dev"] == 85.20
+    assert parsed["rec_mean"] == 1.75
+    assert parsed["rec_num"] == 32
+    assert len(parsed["snapshots"]) == 1
+    assert parsed["snapshots"][0]["age"] == "OneWeekAgo"
+
+
+def test_parse_stock_forecast() -> None:
+    raw = {
+        "measureCode": "EPS",
+        "measureName": "Earnings Per Share",
+        "periods": [
+            {
+                "FiscalPeriod": {"Year": 2025, "Type": "FY"},
+                "Mean": 115.50,
+                "High": 125.00,
+                "Low": 105.00,
+                "NumberOfEstimates": 28,
+            },
+            {
+                "FiscalPeriod": {"Year": 2026, "Type": "FY"},
+                "Mean": 132.00,
+                "High": 145.00,
+                "Low": 120.00,
+                "NumberOfEstimates": 25,
+            },
+        ],
+    }
+
+    parsed = parsers.parse_stock_forecast(raw)
+    assert parsed["measure_code"] == "EPS"
+    assert parsed["measure_name"] == "Earnings Per Share"
+    assert len(parsed["periods"]) == 2
+    assert parsed["periods"][0]["fiscal_year"] == 2025
+    assert parsed["periods"][0]["period_label"] == "FY"
+    assert parsed["periods"][0]["mean_value"] == 115.50
+    assert parsed["periods"][0]["num_estimates"] == 28
+
+
+def test_parse_stock_forecast_nested_estimates_and_actuals() -> None:
+    raw = {
+        "measureCode": "EPS",
+        "measureName": "EPS",
+        "periods": [
+            {
+                "FiscalPeriod": {"Type": "FY", "Year": 2026},
+                "Actuals": {"Actual": [{"Reported": 59.69, "NumberOfEstimates": 30}]},
+                "Estimates": None,
+            },
+            {
+                "FiscalPeriod": {"Type": "FY", "Year": 2027},
+                "Actuals": None,
+                "Estimates": {
+                    "Estimate": [
+                        {
+                            "Mean": 63.07,
+                            "High": 76.0,
+                            "Low": 48.0,
+                            "NumberOfEstimates": 23,
+                            "Median": 62.0,
+                        }
+                    ]
+                },
+            },
+        ],
+    }
+
+    parsed = parsers.parse_stock_forecast(raw)
+    assert len(parsed["periods"]) == 2
+    # Historical actual
+    assert parsed["periods"][0]["fiscal_year"] == 2026
+    assert parsed["periods"][0]["mean_value"] == 59.69
+    assert parsed["periods"][0]["num_estimates"] == 30
+    # Forward estimate
+    assert parsed["periods"][1]["fiscal_year"] == 2027
+    assert parsed["periods"][1]["mean_value"] == 63.07
+    assert parsed["periods"][1]["high_value"] == 76.0
+    assert parsed["periods"][1]["low_value"] == 48.0
+    assert parsed["periods"][1]["num_estimates"] == 23
 
 
 def test_parse_industry_search_excludes_active_stock_trends() -> None:

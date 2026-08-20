@@ -164,3 +164,153 @@ class IndexHistory(Base):
     index_name: Mapped[str] = mapped_column(String(64), nullable=False)
     date: Mapped[dt.date] = mapped_column(Date, nullable=False)
     close: Mapped[float | None] = mapped_column(Numeric(18, 4))
+
+
+class AnalystConsensus(Base):
+    """
+    Daily snapshot of analyst recommendation distribution for a stock.
+
+    Source: /stock response's `analystView` array + `recosBar` object —
+    zero additional API calls. One row per (symbol, date); upserted each
+    day the stock worker runs.
+
+    Rating scale (ratingValue 1–5): 1=Strong Buy, 2=Buy, 3=Hold,
+    4=Sell, 5=Strong Sell. `mean_rating` is recosBar.meanValue —
+    lower = more bullish.
+    """
+
+    __tablename__ = "analyst_consensus"
+    __table_args__ = (
+        Index("ix_analyst_consensus_symbol_date", "symbol", "date", unique=True),
+        {"schema": "market_data"},
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(ForeignKey("core.companies.symbol"), nullable=False)
+    date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+
+    # Counts per rating bucket (ratingValue 1–5 from analystView)
+    strong_buy: Mapped[int | None]
+    buy: Mapped[int | None]
+    hold: Mapped[int | None]
+    sell: Mapped[int | None]
+    strong_sell: Mapped[int | None]
+    total_analysts: Mapped[int | None]
+
+    # recosBar summary
+    mean_rating: Mapped[float | None] = mapped_column(Numeric(6, 4))
+    # 1=Strong Buy … 5=Strong Sell  (recosBar.tickerRatingValue)
+    consensus_rating_value: Mapped[int | None]
+    # Human-readable label (e.g. "Strong Buy") from stockDetailsReusableData.averageRating
+    consensus_label: Mapped[str | None] = mapped_column(String(32))
+
+
+class RiskMeter(Base):
+    """
+    Daily snapshot of IndianAPI's proprietary risk classification.
+
+    Source: /stock response's `riskMeter` object — zero extra API calls.
+    `category_name` is the human-readable bucket (e.g. "Moderate risk",
+    "Balanced risk"); `std_dev` is the annualised standard deviation of
+    returns used to place the stock in that bucket.
+    """
+
+    __tablename__ = "risk_meter"
+    __table_args__ = (
+        Index("ix_risk_meter_symbol_date", "symbol", "date", unique=True),
+        {"schema": "market_data"},
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(ForeignKey("core.companies.symbol"), nullable=False)
+    date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    category_name: Mapped[str | None] = mapped_column(String(64))
+    std_dev: Mapped[float | None] = mapped_column(Numeric(10, 4))
+
+
+class TargetPrice(Base):
+    """
+    Daily snapshot of analyst price targets from /stock_target_price.
+
+    Stored as a time series (one row per symbol per date) so price-target
+    trend can be tracked over time — not upserted in place.
+
+    stock_id for the IndianAPI call is Company.exchange_bse (BSE code),
+    confirmed by probing on 2026-08-20. All monetary values are INR.
+    """
+
+    __tablename__ = "target_price"
+    __table_args__ = (
+        Index("ix_target_price_symbol_date", "symbol", "date", unique=True),
+        {"schema": "market_data"},
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(ForeignKey("core.companies.symbol"), nullable=False)
+    date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+
+    # priceTarget block
+    target_mean: Mapped[float | None] = mapped_column(Numeric(12, 2))
+    target_high: Mapped[float | None] = mapped_column(Numeric(12, 2))
+    target_low: Mapped[float | None] = mapped_column(Numeric(12, 2))
+    target_median: Mapped[float | None] = mapped_column(Numeric(12, 2))
+    target_num_estimates: Mapped[int | None]
+    target_std_dev: Mapped[float | None] = mapped_column(Numeric(10, 2))
+
+    # recommendation block (same scale as AnalystConsensus: 1=Strong Buy … 5=Strong Sell)
+    rec_mean: Mapped[float | None] = mapped_column(Numeric(6, 4))
+    rec_num: Mapped[int | None]
+
+
+class StockForecast(Base):
+    """
+    Analyst estimate / actuals for a single financial measure + period.
+
+    Source: /stock_forecasts. One row per (symbol, date, measure_code,
+    period_type, data_type, fiscal_year, period_label) — the combination
+    of fiscal year and period label (e.g. "FY", "QTR4") identifies the
+    specific forecast period.
+
+    `mean_value`, `high_value`, `low_value` are in reported currency
+    (INR for Indian stocks). `num_estimates` is the analyst count
+    contributing to the consensus.
+    """
+
+    __tablename__ = "stock_forecasts"
+    __table_args__ = (
+        Index(
+            "ix_stock_forecasts_symbol_date_measure",
+            "symbol",
+            "date",
+            "measure_code",
+            "period_type",
+            "data_type",
+            "fiscal_year",
+            "period_label",
+            unique=True,
+        ),
+        {"schema": "market_data"},
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(ForeignKey("core.companies.symbol"), nullable=False)
+    date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+
+    # e.g. "EPS", "DPS", "EBI", "EBT"
+    measure_code: Mapped[str] = mapped_column(String(16), nullable=False)
+    # Human-readable name from API (e.g. "EPS", "EBIT", "EBITDA")
+    measure_name: Mapped[str | None] = mapped_column(String(64))
+    # "Annual" | "Interim"
+    period_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    # "Estimates" | "Actuals"
+    data_type: Mapped[str] = mapped_column(String(16), nullable=False)
+
+    # FiscalPeriod from API: Year (e.g. 2024) and Type (e.g. "FY", "QTR4")
+    fiscal_year: Mapped[int | None]
+    period_label: Mapped[str | None] = mapped_column(String(16))
+
+    # Consensus values
+    mean_value: Mapped[float | None] = mapped_column(Numeric(20, 4))
+    high_value: Mapped[float | None] = mapped_column(Numeric(20, 4))
+    low_value: Mapped[float | None] = mapped_column(Numeric(20, 4))
+    num_estimates: Mapped[int | None]

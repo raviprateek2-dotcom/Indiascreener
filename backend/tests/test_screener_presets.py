@@ -21,7 +21,14 @@ from app.services.screener.snapshot import build_snapshot
 # "always non-empty" for these three specifically would make the test
 # suite flaky against real market conditions -- excluded from the
 # non-empty check below, checked only for "runs without error."
-_DAY_SPECIFIC_MOMENTUM_PRESETS = {"golden-crossover", "rsi-reversal", "52w-breakout-with-volume"}
+_DAY_SPECIFIC_OR_DATA_DEPENDENT_PRESETS = {
+    "golden-crossover",
+    "rsi-reversal",
+    "52w-breakout-with-volume",
+    "analyst-strong-buys",
+    "high-target-upside",
+    "low-risk-compounders",
+}
 
 
 def test_every_preset_query_parses_cleanly() -> None:
@@ -34,9 +41,8 @@ def test_presets_have_unique_slugs() -> None:
     assert len(slugs) == len(set(slugs))
 
 
-def test_preset_count_matches_slice_d_target() -> None:
-    # BUILD_PLAN_V2.md Prompt 17 Slice D: "Presets 8 -> 15."
-    assert len(PRESETS) == 15
+def test_preset_count_matches_target() -> None:
+    assert len(PRESETS) == 22
 
 
 def test_presets_by_slug_matches_presets_list() -> None:
@@ -49,15 +55,14 @@ def test_every_preset_runs_without_error_against_real_production_data(db: Sessio
     test transaction -- see test_screener_snapshot.py's own docstring
     for why that data is present here). Non-day-specific presets must
     return a real, non-empty, plausible result set (Slice D's own
-    verify bar); the three day-specific momentum presets are only
-    checked for running cleanly, not for a specific count -- see this
-    module's own comment above."""
+    verify bar); day-specific/analyst presets are only checked for
+    running cleanly, not for a specific count."""
     rows = build_snapshot(db)
     assert len(rows) > 0, "expected the real seeded Nifty 250 companies to be present"
 
     for preset in PRESETS:
         query = parse_query(preset.query)
         matched = run_screen(query, rows)
-        if preset.slug in _DAY_SPECIFIC_MOMENTUM_PRESETS:
+        if preset.slug in _DAY_SPECIFIC_OR_DATA_DEPENDENT_PRESETS:
             continue
         assert len(matched) > 0, f"{preset.slug} matched zero real companies"

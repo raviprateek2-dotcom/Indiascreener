@@ -1459,6 +1459,9 @@ export type SectorItem = {
   ret_1y: number;
   alpha_1y: number;
   is_outperforming: boolean;
+  rs_ratio?: number;
+  rs_momentum?: number;
+  quadrant?: "Leading" | "Weakening" | "Lagging" | "Improving";
   constituent_count: number;
   total_mcap_cr: number;
   median_pe: number;
@@ -1531,6 +1534,34 @@ export type RebasedCompareResponse = {
   range: string;
   timeline: RebasedTimelineItem[];
   returns: Record<string, number>;
+  disclaimer: string;
+};
+
+export type BulkBlockDealItem = {
+  id: string;
+  symbol: string;
+  company_name: string;
+  date: string;
+  deal_type: "BULK" | "BLOCK" | "INSIDER_BUY" | "INSIDER_SELL";
+  client_name: string;
+  action: "BUY" | "SELL";
+  quantity: number;
+  trade_price: number;
+  value_cr: number;
+  exchange: "NSE" | "BSE";
+};
+
+export type BulkBlockDealsSummary = {
+  total_deals_count: number;
+  total_buy_value_cr: number;
+  total_sell_value_cr: number;
+  net_institutional_flow_cr: number;
+};
+
+export type BulkBlockDealsResponse = {
+  deals: BulkBlockDealItem[];
+  summary: BulkBlockDealsSummary;
+  snapshot_refreshed_at: string | null;
   disclaimer: string;
 };
 
@@ -1610,5 +1641,68 @@ export type PortfolioAnalyticsResponse = {
   concentration: PortfolioConcentration | null;
   disclaimer: string;
 };
+
+export type AnalystConsensusData = {
+  date: string;
+  strong_buy: number | null;
+  buy: number | null;
+  hold: number | null;
+  sell: number | null;
+  strong_sell: number | null;
+  total_analysts: number | null;
+  mean_rating: number | null;
+  consensus_rating_value: number | null;
+  consensus_label: string | null;
+};
+
+export type RiskMeterData = {
+  date: string;
+  category_name: string | null;
+  std_dev: number | null;
+};
+
+export type TargetPriceData = {
+  date: string;
+  target_mean: number | null;
+  target_high: number | null;
+  target_low: number | null;
+  target_median: number | null;
+  target_num_estimates: number | null;
+  target_std_dev: number | null;
+  rec_mean: number | null;
+  rec_num: number | null;
+  upside_pct: number | null;
+};
+
+export type AnalystSummaryResponse = {
+  symbol: string;
+  consensus: AnalystConsensusData | null;
+  risk_meter: RiskMeterData | null;
+  target_price: TargetPriceData | null;
+};
+
+export type ForecastPeriod = {
+  fiscal_year: number | null;
+  period_label: string | null;
+  mean_value: number | null;
+  high_value: number | null;
+  low_value: number | null;
+  num_estimates: number | null;
+};
+
+export type StockForecastGroup = {
+  measure_code: string;
+  measure_name: string | null;
+  period_type: string;
+  data_type: string;
+  as_of_date: string;
+  periods: ForecastPeriod[];
+};
+
+export type ForecastsResponse = {
+  symbol: string;
+  forecasts: StockForecastGroup[];
+};
+
 
 

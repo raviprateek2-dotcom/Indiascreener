@@ -37,13 +37,22 @@ import type { ScreenerRunResult } from "@/lib/types";
 import { useAsyncResource } from "@/lib/useAsyncResource";
 import { useIsMobile } from "@/lib/useIsMobile";
 
-const RESULT_COLUMNS = [
+const ALL_AVAILABLE_COLUMNS = [
   { key: "market_cap", label: "Mkt cap", format: formatIndianCurrencyScaled },
   { key: "close", label: "Price", format: (v: number) => formatRatio(v, 2) },
   { key: "pe", label: "P/E", format: (v: number) => formatRatio(v, 1) },
-  { key: "roe", label: "ROE", format: (v: number) => formatRatio(v, 1) },
+  { key: "roe", label: "ROE", format: (v: number) => `${formatRatio(v, 1)}%` },
   { key: "debt_to_equity", label: "D/E", format: (v: number) => formatRatio(v, 2) },
+  { key: "roce", label: "ROCE", format: (v: number) => `${formatRatio(v, 1)}%` },
+  { key: "sales_growth_3y", label: "3Y Sales Gr", format: (v: number) => `${formatRatio(v, 1)}%` },
+  { key: "profit_growth_3y", label: "3Y Profit Gr", format: (v: number) => `${formatRatio(v, 1)}%` },
+  { key: "target_upside_pct", label: "Target Upside", format: (v: number) => `${v > 0 ? "+" : ""}${formatRatio(v, 1)}%` },
+  { key: "fii_pct", label: "FII %", format: (v: number) => `${formatRatio(v, 1)}%` },
+  { key: "dii_pct", label: "DII %", format: (v: number) => `${formatRatio(v, 1)}%` },
+  { key: "rsi_14", label: "RSI (14)", format: (v: number) => formatRatio(v, 1) },
 ] as const;
+
+const DEFAULT_COLUMN_KEYS = ["market_cap", "close", "pe", "roe", "debt_to_equity"];
 
 function emptyRule(): Rule {
   return { metric: "pe", operator: "lt", value: "", value2: "" };
@@ -111,6 +120,34 @@ export default function ScreenerPage() {
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
+
+  // Dynamic Column Selector State
+  const [selectedColumnKeys, setSelectedColumnKeys] = useState<string[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem("indiscreener_screener_cols");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch {}
+    }
+    return DEFAULT_COLUMN_KEYS;
+  });
+  const [columnPickerOpen, setColumnPickerOpen] = useState(false);
+
+  const activeColumns = ALL_AVAILABLE_COLUMNS.filter((c) => selectedColumnKeys.includes(c.key));
+
+  const toggleColumn = (key: string) => {
+    setSelectedColumnKeys((prev) => {
+      const next = prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key];
+      if (next.length === 0) return prev;
+      try {
+        localStorage.setItem("indiscreener_screener_cols", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   const [mode, setMode] = useState<"visual" | "text">("visual");
   const [dslText, setDslText] = useState("");
@@ -569,7 +606,59 @@ export default function ScreenerPage() {
                 ))}
               </div>
 
-              <div className="flex gap-2">
+              <div className="flex items-center gap-2 relative">
+                {/* Columns dropdown toggle */}
+                <button
+                  type="button"
+                  onClick={() => setColumnPickerOpen((v) => !v)}
+                  className={`rounded border border-border px-2.5 py-1 text-label uppercase transition-colors press-scale flex items-center gap-1.5 ${
+                    columnPickerOpen ? "bg-accent text-white border-accent" : "text-text-secondary hover:text-text-primary hover:bg-surface"
+                  }`}
+                >
+                  <span>Columns ({activeColumns.length})</span>
+                  <span className="text-[10px]">▾</span>
+                </button>
+
+                {/* Columns Picker Popover */}
+                {columnPickerOpen && (
+                  <div className="absolute right-0 top-full mt-2 z-50 w-56 rounded-xl border border-border bg-surface p-3 shadow-xl flex flex-col gap-2">
+                    <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                      <span className="text-xs font-bold text-text-primary">Customize Columns</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedColumnKeys(DEFAULT_COLUMN_KEYS);
+                          try {
+                            localStorage.removeItem("indiscreener_screener_cols");
+                          } catch {}
+                        }}
+                        className="text-[10px] text-accent hover:underline"
+                      >
+                        Reset
+                      </button>
+                    </div>
+                    <div className="flex flex-col gap-1.5 max-h-56 overflow-y-auto no-scrollbar py-1">
+                      {ALL_AVAILABLE_COLUMNS.map((col) => {
+                        const isChecked = selectedColumnKeys.includes(col.key);
+                        return (
+                          <label
+                            key={col.key}
+                            className="flex items-center gap-2 text-xs text-text-primary cursor-pointer hover:bg-surface-muted/60 p-1.5 rounded transition-colors"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => toggleColumn(col.key)}
+                              className="rounded border-border accent-accent h-3.5 w-3.5"
+                            />
+                            <span>{col.label}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 <button
                   type="button"
                   onClick={() => handleExport("csv")}
@@ -723,7 +812,7 @@ export default function ScreenerPage() {
                     <th scope="col" className="py-3 px-4 text-label uppercase text-text-secondary">
                       Company
                     </th>
-                    {RESULT_COLUMNS.map((column) => {
+                    {activeColumns.map((column) => {
                       const isSorted = sortBy === column.key;
                       return (
                         <th
@@ -768,7 +857,7 @@ export default function ScreenerPage() {
                           {String(company.name ?? company.symbol)}
                         </Link>
                       </th>
-                      {RESULT_COLUMNS.map((column) => {
+                      {activeColumns.map((column) => {
                         const value = company[column.key];
                         return (
                           <td

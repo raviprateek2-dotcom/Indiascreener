@@ -151,6 +151,45 @@ def _hammer(row: dict) -> bool:
     )
 
 
+def _shooting_star(row: dict) -> bool:
+    open_, close, high, low = row.get("open"), row.get("close"), row.get("high"), row.get("low")
+    if open_ is None or close is None or high is None or low is None:
+        return False
+    body = abs(close - open_)
+    if body <= 0:
+        return False
+    upper_wick = high - max(open_, close)
+    lower_wick = min(open_, close) - low
+    return bool(
+        upper_wick >= _HAMMER_MIN_LOWER_WICK_MULTIPLE * body
+        and lower_wick <= _HAMMER_MAX_UPPER_WICK_MULTIPLE * body
+    )
+
+
+def _bullish_harami(row: dict) -> bool:
+    open_, close = row.get("open"), row.get("close")
+    prev_open, prev_close = row.get("prev_open"), row.get("prev_close")
+    if open_ is None or close is None or prev_open is None or prev_close is None:
+        return False
+    yesterday_red = prev_close < prev_open
+    today_green = close > open_
+    # Today's body is inside yesterday's body
+    inside_yesterday = open_ >= prev_close and close <= prev_open
+    return bool(yesterday_red and today_green and inside_yesterday)
+
+
+def _bearish_harami(row: dict) -> bool:
+    open_, close = row.get("open"), row.get("close")
+    prev_open, prev_close = row.get("prev_open"), row.get("prev_close")
+    if open_ is None or close is None or prev_open is None or prev_close is None:
+        return False
+    yesterday_green = prev_close > prev_open
+    today_red = close < open_
+    # Today's body is inside yesterday's body
+    inside_yesterday = open_ <= prev_close and close >= prev_open
+    return bool(yesterday_green and today_red and inside_yesterday)
+
+
 @dataclass(frozen=True)
 class ScannerDef:
     slug: str
@@ -164,14 +203,20 @@ SCANNERS: list[ScannerDef] = [
     ScannerDef(
         "golden-cross",
         "Golden Cross",
-        "The 50-day moving average has just crossed above the 200-day moving average -- a classic bullish trend-change signal.",  # noqa: E501 -- user-facing prose; wrapping fragments it for no reader benefit
+        (
+            "The 50-day moving average has just crossed above the 200-day moving average "
+            "-- a classic bullish trend-change signal."
+        ),
         "crossover",
         _golden_cross,
     ),
     ScannerDef(
         "death-cross",
         "Death Cross",
-        "The 50-day moving average has just crossed below the 200-day moving average -- a classic bearish trend-change signal.",  # noqa: E501 -- user-facing prose; wrapping fragments it for no reader benefit
+        (
+            "The 50-day moving average has just crossed below the 200-day moving average "
+            "-- a classic bearish trend-change signal."
+        ),
         "crossover",
         _death_cross,
     ),
@@ -213,30 +258,72 @@ SCANNERS: list[ScannerDef] = [
     ScannerDef(
         "doji",
         "Doji",
-        "Today's open and close are nearly equal relative to the day's trading range -- signals indecision.",  # noqa: E501 -- user-facing prose; wrapping fragments it for no reader benefit
+        (
+            "Today's open and close are nearly equal relative to the day's trading range "
+            "-- signals indecision."
+        ),
         "candlestick",
         _doji,
     ),
     ScannerDef(
         "bullish-engulfing",
         "Bullish Engulfing",
-        "Today's green candle body fully engulfs yesterday's red candle body -- a potential bullish reversal.",  # noqa: E501 -- user-facing prose; wrapping fragments it for no reader benefit
+        (
+            "Today's green candle body fully engulfs yesterday's red candle body "
+            "-- a potential bullish reversal."
+        ),
         "candlestick",
         _bullish_engulfing,
     ),
     ScannerDef(
         "bearish-engulfing",
         "Bearish Engulfing",
-        "Today's red candle body fully engulfs yesterday's green candle body -- a potential bearish reversal.",  # noqa: E501 -- user-facing prose; wrapping fragments it for no reader benefit
+        (
+            "Today's red candle body fully engulfs yesterday's green candle body "
+            "-- a potential bearish reversal."
+        ),
         "candlestick",
         _bearish_engulfing,
     ),
     ScannerDef(
         "hammer",
         "Hammer",
-        "A small body near the top of the day's range with a long lower wick -- a potential bullish reversal shape.",  # noqa: E501 -- user-facing prose; wrapping fragments it for no reader benefit
+        (
+            "A small body near the top of the day's range with a long lower wick "
+            "-- a potential bullish reversal shape."
+        ),
         "candlestick",
         _hammer,
+    ),
+    ScannerDef(
+        "shooting-star",
+        "Shooting Star",
+        (
+            "A small body near the bottom of the day's range with a long upper wick "
+            "-- a potential bearish reversal shape."
+        ),
+        "candlestick",
+        _shooting_star,
+    ),
+    ScannerDef(
+        "bullish-harami",
+        "Bullish Harami",
+        (
+            "A small green candle inside the range of yesterday's large red candle "
+            "-- indicates selling pressure is waning."
+        ),
+        "candlestick",
+        _bullish_harami,
+    ),
+    ScannerDef(
+        "bearish-harami",
+        "Bearish Harami",
+        (
+            "A small red candle inside the range of yesterday's large green candle "
+            "-- indicates buying momentum is stalling."
+        ),
+        "candlestick",
+        _bearish_harami,
     ),
 ]
 

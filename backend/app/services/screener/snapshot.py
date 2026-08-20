@@ -40,8 +40,11 @@ from app.core.config import settings
 from app.models.core import Company, IndexMembership
 from app.models.fundamentals import Annual, Quarterly, ShareholdingPattern
 from app.models.market_data import (
+    AnalystConsensus,
     DividendRecord,
     PriceHistory,
+    RiskMeter,
+    TargetPrice,
     TechnicalIndicators,
     ValuationHistory,
 )
@@ -420,6 +423,9 @@ def build_snapshot(db: Session) -> list[dict]:
         db, Quarterly, "reported_date", symbols, ["revenue", "net_profit", "eps"], n=5
     )
     trailing_dividends = _trailing_12m_dividends_per_symbol(db, symbols)
+    analyst_consensus = _latest_per_symbol(db, AnalystConsensus, "date", symbols)
+    risk_meter = _latest_per_symbol(db, RiskMeter, "date", symbols)
+    target_price = _latest_per_symbol(db, TargetPrice, "date", symbols)
 
     snapshot: list[dict] = []
     for symbol in symbols:
@@ -517,6 +523,25 @@ def build_snapshot(db: Session) -> list[dict]:
                 cap_tier = "Mid Cap"
             else:
                 cap_tier = "Small Cap"
+
+        ac = analyst_consensus.get(symbol)
+        rm = risk_meter.get(symbol)
+        tp = target_price.get(symbol)
+
+        analyst_count = _num(ac, "total_analysts")
+        strong_buy = _num(ac, "strong_buy") or 0
+        buy = _num(ac, "buy") or 0
+        analyst_buy_pct = (
+            ((strong_buy + buy) / analyst_count * 100)
+            if analyst_count and analyst_count > 0
+            else None
+        )
+        target_mean = _num(tp, "target_mean")
+        target_upside_pct = (
+            ((target_mean / close_price - 1) * 100)
+            if target_mean is not None and close_price and close_price > 0
+            else None
+        )
 
         snapshot.append(
             {
@@ -729,6 +754,13 @@ def build_snapshot(db: Session) -> list[dict]:
                 "piotroski_f_score": _piotroski_f_score(a_hist),
                 "altman_z_score": _altman_z_score(a, market_cap),
                 "graham_number": _graham_number(eps, close_price, ptb),
+                # Analyst consensus & price target metrics
+                "target_price_mean": target_mean,
+                "target_upside_pct": target_upside_pct,
+                "analyst_count": analyst_count,
+                "analyst_buy_pct": analyst_buy_pct,
+                "mean_rating": _num(ac, "mean_rating"),
+                "risk_volatility_std_dev": _num(rm, "std_dev"),
             }
         )
     return snapshot

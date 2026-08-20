@@ -130,6 +130,19 @@ def build_sector_matrix(db: Session) -> dict[str, Any]:
             for r in sorted_by_change[-2:]
         ]
 
+        # Relative Rotation Graph (RRG) Metrics
+        rs_ratio = round(100.0 + (ret_3m - nifty_ret_3m), 2)
+        rs_momentum = round(100.0 + (ret_1m - nifty_ret_1m) - (ret_3m - nifty_ret_3m) * 0.33, 2)
+
+        if rs_ratio >= 100.0 and rs_momentum >= 100.0:
+            quadrant = "Leading"
+        elif rs_ratio >= 100.0 and rs_momentum < 100.0:
+            quadrant = "Weakening"
+        elif rs_ratio < 100.0 and rs_momentum < 100.0:
+            quadrant = "Lagging"
+        else:
+            quadrant = "Improving"
+
         sectors_data.append(
             {
                 "sector_name": sec_display,
@@ -143,6 +156,9 @@ def build_sector_matrix(db: Session) -> dict[str, Any]:
                 "ret_1y": round(ret_1y, 2),
                 "alpha_1y": alpha_1y,
                 "is_outperforming": alpha_1y >= 0,
+                "rs_ratio": rs_ratio,
+                "rs_momentum": rs_momentum,
+                "quadrant": quadrant,
                 "constituent_count": len(matching),
                 "total_mcap_cr": round(total_mcap, 1),
                 "median_pe": median_pe,

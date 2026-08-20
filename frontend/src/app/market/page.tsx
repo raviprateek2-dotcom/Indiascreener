@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { SectorMatrixTable } from "@/components/SectorMatrixTable";
+import { SectorRrgChart } from "@/components/SectorRrgChart";
 import { InstitutionalFlowWidget } from "@/components/InstitutionalFlowWidget";
+import { BulkBlockDealsWidget } from "@/components/BulkBlockDealsWidget";
 import { TechnicalSignalsDeck } from "@/components/TechnicalSignalsDeck";
 import { IndexBenchmarkBar } from "@/components/IndexBenchmarkBar";
 import { MarketBreadthWidget } from "@/components/MarketBreadthWidget";
@@ -10,6 +12,7 @@ import {
   fetchMarketBreadth,
   fetchSectorMatrix,
   fetchInstitutionalFlows,
+  fetchBulkBlockDeals,
   fetchTechnicalSignals,
 } from "@/lib/api";
 
@@ -18,15 +21,16 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Markets & Sector Rotation Intelligence",
   description:
-    "Institutional macro dashboard: 10-sector performance matrix, alpha vs Nifty 500, smart-money FII/DII flow tracking, and quantitative technical breakout signals.",
+    "Institutional macro dashboard: 10-sector performance matrix, alpha vs Nifty 500, smart-money FII/DII flow tracking, bulk/block deals, and quantitative technical breakout signals.",
 };
 
 export default async function MarketDashboardPage() {
-  const [indices, breadth, sectorMatrix, flows, techSignals] = await Promise.all([
+  const [indices, breadth, sectorMatrix, flows, deals, techSignals] = await Promise.all([
     fetchMarketIndices().catch(() => null),
     fetchMarketBreadth().catch(() => null),
     fetchSectorMatrix().catch(() => null),
     fetchInstitutionalFlows().catch(() => null),
+    fetchBulkBlockDeals().catch(() => null),
     fetchTechnicalSignals().catch(() => null),
   ]);
 
@@ -37,7 +41,7 @@ export default async function MarketDashboardPage() {
           Markets & Sector Rotation Intelligence
         </h1>
         <p className="text-body text-text-secondary mt-1">
-          Real-time macro command center: Sectoral momentum, excess alpha over Nifty 500, FII/DII flow dynamics, and quantitative breakout scans.
+          Real-time macro command center: Sectoral momentum, excess alpha over Nifty 500, FII/DII flow dynamics, institutional bulk/block transactions, and quantitative breakout scans.
         </p>
       </div>
 
@@ -50,7 +54,11 @@ export default async function MarketDashboardPage() {
 
       {breadth && <MarketBreadthWidget breadth={breadth} />}
 
+      {sectorMatrix && <SectorRrgChart sectors={sectorMatrix.sectors} />}
+
       {sectorMatrix && <SectorMatrixTable data={sectorMatrix} />}
+
+      {deals && <BulkBlockDealsWidget data={deals} />}
 
       <div className="grid grid-cols-1 gap-8">
         {flows && <InstitutionalFlowWidget data={flows} />}
@@ -61,3 +69,4 @@ export default async function MarketDashboardPage() {
     </main>
   );
 }
+

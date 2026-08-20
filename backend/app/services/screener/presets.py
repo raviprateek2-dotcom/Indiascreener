@@ -266,6 +266,56 @@ PRESETS: list[PresetDef] = [
             ],
         },
     ),
+    PresetDef(
+        slug="analyst-strong-buys",
+        name="Analyst Strong Buys",
+        description="High institutional conviction: Buy/Strong Buy recommendations >= 70% with at least 5 contributing analysts.",  # noqa: E501
+        query={
+            "type": "group",
+            "logic": "AND",
+            "conditions": [
+                {"type": "condition", "metric": "analyst_buy_pct", "operator": "gte", "value": 70},
+                {"type": "condition", "metric": "analyst_count", "operator": "gte", "value": 5},
+            ],
+        },
+    ),
+    PresetDef(
+        slug="high-target-upside",
+        name="High Target Upside",
+        description="Substantial upside potential: Target Price Upside >= 20% with coverage from at least 3 analysts.",  # noqa: E501
+        query={
+            "type": "group",
+            "logic": "AND",
+            "conditions": [
+                {
+                    "type": "condition",
+                    "metric": "target_upside_pct",
+                    "operator": "gte",
+                    "value": 20,
+                },
+                {"type": "condition", "metric": "analyst_count", "operator": "gte", "value": 3},
+            ],
+        },
+    ),
+    PresetDef(
+        slug="low-risk-compounders",
+        name="Low Risk Compounders",
+        description="Low volatility quality growth: Annualised Volatility < 25%, ROE >= 15%, Debt/Equity < 0.5.",  # noqa: E501
+        query={
+            "type": "group",
+            "logic": "AND",
+            "conditions": [
+                {
+                    "type": "condition",
+                    "metric": "risk_volatility_std_dev",
+                    "operator": "lt",
+                    "value": 25,
+                },
+                {"type": "condition", "metric": "roe", "operator": "gte", "value": 15},
+                {"type": "condition", "metric": "debt_to_equity", "operator": "lt", "value": 0.5},
+            ],
+        },
+    ),
 ]
 
 PRESETS_BY_SLUG: dict[str, PresetDef] = {p.slug: p for p in PRESETS}

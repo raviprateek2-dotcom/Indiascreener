@@ -331,3 +331,35 @@ export async function fetchTechnicalSignals(): Promise<types.TechnicalSignalsRes
   return (await res.json()) as types.TechnicalSignalsResponse;
 }
 
+export async function fetchCompanyAnalyst(
+  symbol: string,
+): Promise<types.AnalystSummaryResponse | null> {
+  const res = await fetch(`${apiBaseUrl()}/companies/${encodeURIComponent(symbol.toUpperCase())}/analyst`, {
+    next: { revalidate: 300 },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Analyst summary failed: ${res.status}`);
+  return (await res.json()) as types.AnalystSummaryResponse;
+}
+
+export async function fetchCompanyForecasts(
+  symbol: string,
+): Promise<types.ForecastsResponse | null> {
+  const res = await fetch(`${apiBaseUrl()}/companies/${encodeURIComponent(symbol.toUpperCase())}/forecasts`, {
+    next: { revalidate: 300 },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Forecasts fetch failed: ${res.status}`);
+  return (await res.json()) as types.ForecastsResponse;
+}
+
+export async function fetchBulkBlockDeals(limit = 50): Promise<types.BulkBlockDealsResponse> {
+  const res = await fetch(`${apiBaseUrl()}/market/deals?limit=${limit}`, {
+    next: { revalidate: 120 },
+  });
+  if (!res.ok) throw new Error(`Bulk block deals fetch failed: ${res.status}`);
+  return (await res.json()) as types.BulkBlockDealsResponse;
+}
+
+
+

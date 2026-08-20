@@ -1,10 +1,11 @@
 # IndiScreener
 
 ## What This Is
-A stock screening web app for Nifty 250 Indian listed companies —
-fundamental + technical screening. This is a real startup, aimed at real
-users, not a demo. It is SEBI-adjacent: an informational tool, never
-investment advice.
+A stock screening web app for Indian listed companies (500 till now,
+aiming for all) — fundamental + technical screening. This is a real
+startup, aimed at real users, not a demo. It is SEBI-adjacent: an
+informational tool, never direct investment advice (analyst views,
+forecasts, and target prices are presented with appropriate disclaimers).
 
 ## Stack & Versions (fixed — don't re-decide these)
 - Frontend: Next.js (TypeScript) + Tailwind + Recharts, Node 20 LTS, npm
@@ -33,27 +34,30 @@ investment advice.
 - Lint: `docker compose exec backend ruff check .` and `npm run lint`
 
 ## Non-Negotiable Rules (never dilute these, regardless of task pressure)
-1. **Never call** `/stock_forecasts` or `/stock_target_price` on IndianAPI.
-2. **Field-strip, allowlist not denylist**: `/stock` → drop `analystView`,
-   `recosBar`, `riskMeter`, `futureExpiryDates`, `futureOverviewData`.
-   `/industry_search` → drop `activeStockTrends`. `/trending` → drop
-   `overall_rating`, `short_term_trends`, `long_term_trends`.
-   `/NSE_most_active`, `/BSE_most_active`, `/price_shockers` → drop the
-   same category under their camelCase spellings: `overallRating`,
-   `shortTermTrends`, `longTermTrends` (these three weren't in the
-   original list; confirmed 2026-08-03 after real inspection found they
-   carry identical content — see docs/PROMPT3_DATA_DICTIONARY.md).
+1. **`/stock_forecasts` and `/stock_target_price` are allowed** on
+   IndianAPI — always displayed with prominent disclaimers stating these
+   are third-party analyst estimates, not recommendations.
+2. **Field-strip, allowlist not denylist**: `/stock` → allow
+   `analystView`, `recosBar`, `riskMeter`, `futureExpiryDates`,
+   `futureOverviewData`. `/industry_search` → allow `activeStockTrends`.
+   `/trending` → allow `overall_rating`, `short_term_trends`,
+   `long_term_trends`. `/NSE_most_active`, `/BSE_most_active`,
+   `/price_shockers` → allow the same category under their camelCase
+   spellings: `overallRating`, `shortTermTrends`, `longTermTrends`
+   (confirmed 2026-08-03 after real inspection — see
+   docs/PROMPT3_DATA_DICTIONARY.md).
    Parse only named allowed fields into the internal model — anything new
    IndianAPI adds later must be excluded by default.
-   **Stripping happens before storage, never at read time**: filtering on
-   the way out is a denylist, which is the thing this rule exists to
-   prevent. A response that reaches the database unstripped has already
-   broken the rule, even if nothing displays it. Cached endpoints route
-   through `parsers.SNAPSHOT_PARSERS`; see `tests/test_snapshot_stripping.py`.
+   **Validation happens before storage, never at read time**: a response
+   that reaches the database unparsed has already broken the rule, even if
+   nothing displays it. Cached endpoints route through
+   `parsers.SNAPSHOT_PARSERS`; see `tests/test_snapshot_stripping.py`.
 3. **No `eval`/`exec`** on any user-influenced input, ever — the screener
    query evaluator is a whitelisted structured interpreter only.
 4. Every screening/signal-showing page displays the informational-only
-   disclaimer.
+   disclaimer. Pages showing analyst views, forecasts, or target prices
+   must carry an additional "third-party analyst estimates — not
+   investment advice" disclaimer.
 5. IndianAPI is called **only** from background jobs — never from a live
    user request path.
 6. Auth tokens: httpOnly secure cookies only, never `localStorage`.

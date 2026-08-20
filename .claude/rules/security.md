@@ -10,8 +10,8 @@ Before ANY commit:
 - [ ] Auth tokens in httpOnly secure cookies only (never localStorage)
 - [ ] Per-user data isolation at query level (watchlist, alerts, screens, portfolio)
 - [ ] No `eval`/`exec` on user-influenced input
-- [ ] IndianAPI responses field-stripped before storage (allowlist pattern)
-- [ ] No calls to `/stock_forecasts` or `/stock_target_price`
+- [ ] IndianAPI responses parsed through allowlist before storage
+- [ ] `/stock_forecasts` and `/stock_target_price` shown with analyst-estimate disclaimers
 - [ ] Error messages don't leak sensitive data
 - [ ] Rate limiting on public endpoints
 
@@ -25,8 +25,8 @@ Before ANY commit:
 ## IndiScreener-Specific Security
 
 - Screener query evaluator: whitelisted structured interpreter ONLY
-- IndianAPI field stripping: allowlist before storage, never denylist at read time
-- Forbidden API fields: `analystView`, `recosBar`, `riskMeter`, `futureExpiryDates`, `futureOverviewData`, `activeStockTrends`, `overall_rating`, `short_term_trends`, `long_term_trends`, `overallRating`, `shortTermTrends`, `longTermTrends`
+- IndianAPI responses: allowlist-parsed before storage, never raw-stored
+- All analyst/forecast data displayed with disclaimers (not investment advice)
 
 ## Security Response Protocol
 

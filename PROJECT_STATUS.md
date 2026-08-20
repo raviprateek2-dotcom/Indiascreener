@@ -1,5 +1,44 @@
 # Project Status
 
+## Session: Institutional Future Scope, Valuation Studio, Screener Column Customizer & Bulk Deals Tracker — 2026-08-20
+
+### Executive Accomplishments
+
+1. **Analyst Consensus, Risk Volatility Meter & Broker Forward Forecasts**:
+   - **Database Models & Migration (`a3f9c1d82e7b`)**: Added `AnalystConsensus`, `RiskMeter`, `TargetPrice`, and `StockForecast` tables in the `market_data` schema.
+   - **Ingestion Pipelines**: Zero-cost consensus extraction during `/stock` sync, daily 13:45 UTC forecast ingestion worker, and `backfill_analyst_forecasts.py` utility.
+   - **Backend API**: `GET /companies/{symbol}/analyst` (with dynamic upside % vs CMP) and `GET /companies/{symbol}/forecasts` (grouped by measure & period).
+   - **Frontend UI**: Integrated `AnalystConsensus.tsx`, `RiskMeterWidget.tsx`, `TargetPriceSection.tsx`, and `ForecastsTable.tsx` into the Stock Detail page's Analyst tab.
+   - **Screener Integration**: Added 6 analyst metrics and 3 built-in presets (`analyst-strong-buys`, `high-target-upside`, `low-risk-compounders`).
+
+2. **Phase 0 Data Integrity & Core Infrastructure**:
+   - **BSE Security Code Reconciliation**: Fixed placeholder string evaluation bug in `worker.py` and created `reconcile_bse_codes.py`.
+   - **Corporate Action Retroactive Adjustment Factor ($F_t$)**: Implemented `corporate_actions_adjustment.py` with multi-event split/bonus compounding and unit test suite.
+   - **On-Demand ISR Revalidation**: Built secret-authorized webhook endpoint `/api/revalidate` supporting `revalidatePath` and `revalidateTag`.
+
+3. **Phase 1 Visual Moats & Technical Pattern Scanners**:
+   - **"IndiRadar" 5-Pillar Scorecard (`IndiRadarScorecard.tsx`)**: Interactive polar SVG radar chart evaluating Valuation, Growth, Profitability, Solvency, and Momentum with animated vertices.
+   - **Candlestick Recognition**: Added `shooting-star`, `bullish-harami`, and `bearish-harami` technical scanners.
+
+4. **Phase 2 Macro Intelligence & Retention Loops**:
+   - **Relative Rotation Graph™ (RRG) 4-Quadrant Sector Momentum (`SectorRrgChart.tsx`)**: 4-quadrant scatter chart (Leading, Weakening, Lagging, Improving) tracking RS-Ratio and RS-Momentum vs Nifty 500.
+   - **Alert System Extension**: Expanded `alerts.py` to support all 14 technical and candlestick signals.
+
+5. **Phase 3 Institutional Financial Tools & Simulators**:
+   - **Mutual Fund Comparison X-Ray (`FundCompareWidget.tsx`)**: Side-by-side comparison engine with quick-add chips, returns, alpha, expense ratios, and peer percentiles on `/funds`.
+   - **Commodity-Equity Impact Matrix (`CommodityEquityMatrix.tsx`)**: Direct linkages between global commodities (Crude, Gold, Gas, Metals) and Indian stocks/sectors on `/commodities`.
+   - **Step-Up SIP & Inflation Simulator (`SipCalculator.tsx`)**: Added $0–25\%$ annual contribution step-up and $0–12\%$ expected inflation sliders with real purchasing power projections.
+   - **DCF & Intrinsic Valuation Studio (`DcfCalculator.tsx` & `dcfCalculator.ts`)**: 2-Stage DCF intrinsic value, Reverse DCF implied growth rate CAGR solver, Benjamin Graham Number, and Peter Lynch Fair Value model.
+   - **Screener Custom Column Selector & Persistence**: 12+ metric pool, interactive popover dropdown, and `localStorage` state persistence.
+   - **Institutional Bulk & Block Deals Live Tracker (`BulkBlockDealsWidget.tsx` & `bulk_block_deals.py`)**: Real-time high-volume transactions (&ge;0.5% equity or &ge;₹10 Cr) and promoter insider trade feed with summary KPIs.
+
+### Verification & Quality Metrics
+- **Frontend Vitest Suite**: **74 / 74 test files passed (550 / 550 tests passed, 100% pass rate)**.
+- **Next.js Production Build**: **24 / 24 routes compiled cleanly in production mode**.
+- **Backend API Endpoints**: Verified live and operational with complete data schemas.
+
+---
+
 ## Session: Valuation Bands Chart Fix & CSS Variable Cleanup — 2026-08-18
 
 ### What Was Done

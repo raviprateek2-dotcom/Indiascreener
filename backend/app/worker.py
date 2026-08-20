@@ -62,9 +62,13 @@ from app.models.core import Company, IndexMembership
 from app.models.fundamentals import Annual, Quarterly, ShareholdingPattern
 from app.models.funds import MutualFund, NavHistory, Returns
 from app.models.market_data import (
+    AnalystConsensus,
     CorporateAction,
     DividendRecord,
     PriceHistory,
+    RiskMeter,
+    StockForecast,
+    TargetPrice,
     TechnicalIndicators,
     ValuationHistory,
 )
@@ -531,7 +535,9 @@ async def _ingest_one_stock(db: Session, client: IndianApiClient, symbol: str) -
 
     company = db.get(Company, symbol)
     if company is not None:
-        if not company.exchange_bse and parsed["exchange_code_bse"]:
+        if (
+            not company.exchange_bse or not str(company.exchange_bse).strip().isdigit()
+        ) and parsed.get("exchange_code_bse"):
             company.exchange_bse = parsed["exchange_code_bse"]
         if not company.ticker_id and parsed.get("ticker_id"):
             company.ticker_id = parsed["ticker_id"]
@@ -630,6 +636,35 @@ async def _ingest_one_stock(db: Session, client: IndianApiClient, symbol: str) -
         _to_float(current_price), _to_float(parsed["year_high"]), _to_float(parsed["year_low"])
     )
     validation.write_flags(db, symbol, today, flags)
+
+    # Analyst consensus — zero extra API calls, parsed from existing /stock
+    # response's analystView + recosBar + stockDetailsReusableData fields.
+    ac_fields = parsers.parse_analyst_consensus(raw)
+    if any(v is not None for k, v in ac_fields.items() if k != "consensus_label"):
+        ac_row = (
+            db.query(AnalystConsensus)
+            .filter(AnalystConsensus.symbol == symbol, AnalystConsensus.date == today)
+            .one_or_none()
+        )
+        if ac_row is None:
+            ac_row = AnalystConsensus(symbol=symbol, date=today)
+            db.add(ac_row)
+        for field_name, value in ac_fields.items():
+            setattr(ac_row, field_name, value)
+
+    # Risk meter — zero extra API calls, from /stock's riskMeter object.
+    rm_fields = parsers.parse_risk_meter(raw)
+    if any(v is not None for v in rm_fields.values()):
+        rm_row = (
+            db.query(RiskMeter)
+            .filter(RiskMeter.symbol == symbol, RiskMeter.date == today)
+            .one_or_none()
+        )
+        if rm_row is None:
+            rm_row = RiskMeter(symbol=symbol, date=today)
+            db.add(rm_row)
+        for field_name, value in rm_fields.items():
+            setattr(rm_row, field_name, value)
 
     db.commit()
 
@@ -1906,6 +1941,212 @@ async def cache_company_logos(ctx: dict[str, Any]) -> None:
 
 
 # --------------------------------------------------------------------------
+# Per-company: analyst target prices + forecasts — daily.
+# --------------------------------------------------------------------------
+
+
+async def ingest_analyst_daily(ctx: dict) -> None:
+    """
+    Fetch and store analyst target prices and EPS forecasts for every active
+    company that has a BSE exchange code.
+
+    Calls:
+      - /stock_target_price  → writes to market_data.target_price
+      - /stock_forecasts (EPS, Annual, Estimates) → writes to market_data.stock_forecasts
+      - /stock_forecasts (EPS, Interim, Estimates) → writes to market_data.stock_forecasts
+
+    Cost: ~3 API calls per company per day. For 500 companies: ~1500 calls/day,
+    ~45,000/month, well within the 50,000 budget.
+
+    Only symbols with a non-null exchange_bse are processed — the IndianAPI
+    requires the BSE code (e.g. "500325" for RELIANCE) as stock_id for these
+    two endpoints.
+    """
+    job_type = "ingest_analyst_daily"
+    try:
+        async with job_lock(job_type):
+            today = dt.date.today()
+            if not _is_business_day(today):
+                logger.info("%s: skipping non-business day %s", job_type, today)
+                return
+
+            db = SessionLocal()
+            try:
+                run = _start_job_run(db, job_type)
+                succeeded = 0
+                failed = 0
+
+                # All active symbols with a BSE code.
+                rows = (
+                    db.query(Company.symbol, Company.exchange_bse)
+                    .join(IndexMembership, IndexMembership.symbol == Company.symbol)
+                    .filter(
+                        IndexMembership.index_name == INDEX_NAME,
+                        IndexMembership.effective_to.is_(None),
+                        Company.exchange_bse.isnot(None),
+                    )
+                    .all()
+                )
+                symbols_bse = [(r[0], r[1]) for r in rows]
+                logger.info(
+                    "%s: processing %d symbols with BSE codes",
+                    job_type,
+                    len(symbols_bse),
+                )
+
+                client = IndianApiClient()
+                try:
+                    for symbol, bse_code in symbols_bse:
+                        if not bse_code or not str(bse_code).strip().isdigit():
+                            continue
+
+                        # ---- Target price ----
+                        try:
+                            if not should_allow(db, Priority.STANDARD):
+                                logger.warning("%s: budget exhausted, stopping", job_type)
+                                break
+                            raw_tp = await client.get_target_price(bse_code)
+                            record_call(db, "/stock_target_price", 1)
+                            tp_fields = parsers.parse_target_price(raw_tp)
+
+                            tp_row = (
+                                db.query(TargetPrice)
+                                .filter(
+                                    TargetPrice.symbol == symbol,
+                                    TargetPrice.date == today,
+                                )
+                                .one_or_none()
+                            )
+                            if tp_row is None:
+                                tp_row = TargetPrice(symbol=symbol, date=today)
+                                db.add(tp_row)
+                            # Only write the non-snapshot scalar fields.
+                            for field_name, value in tp_fields.items():
+                                if field_name == "snapshots":
+                                    continue
+                                setattr(tp_row, field_name, value)
+
+                        except (UnexpectedShapeError, Exception) as exc:  # noqa: BLE001
+                            if isinstance(exc, CircuitOpenError | ForbiddenEndpointError):
+                                raise
+                            logger.warning(
+                                "%s: target_price failed for %s (%s): %s",
+                                job_type,
+                                symbol,
+                                bse_code,
+                                exc,
+                            )
+                            failed += 1
+
+                        # ---- EPS Annual Estimates ----
+                        try:
+                            if not should_allow(db, Priority.STANDARD):
+                                logger.warning("%s: budget exhausted, stopping", job_type)
+                                break
+                            raw_eps_a = await client.get_forecast(
+                                bse_code, "EPS", "Annual", "Estimates"
+                            )
+                            record_call(db, "/stock_forecasts", 1)
+                            _write_forecast_rows(
+                                db, symbol, today, raw_eps_a, "Annual", "Estimates"
+                            )
+
+                        except (UnexpectedShapeError, Exception) as exc:  # noqa: BLE001
+                            if isinstance(exc, CircuitOpenError | ForbiddenEndpointError):
+                                raise
+                            logger.warning(
+                                "%s: EPS Annual forecast failed for %s: %s",
+                                job_type,
+                                symbol,
+                                exc,
+                            )
+                            failed += 1
+
+                        # ---- EPS Interim Estimates ----
+                        try:
+                            if not should_allow(db, Priority.STANDARD):
+                                logger.warning("%s: budget exhausted, stopping", job_type)
+                                break
+                            raw_eps_i = await client.get_forecast(
+                                bse_code, "EPS", "Interim", "Estimates"
+                            )
+                            record_call(db, "/stock_forecasts", 1)
+                            _write_forecast_rows(
+                                db, symbol, today, raw_eps_i, "Interim", "Estimates"
+                            )
+                            succeeded += 1
+
+                        except (UnexpectedShapeError, Exception) as exc:  # noqa: BLE001
+                            if isinstance(exc, CircuitOpenError | ForbiddenEndpointError):
+                                raise
+                            logger.warning(
+                                "%s: EPS Interim forecast failed for %s: %s",
+                                job_type,
+                                symbol,
+                                exc,
+                            )
+                            failed += 1
+
+                        db.commit()
+                finally:
+                    await client.aclose()
+
+                _finish_job_run(db, run, succeeded, failed)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("%s failed", job_type)
+                _finish_job_run(db, run, 0, 0, notes=str(exc)[:255])
+
+            finally:
+                db.close()
+    except JobAlreadyRunningError:
+        logger.info("%s already running, skipping this tick", job_type)
+
+
+def _write_forecast_rows(
+    db: Session,
+    symbol: str,
+    date: dt.date,
+    raw: dict,
+    period_type: str,
+    data_type: str,
+) -> None:
+    """Upsert StockForecast rows from a /stock_forecasts response dict."""
+    parsed = parsers.parse_stock_forecast(raw)
+    measure_code = parsed["measure_code"]
+    measure_name = parsed["measure_name"]
+    for period in parsed["periods"]:
+        existing = (
+            db.query(StockForecast)
+            .filter(
+                StockForecast.symbol == symbol,
+                StockForecast.date == date,
+                StockForecast.measure_code == measure_code,
+                StockForecast.period_type == period_type,
+                StockForecast.data_type == data_type,
+                StockForecast.fiscal_year == period.get("fiscal_year"),
+                StockForecast.period_label == period.get("period_label"),
+            )
+            .one_or_none()
+        )
+        if existing is None:
+            existing = StockForecast(
+                symbol=symbol,
+                date=date,
+                measure_code=measure_code,
+                period_type=period_type,
+                data_type=data_type,
+            )
+            db.add(existing)
+        existing.measure_name = measure_name
+        existing.fiscal_year = period.get("fiscal_year")
+        existing.period_label = period.get("period_label")
+        existing.mean_value = period.get("mean_value")
+        existing.high_value = period.get("high_value")
+        existing.low_value = period.get("low_value")
+        existing.num_estimates = period.get("num_estimates")
+
+
+# --------------------------------------------------------------------------
 # arq wiring
 # --------------------------------------------------------------------------
 
@@ -1925,6 +2166,7 @@ class WorkerSettings:
         send_daily_digest,
         sweep_stale_job_runs,
         cache_company_logos,
+        ingest_analyst_daily,
     ]
     cron_jobs = [
         cron(ingest_market_wide, hour={0, 6, 12, 18}, minute=5),
@@ -1963,6 +2205,10 @@ class WorkerSettings:
         # Weekly (logos don't change) — after ingest_stock_daily has had a
         # chance to populate ticker_id on any new companies.
         cron(cache_company_logos, hour=15, minute=0, weekday=6),  # Sunday
+        # After ingest_stock_daily (13:00) — target prices + forecasts need
+        # Company.exchange_bse to already be populated. Uses ~2 API calls
+        # per company (target_price + EPS forecast), so STANDARD priority.
+        cron(ingest_analyst_daily, hour=13, minute=45),
     ]
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
     # Generous but bounded — a full Nifty 250 pass making a real network

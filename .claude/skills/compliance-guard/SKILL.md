@@ -5,20 +5,21 @@ description: Use when writing, reviewing, or modifying any code that calls India
 
 ## Before writing or approving IndianAPI-related code
 
-1. Confirm the code never calls `/stock_forecasts` or `/stock_target_price`.
+1. `/stock_forecasts` and `/stock_target_price` are allowed — ensure
+   their data is displayed with prominent analyst-estimate disclaimers.
 2. If the code touches `/stock`, `/industry_search`, or `/trending`
    responses, confirm field extraction uses an **allowlist** (only named
-   fields pulled out), never a denylist. Specifically confirm
-   `analystView`, `recosBar`, `riskMeter`, `futureExpiryDates`,
-   `futureOverviewData`, `activeStockTrends`, `overall_rating`,
-   `short_term_trends`, and `long_term_trends` have no path into the
-   internal data model, no matter how the response is parsed.
+   fields pulled out), never a denylist. The following fields are now
+   **included** in the allowlist: `analystView`, `recosBar`, `riskMeter`,
+   `futureExpiryDates`, `futureOverviewData`, `activeStockTrends`,
+   `overall_rating`, `short_term_trends`, `long_term_trends`,
+   `overallRating`, `shortTermTrends`, `longTermTrends`.
 3. If a field's safety is unclear, treat it as excluded by default and
    flag it for explicit human review — don't decide it's probably fine.
-4. After writing the code, write or run a test asserting the excluded
-   fields/endpoints are genuinely absent from the internal model or
-   request log — inspect real output, don't just assert the code looks
-   correct on read-through.
+4. After writing the code, write or run a test asserting the allowlist
+   parsing works correctly and unknown future fields are still excluded —
+   inspect real output, don't just assert the code looks correct on
+   read-through.
 
 ## Before writing or approving screener query-evaluator code
 

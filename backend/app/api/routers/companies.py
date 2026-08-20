@@ -227,3 +227,190 @@ def export_company_excel(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.get("/{symbol}/analyst")
+def get_analyst_summary(
+    symbol: str,
+    db: Session = Depends(get_db),
+) -> dict:
+    """
+    Latest analyst consensus, risk classification, and price target for a company.
+
+    Returns three sub-objects:
+    - `consensus`: analyst rating distribution (strong_buy, buy, hold, sell,
+      strong_sell, total_analysts, mean_rating, consensus_label)
+    - `risk_meter`: IndianAPI's risk category (category_name, std_dev)
+    - `target_price`: analyst price targets (mean, high, low, median,
+      num_estimates, upside_pct)
+
+    All data is ingested daily from IndianAPI.  Returns 404 if the company
+    is unknown or has no data yet.
+    """
+    from app.models.core import Company
+    from app.models.market_data import AnalystConsensus, PriceHistory, RiskMeter, TargetPrice
+
+    sym = symbol.upper()
+    company = db.query(Company).filter(Company.symbol == sym).one_or_none()
+    if company is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown company: {sym!r}")
+
+    consensus = (
+        db.query(AnalystConsensus)
+        .filter(AnalystConsensus.symbol == sym)
+        .order_by(AnalystConsensus.date.desc())
+        .first()
+    )
+    risk_meter = (
+        db.query(RiskMeter).filter(RiskMeter.symbol == sym).order_by(RiskMeter.date.desc()).first()
+    )
+    target = (
+        db.query(TargetPrice)
+        .filter(TargetPrice.symbol == sym)
+        .order_by(TargetPrice.date.desc())
+        .first()
+    )
+
+    # Compute upside_pct from the latest known close price.
+    upside_pct = None
+    if target and target.target_mean is not None:
+        latest_price_row = (
+            db.query(PriceHistory.close)
+            .filter(PriceHistory.symbol == sym)
+            .order_by(PriceHistory.date.desc())
+            .first()
+        )
+        if latest_price_row and latest_price_row[0]:
+            try:
+                upside_pct = round(
+                    (float(target.target_mean) / float(latest_price_row[0]) - 1) * 100, 2
+                )
+            except (ZeroDivisionError, TypeError, ValueError):
+                upside_pct = None
+
+    def _m(model_row, *fields: str) -> dict | None:
+        """Serialize a subset of ORM fields to a plain dict, or None."""
+        if model_row is None:
+            return None
+        return {f: getattr(model_row, f, None) for f in fields}
+
+    return {
+        "symbol": sym,
+        "consensus": _m(
+            consensus,
+            "date",
+            "strong_buy",
+            "buy",
+            "hold",
+            "sell",
+            "strong_sell",
+            "total_analysts",
+            "mean_rating",
+            "consensus_rating_value",
+            "consensus_label",
+        ),
+        "risk_meter": _m(risk_meter, "date", "category_name", "std_dev"),
+        "target_price": {
+            **(
+                _m(
+                    target,
+                    "date",
+                    "target_mean",
+                    "target_high",
+                    "target_low",
+                    "target_median",
+                    "target_num_estimates",
+                    "target_std_dev",
+                    "rec_mean",
+                    "rec_num",
+                )
+                or {}
+            ),
+            "upside_pct": upside_pct,
+        }
+        if target
+        else None,
+    }
+
+
+@router.get("/{symbol}/forecasts")
+def get_forecasts(
+    symbol: str,
+    db: Session = Depends(get_db),
+) -> dict:
+    """
+    Latest analyst EPS forecasts (Annual and Interim) for a company.
+
+    Each entry in the response has `measure_code`, `period_type`,
+    `data_type`, and a `periods` list with per-fiscal-year consensus
+    values (mean, high, low, num_estimates).
+
+    Returns 404 if the company is unknown, empty `forecasts` list if no
+    data has been ingested yet.
+    """
+
+    from app.models.core import Company
+    from app.models.market_data import StockForecast
+
+    sym = symbol.upper()
+    company = db.query(Company).filter(Company.symbol == sym).one_or_none()
+    if company is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown company: {sym!r}")
+
+    # Latest ingestion date per (measure_code, period_type, data_type).
+    from sqlalchemy import func
+
+    latest_dates = (
+        db.query(
+            StockForecast.measure_code,
+            StockForecast.period_type,
+            StockForecast.data_type,
+            func.max(StockForecast.date).label("max_date"),
+        )
+        .filter(StockForecast.symbol == sym)
+        .group_by(
+            StockForecast.measure_code,
+            StockForecast.period_type,
+            StockForecast.data_type,
+        )
+        .all()
+    )
+
+    forecasts = []
+    for measure_code, period_type, data_type, max_date in latest_dates:
+        rows = (
+            db.query(StockForecast)
+            .filter(
+                StockForecast.symbol == sym,
+                StockForecast.measure_code == measure_code,
+                StockForecast.period_type == period_type,
+                StockForecast.data_type == data_type,
+                StockForecast.date == max_date,
+            )
+            .order_by(StockForecast.fiscal_year.asc())
+            .all()
+        )
+        if not rows:
+            continue
+        forecasts.append(
+            {
+                "measure_code": measure_code,
+                "measure_name": rows[0].measure_name,
+                "period_type": period_type,
+                "data_type": data_type,
+                "as_of_date": max_date,
+                "periods": [
+                    {
+                        "fiscal_year": r.fiscal_year,
+                        "period_label": r.period_label,
+                        "mean_value": float(r.mean_value) if r.mean_value is not None else None,
+                        "high_value": float(r.high_value) if r.high_value is not None else None,
+                        "low_value": float(r.low_value) if r.low_value is not None else None,
+                        "num_estimates": r.num_estimates,
+                    }
+                    for r in rows
+                ],
+            }
+        )
+
+    return {"symbol": sym, "forecasts": forecasts}

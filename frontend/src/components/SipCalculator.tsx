@@ -22,7 +22,7 @@ import { useId, useMemo, useState } from "react";
 import { Disclaimer } from "./Disclaimer";
 import { SipGrowthChart } from "./SipGrowthChart";
 import { formatIndianCurrencyScaled } from "@/lib/format";
-import { buildGrowthSeries } from "@/lib/sipCalculator";
+import { buildGrowthSeries, stepUpSipFutureValue, inflationAdjustedValue } from "@/lib/sipCalculator";
 import { useThemeColors } from "@/lib/useThemeColors";
 
 type Mode = "sip" | "lumpsum";
@@ -38,8 +38,8 @@ const TOKENS = [
 ] as const;
 
 const DEFAULTS = {
-  sip: { amount: 10_000, rate: 12, years: 10 },
-  lumpsum: { amount: 100_000, rate: 10, years: 10 },
+  sip: { amount: 10_000, rate: 12, years: 10, stepUp: 0, inflation: 6 },
+  lumpsum: { amount: 100_000, rate: 10, years: 10, stepUp: 0, inflation: 6 },
 };
 
 function Slider({
@@ -78,7 +78,7 @@ function Slider({
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="accent-accent w-full"
+        className="accent-accent h-2 w-full cursor-pointer rounded-lg bg-surface-muted"
       />
     </div>
   );
@@ -120,6 +120,8 @@ export function SipCalculator() {
   const [amount, setAmount] = useState(DEFAULTS.sip.amount);
   const [rate, setRate] = useState(DEFAULTS.sip.rate);
   const [years, setYears] = useState(DEFAULTS.sip.years);
+  const [stepUp, setStepUp] = useState(DEFAULTS.sip.stepUp);
+  const [inflation, setInflation] = useState(DEFAULTS.sip.inflation);
   const colors = useThemeColors(TOKENS);
 
   function handleModeChange(next: Mode) {
@@ -129,9 +131,16 @@ export function SipCalculator() {
     setYears(DEFAULTS[next].years);
   }
 
-  const series = useMemo(() => buildGrowthSeries(mode, amount, rate, years), [mode, amount, rate, years]);
+  const series = useMemo(() => {
+    if (mode === "sip" && stepUp > 0) {
+      return stepUpSipFutureValue(amount, rate, years, stepUp).growthSeries;
+    }
+    return buildGrowthSeries(mode, amount, rate, years);
+  }, [mode, amount, rate, years, stepUp]);
+
   const final = series[series.length - 1];
   const growth = final.projectedValue - final.invested;
+  const realPurchasingPower = inflationAdjustedValue(final.projectedValue, inflation, years);
 
   return (
     <section className="flex flex-col gap-6" aria-labelledby="sip-calculator-heading">
@@ -143,8 +152,7 @@ export function SipCalculator() {
           SIP &amp; lumpsum calculator
         </h1>
         <p className="text-body text-text-secondary">
-          A plain compound-interest projection at a rate you choose — not a
-          forecast, and not what any real investment is expected to return.
+          A plain compound-interest projection at a rate you choose — not a forecast, and not what any real investment is expected to return.
         </p>
       </div>
 
@@ -178,9 +186,29 @@ export function SipCalculator() {
           displayValue={`${years} year${years === 1 ? "" : "s"}`}
           onChange={setYears}
         />
+        {mode === "sip" && (
+          <Slider
+            label="Annual Step-Up Contribution Increase"
+            value={stepUp}
+            min={0}
+            max={25}
+            step={1}
+            displayValue={`${stepUp}% yearly`}
+            onChange={setStepUp}
+          />
+        )}
+        <Slider
+          label="Expected Annual Inflation Rate"
+          value={inflation}
+          min={0}
+          max={12}
+          step={0.5}
+          displayValue={`${inflation}%`}
+          onChange={setInflation}
+        />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <dl className="rounded-md border border-border bg-surface p-4">
           <dt className="text-label uppercase text-text-secondary">Amount invested</dt>
           <dd className="pt-1 text-card-heading tabular-nums text-text-primary">
@@ -197,6 +225,12 @@ export function SipCalculator() {
           <dt className="text-label uppercase text-text-secondary">Projected value</dt>
           <dd className="pt-1 text-card-heading tabular-nums text-text-primary">
             {formatIndianCurrencyScaled(final.projectedValue)}
+          </dd>
+        </dl>
+        <dl className="rounded-md border border-emerald-500/40 bg-surface p-4">
+          <dt className="text-label uppercase text-emerald-400">Real Value (Inflation-Adjusted)</dt>
+          <dd className="pt-1 text-card-heading tabular-nums text-emerald-400">
+            {formatIndianCurrencyScaled(realPurchasingPower)}
           </dd>
         </dl>
       </div>

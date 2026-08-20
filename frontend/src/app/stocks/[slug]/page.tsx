@@ -20,7 +20,9 @@ import { Observations } from "@/components/Observations";
 import { SnapshotHeader } from "@/components/SnapshotHeader";
 import { StockDetailTabs } from "@/components/StockDetailTabs";
 import {
+  fetchCompanyAnalyst,
   fetchCompanyDetail,
+  fetchCompanyForecasts,
   fetchCompanyForensics,
   fetchCompanyValuationBands,
   fetchCompanyValuationModels,
@@ -78,13 +80,15 @@ export default async function CompanyDetailPage({ params }: PageProps) {
   const { slug } = await params;
   const symbol = parseSymbolFromSlug(slug);
 
-  // Parallel server fetch of core company detail, price series, forensics, DCF model, and valuation bands
-  const [company, priceSeries, forensics, valuationModels, valuationBands] = await Promise.all([
+  // Parallel server fetch of core company detail, price series, forensics, DCF model, valuation bands, analyst consensus and forecasts
+  const [company, priceSeries, forensics, valuationModels, valuationBands, analyst, forecasts] = await Promise.all([
     fetchCompanyDetail(symbol),
     fetchPriceSeries(symbol, "1y").catch(() => null),
     fetchCompanyForensics(symbol).catch(() => null),
     fetchCompanyValuationModels(symbol).catch(() => null),
     fetchCompanyValuationBands(symbol).catch(() => null),
+    fetchCompanyAnalyst(symbol).catch(() => null),
+    fetchCompanyForecasts(symbol).catch(() => null),
   ]);
 
   if (!company) {
@@ -182,6 +186,8 @@ export default async function CompanyDetailPage({ params }: PageProps) {
         forensics={forensics}
         valuationModels={valuationModels}
         valuationBands={valuationBands}
+        analyst={analyst}
+        forecasts={forecasts}
       />
 
       <div className="mt-12">

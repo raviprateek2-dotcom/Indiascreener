@@ -350,3 +350,31 @@ def build_fund_detail(db: Session, fund_id: int, today: dt.date | None = None) -
         "nav_points": len(nav_rows),
         "category_comparison": build_fund_category_comparison(db, fund),
     }
+
+
+def compare_funds(db: Session, fund_ids: list[int]) -> dict:
+    """
+    Compares 2-5 mutual funds side-by-side:
+    returns (1Y, 3Y, 5Y), ratings, categories, and peer percentiles.
+    """
+    if not fund_ids:
+        return {"funds": [], "count": 0}
+
+    valid_ids = [fid for fid in fund_ids if isinstance(fid, int) and fid > 0][:5]
+    funds = db.query(MutualFund).filter(MutualFund.id.in_(valid_ids)).all()
+    returns_map = _latest_returns(db, [f.id for f in funds])
+
+    compared = []
+    for f in funds:
+        ret = returns_map.get(f.id)
+        compared.append(
+            {
+                **_fund_summary(f, ret),
+                "category_comparison": build_fund_category_comparison(db, f),
+            }
+        )
+
+    return {
+        "funds": compared,
+        "count": len(compared),
+    }

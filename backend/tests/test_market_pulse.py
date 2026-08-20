@@ -274,9 +274,24 @@ def test_heatmap_endpoint_reports_how_many_tiles_are_priced(client: TestClient) 
 
 
 def test_every_market_endpoint_carries_the_disclaimer(client: TestClient) -> None:
-    for path in ("/market/heatmap", "/market/movers", "/market/pulse", "/market/ipos"):
+    for path in (
+        "/market/heatmap",
+        "/market/movers",
+        "/market/pulse",
+        "/market/ipos",
+        "/market/deals",
+    ):
         resp = client.get(path)
         assert resp.status_code == 200, path
         assert resp.json()["disclaimer"], path
     # Commodities nests differently but must still carry it.
     assert client.get("/market/commodities").json()["disclaimer"]
+
+
+def test_bulk_block_deals_endpoint(client: TestClient) -> None:
+    resp = client.get("/market/deals?limit=10")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "deals" in data
+    assert "summary" in data
+    assert "net_institutional_flow_cr" in data["summary"]

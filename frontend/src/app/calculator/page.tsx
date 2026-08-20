@@ -10,17 +10,20 @@
 import type { Metadata } from "next";
 
 import { SipCalculator } from "@/components/SipCalculator";
+import { DcfCalculator } from "@/components/DcfCalculator";
 
 export const metadata: Metadata = {
-  title: "SIP & Lumpsum Calculator",
+  title: "Financial & Valuation Calculators",
   description:
-    "Project a SIP or lumpsum investment's growth at a rate you choose. An arithmetic projection, not a forecast — informational only, not investment advice.",
+    "Institutional financial tools: Step-Up SIP growth simulator, 2-Stage DCF intrinsic value, Reverse DCF implied growth rate, and Graham & Peter Lynch valuation models.",
 };
 
 export default function CalculatorPage() {
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10 lg:px-8 lg:py-14">
+    <main className="mx-auto max-w-5xl px-6 py-10 lg:px-8 lg:py-14 flex flex-col gap-12">
       <SipCalculator />
+      <DcfCalculator />
     </main>
   );
 }
+

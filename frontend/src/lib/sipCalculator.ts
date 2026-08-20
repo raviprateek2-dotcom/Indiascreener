@@ -74,3 +74,56 @@ export function buildGrowthSeries(
   }
   return points;
 }
+
+/**
+ * Step-up SIP future value:
+ * Monthly contribution increases by annualStepUpPct% at the start of each year.
+ */
+export function stepUpSipFutureValue(
+  initialMonthlyAmount: number,
+  annualRatePct: number,
+  years: number,
+  annualStepUpPct: number = 0,
+): { totalInvested: number; futureValue: number; growthSeries: GrowthPoint[] } {
+  const i = annualRatePct / 100 / 12;
+  const stepUpMultiplier = 1 + annualStepUpPct / 100;
+
+  let currentMonthly = initialMonthlyAmount;
+  let totalInvested = 0;
+  let corpus = 0;
+  const points: GrowthPoint[] = [{ year: 0, invested: 0, projectedValue: 0 }];
+
+  for (let yr = 1; yr <= years; yr++) {
+    for (let m = 1; m <= 12; m++) {
+      totalInvested += currentMonthly;
+      corpus = (corpus + currentMonthly) * (1 + i);
+    }
+    points.push({
+      year: yr,
+      invested: Math.round(totalInvested),
+      projectedValue: Math.round(corpus),
+    });
+    currentMonthly *= stepUpMultiplier;
+  }
+
+  return {
+    totalInvested: Math.round(totalInvested),
+    futureValue: Math.round(corpus),
+    growthSeries: points,
+  };
+}
+
+/**
+ * Inflation-adjusted purchasing power:
+ * Real value = Future Value / (1 + inflationRate)^years
+ */
+export function inflationAdjustedValue(
+  futureValue: number,
+  annualInflationPct: number,
+  years: number,
+): number {
+  if (years <= 0 || annualInflationPct <= 0) return futureValue;
+  const inf = annualInflationPct / 100;
+  return Math.round(futureValue / (1 + inf) ** years);
+}
+

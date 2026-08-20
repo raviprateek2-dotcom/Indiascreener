@@ -1016,3 +1016,66 @@ export const adminAccountSchema = z.object({
     email_verified: z.boolean(),
     consent_given_at: z.string().nullable()
 });
+
+export const analystConsensusSchema = z.object({
+    date: z.string(),
+    strong_buy: z.number().nullable(),
+    buy: z.number().nullable(),
+    hold: z.number().nullable(),
+    sell: z.number().nullable(),
+    strong_sell: z.number().nullable(),
+    total_analysts: z.number().nullable(),
+    mean_rating: z.number().nullable(),
+    consensus_rating_value: z.number().nullable(),
+    consensus_label: z.string().nullable()
+});
+
+export const riskMeterSchema = z.object({
+    date: z.string(),
+    category_name: z.string().nullable(),
+    std_dev: z.number().nullable()
+});
+
+export const targetPriceSchema = z.object({
+    date: z.string(),
+    target_mean: z.number().nullable(),
+    target_high: z.number().nullable(),
+    target_low: z.number().nullable(),
+    target_median: z.number().nullable(),
+    target_num_estimates: z.number().nullable(),
+    target_std_dev: z.number().nullable(),
+    rec_mean: z.number().nullable(),
+    rec_num: z.number().nullable(),
+    upside_pct: z.number().nullable()
+});
+
+export const analystSummarySchema = z.object({
+    symbol: z.string(),
+    consensus: analystConsensusSchema.nullable(),
+    risk_meter: riskMeterSchema.nullable(),
+    target_price: targetPriceSchema.nullable()
+});
+
+export const forecastPeriodSchema = z.object({
+    fiscal_year: z.number().nullable(),
+    period_label: z.string().nullable(),
+    mean_value: z.number().nullable(),
+    high_value: z.number().nullable(),
+    low_value: z.number().nullable(),
+    num_estimates: z.number().nullable()
+});
+
+export const stockForecastGroupSchema = z.object({
+    measure_code: z.string(),
+    measure_name: z.string().nullable(),
+    period_type: z.string(),
+    data_type: z.string(),
+    as_of_date: z.string(),
+    periods: z.array(forecastPeriodSchema)
+});
+
+export const forecastsResponseSchema = z.object({
+    symbol: z.string(),
+    forecasts: z.array(stockForecastGroupSchema)
+});
+

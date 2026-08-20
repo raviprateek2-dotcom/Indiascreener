@@ -19,6 +19,7 @@ import Link from "next/link";
 
 import { Disclaimer } from "@/components/Disclaimer";
 import { PastPerformanceRating } from "@/components/PastPerformanceRating";
+import { FundCompareWidget } from "@/components/FundCompareWidget";
 import { formatPercent } from "@/lib/format";
 import {
   fetchFundCategories,
@@ -218,6 +219,16 @@ export default async function FundsPage({ searchParams }: PageProps) {
           )}
         </section>
       )}
+
+      <div className="pt-8">
+        <FundCompareWidget
+          initialFunds={
+            topPerformers.status === "fulfilled" && topPerformers.value
+              ? topPerformers.value.results
+              : []
+          }
+        />
+      </div>
 
       <section className="pt-8" aria-labelledby="browse-heading">
         <h2 id="browse-heading" className="text-label uppercase text-text-secondary">

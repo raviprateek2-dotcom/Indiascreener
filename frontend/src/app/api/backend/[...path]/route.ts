@@ -66,6 +66,8 @@ const ALLOWED: Rule[] = [
   // data either way; the symbol charset matches what the backend itself
   // uppercases requests to.
   { pattern: /^companies\/[A-Z0-9&-]{1,20}$/, methods: ["GET"] },
+  { pattern: /^companies\/[A-Z0-9&-]{1,20}\/analyst$/, methods: ["GET"] },
+  { pattern: /^companies\/[A-Z0-9&-]{1,20}\/forecasts$/, methods: ["GET"] },
   // Prompt 19 -- full Nifty 250 roster, for the command palette's stock
   // search. Public, no auth, same posture as company detail above.
   { pattern: /^companies$/, methods: ["GET"] },
@@ -136,6 +138,13 @@ const ALLOWED: Rule[] = [
   // Company Excel export (Prompt 21 -- 10Y financial model download).
   // Public, no auth required; the backend streams an xlsx binary.
   { pattern: /^companies\/[A-Z0-9&-]{1,20}\/export-excel$/, methods: ["GET"] },
+  // Mutual funds endpoints
+  { pattern: /^funds\/search$/, methods: ["GET"] },
+  { pattern: /^funds\/categories$/, methods: ["GET"] },
+  { pattern: /^funds\/categories\/[A-Za-z0-9_%-]+$/, methods: ["GET"] },
+  { pattern: /^funds\/top$/, methods: ["GET"] },
+  { pattern: /^funds\/compare$/, methods: ["GET"] },
+  { pattern: /^funds\/\d+$/, methods: ["GET"] },
   // Learning layer (Prompt 8 Slice B/C). Glossary/articles are public,
   // but proxied like screener/metrics above for the same reason -- one
   // path from browser to backend. Slug charset matches what

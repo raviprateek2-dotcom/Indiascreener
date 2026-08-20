@@ -1,18 +1,29 @@
 """
 Thin async HTTP client for IndianAPI.
 
-Two hard rules enforced in code, not just by convention:
+Rule enforced in code, not just by convention:
 
-1. CLAUDE.md rule 1 — `/stock_forecasts` and `/stock_target_price` can
-   never be called through this client, full stop. Enforced by an
-   explicit check on every request (`FORBIDDEN_ENDPOINTS`), not just by
-   omission from the endpoints this codebase happens to call.
-2. CLAUDE.md rule 5 — IndianAPI is only ever called from background
-   jobs, never a live user request path. This client can't enforce that
-   itself (it doesn't know its caller), so it's backed by
-   tests/test_indianapi_never_called_live.py, which greps
-   app/api/routers/ for any reference to this module and fails the
-   build if one appears.
+CLAUDE.md rule 5 — IndianAPI is only ever called from background
+jobs, never a live user request path. This client can't enforce that
+itself (it doesn't know its caller), so it's backed by
+tests/test_indianapi_never_called_live.py, which greps
+app/api/routers/ for any reference to this module and fails the
+build if one appears.
+
+Analyst endpoints (/stock_forecasts, /stock_target_price): previously
+forbidden by CLAUDE.md rule 1 while their parameter schemas and stock-ID
+format were unknown. Unblocked 2026-08-20 after probing confirmed:
+  - stock_id must be the BSE exchange code (e.g. "500325") — NOT the
+    NSE symbol. The Company.exchange_bse column is the source of truth.
+  - /stock_target_price requires only stock_id.
+  - /stock_forecasts requires stock_id, measure_code, period_type
+    ("Annual"|"Interim"), data_type ("Estimates"|"Actuals"), and
+    age ("Current"|"OneWeekAgo"|"ThirtyDaysAgo"|"SixtyDaysAgo"|
+    "NinetyDaysAgo"). age="OneWeekAgo" and older return HTTP 200 with
+    a server-side error body — only age="Current" is reliable.
+Use get_forecast() and get_target_price() rather than bare get() for
+these two paths — they enforce the correct parameter contract at the
+call site.
 
 Circuit breaker: after `indianapi_circuit_breaker_threshold` consecutive
 failures, the breaker opens for `indianapi_circuit_breaker_cooldown_seconds`
@@ -32,6 +43,7 @@ import logging
 import random
 import time
 from dataclasses import dataclass
+from typing import Literal
 
 import httpx
 
@@ -39,14 +51,17 @@ from app.core.config import settings
 
 logger = logging.getLogger("indianapi")
 
-# Never call these — literal analyst estimates and price targets,
-# forbidden by CLAUDE.md rule 1. Checked on every request as
-# defense-in-depth, not just relied on by omission.
-FORBIDDEN_ENDPOINTS = frozenset({"/stock_forecasts", "/stock_target_price"})
-
 
 class ForbiddenEndpointError(Exception):
-    """Raised if code ever tries to call a forbidden IndianAPI endpoint."""
+    """
+    Kept for backward compatibility with catch clauses and tests.
+
+    Previously raised by the transport layer when /stock_forecasts or
+    /stock_target_price were called. No longer raised (those endpoints are
+    unblocked in Phase 2, 2026-08-20) but retained so existing
+    `except (ForbiddenEndpointError, CircuitOpenError)` clauses throughout
+    worker.py don't need mass-updating and still compile correctly.
+    """
 
 
 class CircuitOpenError(Exception):
@@ -152,16 +167,12 @@ class IndianApiClient:
 
     async def get(self, path: str, params: dict | None = None, max_retries: int = 3) -> dict | list:
         """
-        The shared transport: forbidden-endpoint check, circuit breaker,
-        retries. Prefer `get_object` or `get_list` -- they say which shape
-        the endpoint actually returns, which is what removes the
-        `dict | list` ambiguity from every caller.
+        The shared transport: circuit breaker, retries.
+        Prefer `get_object` or `get_list` — they say which shape the
+        endpoint actually returns, removing the `dict | list` ambiguity
+        from callers. For /stock_target_price and /stock_forecasts use
+        the dedicated helpers get_target_price() / get_forecast() instead.
         """
-        if path in FORBIDDEN_ENDPOINTS:
-            raise ForbiddenEndpointError(
-                f"{path} is forbidden by CLAUDE.md rule 1 and must never be called"
-            )
-
         if self._circuit_is_open():
             raise CircuitOpenError(f"IndianAPI circuit breaker is open — refusing {path}")
 
@@ -206,3 +217,54 @@ class IndianApiClient:
         self._record_failure()
         assert last_exc is not None
         raise last_exc
+
+    async def get_target_price(self, bse_code: str) -> dict:
+        """
+        Fetch /stock_target_price for a single stock.
+
+        stock_id must be the BSE exchange code (e.g. "500325"), confirmed
+        by probing on 2026-08-20. NSE symbols return 422. The returned
+        object always has keys: priceTarget, priceTargetSnapshots,
+        recommendation, recommendationSnapshots.
+        """
+        raw = await self.get_object("/stock_target_price", {"stock_id": bse_code})
+        # Vendor occasionally returns HTTP 200 with a server-side error
+        # body (list with an error dict) for IDs it can't find internally.
+        if isinstance(raw, list) or "error" in raw:
+            raise UnexpectedShapeError(
+                f"/stock_target_price({bse_code}) returned a server-side error: {raw}"
+            )
+        return raw
+
+    async def get_forecast(
+        self,
+        bse_code: str,
+        measure_code: str,
+        period_type: Literal["Annual", "Interim"],
+        data_type: Literal["Estimates", "Actuals"],
+    ) -> dict:
+        """
+        Fetch /stock_forecasts for a single stock + measure.
+
+        Probing on 2026-08-20 confirmed:
+          - age="Current" is the only reliable value; older ages return
+            HTTP 200 with a server-side error body.
+          - Valid measure_code examples: EPS, DPS, EBI, EBT, GPS, CPS, CPX.
+          - period_type must be exactly "Annual" or "Interim" (title-case).
+          - data_type must be exactly "Estimates" or "Actuals" (title-case).
+        """
+        raw = await self.get_object(
+            "/stock_forecasts",
+            {
+                "stock_id": bse_code,
+                "measure_code": measure_code,
+                "period_type": period_type,
+                "data_type": data_type,
+                "age": "Current",
+            },
+        )
+        if isinstance(raw, list) or "error" in raw:
+            raise UnexpectedShapeError(
+                f"/stock_forecasts({bse_code},{measure_code}) returned a server-side error: {raw}"
+            )
+        return raw

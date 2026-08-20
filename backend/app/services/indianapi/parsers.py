@@ -15,13 +15,12 @@ Endpoint coverage and exclusions, per docs/PROMPT3_DATA_DICTIONARY.md
 (built from real API calls, not from IndianAPI's docs page, which drifted
 from real behavior in several places — see that file for the evidence):
 
-- `/stock`: excludes analystView, recosBar, riskMeter, futureExpiryDates,
-  futureOverviewData (top-level, named in CLAUDE.md rule 2) AND
-  companyProfile.peerCompanyList[].overallRating,
-  stockDetailsReusableData.{stockAnalyst,averageRating,
-  peerCompanyList[].overallRating} (nested duplicates of the same
-  analyst-opinion content, found only by real inspection — CLAUDE.md
-  rule 2 didn't name these because they weren't visible without a call).
+- `/stock`: NOW includes analystView, recosBar, riskMeter (Phase 2,
+  2026-08-20 — previously excluded per CLAUDE.md rule 1 while shapes were
+  unknown). Still excludes: futureExpiryDates, futureOverviewData (null for
+  standard equities), companyProfile.peerCompanyList[].overallRating,
+  stockDetailsReusableData.{stockAnalyst,averageRating} (nested duplicates
+  of analystView/recosBar, already parsed from the top-level fields).
 - `/industry_search`: excludes activeStockTrends.
 - `/trending`: excludes overall_rating, short_term_trends, long_term_trends.
 - `/NSE_most_active`, `/BSE_most_active`, `/price_shockers`: excludes the
@@ -33,15 +32,8 @@ from real behavior in several places — see that file for the evidence):
   `/commodities`, `/ipo`: confirmed clean by real inspection — still
   routed through an explicit allowlist here rather than passed through,
   so a future IndianAPI change can't silently introduce a new field.
-
-The two forecast/target-price endpoints named in CLAUDE.md rule 1 have
-no parser here, deliberately — there is no parser for them because they
-must never be called, not because it was an oversight. See
-app/services/indianapi/client.py's FORBIDDEN_ENDPOINTS for the actual
-enforced denylist (this module's docstring intentionally avoids
-spelling out those two paths again, since
-tests/test_indianapi_compliance.py greps the whole app/ tree for them
-and treats any occurrence outside client.py as a rule violation).
+- `/stock_target_price`: parse_target_price() — added Phase 2 (2026-08-20).
+- `/stock_forecasts`: parse_stock_forecast() — added Phase 2 (2026-08-20).
 """
 
 from __future__ import annotations
@@ -156,11 +148,16 @@ def parse_stock(raw: dict) -> dict:
     key_metrics, corporate_action_summary) were removed in the Prompt 13
     audit follow-up — dead computation that wasted cycles per company per
     day without producing stored or displayed data.
+
+    Phase 2 (2026-08-20): now also extracts analystView, recosBar, and
+    riskMeter — all present in the existing /stock response at zero extra
+    API cost.
     """
     company_profile = raw.get("companyProfile") or {}
     return {
         # Used by _ingest_one_stock to backfill Company fields.
         "exchange_code_bse": company_profile.get("exchangeCodeBse"),
+        "isin": company_profile.get("isInId"),
         "industry": raw.get("industry"),
         # Used for price-series validation.
         "current_price_bse": _get(raw, "currentPrice", "BSE"),
@@ -182,6 +179,16 @@ def parse_stock(raw: dict) -> dict:
             for item in (raw.get("recentNews") or [])
             if isinstance(item, dict)
         ],
+        # Analyst consensus — Phase 2, from analystView + recosBar.
+        # These are top-level keys in the /stock response confirmed by
+        # real probing on 2026-08-20.
+        "analyst_view": raw.get("analystView"),
+        "recos_bar": raw.get("recosBar"),
+        # Average rating label from stockDetailsReusableData (same data,
+        # different nesting) — used as consensus_label.
+        "average_rating": _get(raw, "stockDetailsReusableData", "averageRating"),
+        # Risk classification — Phase 2, from riskMeter.
+        "risk_meter": raw.get("riskMeter"),
     }
 
 
@@ -861,3 +868,184 @@ SNAPSHOT_PARSERS = {
     "most_active_bse": parse_most_active,
     "52wk_hilo": parse_52_week_high_low,
 }
+
+
+# ---------------------------------------------------------------------------
+# Phase 2 parsers — analyst consensus, risk meter, target price, forecasts
+# ---------------------------------------------------------------------------
+
+
+def parse_analyst_consensus(raw: dict) -> dict:
+    """
+    Allowlist parser for the analystView + recosBar sub-objects from /stock.
+
+    Takes the top-level /stock raw dict (same object passed to parse_stock)
+    and extracts only the analyst-consensus fields. Called by
+    _ingest_one_stock() which already has the /stock raw at hand — zero
+    extra API calls.
+
+    `analyst_view` is a list of rating-category objects (ratingValue 1–6,
+    where 6 = Total row). `recos_bar` is the weighted-mean summary object.
+    `average_rating` is the human-readable label from stockDetailsReusableData.
+    """
+    analyst_view = raw.get("analystView") or []
+    recos_bar = raw.get("recosBar") or {}
+    average_rating = _get(raw, "stockDetailsReusableData", "averageRating")
+
+    # Extract per-bucket counts from the analystView list.
+    # ratingValue: 1=Strong Buy, 2=Buy, 3=Hold, 4=Sell, 5=Strong Sell, 6=Total
+    counts: dict[int, int | None] = {}
+    for item in analyst_view:
+        if not isinstance(item, dict):
+            continue
+        rv = item.get("ratingValue")
+        if not isinstance(rv, int) or rv not in range(1, 7):
+            continue
+        raw_count = item.get("numberOfAnalystsLatest")
+        try:
+            counts[rv] = int(float(raw_count)) if raw_count is not None else None
+        except (TypeError, ValueError):
+            counts[rv] = None
+
+    return {
+        "strong_buy": counts.get(1),
+        "buy": counts.get(2),
+        "hold": counts.get(3),
+        "sell": counts.get(4),
+        "strong_sell": counts.get(5),
+        "total_analysts": counts.get(6),
+        "mean_rating": _safe_float(recos_bar.get("meanValue")),
+        "consensus_rating_value": recos_bar.get("tickerRatingValue"),
+        "consensus_label": average_rating if isinstance(average_rating, str) else None,
+    }
+
+
+def parse_risk_meter(raw: dict) -> dict:
+    """
+    Allowlist parser for the riskMeter sub-object from /stock.
+
+    Takes the top-level /stock raw dict and returns only riskMeter fields.
+    Returns None values for all fields if riskMeter is absent (e.g. ETFs).
+    """
+    rm = raw.get("riskMeter") or {}
+    if not isinstance(rm, dict):
+        return {"category_name": None, "std_dev": None}
+    return {
+        "category_name": rm.get("categoryName")
+        if isinstance(rm.get("categoryName"), str)
+        else None,
+        "std_dev": _safe_float(rm.get("stdDev")),
+    }
+
+
+def parse_target_price(raw: dict) -> dict:
+    """
+    Allowlist parser for /stock_target_price.
+
+    Shape confirmed by live probing on 2026-08-20 (see
+    backend/scripts/output/stock_id_probe.json):
+
+      priceTarget.{Mean, High, Low, Median, NumberOfEstimates, StandardDeviation}
+      recommendation.{Mean, NumberOfRecommendations}
+      priceTargetSnapshots.PriceTargetSnapshot[].{same fields + Age}
+      recommendationSnapshots.RecommendationSnapshot[].{same + Age}
+
+    The `snapshots` list is returned for possible future storage; for now
+    the worker only writes the current (non-snapshot) values to target_price.
+    """
+    pt = raw.get("priceTarget") or {}
+    rec = raw.get("recommendation") or {}
+    snapshot_list = _get(raw, "priceTargetSnapshots", "PriceTargetSnapshot") or []
+    if not isinstance(snapshot_list, list):
+        snapshot_list = []
+
+    snapshots = [
+        {
+            "age": snap.get("Age"),
+            "mean": _safe_float(snap.get("Mean")),
+            "high": _safe_float(snap.get("High")),
+            "low": _safe_float(snap.get("Low")),
+            "median": _safe_float(snap.get("Median")),
+            "num_estimates": snap.get("NumberOfEstimates"),
+            "std_dev": _safe_float(snap.get("StandardDeviation")),
+        }
+        for snap in snapshot_list
+        if isinstance(snap, dict)
+    ]
+
+    return {
+        "target_mean": _safe_float(pt.get("Mean")),
+        "target_high": _safe_float(pt.get("High")),
+        "target_low": _safe_float(pt.get("Low")),
+        "target_median": _safe_float(pt.get("Median")),
+        "target_num_estimates": pt.get("NumberOfEstimates"),
+        "target_std_dev": _safe_float(pt.get("StandardDeviation")),
+        "rec_mean": _safe_float(rec.get("Mean")),
+        "rec_num": rec.get("NumberOfRecommendations"),
+        # Not stored in the DB — returned for the API response layer.
+        "snapshots": snapshots,
+    }
+
+
+def parse_stock_forecast(raw: dict) -> dict:
+    """
+    Allowlist parser for /stock_forecasts.
+
+    Extracts forecast metrics across both forward periods (under `Estimates.Estimate`)
+    and reported actuals (under `Actuals.Actual`), with top-level fallbacks.
+    """
+    measure_code = raw.get("measureCode") or ""
+    measure_name = raw.get("measureName")
+    periods_raw = raw.get("periods") or []
+    if not isinstance(periods_raw, list):
+        periods_raw = []
+
+    periods = []
+    for p in periods_raw:
+        if not isinstance(p, dict):
+            continue
+        fp = p.get("FiscalPeriod") or {}
+
+        # 1. Check nested Estimates
+        mean_val = p.get("Mean")
+        high_val = p.get("High")
+        low_val = p.get("Low")
+        num_est = p.get("NumberOfEstimates")
+
+        estimates_obj = p.get("Estimates")
+        if isinstance(estimates_obj, dict):
+            estimate_list = estimates_obj.get("Estimate")
+            if isinstance(estimate_list, list) and len(estimate_list) > 0:
+                first_est = estimate_list[0]
+                if isinstance(first_est, dict):
+                    mean_val = first_est.get("Mean") if mean_val is None else mean_val
+                    high_val = first_est.get("High") if high_val is None else high_val
+                    low_val = first_est.get("Low") if low_val is None else low_val
+                    num_est = first_est.get("NumberOfEstimates") if num_est is None else num_est
+
+        # 2. Check nested Actuals if estimates are not present (historical periods)
+        actuals_obj = p.get("Actuals")
+        if isinstance(actuals_obj, dict):
+            actual_list = actuals_obj.get("Actual")
+            if isinstance(actual_list, list) and len(actual_list) > 0:
+                first_act = actual_list[0]
+                if isinstance(first_act, dict):
+                    mean_val = first_act.get("Reported") if mean_val is None else mean_val
+                    num_est = first_act.get("NumberOfEstimates") if num_est is None else num_est
+
+        periods.append(
+            {
+                "fiscal_year": fp.get("Year"),
+                "period_label": fp.get("Type"),
+                "mean_value": _safe_float(mean_val),
+                "high_value": _safe_float(high_val),
+                "low_value": _safe_float(low_val),
+                "num_estimates": num_est if isinstance(num_est, int) else None,
+            }
+        )
+
+    return {
+        "measure_code": measure_code,
+        "measure_name": measure_name if isinstance(measure_name, str) else None,
+        "periods": periods,
+    }

@@ -152,3 +152,55 @@ export function formatDate(value: string | null | undefined): string {
     timeZone: "UTC",
   });
 }
+
+/** Formats target price upside percentage with explicit +/- sign: +14.20% */
+export function formatUpsidePct(value: number | null | undefined): string {
+  if (!isPresent(value)) return EM_DASH;
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${groupIndian(value, 2)}%`;
+}
+
+/** Returns CSS color classes for consensus labels */
+export function getConsensusColor(rating: string | null | undefined): {
+  bg: string;
+  text: string;
+  border: string;
+} {
+  const r = (rating || "").toLowerCase();
+  if (r.includes("strong buy")) {
+    return { bg: "bg-emerald-500/10", text: "text-emerald-400", border: "border-emerald-500/30" };
+  }
+  if (r.includes("buy")) {
+    return { bg: "bg-teal-500/10", text: "text-teal-400", border: "border-teal-500/30" };
+  }
+  if (r.includes("hold") || r.includes("neutral")) {
+    return { bg: "bg-amber-500/10", text: "text-amber-400", border: "border-amber-500/30" };
+  }
+  if (r.includes("strong sell")) {
+    return { bg: "bg-rose-500/10", text: "text-rose-400", border: "border-rose-500/30" };
+  }
+  if (r.includes("sell") || r.includes("bearish")) {
+    return { bg: "bg-red-500/10", text: "text-red-400", border: "border-red-500/30" };
+  }
+  return { bg: "bg-slate-500/10", text: "text-slate-400", border: "border-slate-500/30" };
+}
+
+/** Returns color styling for IndianAPI risk categories */
+export function getRiskColor(category: string | null | undefined): {
+  bg: string;
+  text: string;
+  border: string;
+} {
+  const c = (category || "").toLowerCase();
+  if (c.includes("low")) {
+    return { bg: "bg-emerald-500/10", text: "text-emerald-400", border: "border-emerald-500/30" };
+  }
+  if (c.includes("moderate") || c.includes("balanced")) {
+    return { bg: "bg-amber-500/10", text: "text-amber-400", border: "border-amber-500/30" };
+  }
+  if (c.includes("high") || c.includes("very high")) {
+    return { bg: "bg-rose-500/10", text: "text-rose-400", border: "border-rose-500/30" };
+  }
+  return { bg: "bg-slate-500/10", text: "text-slate-400", border: "border-slate-500/30" };
+}
+

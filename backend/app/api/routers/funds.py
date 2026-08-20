@@ -67,6 +67,21 @@ def top_performers(
     return result
 
 
+@router.get("/compare")
+def compare_funds_endpoint(
+    ids: str = Query("", description="Comma-separated list of fund IDs to compare (e.g. '1,2,3')"),
+    db: Session = Depends(get_db),
+) -> dict:
+    fund_ids = []
+    for piece in ids.split(","):
+        cleaned = piece.strip()
+        if cleaned.isdigit():
+            fund_ids.append(int(cleaned))
+    result = funds_service.compare_funds(db, fund_ids)
+    result["disclaimer"] = SCREENING_DISCLAIMER
+    return result
+
+
 @router.get("/{fund_id}")
 def detail(fund_id: int, db: Session = Depends(get_db)) -> dict:
     fund = funds_service.build_fund_detail(db, fund_id)

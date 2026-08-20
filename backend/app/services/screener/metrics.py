@@ -45,6 +45,7 @@ class MetricCategory(StrEnum):
     RETURNS = "returns"
     CASH_FLOW = "cash_flow"
     COMPOSITE = "composite"
+    ANALYST = "analyst"
 
 
 @dataclass(frozen=True)
@@ -261,4 +262,21 @@ METRICS: dict[str, MetricDef] = {
     ),
     "altman_z_score": MetricDef("altman_z_score", MetricCategory.COMPOSITE, "Altman Z-Score", ""),
     "graham_number": MetricDef("graham_number", MetricCategory.COMPOSITE, "Graham Number", "₹"),
+    # Analyst consensus & forecast metrics
+    "target_price_mean": MetricDef(
+        "target_price_mean", MetricCategory.ANALYST, "Target Price (Mean)", "₹"
+    ),
+    "target_upside_pct": MetricDef(
+        "target_upside_pct", MetricCategory.ANALYST, "Target Price Upside", "%"
+    ),
+    "analyst_count": MetricDef(
+        "analyst_count", MetricCategory.ANALYST, "Analyst Coverage Count", ""
+    ),
+    "analyst_buy_pct": MetricDef("analyst_buy_pct", MetricCategory.ANALYST, "Analyst Buy %", "%"),
+    "mean_rating": MetricDef(
+        "mean_rating", MetricCategory.ANALYST, "Analyst Rating Score (1=Buy, 5=Sell)", ""
+    ),
+    "risk_volatility_std_dev": MetricDef(
+        "risk_volatility_std_dev", MetricCategory.ANALYST, "Return Volatility (Std Dev)", "%"
+    ),
 }

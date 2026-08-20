@@ -34,9 +34,9 @@ You are a security specialist reviewing IndiScreener — a SEBI-adjacent stock s
 
 ### 3. IndiScreener-Specific Security
 - Screener query evaluator: verify it's a whitelisted structured interpreter, no dynamic code execution
-- IndianAPI response handling: verify field stripping happens before storage via `parsers.SNAPSHOT_PARSERS`
-- Forbidden endpoints: no calls to `/stock_forecasts` or `/stock_target_price`
-- Forbidden fields: `analystView`, `recosBar`, `riskMeter`, `futureExpiryDates`, `futureOverviewData`, `activeStockTrends`, `overall_rating`, `short_term_trends`, `long_term_trends`, `overallRating`, `shortTermTrends`, `longTermTrends`
+- IndianAPI response handling: verify allowlist parsing before storage via `parsers.SNAPSHOT_PARSERS`
+- `/stock_forecasts` and `/stock_target_price` data displayed with disclaimers
+- Analyst/forecast fields (analystView, recosBar, riskMeter, etc.) parsed via allowlist and shown with disclaimers
 
 ## Code Patterns to Flag
 

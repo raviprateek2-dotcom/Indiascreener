@@ -1,5 +1,40 @@
 # Project Status
 
+## Session: Superstar Portfolios, Segmental Revenue, Portfolio Doctor & Formula AST Evaluator — 2026-08-20
+
+### Executive Accomplishments
+
+1. **Superstar & Ace Investor Portfolios Tracker (`SuperInvestorTracker.tsx` & `super_investors.py`)**:
+   - Track public shareholding disclosures (&ge;1%) of India's ace investors (Radhakishan Damani, Ashish Kacholia, Vijay Kedia, Rekha Jhunjhunwala, Mukul Agrawal).
+   - Dynamic net worth KPI card (₹ Cr), investing style badges, sector allocation breakdown, and interactive holdings table with quarterly stake change badges (`INCREASED`, `DECREASED`, `NEW`, `UNCHANGED`).
+   - Integrated into `/market` macro command dashboard and verified with dedicated Vitest tests.
+
+2. **Segmental Revenue & Product Mix Breakdown (`SegmentalRevenueBreakdown.tsx` & `segmental_revenue.py`)**:
+   - Deep business division revenue and operating EBIT contribution breakdowns for Indian leaders (Reliance O2C vs Retail vs Jio; Tata Motors JLR vs CV vs PV; TCS BFSI vs Retail vs Life Sciences) + dynamic fallback.
+   - Interactive stacked revenue mix distribution bar with hover highlighting and detailed divisional margins table.
+   - Seamlessly integrated into Financials tab of `StockDetailTabs.tsx`.
+
+3. **"Portfolio Doctor" 360° Health & Risk Diagnostic Engine (`PortfolioDoctorWidget.tsx` & `portfolio_doctor.py`)**:
+   - Institutional portfolio audit analyzing 4 core pillars: Diversification & Concentration, Forensic Quality (Piotroski & Altman distress), Solvency Health, and Valuation Balance.
+   - Computes weighted Composite Health Score (0–100), rating pills (`Optimal`, `Healthy`, `Moderate Risk`, `High Risk`), critical/warning risk flags, and prescriptive rebalancing recommendations with 1-click Screener links.
+   - Integrated into `/portfolio` dashboard.
+
+4. **Custom Mathematical Formula AST Evaluator for Screener (`evaluator.py`, `query.py`, `dsl.py`)**:
+   - Safe tree-walking evaluator supporting custom binary mathematical expressions (e.g. `(ROE / PE) >= 1.0`, `(ROE + ROCE) / 2 > 18.0`, `Market Cap / Revenue < 5.0`).
+   - Safe division by zero avoidance and strict AST validation conforming to CLAUDE.md Rule 3 (zero `eval()` / `exec()`).
+   - Unit tested and verified with Python 3.14.
+
+5. **Comprehensive Learn Page Pedagogical & Functional Audit (`learn_page_master_analysis.md`)**:
+   - Complete architectural review of `/learn` and `/learn/[slug]`.
+   - Outlined 5 transformation pillars: Guided Learning Tracks (Curriculum Hierarchy), Interactive Financial Simulators (DuPont, Reverse DCF), Live Stock Bridge Embeds, In-Article Knowledge Check Quizzes, and Gamified Progress Certification.
+
+### Verification & Quality Metrics
+- **Frontend Vitest Suite**: **77 / 77 test files passed (556 / 556 tests passed, 100% pass rate)**.
+- **Backend Formula AST Suite**: 4 / 4 test scenarios passed cleanly.
+- **Frontend Linter & TypeScript Check**: **0 ESLint errors, `tsc --noEmit` clean**.
+
+---
+
 ## Session: Institutional Future Scope, Valuation Studio, Screener Column Customizer & Bulk Deals Tracker — 2026-08-20
 
 ### Executive Accomplishments

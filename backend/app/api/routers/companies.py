@@ -414,3 +414,18 @@ def get_forecasts(
         )
 
     return {"symbol": sym, "forecasts": forecasts}
+
+
+@router.get("/{symbol}/segments")
+def get_company_segments(
+    symbol: str,
+    db: Session = Depends(get_db),
+) -> dict:
+    """
+    Business division revenue and EBIT margin contribution breakdown.
+    """
+    from app.services import segmental_revenue
+
+    segments_data = segmental_revenue.get_company_segmental_revenue(db, symbol)
+    segments_data["disclaimer"] = SCREENING_DISCLAIMER
+    return segments_data

@@ -342,6 +342,28 @@ _OPERATOR_SYMBOLS = {
 }
 
 
+_MATH_SYMBOLS = {
+    "add": "+",
+    "sub": "-",
+    "mul": "*",
+    "div": "/",
+}
+
+
+def _render_formula_operand(op: dict) -> str:
+    if op["type"] == "metric":
+        metric = METRICS.get(op["name"])
+        return metric.display_name if metric is not None else op["name"]
+    if op["type"] == "number":
+        return _fmt(op["value"])
+    if op["type"] == "binary_formula":
+        left = _render_formula_operand(op["left"])
+        right = _render_formula_operand(op["right"])
+        sym = _MATH_SYMBOLS.get(op["math_op"], "+")
+        return f"({left} {sym} {right})"
+    return ""
+
+
 def render_dsl(node: dict, *, top_level: bool = True) -> str:
     """The inverse of parse_dsl -- always succeeds for anything
     parse_query() accepted, since it's rendering the same shape that
@@ -357,6 +379,14 @@ def render_dsl(node: dict, *, top_level: bool = True) -> str:
             return f"{name} between {_fmt(low)} and {_fmt(high)}"
         symbol = _OPERATOR_SYMBOLS[node["operator"]]
         return f"{name} {symbol} {_fmt(node['value'])}"
+
+    if node["type"] == "formula_condition":
+        formula_str = _render_formula_operand(node["formula"])
+        if node["operator"] == "between":
+            low, high = node["value"]
+            return f"{formula_str} between {_fmt(low)} and {_fmt(high)}"
+        symbol = _OPERATOR_SYMBOLS[node["operator"]]
+        return f"{formula_str} {symbol} {_fmt(node['value'])}"
 
     # group
     rendered = [render_dsl(child, top_level=False) for child in node["conditions"]]

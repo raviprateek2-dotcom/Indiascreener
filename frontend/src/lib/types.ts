@@ -1565,6 +1565,117 @@ export type BulkBlockDealsResponse = {
   disclaimer: string;
 };
 
+export type SuperInvestorHolding = {
+  symbol: string;
+  company_name: string;
+  sector: string;
+  stake_pct: number;
+  holding_value_cr: number;
+  change_qtr: "INCREASED" | "DECREASED" | "NEW" | "UNCHANGED";
+  change_pct: number;
+  date: string;
+};
+
+export type SuperInvestorSector = {
+  sector: string;
+  percentage: number;
+};
+
+export type SuperInvestorSummary = {
+  slug: string;
+  name: string;
+  avatar_url: string | null;
+  investing_style: string;
+  bio: string;
+  total_net_worth_cr: number;
+  holdings_count: number;
+  top_sectors: SuperInvestorSector[];
+  top_holdings: SuperInvestorHolding[];
+};
+
+export type SuperInvestorDetail = {
+  slug: string;
+  name: string;
+  avatar_url: string | null;
+  investing_style: string;
+  bio: string;
+  total_net_worth_cr: number;
+  holdings_count: number;
+  top_sectors: SuperInvestorSector[];
+  holdings: SuperInvestorHolding[];
+};
+
+export type SuperInvestorsResponse = {
+  investors: SuperInvestorSummary[];
+  total_investors_tracked: number;
+  disclaimer: string;
+};
+
+export type BusinessSegmentItem = {
+  segment_name: string;
+  revenue_cr: number;
+  revenue_share_pct: number;
+  ebit_cr: number;
+  ebit_margin_pct: number;
+  yoy_growth_pct: number;
+};
+
+export type SegmentalRevenueResponse = {
+  symbol: string;
+  company_name: string;
+  fiscal_year: string;
+  total_revenue_cr: number;
+  total_ebit_cr: number;
+  segments: BusinessSegmentItem[];
+  disclaimer: string;
+};
+
+export type PortfolioRiskFlag = {
+  id: string;
+  severity: "CRITICAL" | "WARNING" | "PASS";
+  title: string;
+  description: string;
+  affected_symbols: string[];
+};
+
+export type PortfolioPrescription = {
+  id: string;
+  priority: "HIGH" | "MEDIUM" | "LOW";
+  action_type: "REBALANCE" | "REPLACE" | "DIVERSIFY";
+  title: string;
+  recommendation: string;
+  target_metric: string;
+};
+
+export type PortfolioDoctorPillarScores = {
+  diversification: number;
+  forensic_quality: number;
+  solvency_health: number;
+  valuation_balance: number;
+};
+
+export type PortfolioDoctorMetricsSummary = {
+  weighted_pe: number;
+  weighted_roe: number;
+  max_stock_concentration_pct: number;
+  max_stock_symbol: string;
+  max_sector_concentration_pct: number;
+  max_sector_name: string;
+  high_risk_holdings_count: number;
+};
+
+export type PortfolioDoctorResponse = {
+  has_holdings: boolean;
+  health_score: number;
+  rating: string;
+  summary: string;
+  pillar_scores: PortfolioDoctorPillarScores;
+  risk_flags: PortfolioRiskFlag[];
+  prescriptions: PortfolioPrescription[];
+  metrics_summary: PortfolioDoctorMetricsSummary;
+  disclaimer: string;
+};
+
 // ==========================================
 // Portfolio Risk & Factor Analytics Types
 // ==========================================

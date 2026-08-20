@@ -51,6 +51,60 @@ class Operator(StrEnum):
     BETWEEN = "between"
 
 
+class MathOperator(StrEnum):
+    ADD = "add"
+    SUB = "sub"
+    MUL = "mul"
+    DIV = "div"
+
+
+class MetricOperand(BaseModel):
+    type: Literal["metric"] = "metric"
+    name: str
+
+    @model_validator(mode="after")
+    def _validate_metric(self) -> MetricOperand:
+        if self.name not in METRICS:
+            raise UnknownMetricError(f"Unknown metric: {self.name!r}")
+        return self
+
+
+class NumberOperand(BaseModel):
+    type: Literal["number"] = "number"
+    value: float
+
+
+class BinaryFormula(BaseModel):
+    type: Literal["binary_formula"] = "binary_formula"
+    left: FormulaOperand
+    math_op: MathOperator
+    right: FormulaOperand
+
+
+FormulaOperand = Annotated[
+    MetricOperand | NumberOperand | BinaryFormula,
+    Field(discriminator="type"),
+]
+
+
+class FormulaCondition(BaseModel):
+    type: Literal["formula_condition"] = "formula_condition"
+    formula: BinaryFormula
+    operator: Operator
+    value: float | list[float]
+
+    @model_validator(mode="after")
+    def _validate(self) -> FormulaCondition:
+        if self.operator == Operator.BETWEEN:
+            if not isinstance(self.value, list) or len(self.value) != 2:
+                raise ValueError("'between' requires exactly two values [low, high]")
+            if self.value[0] > self.value[1]:
+                raise ValueError("'between' low value must not exceed high value")
+        elif isinstance(self.value, list):
+            raise ValueError(f"operator {self.operator} does not accept a list value")
+        return self
+
+
 class Condition(BaseModel):
     type: Literal["condition"] = "condition"
     metric: str
@@ -83,7 +137,9 @@ class QueryGroup(BaseModel):
         return self
 
 
-QueryNode = Annotated[Condition | QueryGroup, Field(discriminator="type")]
+QueryNode = Annotated[Condition | FormulaCondition | QueryGroup, Field(discriminator="type")]
+BinaryFormula.model_rebuild()
+FormulaCondition.model_rebuild()
 QueryGroup.model_rebuild()
 # Parameterised, so parse_query's declared return type is real rather
 # than an unchecked Any escaping from validate_python.
@@ -110,16 +166,30 @@ def _check_raw_depth_and_size(node: Any) -> None:
         if not isinstance(current, dict):
             raise ValueError("every query node must be an object")
 
-        if current.get("type") == "group":
+        node_type = current.get("type")
+        if node_type == "group":
             children = current.get("conditions")
             if not isinstance(children, list):
                 raise ValueError("group 'conditions' must be a list")
             for child in children:
                 stack.append((child, depth + 1))
-        elif current.get("type") == "condition":
+        elif node_type == "condition":
+            continue
+        elif node_type == "formula_condition":
+            formula = current.get("formula")
+            if isinstance(formula, dict):
+                stack.append((formula, depth + 1))
+        elif node_type == "binary_formula":
+            left = current.get("left")
+            right = current.get("right")
+            if isinstance(left, dict):
+                stack.append((left, depth + 1))
+            if isinstance(right, dict):
+                stack.append((right, depth + 1))
+        elif node_type in ("metric", "number"):
             continue
         else:
-            raise ValueError(f"unknown node type: {current.get('type')!r}")
+            raise ValueError(f"unknown node type: {node_type!r}")
 
 
 def parse_query(raw: dict) -> QueryNode:

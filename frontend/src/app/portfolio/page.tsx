@@ -38,6 +38,7 @@ import { PortfolioRiskMatrix } from "@/components/portfolio/PortfolioRiskMatrix"
 import { MonteCarloChart } from "@/components/portfolio/MonteCarloChart";
 import { DividendCalendarWidget } from "@/components/portfolio/DividendCalendarWidget";
 import { ConcentrationRadar } from "@/components/portfolio/ConcentrationRadar";
+import { PortfolioDoctorWidget } from "@/components/PortfolioDoctorWidget";
 import { formatCurrency, formatDate, formatPercent } from "@/lib/format";
 import {
   deleteTransaction,
@@ -229,6 +230,9 @@ export default function PortfolioPage() {
           dividends={deltas.data.dividends}
         />
       ) : null}
+
+      {/* Portfolio Doctor 360° Health Diagnostic */}
+      <PortfolioDoctorWidget />
 
       {/* Institutional Risk & Factor Engine (Bloomberg PORT Equivalent) */}
       {analytics.data?.has_holdings && (

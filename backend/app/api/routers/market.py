@@ -149,3 +149,25 @@ def get_bulk_block_deals(
     deals_data = bulk_block_deals.build_bulk_block_deals(db, limit=limit)
     deals_data["disclaimer"] = SCREENING_DISCLAIMER
     return deals_data
+
+
+@router.get("/super-investors")
+def get_super_investors() -> dict:
+    from app.services import super_investors
+
+    data = super_investors.get_super_investors_list()
+    data["disclaimer"] = SCREENING_DISCLAIMER
+    return data
+
+
+@router.get("/super-investors/{slug}")
+def get_super_investor_detail(slug: str) -> dict:
+    from fastapi import HTTPException
+
+    from app.services import super_investors
+
+    data = super_investors.get_super_investor_detail(slug)
+    if not data:
+        raise HTTPException(status_code=404, detail="Super-investor not found")
+    data["disclaimer"] = SCREENING_DISCLAIMER
+    return data

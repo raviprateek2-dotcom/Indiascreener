@@ -280,6 +280,7 @@ def test_every_market_endpoint_carries_the_disclaimer(client: TestClient) -> Non
         "/market/pulse",
         "/market/ipos",
         "/market/deals",
+        "/market/super-investors",
     ):
         resp = client.get(path)
         assert resp.status_code == 200, path

@@ -68,6 +68,7 @@ const ALLOWED: Rule[] = [
   { pattern: /^companies\/[A-Z0-9&-]{1,20}$/, methods: ["GET"] },
   { pattern: /^companies\/[A-Z0-9&-]{1,20}\/analyst$/, methods: ["GET"] },
   { pattern: /^companies\/[A-Z0-9&-]{1,20}\/forecasts$/, methods: ["GET"] },
+  { pattern: /^companies\/[A-Z0-9&-]{1,20}\/segments$/, methods: ["GET"] },
   // Prompt 19 -- full Nifty 250 roster, for the command palette's stock
   // search. Public, no auth, same posture as company detail above.
   { pattern: /^companies$/, methods: ["GET"] },
@@ -135,6 +136,7 @@ const ALLOWED: Rule[] = [
   { pattern: /^portfolio\/capital-gains$/, methods: ["GET"] },
   { pattern: /^portfolio\/deltas$/, methods: ["GET"] },
   { pattern: /^portfolio\/analytics$/, methods: ["GET"] },
+  { pattern: /^portfolio\/doctor$/, methods: ["GET"] },
   // Company Excel export (Prompt 21 -- 10Y financial model download).
   // Public, no auth required; the backend streams an xlsx binary.
   { pattern: /^companies\/[A-Z0-9&-]{1,20}\/export-excel$/, methods: ["GET"] },
@@ -145,6 +147,19 @@ const ALLOWED: Rule[] = [
   { pattern: /^funds\/top$/, methods: ["GET"] },
   { pattern: /^funds\/compare$/, methods: ["GET"] },
   { pattern: /^funds\/\d+$/, methods: ["GET"] },
+  // Market intelligence endpoints
+  { pattern: /^market\/deals$/, methods: ["GET"] },
+  { pattern: /^market\/super-investors$/, methods: ["GET"] },
+  { pattern: /^market\/super-investors\/[a-z0-9_-]{1,64}$/, methods: ["GET"] },
+  { pattern: /^market\/indices$/, methods: ["GET"] },
+  { pattern: /^market\/sectors\/matrix$/, methods: ["GET"] },
+  { pattern: /^market\/breadth$/, methods: ["GET"] },
+  { pattern: /^market\/heatmap$/, methods: ["GET"] },
+  { pattern: /^market\/movers$/, methods: ["GET"] },
+  { pattern: /^market\/pulse$/, methods: ["GET"] },
+  { pattern: /^market\/ipos$/, methods: ["GET"] },
+  { pattern: /^market\/briefing$/, methods: ["GET"] },
+  { pattern: /^market\/commodities$/, methods: ["GET"] },
   // Learning layer (Prompt 8 Slice B/C). Glossary/articles are public,
   // but proxied like screener/metrics above for the same reason -- one
   // path from browser to backend. Slug charset matches what

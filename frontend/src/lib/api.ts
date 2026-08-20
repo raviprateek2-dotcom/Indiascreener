@@ -361,5 +361,35 @@ export async function fetchBulkBlockDeals(limit = 50): Promise<types.BulkBlockDe
   return (await res.json()) as types.BulkBlockDealsResponse;
 }
 
+export async function fetchSuperInvestors(): Promise<types.SuperInvestorsResponse> {
+  const res = await fetch(`${apiBaseUrl()}/market/super-investors`, {
+    next: { revalidate: 300 },
+  });
+  if (!res.ok) throw new Error(`Super investors fetch failed: ${res.status}`);
+  return (await res.json()) as types.SuperInvestorsResponse;
+}
+
+export async function fetchCompanySegments(
+  symbol: string,
+): Promise<types.SegmentalRevenueResponse | null> {
+  const res = await fetch(`${apiBaseUrl()}/companies/${encodeURIComponent(symbol.toUpperCase())}/segments`, {
+    next: { revalidate: 300 },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Segmental revenue fetch failed: ${res.status}`);
+  return (await res.json()) as types.SegmentalRevenueResponse;
+}
+
+export async function fetchPortfolioDoctor(): Promise<types.PortfolioDoctorResponse> {
+  const res = await fetch(`/api/backend/portfolio/doctor`, {
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Portfolio doctor fetch failed: ${res.status}`);
+  return (await res.json()) as types.PortfolioDoctorResponse;
+}
+
+
+
+
 
 

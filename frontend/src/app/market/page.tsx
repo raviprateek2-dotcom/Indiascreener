@@ -3,6 +3,7 @@ import { SectorMatrixTable } from "@/components/SectorMatrixTable";
 import { SectorRrgChart } from "@/components/SectorRrgChart";
 import { InstitutionalFlowWidget } from "@/components/InstitutionalFlowWidget";
 import { BulkBlockDealsWidget } from "@/components/BulkBlockDealsWidget";
+import { SuperInvestorTracker } from "@/components/SuperInvestorTracker";
 import { TechnicalSignalsDeck } from "@/components/TechnicalSignalsDeck";
 import { IndexBenchmarkBar } from "@/components/IndexBenchmarkBar";
 import { MarketBreadthWidget } from "@/components/MarketBreadthWidget";
@@ -13,6 +14,7 @@ import {
   fetchSectorMatrix,
   fetchInstitutionalFlows,
   fetchBulkBlockDeals,
+  fetchSuperInvestors,
   fetchTechnicalSignals,
 } from "@/lib/api";
 
@@ -25,12 +27,13 @@ export const metadata: Metadata = {
 };
 
 export default async function MarketDashboardPage() {
-  const [indices, breadth, sectorMatrix, flows, deals, techSignals] = await Promise.all([
+  const [indices, breadth, sectorMatrix, flows, deals, superInvestors, techSignals] = await Promise.all([
     fetchMarketIndices().catch(() => null),
     fetchMarketBreadth().catch(() => null),
     fetchSectorMatrix().catch(() => null),
     fetchInstitutionalFlows().catch(() => null),
     fetchBulkBlockDeals().catch(() => null),
+    fetchSuperInvestors().catch(() => null),
     fetchTechnicalSignals().catch(() => null),
   ]);
 
@@ -41,7 +44,7 @@ export default async function MarketDashboardPage() {
           Markets & Sector Rotation Intelligence
         </h1>
         <p className="text-body text-text-secondary mt-1">
-          Real-time macro command center: Sectoral momentum, excess alpha over Nifty 500, FII/DII flow dynamics, institutional bulk/block transactions, and quantitative breakout scans.
+          Real-time macro command center: Sectoral momentum, excess alpha over Nifty 500, FII/DII flow dynamics, institutional bulk/block transactions, ace investor portfolios, and quantitative breakout scans.
         </p>
       </div>
 
@@ -60,6 +63,8 @@ export default async function MarketDashboardPage() {
 
       {deals && <BulkBlockDealsWidget data={deals} />}
 
+      {superInvestors && <SuperInvestorTracker data={superInvestors} />}
+
       <div className="grid grid-cols-1 gap-8">
         {flows && <InstitutionalFlowWidget data={flows} />}
         {techSignals && <TechnicalSignalsDeck data={techSignals} />}
@@ -69,4 +74,5 @@ export default async function MarketDashboardPage() {
     </main>
   );
 }
+
 

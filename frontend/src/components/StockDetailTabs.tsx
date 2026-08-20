@@ -9,6 +9,7 @@ import type {
   ValuationBandsResponse,
   AnalystSummaryResponse,
   ForecastsResponse,
+  SegmentalRevenueResponse,
 } from "@/lib/types";
 
 import { Announcements } from "@/components/Announcements";
@@ -28,6 +29,7 @@ import { AnalystConsensus } from "@/components/AnalystConsensus";
 import { RiskMeterWidget } from "@/components/RiskMeterWidget";
 import { TargetPriceSection } from "@/components/TargetPriceSection";
 import { ForecastsTable } from "@/components/ForecastsTable";
+import { SegmentalRevenueBreakdown } from "@/components/SegmentalRevenueBreakdown";
 import {
   PriceChart,
   FinancialsTable,
@@ -83,6 +85,7 @@ export function StockDetailTabs({
   valuationBands,
   analyst,
   forecasts,
+  segments,
 }: {
   company: CompanyDetail;
   priceSeries: PriceSeries | null;
@@ -91,6 +94,7 @@ export function StockDetailTabs({
   valuationBands?: ValuationBandsResponse | null;
   analyst?: AnalystSummaryResponse | null;
   forecasts?: ForecastsResponse | null;
+  segments?: SegmentalRevenueResponse | null;
 }) {
   const hashTab = useSyncExternalStore(subscribeHash, getHashSnapshot, getHashServerSnapshot);
   const [selectedTab, setSelectedTab] = useState<TabId | null>(null);
@@ -236,6 +240,7 @@ export function StockDetailTabs({
           hidden={activeTab !== "financials"}
           className={activeTab === "financials" ? "flex flex-col gap-8 animate-fade-in" : "hidden"}
         >
+          {segments && <SegmentalRevenueBreakdown data={segments} />}
           <FinancialsTable financials={company.financials} />
         </div>
 

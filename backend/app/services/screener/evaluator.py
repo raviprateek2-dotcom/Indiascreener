@@ -13,8 +13,20 @@ carefully guarding against it.
 
 from __future__ import annotations
 
+from typing import Any
+
 from app.services.screener.metrics import METRICS
-from app.services.screener.query import Condition, Operator, QueryGroup, QueryNode
+from app.services.screener.query import (
+    BinaryFormula,
+    Condition,
+    FormulaCondition,
+    MathOperator,
+    MetricOperand,
+    NumberOperand,
+    Operator,
+    QueryGroup,
+    QueryNode,
+)
 
 
 def evaluate(node: QueryNode, row: dict) -> bool:
@@ -23,7 +35,72 @@ def evaluate(node: QueryNode, row: dict) -> bool:
             return all(evaluate(child, row) for child in node.conditions)
         return any(evaluate(child, row) for child in node.conditions)
 
+    if isinstance(node, FormulaCondition):
+        return _evaluate_formula_condition(node, row)
+
     return _evaluate_condition(node, row)
+
+
+def _evaluate_operand(operand: Any, row: dict) -> float | None:
+    if isinstance(operand, MetricOperand):
+        metric_def = METRICS.get(operand.name)
+        if metric_def is None:
+            return None
+        val = row.get(metric_def.snapshot_field)
+        return float(val) if val is not None else None
+    if isinstance(operand, NumberOperand):
+        return float(operand.value)
+    if isinstance(operand, BinaryFormula):
+        return _evaluate_binary_formula(operand, row)
+    return None
+
+
+def _evaluate_binary_formula(formula: BinaryFormula, row: dict) -> float | None:
+    left_val = _evaluate_operand(formula.left, row)
+    right_val = _evaluate_operand(formula.right, row)
+    if left_val is None or right_val is None:
+        return None
+
+    op = formula.math_op
+    if op == MathOperator.ADD:
+        return left_val + right_val
+    if op == MathOperator.SUB:
+        return left_val - right_val
+    if op == MathOperator.MUL:
+        return left_val * right_val
+    if op == MathOperator.DIV:
+        if right_val == 0:
+            return None  # division by zero safe avoidance
+        return left_val / right_val
+
+    return None
+
+
+def _evaluate_formula_condition(node: FormulaCondition, row: dict) -> bool:
+    calc_value = _evaluate_binary_formula(node.formula, row)
+    if calc_value is None:
+        return False
+
+    op = node.operator
+    value = node.value
+
+    if op == Operator.LT:
+        return bool(calc_value < value)
+    if op == Operator.LTE:
+        return bool(calc_value <= value)
+    if op == Operator.GT:
+        return bool(calc_value > value)
+    if op == Operator.GTE:
+        return bool(calc_value >= value)
+    if op == Operator.EQ:
+        return bool(calc_value == value)
+    if op == Operator.NEQ:
+        return bool(calc_value != value)
+    if op == Operator.BETWEEN:
+        lo, hi = value  # type: ignore[misc]
+        return bool(lo <= calc_value <= hi)
+
+    raise AssertionError(f"unhandled operator: {op}")
 
 
 def _evaluate_condition(node: Condition, row: dict) -> bool:

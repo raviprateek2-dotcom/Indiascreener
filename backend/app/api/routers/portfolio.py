@@ -178,3 +178,18 @@ def get_portfolio_analytics(
     payload = compute_portfolio_analytics(db, user.id)
     payload["disclaimer"] = CAPITAL_GAINS_DISCLAIMER
     return payload
+
+
+@router.get("/doctor")
+def get_portfolio_doctor(
+    db: Session = Depends(get_db),
+    user: Account = Depends(get_current_user),
+) -> dict:
+    """
+    Portfolio Doctor 360° Health & Risk Diagnostic Engine:
+    Concentration audit, forensic distress flags, valuation balance,
+    and prescriptive rebalancing recommendations.
+    """
+    from app.services.portfolio_doctor import diagnose_portfolio
+
+    return diagnose_portfolio(db, user.id)

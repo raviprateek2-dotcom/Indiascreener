@@ -24,6 +24,7 @@ import {
   fetchCompanyDetail,
   fetchCompanyForecasts,
   fetchCompanyForensics,
+  fetchCompanySegments,
   fetchCompanyValuationBands,
   fetchCompanyValuationModels,
   fetchPriceSeries,
@@ -80,8 +81,8 @@ export default async function CompanyDetailPage({ params }: PageProps) {
   const { slug } = await params;
   const symbol = parseSymbolFromSlug(slug);
 
-  // Parallel server fetch of core company detail, price series, forensics, DCF model, valuation bands, analyst consensus and forecasts
-  const [company, priceSeries, forensics, valuationModels, valuationBands, analyst, forecasts] = await Promise.all([
+  // Parallel server fetch of core company detail, price series, forensics, DCF model, valuation bands, analyst consensus, forecasts, and business segments
+  const [company, priceSeries, forensics, valuationModels, valuationBands, analyst, forecasts, segments] = await Promise.all([
     fetchCompanyDetail(symbol),
     fetchPriceSeries(symbol, "1y").catch(() => null),
     fetchCompanyForensics(symbol).catch(() => null),
@@ -89,6 +90,7 @@ export default async function CompanyDetailPage({ params }: PageProps) {
     fetchCompanyValuationBands(symbol).catch(() => null),
     fetchCompanyAnalyst(symbol).catch(() => null),
     fetchCompanyForecasts(symbol).catch(() => null),
+    fetchCompanySegments(symbol).catch(() => null),
   ]);
 
   if (!company) {
@@ -188,6 +190,7 @@ export default async function CompanyDetailPage({ params }: PageProps) {
         valuationBands={valuationBands}
         analyst={analyst}
         forecasts={forecasts}
+        segments={segments}
       />
 
       <div className="mt-12">

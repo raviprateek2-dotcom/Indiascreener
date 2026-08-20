@@ -292,7 +292,13 @@ def get_analyst_summary(
         """Serialize a subset of ORM fields to a plain dict, or None."""
         if model_row is None:
             return None
-        return {f: getattr(model_row, f, None) for f in fields}
+        out = {}
+        for f in fields:
+            val = getattr(model_row, f, None)
+            if val is not None and hasattr(val, "as_tuple"):  # Decimal
+                val = float(val)
+            out[f] = val
+        return out
 
     consensus_dict = _m(
         consensus,

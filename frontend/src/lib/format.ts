@@ -19,8 +19,14 @@ export const EM_DASH = "—";
 const CRORE = 1e7;
 const LAKH = 1e5;
 
-function isPresent(value: number | null | undefined): value is number {
-  return value !== null && value !== undefined && Number.isFinite(value);
+function isPresent(value: number | string | null | undefined): value is number {
+  if (value === null || value === undefined || value === "") return false;
+  const num = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(num);
+}
+
+function toNum(value: number | string | null | undefined): number {
+  return typeof value === "number" ? value : Number(value);
 }
 
 /** en-IN grouping (1,23,456.78), fixed decimals. */
@@ -33,11 +39,11 @@ function groupIndian(value: number, decimals: number): string {
 
 /** A price or plain rupee amount: ₹1,234.50 */
 export function formatCurrency(
-  value: number | null | undefined,
+  value: number | string | null | undefined,
   decimals = 2,
 ): string {
   if (!isPresent(value)) return EM_DASH;
-  return `₹${groupIndian(value, decimals)}`;
+  return `₹${groupIndian(toNum(value), decimals)}`;
 }
 
 /**
@@ -47,32 +53,33 @@ export function formatCurrency(
  * a misleading "0.00 L".
  */
 export function formatIndianCurrencyScaled(
-  value: number | null | undefined,
+  value: number | string | null | undefined,
 ): string {
   if (!isPresent(value)) return EM_DASH;
 
-  const abs = Math.abs(value);
-  if (abs >= CRORE) return `₹${groupIndian(value / CRORE, 2)} Cr`;
-  if (abs >= LAKH) return `₹${groupIndian(value / LAKH, 2)} L`;
-  return `₹${groupIndian(value, 2)}`;
+  const num = toNum(value);
+  const abs = Math.abs(num);
+  if (abs >= CRORE) return `₹${groupIndian(num / CRORE, 2)} Cr`;
+  if (abs >= LAKH) return `₹${groupIndian(num / LAKH, 2)} L`;
+  return `₹${groupIndian(num, 2)}`;
 }
 
 /** A ratio with no unit: 24.31 */
 export function formatRatio(
-  value: number | null | undefined,
+  value: number | string | null | undefined,
   decimals = 2,
 ): string {
   if (!isPresent(value)) return EM_DASH;
-  return groupIndian(value, decimals);
+  return groupIndian(toNum(value), decimals);
 }
 
 /** A percentage figure: 14.20% */
 export function formatPercent(
-  value: number | null | undefined,
+  value: number | string | null | undefined,
   decimals = 2,
 ): string {
   if (!isPresent(value)) return EM_DASH;
-  return `${groupIndian(value, decimals)}%`;
+  return `${groupIndian(toNum(value), decimals)}%`;
 }
 
 /**
@@ -85,11 +92,11 @@ export function formatPercent(
  * other unit (x, ₹ cr, days, shares, /9) gets a space before it.
  */
 export function formatMetricValue(
-  value: number | null | undefined,
+  value: number | string | null | undefined,
   unit: string,
 ): string {
   if (!isPresent(value)) return EM_DASH;
-  const rounded = groupIndian(value, 2);
+  const rounded = groupIndian(toNum(value), 2);
   if (!unit) return rounded;
   return unit === "%" || unit === "pp" ? `${rounded}${unit}` : `${rounded} ${unit}`;
 }
@@ -154,10 +161,11 @@ export function formatDate(value: string | null | undefined): string {
 }
 
 /** Formats target price upside percentage with explicit +/- sign: +14.20% */
-export function formatUpsidePct(value: number | null | undefined): string {
+export function formatUpsidePct(value: number | string | null | undefined): string {
   if (!isPresent(value)) return EM_DASH;
-  const sign = value > 0 ? "+" : "";
-  return `${sign}${groupIndian(value, 2)}%`;
+  const num = toNum(value);
+  const sign = num > 0 ? "+" : "";
+  return `${sign}${groupIndian(num, 2)}%`;
 }
 
 /** Returns CSS color classes for consensus labels */

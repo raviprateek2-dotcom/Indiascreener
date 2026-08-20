@@ -22,12 +22,13 @@ export function TargetPriceSection({ targetPrice, cmp }: TargetPriceSectionProps
     );
   }
 
-  const mean = targetPrice.target_mean;
-  const high = targetPrice.target_high;
-  const low = targetPrice.target_low;
-  const median = targetPrice.target_median;
-  const numEstimates = targetPrice.target_num_estimates;
-  const upsidePct = targetPrice.upside_pct;
+  const mean = targetPrice.target_mean !== null && targetPrice.target_mean !== undefined ? Number(targetPrice.target_mean) : null;
+  const high = targetPrice.target_high !== null && targetPrice.target_high !== undefined ? Number(targetPrice.target_high) : null;
+  const low = targetPrice.target_low !== null && targetPrice.target_low !== undefined ? Number(targetPrice.target_low) : null;
+  const median = targetPrice.target_median !== null && targetPrice.target_median !== undefined ? Number(targetPrice.target_median) : null;
+  const numEstimates = targetPrice.target_num_estimates !== null && targetPrice.target_num_estimates !== undefined ? Number(targetPrice.target_num_estimates) : null;
+  const upsidePct = targetPrice.upside_pct !== null && targetPrice.upside_pct !== undefined ? Number(targetPrice.upside_pct) : null;
+  const cmpNum = cmp !== null && cmp !== undefined ? Number(cmp) : null;
 
   const isPositiveUpside = upsidePct !== null && upsidePct > 0;
   const isNegativeUpside = upsidePct !== null && upsidePct < 0;
@@ -69,9 +70,9 @@ export function TargetPriceSection({ targetPrice, cmp }: TargetPriceSectionProps
           <span className="text-lg font-bold text-text-primary mt-1">
             {formatCurrency(mean)}
           </span>
-          {cmp && mean && (
+          {cmpNum && mean && (
             <span className="text-[11px] text-text-tertiary mt-0.5">
-              vs CMP {formatCurrency(cmp)}
+              vs CMP {formatCurrency(cmpNum)}
             </span>
           )}
         </div>
@@ -81,9 +82,9 @@ export function TargetPriceSection({ targetPrice, cmp }: TargetPriceSectionProps
           <span className="text-lg font-bold text-emerald-400 mt-1">
             {formatCurrency(high)}
           </span>
-          {cmp && high && (
+          {cmpNum && high && (
             <span className="text-[11px] text-emerald-500/80 mt-0.5">
-              +{(((high - cmp) / cmp) * 100).toFixed(1)}% max upside
+              +{(((high - cmpNum) / cmpNum) * 100).toFixed(1)}% max upside
             </span>
           )}
         </div>
@@ -93,9 +94,9 @@ export function TargetPriceSection({ targetPrice, cmp }: TargetPriceSectionProps
           <span className="text-lg font-bold text-rose-400 mt-1">
             {formatCurrency(low)}
           </span>
-          {cmp && low && (
+          {cmpNum && low && (
             <span className="text-[11px] text-rose-500/80 mt-0.5">
-              {(((low - cmp) / cmp) * 100).toFixed(1)}% downside
+              {(((low - cmpNum) / cmpNum) * 100).toFixed(1)}% downside
             </span>
           )}
         </div>
@@ -138,13 +139,13 @@ export function TargetPriceSection({ targetPrice, cmp }: TargetPriceSectionProps
             )}
 
             {/* CMP marker if within or near range */}
-            {cmp && (
+            {cmpNum && (
               <div
                 style={{
-                  left: `${Math.max(0, Math.min(100, ((cmp - low) / (high - low)) * 100))}%`,
+                  left: `${Math.max(0, Math.min(100, ((cmpNum - low) / (high - low)) * 100))}%`,
                 }}
                 className="absolute top-0 bottom-0 w-1 bg-accent -translate-x-1/2 z-10"
-                title={`Current Price: ${formatCurrency(cmp)}`}
+                title={`Current Price: ${formatCurrency(cmpNum)}`}
               />
             )}
           </div>
@@ -153,9 +154,9 @@ export function TargetPriceSection({ targetPrice, cmp }: TargetPriceSectionProps
             <span className="flex items-center gap-1">
               <span className="inline-block w-2 h-2 bg-text-primary rounded-sm" /> Mean Target
             </span>
-            {cmp && (
+            {cmpNum && (
               <span className="flex items-center gap-1 text-accent">
-                <span className="inline-block w-2 h-2 bg-accent rounded-sm" /> Current Price ({formatCurrency(cmp)})
+                <span className="inline-block w-2 h-2 bg-accent rounded-sm" /> Current Price ({formatCurrency(cmpNum)})
               </span>
             )}
           </div>

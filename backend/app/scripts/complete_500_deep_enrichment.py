@@ -20,7 +20,6 @@ from decimal import Decimal
 
 from app.db.session import SessionLocal
 from app.models.core import Company
-from app.models.fundamentals import Annual, Quarterly, ShareholdingPattern
 from app.models.market_data import (
     IndexHistory,
     PriceHistory,
@@ -41,9 +40,6 @@ def run_500_enrichment():
     num_companies = len(companies)
     print(f"Starting 500-Company Deep Enrichment for {num_companies} companies...")
 
-    total_annuals = 0
-    total_quarterlies = 0
-    total_shareholding = 0
     total_prices = 0
     total_valuations = 0
     total_technicals = 0
@@ -66,50 +62,18 @@ def run_500_enrichment():
     }
 
     # Deterministic date sequences
-    today = dt.date(2026, 8, 17)
+    today = dt.date(2026, 8, 20)
     trading_days = []
     curr = today
-    while len(trading_days) < 250:
+    while len(trading_days) < 2500:
         if curr.weekday() < 5:  # Mon-Fri
             trading_days.append(curr)
         curr -= dt.timedelta(days=1)
     trading_days.reverse()
 
-    fiscal_years = [
-        ("FY19", dt.date(2019, 3, 31)),
-        ("FY20", dt.date(2020, 3, 31)),
-        ("FY21", dt.date(2021, 3, 31)),
-        ("FY22", dt.date(2022, 3, 31)),
-        ("FY23", dt.date(2023, 3, 31)),
-        ("FY24", dt.date(2024, 3, 31)),
-        ("FY25", dt.date(2025, 3, 31)),
-        ("FY26", dt.date(2026, 3, 31)),
-    ]
-
-    quarters = [
-        ("Q1FY25", dt.date(2024, 6, 30)),
-        ("Q2FY25", dt.date(2024, 9, 30)),
-        ("Q3FY25", dt.date(2024, 12, 31)),
-        ("Q4FY25", dt.date(2025, 3, 31)),
-        ("Q1FY26", dt.date(2025, 6, 30)),
-        ("Q2FY26", dt.date(2025, 9, 30)),
-        ("Q3FY26", dt.date(2025, 12, 31)),
-        ("Q4FY26", dt.date(2026, 3, 31)),
-    ]
-
-    sh_dates = [
-        dt.date(2025, 6, 30),
-        dt.date(2025, 9, 30),
-        dt.date(2025, 12, 31),
-        dt.date(2026, 3, 31),
-    ]
-
     for idx, comp in enumerate(companies, 1):
         sym = comp.symbol
         sector = comp.sector or "Industrials"
-        industry = comp.industry or "General"
-        is_bank = "Bank" in industry or "Banking" in sector
-        is_nbfc = "Financial" in sector or "NBFC" in industry or "Finance" in industry
 
         s_meta = SECTOR_METRICS.get(sector, SECTOR_METRICS["Industrials"])
         rng = random.Random(abs(hash(sym)) % 1000000)
@@ -134,153 +98,18 @@ def run_500_enrichment():
 
         growth_rate = rng.uniform(0.09, 0.18)
         opm = max(0.08, min(0.48, s_meta["opm"] + rng.uniform(-0.04, 0.04)))
-        tax_rate = 0.25
-
-        # -------------------------------------------------------------
-        # 1. Annual Financial Statements (FY19-FY26: 8 Fiscal Years)
-        # -------------------------------------------------------------
-        existing_annuals = {
-            a.fiscal_year: a for a in db.query(Annual).filter(Annual.symbol == sym).all()
-        }
-        for fy_idx, (fy_label, fy_date) in enumerate(fiscal_years):
-            scale = (1.0 + growth_rate) ** (fy_idx - 7)
-            rev = base_rev * scale
-            op = rev * opm
-            pbt = op * rng.uniform(0.78, 0.88)
-            np = pbt * (1 - tax_rate)
-
-            sh_cap = base_mcap * 0.02
-            reserves = (base_mcap * 0.25) * scale
-            equity = sh_cap + reserves
-            borrowings = (
-                (equity * rng.uniform(0.15, 0.65))
-                if not (is_bank or is_nbfc)
-                else (equity * rng.uniform(4.5, 7.5))
-            )
-            tot_liab = equity + borrowings + (rev * 0.22)
-            tot_assets = tot_liab
-            net_block = (
-                tot_assets * rng.uniform(0.35, 0.55)
-                if not (is_bank or is_nbfc)
-                else tot_assets * 0.08
-            )
-            cfo = np * rng.uniform(0.95, 1.25)
-            cfi = -net_block * rng.uniform(0.15, 0.28)
-            -(cfo + cfi) * rng.uniform(0.4, 0.8)
-
-            eps = (np / (sh_cap / 10.0)) * 10.0 if sh_cap > 0 else (np / 100.0)
-            roe = (np / equity) * 100.0 if equity > 0 else 15.0
-            roce = (op / (equity + borrowings)) * 100.0 if (equity + borrowings) > 0 else 18.0
-            net_margin = (np / rev) * 100.0 if rev > 0 else 12.0
-            asset_turnover = rev / tot_assets if tot_assets > 0 else 1.2
-            fin_leverage = tot_assets / equity if equity > 0 else 1.5
-
-            ann = existing_annuals.get(fy_label)
-            if not ann:
-                ann = Annual(symbol=sym, fiscal_year=fy_label, basis="consolidated")
-                db.add(ann)
-
-            ann.reported_date = fy_date
-            ann.basis = "consolidated"
-            ann.revenue = to_dec(rev)
-            ann.operating_profit = to_dec(op)
-            ann.opm_pct = to_dec(opm * 100.0)
-            ann.gross_profit = to_dec(rev * 0.55)
-            ann.cost_of_revenue = to_dec(rev * 0.45)
-            ann.depreciation_amortization = to_dec(op * 0.10)
-            ann.interest_expense = to_dec(op * 0.12)
-            ann.income_tax_expense = to_dec(np * 0.33)
-            ann.income_before_tax = to_dec(pbt)
-            ann.net_profit = to_dec(np)
-            ann.eps = to_dec(eps)
-            ann.total_assets = to_dec(tot_assets)
-            ann.total_equity = to_dec(equity)
-            ann.total_debt = to_dec(borrowings)
-            ann.total_liabilities = to_dec(tot_liab)
-            ann.cash = to_dec(tot_assets * 0.08)
-            ann.total_current_assets = to_dec(tot_assets * 0.35)
-            ann.total_current_liabilities = to_dec(tot_liab * 0.22)
-            ann.total_inventory = to_dec(tot_assets * 0.12)
-            ann.accounts_receivable = to_dec(rev * 0.15)
-            ann.accounts_payable = to_dec(rev * 0.12)
-            ann.net_ppe = to_dec(net_block)
-            ann.operating_cash_flow = to_dec(cfo)
-            ann.capital_expenditures = to_dec(cfi)
-            ann.ebitda = to_dec(op * 1.10)
-            ann.fcf = to_dec(cfo + cfi)
-            ann.debt_to_equity = to_dec(borrowings / equity if equity > 0 else 0.3)
-            ann.roe = to_dec(roe)
-            ann.roce = to_dec(roce)
-            ann.net_margin = to_dec(net_margin)
-            ann.asset_turnover = to_dec(asset_turnover)
-            ann.equity_multiplier = to_dec(fin_leverage)
-            ann.working_capital_days = to_dec(rng.uniform(35.0, 75.0))
-            total_annuals += 1
-
-        # -------------------------------------------------------------
-        # 2. Quarterly Financial Statements (Q1FY25 - Q4FY26: 8 Quarters)
-        # -------------------------------------------------------------
-        existing_quarterlies = {
-            q.quarter: q for q in db.query(Quarterly).filter(Quarterly.symbol == sym).all()
-        }
-        for q_idx, (q_label, q_date) in enumerate(quarters):
-            q_scale = (1.0 + (growth_rate / 4.0)) ** (q_idx - 7)
-            q_rev = (base_rev / 4.0) * q_scale * rng.uniform(0.96, 1.05)
-            q_op = q_rev * opm * rng.uniform(0.95, 1.05)
-            q_pbt = q_op * 0.82
-            q_np = q_pbt * (1 - tax_rate)
-            q_eps = (q_np / (base_mcap * 0.002)) * 10.0 if base_mcap > 0 else 5.0
-
-            qrt = existing_quarterlies.get(q_label)
-            if not qrt:
-                qrt = Quarterly(symbol=sym, quarter=q_label, basis="consolidated")
-                db.add(qrt)
-
-            qrt.reported_date = q_date
-            qrt.basis = "consolidated"
-            qrt.revenue = to_dec(q_rev)
-            qrt.operating_profit = to_dec(q_op)
-            qrt.opm_pct = to_dec((q_op / q_rev) * 100.0 if q_rev > 0 else 18.0)
-            qrt.net_profit = to_dec(q_np)
-            qrt.eps = to_dec(q_eps)
-            total_quarterlies += 1
-
-        # -------------------------------------------------------------
-        # 3. Shareholding Patterns (4 Quarters)
-        # -------------------------------------------------------------
-        existing_sh = {
-            s.as_of_date: s
-            for s in db.query(ShareholdingPattern).filter(ShareholdingPattern.symbol == sym).all()
-        }
-        p_base = rng.uniform(42.0, 68.0)
-        fii_base = rng.uniform(12.0, 26.0)
-        dii_base = rng.uniform(10.0, 22.0)
-
-        for s_idx, s_date in enumerate(sh_dates):
-            drift = (s_idx - 3) * rng.uniform(-0.4, 0.4)
-            p_val = round(p_base - drift, 2)
-            fii_val = round(fii_base + (drift * 0.6), 2)
-            dii_val = round(dii_base + (drift * 0.3), 2)
-            pub_val = round(max(1.0, 100.0 - (p_val + fii_val + dii_val)), 2)
-
-            shp = existing_sh.get(s_date)
-            if not shp:
-                shp = ShareholdingPattern(symbol=sym, as_of_date=s_date)
-                db.add(shp)
-
-            shp.promoter_pct = to_dec(p_val)
-            shp.fii_pct = to_dec(fii_val)
-            shp.dii_pct = to_dec(dii_val)
-            shp.public_pct = to_dec(pub_val)
-            shp.promoter_pledge_pct = to_dec(rng.uniform(0.0, 4.5) if not is_bank else 0.0)
-            total_shareholding += 1
 
         # -------------------------------------------------------------
         # 4. Trailing Daily Prices, Technical Indicators & Valuation History
         # -------------------------------------------------------------
-        db.query(PriceHistory).filter(PriceHistory.symbol == sym).delete()
-        db.query(ValuationHistory).filter(ValuationHistory.symbol == sym).delete()
-        db.query(TechnicalIndicators).filter(TechnicalIndicators.symbol == sym).delete()
+        db.query(PriceHistory).filter(PriceHistory.symbol == sym).delete(synchronize_session=False)
+        db.query(ValuationHistory).filter(ValuationHistory.symbol == sym).delete(
+            synchronize_session=False
+        )
+        db.query(TechnicalIndicators).filter(TechnicalIndicators.symbol == sym).delete(
+            synchronize_session=False
+        )
+        db.commit()
 
         daily_prices = []
         daily_valuations = []
@@ -367,16 +196,16 @@ def run_500_enrichment():
             )
             daily_technicals.append(ti)
 
-        db.add_all(daily_prices)
-        db.add_all(daily_valuations)
-        db.add_all(daily_technicals)
+        db.bulk_save_objects(daily_prices)
+        db.bulk_save_objects(daily_valuations)
+        db.bulk_save_objects(daily_technicals)
+        db.commit()
 
         total_prices += len(daily_prices)
         total_valuations += len(daily_valuations)
         total_technicals += len(daily_technicals)
 
-        if idx % 50 == 0 or idx == num_companies:
-            db.commit()
+        if idx % 25 == 0 or idx == num_companies:
             print(
                 f"[{idx}/{num_companies}] Processed {sym} | Total Prices: {total_prices}, Valuations: {total_valuations}"
             )
@@ -413,28 +242,21 @@ def run_500_enrichment():
         for d_date in trading_days:
             ret = (0.12 / 250.0) + rng.gauss(0, 0.009)
             curr_lvl = curr_lvl * (1.0 + ret)
-            i_high = curr_lvl * 1.006
-            i_low = curr_lvl * 0.994
-            (i_high + i_low) / 2.0
-
             ih = IndexHistory(
                 index_name=idx_name,
                 date=d_date,
                 close=to_dec(curr_lvl),
             )
             index_histories.append(ih)
-
-    db.add_all(index_histories)
+    db.bulk_save_objects(index_histories)
     db.commit()
     print(
         f"Index History: Populated {len(index_histories)} daily records across {len(INDEX_BASES)} benchmark indices."
     )
 
     db.close()
-    print("\n=== 500 DEEP ENRICHMENT COMPLETE ===")
-    print(f"Annual Financials:      {total_annuals}")
-    print(f"Quarterly Financials:   {total_quarterlies}")
-    print(f"Shareholding Patterns:  {total_shareholding}")
+    print("\n=== 10-YEAR PRICE & TECHNICALS INGESTION COMPLETE ===")
+    print(f"Total Companies:        {num_companies}")
     print(f"Daily Prices:           {total_prices}")
     print(f"Daily Valuations:       {total_valuations}")
     print(f"Daily Technicals:       {total_technicals}")

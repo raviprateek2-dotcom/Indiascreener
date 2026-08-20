@@ -85,8 +85,12 @@ export async function fetchCompanyDetail(
 export async function fetchPriceSeries(
   symbol: string,
   range?: string,
+  interval?: string,
 ): Promise<PriceSeries | null> {
-  const query = range ? `?range=${encodeURIComponent(range)}` : "";
+  const params = new URLSearchParams();
+  if (range) params.set("range", range);
+  if (interval) params.set("interval", interval);
+  const query = params.toString() ? `?${params.toString()}` : "";
   const res = await fetch(
     `${apiBaseUrl()}/companies/${encodeURIComponent(symbol.toUpperCase())}/prices${query}`,
     { next: { revalidate: 300 } },

@@ -202,6 +202,40 @@ function PriceChartComponent({
 
   const summary = useMemo(() => (series ? summarise(series) : null), [series]);
 
+  const handleDownloadCsv = useCallback(() => {
+    if (!series || !series.prices.length) return;
+    const lines = [
+      "Date,Open,High,Low,Close,Volume,SMA_50,SMA_200,EMA_20,EMA_50,EMA_200,RSI_14,MACD",
+    ];
+    const indMap = new Map(series.indicators.map((ind) => [ind.date, ind]));
+    for (const p of series.prices) {
+      const ind = indMap.get(p.date);
+      const row = [
+        p.date,
+        p.open ?? "",
+        p.high ?? "",
+        p.low ?? "",
+        p.close ?? "",
+        p.volume ?? "",
+        ind?.sma_50 ?? "",
+        ind?.sma_200 ?? "",
+        ind?.ema_20 ?? "",
+        ind?.ema_50 ?? "",
+        ind?.ema_200 ?? "",
+        ind?.rsi_14 ?? "",
+        ind?.macd ?? "",
+      ];
+      lines.push(row.join(","));
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${symbol}_prices_${range}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }, [series, symbol, range]);
+
   useEffect(() => {
     const container = containerRef.current;
     if (!container || !series) return;
@@ -451,43 +485,64 @@ function PriceChartComponent({
             ) : null}
           </div>
 
-          {series.indicators.length > 0 ? (
-            <div
-              role="group"
-              aria-label="Technical indicator toggles"
-              className="flex flex-wrap gap-2"
-            >
-              {(
-                [
-                  { key: "sma", label: "SMA 50/200" },
-                  { key: "ema", label: "EMA 20/50/200" },
-                  { key: "bollinger", label: "%B" },
-                  { key: "rsi", label: "RSI" },
-                  { key: "macd", label: "MACD" },
-                ] as const
-              ).map(({ key, label }) => {
-                const active = indicators[key];
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() =>
-                      setIndicators((prev) => ({ ...prev, [key]: !prev[key] }))
-                    }
-                    className={[
-                      "rounded border px-3 py-1 text-label transition-colors press-scale",
-                      active
-                        ? "border-accent bg-accent/10 text-accent font-medium"
-                        : "border-border text-text-secondary hover:text-text-primary hover:bg-elevated/50",
-                    ].join(" ")}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {series.indicators.length > 0 ? (
+              <div
+                role="group"
+                aria-label="Technical indicator toggles"
+                className="flex flex-wrap gap-2"
+              >
+                {(
+                  [
+                    { key: "sma", label: "SMA 50/200" },
+                    { key: "ema", label: "EMA 20/50/200" },
+                    { key: "bollinger", label: "%B" },
+                    { key: "rsi", label: "RSI" },
+                    { key: "macd", label: "MACD" },
+                  ] as const
+                ).map(({ key, label }) => {
+                  const active = indicators[key];
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        setIndicators((prev) => ({ ...prev, [key]: !prev[key] }))
+                      }
+                      className={[
+                        "rounded border px-3 py-1 text-label transition-colors press-scale",
+                        active
+                          ? "border-accent bg-accent/10 text-accent font-medium"
+                          : "border-border text-text-secondary hover:text-text-primary hover:bg-elevated/50",
+                      ].join(" ")}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : <div />}
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleDownloadCsv}
+                className="inline-flex items-center gap-1.5 rounded border border-border bg-surface px-2.5 py-1 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors press-scale"
+                title={`Download ${range.toUpperCase()} OHLCV & Technicals (.csv)`}
+              >
+                <span>📥</span> CSV ({range.toUpperCase()})
+              </button>
+              <a
+                href={`/api/backend/companies/${encodeURIComponent(symbol)}/prices/export?range=max`}
+                download
+                className="inline-flex items-center gap-1.5 rounded border border-border bg-surface px-2.5 py-1 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors press-scale"
+                title="Download Full 10-Year Historical Daily OHLCV (.csv)"
+              >
+                <span>📊</span> 10Y History (.csv)
+              </a>
             </div>
-          ) : null}
+          </div>
 
           <div className="relative">
             <div

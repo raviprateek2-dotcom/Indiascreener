@@ -577,6 +577,8 @@ export const priceRangeSchema = z.union([z.literal("1m"), z.literal("6m"), z.lit
 export const priceSeriesSchema = z.object({
     symbol: z.string(),
     range: z.string(),
+    interval: z.string().optional().nullable(),
+    history_start_date: z.string().optional().nullable(),
     prices: z.array(pricePointSchema),
     indicators: z.array(indicatorPointSchema),
     corporate_actions: z.array(corporateActionSchema),

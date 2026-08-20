@@ -27,10 +27,12 @@ export async function GET(
   context: { params: Promise<{ symbol: string }> },
 ) {
   const { symbol } = await context.params;
-  const range = new URL(request.url).searchParams.get("range") ?? undefined;
+  const url = new URL(request.url);
+  const range = url.searchParams.get("range") ?? undefined;
+  const interval = url.searchParams.get("interval") ?? undefined;
 
   try {
-    const series = await fetchPriceSeries(symbol, range);
+    const series = await fetchPriceSeries(symbol, range, interval);
     if (series === null) {
       return NextResponse.json({ error: "Unknown company or range" }, { status: 404 });
     }

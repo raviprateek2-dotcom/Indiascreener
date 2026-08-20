@@ -131,6 +131,26 @@ def get_company_prices(
     return series
 
 
+@router.get("/{symbol}/prices/export")
+def export_company_prices(
+    symbol: str,
+    range: str = Query("max", description="Time horizon to export: 1y, 3y, 5y, max"),
+    db: Session = Depends(get_db),
+):
+    """
+    Exports historical OHLCV and technical indicators in standard CSV.
+    """
+    from fastapi.responses import Response
+
+    csv_data = price_series.export_price_series_csv(db, symbol.upper(), range_key=range)
+    filename = f"{symbol.upper()}_price_history_{range}.csv"
+    return Response(
+        content=csv_data,
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 @router.get("/{symbol}/forensics")
 def get_company_forensics(
     symbol: str,

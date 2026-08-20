@@ -246,3 +246,25 @@ def test_extended_ranges_and_interval_aggregation(client: TestClient, db: Sessio
     assert res_agg["interval"] == "1w"
     assert len(res_agg["prices"]) == 2  # 2 weeks
     assert res_agg["history_start_date"] == "2026-07-06"
+
+
+def test_export_price_series_csv(db: Session) -> None:
+    _seed_company(db)
+    db.add(_with_ohlc(dt.date(2026, 7, 6), 100.0))
+    db.commit()
+
+    csv_data = price_series.export_price_series_csv(db, SYM, "max")
+    assert "Date,Open,High,Low,Close,Volume" in csv_data
+    assert "2026-07-06,98.0,103.0,96.0,100.0,2000" in csv_data
+
+
+def test_prices_export_endpoint(client: TestClient, db: Session) -> None:
+    _seed_company(db)
+    db.add(_with_ohlc(dt.date(2026, 7, 6), 100.0))
+    db.commit()
+
+    resp = client.get(f"/companies/{SYM}/prices/export?range=1y")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/csv")
+    assert f'filename="{SYM}_price_history_1y.csv"' in resp.headers["content-disposition"]
+    assert "2026-07-06" in resp.text

@@ -66,6 +66,7 @@ const ALLOWED: Rule[] = [
   // data either way; the symbol charset matches what the backend itself
   // uppercases requests to.
   { pattern: /^companies\/[A-Z0-9&-]{1,20}$/, methods: ["GET"] },
+  { pattern: /^companies\/[A-Z0-9&-]{1,20}\/prices\/export$/, methods: ["GET"] },
   { pattern: /^companies\/[A-Z0-9&-]{1,20}\/analyst$/, methods: ["GET"] },
   { pattern: /^companies\/[A-Z0-9&-]{1,20}\/forecasts$/, methods: ["GET"] },
   { pattern: /^companies\/[A-Z0-9&-]{1,20}\/segments$/, methods: ["GET"] },

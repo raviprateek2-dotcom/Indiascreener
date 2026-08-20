@@ -241,9 +241,9 @@ def build_price_series(
     # Resolve automatic downsampling if interval is auto
     effective_interval = interval_norm
     if effective_interval == "auto":
-        if len(raw_prices) > 2500:
+        if range_norm in ("max", "all") or len(raw_prices) > 1500:
             effective_interval = "1m"
-        elif len(raw_prices) > 1000:
+        elif range_norm in ("3y", "5y") or len(raw_prices) > 400:
             effective_interval = "1w"
         else:
             effective_interval = "1d"
@@ -284,6 +284,46 @@ def build_price_series(
         "ohlc_from": ohlc_from,
         "ohlc_complete": ohlc_count == len(prices) and len(prices) > 0,
     }
+
+
+def export_price_series_csv(
+    db: Session,
+    symbol: str,
+    range_key: str = "max",
+) -> str:
+    """Generates standard RFC 4180 CSV for historical OHLCV and technical indicators."""
+    series = build_price_series(db, symbol, range_key=range_key, interval="1d")
+    if not series or not series.get("prices"):
+        return "Date,Open,High,Low,Close,Volume\n"
+
+    lines = [
+        "Date,Open,High,Low,Close,Volume,SMA50,SMA200,EMA20,EMA50,EMA200,RSI14,MACD,MACD_Signal"
+    ]
+    ind_map = {ind["date"]: ind for ind in series.get("indicators", [])}
+
+    for p in series["prices"]:
+        d_str = p["date"]
+        ind = ind_map.get(d_str, {})
+        o_val = p["open"] if p["open"] is not None else ""
+        h_val = p["high"] if p["high"] is not None else ""
+        l_val = p["low"] if p["low"] is not None else ""
+        c_val = p["close"] if p["close"] is not None else ""
+        v_val = p["volume"] if p["volume"] is not None else ""
+
+        sma50 = ind.get("sma_50") or ""
+        sma200 = ind.get("sma_200") or ""
+        ema20 = ind.get("ema_20") or ""
+        ema50 = ind.get("ema_50") or ""
+        ema200 = ind.get("ema_200") or ""
+        rsi = ind.get("rsi_14") or ""
+        macd = ind.get("macd") or ""
+        sig = ind.get("macd_signal") or ""
+
+        lines.append(
+            f"{d_str},{o_val},{h_val},{l_val},{c_val},{v_val},{sma50},{sma200},{ema20},{ema50},{ema200},{rsi},{macd},{sig}"
+        )
+
+    return "\n".join(lines)
 
 
 def build_rebased_compare_series(

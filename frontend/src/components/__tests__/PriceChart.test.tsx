@@ -285,5 +285,13 @@ describe("PriceChart", () => {
       fireEvent.click(screen.getByRole("button", { name: "MACD" }));
       expect(screen.getByTestId("macd-chart-mock")).toBeInTheDocument();
     });
+
+    it("renders CSV download and Full History buttons", () => {
+      renderChart(
+        <PriceChart symbol="ZQTEST" initialSeries={seriesWithIndicators} />,
+      );
+      expect(screen.getByRole("button", { name: /CSV/i })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /10Y History/i })).toBeInTheDocument();
+    });
   });
 });

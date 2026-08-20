@@ -12,7 +12,7 @@
  * component is real React rendered by the page itself, never derived from
  * database content, so it never goes near `dangerouslySetInnerHTML`.
  *
- * Fetches every Nifty 250 company's value for one metric through the same
+ * Fetches every Nifty 500 company's value for one metric through the same
  * `POST /screener/run` the full screener page uses, with a deliberately
  * permissive condition (`value: PERMISSIVE_THRESHOLD`) instead of a new
  * backend endpoint -- there is no dedicated "give me the whole
@@ -126,7 +126,7 @@ export function ScreenerLiveDemo() {
     <div className="my-8 rounded-md border border-border bg-surface p-4 sm:p-6">
       <h3 className="font-display text-card-heading text-text-primary">Try it</h3>
       <p className="pt-1 text-body text-text-secondary">
-        Pick a metric and a value, and see how many Nifty 250 companies with
+        Pick a metric and a value, and see how many Nifty 500 companies with
         that figure available match right now.
       </p>
 
@@ -187,7 +187,7 @@ export function ScreenerLiveDemo() {
               as ShareholdingTrend's AccessibleTable. */}
           <table className="sr-only">
             <caption>
-              Distribution of {selectedMetric?.display_name ?? metric} across the Nifty 250
+              Distribution of {selectedMetric?.display_name ?? metric} across the Nifty 500
             </caption>
             <thead>
               <tr>

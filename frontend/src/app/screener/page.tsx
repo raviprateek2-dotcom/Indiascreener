@@ -529,7 +529,7 @@ export default function ScreenerPage() {
       <div className="flex flex-col gap-2">
         <h1 className="font-display text-section-heading text-text-primary">Screener</h1>
         <p className="text-body text-text-secondary">
-          Filter the Nifty 250 on fundamentals. Results are end-of-day figures
+          Filter the Nifty 500 on fundamentals. Results are end-of-day figures
           from the latest ingestion, not live prices.
         </p>
       </div>
@@ -812,7 +812,7 @@ export default function ScreenerPage() {
             <p className="rounded-md border border-border bg-surface px-4 py-6 text-body text-text-secondary">
               {result.empty_state_hint ? (
                 <>
-                  No Nifty 250 company matches those rules.{" "}
+                  No Nifty 500 company matches those rules.{" "}
                   <strong className="text-text-primary">
                     {result.empty_state_hint.binding_display_name}
                   </strong>{" "}
@@ -838,8 +838,8 @@ export default function ScreenerPage() {
                 </>
               ) : (
                 <>
-                  No Nifty 250 company matches those rules. Try loosening one
-                  of them — this is a list of 250 companies, so narrow rules
+                  No Nifty 500 company matches those rules. Try loosening one
+                  of them — this is a list of 500 companies, so narrow rules
                   often match none.
                 </>
               )}

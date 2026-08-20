@@ -53,7 +53,7 @@ export function MarketsHero() {
             Markets Overview
           </h1>
           <p className="text-label text-text-secondary">
-            Live snapshot of Nifty 250 sector health, movers, and trends.
+            Live snapshot of Nifty 500 sector health, movers, and trends.
           </p>
         </div>
         <div className="flex items-center gap-3">

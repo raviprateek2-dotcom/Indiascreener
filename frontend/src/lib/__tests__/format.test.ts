@@ -35,7 +35,7 @@ describe("format — missing data is never fabricated", () => {
 
 describe("formatIndianCurrencyScaled", () => {
   it("uses crore for large amounts", () => {
-    // 1,23,456 crore — a realistic Nifty 250 market cap in rupees.
+    // 1,23,456 crore — a realistic Nifty 500 market cap in rupees.
     expect(formatIndianCurrencyScaled(1.2e12)).toBe("₹1,20,000.00 Cr");
   });
 

@@ -178,7 +178,7 @@ export function Treemap({ tiles }: { tiles: HeatmapTile[] }) {
           same discipline as ShareholdingTrend's sr-only table. */}
       <table className="sr-only">
         <caption>
-          Nifty 250 companies, sector-grouped, with market cap and day
+          Nifty 500 companies, sector-grouped, with market cap and day
           change — the same data the treemap encodes as area and colour
         </caption>
         <thead>

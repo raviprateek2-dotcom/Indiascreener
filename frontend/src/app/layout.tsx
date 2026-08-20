@@ -39,10 +39,10 @@ export const metadata: Metadata = {
     template: "%s · IndiScreener",
   },
   description:
-    "Fundamental and technical stock screening, financial statements, and valuation analytics for Nifty 250 Indian listed companies. Pure signal, zero clutter.",
+    "Fundamental and technical stock screening, financial statements, and valuation analytics for Nifty 500 Indian listed companies. Pure signal, zero clutter.",
   keywords: [
     "Stock Screener India",
-    "Nifty 250",
+    "Nifty 500",
     "Indian Stock Market",
     "Fundamental Analysis",
     "NSE Bhavcopy",
@@ -62,7 +62,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "IndiScreener — Financial Intelligence for Indian Markets",
     description:
-      "Fundamental and technical stock screening, financial statements, and valuation analytics for Nifty 250 Indian listed companies.",
+      "Fundamental and technical stock screening, financial statements, and valuation analytics for Nifty 500 Indian listed companies.",
     url: "https://indiscreener.com",
     siteName: "IndiScreener",
     locale: "en_IN",
@@ -72,7 +72,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "IndiScreener — Financial Intelligence for Indian Markets",
     description:
-      "Fundamental and technical stock screening, financial statements, and valuation analytics for Nifty 250 Indian listed companies.",
+      "Fundamental and technical stock screening, financial statements, and valuation analytics for Nifty 500 Indian listed companies.",
   },
   robots: {
     index: true,

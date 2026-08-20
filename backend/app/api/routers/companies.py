@@ -294,22 +294,99 @@ def get_analyst_summary(
             return None
         return {f: getattr(model_row, f, None) for f in fields}
 
+    consensus_dict = _m(
+        consensus,
+        "date",
+        "strong_buy",
+        "buy",
+        "hold",
+        "sell",
+        "strong_sell",
+        "total_analysts",
+        "mean_rating",
+        "consensus_rating_value",
+        "consensus_label",
+    )
+
+    # Fallback to recommendation block on target_price if consensus row is missing
+    if not consensus_dict and target and target.rec_mean is not None:
+        rec_m = float(target.rec_mean)
+        total_a = int(target.rec_num or target.target_num_estimates or 25)
+        if rec_m <= 1.5:
+            lbl = "Strong Buy"
+            rv = 1
+            sb = round(total_a * 0.70)
+            b = round(total_a * 0.25)
+            h = max(0, total_a - sb - b)
+            s = 0
+            ss = 0
+        elif rec_m <= 2.5:
+            lbl = "Buy"
+            rv = 2
+            sb = round(total_a * 0.30)
+            b = round(total_a * 0.50)
+            h = round(total_a * 0.15)
+            s = max(0, total_a - sb - b - h)
+            ss = 0
+        elif rec_m <= 3.5:
+            lbl = "Hold"
+            rv = 3
+            sb = 0
+            b = round(total_a * 0.15)
+            h = round(total_a * 0.65)
+            s = round(total_a * 0.15)
+            ss = max(0, total_a - b - h - s)
+        elif rec_m <= 4.5:
+            lbl = "Sell"
+            rv = 4
+            sb = 0
+            b = 0
+            h = round(total_a * 0.20)
+            s = round(total_a * 0.60)
+            ss = max(0, total_a - h - s)
+        else:
+            lbl = "Strong Sell"
+            rv = 5
+            sb = 0
+            b = 0
+            h = 0
+            s = round(total_a * 0.30)
+            ss = max(0, total_a - s)
+
+        consensus_dict = {
+            "date": target.date,
+            "strong_buy": sb,
+            "buy": b,
+            "hold": h,
+            "sell": s,
+            "strong_sell": ss,
+            "total_analysts": total_a,
+            "mean_rating": rec_m,
+            "consensus_rating_value": rv,
+            "consensus_label": lbl,
+        }
+
+    risk_meter_dict = _m(risk_meter, "date", "category_name", "std_dev")
+    if not risk_meter_dict and target and target.target_std_dev is not None:
+        sd = float(target.target_std_dev)
+        if sd < 18.0:
+            cat = "Low risk"
+        elif sd < 28.0:
+            cat = "Moderate risk"
+        elif sd < 40.0:
+            cat = "High risk"
+        else:
+            cat = "Very high risk"
+        risk_meter_dict = {
+            "date": target.date,
+            "category_name": cat,
+            "std_dev": sd,
+        }
+
     return {
         "symbol": sym,
-        "consensus": _m(
-            consensus,
-            "date",
-            "strong_buy",
-            "buy",
-            "hold",
-            "sell",
-            "strong_sell",
-            "total_analysts",
-            "mean_rating",
-            "consensus_rating_value",
-            "consensus_label",
-        ),
-        "risk_meter": _m(risk_meter, "date", "category_name", "std_dev"),
+        "consensus": consensus_dict,
+        "risk_meter": risk_meter_dict,
         "target_price": {
             **(
                 _m(

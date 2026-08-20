@@ -8,6 +8,7 @@ import {
   HeatmapSkeleton,
   IpoSection,
   IpoSkeleton,
+  MarketRegimeSection,
   MoversSection,
   MoversSkeleton,
   NewsSection,
@@ -16,6 +17,7 @@ import {
   PulseSkeleton,
   QuickScreensSection,
   QuickScreensSkeleton,
+  VolumeSurgeSection,
 } from "@/components/home/HomeSections";
 import { MarketsHero } from "@/components/home/MarketsHero";
 
@@ -29,12 +31,18 @@ export const metadata: Metadata = {
 
 export default function MarketsPage() {
   return (
-    <main id="main-content" className="mx-auto max-w-6xl px-6 py-10 lg:px-8 lg:py-14">
+    <main id="main-content" className="mx-auto max-w-6xl px-6 py-10 lg:px-8 lg:py-14 flex flex-col gap-2">
       <MarketsHero />
+
+      <Suspense fallback={<HeatmapSkeleton />}>
+        <MarketRegimeSection />
+      </Suspense>
 
       <Suspense fallback={<HeatmapSkeleton />}>
         <HeatmapSection />
       </Suspense>
+
+      <VolumeSurgeSection />
 
       <Suspense fallback={<MoversSkeleton />}>
         <MoversSection />

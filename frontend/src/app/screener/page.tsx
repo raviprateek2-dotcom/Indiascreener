@@ -11,11 +11,12 @@
  */
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
 import { Disclaimer } from "@/components/Disclaimer";
+import { FactorBubbleMatrix, type BubblePoint } from "@/components/FactorBubbleMatrix";
 import { MetricLabel } from "@/components/MetricLabel";
 import { RuleBuilder, ruleToCondition, type Rule } from "@/components/RuleBuilder";
 import { useSession } from "@/components/SessionProvider";
@@ -135,6 +136,21 @@ export default function ScreenerPage() {
     return DEFAULT_COLUMN_KEYS;
   });
   const [columnPickerOpen, setColumnPickerOpen] = useState(false);
+
+  const [viewMode, setViewMode] = useState<"table" | "bubble">("table");
+
+  const bubbleData: BubblePoint[] = useMemo(() => {
+    if (!result || !result.results) return [];
+    return result.results.map((row) => ({
+      symbol: String(row.symbol ?? ""),
+      name: String(row.name ?? row.symbol ?? ""),
+      pe: typeof row.pe === "number" ? row.pe : null,
+      roce: typeof row.roce === "number" ? row.roce : null,
+      marketCap: typeof row.market_cap === "number" ? row.market_cap : null,
+      price: typeof row.close === "number" ? row.close : null,
+      debtToEquity: typeof row.debt_to_equity === "number" ? row.debt_to_equity : null,
+    }));
+  }, [result]);
 
   const activeColumns = ALL_AVAILABLE_COLUMNS.filter((c) => selectedColumnKeys.includes(c.key));
 
@@ -585,26 +601,54 @@ export default function ScreenerPage() {
               ) : null}
             </div>
 
-            <div className="flex items-center gap-4">
-              {/* Page size picker */}
-              <div className="flex items-center gap-1.5 text-label text-text-secondary">
-                <span>Per page:</span>
-                {[25, 50, 100, 250].map((size) => (
-                  <button
-                    key={size}
-                    type="button"
-                    onClick={() => handlePageSizeChange(size)}
-                    className={[
-                      "px-2 py-0.5 rounded text-label transition-colors press-scale",
-                      pageSize === size
-                        ? "bg-elevated text-text-primary border border-border font-medium"
-                        : "text-text-secondary hover:text-text-primary",
-                    ].join(" ")}
-                  >
-                    {size === 250 ? "All" : size}
-                  </button>
-                ))}
+            <div className="flex flex-wrap items-center gap-4">
+              {/* View Switcher: Table vs 2D Bubble Matrix */}
+              <div className="flex items-center rounded-lg border border-border bg-elevated/40 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("table")}
+                  className={`px-3 py-1 text-xs rounded-md font-medium transition-all press-scale ${
+                    viewMode === "table"
+                      ? "bg-accent text-accent-contrast shadow-sm"
+                      : "text-text-secondary hover:text-text-primary"
+                  }`}
+                >
+                  📊 Table
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("bubble")}
+                  className={`px-3 py-1 text-xs rounded-md font-medium transition-all press-scale ${
+                    viewMode === "bubble"
+                      ? "bg-accent text-accent-contrast shadow-sm"
+                      : "text-text-secondary hover:text-text-primary"
+                  }`}
+                >
+                  🎯 2D Bubble Matrix
+                </button>
               </div>
+
+              {/* Page size picker */}
+              {viewMode === "table" && (
+                <div className="flex items-center gap-1.5 text-label text-text-secondary">
+                  <span>Per page:</span>
+                  {[25, 50, 100, 250].map((size) => (
+                    <button
+                      key={size}
+                      type="button"
+                      onClick={() => handlePageSizeChange(size)}
+                      className={[
+                        "px-2 py-0.5 rounded text-label transition-colors press-scale",
+                        pageSize === size
+                          ? "bg-elevated text-text-primary border border-border font-medium"
+                          : "text-text-secondary hover:text-text-primary",
+                      ].join(" ")}
+                    >
+                      {size === 250 ? "All" : size}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <div className="flex items-center gap-2 relative">
                 {/* Columns dropdown toggle */}
@@ -800,6 +844,8 @@ export default function ScreenerPage() {
                 </>
               )}
             </p>
+          ) : viewMode === "bubble" ? (
+            <FactorBubbleMatrix data={bubbleData} />
           ) : (
             <div className="overflow-x-auto rounded-lg border border-border bg-surface">
               <table className="w-full border-collapse text-table-cell">

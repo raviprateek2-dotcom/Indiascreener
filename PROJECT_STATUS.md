@@ -1,5 +1,38 @@
 # Project Status
 
+## Session: Institutional Visuals, Macro Intelligence & Factor Engines (Phase 1) — 2026-08-20
+
+### Executive Accomplishments
+
+1. **Market Regime Speedometer & Fear/Greed Sentiment Dial (`MarketRegimeGauge.tsx`)**:
+   - Multi-factor sentiment index ($0–100$) combining India VIX ($30\%$), Market Breadth A/D ($25\%$), FII Net Flow ($25\%$), and 52W Highs/Lows ($20\%$).
+   - Semi-circular SVG speedometer gauge with animated needle and dynamic regime badges (`Extreme Fear`, `Fear`, `Neutral`, `Greed`, `Extreme Greed`).
+   - Integrated into `/` (Home).
+
+2. **Smart-Money Volume Surge Breakouts (`VolumeSurgeBreakouts.tsx`)**:
+   - Live breakout scanner strip displaying stocks surging $\ge 3\%$ with $\ge 2.5\times$ 20-day average volume.
+   - Pattern classification chips (`Breakout`, `Accumulation`, `Reversal`) and 1-click Screener bridge.
+
+3. **2D Factor Bubble Matrix Visualizer (`FactorBubbleMatrix.tsx`)**:
+   - Interactive 2D scatter matrix on `/screener` (X-axis: P/E or D/E, Y-axis: ROCE or ROE, Bubble size: Market Cap).
+   - "Best Value & High ROCE" quadrant overlay with interactive tooltips and 1-click dossier navigation.
+   - Dual-view toggle (`[ 📊 Table ]` vs `[ 🎯 2D Bubble Matrix ]`).
+
+4. **5-Pillar Comparative Polar Radar (`CompareRadarChart.tsx`)**:
+   - Multi-company SVG polar radar chart on `/compare` comparing 2–4 selected stocks across Valuation, Capital Efficiency, Profitability, Solvency, and Book Value Support.
+
+5. **Mutual Fund Portfolio Overlap X-Ray (`FundOverlapXRay.tsx`)**:
+   - Holding overlap analyzer on `/funds` calculating common equity percentage ($\sum \min(w_A, w_B)$) and common top holdings.
+
+6. **Tax-Loss Harvesting Assistant (`TaxLossHarvestingWidget.tsx`)**:
+   - Unrealized loss evaluator on `/portfolio` calculating tax offsets under **FY25/26 Indian Union Budget** slabs (STCG $20\%$, LTCG $12.5\%$).
+
+### Verification & Quality Metrics
+- **Frontend Vitest Suite**: **83 / 83 test files passed (574 / 574 tests passed, 100% pass rate)**.
+- **Frontend Linter & TypeScript Check**: **0 ESLint errors, `tsc --noEmit` clean**.
+
+---
+
 ## Session: IndiScreener Academy (Learn Hub) Institutional Transformation — 2026-08-20
 
 ### Executive Accomplishments

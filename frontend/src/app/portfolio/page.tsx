@@ -39,6 +39,7 @@ import { MonteCarloChart } from "@/components/portfolio/MonteCarloChart";
 import { DividendCalendarWidget } from "@/components/portfolio/DividendCalendarWidget";
 import { ConcentrationRadar } from "@/components/portfolio/ConcentrationRadar";
 import { PortfolioDoctorWidget } from "@/components/PortfolioDoctorWidget";
+import { TaxLossHarvestingWidget } from "@/components/TaxLossHarvestingWidget";
 import { formatCurrency, formatDate, formatPercent } from "@/lib/format";
 import {
   deleteTransaction,
@@ -233,6 +234,11 @@ export default function PortfolioPage() {
 
       {/* Portfolio Doctor 360° Health Diagnostic */}
       <PortfolioDoctorWidget />
+
+      {/* Tax-Loss Harvesting Assistant */}
+      {holdings.data?.holdings && holdings.data.holdings.length > 0 && (
+        <TaxLossHarvestingWidget holdings={holdings.data.holdings} />
+      )}
 
       {/* Institutional Risk & Factor Engine (Bloomberg PORT Equivalent) */}
       {analytics.data?.has_holdings && (

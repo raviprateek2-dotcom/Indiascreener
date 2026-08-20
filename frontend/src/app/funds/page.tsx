@@ -20,6 +20,7 @@ import Link from "next/link";
 import { Disclaimer } from "@/components/Disclaimer";
 import { PastPerformanceRating } from "@/components/PastPerformanceRating";
 import { FundCompareWidget } from "@/components/FundCompareWidget";
+import { FundOverlapXRay } from "@/components/FundOverlapXRay";
 import { formatPercent } from "@/lib/format";
 import {
   fetchFundCategories,
@@ -219,6 +220,10 @@ export default async function FundsPage({ searchParams }: PageProps) {
           )}
         </section>
       )}
+
+      <div className="pt-8">
+        <FundOverlapXRay />
+      </div>
 
       <div className="pt-8">
         <FundCompareWidget

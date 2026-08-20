@@ -10,6 +10,7 @@ import type { Metadata } from "next";
 import { CompareCompanyPicker } from "@/components/CompareCompanyPicker";
 import { CompareTable } from "@/components/CompareTable";
 import { CompareRebasedChart } from "@/components/CompareRebasedChart";
+import { CompareRadarChart } from "@/components/CompareRadarChart";
 import { Disclaimer } from "@/components/Disclaimer";
 import {
   MAX_COMPARE_SYMBOLS,
@@ -79,6 +80,10 @@ export default async function ComparePage({ searchParams }: PageProps) {
 
       {rebased && rebased.timeline.length > 0 && (
         <CompareRebasedChart data={rebased} activeRange={range} />
+      )}
+
+      {compare && compare.results.length >= 2 && (
+        <CompareRadarChart companies={compare.results} />
       )}
 
       <div>

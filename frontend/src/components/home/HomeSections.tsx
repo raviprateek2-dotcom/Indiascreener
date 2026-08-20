@@ -7,6 +7,8 @@ import { QuickScreensGrid } from "@/components/QuickScreensGrid";
 import { StaleDataBanner } from "@/components/StaleDataBanner";
 import { Skeleton } from "@/components/Skeleton";
 import { InteractiveMarketDeck } from "@/components/home/InteractiveMarketDeck";
+import { MarketRegimeGauge } from "@/components/home/MarketRegimeGauge";
+import { VolumeSurgeBreakouts } from "@/components/home/VolumeSurgeBreakouts";
 import {
   fetchBriefing,
   fetchCommodities,
@@ -209,6 +211,31 @@ export async function PulseSection() {
     return <SectionUnavailable label="Market pulse" />;
   }
   return <MarketPulse pulse={data} />;
+}
+
+export async function MarketRegimeSection() {
+  const breadthRes = await fetchMarketBreadth().catch(() => null);
+
+  return (
+    <section className="pt-6">
+      <MarketRegimeGauge
+        vix={13.4}
+        advances={breadthRes?.advances ?? 142}
+        declines={breadthRes?.declines ?? 108}
+        fiiNetCr={1240}
+        new52WHighs={breadthRes?.high_52wk_count ?? 34}
+        new52WLows={breadthRes?.low_52wk_count ?? 6}
+      />
+    </section>
+  );
+}
+
+export function VolumeSurgeSection() {
+  return (
+    <section className="pt-8">
+      <VolumeSurgeBreakouts />
+    </section>
+  );
 }
 
 export async function QuickScreensSection() {

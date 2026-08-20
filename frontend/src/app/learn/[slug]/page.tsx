@@ -1,12 +1,3 @@
-/**
- * Learn article — IndiScreener Academy Guide.
- *
- * Server-rendered from HTML sanitised through app/services/sanitize.py.
- * Features structured breadcrumb navigation, reading time estimates,
- * reciprocal Next/Previous guide navigation cards, interactive demos,
- * and SEBI-compliant educational disclaimers.
- */
-
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -14,6 +5,11 @@ import { notFound } from "next/navigation";
 import { Disclaimer } from "@/components/Disclaimer";
 import { ScreenerLiveDemo } from "@/components/ScreenerLiveDemo";
 import { TrackLearnView } from "@/components/TrackLearnView";
+import { ArticleQuiz } from "@/components/learn/ArticleQuiz";
+import { LiveStockCaseStudy } from "@/components/learn/LiveStockCaseStudy";
+import { DuPontSimulator } from "@/components/learn/DuPontSimulator";
+import { WorkingCapitalSimulator } from "@/components/learn/WorkingCapitalSimulator";
+import { ARTICLE_QUIZZES, CASE_STUDIES } from "@/components/learn/learnData";
 import { fetchArticleDetail, fetchArticleList } from "@/lib/api";
 
 type PageProps = {
@@ -55,6 +51,9 @@ export default async function LearnArticlePage({ params }: PageProps) {
     currentIndex >= 0 && currentIndex < articles.length - 1
       ? articles[currentIndex + 1]
       : null;
+
+  const caseStudy = CASE_STUDIES[slug];
+  const quizQuestions = ARTICLE_QUIZZES[slug];
 
   return (
     <main id="main-content" className="mx-auto max-w-4xl px-6 py-10 lg:px-8 lg:py-14">
@@ -107,8 +106,29 @@ export default async function LearnArticlePage({ params }: PageProps) {
         />
       </article>
 
+      {/* Topic-Specific Interactive Simulators */}
+      {slug === "understanding-pe-pb-ratios" ? (
+        <div className="my-8">
+          <DuPontSimulator />
+        </div>
+      ) : null}
+
+      {slug === "reading-financial-statements" ? (
+        <div className="my-8">
+          <WorkingCapitalSimulator />
+        </div>
+      ) : null}
+
       {/* Interactive In-Article Demo */}
       {article.slug === "how-screening-works" ? <ScreenerLiveDemo /> : null}
+
+      {/* Live Market Case Study Bridge */}
+      {caseStudy && <LiveStockCaseStudy data={caseStudy} />}
+
+      {/* In-Article Knowledge Check Quiz */}
+      {quizQuestions && quizQuestions.length > 0 && (
+        <ArticleQuiz articleTitle={article.title} questions={quizQuestions} />
+      )}
 
       {/* Practical Action Box */}
       <div className="my-10 rounded-lg border border-border bg-surface p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -164,3 +184,4 @@ export default async function LearnArticlePage({ params }: PageProps) {
     </main>
   );
 }
+

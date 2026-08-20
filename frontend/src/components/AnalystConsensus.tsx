@@ -58,7 +58,7 @@ export function AnalystConsensus({ consensus }: AnalystConsensusProps) {
             {consensus.consensus_label}
             {consensus.mean_rating !== null && (
               <span className="ml-1.5 opacity-80 font-normal">
-                ({consensus.mean_rating.toFixed(2)} / 5)
+                ({Number(consensus.mean_rating).toFixed(2)} / 5)
               </span>
             )}
           </div>

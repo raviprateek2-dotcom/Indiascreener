@@ -89,7 +89,11 @@ export function RiskMeterWidget({ riskMeter }: RiskMeterWidgetProps) {
         <div className="flex items-center justify-between border-t border-border/50 pt-2.5 text-xs">
           <span className="text-text-secondary">Annualised Standard Deviation:</span>
           <span className="font-semibold text-text-primary">
-            {(riskMeter.std_dev * 100).toFixed(2)}%
+            {(() => {
+              const val = Number(riskMeter.std_dev);
+              const pct = val > 1 ? val : val * 100;
+              return `${pct.toFixed(2)}%`;
+            })()}
           </span>
         </div>
       )}

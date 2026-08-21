@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import React, { useEffect, useRef, useState } from "react";
 import type {
   CompanyDetail,
@@ -12,6 +11,9 @@ import type {
   ForecastsResponse,
   SegmentalRevenueResponse,
 } from "@/lib/types";
+import { formatCurrency } from "@/lib/format";
+import { CompanyLogo } from "@/components/CompanyLogo";
+import { Delta } from "@/components/Delta";
 
 import { Announcements } from "@/components/Announcements";
 import { CorporateActionsTimeline } from "@/components/CorporateActionsTimeline";
@@ -48,15 +50,15 @@ interface SectionConfig {
 }
 
 const DOSSIER_SECTIONS: SectionConfig[] = [
-  { id: "overview", label: "Overview & Price Chart", shortLabel: "Overview", icon: "📌", badge: "Live" },
-  { id: "valuation", label: "Intrinsic Valuation & DCF", shortLabel: "Valuation", icon: "💎", badge: "Intrinsic" },
-  { id: "analyst", label: "Analyst Consensus & Targets", shortLabel: "Analyst", icon: "🎯", badge: "Consensus" },
-  { id: "forensics", label: "Forensic Audit & Health", shortLabel: "Forensics", icon: "🔍", badge: "Audit" },
-  { id: "financials", label: "Financial Statements & DuPont", shortLabel: "Financials", icon: "📊", badge: "10-Year" },
-  { id: "shareholding", label: "Shareholding & Pledging", shortLabel: "Shareholding", icon: "🏛️", badge: "Pattern" },
-  { id: "corporate", label: "Corporate Actions & Dividends", shortLabel: "Corporate", icon: "📋", badge: "Payouts" },
-  { id: "peers", label: "Peer & Sector Comparison", shortLabel: "Peers", icon: "👥", badge: "Sector" },
-  { id: "news", label: "Regulatory Filings & News", shortLabel: "News & Filings", icon: "📰", badge: "Updates" },
+  { id: "overview", label: "Overview & Chart", shortLabel: "Overview", icon: "📌", badge: "Live" },
+  { id: "valuation", label: "Valuation & DCF", shortLabel: "Valuation", icon: "💎", badge: "Intrinsic" },
+  { id: "analyst", label: "Analyst Targets", shortLabel: "Analyst", icon: "🎯", badge: "Consensus" },
+  { id: "forensics", label: "Forensic Health", shortLabel: "Forensics", icon: "🔍", badge: "Audit" },
+  { id: "financials", label: "Financials & DuPont", shortLabel: "Financials", icon: "📊", badge: "10-Year" },
+  { id: "shareholding", label: "Shareholding", shortLabel: "Shareholding", icon: "🏛️", badge: "Pattern" },
+  { id: "corporate", label: "Corporate Actions", shortLabel: "Corporate", icon: "📋", badge: "Payouts" },
+  { id: "peers", label: "Peer Comparison", shortLabel: "Peers", icon: "👥", badge: "Sector" },
+  { id: "news", label: "Filings & News", shortLabel: "Filings & News", icon: "📰", badge: "Updates" },
 ];
 
 export function StockDetailDossier({
@@ -79,9 +81,26 @@ export function StockDetailDossier({
   segments?: SegmentalRevenueResponse | null;
 }) {
   const [activeSection, setActiveSection] = useState<string>("overview");
+  const [isScrolled, setIsScrolled] = useState<boolean>(false);
   const observerRef = useRef<IntersectionObserver | null>(null);
+  const tabRefs = useRef<{ [key: string]: HTMLButtonElement | null }>({});
 
-  // Set up ScrollSpy IntersectionObserver
+  // Detect scroll offset to trigger compact header animation
+  useEffect(() => {
+    const handleScroll = () => {
+      const offset = window.scrollY || document.documentElement.scrollTop;
+      setIsScrolled(offset > 180);
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    handleScroll();
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+    };
+  }, []);
+
+  // Set up ScrollSpy IntersectionObserver for the 9 sections
   useEffect(() => {
     if (typeof window === "undefined" || !("IntersectionObserver" in window)) {
       return;
@@ -91,7 +110,18 @@ export function StockDetailDossier({
       const visible = entries.filter((entry) => entry.isIntersecting);
       if (visible.length > 0) {
         visible.sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        setActiveSection(visible[0].target.id);
+        const topId = visible[0].target.id;
+        setActiveSection(topId);
+
+        // Auto-scroll the horizontal active tab pill into view
+        const tabEl = tabRefs.current[topId];
+        if (tabEl) {
+          tabEl.scrollIntoView({
+            behavior: "smooth",
+            block: "nearest",
+            inline: "center",
+          });
+        }
       }
     };
 
@@ -115,7 +145,7 @@ export function StockDetailDossier({
     setActiveSection(id);
     const element = document.getElementById(id);
     if (element) {
-      const yOffset = -80;
+      const yOffset = -115; // Offset for sticky top bar
       const y = element.getBoundingClientRect().top + window.pageYOffset + yOffset;
       window.scrollTo({ top: y, behavior: "smooth" });
       if (history.pushState) {
@@ -125,346 +155,349 @@ export function StockDetailDossier({
   };
 
   return (
-    <div className="w-full">
-      {/* Mobile Sticky Navigation Pill Bar */}
-      <div className="lg:hidden sticky top-14 z-20 -mx-6 px-6 py-2.5 bg-base/95 backdrop-blur border-b border-border/80 overflow-x-auto flex items-center gap-2 scrollbar-none shadow-sm">
-        {DOSSIER_SECTIONS.map((sec) => {
-          const isActive = activeSection === sec.id;
-          return (
-            <button
-              key={sec.id}
-              onClick={() => scrollToSection(sec.id)}
-              className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-all press-scale flex items-center gap-1.5 ${
-                isActive
-                  ? "bg-accent text-accent-contrast font-semibold shadow-xs"
-                  : "bg-surface border border-border text-text-secondary hover:text-text-primary hover:bg-elevated"
-              }`}
-            >
-              <span>{sec.icon}</span>
-              <span>{sec.shortLabel}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Main Continuous Dossier Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 pt-6">
-        {/* Left Sticky Sidebar Index (Desktop) */}
-        <aside className="hidden lg:block lg:col-span-3">
-          <div className="sticky top-20 flex flex-col gap-4">
-            {/* Table of Contents Card */}
-            <div className="rounded-xl border border-border bg-surface p-4 shadow-sm">
-              <div className="flex items-center justify-between border-b border-border/60 pb-3 mb-3">
-                <span className="text-label font-bold uppercase tracking-wider text-text-secondary text-xs">
-                  Stock Dossier Index
-                </span>
-                <span className="rounded bg-accent/10 px-2 py-0.5 text-label font-mono text-accent text-xs font-semibold">
+    <div className="w-full flex flex-col gap-8">
+      {/* ============================================================ */}
+      {/* STICKY HORIZONTAL NAVIGATION BAR WITH SHIFT-UP COMPACT STOCK  */}
+      {/* ============================================================ */}
+      <div
+        className={`sticky top-0 z-30 -mx-6 px-6 sm:-mx-8 sm:px-8 bg-base/95 backdrop-blur-md border-b border-border/80 transition-all duration-300 shadow-sm`}
+      >
+        {/* Animated Compact Stock Strip (slides in smoothly when scrolled) */}
+        <div
+          className={`transition-all duration-300 ease-in-out overflow-hidden ${
+            isScrolled
+              ? "max-h-16 opacity-100 py-2 border-b border-border/60"
+              : "max-h-0 opacity-0 py-0"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-4">
+            {/* Left: Identity + Live CMP & Delta */}
+            <div className="flex items-center gap-3 min-w-0">
+              <CompanyLogo symbol={company.symbol} name={company.name} size={28} />
+              <div className="flex items-baseline gap-2 truncate">
+                <span className="font-display font-bold text-text-primary text-sm">
                   {company.symbol}
                 </span>
+                <span className="text-text-secondary text-xs truncate hidden sm:inline">
+                  {company.name}
+                </span>
               </div>
 
-              <nav aria-label="Stock Dossier Navigation" className="flex flex-col gap-1">
-                {DOSSIER_SECTIONS.map((sec) => {
-                  const isActive = activeSection === sec.id;
-                  return (
-                    <button
-                      key={sec.id}
-                      onClick={() => scrollToSection(sec.id)}
-                      className={`flex items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-all press-scale ${
-                        isActive
-                          ? "bg-accent/10 text-accent font-semibold border-l-2 border-accent pl-2.5 shadow-xs"
-                          : "text-text-secondary hover:text-text-primary hover:bg-elevated/60"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 truncate">
-                        <span className="text-sm">{sec.icon}</span>
-                        <span className="truncate">{sec.label}</span>
-                      </div>
-                      {sec.badge && (
-                        <span
-                          className={`rounded px-1.5 py-0.2 text-xs font-mono font-medium ${
-                            isActive
-                              ? "bg-accent text-accent-contrast"
-                              : "bg-elevated text-text-secondary text-xs"
-                          }`}
-                        >
-                          {sec.badge}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </nav>
-
-              {/* Quick Actions at bottom of Sidebar */}
-              <div className="mt-4 pt-3 border-t border-border/60 flex flex-col gap-2">
-                <FactsheetModal company={company} forensics={forensics} valuation={valuationModels} />
-                <a
-                  href={`/api/backend/companies/${encodeURIComponent(company.symbol)}/export-excel`}
-                  download
-                  className="w-full flex items-center justify-center gap-1.5 rounded-md border border-border bg-base px-3 py-1.5 text-label font-medium text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors text-xs press-scale"
-                  title="Download 10-Year Financial Statements and DCF valuation model in Excel (.xlsx)"
-                >
-                  <span>📊 10Y Excel Model</span>
-                </a>
-                <Link
-                  href="/compare?symbols="
-                  className="w-full flex items-center justify-center gap-1.5 rounded-md border border-border bg-base px-3 py-1.5 text-label font-medium text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors text-xs press-scale"
-                >
-                  <span>Open in Compare Studio →</span>
-                </Link>
+              {/* Live Price Tag */}
+              <div className="flex items-baseline gap-1.5 shrink-0 pl-2 border-l border-border/60">
+                <span className="font-bold tabular-nums text-text-primary text-sm">
+                  {formatCurrency(company.snapshot.cmp)}
+                </span>
+                {company.snapshot.day_change_pct !== null && (
+                  <span className="text-xs">
+                    <Delta value={company.snapshot.day_change_pct} format="percent" />
+                  </span>
+                )}
               </div>
             </div>
 
-            {/* Quick Summary Pill */}
-            <div className="rounded-lg border border-border/60 bg-base p-3 text-xs text-text-secondary leading-relaxed">
-              <span className="font-semibold text-text-primary block mb-0.5">Continuous Analysis View</span>
-              Scroll through all 9 sections or jump directly using the index on the left.
+            {/* Right: Quick Actions */}
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href={`/api/backend/companies/${encodeURIComponent(company.symbol)}/export-excel`}
+                download
+                className="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border bg-surface text-text-primary text-xs font-semibold hover:bg-elevated transition-colors"
+                title="Download 10Y Excel Model"
+              >
+                <span>📊</span>
+                <span>10Y Excel</span>
+              </a>
+              <FactsheetModal company={company} forensics={forensics} valuation={valuationModels} />
             </div>
           </div>
-        </aside>
+        </div>
 
-        {/* Right Main Dossier Content Stream */}
-        <div className="lg:col-span-9 space-y-12 pb-16">
-          {/* ============================================================ */}
-          {/* SECTION 1: OVERVIEW & LIVE PRICE CHART                       */}
-          {/* ============================================================ */}
-          <section id="overview" className="scroll-mt-20 flex flex-col gap-6">
-            <div className="flex items-center justify-between border-b border-border/80 pb-3">
-              <div className="flex items-center gap-2">
-                <span className="text-lg">📌</span>
-                <h2 className="font-display text-section-heading text-text-primary">
-                  Company Overview & Live Price Chart
-                </h2>
-              </div>
-              <span className="rounded bg-accent/10 px-2.5 py-0.5 text-label font-medium text-accent uppercase">
-                Section 1 of 9
-              </span>
+        {/* Horizontal Scrollable Tabs & ScrollSpy */}
+        <nav
+          role="tablist"
+          aria-label="Stock Dossier Navigation"
+          className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-2.5"
+        >
+          {DOSSIER_SECTIONS.map((sec) => {
+            const isActive = activeSection === sec.id;
+            return (
+              <button
+                key={sec.id}
+                ref={(el) => {
+                  tabRefs.current[sec.id] = el;
+                }}
+                role="tab"
+                id={`tab-${sec.id}`}
+                aria-selected={isActive}
+                aria-controls={sec.id}
+                onClick={() => scrollToSection(sec.id)}
+                className={`shrink-0 rounded-lg px-3 sm:px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-all press-scale flex items-center gap-1.5 select-none ${
+                  isActive
+                    ? "bg-accent text-accent-contrast font-semibold shadow-xs"
+                    : "bg-surface border border-border/70 text-text-secondary hover:text-text-primary hover:bg-elevated"
+                }`}
+              >
+                <span>{sec.icon}</span>
+                <span>{sec.label}</span>
+                {sec.badge && (
+                  <span
+                    className={`ml-1 rounded px-1.5 py-0.2 text-[10px] font-mono uppercase font-semibold hidden md:inline ${
+                      isActive
+                        ? "bg-accent-contrast/20 text-accent-contrast"
+                        : "bg-elevated text-text-secondary"
+                    }`}
+                  >
+                    {sec.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      {/* ============================================================ */}
+      {/* FULL-WIDTH CONTINUOUS DOSSIER SECTIONS                       */}
+      {/* ============================================================ */}
+      <div className="space-y-12 pb-16">
+        {/* ============================================================ */}
+        {/* SECTION 1: OVERVIEW & LIVE PRICE CHART                       */}
+        {/* ============================================================ */}
+        <section id="overview" className="scroll-mt-28 flex flex-col gap-6">
+          <div className="flex items-center justify-between border-b border-border/80 pb-3">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">📌</span>
+              <h2 className="font-display text-section-heading text-text-primary">
+                Company Overview & Live Price Chart
+              </h2>
             </div>
+            <span className="rounded bg-accent/10 px-2.5 py-0.5 text-label font-medium text-accent uppercase text-xs">
+              Section 1 of 9
+            </span>
+          </div>
 
-            {/* Quick Metrics Header */}
-            <SnapshotExtrasSection extras={company.snapshot_extras} />
+          {/* Quick Metrics Header */}
+          <SnapshotExtrasSection extras={company.snapshot_extras} />
 
-            {/* Main Interactive Lightweight-Charts Canvas */}
-            <div className="rounded-xl border border-border bg-surface p-4 sm:p-6 shadow-sm">
-              <PriceChart symbol={company.symbol} initialSeries={priceSeries} />
-            </div>
+          {/* Main Interactive Lightweight-Charts Canvas */}
+          <div className="rounded-xl border border-border bg-surface p-4 sm:p-6 shadow-sm">
+            <PriceChart symbol={company.symbol} initialSeries={priceSeries} />
+          </div>
 
-            {/* Factor Scores & Quantitative Radar */}
-            {forensics && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="rounded-xl border border-border bg-surface p-5 flex flex-col justify-between">
-                  <div>
-                    <span className="text-label font-bold uppercase text-text-secondary text-xs">
-                      Institutional Factor Scores
-                    </span>
-                    <h3 className="font-display text-card-heading text-text-primary mt-1 mb-3">
-                      QVGM Factor Grade Matrix
-                    </h3>
-                    <QVGMBadges qvgm={forensics.qvgm_scores} />
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-border bg-surface p-5">
+          {/* Factor Scores & Quantitative Radar */}
+          {forensics && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="rounded-xl border border-border bg-surface p-5 flex flex-col justify-between">
+                <div>
                   <span className="text-label font-bold uppercase text-text-secondary text-xs">
-                    5-Axis Quantitative Radar
+                    Institutional Factor Scores
                   </span>
                   <h3 className="font-display text-card-heading text-text-primary mt-1 mb-3">
-                    Relative Strength Profile
+                    QVGM Factor Grade Matrix
                   </h3>
-                  <IndiRadarScorecard qvgm={forensics.qvgm_scores} forensics={forensics} />
+                  <QVGMBadges qvgm={forensics.qvgm_scores} />
                 </div>
               </div>
-            )}
 
-            {/* Segmental Revenue Breakdown (if available) */}
-            {segments && <SegmentalRevenueBreakdown data={segments} />}
-          </section>
-
-          {/* ============================================================ */}
-          {/* SECTION 2: INTRINSIC VALUATION & DCF MATRIX                  */}
-          {/* ============================================================ */}
-          <section id="valuation" className="scroll-mt-20 flex flex-col gap-6 pt-4 border-t border-border/60">
-            <div className="flex items-center justify-between border-b border-border/80 pb-3">
-              <div className="flex items-center gap-2">
-                <span className="text-lg">💎</span>
-                <h2 className="font-display text-section-heading text-text-primary">
-                  Intrinsic Valuation Models & DCF Sensitivity Matrix
-                </h2>
-              </div>
-              <span className="rounded bg-accent/10 px-2.5 py-0.5 text-label font-medium text-accent uppercase">
-                Section 2 of 9
-              </span>
-            </div>
-
-            {/* DCF Sensitivity Calculator with Live Sliders */}
-            {valuationModels && <DcfCalculator initialData={valuationModels} symbol={company.symbol} />}
-
-            {/* Historical Valuation Bands Corridor */}
-            {valuationBands && (
               <div className="rounded-xl border border-border bg-surface p-5">
-                <ValuationBandsChart data={valuationBands} />
+                <span className="text-label font-bold uppercase text-text-secondary text-xs">
+                  5-Axis Quantitative Radar
+                </span>
+                <h3 className="font-display text-card-heading text-text-primary mt-1 mb-3">
+                  Relative Strength Profile
+                </h3>
+                <IndiRadarScorecard qvgm={forensics.qvgm_scores} forensics={forensics} />
               </div>
-            )}
-
-            {/* Multi-Year Valuation History Table */}
-            <ValuationHistory
-              history={company.valuation_history}
-              computed={company.valuation_history_computed}
-            />
-          </section>
-
-          {/* ============================================================ */}
-          {/* SECTION 3: ANALYST CONSENSUS & FORECASTS                     */}
-          {/* ============================================================ */}
-          <section id="analyst" className="scroll-mt-20 flex flex-col gap-6 pt-4 border-t border-border/60">
-            <div className="flex items-center justify-between border-b border-border/80 pb-3">
-              <div className="flex items-center gap-2">
-                <span className="text-lg">🎯</span>
-                <h2 className="font-display text-section-heading text-text-primary">
-                  Analyst Consensus, Price Targets & Forecasts
-                </h2>
-              </div>
-              <span className="rounded bg-accent/10 px-2.5 py-0.5 text-label font-medium text-accent uppercase">
-                Section 3 of 9
-              </span>
             </div>
+          )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <AnalystConsensus consensus={analyst?.consensus} />
-              <RiskMeterWidget riskMeter={analyst?.risk_meter} />
+          {/* Segmental Revenue Breakdown (if available) */}
+          {segments && <SegmentalRevenueBreakdown data={segments} />}
+        </section>
+
+        {/* ============================================================ */}
+        {/* SECTION 2: INTRINSIC VALUATION & DCF MATRIX                  */}
+        {/* ============================================================ */}
+        <section id="valuation" className="scroll-mt-28 flex flex-col gap-6 pt-4 border-t border-border/60">
+          <div className="flex items-center justify-between border-b border-border/80 pb-3">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">💎</span>
+              <h2 className="font-display text-section-heading text-text-primary">
+                Intrinsic Valuation Models & DCF Sensitivity Matrix
+              </h2>
             </div>
-            <TargetPriceSection targetPrice={analyst?.target_price} cmp={company.snapshot?.cmp} />
-            <ForecastsTable forecastsData={forecasts} />
-          </section>
+            <span className="rounded bg-accent/10 px-2.5 py-0.5 text-label font-medium text-accent uppercase text-xs">
+              Section 2 of 9
+            </span>
+          </div>
 
-          {/* ============================================================ */}
-          {/* SECTION 4: FORENSIC ACCOUNTING & HEALTH                      */}
-          {/* ============================================================ */}
-          <section id="forensics" className="scroll-mt-20 flex flex-col gap-6 pt-4 border-t border-border/60">
-            <div className="flex items-center justify-between border-b border-border/80 pb-3">
-              <div className="flex items-center gap-2">
-                <span className="text-lg">🔍</span>
-                <h2 className="font-display text-section-heading text-text-primary">
-                  Forensic Accounting Audit & Solvency Risk
-                </h2>
-              </div>
-              <span className="rounded bg-accent/10 px-2.5 py-0.5 text-label font-medium text-accent uppercase">
-                Section 4 of 9
-              </span>
+          {/* DCF Sensitivity Calculator with Live Sliders */}
+          {valuationModels && <DcfCalculator initialData={valuationModels} symbol={company.symbol} />}
+
+          {/* Historical Valuation Bands Corridor */}
+          {valuationBands && (
+            <div className="rounded-xl border border-border bg-surface p-5">
+              <ValuationBandsChart data={valuationBands} />
             </div>
+          )}
 
-            {forensics && <FinancialHealthSummary health={forensics.financial_health} />}
-            {forensics && <ForensicScorecard forensics={forensics} />}
-          </section>
+          {/* Multi-Year Valuation History Table */}
+          <ValuationHistory
+            history={company.valuation_history}
+            computed={company.valuation_history_computed}
+          />
+        </section>
 
-          {/* ============================================================ */}
-          {/* SECTION 5: FINANCIAL STATEMENTS & DUPONT                     */}
-          {/* ============================================================ */}
-          <section id="financials" className="scroll-mt-20 flex flex-col gap-6 pt-4 border-t border-border/60">
-            <div className="flex items-center justify-between border-b border-border/80 pb-3">
-              <div className="flex items-center gap-2">
-                <span className="text-lg">📊</span>
-                <h2 className="font-display text-section-heading text-text-primary">
-                  10-Year Financial Statements & DuPont ROE Breakdown
-                </h2>
-              </div>
-              <span className="rounded bg-accent/10 px-2.5 py-0.5 text-label font-medium text-accent uppercase">
-                Section 5 of 9
-              </span>
+        {/* ============================================================ */}
+        {/* SECTION 3: ANALYST CONSENSUS & FORECASTS                     */}
+        {/* ============================================================ */}
+        <section id="analyst" className="scroll-mt-28 flex flex-col gap-6 pt-4 border-t border-border/60">
+          <div className="flex items-center justify-between border-b border-border/80 pb-3">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">🎯</span>
+              <h2 className="font-display text-section-heading text-text-primary">
+                Analyst Consensus, Price Targets & Forecasts
+              </h2>
             </div>
+            <span className="rounded bg-accent/10 px-2.5 py-0.5 text-label font-medium text-accent uppercase text-xs">
+              Section 3 of 9
+            </span>
+          </div>
 
-            {/* Income Statement, Balance Sheet, Cash Flows */}
-            <FinancialsTable financials={company.financials} />
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <AnalystConsensus consensus={analyst?.consensus} />
+            <RiskMeterWidget riskMeter={analyst?.risk_meter} />
+          </div>
+          <TargetPriceSection targetPrice={analyst?.target_price} cmp={company.snapshot?.cmp} />
+          <ForecastsTable forecastsData={forecasts} />
+        </section>
 
-            {/* 3-Stage & 5-Stage DuPont ROE Decomposition */}
-            <DuPontBreakdown dupont={company.dupont} />
-          </section>
-
-          {/* ============================================================ */}
-          {/* SECTION 6: SHAREHOLDING PATTERN & PLEDGING                   */}
-          {/* ============================================================ */}
-          <section id="shareholding" className="scroll-mt-20 flex flex-col gap-6 pt-4 border-t border-border/60">
-            <div className="flex items-center justify-between border-b border-border/80 pb-3">
-              <div className="flex items-center gap-2">
-                <span className="text-lg">🏛️</span>
-                <h2 className="font-display text-section-heading text-text-primary">
-                  Institutional Shareholding Evolution & Promoter Pledging
-                </h2>
-              </div>
-              <span className="rounded bg-accent/10 px-2.5 py-0.5 text-label font-medium text-accent uppercase">
-                Section 6 of 9
-              </span>
+        {/* ============================================================ */}
+        {/* SECTION 4: FORENSIC ACCOUNTING & HEALTH                      */}
+        {/* ============================================================ */}
+        <section id="forensics" className="scroll-mt-28 flex flex-col gap-6 pt-4 border-t border-border/60">
+          <div className="flex items-center justify-between border-b border-border/80 pb-3">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">🔍</span>
+              <h2 className="font-display text-section-heading text-text-primary">
+                Forensic Accounting Audit & Solvency Risk
+              </h2>
             </div>
+            <span className="rounded bg-accent/10 px-2.5 py-0.5 text-label font-medium text-accent uppercase text-xs">
+              Section 4 of 9
+            </span>
+          </div>
 
-            <ShareholdingTrend shareholding={company.shareholding} />
-          </section>
+          {forensics && <FinancialHealthSummary health={forensics.financial_health} />}
+          {forensics && <ForensicScorecard forensics={forensics} />}
+        </section>
 
-          {/* ============================================================ */}
-          {/* SECTION 7: CORPORATE ACTIONS & DIVIDENDS                     */}
-          {/* ============================================================ */}
-          <section id="corporate" className="scroll-mt-20 flex flex-col gap-6 pt-4 border-t border-border/60">
-            <div className="flex items-center justify-between border-b border-border/80 pb-3">
-              <div className="flex items-center gap-2">
-                <span className="text-lg">📋</span>
-                <h2 className="font-display text-section-heading text-text-primary">
-                  Corporate Actions, Dividends, Splits & Bonus Issues
-                </h2>
-              </div>
-              <span className="rounded bg-accent/10 px-2.5 py-0.5 text-label font-medium text-accent uppercase">
-                Section 7 of 9
-              </span>
+        {/* ============================================================ */}
+        {/* SECTION 5: FINANCIAL STATEMENTS & DUPONT                     */}
+        {/* ============================================================ */}
+        <section id="financials" className="scroll-mt-28 flex flex-col gap-6 pt-4 border-t border-border/60">
+          <div className="flex items-center justify-between border-b border-border/80 pb-3">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">📊</span>
+              <h2 className="font-display text-section-heading text-text-primary">
+                10-Year Financial Statements & DuPont ROE Breakdown
+              </h2>
             </div>
+            <span className="rounded bg-accent/10 px-2.5 py-0.5 text-label font-medium text-accent uppercase text-xs">
+              Section 5 of 9
+            </span>
+          </div>
 
-            <DividendHistory records={company.dividend_history} />
-            <CorporateActionsTimeline actions={company.corporate_actions} />
-          </section>
+          {/* Income Statement, Balance Sheet, Cash Flows */}
+          <FinancialsTable financials={company.financials} />
 
-          {/* ============================================================ */}
-          {/* SECTION 8: PEER & SECTOR COMPARISON                          */}
-          {/* ============================================================ */}
-          <section id="peers" className="scroll-mt-20 flex flex-col gap-6 pt-4 border-t border-border/60">
-            <div className="flex items-center justify-between border-b border-border/80 pb-3">
-              <div className="flex items-center gap-2">
-                <span className="text-lg">👥</span>
-                <h2 className="font-display text-section-heading text-text-primary">
-                  Peer Comparison & Sector Valuation Spread
-                </h2>
-              </div>
-              <span className="rounded bg-accent/10 px-2.5 py-0.5 text-label font-medium text-accent uppercase">
-                Section 8 of 9
-              </span>
+          {/* 3-Stage & 5-Stage DuPont ROE Decomposition */}
+          <DuPontBreakdown dupont={company.dupont} />
+        </section>
+
+        {/* ============================================================ */}
+        {/* SECTION 6: SHAREHOLDING PATTERN & PLEDGING                   */}
+        {/* ============================================================ */}
+        <section id="shareholding" className="scroll-mt-28 flex flex-col gap-6 pt-4 border-t border-border/60">
+          <div className="flex items-center justify-between border-b border-border/80 pb-3">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">🏛️</span>
+              <h2 className="font-display text-section-heading text-text-primary">
+                Institutional Shareholding Evolution & Promoter Pledging
+              </h2>
             </div>
+            <span className="rounded bg-accent/10 px-2.5 py-0.5 text-label font-medium text-accent uppercase text-xs">
+              Section 6 of 9
+            </span>
+          </div>
 
-            <PeerComparison
-              peers={company.peers}
-              industry={company.industry}
-              percentiles={company.peer_percentiles}
-            />
-          </section>
+          <ShareholdingTrend shareholding={company.shareholding} />
+        </section>
 
-          {/* ============================================================ */}
-          {/* SECTION 9: REGULATORY FILINGS & NEWS                         */}
-          {/* ============================================================ */}
-          <section id="news" className="scroll-mt-20 flex flex-col gap-6 pt-4 border-t border-border/60">
-            <div className="flex items-center justify-between border-b border-border/80 pb-3">
-              <div className="flex items-center gap-2">
-                <span className="text-lg">📰</span>
-                <h2 className="font-display text-section-heading text-text-primary">
-                  Regulatory Corporate Filings & Curated News
-                </h2>
-              </div>
-              <span className="rounded bg-accent/10 px-2.5 py-0.5 text-label font-medium text-accent uppercase">
-                Section 9 of 9
-              </span>
+        {/* ============================================================ */}
+        {/* SECTION 7: CORPORATE ACTIONS & DIVIDENDS                     */}
+        {/* ============================================================ */}
+        <section id="corporate" className="scroll-mt-28 flex flex-col gap-6 pt-4 border-t border-border/60">
+          <div className="flex items-center justify-between border-b border-border/80 pb-3">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">📋</span>
+              <h2 className="font-display text-section-heading text-text-primary">
+                Corporate Actions, Dividends, Splits & Bonus Issues
+              </h2>
             </div>
+            <span className="rounded bg-accent/10 px-2.5 py-0.5 text-label font-medium text-accent uppercase text-xs">
+              Section 7 of 9
+            </span>
+          </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <NewsFeed news={company.news} />
-              <Announcements records={company.announcements} />
+          <DividendHistory records={company.dividend_history} />
+          <CorporateActionsTimeline actions={company.corporate_actions} />
+        </section>
+
+        {/* ============================================================ */}
+        {/* SECTION 8: PEER & SECTOR COMPARISON                          */}
+        {/* ============================================================ */}
+        <section id="peers" className="scroll-mt-28 flex flex-col gap-6 pt-4 border-t border-border/60">
+          <div className="flex items-center justify-between border-b border-border/80 pb-3">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">👥</span>
+              <h2 className="font-display text-section-heading text-text-primary">
+                Peer Comparison & Sector Valuation Spread
+              </h2>
             </div>
-          </section>
-        </div>
+            <span className="rounded bg-accent/10 px-2.5 py-0.5 text-label font-medium text-accent uppercase text-xs">
+              Section 8 of 9
+            </span>
+          </div>
+
+          <PeerComparison
+            peers={company.peers}
+            industry={company.industry}
+            percentiles={company.peer_percentiles}
+          />
+        </section>
+
+        {/* ============================================================ */}
+        {/* SECTION 9: REGULATORY FILINGS & NEWS                         */}
+        {/* ============================================================ */}
+        <section id="news" className="scroll-mt-28 flex flex-col gap-6 pt-4 border-t border-border/60">
+          <div className="flex items-center justify-between border-b border-border/80 pb-3">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">📰</span>
+              <h2 className="font-display text-section-heading text-text-primary">
+                Regulatory Corporate Filings & Curated News
+              </h2>
+            </div>
+            <span className="rounded bg-accent/10 px-2.5 py-0.5 text-label font-medium text-accent uppercase text-xs">
+              Section 9 of 9
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <NewsFeed news={company.news} />
+            <Announcements records={company.announcements} />
+          </div>
+        </section>
       </div>
     </div>
   );

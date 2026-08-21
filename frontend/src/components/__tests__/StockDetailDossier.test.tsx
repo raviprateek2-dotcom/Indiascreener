@@ -50,7 +50,7 @@ describe("StockDetailDossier", () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
 
-  it("renders continuous scroll dossier with sticky left heading index and all 9 sections", () => {
+  it("renders full-width continuous scroll dossier with sticky horizontal navigation and all 9 sections", () => {
     const company = makeCompany();
     const priceSeries = makePriceSeries();
     const mockValuation = {
@@ -97,17 +97,16 @@ describe("StockDetailDossier", () => {
       />,
     );
 
-    // Check Index navigation headings
-    expect(screen.getByText("Stock Dossier Index")).toBeInTheDocument();
-    expect(screen.getByText("Overview & Price Chart")).toBeInTheDocument();
-    expect(screen.getByText("Intrinsic Valuation & DCF")).toBeInTheDocument();
-    expect(screen.getByText("Analyst Consensus & Targets")).toBeInTheDocument();
-    expect(screen.getByText("Forensic Audit & Health")).toBeInTheDocument();
-    expect(screen.getByText("Financial Statements & DuPont")).toBeInTheDocument();
-    expect(screen.getByText("Shareholding & Pledging")).toBeInTheDocument();
-    expect(screen.getByText("Corporate Actions & Dividends")).toBeInTheDocument();
-    expect(screen.getByText("Peer & Sector Comparison")).toBeInTheDocument();
-    expect(screen.getByText("Regulatory Filings & News")).toBeInTheDocument();
+    // Check Horizontal Navigation Tabs
+    expect(screen.getByRole("tab", { name: /Overview & Chart/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Valuation & DCF/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Analyst Targets/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Forensic Health/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Financials & DuPont/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Shareholding/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Corporate Actions/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Peer Comparison/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Filings & News/i })).toBeInTheDocument();
 
     // Verify all major analytical section containers are rendered in continuous DOM
     expect(screen.getByTestId("mock-price-chart")).toBeInTheDocument();
@@ -122,14 +121,14 @@ describe("StockDetailDossier", () => {
     expect(screen.getByTestId("mock-news-feed")).toBeInTheDocument();
   });
 
-  it("handles clicking on sidebar index items to trigger smooth scroll", () => {
+  it("handles clicking on horizontal tab items to trigger smooth scroll", () => {
     const company = makeCompany();
     const priceSeries = makePriceSeries();
 
     render(<StockDetailDossier company={company} priceSeries={priceSeries} />);
 
-    const valBtn = screen.getByRole("button", { name: /Intrinsic Valuation & DCF/i });
-    fireEvent.click(valBtn);
+    const valTab = screen.getByRole("tab", { name: /Valuation & DCF/i });
+    fireEvent.click(valTab);
 
     expect(window.scrollTo).toHaveBeenCalled();
   });

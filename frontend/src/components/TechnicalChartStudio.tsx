@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useMemo } from "react";
-import type { PriceSeries, PricePoint } from "@/lib/types";
-import { formatCurrency, formatPercent, formatDate } from "@/lib/format";
+import type { PriceSeries } from "@/lib/types";
+import { formatDate } from "@/lib/format";
 import { PriceChart } from "./PriceChart";
 
 interface TechnicalChartStudioProps {

@@ -58,7 +58,7 @@ export function LearningTracksDeck() {
       </div>
 
       {/* Active Track Detail Deck */}
-      <div className="rounded-xl border border-border bg-surface p-6 flex flex-col gap-6">
+      <div id={`track-${activeTrack.id}`} className="rounded-xl border border-border bg-surface p-6 flex flex-col gap-6 scroll-mt-24">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/50 pb-4">
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">

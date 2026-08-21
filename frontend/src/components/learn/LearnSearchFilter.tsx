@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { ArticleSummary, GlossaryListItem } from "@/lib/types";
 import { LearningTracksDeck } from "./LearningTracksDeck";
+import { LearningJourneyHero } from "./LearningJourneyHero";
+import { InvestorProfileSurvey } from "./InvestorProfileSurvey";
 import { DuPontSimulator } from "./DuPontSimulator";
 import { ReverseDcfSimulator } from "./ReverseDcfSimulator";
 import { WorkingCapitalSimulator } from "./WorkingCapitalSimulator";
 import { PiotroskiChecklist } from "./PiotroskiChecklist";
 
-export type LearnTab = "tracks" | "guides" | "simulators" | "glossary";
+export type LearnTab = "tracks" | "survey" | "simulators" | "guides" | "glossary";
 
 interface LearnSearchFilterProps {
   articles: ArticleSummary[];
@@ -22,10 +24,11 @@ const CATEGORIES = [
   { id: "all", label: "All Categories" },
   { id: "fundamentals", label: "Fundamentals" },
   { id: "valuation", label: "Valuation" },
-  { id: "technicals", label: "Technicals" },
+  { id: "technical", label: "Technical" },
   { id: "shareholding", label: "Shareholding" },
-  { id: "corporate", label: "Corporate Actions" },
+  { id: "corporate-actions", label: "Corporate Actions" },
   { id: "funds", label: "Mutual Funds" },
+  { id: "forensics", label: "Forensic Audit" },
   { id: "screener", label: "Screening" },
 ];
 
@@ -71,17 +74,20 @@ export function LearnSearchFilter({
   }, [glossaryTerms, searchQuery, selectedCategory]);
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-10">
+      {/* Academy Journey Hero Header */}
+      <LearningJourneyHero totalArticles={articles.length} />
+
       {/* Search Bar & Instant Filters */}
       <div className="flex flex-col items-center gap-4">
-        <div className="relative w-full max-w-xl">
+        <div className="relative w-full max-w-2xl">
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search financial terms, formulas, guides (e.g. ROE, P/E, DCF, Piotroski)..."
+            placeholder="Search 20 masterclasses, 86 glossary terms, formulas (e.g. ROE, DCF, Piotroski, WACC)..."
             aria-label="Search financial terms and guides"
-            className="w-full rounded-xl border border-border bg-surface px-4 py-3 pl-11 text-body text-text-primary placeholder:text-text-secondary focus:border-accent focus:outline-none shadow-sm"
+            className="w-full rounded-xl border border-border bg-surface px-4 py-3.5 pl-11 text-body text-text-primary placeholder:text-text-secondary focus:border-accent focus:outline-none shadow-sm"
           />
           <svg
             width="18"
@@ -90,7 +96,7 @@ export function LearnSearchFilter({
             fill="none"
             stroke="currentColor"
             strokeWidth="2"
-            className="absolute left-4 top-3.5 text-text-secondary"
+            className="absolute left-4 top-4 text-text-secondary"
           >
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
@@ -111,6 +117,19 @@ export function LearnSearchFilter({
             }`}
           >
             🎓 Guided Learning Tracks
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "survey"}
+            onClick={() => setActiveTab("survey")}
+            className={`rounded-lg px-4 py-2 text-label font-medium transition-all press-scale ${
+              activeTab === "survey"
+                ? "bg-accent text-accent-contrast shadow-sm"
+                : "bg-surface border border-border text-text-secondary hover:text-text-primary hover:bg-elevated"
+            }`}
+          >
+            🧭 Investor Risk Survey
           </button>
           <button
             type="button"
@@ -176,9 +195,17 @@ export function LearnSearchFilter({
       </div>
 
       {/* Tab 1: Learning Tracks */}
-      {activeTab === "tracks" && <LearningTracksDeck />}
+      {activeTab === "tracks" && (
+        <div className="flex flex-col gap-10">
+          <LearningTracksDeck />
+          <InvestorProfileSurvey />
+        </div>
+      )}
 
-      {/* Tab 2: Interactive Simulators */}
+      {/* Tab 2: Investor Risk Survey */}
+      {activeTab === "survey" && <InvestorProfileSurvey />}
+
+      {/* Tab 3: Interactive Simulators */}
       {activeTab === "simulators" && (
         <div className="flex flex-col gap-8">
           <div className="flex flex-col gap-1">
@@ -196,14 +223,14 @@ export function LearnSearchFilter({
         </div>
       )}
 
-      {/* Tab 3: Core Guides */}
+      {/* Tab 4: Core Guides */}
       {activeTab === "guides" && (
         <section className="flex flex-col gap-6" aria-labelledby="guides-heading">
           <div className="flex items-center justify-between">
             <h2 id="guides-heading" className="font-display text-section-heading text-text-primary">
-              Core Guides & Articles
+              Institutional Masterclasses & Guides
             </h2>
-            <span className="text-label text-text-secondary">
+            <span className="text-label text-text-secondary font-mono">
               {filteredArticles.length} {filteredArticles.length === 1 ? "guide" : "guides"}
             </span>
           </div>
@@ -224,32 +251,35 @@ export function LearnSearchFilter({
                 >
                   <div className="flex flex-col gap-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="rounded bg-elevated px-2.5 py-0.5 text-label font-medium uppercase text-text-secondary group-hover:text-text-primary transition-colors">
+                      <span className="rounded bg-accent/10 px-2.5 py-0.5 text-label font-medium uppercase text-accent group-hover:bg-accent group-hover:text-accent-contrast transition-colors">
                         {article.category ?? "Guide"}
                       </span>
-                      <span className="text-label text-text-secondary text-xs">5 min read</span>
+                      <span className="text-label text-text-secondary text-xs">5-8 min read</span>
                     </div>
                     <h3 className="font-display text-card-heading text-text-primary group-hover:text-accent transition-colors">
                       {article.title}
                     </h3>
                     <p className="text-caption text-text-secondary line-clamp-2 leading-relaxed">
-                      Practical breakdown of {article.title.toLowerCase()} with real Indian stock market context.
+                      Institutional deep dive into {article.title.toLowerCase()} with mathematical formulations and real Indian market case studies.
                     </p>
                   </div>
 
-                  <div className="mt-4 flex items-center gap-1.5 text-label font-medium text-text-primary group-hover:text-accent transition-colors pt-3 border-t border-border/40">
-                    <span>Read guide</span>
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      className="transition-transform group-hover:translate-x-1"
-                    >
-                      <polyline points="9 18 15 12 9 6"></polyline>
-                    </svg>
+                  <div className="mt-4 flex items-center justify-between text-label font-medium text-text-primary group-hover:text-accent transition-colors pt-3 border-t border-border/40">
+                    <span className="text-xs text-text-secondary font-mono">Interactive Quiz Included</span>
+                    <div className="flex items-center gap-1">
+                      <span>Read Guide</span>
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        className="transition-transform group-hover:translate-x-1"
+                      >
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                      </svg>
+                    </div>
                   </div>
                 </Link>
               ))}
@@ -258,14 +288,14 @@ export function LearnSearchFilter({
         </section>
       )}
 
-      {/* Tab 4: Financial Glossary */}
+      {/* Tab 5: Financial Glossary */}
       {activeTab === "glossary" && (
         <section className="flex flex-col gap-6" aria-labelledby="glossary-heading">
           <div className="flex items-center justify-between">
             <h2 id="glossary-heading" className="font-display text-section-heading text-text-primary">
               Financial Metrics & Ratio Glossary
             </h2>
-            <span className="text-label text-text-secondary">
+            <span className="text-label text-text-secondary font-mono">
               {filteredGlossary.length} {filteredGlossary.length === 1 ? "term" : "terms"}
             </span>
           </div>

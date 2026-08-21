@@ -9,6 +9,8 @@ import { ArticleQuiz } from "@/components/learn/ArticleQuiz";
 import { LiveStockCaseStudy } from "@/components/learn/LiveStockCaseStudy";
 import { DuPontSimulator } from "@/components/learn/DuPontSimulator";
 import { WorkingCapitalSimulator } from "@/components/learn/WorkingCapitalSimulator";
+import { ReverseDcfSimulator } from "@/components/learn/ReverseDcfSimulator";
+import { PiotroskiChecklist } from "@/components/learn/PiotroskiChecklist";
 import { ARTICLE_QUIZZES, CASE_STUDIES } from "@/components/learn/learnData";
 import { fetchArticleDetail, fetchArticleList } from "@/lib/api";
 
@@ -107,15 +109,27 @@ export default async function LearnArticlePage({ params }: PageProps) {
       </article>
 
       {/* Topic-Specific Interactive Simulators */}
-      {slug === "understanding-pe-pb-ratios" ? (
+      {slug === "dupont-analysis-5-stage" || slug === "roe-and-roce" || slug === "pe-and-pb" ? (
         <div className="my-8">
           <DuPontSimulator />
         </div>
       ) : null}
 
-      {slug === "reading-financial-statements" ? (
+      {slug === "reading-a-cash-flow-statement" || slug === "understanding-the-balance-sheet" ? (
         <div className="my-8">
           <WorkingCapitalSimulator />
+        </div>
+      ) : null}
+
+      {slug === "reverse-dcf-growth-expectations" || slug === "dcf-valuation-and-intrinsic-value" ? (
+        <div className="my-8">
+          <ReverseDcfSimulator />
+        </div>
+      ) : null}
+
+      {slug === "forensic-accounting-beneish-piotroski-altman" || slug === "debt-leverage-and-equity-multiplier" ? (
+        <div className="my-8">
+          <PiotroskiChecklist />
         </div>
       ) : null}
 

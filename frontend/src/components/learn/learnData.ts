@@ -1,5 +1,6 @@
 /**
  * Static educational metadata, quizzes, case studies, and track curriculum for IndiScreener Academy.
+ * All slugs match the 20 seeded masterclass articles in content.learn_articles.
  */
 
 export type LearningTrack = {
@@ -49,9 +50,14 @@ export const LEARNING_TRACKS: LearningTrack[] = [
     level: "Beginner",
     duration: "25 mins · 4 Guides",
     description:
-      "Master how financial markets work, core valuation multiples (P/E, P/B), market capitalization, and dividend metrics.",
+      "Master how financial markets work, core valuation multiples (P/E, P/B), market capitalization, and dividend mechanics.",
     competency: "Understand key valuation multiples and evaluate basic stock prices with zero speculation.",
-    moduleSlugs: ["how-screening-works", "reading-financial-statements", "understanding-pe-pb-ratios", "corporate-actions-explained"],
+    moduleSlugs: [
+      "how-screening-works",
+      "pe-and-pb",
+      "market-capitalisation",
+      "what-corporate-actions-are",
+    ],
   },
   {
     id: "financial-mastery",
@@ -62,7 +68,12 @@ export const LEARNING_TRACKS: LearningTrack[] = [
     description:
       "Deconstruct Profit & Loss, Balance Sheets, Cash Flows, Working Capital, and the 5-stage DuPont ROE decomposition.",
     competency: "Connect financial statements, detect accrual cash flow drag, and analyze capital efficiency.",
-    moduleSlugs: ["reading-financial-statements", "understanding-pe-pb-ratios", "shareholding-patterns-and-promoter-pledging", "mutual-funds-and-nav-basics"],
+    moduleSlugs: [
+      "how-to-read-a-pl",
+      "understanding-the-balance-sheet",
+      "reading-a-cash-flow-statement",
+      "dupont-analysis-5-stage",
+    ],
   },
   {
     id: "forensic-risk",
@@ -73,7 +84,11 @@ export const LEARNING_TRACKS: LearningTrack[] = [
     description:
       "Learn forensic accounting techniques: Piotroski F-Score, Altman Z''-Score distress zones, promoter pledging, and red flags.",
     competency: "Spot corporate governance risks, accounting manipulation, and balance sheet distress before the market.",
-    moduleSlugs: ["shareholding-patterns-and-promoter-pledging", "reading-financial-statements", "how-screening-works"],
+    moduleSlugs: [
+      "forensic-accounting-beneish-piotroski-altman",
+      "debt-leverage-and-equity-multiplier",
+      "shareholding-patterns-and-pledging",
+    ],
   },
   {
     id: "intrinsic-valuation",
@@ -84,18 +99,27 @@ export const LEARNING_TRACKS: LearningTrack[] = [
     description:
       "Master Discounted Cash Flow (DCF), Reverse DCF implied growth rates, Graham Number, and Peter Lynch fair value.",
     competency: "Calculate fair intrinsic value and margin of safety independently without relying on broker tips.",
-    moduleSlugs: ["understanding-pe-pb-ratios", "reading-financial-statements", "how-screening-works"],
+    moduleSlugs: [
+      "dcf-valuation-and-intrinsic-value",
+      "reverse-dcf-growth-expectations",
+      "roe-and-roce",
+    ],
   },
   {
     id: "technical-momentum",
     title: "Technical Momentum & Sector Rotation",
     badge: "Track 5",
     level: "Active Trader",
-    duration: "25 mins · 3 Guides",
+    duration: "30 mins · 4 Guides",
     description:
       "Understand candlestick anatomy, multi-timeframe moving averages (50/200 DMA), RSI, MACD, and Relative Rotation Graphs (RRG).",
     competency: "Identify high-probability technical setups with strict volume confirmation and sector alpha.",
-    moduleSlugs: ["candlestick-patterns-and-volume", "how-screening-works", "corporate-actions-explained"],
+    moduleSlugs: [
+      "candlestick-patterns",
+      "moving-averages-rsi-macd",
+      "relative-rotation-graphs-sector-alpha",
+      "52-week-highs-and-lows",
+    ],
   },
 ];
 
@@ -141,129 +165,258 @@ export const ARTICLE_QUIZZES: Record<string, QuizQuestion[]> = {
         "Nesting logic allows multi-dimensional factor screening, such as demanding debt discipline while accepting either valuation discount or high profitability.",
     },
   ],
-  "reading-financial-statements": [
+  "how-to-read-a-pl": [
     {
       id: "q1",
-      question: "If a company's Net Profit (PAT) is growing at 25% YoY but Cash Flow from Operations (CFO) is consistently negative, what is the most likely cause?",
+      question: "What is the primary difference between Operating Profit (EBITDA) and Net Profit (PAT)?",
       options: [
-        "The company is paying too much dividend to shareholders",
-        "Revenue is locked up in uncollected trade receivables or unsold inventory (accrual drag)",
-        "Depreciation was calculated using the wrong method",
-        "The company issued bonus shares during the year",
+        "EBITDA includes tax payments while PAT excludes them",
+        "EBITDA reflects core cash operating performance before depreciation, interest, and taxes; PAT is the bottom-line residual for shareholders",
+        "EBITDA is calculated by the exchange while PAT is calculated by auditors",
+        "EBITDA only includes dividend receipts",
       ],
       correctIndex: 1,
       explanation:
-        "When PAT significantly exceeds CFO over multi-year periods, accounting profits have not been converted into real cash, often due to aggressive credit sales or inventory buildup.",
+        "EBITDA isolates operational profitability without financing structure (interest), capital intensity (depreciation), or tax variations.",
     },
     {
       id: "q2",
-      question: "Which financial statement provides a snapshot of a company's financial position at a single specific point in time?",
+      question: "If a company reports a 40% surge in Net Profit but Operating Profit is flat, what is the most likely driver?",
       options: [
-        "Profit and Loss Statement (P&L)",
-        "Cash Flow Statement",
-        "Balance Sheet",
-        "Statement of Changes in Equity",
-      ],
-      correctIndex: 2,
-      explanation:
-        "The Balance Sheet is a point-in-time snapshot (e.g. as of March 31st), whereas the P&L and Cash Flow statements measure flows over a period of time (e.g. full fiscal year).",
-    },
-    {
-      id: "q3",
-      question: "In the 3-statement link, how does Capital Expenditure (CapEx) from the Cash Flow Statement impact the Balance Sheet?",
-      options: [
-        "It reduces Current Liabilities and increases Retained Earnings",
-        "It increases Gross Property, Plant & Equipment (Fixed Assets) and reduces Cash",
-        "It directly increases Net Profit on the Income Statement",
-        "It increases Share Capital",
+        "Higher core sales volume",
+        "One-off exceptional or other non-operating income (e.g., land sale, treasury gains)",
+        "A decrease in total shares outstanding",
+        "Higher raw material costs",
       ],
       correctIndex: 1,
       explanation:
-        "CapEx (cash outflow in CFI) capitalizes physical assets on the Balance Sheet under Property, Plant & Equipment (PP&E) while reducing cash.",
+        "When PAT surges without corresponding EBIT/EBITDA growth, the gain is typically driven by non-recurring other income or tax adjustments.",
     },
   ],
-  "understanding-pe-pb-ratios": [
+  "understanding-the-balance-sheet": [
     {
       id: "q1",
-      question: "Why can comparing the P/E ratio of a Software IT company directly against a Steel manufacturer be misleading?",
+      question: "What is the fundamental accounting equation represented on the Balance Sheet?",
       options: [
-        "IT companies are not allowed to report depreciation",
-        "They have vastly different capital intensities, asset turnovers, and cyclicality profiles",
-        "Steel companies do not have market capitalizations",
-        "P/E ratios only apply to financial sector stocks",
-      ],
-      correctIndex: 1,
-      explanation:
-        "Asset-light companies (IT) require little reinvestment to grow, justifying higher normalized P/E multiples, whereas capital-heavy cyclicals (Steel) experience severe earnings swings.",
-    },
-    {
-      id: "q2",
-      question: "What does the Price-to-Book (P/B) ratio measure?",
-      options: [
-        "Market price per share relative to Net Asset Value / Book Value per share",
-        "Annual revenue divided by outstanding debt",
-        "Dividends paid per share relative to market price",
-        "The number of books sold by the company",
+        "Total Assets = Total Liabilities + Shareholders' Equity",
+        "Net Profit = Revenue - Depreciation",
+        "Current Assets = Cash Flow from Operations",
+        "Market Cap = Book Value × PE",
       ],
       correctIndex: 0,
       explanation:
-        "P/B compares the market capitalization of a company to its accounting book value (Total Assets minus Total Liabilities / Equity Net Worth).",
-    },
-    {
-      id: "q3",
-      question: "If a company has a P/E of 30x and an expected EPS growth rate of 30% per annum, what is its PEG ratio?",
-      options: ["0.5x", "1.0x", "2.0x", "3.0x"],
-      correctIndex: 1,
-      explanation:
-        "PEG Ratio = P/E / Growth Rate = 30 / 30 = 1.0x. A PEG of 1.0x indicates fair valuation relative to its earnings growth pace.",
-      mathFormula: "\\text{PEG} = \\frac{\\text{P/E}}{\\text{EPS Growth Rate}} = \\frac{30}{30} = 1.0",
-    },
-  ],
-  "candlestick-patterns-and-volume": [
-    {
-      id: "q1",
-      question: "What does a Bullish Hammer candlestick pattern with a long lower shadow indicate?",
-      options: [
-        "Sellers dominated throughout the session and closed at the low",
-        "Sellers pushed prices down intraday, but strong buyers stepped in to absorb all supply and push price back up",
-        "Trading volume was halted by the exchange",
-        "A corporate dividend was announced",
-      ],
-      correctIndex: 1,
-      explanation:
-        "The long lower shadow represents rejection of lower prices—institutional buyers absorbed selling pressure and drove the close back near the session high.",
+        "The balance sheet balances because all resources owned by the firm (Assets) are funded either by debt/creditors (Liabilities) or owners' capital (Equity).",
     },
     {
       id: "q2",
-      question: "Why is volume confirmation critical when identifying a technical breakout?",
+      question: "What is Net Working Capital (NWC)?",
       options: [
-        "Volume is required by SEBI for valid trades",
-        "A breakout with low volume indicates lack of institutional participation and high risk of a bull/bear trap",
-        "Volume automatically triggers dividend credits",
-        "Volume increases the company's book value",
+        "Total Assets minus Total Liabilities",
+        "Current Assets minus Current Liabilities",
+        "Operating Cash Flow minus Capital Expenditures",
+        "Gross Fixed Assets minus Accumulated Depreciation",
       ],
       correctIndex: 1,
       explanation:
-        "Breakouts on sub-average volume often represent retail noise. True institutional accumulation is accompanied by volume surges &ge;1.5x to 3x of the 20-day SMA.",
+        "Net Working Capital = Current Assets (inventory, receivables, cash) minus Current Liabilities (payables, short-term debt).",
+    },
+  ],
+  "reading-a-cash-flow-statement": [
+    {
+      id: "q1",
+      question: "Why can a profitable company on paper (positive PAT) face bankruptcy?",
+      options: [
+        "Because stock exchanges require negative debt",
+        "Because accounting revenue is recognized on accrual basis, while cash was not collected to service ongoing debt/operating obligations",
+        "Because depreciation is paid in physical cash",
+        "Because dividend yield was too low",
+      ],
+      correctIndex: 1,
+      explanation:
+        "Accrual accounting records revenues upon billing, not cash receipt. If customers fail to pay, receivables mount, leading to severe liquidity crises despite reported profits.",
     },
     {
-      id: "q3",
-      question: "What is a 'Golden Cross' in technical momentum analysis?",
+      id: "q2",
+      question: "How is Free Cash Flow to Firm (FCFF) derived from Operating Cash Flow (CFO)?",
       options: [
-        "When the 50-day Simple Moving Average crosses above the 200-day Simple Moving Average",
-        "When the stock price doubles in 52 weeks",
-        "When RSI drops below 20",
-        "When MACD histogram turns negative",
+        "FCFF = CFO + Borrowings",
+        "FCFF = CFO - Capital Expenditures (CapEx)",
+        "FCFF = CFO × Dividend Yield",
+        "FCFF = CFO - Employee Salaries",
+      ],
+      correctIndex: 1,
+      explanation:
+        "Free Cash Flow represents the actual surplus cash generated by core operations after reinvesting in essential capital assets (CapEx).",
+    },
+  ],
+  "dupont-analysis-5-stage": [
+    {
+      id: "q1",
+      question: "Which ratio in the 5-stage DuPont decomposition measures the tax efficiency / burden of a firm?",
+      options: [
+        "EBIT / Revenue",
+        "Net Income / EBT (Earnings Before Tax)",
+        "Revenue / Total Assets",
+        "Total Assets / Shareholders' Equity",
+      ],
+      correctIndex: 1,
+      explanation:
+        "Tax Burden = Net Income / EBT. A value closer to 1.0 indicates lower corporate tax leakage.",
+    },
+    {
+      id: "q2",
+      question: "If Company A and Company B both have 25% ROE, but Company B has a Financial Leverage multiplier of 4.5x vs 1.2x for Company A, what does this indicate?",
+      options: [
+        "Company B is higher quality because it uses more debt",
+        "Company A produces ROE through high operating margins and asset efficiency, while Company B relies heavily on financial borrowing (higher solvency risk)",
+        "Both companies have identical risk profiles",
+        "Company B has higher cash reserves",
+      ],
+      correctIndex: 1,
+      explanation:
+        "High equity multipliers inflate ROE artificially through leverage. Company A's unleveraged ROE reflects genuine operational competitive advantage.",
+    },
+  ],
+  "pe-and-pb": [
+    {
+      id: "q1",
+      question: "Why is P/B ratio widely used to value banks and financial institutions over P/E alone?",
+      options: [
+        "Banks do not report Net Profit",
+        "Bank balance sheets consist predominantly of liquid financial assets marked near fair value (loans and securities), making Net Worth/Book Value a direct measure of capital base",
+        "P/B ratios are mandated by RBI",
+        "Banks have no physical branch offices",
+      ],
+      correctIndex: 1,
+      explanation:
+        "For financial institutions, loans and advances are the core productive assets, and book value represents regulatory capital solvency.",
+    },
+  ],
+  "dcf-valuation-and-intrinsic-value": [
+    {
+      id: "q1",
+      question: "In a Discounted Cash Flow model, what happens to the estimated intrinsic value if the discount rate (WACC) increases?",
+      options: [
+        "The intrinsic value increases",
+        "The intrinsic value decreases because future cash flows are discounted more heavily",
+        "The intrinsic value remains unchanged",
+        "The stock splits automatically",
+      ],
+      correctIndex: 1,
+      explanation:
+        "Because future cash flows are divided by (1 + WACC)^t, a higher discount rate reduces the present value of future cash streams.",
+    },
+    {
+      id: "q2",
+      question: "Why must the perpetual Terminal Growth Rate (g) never exceed long-term GDP growth?",
+      options: [
+        "Because SEBI forbids it",
+        "Because if a company grew faster than the economy indefinitely, it would mathematically become larger than the entire global economy",
+        "Because WACC would become negative",
+        "Because inflation would drop to zero",
+      ],
+      correctIndex: 1,
+      explanation:
+        "In economic theory, terminal growth must reflect mature macroeconomic limits, typically capped at 4% to 6% in India.",
+    },
+  ],
+  "reverse-dcf-growth-expectations": [
+    {
+      id: "q1",
+      question: "What is the primary objective of a Reverse DCF model?",
+      options: [
+        "To forecast future revenues using technical charts",
+        "To calculate the forward cash flow growth rate that the current stock market price is pricing in",
+        "To reverse previous accounting entries",
+        "To eliminate all debt from the balance sheet",
+      ],
+      correctIndex: 1,
+      explanation:
+        "Reverse DCF solves for the market-implied growth rate, allowing investors to evaluate whether the market's implicit growth expectations are realistic or euphoric.",
+    },
+  ],
+  "forensic-accounting-beneish-piotroski-altman": [
+    {
+      id: "q1",
+      question: "What threshold in the Beneish M-Score indicates a higher statistical probability of earnings manipulation?",
+      options: [
+        "M-Score < -3.0",
+        "M-Score > -1.78",
+        "M-Score = 0.0",
+        "M-Score < -5.0",
+      ],
+      correctIndex: 1,
+      explanation:
+        "An M-Score greater than -1.78 (e.g. -1.20 or +0.50) indicates financial statements exhibiting traits typical of earnings overstatement.",
+    },
+    {
+      id: "q2",
+      question: "In the Altman Z''-Score distress model, what score zone indicates high solvency distress?",
+      options: [
+        "Z'' > 2.60 (Safe Zone)",
+        "Z'' < 1.10 (Distress Zone)",
+        "Z'' between 1.10 and 2.60 (Grey Zone)",
+        "Z'' = 5.0",
+      ],
+      correctIndex: 1,
+      explanation:
+        "A Z''-Score below 1.10 signals high vulnerability to liquidity or balance sheet insolvency.",
+    },
+  ],
+  "candlestick-patterns": [
+    {
+      id: "q1",
+      question: "What does a Bullish Hammer candlestick with a long lower shadow indicate?",
+      options: [
+        "Sellers dominated the entire day and closed at lows",
+        "Sellers drove prices down intraday, but strong buyers absorbed all supply and forced the close back near the highs",
+        "Trading was halted by the circuit limit",
+        "Dividend was credited",
+      ],
+      correctIndex: 1,
+      explanation:
+        "The long lower wick shows strong intraday price rejection and demand absorption by institutional participants.",
+    },
+  ],
+  "moving-averages-rsi-macd": [
+    {
+      id: "q1",
+      question: "What is a 'Golden Cross' in classical trend analysis?",
+      options: [
+        "When the 50-day SMA crosses above the 200-day SMA",
+        "When RSI drops below 30",
+        "When MACD line crosses below the zero line",
+        "When stock reaches a 52-week low",
       ],
       correctIndex: 0,
       explanation:
-        "A Golden Cross occurs when the short-term 50 DMA crosses above the long-term 200 DMA, signaling a long-term bullish trend transition.",
+        "A Golden Cross occurs when the intermediate 50-day moving average moves above the long-term 200-day moving average, signaling an upward trend transition.",
+    },
+  ],
+  "tax-loss-harvesting-and-capital-gains": [
+    {
+      id: "q1",
+      question: "Under Section 112A of the Indian Income Tax Act, what is the tax rate on Long-Term Capital Gains (LTCG) for listed equities exceeding ₹1.25 Lakh?",
+      options: ["10%", "12.5%", "15%", "20%"],
+      correctIndex: 1,
+      explanation:
+        "Following recent Finance Act revisions, LTCG on listed equities held >= 12 months is taxed at 12.5% on gains above the ₹1.25 Lakh threshold.",
+    },
+  ],
+  "relative-rotation-graphs-sector-alpha": [
+    {
+      id: "q1",
+      question: "In a Relative Rotation Graph (RRG), which quadrant indicates a sector outperforming the benchmark with accelerating momentum?",
+      options: ["Leading (Top Right)", "Weakening (Bottom Right)", "Lagging (Bottom Left)", "Improving (Top Left)"],
+      correctIndex: 0,
+      explanation:
+        "The Leading quadrant (RS-Ratio > 100 and RS-Momentum > 100) indicates both relative outperformance and positive momentum velocity.",
     },
   ],
 };
 
 export const CASE_STUDIES: Record<string, LiveStockCaseStudyData> = {
-  "understanding-pe-pb-ratios": {
+  "dupont-analysis-5-stage": {
     title: "DuPont ROE & Quality vs Leverage in Action",
     subtitle: "Comparing high-margin pricing power against capital-intensive debt gearing.",
     companies: [
@@ -277,7 +430,7 @@ export const CASE_STUDIES: Record<string, LiveStockCaseStudyData> = {
           { label: "Financial Leverage", value: "1.3x (Low Debt)", isHighlight: true },
           { label: "Reported ROE", value: "30.2%" },
         ],
-        verdict: "Pure quality-driven ROE. High net margins and zero debt ensure resilience across economic cycles.",
+        verdict: "Pure quality-driven ROE. High net margins and negligible borrowing ensure resilient capital compounding.",
       },
       {
         symbol: "TATAMOTORS",
@@ -295,7 +448,39 @@ export const CASE_STUDIES: Record<string, LiveStockCaseStudyData> = {
     screenerDsl: "ROE >= 20% AND Debt to Equity < 0.3 AND Net Margin >= 15%",
     screenerTitle: "Screen High Margin + Low Debt Compounders",
   },
-  "reading-financial-statements": {
+  "how-to-read-a-pl": {
+    title: "Operating Margin Resilience Across Economic Cycles",
+    subtitle: "How pricing power protects bottom-line margins during raw material cost inflation.",
+    companies: [
+      {
+        symbol: "HINDUNILVR",
+        name: "Hindustan Unilever Ltd",
+        badge: "Consumer Pricing Power",
+        metrics: [
+          { label: "Operating Margin", value: "23.8%", isHighlight: true },
+          { label: "Gross Margin", value: "51.2%" },
+          { label: "Net Profit Margin", value: "17.1%" },
+          { label: "ROCE", value: "28.4%" },
+        ],
+        verdict: "Strong brand moats enable regular price pass-through to end consumers, maintaining steady operating margins.",
+      },
+      {
+        symbol: "TATASTEEL",
+        name: "Tata Steel Ltd",
+        badge: "Cyclical Commodity Producer",
+        metrics: [
+          { label: "Operating Margin", value: "11.4%" },
+          { label: "Gross Margin", value: "34.1%" },
+          { label: "Net Profit Margin", value: "4.8%" },
+          { label: "ROCE", value: "9.2%" },
+        ],
+        verdict: "Commodity price taker with margins heavily dictated by international coking coal and steel spot prices.",
+      },
+    ],
+    screenerDsl: "Operating Margin >= 20% AND Net Margin >= 12% AND ROCE >= 20%",
+    screenerTitle: "Screen High Pricing Power Leaders",
+  },
+  "reading-a-cash-flow-statement": {
     title: "Working Capital Efficiency: Negative Cash Conversion Advantage",
     subtitle: "How retail leaders fund expansion through supplier credit vs traditional inventory drag.",
     companies: [
@@ -326,5 +511,25 @@ export const CASE_STUDIES: Record<string, LiveStockCaseStudyData> = {
     ],
     screenerDsl: "ROCE >= 18% AND Cash Flow from Operations > Net Profit",
     screenerTitle: "Screen High Cash Conversion Compounders",
+  },
+  "dcf-valuation-and-intrinsic-value": {
+    title: "DCF Intrinsic Valuation vs Market Euphoria",
+    subtitle: "Comparing high-growth tech platform valuation multiples with cash flow realities.",
+    companies: [
+      {
+        symbol: "INFY",
+        name: "Infosys Ltd",
+        badge: "Predictable Cash Flow Compounder",
+        metrics: [
+          { label: "Free Cash Flow Yield", value: "4.2%", isHighlight: true },
+          { label: "WACC Estimate", value: "11.5%" },
+          { label: "Terminal Growth Assumed", value: "5.0%" },
+          { label: "DCF Fair Value", value: "₹1,840" },
+        ],
+        verdict: "Consistent free cash flow generation provides tight DCF valuation boundaries and clear margin of safety.",
+      },
+    ],
+    screenerDsl: "Free Cash Flow Yield >= 3.5% AND ROCE >= 25%",
+    screenerTitle: "Screen High Free Cash Flow Yielders",
   },
 };

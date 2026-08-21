@@ -705,6 +705,261 @@ be paid regardless of how the business performs in a given period,
 which is a different kind of consideration from the return figure
 alone.""",
     },
+    {
+        "title": "5-Stage DuPont ROE Decomposition",
+        "slug": "dupont-analysis-5-stage",
+        "category": "fundamentals",
+        "content_markdown": """Return on equity measures how much net income a company produces per rupee
+of shareholder equity, but a single aggregate percentage does not reveal
+which operational or financial factors drove the result. The 5-stage
+DuPont decomposition separates return on equity into five distinct
+multiplicative drivers:
+
+1. **Tax Burden** = Net Income / Earnings Before Tax (EBT). Measures the
+proportion of pre-tax profit retained after corporate taxes.
+2. **Interest Burden** = EBT / Earnings Before Interest and Taxes (EBIT).
+Reflects how much operating profit remains after financing charges. A
+value closer to 1.0 indicates minimal interest drag.
+3. **Operating Margin** = EBIT / Revenue. Captures core operating
+efficiency before financing and tax considerations.
+4. **Asset Turnover** = Revenue / Total Assets. Indicates the efficiency
+with which capital equipment and operational assets generate top-line
+sales.
+5. **Financial Leverage** = Total Assets / Shareholders' Equity. Measures
+the degree to which assets are funded by liabilities rather than equity.
+
+## The Mathematical Identity
+
+Multiplying all five factors together simplifies algebraically back to
+Net Income / Equity:
+
+$$\\text{ROE} = \\left(\\frac{\\text{Net Income}}{\\text{EBT}}\\right) \\times \\left(\\frac{\\text{EBT}}{\\text{EBIT}}\\right) \\times \\left(\\frac{\\text{EBIT}}{\\text{Revenue}}\\right) \\times \\left(\\frac{\\text{Revenue}}{\\text{Assets}}\\right) \\times \\left(\\frac{\\text{Assets}}{\\text{Equity}}\\right)$$
+
+## Interpreting Changes Over Time
+
+Separating ROE into these components allows an analyst to distinguish
+between quality improvements (such as widening operating margins or
+accelerating asset turnover) and balance-sheet leverage expansions
+(where higher borrowing inflates return on equity while increasing
+solvency commitments).""",
+    },
+    {
+        "title": "Discounted Cash Flow (DCF) & Intrinsic Valuation",
+        "slug": "dcf-valuation-and-intrinsic-value",
+        "category": "valuation",
+        "content_markdown": """Discounted cash flow (DCF) models estimate the intrinsic value of a
+company based on the present value of the cash flows it is expected to
+generate in future operating periods.
+
+## Free Cash Flow to Firm (FCFF)
+
+The baseline cash flow metric used in institutional DCF analysis is Free
+Cash Flow to Firm (FCFF), which represents the cash available to all
+capital providers (both equity holders and debt providers) after meeting
+all operating expenses, taxes, working capital changes, and required
+capital expenditures:
+
+$$\\text{FCFF} = \\text{EBIT} \\times (1 - t) + \\text{D\\&A} - \\Delta\\text{NWC} - \\text{CapEx}$$
+
+Where:
+- $t$ is the effective corporate tax rate.
+- $\\text{D\\&A}$ is depreciation and amortisation (non-cash charge added
+back).
+- $\\Delta\\text{NWC}$ is the net change in non-cash working capital.
+- $\\text{CapEx}$ represents cash outflows for property, plant, and
+equipment.
+
+## The Discount Rate: WACC
+
+Future cash flows are discounted back to the present day using the
+Weighted Average Cost of Capital (WACC), which reflects the blended cost
+of equity and post-tax debt:
+
+$$\\text{WACC} = \\left(\\frac{E}{V} \\times K_e\\right) + \\left(\\frac{D}{V} \\times K_d \\times (1 - t)\\right)$$
+
+Where $K_e$ is estimated using the Capital Asset Pricing Model (CAPM):
+$K_e = R_f + \\beta \\times (R_m - R_f)$.
+
+## Terminal Value and Enterprise Value
+
+Because a company can operate indefinitely, cash flows beyond the explicit
+discrete forecast period (typically 5 or 10 years) are captured via the
+Terminal Value (TV), commonly computed using the Gordon Growth formula:
+
+$$\\text{Terminal Value} = \\frac{\\text{FCFF}_{n+1}}{\\text{WACC} - g}$$
+
+Adding the discounted discrete cash flows to the discounted terminal
+value yields the Enterprise Value. Deducting net debt (total debt minus
+cash and equivalents) produces the estimated Equity Value, which is
+divided by the total diluted share count to arrive at the estimated per-share
+intrinsic value.""",
+    },
+    {
+        "title": "Reverse DCF and Market-Implied Growth",
+        "slug": "reverse-dcf-growth-expectations",
+        "category": "valuation",
+        "content_markdown": """Standard DCF modeling requires forecasting forward growth rates to compute
+an estimated fair value. A **Reverse DCF** reverses this mathematical
+process: it takes the current market price (CMP) as a given input and
+solves for the forward cash flow growth rate that the market price
+implicitly prices in.
+
+## The Reverse DCF Equation
+
+By setting the DCF intrinsic value per share equal to the Current Market
+Price, the model solves for the annual growth rate $g$ required over the
+next 5 to 10 years:
+
+$$\\text{Current Market Price} = \\sum_{t=1}^{n} \\frac{\\text{FCFF}_0 \\times (1 + g)^t}{(1 + \\text{WACC})^t} + \\frac{\\text{Terminal Value}}{(1 + \\text{WACC})^n} - \\text{Net Debt per Share}$$
+
+## Evaluating Implied Expectations
+
+Reverse DCF provides a framework for analyzing market expectations:
+
+- If a company's market price implies a 28% annual cash flow growth rate
+for the next decade, while the broader industry is expanding at 11%,
+the market is pricing in substantial market share gains and margin
+expansion.
+- Conversely, if a mature business with steady cash generation has a market
+price implying only 3% forward growth, market expectations are
+comparatively modest.
+
+Comparing the market-implied growth rate against historical revenue
+growth, addressable market size, and industry economics offers an
+objective lens on the assumptions embedded in current trading prices.""",
+    },
+    {
+        "title": "Forensic Accounting, Beneish M-Score & Distress Models",
+        "slug": "forensic-accounting-beneish-piotroski-altman",
+        "category": "forensics",
+        "content_markdown": """Forensic accounting models evaluate reported financial statements to detect
+statistical anomalies in earnings quality, working capital movements, and
+balance sheet solvency.
+
+## Beneish M-Score (Earnings Manipulation)
+
+Developed by Professor Messod Beneish, the M-Score is a probabilistic
+model designed to detect whether a company's financial results exhibit
+patterns historically associated with earnings manipulation.
+
+The 5-factor Beneish model evaluates:
+- **SGI (Sales Growth Index)**: Ratio of current-year sales to prior-year
+sales.
+- **GMI (Gross Margin Index)**: Ratio of prior-year gross margin to
+current-year gross margin. A value above 1.0 signals deteriorating margins.
+- **AQI (Asset Quality Index)**: Proportion of non-current assets other than
+tangible PP&E. Rising AQI indicates capitalisation of operating costs.
+- **LVGI (Leverage Index)**: Ratio of total debt to total assets.
+- **TATA (Total Accruals to Total Assets)**: Accruals calculated as
+$(\\text{Net Income} - \\text{Cash Flow from Operations}) / \\text{Total Assets}$.
+
+$$\\text{M-Score} = -4.84 + 0.920 \\times \\text{DSRI} + 0.528 \\times \\text{GMI} + 0.404 \\times \\text{AQI} + 0.892 \\times \\text{SGI} + 0.115 \\times \\text{DEPI} - 0.172 \\times \\text{SGAI} + 4.037 \\times \\text{TATA} + 0.0327 \\times \\text{LVGI}$$
+
+An M-Score greater than **-1.78** suggests a higher statistical
+probability of accounting distortions.
+
+## Altman Z''-Score (Solvency & Distress)
+
+Adapted for emerging markets and non-manufacturing firms, the Altman
+Z''-Score assesses balance sheet distress through four weighted financial
+ratios:
+
+$$Z'' = 6.56 \\times X_1 + 3.26 \\times X_2 + 6.72 \\times X_3 + 1.05 \\times X_4$$
+
+Where:
+- $X_1 = \\text{Working Capital} / \\text{Total Assets}$
+- $X_2 = \\text{Retained Earnings} / \\text{Total Assets}$
+- $X_3 = \\text{EBIT} / \\text{Total Assets}$
+- $X_4 = \\text{Book Value of Equity} / \\text{Total Liabilities}$
+
+Z''-Score zones:
+- **Distress Zone**: $Z'' < 1.10$
+- **Grey Zone**: $1.10 \\le Z'' \\le 2.60$
+- **Safe Zone**: $Z'' > 2.60$
+
+## Piotroski F-Score (Fundamental Health)
+
+The Piotroski F-Score evaluates 9 discrete fundamental signals across
+profitability, leverage, and operating efficiency. Each passing metric
+adds 1 point, yielding a total score from 0 (weakest) to 9 (strongest).""",
+    },
+    {
+        "title": "Tax-Loss Harvesting and Capital Gains Rules in India",
+        "slug": "tax-loss-harvesting-and-capital-gains",
+        "category": "funds",
+        "content_markdown": """Tax-loss harvesting involves realizing capital losses in an equity portfolio
+to offset taxable capital gains realized within the same fiscal year,
+reducing overall tax liability under the provisions of the Indian Income
+Tax Act.
+
+## Equity Capital Gains Taxation in India
+
+Equity securities and equity-oriented mutual funds held in India are
+subject to two distinct tax regimes based on holding period:
+
+- **Short-Term Capital Gains (STCG - Section 111A)**: Applies to listed
+equity shares and equity mutual funds held for less than 12 months. Taxed
+at a flat rate of **20%** (plus applicable surcharge and cess).
+- **Long-Term Capital Gains (LTCG - Section 112A)**: Applies to listed
+equity securities held for 12 months or longer. Taxed at **12.5%** on net
+gains exceeding the annual statutory exemption limit of **₹1,25,000**.
+
+## Set-Off and Carry Forward Provisions
+
+Under Sections 70 and 71 of the Income Tax Act:
+1. **Short-term capital losses** can be set off against both short-term
+capital gains and long-term capital gains.
+2. **Long-term capital losses** can only be set off against long-term
+capital gains (they cannot offset short-term gains).
+3. Unabsorbed capital losses can be carried forward for up to **8 consecutive
+assessment years**, provided the income tax return is filed on or before
+the prescribed due date under Section 139(1).
+
+## Implementation Considerations
+
+Tax-loss harvesting is typically evaluated toward the close of the
+financial year (prior to March 31). Investors calculate net realized
+profits and selectively exit positions currently trading below their
+acquisition cost to neutralize taxable gains while maintaining asset
+allocation parameters.""",
+    },
+    {
+        "title": "Relative Rotation Graphs (RRG) & Sector Momentum",
+        "slug": "relative-rotation-graphs-sector-alpha",
+        "category": "technical",
+        "content_markdown": """Relative Rotation Graphs (RRG) illustrate the relative strength and
+momentum of multiple sectors or individual securities against a common
+benchmark (such as the Nifty 50 or Nifty 500) on a single two-dimensional
+chart.
+
+## The Two Axes of RRG
+
+1. **J-DK RS-Ratio (Horizontal Axis)**: Measures the relative performance
+of a sector relative to the benchmark. A reading above 100 indicates that
+the sector is outperforming the benchmark over the measured window.
+2. **J-DK RS-Momentum (Vertical Axis)**: Measures the rate of change
+(velocity) of the RS-Ratio. A reading above 100 means the sector's
+relative strength is accelerating.
+
+## The Four Rotation Quadrants
+
+As market cycles progress, sectors typically trace a clockwise rotation
+through four quadrants:
+
+- **Leading (Top Right)**: RS-Ratio > 100 and RS-Momentum > 100. Strong
+relative strength with positive, accelerating momentum.
+- **Weakening (Bottom Right)**: RS-Ratio > 100, but RS-Momentum < 100.
+Still outperforming the benchmark, but relative momentum is decelerating.
+- **Lagging (Bottom Left)**: RS-Ratio < 100 and RS-Momentum < 100.
+Underperforming the benchmark with deteriorating momentum.
+- **Improving (Top Left)**: RS-Ratio < 100, but RS-Momentum > 100.
+Currently underperforming, but relative momentum is turning upward and
+building strength.
+
+Analyzing these trajectories helps identify rotational shifts across
+cyclical, defensive, and high-beta industry groups over multi-month
+periods.""",
+    },
 ]
 
 

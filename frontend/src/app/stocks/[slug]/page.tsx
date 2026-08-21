@@ -18,7 +18,7 @@ import { CompanyActions } from "@/components/CompanyActions";
 import { Disclaimer } from "@/components/Disclaimer";
 import { Observations } from "@/components/Observations";
 import { SnapshotHeader } from "@/components/SnapshotHeader";
-import { StockDetailTabs } from "@/components/StockDetailTabs";
+import { StockDetailDossier } from "@/components/StockDetailDossier";
 import {
   fetchCompanyAnalyst,
   fetchCompanyDetail,
@@ -176,8 +176,8 @@ export default async function CompanyDetailPage({ params }: PageProps) {
         roceThresholdPct={company.roce_observation_threshold_pct}
       />
 
-      {/* Tabbed sections */}
-      <StockDetailTabs
+      {/* Continuous Dossier Sections with Sticky Left Heading Index */}
+      <StockDetailDossier
         company={company}
         priceSeries={priceSeries}
         forensics={forensics}

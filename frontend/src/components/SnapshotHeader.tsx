@@ -29,7 +29,7 @@ export function SnapshotHeader({ company }: { company: CompanyDetail }) {
   const { snapshot } = company;
 
   return (
-    <header className="flex flex-col gap-6 border-b border-border pb-8">
+    <header className="flex flex-col gap-4 border-b border-border pb-5">
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <CompanyLogo symbol={company.symbol} name={company.name} size={40} />

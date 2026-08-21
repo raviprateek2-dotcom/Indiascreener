@@ -302,7 +302,7 @@ function ValuationHistoryComponent({
   const evEbitdaMissing = history.every((point) => point.ev_ebitda === null);
 
   return (
-    <section className="flex flex-col gap-5 pt-10" aria-labelledby="valuation-heading">
+    <section className="flex flex-col gap-4 pt-0" aria-labelledby="valuation-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2
           id="valuation-heading"

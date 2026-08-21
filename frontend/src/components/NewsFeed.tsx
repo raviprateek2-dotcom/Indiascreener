@@ -59,7 +59,7 @@ function Headline({ article }: { article: NewsArticle }) {
 
 export function NewsFeed({ news }: { news: NewsArticle[] }) {
   return (
-    <section className="flex flex-col gap-5 pt-10" aria-labelledby="news-heading">
+    <section className="flex flex-col gap-4 pt-0" aria-labelledby="news-heading">
       <h2 id="news-heading" className="font-display text-section-heading text-text-primary">
         News
       </h2>

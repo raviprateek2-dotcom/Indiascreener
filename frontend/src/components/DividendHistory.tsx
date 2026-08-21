@@ -7,7 +7,7 @@ export function DividendHistory({ records }: { records: DividendRecord[] }) {
   if (records.length === 0) return null;
 
   return (
-    <section className="flex flex-col gap-4 pt-10" aria-labelledby="div-hist-heading">
+    <section className="flex flex-col gap-4 pt-0" aria-labelledby="div-hist-heading">
       <h2
         id="div-hist-heading"
         className="font-display text-section-heading text-text-primary"

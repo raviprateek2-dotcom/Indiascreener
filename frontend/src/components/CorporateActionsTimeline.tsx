@@ -49,7 +49,7 @@ export function CorporateActionsTimeline({
 
   return (
     <section
-      className="flex flex-col gap-5 pt-10"
+      className="flex flex-col gap-4 pt-0"
       aria-labelledby="corporate-actions-heading"
     >
       <h2

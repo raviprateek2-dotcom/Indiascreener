@@ -126,7 +126,7 @@ export default async function CompanyDetailPage({ params }: PageProps) {
   };
 
   return (
-    <main id="main-content" className="mx-auto max-w-6xl px-6 py-10 lg:px-8 lg:py-14">
+    <main id="main-content" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
@@ -136,15 +136,15 @@ export default async function CompanyDetailPage({ params }: PageProps) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd).replace(/</g, "\\u003c") }}
       />
 
-      <nav aria-label="Breadcrumb" className="mb-6">
-        <ol className="flex items-center space-x-2 text-sm text-text-secondary">
+      <nav aria-label="Breadcrumb" className="mb-4">
+        <ol className="flex items-center space-x-2 text-xs sm:text-sm text-text-secondary">
           <li>
             <Link href="/" className="hover:text-text-primary transition-colors">
               Home
             </Link>
           </li>
           <li>
-            <span aria-hidden="true" className="mx-2">
+            <span aria-hidden="true" className="mx-1 sm:mx-2">
               /
             </span>
           </li>
@@ -154,7 +154,7 @@ export default async function CompanyDetailPage({ params }: PageProps) {
             </Link>
           </li>
           <li>
-            <span aria-hidden="true" className="mx-2">
+            <span aria-hidden="true" className="mx-1 sm:mx-2">
               /
             </span>
           </li>
@@ -166,17 +166,16 @@ export default async function CompanyDetailPage({ params }: PageProps) {
 
       <SnapshotHeader company={company} />
 
-      {/* A client island on a server-rendered page: only this strip is
-          interactive, so the HTML a crawler receives is unchanged. */}
-      <div className="pt-6">
+      {/* Action buttons and neutral observations */}
+      <div className="pt-4 pb-2 flex flex-col gap-4">
         <CompanyActions symbol={company.symbol} name={company.name} />
+        <Observations
+          observations={company.observations}
+          roceThresholdPct={company.roce_observation_threshold_pct}
+        />
       </div>
-      <Observations
-        observations={company.observations}
-        roceThresholdPct={company.roce_observation_threshold_pct}
-      />
 
-      {/* Continuous Dossier Sections with Sticky Left Heading Index */}
+      {/* Full-Width Continuous Dossier with Sticky Horizontal Navigation */}
       <StockDetailDossier
         company={company}
         priceSeries={priceSeries}

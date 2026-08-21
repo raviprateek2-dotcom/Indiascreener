@@ -79,7 +79,7 @@ function DuPontBreakdownComponent({ dupont }: { dupont: DuPont | null }) {
       RECONCILIATION_TOLERANCE_PCT;
 
   return (
-    <section className="flex flex-col gap-5 pt-10" aria-labelledby="dupont-heading">
+    <section className="flex flex-col gap-4 pt-0" aria-labelledby="dupont-heading">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2
           id="dupont-heading"

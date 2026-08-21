@@ -137,7 +137,7 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
 
   return (
     <section
-      className="flex flex-col gap-5 pt-10"
+      className="flex flex-col gap-4 pt-0"
       aria-labelledby="shareholding-heading"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-3">

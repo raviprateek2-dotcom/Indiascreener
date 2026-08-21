@@ -61,7 +61,7 @@ function ChangeIndicator({ value }: { value: number | null }) {
 
 export function SnapshotExtrasSection({ extras }: { extras: SnapshotExtras }) {
   return (
-    <section className="flex flex-col gap-5 pt-10" aria-labelledby="extras-heading">
+    <section className="flex flex-col gap-4 pt-0" aria-labelledby="extras-heading">
       <h2
         id="extras-heading"
         className="font-display text-section-heading text-text-primary"

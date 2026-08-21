@@ -7,7 +7,7 @@ export function Announcements({ records }: { records: AnnouncementRecord[] }) {
   if (records.length === 0) return null;
 
   return (
-    <section className="flex flex-col gap-4 pt-10" aria-labelledby="ann-heading">
+    <section className="flex flex-col gap-4 pt-0" aria-labelledby="ann-heading">
       <h2
         id="ann-heading"
         className="font-display text-section-heading text-text-primary"

@@ -25,7 +25,7 @@ export function Observations({
   }
 
   return (
-    <section className="flex flex-col gap-4 pt-10" aria-labelledby="observations-heading">
+    <section className="flex flex-col gap-2 pt-2" aria-labelledby="observations-heading">
       <div>
         <h2
           id="observations-heading"

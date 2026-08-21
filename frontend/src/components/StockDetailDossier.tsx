@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, memo } from "react";
 import type {
   CompanyDetail,
   PriceSeries,
@@ -61,7 +61,183 @@ const DOSSIER_SECTIONS: SectionConfig[] = [
   { id: "news", label: "Filings & News", shortLabel: "Filings & News", icon: "📰", badge: "Updates" },
 ];
 
-export function StockDetailDossier({
+/**
+ * Isolated sticky navigation bar.
+ * Rendering state (active section & horizontal scroll) is contained entirely within
+ * this subcomponent so that scrolling the page NEVER re-renders the 9 heavy analytical
+ * panels below it, guaranteeing 60fps/120fps native buttery-smooth scrolling.
+ */
+function StickyStockDossierNavbar({
+  company,
+  forensics,
+  valuationModels,
+}: {
+  company: CompanyDetail;
+  forensics?: CompanyForensicsResponse | null;
+  valuationModels?: ValuationModelsResponse | null;
+}) {
+  const [activeSection, setActiveSection] = useState<string>("overview");
+  const tabNavRef = useRef<HTMLDivElement | null>(null);
+  const tabRefs = useRef<{ [key: string]: HTMLButtonElement | null }>({});
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("IntersectionObserver" in window)) {
+      return;
+    }
+
+    let rafId: number | null = null;
+
+    const handleIntersect = (entries: IntersectionObserverEntry[]) => {
+      // Find the topmost intersecting entry
+      const visible = entries.filter((entry) => entry.isIntersecting);
+      if (visible.length > 0) {
+        visible.sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        const topId = visible[0].target.id;
+
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(() => {
+          setActiveSection(topId);
+
+          // Smoothly scroll ONLY the horizontal navbar container (never window)
+          const tabEl = tabRefs.current[topId];
+          const navContainer = tabNavRef.current;
+          if (tabEl && navContainer) {
+            const targetLeft =
+              tabEl.offsetLeft - navContainer.offsetWidth / 2 + tabEl.offsetWidth / 2;
+            navContainer.scrollTo({
+              left: Math.max(0, targetLeft),
+              behavior: "smooth",
+            });
+          }
+        });
+      }
+    };
+
+    const observer = new IntersectionObserver(handleIntersect, {
+      root: null,
+      rootMargin: "-15% 0px -65% 0px",
+      threshold: [0, 0.25, 0.5, 1],
+    });
+
+    DOSSIER_SECTIONS.forEach((sec) => {
+      const el = document.getElementById(sec.id);
+      if (el) observer.observe(el);
+    });
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
+  }, []);
+
+  const scrollToSection = (id: string) => {
+    setActiveSection(id);
+    const element = document.getElementById(id);
+    if (element) {
+      const yOffset = -90; // Fixed offset for top sticky bar
+      const y = element.getBoundingClientRect().top + window.pageYOffset + yOffset;
+      window.scrollTo({ top: y, behavior: "smooth" });
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, "", `#${id}`);
+      }
+    }
+  };
+
+  return (
+    <div className="sticky top-0 z-30 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 bg-base/95 backdrop-blur-md border-b border-border/80 shadow-xs">
+      {/* Top Compact Summary Strip (Constant Stable Height, Zero Layout Shift) */}
+      <div className="flex items-center justify-between gap-4 py-2 border-b border-border/40">
+        {/* Left: Identity + Live Price */}
+        <div className="flex items-center gap-3 min-w-0">
+          <CompanyLogo symbol={company.symbol} name={company.name} size={24} />
+          <div className="flex items-baseline gap-2 truncate">
+            <span className="font-display font-bold text-text-primary text-sm">
+              {company.symbol}
+            </span>
+            <span className="text-text-secondary text-xs truncate hidden sm:inline">
+              {company.name}
+            </span>
+          </div>
+
+          <div className="flex items-baseline gap-1.5 shrink-0 pl-2 border-l border-border/60">
+            <span className="font-bold tabular-nums text-text-primary text-sm">
+              {formatCurrency(company.snapshot.cmp)}
+            </span>
+            {company.snapshot.day_change_pct !== null && (
+              <span className="text-xs">
+                <Delta value={company.snapshot.day_change_pct} format="percent" />
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Right: Quick Export Actions */}
+        <div className="flex items-center gap-2 shrink-0">
+          <a
+            href={`/api/backend/companies/${encodeURIComponent(company.symbol)}/export-excel`}
+            download
+            className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border bg-surface text-text-primary text-xs font-semibold hover:bg-elevated transition-colors"
+            title="Download 10Y Financial Statements and DCF valuation model in Excel (.xlsx)"
+          >
+            <span>📊</span>
+            <span>10Y Excel</span>
+          </a>
+          <FactsheetModal company={company} forensics={forensics} valuation={valuationModels} />
+        </div>
+      </div>
+
+      {/* Horizontal Scrollable Tabs */}
+      <div
+        ref={tabNavRef}
+        role="tablist"
+        aria-label="Stock Dossier Navigation"
+        className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-2"
+      >
+        {DOSSIER_SECTIONS.map((sec) => {
+          const isActive = activeSection === sec.id;
+          return (
+            <button
+              key={sec.id}
+              ref={(el) => {
+                tabRefs.current[sec.id] = el;
+              }}
+              role="tab"
+              id={`tab-${sec.id}`}
+              aria-selected={isActive}
+              aria-controls={sec.id}
+              onClick={() => scrollToSection(sec.id)}
+              className={`shrink-0 rounded-lg px-3 sm:px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors press-scale flex items-center gap-1.5 select-none ${
+                isActive
+                  ? "bg-accent text-accent-contrast font-semibold shadow-xs"
+                  : "bg-surface border border-border/70 text-text-secondary hover:text-text-primary hover:bg-elevated"
+              }`}
+            >
+              <span>{sec.icon}</span>
+              <span>{sec.label}</span>
+              {sec.badge && (
+                <span
+                  className={`ml-1 rounded px-1.5 py-0.2 text-[10px] font-mono uppercase font-semibold hidden md:inline ${
+                    isActive
+                      ? "bg-accent-contrast/20 text-accent-contrast"
+                      : "bg-elevated text-text-secondary"
+                  }`}
+                >
+                  {sec.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Full-width continuous scroll dossier.
+ * Renders all 9 analytical sections in a unified vertical document.
+ */
+export const StockDetailDossier = memo(function StockDetailDossier({
   company,
   priceSeries,
   forensics,
@@ -80,185 +256,16 @@ export function StockDetailDossier({
   forecasts?: ForecastsResponse | null;
   segments?: SegmentalRevenueResponse | null;
 }) {
-  const [activeSection, setActiveSection] = useState<string>("overview");
-  const [isScrolled, setIsScrolled] = useState<boolean>(false);
-  const observerRef = useRef<IntersectionObserver | null>(null);
-  const tabRefs = useRef<{ [key: string]: HTMLButtonElement | null }>({});
-
-  // Detect scroll offset to trigger compact header animation
-  useEffect(() => {
-    const handleScroll = () => {
-      const offset = window.scrollY || document.documentElement.scrollTop;
-      setIsScrolled(offset > 160);
-    };
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll();
-
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-    };
-  }, []);
-
-  // Set up ScrollSpy IntersectionObserver for the 9 sections
-  useEffect(() => {
-    if (typeof window === "undefined" || !("IntersectionObserver" in window)) {
-      return;
-    }
-
-    const handleIntersect = (entries: IntersectionObserverEntry[]) => {
-      const visible = entries.filter((entry) => entry.isIntersecting);
-      if (visible.length > 0) {
-        visible.sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        const topId = visible[0].target.id;
-        setActiveSection(topId);
-
-        // Auto-scroll the horizontal active tab pill into view
-        const tabEl = tabRefs.current[topId];
-        if (tabEl) {
-          tabEl.scrollIntoView({
-            behavior: "smooth",
-            block: "nearest",
-            inline: "center",
-          });
-        }
-      }
-    };
-
-    observerRef.current = new IntersectionObserver(handleIntersect, {
-      root: null,
-      rootMargin: "-10% 0px -60% 0px",
-      threshold: [0, 0.2, 0.5, 1],
-    });
-
-    DOSSIER_SECTIONS.forEach((sec) => {
-      const el = document.getElementById(sec.id);
-      if (el) observerRef.current?.observe(el);
-    });
-
-    return () => {
-      observerRef.current?.disconnect();
-    };
-  }, []);
-
-  const scrollToSection = (id: string) => {
-    setActiveSection(id);
-    const element = document.getElementById(id);
-    if (element) {
-      const yOffset = isScrolled ? -105 : -75;
-      const y = element.getBoundingClientRect().top + window.pageYOffset + yOffset;
-      window.scrollTo({ top: y, behavior: "smooth" });
-      if (history.pushState) {
-        history.pushState(null, "", `#${id}`);
-      }
-    }
-  };
-
   return (
-    <div className="w-full flex flex-col gap-6 pt-2">
-      {/* ============================================================ */}
-      {/* STICKY HORIZONTAL NAVIGATION BAR WITH FLUSH CONTAINER WIDTH */}
-      {/* ============================================================ */}
-      <div
-        className="sticky top-0 z-30 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 bg-base/95 backdrop-blur-md border-b border-border/80 transition-all duration-300 shadow-sm"
-      >
-        {/* Animated Compact Stock Strip (slides in smoothly when scrolled) */}
-        <div
-          className={`transition-all duration-300 ease-in-out overflow-hidden ${
-            isScrolled
-              ? "max-h-14 opacity-100 py-2 border-b border-border/50"
-              : "max-h-0 opacity-0 py-0"
-          }`}
-        >
-          <div className="flex items-center justify-between gap-4">
-            {/* Left: Identity + Live CMP & Delta */}
-            <div className="flex items-center gap-3 min-w-0">
-              <CompanyLogo symbol={company.symbol} name={company.name} size={24} />
-              <div className="flex items-baseline gap-2 truncate">
-                <span className="font-display font-bold text-text-primary text-sm">
-                  {company.symbol}
-                </span>
-                <span className="text-text-secondary text-xs truncate hidden sm:inline">
-                  {company.name}
-                </span>
-              </div>
+    <div className="w-full flex flex-col gap-6 pt-1">
+      {/* Sticky Top Navigation Bar (Isolated Scroll Handler) */}
+      <StickyStockDossierNavbar
+        company={company}
+        forensics={forensics}
+        valuationModels={valuationModels}
+      />
 
-              {/* Live Price Tag */}
-              <div className="flex items-baseline gap-1.5 shrink-0 pl-2 border-l border-border/60">
-                <span className="font-bold tabular-nums text-text-primary text-sm">
-                  {formatCurrency(company.snapshot.cmp)}
-                </span>
-                {company.snapshot.day_change_pct !== null && (
-                  <span className="text-xs">
-                    <Delta value={company.snapshot.day_change_pct} format="percent" />
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Right: Quick Actions */}
-            <div className="flex items-center gap-2 shrink-0">
-              <a
-                href={`/api/backend/companies/${encodeURIComponent(company.symbol)}/export-excel`}
-                download
-                className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border bg-surface text-text-primary text-xs font-semibold hover:bg-elevated transition-colors"
-                title="Download 10Y Financial Statements and DCF valuation model in Excel (.xlsx)"
-              >
-                <span>📊</span>
-                <span>10Y Excel</span>
-              </a>
-              <FactsheetModal company={company} forensics={forensics} valuation={valuationModels} />
-            </div>
-          </div>
-        </div>
-
-        {/* Horizontal Scrollable Tabs & ScrollSpy */}
-        <nav
-          role="tablist"
-          aria-label="Stock Dossier Navigation"
-          className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-2"
-        >
-          {DOSSIER_SECTIONS.map((sec) => {
-            const isActive = activeSection === sec.id;
-            return (
-              <button
-                key={sec.id}
-                ref={(el) => {
-                  tabRefs.current[sec.id] = el;
-                }}
-                role="tab"
-                id={`tab-${sec.id}`}
-                aria-selected={isActive}
-                aria-controls={sec.id}
-                onClick={() => scrollToSection(sec.id)}
-                className={`shrink-0 rounded-lg px-3 sm:px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-all press-scale flex items-center gap-1.5 select-none ${
-                  isActive
-                    ? "bg-accent text-accent-contrast font-semibold shadow-xs"
-                    : "bg-surface border border-border/70 text-text-secondary hover:text-text-primary hover:bg-elevated"
-                }`}
-              >
-                <span>{sec.icon}</span>
-                <span>{sec.label}</span>
-                {sec.badge && (
-                  <span
-                    className={`ml-1 rounded px-1.5 py-0.2 text-[10px] font-mono uppercase font-semibold hidden md:inline ${
-                      isActive
-                        ? "bg-accent-contrast/20 text-accent-contrast"
-                        : "bg-elevated text-text-secondary"
-                    }`}
-                  >
-                    {sec.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-      </div>
-
-      {/* ============================================================ */}
-      {/* FULL-WIDTH CONTINUOUS DOSSIER SECTIONS                       */}
-      {/* ============================================================ */}
+      {/* 9 Full-Width Continuous Sections */}
       <div className="space-y-10 pb-16">
         {/* ============================================================ */}
         {/* SECTION 1: OVERVIEW & LIVE PRICE CHART                       */}
@@ -505,4 +512,4 @@ export function StockDetailDossier({
       </div>
     </div>
   );
-}
+});

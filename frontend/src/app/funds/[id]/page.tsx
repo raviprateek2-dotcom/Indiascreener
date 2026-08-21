@@ -16,6 +16,7 @@ import { notFound } from "next/navigation";
 import { Delta } from "@/components/Delta";
 import { Disclaimer } from "@/components/Disclaimer";
 import { FundReturns } from "@/components/FundReturns";
+import { FundSipSimulator } from "@/components/FundSipSimulator";
 import { NavChart } from "@/components/NavChart";
 import { PastPerformanceRating } from "@/components/PastPerformanceRating";
 import { formatCurrency, formatDate, formatPercent } from "@/lib/format";
@@ -124,6 +125,10 @@ export default async function FundDetailPage({ params }: PageProps) {
           </ul>
         </section>
       ) : null}
+
+      <section className="pt-8">
+        <FundSipSimulator fund={fund} />
+      </section>
 
       <Disclaimer />
     </main>

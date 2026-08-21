@@ -257,7 +257,6 @@ export default function PortfolioPage() {
           {analytics.data.concentration && (
             <ConcentrationAdvisor
               concentration={analytics.data.concentration}
-              totalMarketValue={analytics.data.total_market_value}
             />
           )}
 

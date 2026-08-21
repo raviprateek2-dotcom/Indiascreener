@@ -5,10 +5,9 @@ import type { PortfolioConcentration } from "@/lib/types";
 
 interface ConcentrationAdvisorProps {
   concentration: PortfolioConcentration;
-  totalMarketValue: number;
 }
 
-export function ConcentrationAdvisor({ concentration, totalMarketValue: _totalMarketValue }: ConcentrationAdvisorProps) {
+export function ConcentrationAdvisor({ concentration }: ConcentrationAdvisorProps) {
   const { top3_weight_pct, top5_weight_pct, sector_weights, cap_tier_weights, alerts } = concentration;
 
   // Colors for Cap Tiers

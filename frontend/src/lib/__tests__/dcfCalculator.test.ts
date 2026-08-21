@@ -4,6 +4,7 @@ import {
   calculateImpliedGrowthRate,
   calculateGrahamNumber,
   calculateLynchFairValue,
+  calculateSensitivityMatrix,
 } from "../dcfCalculator";
 
 describe("calculateDcf", () => {
@@ -82,5 +83,52 @@ describe("calculateLynchFairValue", () => {
 
   it("returns null for non-positive EPS", () => {
     expect(calculateLynchFairValue(-5, 15)).toBeNull();
+  });
+});
+
+describe("calculateSensitivityMatrix", () => {
+  const baseInputs = {
+    freeCashFlowCr: 1000,
+    growthRatePct: 15,
+    forecastYears: 5,
+    terminalGrowthPct: 4,
+    discountRatePct: 12,
+    cashAndEquivCr: 500,
+    totalDebtCr: 200,
+    sharesOutstandingCr: 10,
+  };
+
+  it("produces a 2D grid of correct dimensions", () => {
+    const rates = [10, 12, 14];
+    const growths = [3, 5];
+    const matrix = calculateSensitivityMatrix(baseInputs, 1300, rates, growths);
+
+    expect(matrix).toHaveLength(3); // 3 discount rates
+    expect(matrix[0]).toHaveLength(2); // 2 terminal growths each
+  });
+
+  it("returns zero fair value when discount rate <= terminal growth", () => {
+    const matrix = calculateSensitivityMatrix(baseInputs, 1300, [5], [5]);
+    expect(matrix[0][0].fairValuePerShare).toBe(0);
+    expect(matrix[0][0].marginOfSafetyPct).toBe(-100);
+  });
+
+  it("reports positive margin of safety when fair value exceeds CMP", () => {
+    const matrix = calculateSensitivityMatrix(baseInputs, 100, [12], [4]);
+    const cell = matrix[0][0];
+    expect(cell.fairValuePerShare).toBeGreaterThan(100);
+    expect(cell.marginOfSafetyPct).toBeGreaterThan(0);
+  });
+
+  it("reports negative margin of safety when CMP exceeds fair value", () => {
+    const matrix = calculateSensitivityMatrix(baseInputs, 999999, [14], [3]);
+    const cell = matrix[0][0];
+    expect(cell.marginOfSafetyPct).toBeLessThan(0);
+  });
+
+  it("uses default 5x5 grid when no custom rates provided", () => {
+    const matrix = calculateSensitivityMatrix(baseInputs, 1300);
+    expect(matrix).toHaveLength(5);
+    expect(matrix[0]).toHaveLength(5);
   });
 });

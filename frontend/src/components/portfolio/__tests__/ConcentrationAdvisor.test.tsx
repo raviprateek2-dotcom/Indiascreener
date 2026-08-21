@@ -24,7 +24,7 @@ const mockConcentration: PortfolioConcentration = {
 
 describe("ConcentrationAdvisor Component", () => {
   it("renders concentration alerts, cap tier distribution, and sector breakdown", () => {
-    render(<ConcentrationAdvisor concentration={mockConcentration} totalMarketValue={1250000} />);
+    render(<ConcentrationAdvisor concentration={mockConcentration} />);
 
     expect(screen.getByTestId("concentration-advisor")).toBeInTheDocument();
     expect(screen.getByText(/Asset Allocation & Concentration Risk Advisor/i)).toBeInTheDocument();
@@ -35,7 +35,7 @@ describe("ConcentrationAdvisor Component", () => {
   });
 
   it("renders top holdings percentage metrics", () => {
-    render(<ConcentrationAdvisor concentration={mockConcentration} totalMarketValue={1250000} />);
+    render(<ConcentrationAdvisor concentration={mockConcentration} />);
 
     expect(screen.getByText(/48\.5%/)).toBeInTheDocument();
     expect(screen.getByText(/72%/)).toBeInTheDocument();

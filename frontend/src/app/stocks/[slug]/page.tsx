@@ -29,16 +29,11 @@ import {
   fetchCompanyValuationModels,
   fetchPriceSeries,
 } from "@/lib/api";
+import { parseSymbolFromSlug } from "@/lib/slugify";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
 };
-
-function parseSymbolFromSlug(slug: string): string {
-  const decoded = decodeURIComponent(slug).trim();
-  const parts = decoded.split(/-(?=[a-z])/);
-  return (parts[0] || decoded).toUpperCase();
-}
 
 export async function generateMetadata({
   params,

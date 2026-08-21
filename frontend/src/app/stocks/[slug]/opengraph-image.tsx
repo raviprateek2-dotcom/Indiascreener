@@ -2,6 +2,7 @@
 import { ImageResponse } from "next/og";
 import { fetchCompanyDetail } from "@/lib/api";
 import { formatIndianCurrencyScaled, formatRatio } from "@/lib/format";
+import { parseSymbolFromSlug } from "@/lib/slugify";
 
 // Route segment config
 export const runtime = "edge";
@@ -14,10 +15,6 @@ export const size = {
 };
 
 export const contentType = "image/png";
-
-function parseSymbolFromSlug(slug: string): string {
-  return slug.split("-")[0].toUpperCase();
-}
 
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

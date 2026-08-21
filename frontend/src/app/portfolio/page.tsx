@@ -35,6 +35,8 @@ import { useSession } from "@/components/SessionProvider";
 import { SkeletonLines } from "@/components/Skeleton";
 import { TransactionsList } from "@/components/TransactionsList";
 import { PortfolioRiskMatrix } from "@/components/portfolio/PortfolioRiskMatrix";
+import { PortfolioAlphaChart } from "@/components/portfolio/PortfolioAlphaChart";
+import { ConcentrationAdvisor } from "@/components/portfolio/ConcentrationAdvisor";
 import { MonteCarloChart } from "@/components/portfolio/MonteCarloChart";
 import { DividendCalendarWidget } from "@/components/portfolio/DividendCalendarWidget";
 import { ConcentrationRadar } from "@/components/portfolio/ConcentrationRadar";
@@ -243,9 +245,18 @@ export default function PortfolioPage() {
       {/* Institutional Risk & Factor Engine (Bloomberg PORT Equivalent) */}
       {analytics.data?.has_holdings && (
         <div className="flex flex-col gap-8">
+          <PortfolioAlphaChart analytics={analytics.data} />
+
           {analytics.data.risk_metrics && (
             <PortfolioRiskMatrix
               metrics={analytics.data.risk_metrics}
+              totalMarketValue={analytics.data.total_market_value}
+            />
+          )}
+
+          {analytics.data.concentration && (
+            <ConcentrationAdvisor
+              concentration={analytics.data.concentration}
               totalMarketValue={analytics.data.total_market_value}
             />
           )}

@@ -134,7 +134,7 @@ export default function RootLayout({
           (ThemeToggle, PriceChart, the Recharts components) reads the
           same context value rather than computing its own, which is the
           only way they stay in sync with each other. */}
-      <body className="bg-base text-text-primary font-sans" suppressHydrationWarning>
+      <body className="min-h-screen flex flex-col bg-base text-text-primary font-sans antialiased" suppressHydrationWarning>
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-accent focus:px-4 focus:py-2 focus:text-body focus:font-medium focus:text-[color:theme(colors.base)] focus:shadow-lg"
@@ -144,10 +144,12 @@ export default function RootLayout({
         <RouteAnnouncer />
         <ThemeProvider>
           <SessionProvider>
-            <OfflineBanner />
-            <SiteHeader />
-            {children}
-            <Footer />
+            <div className="flex min-h-screen flex-col">
+              <OfflineBanner />
+              <SiteHeader />
+              <div className="flex-1 w-full">{children}</div>
+              <Footer />
+            </div>
             <Toaster />
           </SessionProvider>
         </ThemeProvider>

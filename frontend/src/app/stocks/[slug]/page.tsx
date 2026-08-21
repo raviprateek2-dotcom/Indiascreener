@@ -187,7 +187,7 @@ export default async function CompanyDetailPage({ params }: PageProps) {
         segments={segments}
       />
 
-      <div className="mt-12">
+      <div className="mt-6">
         <Disclaimer />
       </div>
     </main>

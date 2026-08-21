@@ -4,8 +4,8 @@ export function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="border-t border-border bg-base mt-20">
-      <div className="mx-auto max-w-6xl px-6 py-12 lg:px-8">
+    <footer className="border-t border-border bg-base mt-10">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
           <div className="flex flex-col gap-4 md:col-span-1">
             <Link
@@ -39,18 +39,18 @@ export function Footer() {
           </div>
 
           <div className="flex flex-col gap-3">
-            <h3 className="text-label uppercase text-text-primary font-semibold">Legal & Ethos</h3>
-            <Link href="/about" className="text-body text-text-secondary hover:text-text-primary transition-colors">Philosophy & Team</Link>
+            <h3 className="text-label uppercase text-text-primary font-semibold">Legal &amp; Ethos</h3>
+            <Link href="/about" className="text-body text-text-secondary hover:text-text-primary transition-colors">Philosophy &amp; Team</Link>
             <Link href="/terms" className="text-body text-text-secondary hover:text-text-primary transition-colors">Terms of Service</Link>
             <Link href="/privacy" className="text-body text-text-secondary hover:text-text-primary transition-colors">Privacy Policy</Link>
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-border/50 pt-8 sm:flex-row sm:items-center">
-          <p className="text-label text-text-secondary text-left">
+        <div className="mt-8 flex flex-col items-start justify-between gap-4 border-t border-border/50 pt-6 sm:flex-row sm:items-center">
+          <p className="text-label text-text-secondary text-left text-xs">
             &copy; {currentYear} IndiScreener. All rights reserved. Data is provided for informational purposes only and does not constitute investment advice.
           </p>
-          <p className="text-label text-text-secondary shrink-0">
+          <p className="text-label text-text-secondary shrink-0 text-xs">
             Powered by NSE / BSE Historical Fundamentals
           </p>
         </div>

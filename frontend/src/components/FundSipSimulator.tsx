@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { formatCurrency, formatPercent } from "@/lib/format";
+import { formatPercent } from "@/lib/format";
 import { lumpsumFutureValue, sipFutureValue } from "@/lib/sipCalculator";
 import type { FundDetail } from "@/lib/types";
 

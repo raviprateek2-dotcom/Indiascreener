@@ -122,6 +122,12 @@ export function SuperInvestorTracker({ data }: SuperInvestorTrackerProps) {
                   {activeInvestor.holdings_count}
                 </span>
               </div>
+              <Link
+                href={`/market/super-investors/${activeInvestor.slug}`}
+                className="ml-2 rounded-lg bg-accent px-3 py-1.5 text-xs font-bold text-white transition-opacity hover:opacity-90 whitespace-nowrap shadow-sm"
+              >
+                Deep-Dive Portfolio →
+              </Link>
             </div>
           </div>
 

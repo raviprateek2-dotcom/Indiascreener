@@ -105,6 +105,7 @@ const ALLOWED: Rule[] = [
   // alert picker needed it (another "backend built, frontend never
   // called it" gap this session kept finding).
   { pattern: /^screener\/technical\/scanners$/, methods: ["GET"] },
+  { pattern: /^screener\/technical\/run$/, methods: ["POST"] },
   { pattern: /^alerts$/, methods: ["GET", "POST"] },
   { pattern: new RegExp(`^alerts/${UUID}$`), methods: ["DELETE"] },
   { pattern: new RegExp(`^alerts/${UUID}/triggers$`), methods: ["GET"] },
@@ -161,6 +162,7 @@ const ALLOWED: Rule[] = [
   { pattern: /^market\/ipos$/, methods: ["GET"] },
   { pattern: /^market\/briefing$/, methods: ["GET"] },
   { pattern: /^market\/commodities$/, methods: ["GET"] },
+  { pattern: /^market\/corporate-actions$/, methods: ["GET"] },
   // Learning layer (Prompt 8 Slice B/C). Glossary/articles are public,
   // but proxied like screener/metrics above for the same reason -- one
   // path from browser to backend. Slug charset matches what

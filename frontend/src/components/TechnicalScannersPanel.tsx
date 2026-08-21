@@ -1,0 +1,308 @@
+"use client";
+
+import Link from "next/link";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+
+import { SkeletonLines } from "@/components/Skeleton";
+import { formatPercent, formatRatio } from "@/lib/format";
+import { fetchTechnicalScanners, runTechnicalScanner } from "@/lib/session";
+import type { TechnicalScannerRunResponse } from "@/lib/types";
+import { useAsyncResource } from "@/lib/useAsyncResource";
+
+export function TechnicalScannersPanel() {
+  const loadScanners = useCallback(() => fetchTechnicalScanners(), []);
+  const scannersResource = useAsyncResource(loadScanners);
+  const scanners = useMemo(() => scannersResource.data || [], [scannersResource.data]);
+
+  const [selectedCategory, setSelectedCategory] = useState<string>("All");
+  const [activeSlug, setActiveSlug] = useState<string>("golden-cross");
+  const [running, setRunning] = useState<boolean>(false);
+  const [runResult, setRunResult] = useState<TechnicalScannerRunResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [searchFilter, setSearchFilter] = useState<string>("");
+
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    scanners.forEach((s) => {
+      if (s.category) set.add(s.category);
+    });
+    return ["All", ...Array.from(set)];
+  }, [scanners]);
+
+  const filteredScanners = useMemo(() => {
+    if (selectedCategory === "All") return scanners;
+    return scanners.filter((s) => s.category === selectedCategory);
+  }, [scanners, selectedCategory]);
+
+  const executeScanner = useCallback(async (slug: string) => {
+    setActiveSlug(slug);
+    setRunning(true);
+    setError(null);
+    try {
+      const res = await runTechnicalScanner({ slug });
+      setRunResult(res);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to run technical scanner.");
+    } finally {
+      setRunning(false);
+    }
+  }, []);
+
+  const initialRunDone = React.useRef(false);
+  useEffect(() => {
+    if (scanners.length > 0 && !initialRunDone.current) {
+      initialRunDone.current = true;
+      let isMounted = true;
+      setRunning(true);
+      runTechnicalScanner({ slug: "golden-cross" })
+        .then((res) => {
+          if (isMounted) {
+            setRunResult(res);
+            setRunning(false);
+          }
+        })
+        .catch((err: unknown) => {
+          if (isMounted) {
+            setError(err instanceof Error ? err.message : "Failed to run technical scanner.");
+            setRunning(false);
+          }
+        });
+      return () => {
+        isMounted = false;
+      };
+    }
+  }, [scanners]);
+
+  const displayedResults = useMemo(() => {
+    if (!runResult?.results) return [];
+    const term = searchFilter.trim().toLowerCase();
+    if (!term) return runResult.results;
+    return runResult.results.filter((row) => {
+      const symbol = String(row.symbol || "").toLowerCase();
+      const name = String(row.name || "").toLowerCase();
+      const sector = String(row.sector || "").toLowerCase();
+      return symbol.includes(term) || name.includes(term) || sector.includes(term);
+    });
+  }, [runResult, searchFilter]);
+
+  return (
+    <div className="flex flex-col gap-8" data-testid="technical-scanners-panel">
+      {/* Header & Description */}
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center gap-2">
+          <span className="flex h-2.5 w-2.5 rounded-full bg-accent animate-pulse" />
+          <h2 className="font-display text-section-heading text-text-primary">
+            Institutional Technical Scanners
+          </h2>
+        </div>
+        <p className="text-body text-text-secondary max-w-4xl">
+          Quantitative preset scanners calculated against daily OHLCV and indicator snapshots across the Nifty 500 universe.
+          Scan for moving average crossovers, RSI extremes, volume breakout surges, and classic Japanese candlestick patterns.
+        </p>
+      </div>
+
+      {/* Category Filter Chips */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar" role="tablist" aria-label="Scanner Categories">
+        {categories.map((cat) => {
+          const isSelected = cat === selectedCategory;
+          return (
+            <button
+              key={cat}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => setSelectedCategory(cat)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap border ${
+                isSelected
+                  ? "bg-accent text-white border-accent shadow-sm"
+                  : "bg-surface text-text-secondary border-border hover:border-text-secondary/40 hover:text-text-primary"
+              }`}
+            >
+              {cat}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Scanners Grid Selection */}
+      {scannersResource.loading ? (
+        <SkeletonLines count={3} className="h-20 w-full rounded-xl" />
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5">
+          {filteredScanners.map((sc) => {
+            const isActive = sc.slug === activeSlug;
+            return (
+              <button
+                key={sc.slug}
+                type="button"
+                onClick={() => executeScanner(sc.slug)}
+                className={`p-4 rounded-xl border text-left flex flex-col justify-between gap-3 transition-all ${
+                  isActive
+                    ? "border-accent bg-accent/5 ring-1 ring-accent shadow-sm"
+                    : "border-border bg-surface hover:border-text-secondary/40 hover:bg-surface-muted/50"
+                }`}
+              >
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-text-primary line-clamp-1">
+                      {sc.name}
+                    </span>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-surface-muted border border-border text-text-secondary shrink-0">
+                      {sc.category}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-text-secondary line-clamp-2 leading-relaxed">
+                    {sc.description}
+                  </p>
+                </div>
+                <div className="flex items-center justify-between pt-1 border-t border-border/40 text-[10px] font-semibold">
+                  <span className={isActive ? "text-accent" : "text-text-secondary"}>
+                    {isActive ? "● Active Scan" : "Click to run"}
+                  </span>
+                  <span className="text-accent hover:underline">Run Scan →</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Results Header Bar */}
+      <div className="rounded-xl border border-border bg-surface p-6 flex flex-col gap-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/60 pb-4">
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-3">
+              <h3 className="font-display text-card-heading text-text-primary">
+                {runResult?.scanner.name || "Scan Results"}
+              </h3>
+              {runResult && (
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-accent/15 text-accent border border-accent/30">
+                  {runResult.total_matched} Stocks Matched
+                </span>
+              )}
+            </div>
+            {runResult && (
+              <p className="text-xs text-text-secondary">
+                {runResult.scanner.description}
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3">
+            <input
+              type="text"
+              placeholder="Search matched stocks..."
+              value={searchFilter}
+              onChange={(e) => setSearchFilter(e.target.value)}
+              className="px-3 py-1.5 rounded-lg border border-border bg-surface text-xs text-text-primary placeholder:text-text-secondary focus:border-accent focus:outline-none w-52"
+            />
+            {activeSlug && (
+              <Link
+                href={`/alerts?symbol=&kind=technical_signal&scanner=${encodeURIComponent(activeSlug)}`}
+                className="px-3 py-1.5 rounded-lg border border-border bg-surface-muted text-xs font-semibold text-text-secondary hover:text-text-primary hover:border-text-secondary/40 transition-colors whitespace-nowrap"
+              >
+                + Set Alert
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {/* Scan Results Table */}
+        {running ? (
+          <div className="py-12 flex flex-col items-center justify-center gap-3">
+            <span className="flex h-6 w-6 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+            <span className="text-xs font-semibold text-text-secondary">
+              Evaluating technical predicate across universe...
+            </span>
+          </div>
+        ) : error ? (
+          <div className="p-4 rounded-lg border border-loss/30 bg-loss/10 text-xs font-semibold text-loss">
+            {error}
+          </div>
+        ) : displayedResults.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-table-cell">
+              <thead>
+                <tr className="border-b border-border text-label uppercase text-text-secondary">
+                  <th className="py-3 px-4 font-semibold">Company / Symbol</th>
+                  <th className="py-3 px-4 font-semibold">Sector</th>
+                  <th className="py-3 px-4 font-semibold text-right">Price (₹)</th>
+                  <th className="py-3 px-4 font-semibold text-right">Day Change</th>
+                  <th className="py-3 px-4 font-semibold text-right">RSI (14)</th>
+                  <th className="py-3 px-4 font-semibold text-right">SMA 50</th>
+                  <th className="py-3 px-4 font-semibold text-right">SMA 200</th>
+                  <th className="py-3 px-4 font-semibold text-right">Volume</th>
+                </tr>
+              </thead>
+              <tbody>
+                {displayedResults.map((row, i) => {
+                  const symbol = String(row.symbol || "");
+                  const name = String(row.name || symbol);
+                  const sector = String(row.sector || "—");
+                  const close = typeof row.close === "number" ? row.close : null;
+                  const dayChangePct = typeof row.day_change_pct === "number" ? row.day_change_pct : null;
+                  const rsi14 = typeof row.rsi_14 === "number" ? row.rsi_14 : null;
+                  const sma50 = typeof row.sma_50 === "number" ? row.sma_50 : null;
+                  const sma200 = typeof row.sma_200 === "number" ? row.sma_200 : null;
+                  const volume = typeof row.volume === "number" ? row.volume : null;
+
+                  return (
+                    <tr
+                      key={`${symbol}-${i}`}
+                      className="border-b border-border/40 hover:bg-surface-muted/50 transition-colors"
+                    >
+                      <td className="py-3.5 px-4">
+                        <Link
+                          href={`/stocks/${encodeURIComponent(symbol.toLowerCase())}`}
+                          className="group flex flex-col"
+                        >
+                          <span className="font-bold text-text-primary group-hover:text-accent transition-colors">
+                            {name}
+                          </span>
+                          <span className="font-mono text-[11px] text-text-secondary">
+                            {symbol}
+                          </span>
+                        </Link>
+                      </td>
+                      <td className="py-3.5 px-4 text-xs text-text-secondary">
+                        {sector}
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-mono font-bold text-text-primary">
+                        {close !== null ? `₹${formatRatio(close, 2)}` : "—"}
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-mono font-semibold">
+                        {dayChangePct !== null ? (
+                          <span className={dayChangePct > 0 ? "text-gain" : dayChangePct < 0 ? "text-loss" : "text-text-secondary"}>
+                            {dayChangePct > 0 ? `+${formatPercent(dayChangePct)}` : formatPercent(dayChangePct)}
+                          </span>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-mono text-xs text-text-primary">
+                        {rsi14 !== null ? formatRatio(rsi14, 1) : "—"}
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-mono text-xs text-text-secondary">
+                        {sma50 !== null ? `₹${formatRatio(sma50, 1)}` : "—"}
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-mono text-xs text-text-secondary">
+                        {sma200 !== null ? `₹${formatRatio(sma200, 1)}` : "—"}
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-mono text-xs text-text-secondary">
+                        {volume !== null ? volume.toLocaleString("en-IN") : "—"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="py-12 text-center text-xs text-text-secondary border border-dashed border-border rounded-xl">
+            No universe stocks currently match the &ldquo;{runResult?.scanner.name}&rdquo; technical criteria.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

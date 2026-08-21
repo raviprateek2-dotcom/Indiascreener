@@ -45,6 +45,7 @@ import type {
   ScreenerRunResult,
   ScreenReport,
   TechnicalScanner,
+  TechnicalScannerRunResponse,
   Transaction,
   User,
   VapidPublicKeyResponse,
@@ -247,6 +248,16 @@ export function cloneScreen(
 
 export function fetchTechnicalScanners(): Promise<TechnicalScanner[]> {
   return request("screener/technical/scanners");
+}
+
+export function runTechnicalScanner(input: {
+  slug: string;
+  sort_by?: string | null;
+  sort_dir?: "asc" | "desc";
+  limit?: number;
+  offset?: number;
+}): Promise<TechnicalScannerRunResponse> {
+  return request("screener/technical/run", { method: "POST", body: input });
 }
 
 // --- notifications (Prompt 20) -------------------------------------------

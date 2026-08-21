@@ -10,9 +10,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.core.config import settings
+from app.core.disclaimers import SCREENING_DISCLAIMER
 
-SEBI_DISCLAIMER = settings.SEBI_DISCLAIMER
+SEBI_DISCLAIMER = SCREENING_DISCLAIMER
 
 SUPER_INVESTORS_DATA: list[dict[str, Any]] = [
     {

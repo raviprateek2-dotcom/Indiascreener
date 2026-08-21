@@ -22,6 +22,7 @@ import { RuleBuilder, ruleToCondition, type Rule } from "@/components/RuleBuilde
 import { useSession } from "@/components/SessionProvider";
 import { SkeletonLines } from "@/components/Skeleton";
 import { StaleDataBanner } from "@/components/StaleDataBanner";
+import { TechnicalScannersPanel } from "@/components/TechnicalScannersPanel";
 import { trackScreenRun, trackScreenExport, trackScreenShare } from "@/lib/analytics";
 import { formatIndianCurrencyScaled, formatRatio } from "@/lib/format";
 import {
@@ -97,6 +98,7 @@ function isRepresentableInVisualBuilder(query: Record<string, unknown>): boolean
 
 export default function ScreenerPage() {
   const { status: sessionStatus } = useSession();
+  const [activeTab, setActiveTab] = useState<"fundamental" | "technical">("fundamental");
   const loadMetrics = useCallback(() => fetchScreenerMetrics(), []);
   const loadPresets = useCallback(() => fetchScreenerPresets(), []);
   const metrics = useAsyncResource(loadMetrics);
@@ -529,12 +531,45 @@ export default function ScreenerPage() {
       <div className="flex flex-col gap-2">
         <h1 className="font-display text-section-heading text-text-primary">Screener</h1>
         <p className="text-body text-text-secondary">
-          Filter the Nifty 500 on fundamentals. Results are end-of-day figures
-          from the latest ingestion, not live prices.
+          Filter and scan the Nifty 500 across fundamental accounting metrics and quantitative technical indicators.
         </p>
       </div>
 
-      {presets.data && presets.data.length > 0 ? (
+      {/* Top-Level Mode Tab Switcher */}
+      <div className="flex items-center gap-2 border-b border-border/80 pb-2" role="tablist" aria-label="Screener Mode">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "fundamental"}
+          onClick={() => setActiveTab("fundamental")}
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all border ${
+            activeTab === "fundamental"
+              ? "bg-accent text-white border-accent shadow-sm"
+              : "bg-surface text-text-secondary border-border hover:border-text-secondary/40 hover:text-text-primary"
+          }`}
+        >
+          Fundamental RuleBuilder
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "technical"}
+          onClick={() => setActiveTab("technical")}
+          className={`px-4 py-2 rounded-lg text-xs font-bold transition-all border ${
+            activeTab === "technical"
+              ? "bg-accent text-white border-accent shadow-sm"
+              : "bg-surface text-text-secondary border-border hover:border-text-secondary/40 hover:text-text-primary"
+          }`}
+        >
+          Technical Preset Scanners (14 Scanners)
+        </button>
+      </div>
+
+      {activeTab === "technical" ? (
+        <TechnicalScannersPanel />
+      ) : (
+        <>
+          {presets.data && presets.data.length > 0 ? (
         <section aria-labelledby="presets-heading" className="flex flex-col gap-2">
           <h2 id="presets-heading" className="text-label uppercase text-text-secondary">
             Start from a preset
@@ -981,6 +1016,8 @@ export default function ScreenerPage() {
           ) : null}
         </section>
       ) : null}
+      </>
+      )}
 
       <Disclaimer />
     </main>

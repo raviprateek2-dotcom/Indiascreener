@@ -373,6 +373,32 @@ export async function fetchSuperInvestors(): Promise<types.SuperInvestorsRespons
   return (await res.json()) as types.SuperInvestorsResponse;
 }
 
+export async function fetchSuperInvestorDetail(
+  slug: string,
+): Promise<types.SuperInvestorDetailResponse | null> {
+  const res = await fetch(`${apiBaseUrl()}/market/super-investors/${encodeURIComponent(slug)}`, {
+    next: { revalidate: 300 },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Super investor detail fetch failed: ${res.status}`);
+  return (await res.json()) as types.SuperInvestorDetailResponse;
+}
+
+export async function fetchMarketCorporateActions(
+  daysAhead = 45,
+  daysPast = 90,
+  limit = 100,
+): Promise<types.MarketCorporateActionsResponse> {
+  const res = await fetch(
+    `${apiBaseUrl()}/market/corporate-actions?days_ahead=${daysAhead}&days_past=${daysPast}&limit=${limit}`,
+    {
+      next: { revalidate: 300 },
+    },
+  );
+  if (!res.ok) throw new Error(`Market corporate actions fetch failed: ${res.status}`);
+  return (await res.json()) as types.MarketCorporateActionsResponse;
+}
+
 export async function fetchCompanySegments(
   symbol: string,
 ): Promise<types.SegmentalRevenueResponse | null> {

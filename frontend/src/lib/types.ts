@@ -854,6 +854,15 @@ export type TechnicalScanner = {
   category: string;
 };
 
+export type TechnicalScannerRunResponse = {
+  scanner: TechnicalScanner;
+  results: Record<string, unknown>[];
+  total_matched: number;
+  returned: number;
+  snapshot_refreshed_at: string | null;
+  disclaimer: string;
+};
+
 /** Prompt 20 -- the screener_trigger alert condition's picker source
  * (GET /screener/screens/mine). */
 export type MyScreen = {
@@ -1295,6 +1304,7 @@ export type AltmanZScore = {
   zone_color: "green" | "amber" | "red" | "neutral";
   description: string;
   factors?: Record<string, number>;
+  components?: Record<string, number>;
   note?: string;
 };
 
@@ -1605,9 +1615,38 @@ export type SuperInvestorDetail = {
   holdings: SuperInvestorHolding[];
 };
 
+export type SuperInvestorDetailResponse = {
+  investor: SuperInvestorDetail;
+  disclaimer: string;
+};
+
 export type SuperInvestorsResponse = {
   investors: SuperInvestorSummary[];
   total_investors_tracked: number;
+  disclaimer: string;
+};
+
+export type MarketCorporateActionItem = {
+  id: string;
+  symbol: string;
+  company_name: string;
+  sector: string | null;
+  action_type: string;
+  details: string;
+  record_date: string;
+  is_upcoming: boolean;
+  days_until: number | null;
+  days_ago: number | null;
+};
+
+export type MarketCorporateActionsResponse = {
+  corporate_actions: MarketCorporateActionItem[];
+  summary: {
+    total_events: number;
+    upcoming_events: number;
+    recent_events: number;
+  };
+  as_of: string;
   disclaimer: string;
 };
 

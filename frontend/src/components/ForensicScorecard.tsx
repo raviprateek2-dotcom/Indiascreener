@@ -9,6 +9,8 @@ interface ForensicScorecardProps {
 
 export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
   const [showCriteria, setShowCriteria] = useState(false);
+  const [showBeneishIndices, setShowBeneishIndices] = useState(false);
+  const [showAltmanComponents, setShowAltmanComponents] = useState(false);
   const { piotroski_f_score, altman_z_score, beneish_m_score, camel_scorecard, is_financial } = forensics;
 
   const getScoreColor = (score: number | null, max: number = 9) => {
@@ -279,7 +281,7 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
         </div>
       )}
 
-      {/* 9-Criteria Audit Breakdown */}
+      {/* 9-Criteria Piotroski Audit Breakdown */}
       {piotroski_f_score.criteria && piotroski_f_score.criteria.length > 0 && (
         <div>
           <button
@@ -343,6 +345,198 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
                     }}
                   >
                     {c.passed ? "+1 Pass" : "0 Fail"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Altman Z-Score Component Ratios Breakdown */}
+      {altman_z_score.components && Object.keys(altman_z_score.components).length > 0 && (
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowAltmanComponents(!showAltmanComponents)}
+            style={{
+              background: "none",
+              border: "none",
+              color: "rgb(var(--color-accent))",
+              fontSize: "0.82rem",
+              fontWeight: 600,
+              cursor: "pointer",
+              padding: 0,
+              display: "flex",
+              alignItems: "center",
+              gap: "0.35rem",
+            }}
+          >
+            <span>{showAltmanComponents ? "▲ Hide" : "▼ View"} Altman Z-Score Factor Ratios</span>
+          </button>
+
+          {showAltmanComponents && (
+            <div
+              style={{
+                marginTop: "0.75rem",
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gap: "0.5rem",
+              }}
+            >
+              {[
+                {
+                  key: "working_capital_to_assets",
+                  name: "X₁: Working Capital / Assets",
+                  value: altman_z_score.components.working_capital_to_assets,
+                  desc: "Liquidity buffer relative to total assets",
+                },
+                {
+                  key: "retained_earnings_to_assets",
+                  name: "X₂: Retained Earnings / Assets",
+                  value: altman_z_score.components.retained_earnings_to_assets,
+                  desc: "Cumulative profitability and reinvestment",
+                },
+                {
+                  key: "ebit_to_assets",
+                  name: "X₃: EBIT / Assets",
+                  value: altman_z_score.components.ebit_to_assets,
+                  desc: "Asset productivity independent of tax/leverage",
+                },
+                {
+                  key: "book_equity_to_liabilities",
+                  name: "X₄: Book Equity / Liabilities",
+                  value: altman_z_score.components.book_equity_to_liabilities,
+                  desc: "Solvency buffer before liabilities exceed equity",
+                },
+              ].map((comp) => (
+                <div
+                  key={comp.key}
+                  style={{
+                    padding: "0.6rem 0.75rem",
+                    borderRadius: "6px",
+                    border: "1px solid rgb(var(--color-border))",
+                    background: "rgb(var(--color-base))",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "0.25rem",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "rgb(var(--color-text-secondary))" }}>
+                      {comp.name}
+                    </span>
+                    <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "rgb(var(--color-text-primary))", fontFamily: "var(--font-mono)" }}>
+                      {comp.value !== undefined && comp.value !== null ? comp.value.toFixed(3) : "—"}
+                    </span>
+                  </div>
+                  <span style={{ fontSize: "0.7rem", color: "rgb(var(--color-text-secondary))" }}>
+                    {comp.desc}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Beneish M-Score 5 Sub-Indices Breakdown */}
+      {beneish_m_score.indices && Object.keys(beneish_m_score.indices).length > 0 && (
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowBeneishIndices(!showBeneishIndices)}
+            style={{
+              background: "none",
+              border: "none",
+              color: "rgb(var(--color-accent))",
+              fontSize: "0.82rem",
+              fontWeight: 600,
+              cursor: "pointer",
+              padding: 0,
+              display: "flex",
+              alignItems: "center",
+              gap: "0.35rem",
+            }}
+          >
+            <span>{showBeneishIndices ? "▲ Hide" : "▼ View"} Beneish M-Score Forensic Indices (5-Factor)</span>
+          </button>
+
+          {showBeneishIndices && (
+            <div
+              style={{
+                marginTop: "0.75rem",
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gap: "0.5rem",
+              }}
+            >
+              {[
+                {
+                  key: "sales_growth_index",
+                  name: "SGI (Sales Growth Index)",
+                  value: beneish_m_score.indices.sales_growth_index,
+                  desc: "Ratio of current sales to prior sales",
+                  flagged: (beneish_m_score.indices.sales_growth_index ?? 0) > 1.4,
+                },
+                {
+                  key: "gross_margin_index",
+                  name: "GMI (Gross Margin Index)",
+                  value: beneish_m_score.indices.gross_margin_index,
+                  desc: "Prior gross margin / Current gross margin (>1 = margin pressure)",
+                  flagged: (beneish_m_score.indices.gross_margin_index ?? 0) > 1.2,
+                },
+                {
+                  key: "asset_quality_index",
+                  name: "AQI (Asset Quality Index)",
+                  value: beneish_m_score.indices.asset_quality_index,
+                  desc: "Non-current asset capitalization trajectory",
+                  flagged: (beneish_m_score.indices.asset_quality_index ?? 0) > 1.25,
+                },
+                {
+                  key: "leverage_index",
+                  name: "LVGI (Leverage Index)",
+                  value: beneish_m_score.indices.leverage_index,
+                  desc: "Total debt to assets expansion index",
+                  flagged: (beneish_m_score.indices.leverage_index ?? 0) > 1.3,
+                },
+                {
+                  key: "total_accruals_ratio",
+                  name: "TATA (Total Accruals to Assets)",
+                  value: beneish_m_score.indices.total_accruals_ratio,
+                  desc: "(Net Income - CFO) / Total Assets (>0 = accrual bias)",
+                  flagged: (beneish_m_score.indices.total_accruals_ratio ?? 0) > 0.08,
+                },
+              ].map((idx) => (
+                <div
+                  key={idx.key}
+                  style={{
+                    padding: "0.6rem 0.75rem",
+                    borderRadius: "6px",
+                    border: "1px solid rgb(var(--color-border))",
+                    background: "rgb(var(--color-base))",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "0.25rem",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "rgb(var(--color-text-secondary))" }}>
+                      {idx.name}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: "0.85rem",
+                        fontWeight: 700,
+                        fontFamily: "var(--font-mono)",
+                        color: idx.flagged ? "rgb(var(--color-loss))" : "rgb(var(--color-gain))",
+                      }}
+                    >
+                      {idx.value !== undefined && idx.value !== null ? idx.value.toFixed(3) : "—"}
+                    </span>
+                  </div>
+                  <span style={{ fontSize: "0.7rem", color: "rgb(var(--color-text-secondary))" }}>
+                    {idx.desc}
                   </span>
                 </div>
               ))}

@@ -12,11 +12,11 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
-from app.models.company import Company
-from app.models.financial import AnnualFinancial
+from app.core.disclaimers import SCREENING_DISCLAIMER
+from app.models.core import Company
+from app.models.fundamentals import Annual
 
-SEBI_DISCLAIMER = settings.SEBI_DISCLAIMER
+SEBI_DISCLAIMER = SCREENING_DISCLAIMER
 
 # Curated high-fidelity divisional segment datasets for India's major diversified leaders
 CURATED_SEGMENTS: dict[str, list[dict[str, Any]]] = {
@@ -316,9 +316,9 @@ def get_company_segmental_revenue(db: Session, symbol: str) -> dict[str, Any]:
 
     # Fetch latest annual revenue and operating profit
     latest_annual = (
-        db.query(AnnualFinancial)
-        .filter(AnnualFinancial.symbol == symbol_upper)
-        .order_by(AnnualFinancial.fiscal_year.desc())
+        db.query(Annual)
+        .filter(Annual.symbol == symbol_upper)
+        .order_by(Annual.fiscal_year.desc())
         .first()
     )
 

@@ -171,3 +171,22 @@ def get_super_investor_detail(slug: str) -> dict:
         raise HTTPException(status_code=404, detail="Super-investor not found")
     data["disclaimer"] = SCREENING_DISCLAIMER
     return data
+
+
+@router.get("/corporate-actions")
+def get_market_corporate_actions(
+    days_ahead: int = Query(default=45, ge=1, le=180),
+    days_past: int = Query(default=90, ge=1, le=365),
+    limit: int = Query(default=100, ge=1, le=250),
+    db: Session = Depends(get_db),
+) -> dict:
+    from app.services import corporate_actions_calendar
+
+    data = corporate_actions_calendar.get_market_corporate_actions(
+        db,
+        days_ahead=days_ahead,
+        days_past=days_past,
+        limit=limit,
+    )
+    data["disclaimer"] = SCREENING_DISCLAIMER
+    return data

@@ -146,57 +146,100 @@ export function DcfCalculator({ initialData, symbol }: DcfCalculatorProps) {
         </div>
       </div>
 
-      {/* Interactive Valuation Sliders */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 p-4 rounded-xl border border-border bg-surface-muted/20">
-        <div className="flex flex-col gap-1.5">
-          <div className="flex justify-between text-xs font-semibold text-text-primary">
-            <span>Discount Rate (WACC)</span>
-            <span className="text-accent font-mono">{wacc.toFixed(1)}%</span>
+      {/* Scenario Presets & Sliders */}
+      <div className="flex flex-col gap-4 p-4 rounded-xl border border-border bg-surface-muted/20">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 pb-3">
+          <span className="text-xs font-bold uppercase tracking-wider text-text-primary">
+            Valuation Scenario Presets
+          </span>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setGrowth5Y(8.0);
+                setWacc(13.0);
+                setTerminalGrowth(3.5);
+              }}
+              className="rounded-lg border border-border bg-surface px-3 py-1 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors press-scale"
+            >
+              🛡️ Conservative (8% g, 13% WACC)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setGrowth5Y(dcf?.assumed_growth_5y_pct ?? 12.0);
+                setWacc(dcf?.wacc_pct ?? 11.5);
+                setTerminalGrowth(dcf?.terminal_growth_pct ?? 4.5);
+              }}
+              className="rounded-lg border border-accent/40 bg-accent/10 px-3 py-1 text-xs font-medium text-accent hover:bg-accent/20 transition-colors press-scale"
+            >
+              🎯 Base Case (12% g, 11.5% WACC)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setGrowth5Y(18.0);
+                setWacc(10.5);
+                setTerminalGrowth(5.0);
+              }}
+              className="rounded-lg border border-border bg-surface px-3 py-1 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors press-scale"
+            >
+              🚀 Aggressive (18% g, 10.5% WACC)
+            </button>
           </div>
-          <input
-            type="range"
-            min="8.0"
-            max="20.0"
-            step="0.5"
-            value={wacc}
-            onChange={(e) => setWacc(parseFloat(e.target.value))}
-            className="accent-accent h-2 w-full cursor-pointer rounded-lg bg-surface-muted"
-          />
-          <span className="text-[10px] text-text-secondary">Cost of equity and capital hurdle</span>
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <div className="flex justify-between text-xs font-semibold text-text-primary">
-            <span>5-Year FCF Growth CAGR</span>
-            <span className="text-accent font-mono">{growth5Y.toFixed(1)}%</span>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+          <div className="flex flex-col gap-1.5">
+            <div className="flex justify-between text-xs font-semibold text-text-primary">
+              <span>Discount Rate (WACC)</span>
+              <span className="text-accent font-mono">{wacc.toFixed(1)}%</span>
+            </div>
+            <input
+              type="range"
+              min="8.0"
+              max="20.0"
+              step="0.5"
+              value={wacc}
+              onChange={(e) => setWacc(parseFloat(e.target.value))}
+              className="accent-accent h-2 w-full cursor-pointer rounded-lg bg-surface-muted"
+            />
+            <span className="text-[10px] text-text-secondary">Cost of equity and capital hurdle</span>
           </div>
-          <input
-            type="range"
-            min="0.0"
-            max="40.0"
-            step="0.5"
-            value={growth5Y}
-            onChange={(e) => setGrowth5Y(parseFloat(e.target.value))}
-            className="accent-accent h-2 w-full cursor-pointer rounded-lg bg-surface-muted"
-          />
-          <span className="text-[10px] text-text-secondary">Assumed stage-1 cash flow expansion</span>
-        </div>
 
-        <div className="flex flex-col gap-1.5">
-          <div className="flex justify-between text-xs font-semibold text-text-primary">
-            <span>Terminal Growth Rate</span>
-            <span className="text-accent font-mono">{terminalGrowth.toFixed(1)}%</span>
+          <div className="flex flex-col gap-1.5">
+            <div className="flex justify-between text-xs font-semibold text-text-primary">
+              <span>5-Year FCF Growth CAGR</span>
+              <span className="text-accent font-mono">{growth5Y.toFixed(1)}%</span>
+            </div>
+            <input
+              type="range"
+              min="0.0"
+              max="40.0"
+              step="0.5"
+              value={growth5Y}
+              onChange={(e) => setGrowth5Y(parseFloat(e.target.value))}
+              className="accent-accent h-2 w-full cursor-pointer rounded-lg bg-surface-muted"
+            />
+            <span className="text-[10px] text-text-secondary">Assumed stage-1 cash flow expansion</span>
           </div>
-          <input
-            type="range"
-            min="2.0"
-            max="6.0"
-            step="0.25"
-            value={terminalGrowth}
-            onChange={(e) => setTerminalGrowth(parseFloat(e.target.value))}
-            className="accent-accent h-2 w-full cursor-pointer rounded-lg bg-surface-muted"
-          />
-          <span className="text-[10px] text-text-secondary">Long-term perpetual GDP growth rate</span>
+
+          <div className="flex flex-col gap-1.5">
+            <div className="flex justify-between text-xs font-semibold text-text-primary">
+              <span>Terminal Growth Rate</span>
+              <span className="text-accent font-mono">{terminalGrowth.toFixed(1)}%</span>
+            </div>
+            <input
+              type="range"
+              min="2.0"
+              max="6.0"
+              step="0.25"
+              value={terminalGrowth}
+              onChange={(e) => setTerminalGrowth(parseFloat(e.target.value))}
+              className="accent-accent h-2 w-full cursor-pointer rounded-lg bg-surface-muted"
+            />
+            <span className="text-[10px] text-text-secondary">Long-term perpetual GDP growth rate</span>
+          </div>
         </div>
       </div>
 
@@ -227,6 +270,81 @@ export function DcfCalculator({ initialData, symbol }: DcfCalculatorProps) {
             ))}
           </tbody>
         </table>
+      </div>
+
+      {/* WACC x Terminal Growth Sensitivity Matrix Heatmap */}
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="text-xs font-bold text-text-primary uppercase tracking-wider">
+            Intrinsic Fair Value Sensitivity Matrix (WACC vs Terminal Growth Rate)
+          </h4>
+          <span className="text-[11px] text-text-secondary">
+            CMP: <span className="font-mono font-bold text-text-primary">₹{cmp.toFixed(1)}</span> (Values in ₹ / share, % Margin of Safety)
+          </span>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs text-center border-collapse min-w-[550px]">
+            <thead>
+              <tr className="border-b border-border bg-surface-muted/40 text-text-secondary text-[10px] uppercase">
+                <th className="py-2 px-2 text-left font-bold">WACC \ g(Terminal)</th>
+                {[3.0, 4.0, 4.5, 5.0, 6.0].map((gt) => (
+                  <th key={gt} className="py-2 px-2 font-mono">{gt.toFixed(1)}%</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/30 font-mono text-[11px]">
+              {[10.0, 11.0, 11.5, 12.0, 13.0].map((disc) => (
+                <tr key={disc}>
+                  <td className="py-2 px-2 text-left font-bold text-text-secondary bg-surface-muted/20">
+                    {disc.toFixed(1)}%
+                  </td>
+                  {[3.0, 4.0, 4.5, 5.0, 6.0].map((gt) => {
+                    const rRate = disc / 100;
+                    const gTRate = gt / 100;
+                    const gRate = growth5Y / 100;
+
+                    let sPv = 0;
+                    let rFcf = baseFcf;
+                    for (let yr = 1; yr <= 5; yr++) {
+                      rFcf = rFcf * (1 + gRate);
+                      sPv += rFcf * Math.pow(1 + rRate, -yr);
+                    }
+                    const sTv = rRate > gTRate ? (rFcf * (1 + gTRate)) / (rRate - gTRate) : 0;
+                    const sPvTv = sTv * Math.pow(1 + rRate, -5);
+                    const sEv = sPv + sPvTv;
+                    const sEq = sEv + (dcf?.equity_value_cr && dcf?.enterprise_value_cr ? dcf.equity_value_cr - dcf.enterprise_value_cr : 0);
+                    const cellVal = dcf?.fair_value_per_share
+                      ? (sEq / (dcf.equity_value_cr || 1)) * dcf.fair_value_per_share
+                      : Math.round(sEq / 25);
+                    const cellMos = cmp > 0 ? ((cellVal - cmp) / cmp) * 100 : 0;
+                    const isActive = Math.abs(disc - wacc) < 0.1 && Math.abs(gt - terminalGrowth) < 0.1;
+
+                    return (
+                      <td
+                        key={gt}
+                        className={`py-2 px-2 transition-colors ${
+                          isActive
+                            ? "ring-2 ring-accent bg-accent/20 font-bold"
+                            : cellMos > 15
+                              ? "bg-emerald-500/10 text-emerald-400 font-semibold"
+                              : cellMos < -15
+                                ? "bg-rose-500/10 text-rose-400 font-semibold"
+                                : "bg-surface text-text-primary"
+                        }`}
+                      >
+                        <div>₹{cellVal.toFixed(0)}</div>
+                        <div className="text-[9px] opacity-75">
+                          {cellMos >= 0 ? `+${cellMos.toFixed(0)}%` : `${cellMos.toFixed(0)}%`}
+                        </div>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <Disclaimer text="Discounted cash flow (DCF) and valuation models are quantitative projections based on user-supplied assumptions — not a forecast, not a guarantee of future performance, and not SEBI-registered investment advice. Actual financial performance and stock price movements may differ materially." />

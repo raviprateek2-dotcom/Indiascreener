@@ -140,3 +140,54 @@ export function calculateLynchFairValue(eps: number, growthRatePct: number): num
   const cappedGrowth = Math.min(25, Math.max(5, growthRatePct));
   return Math.round(eps * cappedGrowth * 100) / 100;
 }
+
+export interface SensitivityMatrixCell {
+  discountRatePct: number;
+  terminalGrowthPct: number;
+  fairValuePerShare: number;
+  marginOfSafetyPct: number;
+}
+
+/**
+ * Calculates a 2D Sensitivity Matrix for Fair Value varying WACC vs Terminal Growth.
+ */
+export function calculateSensitivityMatrix(
+  baseInputs: DcfInputs,
+  cmp: number,
+  discountRates: number[] = [10.0, 11.0, 12.0, 13.0, 14.0],
+  terminalGrowths: number[] = [3.0, 4.0, 5.0, 6.0, 7.0],
+): SensitivityMatrixCell[][] {
+  return discountRates.map((r) => {
+    return terminalGrowths.map((gT) => {
+      if (r <= gT) {
+        return {
+          discountRatePct: r,
+          terminalGrowthPct: gT,
+          fairValuePerShare: 0,
+          marginOfSafetyPct: -100,
+        };
+      }
+      try {
+        const res = calculateDcf({
+          ...baseInputs,
+          discountRatePct: r,
+          terminalGrowthPct: gT,
+        });
+        const mos = cmp > 0 ? ((res.fairValuePerShare - cmp) / cmp) * 100 : 0;
+        return {
+          discountRatePct: r,
+          terminalGrowthPct: gT,
+          fairValuePerShare: res.fairValuePerShare,
+          marginOfSafetyPct: Math.round(mos * 10) / 10,
+        };
+      } catch {
+        return {
+          discountRatePct: r,
+          terminalGrowthPct: gT,
+          fairValuePerShare: 0,
+          marginOfSafetyPct: -100,
+        };
+      }
+    });
+  });
+}

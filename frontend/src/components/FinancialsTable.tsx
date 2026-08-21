@@ -8,15 +8,14 @@
  * - FinancialsPeriodTable: spreadsheet-like table with sticky metric column, sparklines, and YoY highlights
  * - FinancialsCardView: mobile-friendly card view
  * - CompoundedGrowth: historical CAGR table
- */
-
-import { useState } from "react";
+ */import { useState } from "react";
 import { formatDate } from "@/lib/format";
 import type { AnnualPeriod, Financials } from "@/lib/types";
 
 import { CompoundedGrowth } from "./financials/CompoundedGrowth";
 import { FinancialsCardView } from "./financials/FinancialsCardView";
 import { FinancialsPeriodTable } from "./financials/FinancialsPeriodTable";
+import { RevenueWaterfall } from "./financials/RevenueWaterfall";
 import {
   ANNUAL_ROWS,
   BALANCE_SHEET_ROWS,
@@ -120,12 +119,14 @@ function FinancialSection({
   annual,
   layout,
   caption,
+  isCommonSize,
 }: {
   title: string;
   rows: Row<AnnualPeriod>[];
   annual: AnnualPeriod[];
   layout: Layout;
   caption: string;
+  isCommonSize: boolean;
 }) {
   const hasAnyValue = annual.some((period) =>
     rows.some((row) => row.rawValue(period) !== null),
@@ -143,6 +144,7 @@ function FinancialSection({
           caption={caption}
           periodsBack={PERIODS_PER_YEAR.annual}
           sectionLabel={title}
+          isCommonSize={isCommonSize}
         />
       ) : (
         <FinancialsCardView
@@ -161,6 +163,7 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
   const hasQuarterly = financials.quarterly.length > 0;
   const [basis, setBasis] = useState<Basis>("annual");
   const [layout, setLayout] = useState<Layout>("table");
+  const [isCommonSize, setIsCommonSize] = useState<boolean>(false);
   const active: Basis = basis === "quarterly" && !hasQuarterly ? "annual" : basis;
 
   return (
@@ -172,7 +175,20 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
         >
           Financial Statements
         </h2>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            aria-pressed={isCommonSize}
+            onClick={() => setIsCommonSize((prev) => !prev)}
+            className={`rounded-md border px-3 py-1 text-label uppercase transition-all select-none press-scale ${
+              isCommonSize
+                ? "border-accent bg-accent/15 text-accent font-semibold shadow-sm"
+                : "border-border bg-surface text-text-secondary hover:text-text-primary"
+            }`}
+            title="Toggle Common-Size (% of Revenue for Income, % of Total Assets for Balance Sheet)"
+          >
+            📊 {isCommonSize ? "% Common-Size Active" : "% Common-Size"}
+          </button>
           <BasisToggle
             value={active}
             onChange={setBasis}
@@ -183,8 +199,13 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
       </div>
 
       <p className="text-label uppercase text-text-secondary">
-        {financials.basis_available.join(", ")} · amounts in ₹
+        {financials.basis_available.join(", ")} · {isCommonSize ? "values formatted as % common-size" : "amounts in ₹ Crores"}
       </p>
+
+      {/* Revenue Waterfall Component for Annual Statement */}
+      {active === "annual" && financials.annual.length > 0 && (
+        <RevenueWaterfall annual={financials.annual} />
+      )}
 
       <div role="tabpanel" id="financials-panel" className="flex flex-col gap-6">
         {active === "annual" ? (
@@ -198,6 +219,7 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
                   periodSubLabel={(p) => (p.reported_date ? formatDate(p.reported_date) : null)}
                   caption="Annual financial results by fiscal year"
                   periodsBack={PERIODS_PER_YEAR.annual}
+                  isCommonSize={isCommonSize}
                 />
               ) : (
                 <FinancialsCardView
@@ -215,6 +237,7 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
                 annual={financials.annual}
                 layout={layout}
                 caption="Balance sheet by fiscal year"
+                isCommonSize={isCommonSize}
               />
               <FinancialSection
                 title="Cash flow"
@@ -222,6 +245,7 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
                 annual={financials.annual}
                 layout={layout}
                 caption="Cash flow by fiscal year"
+                isCommonSize={isCommonSize}
               />
               <FinancialSection
                 title="Income statement detail"
@@ -229,6 +253,7 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
                 annual={financials.annual}
                 layout={layout}
                 caption="Income statement detail by fiscal year"
+                isCommonSize={isCommonSize}
               />
               <FinancialSection
                 title="Financial ratios"
@@ -236,6 +261,7 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
                 annual={financials.annual}
                 layout={layout}
                 caption="Financial ratios by fiscal year"
+                isCommonSize={false}
               />
             </>
           ) : (
@@ -250,6 +276,7 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
               periodSubLabel={(p) => (p.reported_date ? formatDate(p.reported_date) : null)}
               caption="Quarterly financial results"
               periodsBack={PERIODS_PER_YEAR.quarterly}
+              isCommonSize={isCommonSize}
             />
           ) : (
             <FinancialsCardView

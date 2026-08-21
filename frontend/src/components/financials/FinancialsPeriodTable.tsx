@@ -54,6 +54,7 @@ export function FinancialsPeriodTable<T>({
   caption,
   periodsBack,
   sectionLabel,
+  isCommonSize = false,
 }: {
   rows: Row<T>[];
   periods: T[];
@@ -62,6 +63,7 @@ export function FinancialsPeriodTable<T>({
   caption: string;
   periodsBack: number;
   sectionLabel?: string;
+  isCommonSize?: boolean;
 }) {
   return (
     <div className="overflow-x-auto">
@@ -73,7 +75,7 @@ export function FinancialsPeriodTable<T>({
               scope="col"
               className="sticky left-0 bg-base py-2 pr-6 text-left text-label uppercase text-text-secondary"
             >
-              Metric
+              Metric {isCommonSize ? "(% Common-Size)" : ""}
             </th>
             {periods.map((period, i) => {
               const sub = periodSubLabel?.(period);
@@ -109,19 +111,35 @@ export function FinancialsPeriodTable<T>({
                 </span>
               </th>
               {periods.map((period, i) => {
-                const value = row.render(period);
+                const originalValue = row.render(period);
+                const raw = row.rawValue(period);
                 const outlier = isYoyOutlier(row, periods, i, periodsBack);
+
+                let displayValue = originalValue;
+                if (isCommonSize && raw !== null) {
+                  const pObj = period as Record<string, unknown>;
+                  const isBalanceSheet = sectionLabel?.toLowerCase().includes("balance");
+                  const baseDenominator = isBalanceSheet
+                    ? (typeof pObj.total_assets === "number" ? pObj.total_assets : null)
+                    : (typeof pObj.revenue === "number" ? pObj.revenue : null);
+
+                  if (baseDenominator && baseDenominator > 0 && !originalValue.includes("%") && !originalValue.includes("x")) {
+                    const pct = (raw / baseDenominator) * 100;
+                    displayValue = `${pct.toFixed(1)}%`;
+                  }
+                }
+
                 return (
                   <td
                     key={i}
                     title={outlier ? "Moved more than 20% from the prior comparable period" : undefined}
                     className={[
                       "px-4 py-2.5 text-right tabular-nums",
-                      value === EM_DASH ? "text-text-secondary" : "text-text-primary",
+                      displayValue === EM_DASH ? "text-text-secondary" : "text-text-primary",
                       outlier ? "bg-accent-muted" : "",
                     ].join(" ")}
                   >
-                    {value}
+                    {displayValue}
                     {outlier ? (
                       <span aria-hidden="true" className="ml-1 text-warning">
                         ▲▼

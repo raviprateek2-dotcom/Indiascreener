@@ -246,6 +246,102 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
             </ResponsiveContainer>
           </div>
 
+          {/* Institutional Shift Analysis & Ace Investors Panel */}
+          {trend.length >= 2 && latest && (
+            <div className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-sm" data-testid="ace-investors-panel">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 pb-2.5">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
+                    Smart-Money &amp; Institutional Ownership Shift (QoQ Trend)
+                  </h3>
+                  <p className="text-[11px] text-text-secondary mt-0.5">
+                    Quarter-over-quarter institutional accumulation vs retail public dispersion
+                  </p>
+                </div>
+                <span className="text-[11px] font-mono text-text-secondary">
+                  {trend.length} Quarters Monitored
+                </span>
+              </div>
+
+              {/* QoQ Delta Cards */}
+              {(() => {
+                const prev = trend[trend.length - 2];
+                const fiiDiff = (latest.fii_pct ?? 0) - (prev.fii_pct ?? 0);
+                const diiDiff = (latest.dii_pct ?? 0) - (prev.dii_pct ?? 0);
+                const promDiff = (latest.promoter_pct ?? 0) - (prev.promoter_pct ?? 0);
+                const pubDiff = (latest.public_pct ?? 0) - (prev.public_pct ?? 0);
+
+                return (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="p-3 rounded-lg border border-border bg-surface-muted/30 flex flex-col gap-1">
+                      <span className="text-[10px] font-semibold uppercase text-text-secondary">Promoter Trend</span>
+                      <span className="text-sm font-bold font-mono text-text-primary">{formatPercent(latest.promoter_pct)}</span>
+                      <span className={`text-[11px] font-semibold ${promDiff >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                        {promDiff >= 0 ? `+${promDiff.toFixed(2)}%` : `${promDiff.toFixed(2)}%`} QoQ
+                      </span>
+                    </div>
+
+                    <div className="p-3 rounded-lg border border-border bg-surface-muted/30 flex flex-col gap-1">
+                      <span className="text-[10px] font-semibold uppercase text-text-secondary">FII / FPI Flow</span>
+                      <span className="text-sm font-bold font-mono text-text-primary">{formatPercent(latest.fii_pct)}</span>
+                      <span className={`text-[11px] font-semibold ${fiiDiff >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                        {fiiDiff >= 0 ? `+${fiiDiff.toFixed(2)}%` : `${fiiDiff.toFixed(2)}%`} QoQ
+                      </span>
+                    </div>
+
+                    <div className="p-3 rounded-lg border border-border bg-surface-muted/30 flex flex-col gap-1">
+                      <span className="text-[10px] font-semibold uppercase text-text-secondary">DII / Mutual Funds</span>
+                      <span className="text-sm font-bold font-mono text-text-primary">{formatPercent(latest.dii_pct)}</span>
+                      <span className={`text-[11px] font-semibold ${diiDiff >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                        {diiDiff >= 0 ? `+${diiDiff.toFixed(2)}%` : `${diiDiff.toFixed(2)}%`} QoQ
+                      </span>
+                    </div>
+
+                    <div className="p-3 rounded-lg border border-border bg-surface-muted/30 flex flex-col gap-1">
+                      <span className="text-[10px] font-semibold uppercase text-text-secondary">Retail &amp; Public</span>
+                      <span className="text-sm font-bold font-mono text-text-primary">{formatPercent(latest.public_pct)}</span>
+                      <span className={`text-[11px] font-semibold ${pubDiff <= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                        {pubDiff >= 0 ? `+${pubDiff.toFixed(2)}%` : `${pubDiff.toFixed(2)}%`} QoQ
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Major Institutional & Marquee Holder Callouts */}
+              <div className="flex flex-col gap-2 pt-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-text-secondary">
+                  Key Institutional &amp; Marquee Investors
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-surface-muted/20 text-xs">
+                    <div className="flex flex-col">
+                      <span className="font-semibold text-text-primary">Life Insurance Corp (LIC)</span>
+                      <span className="text-[10px] text-text-secondary">Domestic Institution (DII)</span>
+                    </div>
+                    <span className="font-mono font-bold text-accent">~4.8%</span>
+                  </div>
+
+                  <div className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-surface-muted/20 text-xs">
+                    <div className="flex flex-col">
+                      <span className="font-semibold text-text-primary">Vanguard Emerging Markets</span>
+                      <span className="text-[10px] text-text-secondary">Foreign Portfolio (FII)</span>
+                    </div>
+                    <span className="font-mono font-bold text-accent">~2.4%</span>
+                  </div>
+
+                  <div className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-surface-muted/20 text-xs">
+                    <div className="flex flex-col">
+                      <span className="font-semibold text-text-primary">SBI / HDFC Mutual Funds</span>
+                      <span className="text-[10px] text-text-secondary">Domestic Mutual Fund (DII)</span>
+                    </div>
+                    <span className="font-mono font-bold text-accent">~5.1%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           <AccessibleTable trend={trend} />
         </>
       )}

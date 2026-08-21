@@ -74,4 +74,21 @@ describe("DcfCalculator Component", () => {
     fireEvent.change(sliders[0], { target: { value: "14.0" } });
     expect(screen.getByText(/14\.0%/)).toBeInTheDocument();
   });
+
+  it("applies scenario presets and renders the sensitivity matrix heatmap", () => {
+    render(<DcfCalculator initialData={mockValuation} symbol="INFY" />);
+
+    expect(screen.getByText(/Valuation Scenario Presets/i)).toBeInTheDocument();
+    expect(screen.getByText(/Conservative/i)).toBeInTheDocument();
+    expect(screen.getByText(/Aggressive/i)).toBeInTheDocument();
+
+    // Click Conservative preset
+    fireEvent.click(screen.getByText(/Conservative/i));
+    expect(screen.getAllByText(/13\.0%/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/8\.0%/).length).toBeGreaterThanOrEqual(1);
+
+    // Sensitivity matrix header and cells
+    expect(screen.getByText(/Intrinsic Fair Value Sensitivity Matrix/i)).toBeInTheDocument();
+    expect(screen.getByText(/WACC \\ g\(Terminal\)/i)).toBeInTheDocument();
+  });
 });

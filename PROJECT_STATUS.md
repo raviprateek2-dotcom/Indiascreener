@@ -1,5 +1,11 @@
 # Project Status
 
+## Session: Render.com Deployment (reverted) — 2026-08-22
+
+Deployed to Render free tier, verified it worked (backend health check, frontend rendering, 24 migrations applied), then **deleted the project and reverted all Render-specific code changes** — free tier's limitations (no background worker, 15-min spin-down, 30-day Postgres expiry) made it unsuitable. Deployment will be revisited on a different platform or paid tier.
+
+---
+
 ## Session: Data Gap Completion, NIFTY 500 Synchronization & Platform-wide Upgrades — 2026-08-20
 
 ### Executive Accomplishments

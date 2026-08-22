@@ -5,7 +5,6 @@ Grows as later prompts add real dependencies. Prompt 2 adds auth/security/
 email settings — IndianAPI's key etc. still wait for Prompt 3.
 """
 
-from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,15 +14,6 @@ class Settings(BaseSettings):
     environment: str = "development"
     database_url: str = "postgresql+psycopg://indiscreener:indiscreener@localhost:5432/indiscreener"
     redis_url: str = "redis://localhost:6379/0"
-
-    @model_validator(mode="after")
-    def _normalize_database_url(self) -> "Settings":
-        url = self.database_url
-        if url.startswith("postgresql://"):
-            object.__setattr__(
-                self, "database_url", url.replace("postgresql://", "postgresql+psycopg://", 1)
-            )
-        return self
 
     # --- Prompt 2: auth ---
     # No default on purpose — a real secret must come from .env; see
@@ -78,7 +68,7 @@ class Settings(BaseSettings):
     # free/hobby-tier host, confirmed for real in
     # docs/PROMPT3_DATA_DICTIONARY.md — do not change without re-verifying
     # against the actual subscribed plan (paid tiers use different hosts).
-    indianapi_key: str = ""
+    indianapi_key: str
     indianapi_base_url: str = "https://stock.indianapi.in"
     # Assumed monthly reset, matching the "~50,000 requests" the plan was
     # described as — IndianAPI's dashboard doesn't document the reset

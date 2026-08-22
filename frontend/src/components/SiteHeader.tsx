@@ -3,9 +3,10 @@
 /**
  * Site navigation and session state.
  *
- * Desktop (>= 768px): clean horizontal navigation with active link indicators.
- * Mobile (< 768px): hamburger trigger with a slide-out drawer, accessible dialog semantics,
- * escape key handling, route change auto-close, and locked body scroll.
+ * Desktop (>= lg/1024px): compact horizontal navigation with a "More" dropdown
+ * for secondary links that don't fit in the primary row.
+ * Mobile (< lg): hamburger trigger with a slide-out drawer, accessible dialog
+ * semantics, escape key handling, route change auto-close, and locked body scroll.
  *
  * Private links (Watchlist, Alerts, Portfolio, My Screens, Account) are shown only when signed in.
  * Admin link is shown only for user.is_admin.
@@ -21,17 +22,22 @@ import { useSession } from "./SessionProvider";
 import { ThemeToggle } from "./ThemeToggle";
 import { logout as logoutRequest } from "@/lib/session";
 
-const PUBLIC_LINKS = [
+const PRIMARY_LINKS = [
   { href: "/", label: "Markets" },
-  { href: "/market", label: "Sector Matrix" },
   { href: "/screener", label: "Screener" },
   { href: "/discover", label: "Discover" },
+  { href: "/market", label: "Sector Matrix" },
   { href: "/compare", label: "Compare" },
   { href: "/funds", label: "Funds" },
+];
+
+const MORE_LINKS = [
   { href: "/commodities", label: "Commodities" },
   { href: "/learn", label: "Learn" },
   { href: "/calculator", label: "Calculator" },
 ];
+
+const PUBLIC_LINKS = [...PRIMARY_LINKS, ...MORE_LINKS];
 
 const PRIVATE_LINKS = [
   { href: "/watchlist", label: "Watchlist" },
@@ -75,6 +81,24 @@ function CloseIcon() {
   );
 }
 
+function ChevronDownIcon() {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 4.5l3 3 3-3" />
+    </svg>
+  );
+}
+
 function NavLink({
   href,
   label,
@@ -92,7 +116,7 @@ function NavLink({
       aria-current={active ? "page" : undefined}
       onClick={onClick}
       className={[
-        "text-body transition-colors py-1",
+        "text-sm transition-colors whitespace-nowrap py-1",
         active
           ? "text-text-primary font-medium underline decoration-accent underline-offset-8"
           : "text-text-secondary hover:text-text-primary",
@@ -100,6 +124,67 @@ function NavLink({
     >
       {label}
     </Link>
+  );
+}
+
+function MoreDropdown({
+  links,
+  isActive,
+}: {
+  links: { href: string; label: string }[];
+  isActive: (href: string) => boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const anyActive = links.some((l) => isActive(l.href));
+
+  useEffect(() => {
+    if (!open) return;
+    function handleClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className={[
+          "flex items-center gap-1 text-sm transition-colors whitespace-nowrap py-1",
+          anyActive
+            ? "text-text-primary font-medium"
+            : "text-text-secondary hover:text-text-primary",
+        ].join(" ")}
+      >
+        More
+        <ChevronDownIcon />
+      </button>
+      {open && (
+        <div className="absolute top-full right-0 mt-2 min-w-[160px] rounded-lg border border-border bg-surface shadow-xl py-1 z-50">
+          {links.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              onClick={() => setOpen(false)}
+              className={[
+                "block px-4 py-2 text-sm transition-colors",
+                isActive(link.href)
+                  ? "text-text-primary font-medium bg-elevated"
+                  : "text-text-secondary hover:text-text-primary hover:bg-elevated",
+              ].join(" ")}
+            >
+              {link.label}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -155,7 +240,7 @@ export function SiteHeader() {
     router.push("/");
   }
 
-  const links =
+  const allLinks =
     session.status === "signed-in"
       ? [
           ...PUBLIC_LINKS,
@@ -164,26 +249,39 @@ export function SiteHeader() {
         ]
       : PUBLIC_LINKS;
 
+  const desktopPrimaryLinks =
+    session.status === "signed-in"
+      ? [...PRIMARY_LINKS, ...PRIVATE_LINKS]
+      : PRIMARY_LINKS;
+
+  const desktopMoreLinks =
+    session.status === "signed-in"
+      ? [
+          ...MORE_LINKS,
+          ...(session.user.is_admin ? [{ href: "/admin", label: "Admin" }] : []),
+        ]
+      : MORE_LINKS;
+
   function isActive(href: string) {
     return href === "/" ? pathname === "/" : pathname.startsWith(href);
   }
 
   return (
     <header className="border-b border-border bg-surface sticky top-0 z-30">
-      <div className="mx-auto flex max-w-6xl items-center gap-x-6 px-6 py-4 lg:px-8">
+      <div className="mx-auto flex max-w-7xl items-center gap-x-4 px-4 py-3 lg:px-6">
         <Link
           href="/"
-          className="font-display text-card-heading text-text-primary tracking-tight"
+          className="font-display text-card-heading text-text-primary tracking-tight shrink-0"
         >
           IndiScreener
         </Link>
 
-        {/* Desktop navigation — hidden on mobile */}
+        {/* Desktop navigation — hidden on mobile/tablet */}
         <nav
           aria-label="Main"
-          className="hidden md:flex md:flex-wrap md:items-center md:gap-x-5 md:gap-y-2"
+          className="hidden lg:flex lg:items-center lg:gap-x-4"
         >
-          {links.map((link) => (
+          {desktopPrimaryLinks.map((link) => (
             <NavLink
               key={link.href}
               href={link.href}
@@ -191,25 +289,30 @@ export function SiteHeader() {
               active={isActive(link.href)}
             />
           ))}
+          {desktopMoreLinks.length > 0 && (
+            <MoreDropdown links={desktopMoreLinks} isActive={isActive} />
+          )}
         </nav>
 
-        <div className="ml-auto flex items-center gap-3 sm:gap-4">
+        <div className="ml-auto flex items-center gap-2 sm:gap-3">
           <CommandPalette />
           <NotificationBell />
-          <ThemeToggle />
+          <span className="hidden sm:contents">
+            <ThemeToggle />
+          </span>
 
           {/* Desktop auth controls */}
-          <span className="hidden md:contents">
+          <span className="hidden lg:contents">
             {session.status === "checking" ? null : session.status === "signed-in" ? (
               <>
-                <span className="text-label text-text-secondary truncate max-w-[160px]">
+                <span className="text-label text-text-secondary truncate max-w-[140px]">
                   {session.user.email}
                 </span>
                 <button
                   type="button"
                   onClick={handleSignOut}
                   disabled={signingOut}
-                  className="rounded-md border border-border px-3 py-1.5 text-label uppercase text-text-secondary transition-colors hover:text-text-primary hover:border-text-secondary active:scale-[0.98] disabled:opacity-60"
+                  className="rounded-md border border-border px-2.5 py-1 text-label uppercase text-text-secondary transition-colors hover:text-text-primary hover:border-text-secondary active:scale-[0.98] disabled:opacity-60"
                 >
                   {signingOut ? "Signing out…" : "Sign out"}
                 </button>
@@ -218,13 +321,13 @@ export function SiteHeader() {
               <>
                 <Link
                   href="/login"
-                  className="text-body text-text-secondary transition-colors hover:text-text-primary"
+                  className="text-sm text-text-secondary transition-colors hover:text-text-primary whitespace-nowrap"
                 >
                   Sign in
                 </Link>
                 <Link
                   href="/signup"
-                  className="rounded-md bg-elevated px-3 py-1.5 text-body text-text-primary transition-colors hover:bg-border active:scale-[0.98]"
+                  className="rounded-md bg-elevated px-3 py-1.5 text-sm text-text-primary transition-colors hover:bg-border active:scale-[0.98] whitespace-nowrap"
                 >
                   Create account
                 </Link>
@@ -232,13 +335,13 @@ export function SiteHeader() {
             )}
           </span>
 
-          {/* Mobile hamburger button */}
+          {/* Mobile/tablet hamburger button */}
           <button
             type="button"
             aria-expanded={drawerOpen}
             aria-label={drawerOpen ? "Close menu" : "Open menu"}
             onClick={() => setDrawerOpen((o) => !o)}
-            className="flex items-center justify-center rounded-md p-2 text-text-secondary transition-colors hover:text-text-primary hover:bg-elevated md:hidden active:scale-[0.96]"
+            className="flex items-center justify-center rounded-md p-2 text-text-secondary transition-colors hover:text-text-primary hover:bg-elevated lg:hidden active:scale-[0.96]"
           >
             {drawerOpen ? <CloseIcon /> : <HamburgerIcon />}
           </button>
@@ -250,7 +353,7 @@ export function SiteHeader() {
         <>
           {/* Backdrop */}
           <div
-            className="fixed inset-0 z-40 bg-base/80 backdrop-blur-sm md:hidden animate-fade-in"
+            className="fixed inset-0 z-40 bg-base/80 backdrop-blur-sm lg:hidden animate-fade-in"
             onClick={closeDrawer}
             aria-hidden="true"
           />
@@ -259,7 +362,7 @@ export function SiteHeader() {
             ref={drawerRef}
             role="dialog"
             aria-label="Navigation menu"
-            className="fixed inset-y-0 right-0 z-50 w-72 max-w-[85vw] overflow-y-auto border-l border-border bg-surface px-6 py-6 shadow-2xl md:hidden flex flex-col justify-between"
+            className="fixed inset-y-0 right-0 z-50 w-72 max-w-[85vw] overflow-y-auto border-l border-border bg-surface px-6 py-6 shadow-2xl lg:hidden flex flex-col justify-between"
           >
             <div>
               <div className="flex items-center justify-between pb-6 border-b border-border">
@@ -277,7 +380,7 @@ export function SiteHeader() {
               </div>
 
               <nav aria-label="Mobile" className="flex flex-col gap-2 pt-6">
-                {links.map((link) => (
+                {allLinks.map((link) => (
                   <NavLink
                     key={link.href}
                     href={link.href}
@@ -289,7 +392,11 @@ export function SiteHeader() {
               </nav>
             </div>
 
-            <div className="mt-8 border-t border-border pt-6">
+            <div className="mt-6 border-t border-border pt-4 sm:hidden">
+              <ThemeToggle />
+            </div>
+
+            <div className="mt-4 border-t border-border pt-6 sm:mt-8">
               {session.status === "checking" ? null : session.status === "signed-in" ? (
                 <div className="flex flex-col gap-3">
                   <span className="text-label text-text-secondary truncate">

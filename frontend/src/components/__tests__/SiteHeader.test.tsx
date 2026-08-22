@@ -81,7 +81,14 @@ describe("SiteHeader", () => {
     expect(screen.getAllByRole("link", { name: "Discover" }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: "Compare" }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: "Funds" }).length).toBeGreaterThan(0);
+
+    // Secondary links are behind the "More" dropdown
+    const moreButton = screen.getByRole("button", { name: /more/i });
+    expect(moreButton).toBeInTheDocument();
+    fireEvent.click(moreButton);
     expect(screen.getAllByRole("link", { name: "Learn" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("link", { name: "Commodities" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("link", { name: "Calculator" }).length).toBeGreaterThan(0);
 
     // Private links should NOT be shown
     expect(screen.queryByRole("link", { name: "Watchlist" })).not.toBeInTheDocument();
@@ -111,6 +118,9 @@ describe("SiteHeader", () => {
     renderHeader();
 
     await waitFor(() => expect(screen.getByText("admin@indiscreener.com")).toBeInTheDocument());
+
+    const moreButton = screen.getByRole("button", { name: /more/i });
+    fireEvent.click(moreButton);
     expect(screen.getAllByRole("link", { name: "Admin" }).length).toBeGreaterThan(0);
   });
 

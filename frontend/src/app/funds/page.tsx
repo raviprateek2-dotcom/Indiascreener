@@ -65,7 +65,7 @@ function buildHref(params: { q?: string; category?: string; sort?: FundSort }): 
 
 function FundRow({ fund }: { fund: FundSummary }) {
   return (
-    <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border/40 py-3 last:border-b-0">
+    <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border/40 py-3 last:border-b-0 transition-colors hover:bg-elevated/50 -mx-2 px-2 rounded">
       <Link
         href={`/funds/${fund.id}`}
         className="min-w-0 flex-1 text-body text-text-primary underline decoration-border underline-offset-4 transition-colors hover:decoration-accent"

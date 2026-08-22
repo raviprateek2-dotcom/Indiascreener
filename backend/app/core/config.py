@@ -78,7 +78,7 @@ class Settings(BaseSettings):
     # free/hobby-tier host, confirmed for real in
     # docs/PROMPT3_DATA_DICTIONARY.md — do not change without re-verifying
     # against the actual subscribed plan (paid tiers use different hosts).
-    indianapi_key: str
+    indianapi_key: str = ""
     indianapi_base_url: str = "https://stock.indianapi.in"
     # Assumed monthly reset, matching the "~50,000 requests" the plan was
     # described as — IndianAPI's dashboard doesn't document the reset

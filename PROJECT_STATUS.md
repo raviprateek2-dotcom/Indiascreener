@@ -1,5 +1,15 @@
 # Project Status
 
+## Session: UI/UX Audit & Fixes — 2026-08-22
+
+Full UI/UX audit across all pages (dark/light mode, mobile/desktop). Key fixes:
+- **Header nav**: split 9 links into 6 primary + "More" dropdown to prevent wrapping; raised breakpoint to lg (1024px)
+- **Mobile overflow fixed**: theme toggle hidden on <640px (moved into hamburger drawer), eliminating horizontal scroll
+- **Fund rows**: added hover states for better interactivity
+- All 7 SiteHeader tests pass, TypeScript + ESLint clean. Commit: `3f8adc9`.
+
+---
+
 ## Session: Render.com Deployment (reverted) — 2026-08-22
 
 Deployed to Render free tier, verified it worked (backend health check, frontend rendering, 24 migrations applied), then **deleted the project and reverted all Render-specific code changes** — free tier's limitations (no background worker, 15-min spin-down, 30-day Postgres expiry) made it unsuitable. Deployment will be revisited on a different platform or paid tier.

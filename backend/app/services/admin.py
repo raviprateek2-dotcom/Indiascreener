@@ -58,6 +58,8 @@ _KNOWN_JOB_TYPES = frozenset(
         "ingest_mutual_funds",
         "ingest_fund_details_weekly",
         "ingest_commodities",
+        "ingest_analyst_daily",
+        "cache_company_logos",
         "evaluate_alerts",
     }
 )

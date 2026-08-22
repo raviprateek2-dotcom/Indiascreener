@@ -1,5 +1,22 @@
 # Project Status
 
+## Session: Data Refresh & Bug Fix — 2026-08-22
+
+Triggered all 11 ingestion jobs to refresh stale data. Results:
+- **ingest_market_wide**: 7 endpoints refreshed (sentiment dial, indices, sector strength)
+- **ingest_corporate_actions_weekly**: 500 companies → 37,202 rows (was 2,812)
+- **ingest_mutual_funds**: 263 funds (was 254), **ingest_fund_details_weekly**: 244 details, **funds.returns**: 992 rows (was 744)
+- **ingest_commodities**: 83 contracts refreshed, **cache_company_logos**: 249 ok / 301 not found
+- **ingest_annual_ratios_weekly**: 46 ok / 454 fail ("Not a valid script_code" — IndianAPI limitation)
+- Stock/price/bhavcopy/analyst jobs correctly skipped (Saturday — no market data)
+- API budget: 6,084 / 50,000 calls used this month
+
+**Bug fixed**: `ingest_analyst_daily` (worker.py:1967) used `async with job_lock(job_type)` — `job_lock` is a sync context manager and requires `ttl_seconds`. Fixed to `with job_lock(job_type, ttl_seconds=3600)`.
+
+**Admin allowlist updated**: added `ingest_analyst_daily` and `cache_company_logos` to `_KNOWN_JOB_TYPES` in `admin.py` so they can be retriggered from the admin panel.
+
+---
+
 ## Session: UI/UX Audit & Fixes — 2026-08-22
 
 Full UI/UX audit across all pages (dark/light mode, mobile/desktop). Key fixes:

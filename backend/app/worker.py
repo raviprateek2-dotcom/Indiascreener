@@ -1964,7 +1964,7 @@ async def ingest_analyst_daily(ctx: dict) -> None:
     """
     job_type = "ingest_analyst_daily"
     try:
-        async with job_lock(job_type):
+        with job_lock(job_type, ttl_seconds=3600):
             today = dt.date.today()
             if not _is_business_day(today):
                 logger.info("%s: skipping non-business day %s", job_type, today)

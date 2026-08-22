@@ -23,10 +23,14 @@
 #   - Services spin down after 15 min inactivity (~30s cold start)
 #   - Postgres expires after 30 days (upgrade or recreate)
 #   - Key Value: 25 MB, 25 connections
+#   - No private services (pserv) or background workers — upgrade to
+#     a paid plan to add the arq worker for IndianAPI data refresh
 
 services:
-  # --- Backend API (private — only reachable within Render network) ---
-  - type: pserv
+  # --- Backend API ---
+  # Free tier only supports type: web (no pserv/worker). The API has
+  # its own CORS + auth, so public exposure is safe.
+  - type: web
     name: indiscreener-backend
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
@@ -50,29 +54,6 @@ services:
         sync: false
       - key: ALLOWED_ORIGINS
         sync: false
-      - fromGroup: indiscreener-secrets
-
-  # --- Background Worker (arq — IndianAPI refresh, alerts, etc.) ---
-  - type: worker
-    name: indiscreener-worker
-    runtime: docker
-    dockerfilePath: ./backend/Dockerfile
-    dockerContext: ./backend
-    plan: free
-    region: singapore
-    dockerCommand: "arq app.worker.WorkerSettings"
-    envVars:
-      - key: DATABASE_URL
-        fromDatabase:
-          name: indiscreener-db
-          property: connectionString
-      - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: indiscreener-redis
-          property: connectionString
-      - key: ENVIRONMENT
-        value: production
       - fromGroup: indiscreener-secrets
 
   # --- Frontend (public Next.js app) ---

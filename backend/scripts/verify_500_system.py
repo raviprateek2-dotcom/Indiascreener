@@ -49,8 +49,10 @@ def run_verification():
     for idx_name, count in sorted(idx_counts.items()):
         print(f"      - {idx_name:20}: {count:4} constituents")
 
-    if idx_counts.get("NIFTY500", 0) < 500:
-        errors.append(f"NIFTY500 constituents count is {idx_counts.get('NIFTY500')}, expected 500")
+    if idx_counts.get("NIFTY1000", 0) < 1000:
+        errors.append(
+            f"NIFTY1000 constituents count is {idx_counts.get('NIFTY1000')}, expected 1000"
+        )
 
     # 3. Fundamentals Completeness
     annual_counts = dict(

@@ -17,7 +17,7 @@ from sqlalchemy import func
 
 def run_verification():
     print("=================================================================")
-    print("        INDISCREENER 500-STOCK UNIVERSE AUDIT & VERIFICATION     ")
+    print("        INDISCREENER 1000-STOCK UNIVERSE AUDIT & VERIFICATION    ")
     print("=================================================================")
 
     db = SessionLocal()
@@ -26,8 +26,8 @@ def run_verification():
     # 1. Company Universe Audit
     total_companies = db.query(func.count(Company.symbol)).scalar()
     print(f"\n[1/7] Total Registered Companies: {total_companies}")
-    if total_companies < 500:
-        errors.append(f"Expected >= 500 companies, found {total_companies}")
+    if total_companies < 1000:
+        errors.append(f"Expected >= 1000 companies, found {total_companies}")
 
     null_sectors = db.query(func.count(Company.symbol)).filter(Company.sector.is_(None)).scalar()
     null_industries = (
@@ -48,8 +48,10 @@ def run_verification():
     for idx_name, count in sorted(idx_counts.items()):
         print(f"      - {idx_name:20}: {count:4} constituents")
 
-    if idx_counts.get("NIFTY500", 0) < 500:
-        errors.append(f"NIFTY500 constituents count is {idx_counts.get('NIFTY500')}, expected 500")
+    if idx_counts.get("NIFTY1000", 0) < 1000:
+        errors.append(
+            f"NIFTY1000 constituents count is {idx_counts.get('NIFTY1000')}, expected 1000"
+        )
 
     # 3. Fundamentals Completeness
     annual_counts = dict(

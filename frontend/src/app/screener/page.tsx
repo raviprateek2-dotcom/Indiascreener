@@ -531,7 +531,7 @@ export default function ScreenerPage() {
       <div className="flex flex-col gap-2">
         <h1 className="font-display text-section-heading text-text-primary">Screener</h1>
         <p className="text-body text-text-secondary">
-          Filter and scan the Nifty 500 across fundamental accounting metrics and quantitative technical indicators.
+          Filter and scan 1,000 Indian listed companies across fundamental accounting metrics and quantitative technical indicators.
         </p>
       </div>
 
@@ -667,7 +667,7 @@ export default function ScreenerPage() {
               {viewMode === "table" && (
                 <div className="flex items-center gap-1.5 text-label text-text-secondary">
                   <span>Per page:</span>
-                  {[25, 50, 100, 250].map((size) => (
+                  {[25, 50, 100, 250, 500].map((size) => (
                     <button
                       key={size}
                       type="button"
@@ -679,7 +679,7 @@ export default function ScreenerPage() {
                           : "text-text-secondary hover:text-text-primary",
                       ].join(" ")}
                     >
-                      {size === 250 ? "All" : size}
+                      {size}
                     </button>
                   ))}
                 </div>
@@ -847,7 +847,7 @@ export default function ScreenerPage() {
             <p className="rounded-md border border-border bg-surface px-4 py-6 text-body text-text-secondary">
               {result.empty_state_hint ? (
                 <>
-                  No Nifty 500 company matches those rules.{" "}
+                  No company matches those rules.{" "}
                   <strong className="text-text-primary">
                     {result.empty_state_hint.binding_display_name}
                   </strong>{" "}
@@ -873,8 +873,8 @@ export default function ScreenerPage() {
                 </>
               ) : (
                 <>
-                  No Nifty 500 company matches those rules. Try loosening one
-                  of them — this is a list of 500 companies, so narrow rules
+                  No company matches those rules. Try loosening one
+                  of them — this is a list of 1,000 companies, so narrow rules
                   often match none.
                 </>
               )}

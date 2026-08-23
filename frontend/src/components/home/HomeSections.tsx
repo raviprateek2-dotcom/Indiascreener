@@ -155,7 +155,7 @@ export async function HeatmapSection() {
     breadthRes.status === "fulfilled"
       ? breadthRes.value
       : {
-          total_stocks: 500,
+          total_stocks: 1000,
           advances: 250,
           declines: 250,
           unchanged: 0,

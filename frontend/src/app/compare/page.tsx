@@ -27,7 +27,7 @@ type PageProps = {
 export const metadata: Metadata = {
   title: "Compare Companies",
   description:
-    "Compare fundamentals and normalized performance for 2-4 Nifty 500 companies side by side. Informational only — not investment advice.",
+    "Compare fundamentals and normalized performance for 2-4 listed companies side by side. Informational only — not investment advice.",
 };
 
 function parseSymbols(raw: string | undefined): string[] {

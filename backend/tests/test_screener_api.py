@@ -39,7 +39,10 @@ def _seed_one_company(db: Session) -> None:
     db.add(Company(symbol=SYM, name="ZQ API Test Co", sector="IT"))
     db.add(
         IndexMembership(
-            symbol=SYM, index_name="NIFTY500", effective_from=dt.date(2020, 1, 1), effective_to=None
+            symbol=SYM,
+            index_name="NIFTY1000",
+            effective_from=dt.date(2020, 1, 1),
+            effective_to=None,
         )
     )
     db.add(
@@ -148,7 +151,7 @@ def test_run_sort_and_pagination(client: TestClient, db: Session) -> None:
     db.add(
         IndexMembership(
             symbol="ZQAPITEST2",
-            index_name="NIFTY500",
+            index_name="NIFTY1000",
             effective_from=dt.date(2020, 1, 1),
             effective_to=None,
         )

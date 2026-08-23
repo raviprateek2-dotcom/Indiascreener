@@ -68,7 +68,7 @@ class ScreenerRunRequest(BaseModel):
     query: dict
     sort_by: str | None = None
     sort_dir: Literal["asc", "desc"] = "asc"
-    limit: int | None = Field(default=None, ge=1, le=250)
+    limit: int | None = Field(default=None, ge=1, le=1000)
     offset: int = Field(default=0, ge=0)
 
 

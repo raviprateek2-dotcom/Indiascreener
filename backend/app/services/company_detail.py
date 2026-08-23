@@ -61,7 +61,7 @@ from app.services.key_metrics import resolve_key_metrics
 from app.services.screener.metrics import METRICS
 from app.services.screener.snapshot import get_cached_snapshot
 
-INDEX_NAME = "NIFTY500"
+INDEX_NAME = "NIFTY1000"
 NEWS_LIMIT = 20
 PEER_LIMIT = 5
 # Any meaningful promoter pledge is worth surfacing in an informational

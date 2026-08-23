@@ -456,7 +456,7 @@ export function InvestorProfileSurvey() {
                 <span className="text-label font-semibold text-text-secondary uppercase">Live Market Screener</span>
                 <h4 className="font-display text-card-heading text-text-primary mt-1 mb-2">Tailored Screening Query</h4>
                 <p className="text-label text-text-secondary text-xs mb-3">
-                  Scan the Nifty 500 universe using rules aligned with your investor archetype.
+                  Scan our 1,000-stock universe using rules aligned with your investor archetype.
                 </p>
                 <div className="rounded-md border border-border bg-elevated/50 p-3 font-mono text-xs text-text-secondary leading-relaxed mb-4">
                   {archetype.screenerPreset.dsl}

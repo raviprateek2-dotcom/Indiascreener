@@ -195,7 +195,7 @@ function MarketHeatmapComponent({
         <div>
           <div className="flex items-center gap-2">
             <h2 id="heatmap-heading" className="font-display text-section-heading text-text-primary">
-              Nifty 500 Market Heatmap
+              Market Heatmap
             </h2>
             <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-brand/10 text-brand border border-brand/20">
               {filteredTiles.length} Stocks

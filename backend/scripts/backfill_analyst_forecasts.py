@@ -31,7 +31,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger("backfill_analyst")
 
-INDEX_NAME = "NIFTY500"
+INDEX_NAME = "NIFTY1000"
 
 
 async def async_backfill(limit: int | None = None, target_symbol: str | None = None) -> None:

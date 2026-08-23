@@ -51,7 +51,7 @@ from app.models.market_data import (
 
 CACHE_KEY = "screener:snapshot"
 CACHE_TTL_SECONDS = 60 * 60 * 12  # rebuilt after ingestion; 12h is just a safety net
-INDEX_NAME = "NIFTY500"
+INDEX_NAME = "NIFTY1000"
 
 # One row of _latest_n_per_symbol's output: field name -> its _coerce()d
 # value. Named rather than left as a bare `dict` so `.get(field)` carries

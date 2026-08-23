@@ -41,7 +41,7 @@ def _seed_base_company(db: Session) -> None:
         [
             IndexMembership(
                 symbol=s,
-                index_name="NIFTY500",
+                index_name="NIFTY1000",
                 effective_from=dt.date(2020, 1, 1),
                 effective_to=None,
             )
@@ -372,13 +372,13 @@ def test_peer_percentile_section_computes_real_percentile_and_median(db: Session
             Company(symbol=peer_c, name="ZQ Detail Peer C", industry="Software"),
             IndexMembership(
                 symbol=peer_b,
-                index_name="NIFTY500",
+                index_name="NIFTY1000",
                 effective_from=dt.date(2020, 1, 1),
                 effective_to=None,
             ),
             IndexMembership(
                 symbol=peer_c,
-                index_name="NIFTY500",
+                index_name="NIFTY1000",
                 effective_from=dt.date(2020, 1, 1),
                 effective_to=None,
             ),
@@ -422,13 +422,13 @@ def test_peer_percentile_section_omits_metric_when_self_value_missing(db: Sessio
             Company(symbol=peer_c, name="ZQ Detail Peer C", industry="Software"),
             IndexMembership(
                 symbol=peer_b,
-                index_name="NIFTY500",
+                index_name="NIFTY1000",
                 effective_from=dt.date(2020, 1, 1),
                 effective_to=None,
             ),
             IndexMembership(
                 symbol=peer_c,
-                index_name="NIFTY500",
+                index_name="NIFTY1000",
                 effective_from=dt.date(2020, 1, 1),
                 effective_to=None,
             ),

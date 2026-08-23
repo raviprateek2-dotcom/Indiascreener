@@ -29,7 +29,7 @@ export function MarketBreadthWidget({ breadth }: MarketBreadthWidgetProps) {
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
           <h3 className="text-sm font-bold text-text-primary uppercase tracking-wider">
-            Nifty 500 Market Breadth & Sentiment
+            Market Breadth & Sentiment
           </h3>
         </div>
         <div className="flex items-center gap-2">

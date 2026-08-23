@@ -59,13 +59,13 @@ def _seed_two_companies(db: Session) -> None:
         [
             IndexMembership(
                 symbol=SYM_A,
-                index_name="NIFTY500",
+                index_name="NIFTY1000",
                 effective_from=dt.date(2020, 1, 1),
                 effective_to=None,
             ),
             IndexMembership(
                 symbol=SYM_B,
-                index_name="NIFTY500",
+                index_name="NIFTY1000",
                 effective_from=dt.date(2020, 1, 1),
                 effective_to=None,
             ),
@@ -205,7 +205,7 @@ def test_refresh_snapshot_cache_writes_to_redis_and_get_cached_reads_it(db: Sess
 
     count = refresh_snapshot_cache(db)
     # The real ~250 Nifty 250 constituents seeded by scripts/seed_companies.py
-    # are in this same NIFTY500 membership set, so count is at least our
+    # are in this same NIFTY1000 membership set, so count is at least our
     # two plus whatever's real — not an exact number.
     assert count >= 2
 

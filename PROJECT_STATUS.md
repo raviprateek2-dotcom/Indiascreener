@@ -1,5 +1,43 @@
 # Project Status
 
+## Session: 1000-Company Expansion — 2026-08-23
+
+Expanded IndiScreener from ~550 companies (Nifty 500) to a 1000-company universe with tiered API budget management.
+
+**Backend changes (Phase 1-2):**
+- Added `_tier1_symbols()` helper to worker.py — returns NIFTY500 members for tier detection
+- Created `ingest_analyst_weekly_tier2` job — weekly analyst data for Tier 2 (non-NIFTY500) companies
+- Modified `ingest_analyst_daily` to filter to Tier 1 only (~500 symbols daily instead of all)
+- Changed `INDEX_NAME` from `NIFTY500` to `NIFTY1000` in universe-filter files (worker, snapshot, company_detail, verification scripts) — benchmark references in market_pulse, price_series, sector_rotation left as NIFTY500
+- Increased `indianapi_monthly_budget` from 50,000 to 100,000 (tiered budget: ~92k/month)
+- Increased `job_timeout` from 3600 to 7200, `STALE_JOB_RUN_THRESHOLD_HOURS` from 2 to 3
+- Increased corporate_actions and annual_ratios lock TTLs from 3600 to 7200
+- API page size limits increased from `le=250` to `le=1000` (screener, technical_screener, market)
+
+**Scripts (Phase 0, 3):**
+- Created `validate_candidates.py` — probes IndianAPI for candidate company coverage before seeding
+- Created `seed_nifty1000.py` — CSV-driven seed script (additive, preserves existing memberships)
+- Added deprecation guard to `complete_500_master_universe.py` (raises SystemExit — its `delete()` call would wipe all memberships)
+
+**Frontend (Phase 4):**
+- Updated 19 frontend files: "Nifty 500" universe references → "1,000 listed companies" / broader language
+- Benchmark references (vs Nifty 500, Nifty 500 TRI, etc.) intentionally unchanged
+- Screener page sizes changed from [25, 50, 100, 250] to [25, 50, 100, 250, 500], removed "All" label
+- `HomeSections.tsx` total_stocks: 500 → 1000
+
+**Tests (Phase 5):**
+- Updated 4 backend test files: `NIFTY500` → `NIFTY1000` in test fixtures
+- Updated 2 frontend test assertions to match new text
+- Updated verification scripts (verify_500_system, smoke_test_worker, verify_bhavcopy_followup)
+
+**Not yet done (operational — Phase 6):**
+- Prepare and validate company CSV (manual step)
+- Run `seed_nifty1000.py` to populate new companies
+- Trigger initial ingestion for new companies
+- Verify via checklist
+
+---
+
 ## Session: Data Refresh & Bug Fix — 2026-08-22
 
 Triggered all 11 ingestion jobs to refresh stale data. Results:

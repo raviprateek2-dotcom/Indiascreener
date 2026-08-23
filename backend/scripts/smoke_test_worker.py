@@ -35,7 +35,7 @@ async def main() -> None:
     db = SessionLocal()
     symbols = (
         db.query(IndexMembership.symbol)
-        .filter(IndexMembership.index_name == "NIFTY500", IndexMembership.effective_to.is_(None))
+        .filter(IndexMembership.index_name == "NIFTY1000", IndexMembership.effective_to.is_(None))
         .limit(2)
         .all()
     )

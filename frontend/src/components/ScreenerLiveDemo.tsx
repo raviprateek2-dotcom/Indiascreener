@@ -126,7 +126,7 @@ export function ScreenerLiveDemo() {
     <div className="my-8 rounded-md border border-border bg-surface p-4 sm:p-6">
       <h3 className="font-display text-card-heading text-text-primary">Try it</h3>
       <p className="pt-1 text-body text-text-secondary">
-        Pick a metric and a value, and see how many Nifty 500 companies with
+        Pick a metric and a value, and see how many listed companies with
         that figure available match right now.
       </p>
 
@@ -187,7 +187,7 @@ export function ScreenerLiveDemo() {
               as ShareholdingTrend's AccessibleTable. */}
           <table className="sr-only">
             <caption>
-              Distribution of {selectedMetric?.display_name ?? metric} across the Nifty 500
+              Distribution of {selectedMetric?.display_name ?? metric} across listed companies
             </caption>
             <thead>
               <tr>

@@ -12,7 +12,7 @@ export function LiveStockCaseStudy({ data }: { data: LiveStockCaseStudyData }) {
             <span className="rounded bg-accent/10 px-2.5 py-0.5 text-label uppercase text-accent font-semibold">
               Live Market Case Study
             </span>
-            <span className="text-label text-text-secondary">Nifty 500 Fundamentals</span>
+            <span className="text-label text-text-secondary">Market Fundamentals</span>
           </div>
           <h3 className="font-display text-section-heading text-text-primary mt-1.5">
             {data.title}

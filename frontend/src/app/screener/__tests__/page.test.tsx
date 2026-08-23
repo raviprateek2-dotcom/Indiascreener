@@ -380,7 +380,7 @@ describe("when things go wrong", () => {
     await renderPage();
     await runWith("1");
 
-    expect(screen.getByText(/no Nifty 500 company matches those rules/i)).toBeInTheDocument();
+    expect(screen.getByText(/no company matches those rules/i)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

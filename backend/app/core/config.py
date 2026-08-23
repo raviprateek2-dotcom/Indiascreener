@@ -74,7 +74,7 @@ class Settings(BaseSettings):
     # described as — IndianAPI's dashboard doesn't document the reset
     # cadence anywhere we've found yet. Flagged as an assumption, not a
     # verified fact, in docs/PROMPT3_DATA_DICTIONARY.md.
-    indianapi_monthly_budget: int = 50_000
+    indianapi_monthly_budget: int = 100_000
     # Governor starts skipping lowest-priority refreshes once cumulative
     # usage this month crosses this fraction of the budget.
     indianapi_budget_soft_limit_pct: float = 0.85

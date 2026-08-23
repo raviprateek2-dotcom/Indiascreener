@@ -94,7 +94,7 @@ describe("ScreenerLiveDemo", () => {
     renderDemo();
     await screen.findByText(/of 6 companies with this figure match/);
     expect(
-      screen.getByText(/Distribution of ROE across the Nifty 500/),
+      screen.getByText(/Distribution of ROE across listed companies/),
     ).toBeInTheDocument();
   });
 

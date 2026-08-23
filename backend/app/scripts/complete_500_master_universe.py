@@ -1,17 +1,22 @@
 """
 Complete 500 Master Universe Setup Script for Indiscreener
 
-Establishes the complete 500 NIFTY Universe:
-- core.companies (500 companies with valid symbol, legal name, sector, industry, NSE/BSE codes)
-- core.index_memberships (NIFTY500, NIFTY50, NIFTYNEXT50, NIFTY100, NIFTYMIDCAP150, NIFTYSMALLCAP250, and Sectoral Index tags)
+DEPRECATED: This script does db.query(IndexMembership).delete() which wipes
+ALL index memberships. Use seed_nifty1000.py instead (additive, preserves
+existing memberships).
 """
 
 from __future__ import annotations
 
-import datetime as dt
+raise SystemExit(
+    "DEPRECATED: This script deletes all index memberships and rebuilds from scratch. "
+    "Use seed_nifty1000.py instead (additive, preserves existing memberships)."
+)
 
-from app.db.session import SessionLocal
-from app.models.core import Company, IndexMembership
+import datetime as dt  # noqa: E402
+
+from app.db.session import SessionLocal  # noqa: E402
+from app.models.core import Company, IndexMembership  # noqa: E402
 
 # Master Dataset of 500 Nifty Universe Companies
 # Format: (symbol, name, sector, industry, cap_tier, sectoral_index)

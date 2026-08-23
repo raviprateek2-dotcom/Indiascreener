@@ -96,7 +96,7 @@ from app.services.screener.snapshot import get_cached_snapshot, refresh_snapshot
 
 logger = logging.getLogger("indianapi.worker")
 
-INDEX_NAME = "NIFTY500"
+INDEX_NAME = "NIFTY1000"
 
 # Vendor symbol alias mapping for IndianAPI endpoints
 INDIANAPI_SYMBOL_MAP: dict[str, str] = {
@@ -129,6 +129,17 @@ def _active_symbols(db: Session) -> list[str]:
         .all()
     )
     return [r[0] for r in rows]
+
+
+def _tier1_symbols(db: Session) -> set[str]:
+    """Symbols with active NIFTY500 membership — the original universe that
+    keeps full daily analyst updates. Tier 2 = _active_symbols minus this."""
+    rows = (
+        db.query(IndexMembership.symbol)
+        .filter(IndexMembership.index_name == "NIFTY500", IndexMembership.effective_to.is_(None))
+        .all()
+    )
+    return {r[0] for r in rows}
 
 
 def _start_job_run(db: Session, job_type: str) -> JobRun:
@@ -951,7 +962,7 @@ def _parse_commodity_expiry(value: Any) -> dt.date | None:
 async def ingest_corporate_actions_weekly(ctx: dict[str, Any]) -> None:
     job_type = "ingest_corporate_actions_weekly"
     try:
-        with job_lock(job_type, ttl_seconds=3600):
+        with job_lock(job_type, ttl_seconds=7200):
             db = SessionLocal()
             run = _start_job_run(db, job_type)
             succeeded = failed = 0
@@ -1146,7 +1157,7 @@ _ANNUAL_RATIO_NEVER_OVERWRITE = frozenset(
 async def ingest_annual_ratios_weekly(ctx: dict[str, Any]) -> None:
     job_type = "ingest_annual_ratios_weekly"
     try:
-        with job_lock(job_type, ttl_seconds=3600):
+        with job_lock(job_type, ttl_seconds=7200):
             db = SessionLocal()
             run = _start_job_run(db, job_type)
             succeeded = failed = 0
@@ -1677,7 +1688,7 @@ def _evaluate_alerts(db: Session) -> tuple[int, int]:
     return fired, skipped
 
 
-STALE_JOB_RUN_THRESHOLD_HOURS = 2
+STALE_JOB_RUN_THRESHOLD_HOURS = 3
 
 
 async def sweep_stale_job_runs(ctx: dict[str, Any]) -> None:
@@ -1955,8 +1966,9 @@ async def ingest_analyst_daily(ctx: dict) -> None:
       - /stock_forecasts (EPS, Annual, Estimates) → writes to market_data.stock_forecasts
       - /stock_forecasts (EPS, Interim, Estimates) → writes to market_data.stock_forecasts
 
-    Cost: ~3 API calls per company per day. For 500 companies: ~1500 calls/day,
-    ~45,000/month, well within the 50,000 budget.
+    Cost: ~3 API calls per company per day. For Tier 1 (~500 companies):
+    ~1500 calls/day, ~33,000/month. Tier 2 companies get weekly analyst
+    updates via ingest_analyst_weekly_tier2 instead.
 
     Only symbols with a non-null exchange_bse are processed — the IndianAPI
     requires the BSE code (e.g. "500325" for RELIANCE) as stock_id for these
@@ -1987,11 +1999,13 @@ async def ingest_analyst_daily(ctx: dict) -> None:
                     )
                     .all()
                 )
-                symbols_bse = [(r[0], r[1]) for r in rows]
+                tier1 = _tier1_symbols(db)
+                symbols_bse = [(r[0], r[1]) for r in rows if r[0] in tier1]
                 logger.info(
-                    "%s: processing %d symbols with BSE codes",
+                    "%s: processing %d Tier 1 symbols with BSE codes (of %d total)",
                     job_type,
                     len(symbols_bse),
+                    len(rows),
                 )
 
                 client = IndianApiClient()
@@ -2147,6 +2161,152 @@ def _write_forecast_rows(
 
 
 # --------------------------------------------------------------------------
+# Per-company: analyst target prices + forecasts — weekly, Tier 2 only.
+# --------------------------------------------------------------------------
+
+
+async def ingest_analyst_weekly_tier2(ctx: dict) -> None:
+    """Weekly analyst data for Tier 2 companies (those in the active universe
+    but NOT in NIFTY500). Same logic as ingest_analyst_daily but runs once
+    per week instead of daily, keeping the API budget manageable."""
+    job_type = "ingest_analyst_weekly_tier2"
+    try:
+        with job_lock(job_type, ttl_seconds=3600):
+            db = SessionLocal()
+            try:
+                run = _start_job_run(db, job_type)
+                succeeded = 0
+                failed = 0
+
+                tier1 = _tier1_symbols(db)
+                rows = (
+                    db.query(Company.symbol, Company.exchange_bse)
+                    .join(IndexMembership, IndexMembership.symbol == Company.symbol)
+                    .filter(
+                        IndexMembership.index_name == INDEX_NAME,
+                        IndexMembership.effective_to.is_(None),
+                        Company.exchange_bse.isnot(None),
+                    )
+                    .all()
+                )
+                symbols_bse = [(r[0], r[1]) for r in rows if r[0] not in tier1]
+                logger.info(
+                    "%s: processing %d Tier 2 symbols with BSE codes",
+                    job_type,
+                    len(symbols_bse),
+                )
+
+                today = dt.date.today()
+                client = IndianApiClient()
+                try:
+                    for symbol, bse_code in symbols_bse:
+                        if not bse_code or not str(bse_code).strip().isdigit():
+                            continue
+
+                        try:
+                            if not should_allow(db, Priority.STANDARD):
+                                logger.warning("%s: budget exhausted, stopping", job_type)
+                                break
+                            raw_tp = await client.get_target_price(bse_code)
+                            record_call(db, "/stock_target_price", 1)
+                            tp_fields = parsers.parse_target_price(raw_tp)
+
+                            tp_row = (
+                                db.query(TargetPrice)
+                                .filter(
+                                    TargetPrice.symbol == symbol,
+                                    TargetPrice.date == today,
+                                )
+                                .one_or_none()
+                            )
+                            if tp_row is None:
+                                tp_row = TargetPrice(symbol=symbol, date=today)
+                                db.add(tp_row)
+                            tp_row.target_price = tp_fields["target_price"]
+                            tp_row.recommendation = tp_fields["recommendation"]
+                            succeeded += 1
+                        except (CircuitOpenError, ForbiddenEndpointError):
+                            raise
+                        except Exception as exc:  # noqa: BLE001
+                            if isinstance(exc, CircuitOpenError | ForbiddenEndpointError):
+                                raise
+                            logger.warning(
+                                "%s: target price failed for %s (BSE %s): %s",
+                                job_type,
+                                symbol,
+                                bse_code,
+                                exc,
+                            )
+                            failed += 1
+
+                        try:
+                            if not should_allow(db, Priority.STANDARD):
+                                logger.warning("%s: budget exhausted, stopping", job_type)
+                                break
+                            raw_eps = await client.get_forecast(
+                                bse_code,
+                                measure_code="EPS",
+                                period_type="Annual",
+                                data_type="Estimates",
+                            )
+                            record_call(db, "/stock_forecasts", 1)
+                            _write_forecast_rows(db, symbol, today, raw_eps, "Annual", "Estimates")
+                        except (CircuitOpenError, ForbiddenEndpointError):
+                            raise
+                        except Exception as exc:  # noqa: BLE001
+                            if isinstance(exc, CircuitOpenError | ForbiddenEndpointError):
+                                raise
+                            logger.warning(
+                                "%s: EPS Annual forecast failed for %s: %s",
+                                job_type,
+                                symbol,
+                                exc,
+                            )
+                            failed += 1
+
+                        try:
+                            if not should_allow(db, Priority.STANDARD):
+                                logger.warning("%s: budget exhausted, stopping", job_type)
+                                break
+                            raw_interim = await client.get_forecast(
+                                bse_code,
+                                measure_code="EPS",
+                                period_type="Interim",
+                                data_type="Estimates",
+                            )
+                            record_call(db, "/stock_forecasts", 1)
+                            _write_forecast_rows(
+                                db, symbol, today, raw_interim, "Interim", "Estimates"
+                            )
+                        except (CircuitOpenError, ForbiddenEndpointError):
+                            raise
+                        except Exception as exc:  # noqa: BLE001
+                            if isinstance(exc, CircuitOpenError | ForbiddenEndpointError):
+                                raise
+                            logger.warning(
+                                "%s: EPS Interim forecast failed for %s: %s",
+                                job_type,
+                                symbol,
+                                exc,
+                            )
+                            failed += 1
+
+                        db.commit()
+                finally:
+                    await client.aclose()
+
+                _finish_job_run(db, run, succeeded, failed)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("%s failed", job_type)
+                _finish_job_run(db, run, 0, 0, notes=str(exc)[:255])
+
+            finally:
+                db.close()
+    except JobAlreadyRunningError:
+        logger.info("%s already running, skipping this tick", job_type)
+
+
+# --------------------------------------------------------------------------
 # arq wiring
 # --------------------------------------------------------------------------
 
@@ -2167,6 +2327,7 @@ class WorkerSettings:
         sweep_stale_job_runs,
         cache_company_logos,
         ingest_analyst_daily,
+        ingest_analyst_weekly_tier2,
     ]
     cron_jobs = [
         cron(ingest_market_wide, hour={0, 6, 12, 18}, minute=5),
@@ -2209,9 +2370,12 @@ class WorkerSettings:
         # Company.exchange_bse to already be populated. Uses ~2 API calls
         # per company (target_price + EPS forecast), so STANDARD priority.
         cron(ingest_analyst_daily, hour=13, minute=45),
+        # Tier 2 analyst data: weekly on Thursday, offset from annual_ratios
+        # (Wednesday) and corporate_actions (Sunday) to avoid clustering.
+        cron(ingest_analyst_weekly_tier2, hour=14, minute=0, weekday=3),
     ]
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
     # Generous but bounded — a full Nifty 250 pass making a real network
     # call per company shouldn't be treated as stuck at 1x the naive
     # estimate.
-    job_timeout = 3600
+    job_timeout = 7200

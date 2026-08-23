@@ -104,7 +104,7 @@ export function OnboardingBanner() {
         ✦
       </span>
       <p className="flex-1 text-text-secondary">
-        IndiScreener screens Nifty 500 companies by fundamentals and
+        IndiScreener screens 1,000 listed companies by fundamentals and
         technicals. New to a metric? Look for the{" "}
         <span aria-hidden="true">ⓘ</span> next to it, or visit{" "}
         <Link

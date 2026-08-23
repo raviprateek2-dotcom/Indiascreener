@@ -177,7 +177,7 @@ def get_super_investor_detail(slug: str) -> dict:
 def get_market_corporate_actions(
     days_ahead: int = Query(default=45, ge=1, le=180),
     days_past: int = Query(default=90, ge=1, le=365),
-    limit: int = Query(default=100, ge=1, le=250),
+    limit: int = Query(default=100, ge=1, le=1000),
     db: Session = Depends(get_db),
 ) -> dict:
     from app.services import corporate_actions_calendar

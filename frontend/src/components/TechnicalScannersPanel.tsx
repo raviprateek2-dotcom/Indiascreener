@@ -96,7 +96,7 @@ export function TechnicalScannersPanel() {
           </h2>
         </div>
         <p className="text-body text-text-secondary max-w-4xl">
-          Quantitative preset scanners calculated against daily OHLCV and indicator snapshots across the Nifty 500 universe.
+          Quantitative preset scanners calculated against daily OHLCV and indicator snapshots across the 1,000-stock universe.
           Scan for moving average crossovers, RSI extremes, volume breakout surges, and classic Japanese candlestick patterns.
         </p>
       </div>

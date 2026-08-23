@@ -149,7 +149,7 @@ export default async function LearnArticlePage({ params }: PageProps) {
         <div>
           <h3 className="font-display text-card-heading text-text-primary">Put this into practice</h3>
           <p className="text-body text-text-secondary pt-1">
-            Build a custom screen on the Nifty 500 universe using these exact metrics.
+            Build a custom screen across our 1,000-stock universe using these exact metrics.
           </p>
         </div>
         <Link

@@ -114,7 +114,7 @@ export function PeerComparison({
       {peers.length === 0 ? (
         <p className="rounded-md border border-border bg-surface px-4 py-6 text-body text-text-secondary">
           {industry
-            ? `No other Nifty 500 company is listed under ${industry}, or there are too few for a meaningful comparison.`
+            ? `No other company in our universe is listed under ${industry}, or there are too few for a meaningful comparison.`
             : "No industry classification is recorded for this company, so peers can't be identified."}
         </p>
       ) : (
@@ -123,7 +123,7 @@ export function PeerComparison({
           <div className="overflow-x-auto">
             <table className="w-full min-w-max border-collapse text-table-cell">
               <caption className="sr-only">
-                Industry peers within the Nifty 500, ordered by market capitalisation
+                Industry peers within our universe, ordered by market capitalisation
               </caption>
               <thead>
                 <tr className="border-b border-border">
@@ -168,7 +168,7 @@ export function PeerComparison({
           </div>
 
           <p className="text-body text-text-secondary">
-            Peers are other Nifty 500 companies sharing this company&apos;s listed
+            Peers are other companies in our universe sharing this company&apos;s listed
             industry classification, ordered by market capitalisation. A listed
             industry doesn&apos;t always describe what a company actually competes
             in, so treat this as a starting point rather than a definitive peer

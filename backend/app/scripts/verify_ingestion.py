@@ -30,7 +30,7 @@ from app.services.indianapi.client import IndianApiClient
 from app.worker import _ingest_one_stock, _ingest_price_technicals_one
 from sqlalchemy import func
 
-INDEX_NAME = "NIFTY500"
+INDEX_NAME = "NIFTY1000"
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)

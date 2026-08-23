@@ -123,7 +123,7 @@ export function MoversList({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="movers-heading" className="font-display text-section-heading text-text-primary">
-            Nifty 500 Market Movers
+            Market Movers
           </h2>
           <p className="text-xs text-text-secondary mt-0.5">
             Top daily percentage price movers badged by market cap tier.

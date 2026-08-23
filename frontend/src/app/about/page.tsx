@@ -109,7 +109,7 @@ export default function AboutPage() {
             Experience the Difference
           </h2>
           <p className="text-body text-text-secondary max-w-xl">
-            Start by screening the Nifty 500 with your own custom criteria, or explore our curated fundamental presets.
+            Start by screening 1,000 listed companies with your own custom criteria, or explore our curated fundamental presets.
           </p>
           <div className="flex flex-wrap gap-4 pt-2 justify-center">
             <Link

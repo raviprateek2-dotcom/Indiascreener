@@ -19,7 +19,7 @@ export function LearningJourneyHero({ totalArticles }: { totalArticles: number }
             Master Institutional Equity Research & Valuation
           </h2>
           <p className="text-body text-text-secondary leading-relaxed">
-            Deconstruct 10-year balance sheets, compute 5-stage DuPont ROE breakdowns, audit forensic accounting health (Beneish & Altman), and model intrinsic DCF fair value across the Nifty 500 universe.
+            Deconstruct 10-year balance sheets, compute 5-stage DuPont ROE breakdowns, audit forensic accounting health (Beneish & Altman), and model intrinsic DCF fair value across 1,000 listed companies.
           </p>
         </div>
 

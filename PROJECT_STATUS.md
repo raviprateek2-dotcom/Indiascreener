@@ -30,11 +30,14 @@ Expanded IndiScreener from ~550 companies (Nifty 500) to a 1000-company universe
 - Updated 2 frontend test assertions to match new text
 - Updated verification scripts (verify_500_system, smoke_test_worker, verify_bhavcopy_followup)
 
-**Not yet done (operational — Phase 6):**
-- Prepare and validate company CSV (manual step)
-- Run `seed_nifty1000.py` to populate new companies
-- Trigger initial ingestion for new companies
-- Verify via checklist
+**Phase 6 (operational — completed 2026-08-23):**
+- Generated 1000-company universe CSV from NiftyIndices.com Total Market (752) + existing DB (69) + NSE equity list (179)
+- Seeded database: 449 new companies, 551 updated, 1000 active NIFTY1000 memberships, NIFTY500 preserved
+- Ran `force_ingest.py`: stock phase 997/1000 ok (3 failed: ACL, ALGOQUANT, ASIANHOTNR), price phase 1000/1000 ok
+- Post-ingestion state: 967 with BSE codes, 994 with industry, 987 with sector, 640 with price history, 973 with annual data
+- Snapshot cache refreshed: 1000 rows
+- Fixed `_cagr()` in `snapshot.py`: added `end <= 0` guard to prevent complex number TypeError on negative end values
+- Known issue: `opm_pct` column (`NUMERIC(9,4)`) overflows for extreme values (e.g. ALGOQUANT 203750.0%) — needs migration to widen
 
 ---
 

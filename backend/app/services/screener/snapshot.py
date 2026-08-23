@@ -138,7 +138,7 @@ def _cagr(start: float | None, end: float | None, years: int) -> float | None:
     isn't a meaningful growth rate -- e.g. net_profit swinging from -100
     to +50 isn't "a -150% CAGR", it's a turnaround, a different thing to
     communicate) or if there aren't actually `years` of history yet."""
-    if start is None or end is None or start <= 0 or years <= 0:
+    if start is None or end is None or start <= 0 or end <= 0 or years <= 0:
         return None
     # float() here isn't a runtime no-op: float.__pow__'s return type is
     # `Any` in typeshed (a fractional power of a negative base can be

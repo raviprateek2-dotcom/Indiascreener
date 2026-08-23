@@ -34,10 +34,23 @@ Expanded IndiScreener from ~550 companies (Nifty 500) to a 1000-company universe
 - Generated 1000-company universe CSV from NiftyIndices.com Total Market (752) + existing DB (69) + NSE equity list (179)
 - Seeded database: 449 new companies, 551 updated, 1000 active NIFTY1000 memberships, NIFTY500 preserved
 - Ran `force_ingest.py`: stock phase 997/1000 ok (3 failed: ACL, ALGOQUANT, ASIANHOTNR), price phase 1000/1000 ok
-- Post-ingestion state: 967 with BSE codes, 994 with industry, 987 with sector, 640 with price history, 973 with annual data
-- Snapshot cache refreshed: 1000 rows
 - Fixed `_cagr()` in `snapshot.py`: added `end <= 0` guard to prevent complex number TypeError on negative end values
 - Known issue: `opm_pct` column (`NUMERIC(9,4)`) overflows for extreme values (e.g. ALGOQUANT 203750.0%) — needs migration to widen
+
+**Post-expansion cleanup (2026-08-23):**
+- Removed 2 dummy/placeholder symbols (DUMMYINXGN, DUMMYTRVN) → 998 active NIFTY1000 memberships
+- Updated 12 frontend files: stale "Nifty 500" universe comments → "NIFTY1000" / "our universe" / "listed companies"
+- Updated 4 backend files: audit scripts, companies router description, enrich_all_analyst_data docstring
+- Updated PeerComparison test assertion to match new "our universe" text
+- Triggered all remaining ingestion jobs with weekend-guard bypass:
+  - `ingest_analyst_daily` (Tier 1): 399 ok / 177 fail (IndianAPI data gaps for some BSE codes)
+  - `ingest_analyst_weekly_tier2`: 469 symbols processed (high fail rate expected — smaller companies lack analyst coverage)
+  - `ingest_corporate_actions_weekly`: 998 ok / 0 fail
+  - `ingest_annual_ratios_weekly`: 36 ok / 962 fail ("Not a valid script_code" — known IndianAPI limitation)
+- Rebuilt and redeployed frontend + backend containers
+- Snapshot cache refreshed: 998 rows, 0 missing
+- Final state: 998 companies, 998 market breadth, 31 without BSE code, 6 without industry, 358 without price history (API limitation), 12,122 / 100,000 API calls used (Aug 2026)
+- Benchmark references (vs Nifty 500 index) correctly preserved throughout
 
 ---
 

@@ -70,7 +70,7 @@ const ALLOWED: Rule[] = [
   { pattern: /^companies\/[A-Z0-9&-]{1,20}\/analyst$/, methods: ["GET"] },
   { pattern: /^companies\/[A-Z0-9&-]{1,20}\/forecasts$/, methods: ["GET"] },
   { pattern: /^companies\/[A-Z0-9&-]{1,20}\/segments$/, methods: ["GET"] },
-  // Prompt 19 -- full Nifty 500 roster, for the command palette's stock
+  // Prompt 19 -- full company roster, for the command palette's stock
   // search. Public, no auth, same posture as company detail above.
   { pattern: /^companies$/, methods: ["GET"] },
   // Public, but proxied like everything else so the browser has exactly

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Top gainers and losers across the Nifty 500 universe.
+ * Top gainers and losers across the NIFTY1000 universe.
  *
  * Includes:
  * - Cap-Tier badging (`L` for Large Cap, `M` for Mid Cap, `S` for Small Cap)

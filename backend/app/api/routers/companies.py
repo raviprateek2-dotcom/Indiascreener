@@ -77,7 +77,7 @@ def get_custom_compare(
 def get_rebased_compare(
     symbols: str = Query(..., description="Comma-separated symbols e.g. RELIANCE,TCS,INFY"),
     range: str = Query("1y", description="Time horizon e.g. 1m, 3m, 6m, 1y, 3y, 5y, max"),
-    include_benchmark: bool = Query(True, description="Include Nifty 500 benchmark"),
+    include_benchmark: bool = Query(True, description="Include Nifty 500 index benchmark"),
     db: Session = Depends(get_db),
 ) -> dict:
     parsed = [s.strip().upper() for s in symbols.split(",") if s.strip()]

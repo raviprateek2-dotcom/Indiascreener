@@ -5,7 +5,7 @@
  *
  * Re-triggers a whole data type (e.g. "run ingest_stock_daily for every
  * company now"), not a single company -- every ingest_* job in
- * worker.py loops over the whole Nifty 500 universe internally, and
+ * worker.py loops over the whole NIFTY1000 universe internally, and
  * none accept a symbol parameter. Scoping to one company was a real
  * option considered and deliberately deferred (see
  * app/services/admin.py::retrigger_job's docstring and

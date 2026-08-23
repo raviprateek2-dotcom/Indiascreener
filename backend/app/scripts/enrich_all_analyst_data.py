@@ -1,7 +1,7 @@
 """
 Master Analyst & Forecast Data Ingestion Script.
 Enriches AnalystConsensus, RiskMeter, TargetPrice, and StockForecasts
-for ALL 551 companies across the Nifty 500 universe.
+for all companies in the NIFTY1000 universe.
 """
 
 from __future__ import annotations

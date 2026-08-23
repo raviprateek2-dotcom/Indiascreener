@@ -12,7 +12,7 @@
  * component is real React rendered by the page itself, never derived from
  * database content, so it never goes near `dangerouslySetInnerHTML`.
  *
- * Fetches every Nifty 500 company's value for one metric through the same
+ * Fetches every company's value for one metric through the same
  * `POST /screener/run` the full screener page uses, with a deliberately
  * permissive condition (`value: PERMISSIVE_THRESHOLD`) instead of a new
  * backend endpoint -- there is no dedicated "give me the whole

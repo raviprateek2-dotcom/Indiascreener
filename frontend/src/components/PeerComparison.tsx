@@ -22,7 +22,7 @@
  *    The percentile bars are neutral-toned for the same reason — a
  *    fill position, not a green/red verdict.
  *
- * Peer selection is industry-based within the Nifty 500, which is a
+ * Peer selection is industry-based within our universe, which is a
  * real limitation rather than a neutral choice: a conglomerate's listed
  * industry classification may not describe everything it competes in.
  * Said plainly under the table rather than left for the reader to

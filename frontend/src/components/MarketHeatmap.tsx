@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * Nifty 500 Interactive Heatmap 2.0 & Market-Cap Treemap
+ * Interactive Heatmap 2.0 & Market-Cap Treemap
  *
- * Institutional-grade visualization across all 500 Nifty constituents:
+ * Institutional-grade visualization across all listed constituents:
  * - Real-time divergence scale (gainers, flats, losers)
  * - In-heatmap live symbol/name search
  * - Index & Sector quick filter tags

@@ -32,10 +32,10 @@ def main() -> None:
         print("INDISCREENER PLATFORM DATABASE AUDIT REPORT")
         print("=" * 60)
 
-        print("\n1. CORE EQUITIES UNIVERSE & CHARTS (All 250 Nifty Companies)")
+        print("\n1. CORE EQUITIES UNIVERSE & CHARTS")
         print(f"  - core.companies: {total_companies} rows")
         print(
-            f"  - core.index_membership (NIFTY500 active): {db.query(IndexMembership).filter(IndexMembership.effective_to.is_(None)).count()} rows"
+            f"  - core.index_membership (NIFTY1000 active): {db.query(IndexMembership).filter(IndexMembership.index_name == 'NIFTY1000', IndexMembership.effective_to.is_(None)).count()} rows"
         )
         print(
             f"  - market_data.price_history (Daily OHLC & Closes): {db.query(PriceHistory).count():,} rows across {db.query(PriceHistory.symbol).distinct().count()} companies"

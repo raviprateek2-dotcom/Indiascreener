@@ -54,6 +54,8 @@ from app.schemas.auth import (
 )
 from app.services import audit, email
 from app.services.rate_limit import limiter
+from app.services.subscription import effective_tier as compute_effective_tier
+from app.services.subscription import start_trial
 
 logger = logging.getLogger(__name__)
 
@@ -129,6 +131,8 @@ def signup(
     )
     db.commit()
     db.refresh(account)
+
+    start_trial(db, account)
 
     _issue_session(db, request, response, account)
     audit.record_event(
@@ -343,5 +347,7 @@ def confirm_password_reset(
 
 
 @router.get("/me", response_model=UserPublic)
-def me(user: Account = Depends(get_current_user)) -> Account:
-    return user
+def me(user: Account = Depends(get_current_user)) -> UserPublic:
+    return UserPublic.model_validate(user, from_attributes=True).model_copy(
+        update={"effective_tier": compute_effective_tier(user)}
+    )

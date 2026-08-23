@@ -52,6 +52,7 @@ import type {
   WatchlistDigest,
   XirrResponse,
 } from "./types";
+import { toast } from "sonner";
 import { z } from "zod";
 import * as schemas from "./schemas";
 
@@ -64,6 +65,17 @@ export class ApiError extends Error {
   ) {
     super(message);
     this.name = "ApiError";
+  }
+}
+
+export class UpgradeRequiredError extends ApiError {
+  readonly currentTier: string;
+  readonly requiredTier: string[];
+  constructor(detail: { current_tier: string; required_tier: string[] }) {
+    super(403, "This feature requires a Pro subscription.");
+    this.name = "UpgradeRequiredError";
+    this.currentTier = detail.current_tier;
+    this.requiredTier = detail.required_tier;
   }
 }
 
@@ -99,10 +111,19 @@ async function request<T>(
   const payload = text ? JSON.parse(text) : null;
 
   if (!res.ok) {
-    // FastAPI puts the human-readable reason in `detail`. Surfacing it
-    // matters here: "Unknown symbol: 'ZZZ'" and "At the limit of 100
-    // alerts" are both things the person can act on, and collapsing them
-    // into "Something went wrong" would hide the fix.
+    if (
+      res.status === 403 &&
+      payload?.detail &&
+      typeof payload.detail === "object" &&
+      payload.detail.error === "upgrade_required"
+    ) {
+      toast("This feature requires Pro", {
+        description: "Upgrade to unlock all features.",
+        action: { label: "View plans", onClick: () => { window.location.href = "/pricing"; } },
+        duration: 6000,
+      });
+      throw new UpgradeRequiredError(payload.detail);
+    }
     const detail =
       payload && typeof payload.detail === "string"
         ? payload.detail
@@ -600,5 +621,75 @@ export function fetchCompanyDetailClient(symbol: string): Promise<CompanyDetail>
 
 export function fetchPortfolioAnalytics(): Promise<PortfolioAnalyticsResponse> {
   return request<PortfolioAnalyticsResponse>("portfolio/analytics");
+}
+
+// --- admin subscription management (Prompt 21) ------------------------------
+
+export type SubscriptionMetrics = {
+  total_accounts: number;
+  free: number;
+  pro: number;
+  trial_active: number;
+  mrr_inr: number;
+  kill_switch: boolean;
+};
+
+export function fetchSubscriptionMetrics(): Promise<SubscriptionMetrics> {
+  return request("admin/subscription-metrics");
+}
+
+export function setAccountTier(
+  accountId: string,
+  tier: string,
+  expiresAt?: string,
+): Promise<{ id: string; subscription_tier: string; effective_tier: string }> {
+  return request(`admin/accounts/${accountId}/set-tier`, {
+    method: "POST",
+    body: { tier, expires_at: expiresAt ?? null },
+  });
+}
+
+export function grantAccountTrial(
+  accountId: string,
+): Promise<{ id: string; trial_used_at: string; effective_tier: string }> {
+  return request(`admin/accounts/${accountId}/grant-trial`, { method: "POST" });
+}
+
+export function toggleKillSwitch(
+  enabled: boolean,
+): Promise<{ kill_switch: boolean }> {
+  return request("admin/kill-switch", { method: "POST", body: { enabled } });
+}
+
+// --- subscription (Prompt 21) ----------------------------------------------
+
+export function fetchSubscriptionStatus(): Promise<{
+  subscription_tier: string;
+  effective_tier: string;
+  is_trial: boolean;
+  trial_days_remaining: number | null;
+  subscription_expires_at: string | null;
+  razorpay_subscription_id: string | null;
+  limits: Record<string, unknown>;
+}> {
+  return request("subscription/status");
+}
+
+export function createCheckout(): Promise<{
+  subscription_id: string;
+  razorpay_key_id: string;
+}> {
+  return request("subscription/checkout", { method: "POST" });
+}
+
+export function cancelSubscription(): Promise<{ message: string }> {
+  return request("subscription/cancel", { method: "POST" });
+}
+
+export function reactivateSubscription(): Promise<{
+  subscription_id: string;
+  razorpay_key_id: string;
+}> {
+  return request("subscription/reactivate", { method: "POST" });
 }
 

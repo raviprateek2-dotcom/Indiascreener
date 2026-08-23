@@ -28,6 +28,7 @@ from app.api.deps import get_current_user, get_db, verify_csrf
 from app.core.disclaimers import SCREENING_DISCLAIMER
 from app.models.users import Account, WatchlistItem
 from app.services import watchlist as watchlist_service
+from app.services.subscription import effective_tier, get_limits
 
 router = APIRouter(prefix="/watchlist", tags=["watchlist"])
 
@@ -81,6 +82,22 @@ def add_to_watchlist(
     db: Session = Depends(get_db),
     user: Account = Depends(get_current_user),
 ) -> WatchlistItem:
+    tier = effective_tier(user)
+    max_watchlist = get_limits(tier)["max_watchlist"]
+    if max_watchlist is not None:
+        existing = db.execute(
+            select(WatchlistItem.id).where(WatchlistItem.user_id == user.id)
+        ).all()
+        if len(existing) >= max_watchlist:
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                detail={
+                    "error": "upgrade_required",
+                    "current_tier": tier,
+                    "required_tier": ["pro"],
+                    "message": f"Free plan allows up to {max_watchlist} watchlist items.",
+                },
+            )
     item = WatchlistItem(user_id=user.id, symbol=body.symbol, added_at=datetime.now(UTC))
     db.add(item)
     db.commit()

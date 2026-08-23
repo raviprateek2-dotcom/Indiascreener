@@ -4,12 +4,16 @@ import Link from "next/link";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
 import { SkeletonLines } from "@/components/Skeleton";
+import { useSubscription } from "@/lib/subscription";
 import { formatPercent, formatRatio } from "@/lib/format";
 import { fetchTechnicalScanners, runTechnicalScanner } from "@/lib/session";
 import type { TechnicalScannerRunResponse } from "@/lib/types";
 import { useAsyncResource } from "@/lib/useAsyncResource";
 
+const FREE_SCANNER_SLUGS = new Set(["golden-cross", "rsi-oversold", "volume-spike"]);
+
 export function TechnicalScannersPanel() {
+  const { isPro } = useSubscription();
   const loadScanners = useCallback(() => fetchTechnicalScanners(), []);
   const scannersResource = useAsyncResource(loadScanners);
   const scanners = useMemo(() => scannersResource.data || [], [scannersResource.data]);
@@ -131,15 +135,24 @@ export function TechnicalScannersPanel() {
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5">
           {filteredScanners.map((sc) => {
             const isActive = sc.slug === activeSlug;
+            const isLocked = !isPro && !FREE_SCANNER_SLUGS.has(sc.slug);
             return (
               <button
                 key={sc.slug}
                 type="button"
-                onClick={() => executeScanner(sc.slug)}
+                onClick={() => {
+                  if (isLocked) {
+                    window.location.href = "/pricing";
+                    return;
+                  }
+                  executeScanner(sc.slug);
+                }}
                 className={`p-4 rounded-xl border text-left flex flex-col justify-between gap-3 transition-all ${
-                  isActive
-                    ? "border-accent bg-accent/5 ring-1 ring-accent shadow-sm"
-                    : "border-border bg-surface hover:border-text-secondary/40 hover:bg-surface-muted/50"
+                  isLocked
+                    ? "border-border bg-surface opacity-70"
+                    : isActive
+                      ? "border-accent bg-accent/5 ring-1 ring-accent shadow-sm"
+                      : "border-border bg-surface hover:border-text-secondary/40 hover:bg-surface-muted/50"
                 }`}
               >
                 <div className="flex flex-col gap-1">
@@ -147,19 +160,28 @@ export function TechnicalScannersPanel() {
                     <span className="text-xs font-bold text-text-primary line-clamp-1">
                       {sc.name}
                     </span>
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-surface-muted border border-border text-text-secondary shrink-0">
-                      {sc.category}
-                    </span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {isLocked && (
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-accent/15 text-accent border border-accent/30">
+                          PRO
+                        </span>
+                      )}
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-surface-muted border border-border text-text-secondary">
+                        {sc.category}
+                      </span>
+                    </div>
                   </div>
                   <p className="text-[11px] text-text-secondary line-clamp-2 leading-relaxed">
                     {sc.description}
                   </p>
                 </div>
                 <div className="flex items-center justify-between pt-1 border-t border-border/40 text-[10px] font-semibold">
-                  <span className={isActive ? "text-accent" : "text-text-secondary"}>
-                    {isActive ? "● Active Scan" : "Click to run"}
+                  <span className={isActive && !isLocked ? "text-accent" : "text-text-secondary"}>
+                    {isLocked ? "Upgrade to unlock" : isActive ? "● Active Scan" : "Click to run"}
                   </span>
-                  <span className="text-accent hover:underline">Run Scan →</span>
+                  <span className="text-accent hover:underline">
+                    {isLocked ? "View plans →" : "Run Scan →"}
+                  </span>
                 </div>
               </button>
             );

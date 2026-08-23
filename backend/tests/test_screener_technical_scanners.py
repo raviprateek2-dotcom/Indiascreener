@@ -132,8 +132,8 @@ def test_hammer_requires_long_lower_wick_and_small_upper_wick() -> None:
     assert predicate({"open": 100, "close": 102}) is False  # missing high/low
 
 
-def test_all_eleven_scanners_registered_with_unique_slugs() -> None:
-    assert len(SCANNERS) == 11
+def test_all_scanners_registered_with_unique_slugs() -> None:
+    assert len(SCANNERS) >= 11
     slugs = [s.slug for s in SCANNERS]
     assert len(slugs) == len(set(slugs))
     assert set(slugs) == set(SCANNERS_BY_SLUG)

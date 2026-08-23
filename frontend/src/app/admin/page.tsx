@@ -20,6 +20,7 @@ import { AdminApiUsagePanel } from "@/components/AdminApiUsagePanel";
 import { AdminDataQualityPanel } from "@/components/AdminDataQualityPanel";
 import { AdminJobRunsPanel } from "@/components/AdminJobRunsPanel";
 import { AdminScreenReportsPanel } from "@/components/AdminScreenReportsPanel";
+import { AdminSubscriptionPanel } from "@/components/AdminSubscriptionPanel";
 import { useSession } from "@/components/SessionProvider";
 import { ApiError } from "@/lib/session";
 import {
@@ -32,9 +33,12 @@ import {
   fetchAdminDataQualityFlags,
   fetchAdminJobRuns,
   fetchAdminScreenReports,
+  fetchSubscriptionMetrics,
+  grantAccountTrial,
   reactivateAccount,
   retriggerIngestion,
   reviewDataQualityFlag,
+  setAccountTier,
   takedownScreen,
 } from "@/lib/session";
 import { useAsyncResource } from "@/lib/useAsyncResource";
@@ -84,6 +88,12 @@ export default function AdminPage() {
   const screenReports = useAsyncResource(loadScreenReports);
   const [busyReportId, setBusyReportId] = useState<number | null>(null);
   const [reportActionError, setReportActionError] = useState<string | null>(null);
+
+  const loadSubMetrics = useCallback(
+    () => (isAdmin ? fetchSubscriptionMetrics() : new Promise<never>(() => {})),
+    [isAdmin],
+  );
+  const subMetrics = useAsyncResource(loadSubMetrics);
 
   async function handleRetrigger(jobType: string) {
     await retriggerIngestion(jobType);
@@ -163,6 +173,20 @@ export default function AdminPage() {
     }
   }
 
+  async function handleSetTier(id: string, tier: string) {
+    await withAccountAction(id, async () => {
+      await setAccountTier(id, tier);
+      subMetrics.reload();
+    });
+  }
+
+  async function handleGrantTrial(id: string) {
+    await withAccountAction(id, async () => {
+      await grantAccountTrial(id);
+      subMetrics.reload();
+    });
+  }
+
   async function handleExport(id: string) {
     setBusyAccountId(id);
     setAccountActionError(null);
@@ -203,6 +227,18 @@ export default function AdminPage() {
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-10 lg:px-8 lg:py-14">
       <h1 className="font-display text-section-heading text-text-primary">Admin</h1>
+
+      <section className="flex flex-col gap-4" aria-labelledby="subscription-heading">
+        <h2 id="subscription-heading" className="font-display text-card-heading text-text-primary">
+          Subscriptions
+        </h2>
+        <AdminSubscriptionPanel
+          data={subMetrics.data}
+          loading={subMetrics.loading}
+          error={subMetrics.error}
+          onReload={() => subMetrics.reload()}
+        />
+      </section>
 
       <section className="flex flex-col gap-4" aria-labelledby="job-runs-heading">
         <h2 id="job-runs-heading" className="font-display text-card-heading text-text-primary">
@@ -252,6 +288,8 @@ export default function AdminPage() {
           onReactivate={handleReactivate}
           onExport={handleExport}
           onDelete={handleDelete}
+          onSetTier={handleSetTier}
+          onGrantTrial={handleGrantTrial}
         />
       </section>
 

@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db, verify_csrf
+from app.api.deps import get_current_user, get_db, require_tier, verify_csrf
 from app.models.users import Account, AccountDeletionRequest, DataExportRequest
 from app.services import deletion, export
 from app.services.company_detail import DEFAULT_KEY_METRICS
@@ -48,17 +48,15 @@ def get_key_metrics_preference(user: Account = Depends(get_current_user)) -> dic
     }
 
 
-@router.put("/key-metrics", dependencies=[Depends(verify_csrf)])
+@router.put("/key-metrics", dependencies=[Depends(verify_csrf), Depends(require_tier("pro"))])
 def put_key_metrics_preference(
     body: KeyMetricsUpdate,
     db: Session = Depends(get_db),
     user: Account = Depends(get_current_user),
 ) -> dict:
     """Persists per-user, across sessions and devices (BUILD_PLAN_V2
-    18c) -- a DB column on Account, not browser storage. No tier check:
-    Prompt 21 hasn't added any tier concept to Account yet, so every
-    authenticated user can customise for now (see
-    app/services/key_metrics.py's module docstring)."""
+    18c) -- a DB column on Account, not browser storage. Pro-only:
+    Prompt 21 gates this behind the Pro tier."""
     try:
         selected = set_key_metrics(user, body.metrics)
     except InvalidKeyMetricsError as exc:

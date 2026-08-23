@@ -751,6 +751,12 @@ export type User = {
   created_at: string;
   /** Public attribution for community screens -- null until set. */
   handle: string | null;
+  /** Prompt 21 -- subscription tier (raw DB value). */
+  subscription_tier: "free" | "pro" | "trader";
+  subscription_expires_at: string | null;
+  trial_used_at: string | null;
+  /** Computed by backend -- accounts for trial, expiry, grace period. */
+  effective_tier: "free" | "pro";
 };
 
 export type WatchlistRow = {
@@ -1276,6 +1282,11 @@ export type AdminAccount = {
   is_admin: boolean;
   email_verified: boolean;
   consent_given_at: string | null;
+  subscription_tier: string;
+  effective_tier: string;
+  is_trial: boolean;
+  trial_used_at: string | null;
+  subscription_expires_at: string | null;
 };
 
 // ==========================================

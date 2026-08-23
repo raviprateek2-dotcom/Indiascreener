@@ -17,16 +17,21 @@ details.
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime, timedelta
 
+import redis as redis_lib
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_client_ip, get_current_admin, get_db, verify_csrf
+from app.core.config import settings
 from app.models.ops import DataQualityFlag
 from app.models.users import Account
 from app.services import admin as admin_service
 from app.services.audit import record_event
+from app.services.subscription import effective_tier
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -301,3 +306,147 @@ def delete_account(
         details={"admin_id": str(admin.id)},
     )
     return {"message": "Account data has been deleted"}
+
+
+# --- subscription management (Prompt 21) -----------------------------------
+
+
+class SetTierRequest(BaseModel):
+    tier: str
+    expires_at: str | None = None
+
+
+class KillSwitchRequest(BaseModel):
+    enabled: bool
+
+
+@router.post("/accounts/{account_id}/set-tier", dependencies=[Depends(verify_csrf)])
+def admin_set_tier(
+    account_id: uuid.UUID,
+    body: SetTierRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    admin: Account = Depends(get_current_admin),
+) -> dict:
+    if body.tier not in ("free", "pro"):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "tier must be 'free' or 'pro'")
+
+    account = db.query(Account).filter(Account.id == account_id).first()
+    if account is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Account not found")
+
+    old_tier = account.subscription_tier
+    account.subscription_tier = body.tier
+    if body.expires_at:
+        account.subscription_expires_at = datetime.fromisoformat(body.expires_at)
+    elif body.tier == "pro":
+        account.subscription_expires_at = None
+    else:
+        account.subscription_expires_at = None
+    db.commit()
+
+    record_event(
+        db,
+        event_type="admin_set_tier",
+        user_id=account.id,
+        ip_address=get_client_ip(request),
+        details={
+            "admin_id": str(admin.id),
+            "old_tier": old_tier,
+            "new_tier": body.tier,
+            "expires_at": body.expires_at,
+        },
+    )
+    return {
+        "id": str(account.id),
+        "subscription_tier": account.subscription_tier,
+        "effective_tier": effective_tier(account),
+    }
+
+
+@router.post("/accounts/{account_id}/grant-trial", dependencies=[Depends(verify_csrf)])
+def admin_grant_trial(
+    account_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+    admin: Account = Depends(get_current_admin),
+) -> dict:
+    account = db.query(Account).filter(Account.id == account_id).first()
+    if account is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Account not found")
+
+    account.trial_used_at = datetime.now(UTC)
+    db.commit()
+
+    record_event(
+        db,
+        event_type="admin_grant_trial",
+        user_id=account.id,
+        ip_address=get_client_ip(request),
+        details={"admin_id": str(admin.id)},
+    )
+    return {
+        "id": str(account.id),
+        "trial_used_at": account.trial_used_at.isoformat(),
+        "effective_tier": effective_tier(account),
+    }
+
+
+@router.post("/kill-switch", dependencies=[Depends(verify_csrf)])
+def admin_kill_switch(
+    body: KillSwitchRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    admin: Account = Depends(get_current_admin),
+) -> dict:
+    r = redis_lib.from_url(settings.redis_url)
+    if body.enabled:
+        r.set("payments:kill_switch", "1")
+    else:
+        r.delete("payments:kill_switch")
+
+    record_event(
+        db,
+        event_type="admin_kill_switch",
+        user_id=None,
+        ip_address=get_client_ip(request),
+        details={"admin_id": str(admin.id), "enabled": body.enabled},
+    )
+    return {"kill_switch": body.enabled}
+
+
+@router.get("/subscription-metrics")
+def admin_subscription_metrics(
+    db: Session = Depends(get_db),
+    _admin: Account = Depends(get_current_admin),
+) -> dict:
+    total = db.query(func.count(Account.id)).scalar() or 0
+    pro_count = (
+        db.query(func.count(Account.id)).filter(Account.subscription_tier == "pro").scalar() or 0
+    )
+    trial_cutoff = datetime.now(UTC) - timedelta(days=14)
+    trial_count = (
+        db.query(func.count(Account.id))
+        .filter(
+            Account.subscription_tier == "free",
+            Account.trial_used_at.isnot(None),
+            Account.trial_used_at > trial_cutoff,
+        )
+        .scalar()
+        or 0
+    )
+    free_count = total - pro_count - trial_count
+
+    mrr = pro_count * 299
+
+    r = redis_lib.from_url(settings.redis_url)
+    kill_switch_on = r.get("payments:kill_switch") == b"1"
+
+    return {
+        "total_accounts": total,
+        "free": free_count,
+        "pro": pro_count,
+        "trial_active": trial_count,
+        "mrr_inr": mrr,
+        "kill_switch": kill_switch_on,
+    }

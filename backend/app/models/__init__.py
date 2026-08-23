@@ -13,6 +13,7 @@ from app.models import (  # noqa: F401
     market_data,
     market_pulse,
     ops,
+    payments,
     portfolio,
     users,
 )

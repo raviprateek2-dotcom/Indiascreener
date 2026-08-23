@@ -83,6 +83,15 @@ class Settings(BaseSettings):
     indianapi_circuit_breaker_threshold: int = 3
     indianapi_circuit_breaker_cooldown_seconds: int = 300
 
+    # --- Prompt 21: Razorpay payments ---
+    # Same "optional in dev" posture as resend_api_key: when None, the
+    # razorpay service logs a warning and returns None for every call, so
+    # local dev works without a Razorpay account.
+    razorpay_key_id: str | None = None
+    razorpay_key_secret: str | None = None
+    razorpay_webhook_secret: str | None = None
+    razorpay_plan_id: str | None = None
+
     # --- Prompt 9: error monitoring (Sentry) ---
     # Left unset in dev on purpose, same reasoning as resend_api_key:
     # app/core/monitoring.py::init_sentry falls back to a logged warning

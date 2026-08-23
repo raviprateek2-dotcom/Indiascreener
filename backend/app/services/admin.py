@@ -303,6 +303,8 @@ def api_usage_summary(db: Session, *, month: str | None = None) -> dict:
 
 
 def _account_public(account: Account) -> dict:
+    from app.services.subscription import effective_tier, is_trial_active
+
     return {
         "id": str(account.id),
         "email": account.email,
@@ -311,8 +313,13 @@ def _account_public(account: Account) -> dict:
         "is_admin": account.is_admin,
         "email_verified": account.email_verified,
         "consent_given_at": account.consent_given_at,
-        # password_hash is deliberately never included here -- same
-        # reasoning as export.py's own account section.
+        "subscription_tier": account.subscription_tier,
+        "effective_tier": effective_tier(account),
+        "is_trial": is_trial_active(account),
+        "trial_used_at": account.trial_used_at.isoformat() if account.trial_used_at else None,
+        "subscription_expires_at": (
+            account.subscription_expires_at.isoformat() if account.subscription_expires_at else None
+        ),
     }
 
 

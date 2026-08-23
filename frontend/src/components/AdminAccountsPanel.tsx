@@ -34,6 +34,8 @@ export function AdminAccountsPanel({
   onReactivate,
   onExport,
   onDelete,
+  onSetTier,
+  onGrantTrial,
 }: {
   accounts: AdminAccount[] | null;
   loading: boolean;
@@ -46,6 +48,8 @@ export function AdminAccountsPanel({
   onReactivate: (id: string) => void;
   onExport: (id: string) => void;
   onDelete: (id: string) => void;
+  onSetTier: (id: string, tier: string) => void;
+  onGrantTrial: (id: string) => void;
 }) {
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [confirmText, setConfirmText] = useState("");
@@ -101,6 +105,9 @@ export function AdminAccountsPanel({
                   Created
                 </th>
                 <th scope="col" className="py-2 pr-4 text-label uppercase text-text-secondary">
+                  Tier
+                </th>
+                <th scope="col" className="py-2 pr-4 text-label uppercase text-text-secondary">
                   Status
                 </th>
                 <th scope="col" className="py-2 text-right text-label uppercase text-text-secondary">
@@ -119,6 +126,21 @@ export function AdminAccountsPanel({
                   </td>
                   <td className="py-3 pr-4 tabular-nums text-text-secondary">
                     {formatDate(account.created_at)}
+                  </td>
+                  <td className="py-3 pr-4">
+                    <span
+                      className={[
+                        "inline-block rounded px-1.5 py-0.5 text-label uppercase font-semibold",
+                        account.effective_tier === "pro"
+                          ? "bg-accent/15 text-accent"
+                          : "bg-elevated text-text-secondary",
+                      ].join(" ")}
+                    >
+                      {account.effective_tier}
+                    </span>
+                    {account.is_trial ? (
+                      <span className="ml-1.5 text-label text-text-secondary">trial</span>
+                    ) : null}
                   </td>
                   <td
                     className={[
@@ -149,6 +171,35 @@ export function AdminAccountsPanel({
                           Reactivate
                         </button>
                       )}
+                      {account.effective_tier === "pro" ? (
+                        <button
+                          type="button"
+                          onClick={() => onSetTier(account.id, "free")}
+                          disabled={busyId === account.id}
+                          className="text-label uppercase text-text-secondary transition-colors hover:text-loss disabled:opacity-60"
+                        >
+                          Set free
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onSetTier(account.id, "pro")}
+                          disabled={busyId === account.id}
+                          className="text-label uppercase text-text-secondary transition-colors hover:text-accent disabled:opacity-60"
+                        >
+                          Set pro
+                        </button>
+                      )}
+                      {!account.is_trial ? (
+                        <button
+                          type="button"
+                          onClick={() => onGrantTrial(account.id)}
+                          disabled={busyId === account.id}
+                          className="text-label uppercase text-text-secondary transition-colors hover:text-accent disabled:opacity-60"
+                        >
+                          Grant trial
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         onClick={() => onExport(account.id)}
@@ -209,7 +260,7 @@ export function AdminAccountsPanel({
               ))}
               {accounts.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-3 text-body text-text-secondary">
+                  <td colSpan={5} className="py-3 text-body text-text-secondary">
                     No accounts match.
                   </td>
                 </tr>

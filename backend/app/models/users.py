@@ -65,6 +65,16 @@ class Account(Base):
     # is also the only place that validates/writes this column.
     key_metrics: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
 
+    # Prompt 21 -- subscription tier. Resolved to an effective tier by
+    # app/services/subscription.py::effective_tier (accounts for trial,
+    # expiry, and grace period) -- never read this column directly to
+    # decide access; always call effective_tier instead.
+    subscription_tier: Mapped[str] = mapped_column(String(20), default="free")
+    subscription_expires_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    trial_used_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    razorpay_customer_id: Mapped[str | None] = mapped_column(String(64))
+    razorpay_subscription_id: Mapped[str | None] = mapped_column(String(64))
+
 
 class RefreshToken(Base):
     __tablename__ = "refresh_tokens"

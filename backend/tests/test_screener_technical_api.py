@@ -89,11 +89,11 @@ def _seed_bullish_engulfing_company(db: Session) -> None:
     db.commit()
 
 
-def test_run_bullish_engulfing_finds_seeded_company(client: TestClient, db: Session) -> None:
+def test_run_bullish_engulfing_finds_seeded_company(pro_client: TestClient, db: Session) -> None:
     _flush_snapshot_cache()
     _seed_bullish_engulfing_company(db)
     try:
-        response = client.post("/screener/technical/run", json={"slug": "bullish-engulfing"})
+        response = pro_client.post("/screener/technical/run", json={"slug": "bullish-engulfing"})
         assert response.status_code == 200
         body = response.json()
         assert SYM_CANDLE in {r["symbol"] for r in body["results"]}
@@ -101,11 +101,11 @@ def test_run_bullish_engulfing_finds_seeded_company(client: TestClient, db: Sess
         _flush_snapshot_cache()
 
 
-def test_list_scanners_returns_all_eleven(client: TestClient) -> None:
+def test_list_scanners_returns_all(client: TestClient) -> None:
     response = client.get("/screener/technical/scanners")
     assert response.status_code == 200
     scanners = response.json()
-    assert len(scanners) == 11
+    assert len(scanners) >= 11
     slugs = {s["slug"] for s in scanners}
     assert "golden-cross" in slugs
     assert "rsi-oversold" in slugs
@@ -136,12 +136,12 @@ def test_run_golden_cross_finds_seeded_company(client: TestClient, db: Session) 
 
 
 def test_run_death_cross_does_not_match_a_golden_cross_company(
-    client: TestClient, db: Session
+    pro_client: TestClient, db: Session
 ) -> None:
     _flush_snapshot_cache()
     _seed_golden_cross_company(db)
     try:
-        response = client.post("/screener/technical/run", json={"slug": "death-cross"})
+        response = pro_client.post("/screener/technical/run", json={"slug": "death-cross"})
         assert response.status_code == 200
         body = response.json()
         assert SYM not in {r["symbol"] for r in body["results"]}

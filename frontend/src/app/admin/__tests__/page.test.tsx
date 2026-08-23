@@ -32,6 +32,9 @@ const mocks = vi.hoisted(() => ({
   fetchAdminScreenReports: vi.fn(),
   takedownScreen: vi.fn(),
   dismissScreenReport: vi.fn(),
+  fetchSubscriptionMetrics: vi.fn(),
+  setAccountTier: vi.fn(),
+  grantAccountTrial: vi.fn(),
 }));
 
 vi.mock("@/lib/session", async (importOriginal) => {
@@ -46,6 +49,10 @@ const ADMIN_USER = {
   email_verified: true,
   is_admin: true,
   created_at: "2026-08-01T00:00:00Z",
+  subscription_tier: "free",
+  subscription_expires_at: null,
+  trial_used_at: null,
+  effective_tier: "free",
 };
 
 const NON_ADMIN_USER = { ...ADMIN_USER, id: "2", email: "user@example.com", is_admin: false };
@@ -103,6 +110,11 @@ function adminAccounts(): AdminAccount[] {
       is_admin: false,
       email_verified: true,
       consent_given_at: "2026-08-01T00:00:00Z",
+      subscription_tier: "free",
+      effective_tier: "free",
+      is_trial: false,
+      trial_used_at: null,
+      subscription_expires_at: null,
     },
   ];
 }
@@ -136,6 +148,14 @@ beforeEach(() => {
   mocks.fetchAdminApiUsage.mockResolvedValue(apiUsageResponse());
   mocks.fetchAdminAccounts.mockResolvedValue(adminAccounts());
   mocks.fetchAdminScreenReports.mockResolvedValue(screenReports());
+  mocks.fetchSubscriptionMetrics.mockResolvedValue({
+    total_accounts: 10,
+    free: 7,
+    pro: 2,
+    trial_active: 1,
+    mrr_inr: 598,
+    kill_switch: false,
+  });
 });
 
 describe("AdminPage", () => {

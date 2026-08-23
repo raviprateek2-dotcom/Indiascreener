@@ -38,6 +38,10 @@ const USER: User = {
   is_admin: false,
   handle: null,
   created_at: "2026-08-01T00:00:00Z",
+  subscription_tier: "free",
+  subscription_expires_at: null,
+  trial_used_at: null,
+  effective_tier: "free",
 };
 
 function renderPage() {

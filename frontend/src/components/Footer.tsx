@@ -27,6 +27,7 @@ export function Footer() {
             <Link href="/funds" className="text-body text-text-secondary hover:text-text-primary transition-colors">Funds</Link>
             <Link href="/commodities" className="text-body text-text-secondary hover:text-text-primary transition-colors">Commodities</Link>
             <Link href="/calculator" className="text-body text-text-secondary hover:text-text-primary transition-colors">Calculator</Link>
+            <Link href="/pricing" className="text-body text-text-secondary hover:text-text-primary transition-colors">Pricing</Link>
           </div>
 
           <div className="flex flex-col gap-3">

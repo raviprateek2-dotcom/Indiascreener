@@ -71,6 +71,7 @@ def create_alert(
             symbol=body.symbol,
             notify_email=body.notify_email,
             notify_push=body.notify_push,
+            account=user,
         )
     except alerts_service.InvalidConditionError as exc:
         # 422, not 400: the request was well-formed JSON that failed

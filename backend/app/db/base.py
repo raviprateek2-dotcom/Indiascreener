@@ -23,6 +23,7 @@ from app.models import (  # noqa: E402,F401
     market_data,
     market_pulse,
     ops,
+    payments,
     portfolio,
     users,
 )

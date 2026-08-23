@@ -199,3 +199,44 @@ def test_password_reset_confirm_with_bad_token_rejected(client: TestClient) -> N
         json={"token": "garbage", "new_password": "brand-new-password-123"},
     )
     assert response.status_code == 400
+
+
+def test_signup_activates_14_day_trial(client: TestClient, db: Session) -> None:
+    _signup(client, email="trial-test@example.com")
+    account = db.execute(
+        select(Account).where(Account.email == "trial-test@example.com")
+    ).scalar_one()
+    assert account.trial_used_at is not None
+    assert account.subscription_tier == "free"
+
+
+def test_signup_trial_gives_pro_effective_tier(client: TestClient) -> None:
+    _signup(client, email="trial-me@example.com")
+    me_resp = client.get("/auth/me")
+    assert me_resp.status_code == 200
+    body = me_resp.json()
+    assert body["effective_tier"] == "pro"
+    assert body["subscription_tier"] == "free"
+    assert body["trial_used_at"] is not None
+
+
+def test_duplicate_signup_does_not_reset_trial(client: TestClient, db: Session) -> None:
+    _signup(client, email="once-only@example.com")
+    account = db.execute(
+        select(Account).where(Account.email == "once-only@example.com")
+    ).scalar_one()
+    original_trial_used_at = account.trial_used_at
+    assert original_trial_used_at is not None
+
+    client.cookies.clear()
+    dup_resp = client.post(
+        "/auth/signup",
+        json={
+            **SIGNUP_BODY,
+            "email": "once-only@example.com",
+        },
+    )
+    assert dup_resp.status_code == 409
+
+    db.refresh(account)
+    assert account.trial_used_at == original_trial_used_at

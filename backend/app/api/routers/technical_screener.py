@@ -21,11 +21,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db
+from app.api.deps import get_current_user_optional, get_db
 from app.core.disclaimers import SCREENING_DISCLAIMER
+from app.models.users import Account
 from app.services.screener.snapshot import get_cached_snapshot
 from app.services.screener.sorting import sort_results
 from app.services.screener.technical_scanners import SCANNERS, SCANNERS_BY_SLUG
+from app.services.subscription import FREE_SCANNER_SLUGS, effective_tier
 
 router = APIRouter(prefix="/screener/technical", tags=["screener"])
 
@@ -63,10 +65,27 @@ def list_scanners() -> list[ScannerPublic]:
 
 
 @router.post("/run", response_model=ScannerRunResponse)
-def run_scanner(body: ScannerRunRequest, db: Session = Depends(get_db)) -> ScannerRunResponse:
+def run_scanner(
+    body: ScannerRunRequest,
+    db: Session = Depends(get_db),
+    user: Account | None = Depends(get_current_user_optional),
+) -> ScannerRunResponse:
     scanner = SCANNERS_BY_SLUG.get(body.slug)
     if scanner is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown scanner: {body.slug!r}")
+
+    if body.slug not in FREE_SCANNER_SLUGS:
+        tier = effective_tier(user) if user is not None else "free"
+        if tier != "pro":
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                detail={
+                    "error": "upgrade_required",
+                    "current_tier": tier,
+                    "required_tier": ["pro"],
+                    "message": f"Scanner '{scanner.name}' requires a Pro subscription.",
+                },
+            )
 
     rows, refreshed_at = get_cached_snapshot(db)
     matched = [row for row in rows if scanner.predicate(row)]

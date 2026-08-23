@@ -22,6 +22,7 @@ import { RuleBuilder, ruleToCondition, type Rule } from "@/components/RuleBuilde
 import { useSession } from "@/components/SessionProvider";
 import { SkeletonLines } from "@/components/Skeleton";
 import { StaleDataBanner } from "@/components/StaleDataBanner";
+import ProGate from "@/components/ProGate";
 import { TechnicalScannersPanel } from "@/components/TechnicalScannersPanel";
 import { trackScreenRun, trackScreenExport, trackScreenShare } from "@/lib/analytics";
 import { formatIndianCurrencyScaled, formatRatio } from "@/lib/format";
@@ -412,41 +413,43 @@ export default function ScreenerPage() {
       ) : null}
 
       {mode === "text" ? (
-        <div className="flex flex-col gap-3">
-          {dslError ? (
-            <p
-              role="alert"
-              className="rounded-md border-l-4 border-loss bg-surface px-4 py-3 text-body text-text-primary"
-            >
-              {dslError}
+        <ProGate feature="DSL queries">
+          <div className="flex flex-col gap-3">
+            {dslError ? (
+              <p
+                role="alert"
+                className="rounded-md border-l-4 border-loss bg-surface px-4 py-3 text-body text-text-primary"
+              >
+                {dslError}
+              </p>
+            ) : null}
+            <label htmlFor="dsl-input" className="text-label uppercase text-text-secondary">
+              Query
+            </label>
+            <textarea
+              id="dsl-input"
+              rows={4}
+              value={dslText}
+              onChange={(event) => setDslText(event.target.value)}
+              placeholder="Market Cap > 5000 AND P/E < 25 AND ROE > 15"
+              className="w-full rounded-md border border-border bg-surface px-3 py-2 font-mono text-body text-text-primary focus:border-accent focus:outline-none"
+            />
+            <p className="text-label text-text-secondary">
+              Metric names, comparisons (&gt;, &lt;, &gt;=, &lt;=, =, !=), AND/OR,
+              &quot;between X and Y&quot;, and parentheses for grouping.
             </p>
-          ) : null}
-          <label htmlFor="dsl-input" className="text-label uppercase text-text-secondary">
-            Query
-          </label>
-          <textarea
-            id="dsl-input"
-            rows={4}
-            value={dslText}
-            onChange={(event) => setDslText(event.target.value)}
-            placeholder="Market Cap > 5000 AND P/E < 25 AND ROE > 15"
-            className="w-full rounded-md border border-border bg-surface px-3 py-2 font-mono text-body text-text-primary focus:border-accent focus:outline-none"
-          />
-          <p className="text-label text-text-secondary">
-            Metric names, comparisons (&gt;, &lt;, &gt;=, &lt;=, =, !=), AND/OR,
-            &quot;between X and Y&quot;, and parentheses for grouping.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Button
-              variant="primary"
-              onClick={handleRun}
-              loading={running}
-              disabled={!dslText.trim()}
-            >
-              {running ? "Running…" : "Run screen"}
-            </Button>
+            <div className="flex flex-wrap gap-3">
+              <Button
+                variant="primary"
+                onClick={handleRun}
+                loading={running}
+                disabled={!dslText.trim()}
+              >
+                {running ? "Running…" : "Run screen"}
+              </Button>
+            </div>
           </div>
-        </div>
+        </ProGate>
       ) : metrics.loading ? (
         <SkeletonLines count={4} className="h-9 w-full" />
       ) : metrics.error || !registry ? (

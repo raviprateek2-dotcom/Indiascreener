@@ -42,8 +42,10 @@ from app.api.routers import (  # noqa: E402
     portfolio,
     push,
     screener,
+    subscription,
     technical_screener,
     watchlist,
+    webhooks,
 )
 from app.db.session import SessionLocal  # noqa: E402
 from app.middleware.security_headers import SecurityHeadersMiddleware  # noqa: E402
@@ -88,6 +90,8 @@ app.include_router(learn.router)
 app.include_router(portfolio.router)
 app.include_router(admin.router)
 app.include_router(logos.router)
+app.include_router(subscription.router)
+app.include_router(webhooks.router)
 
 
 @contextmanager

@@ -32,7 +32,13 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_current_user_optional, get_db, verify_csrf
+from app.api.deps import (
+    get_current_user,
+    get_current_user_optional,
+    get_db,
+    require_tier,
+    verify_csrf,
+)
 from app.core.disclaimers import SCREENING_DISCLAIMER
 from app.models.users import Account, Screen
 from app.services.sanitize import sanitize_plain_text
@@ -51,6 +57,7 @@ from app.services.screener.query import (
 )
 from app.services.screener.snapshot import get_cached_snapshot
 from app.services.screener.sorting import sort_results
+from app.services.subscription import effective_tier, get_limits
 
 router = APIRouter(prefix="/screener", tags=["screener"])
 
@@ -219,7 +226,7 @@ def list_metrics() -> dict:
     }
 
 
-@router.get("/dsl/autocomplete")
+@router.get("/dsl/autocomplete", dependencies=[Depends(require_tier("pro"))])
 def dsl_autocomplete(db: Session = Depends(get_db)) -> dict:
     """
     Metric names (display name + every real alias), operators, and each
@@ -262,7 +269,9 @@ def dsl_autocomplete(db: Session = Depends(get_db)) -> dict:
     }
 
 
-@router.post("/dsl/parse", response_model=DslParseResponse)
+@router.post(
+    "/dsl/parse", response_model=DslParseResponse, dependencies=[Depends(require_tier("pro"))]
+)
 def dsl_parse(body: DslParseRequest) -> DslParseResponse:
     """
     Parses DSL text into the same structured query JSON the visual
@@ -283,7 +292,9 @@ def dsl_parse(body: DslParseRequest) -> DslParseResponse:
     return DslParseResponse(query=query.model_dump())
 
 
-@router.post("/dsl/render", response_model=DslRenderResponse)
+@router.post(
+    "/dsl/render", response_model=DslRenderResponse, dependencies=[Depends(require_tier("pro"))]
+)
 def dsl_render(body: DslRenderRequest) -> DslRenderResponse:
     """
     The inverse of /dsl/parse -- structured query JSON to DSL text, for
@@ -392,6 +403,28 @@ def create_share(
     _parse_or_400(
         body.query
     )  # validated, but the raw dict is what's stored -- round-trips byte-for-byte
+
+    if user is not None:
+        tier = effective_tier(user)
+        max_screens = get_limits(tier)["max_screens"]
+        if max_screens is not None:
+            from sqlalchemy import func
+
+            existing = (
+                db.query(func.count(Screen.id))
+                .filter(Screen.user_id == user.id, Screen.is_preset.is_(False))
+                .scalar()
+            )
+            if existing >= max_screens:
+                raise HTTPException(
+                    status.HTTP_403_FORBIDDEN,
+                    detail={
+                        "error": "upgrade_required",
+                        "current_tier": tier,
+                        "required_tier": ["pro"],
+                        "message": f"Free plan allows up to {max_screens} saved screens.",
+                    },
+                )
 
     slug = _generate_unique_share_slug(db)
     now = datetime.now(UTC)
@@ -537,17 +570,23 @@ def report_screen(
 
 
 @router.post("/export")
-def export_results(body: ExportRequest, db: Session = Depends(get_db)) -> StreamingResponse:
+def export_results(
+    body: ExportRequest,
+    db: Session = Depends(get_db),
+    user: Account | None = Depends(get_current_user_optional),
+) -> StreamingResponse:
     query = _parse_or_400(body.query)
     rows, _ = get_cached_snapshot(db)
     matched = run_screen(query, rows)
 
+    watermark = user is None or effective_tier(user) != "pro"
+
     if body.format == "csv":
-        content = build_csv_bytes(matched)
+        content = build_csv_bytes(matched, watermark=watermark)
         media_type = "text/csv"
         filename = "screener_results.csv"
     else:
-        content = build_xlsx_bytes(matched)
+        content = build_xlsx_bytes(matched, watermark=watermark)
         media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         filename = "screener_results.xlsx"
 

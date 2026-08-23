@@ -27,7 +27,7 @@ from app.services.key_metrics import InvalidKeyMetricsError
 CSRF_VALUE = "test-csrf-token"
 
 
-def _create_user(db: Session, email: str) -> Account:
+def _create_user(db: Session, email: str, *, tier: str = "free") -> Account:
     account = Account(
         id=uuid_module.uuid4(),
         email=email,
@@ -36,6 +36,7 @@ def _create_user(db: Session, email: str) -> Account:
         is_active=True,
         email_verified=True,
         is_admin=False,
+        subscription_tier=tier,
     )
     db.add(account)
     db.commit()
@@ -135,7 +136,7 @@ def test_get_key_metrics_returns_default_and_full_registry(client: TestClient, d
 
 
 def test_put_key_metrics_persists_and_get_reflects_it(client: TestClient, db: Session) -> None:
-    user = _create_user(db, "put-persist@example.com")
+    user = _create_user(db, "put-persist@example.com", tier="pro")
     _authed_client(client, user)
     put_response = client.put("/account/key-metrics", json={"metrics": ["pe", "roe"]})
     assert put_response.status_code == 200
@@ -147,14 +148,14 @@ def test_put_key_metrics_persists_and_get_reflects_it(client: TestClient, db: Se
 
 
 def test_put_key_metrics_rejects_unknown_metric_with_400(client: TestClient, db: Session) -> None:
-    user = _create_user(db, "put-unknown@example.com")
+    user = _create_user(db, "put-unknown@example.com", tier="pro")
     _authed_client(client, user)
     response = client.put("/account/key-metrics", json={"metrics": ["not_a_real_metric"]})
     assert response.status_code == 400
 
 
 def test_put_key_metrics_requires_csrf_header(client: TestClient, db: Session) -> None:
-    user = _create_user(db, "put-no-csrf@example.com")
+    user = _create_user(db, "put-no-csrf@example.com", tier="pro")
     token = create_access_token(user_id=user.id, is_admin=False)
     client.cookies.set("access_token", token)
     client.cookies.set("csrf_token", CSRF_VALUE)
@@ -164,7 +165,7 @@ def test_put_key_metrics_requires_csrf_header(client: TestClient, db: Session) -
 
 
 def test_delete_key_metrics_resets_to_default(client: TestClient, db: Session) -> None:
-    user = _create_user(db, "delete-reset@example.com")
+    user = _create_user(db, "delete-reset@example.com", tier="pro")
     _authed_client(client, user)
     client.put("/account/key-metrics", json={"metrics": ["pe"]})
 
@@ -179,7 +180,7 @@ def test_delete_key_metrics_resets_to_default(client: TestClient, db: Session) -
 def test_key_metrics_preference_does_not_leak_between_users(
     client: TestClient, db: Session
 ) -> None:
-    user_a = _create_user(db, "leak-a@example.com")
+    user_a = _create_user(db, "leak-a@example.com", tier="pro")
     user_b = _create_user(db, "leak-b@example.com")
 
     _authed_client(client, user_a)

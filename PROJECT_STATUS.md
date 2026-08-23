@@ -1,5 +1,53 @@
 # Project Status
 
+## Session: Prompt 21 Monetization (Free + Pro) — 2026-08-23/24
+
+Implemented full monetization stack: Free + Pro (₹299/mo) subscription tiers with Razorpay integration, feature gating, 14-day trial, and admin tools.
+
+**Phase 1 — Schema + tier resolution:**
+- Alembic migration: subscription fields on `users.accounts`, `payments` schema with `razorpay_events` + `subscription_history`
+- `effective_tier(account)` pure function in `services/subscription.py` — all tier checks use this
+- `require_tier(*tiers)` FastAPI dependency returns structured 403 `upgrade_required`
+- `/auth/me` returns `effective_tier` computed field
+
+**Phase 2 — Tier-aware limits:**
+- Alerts (free=3, pro=100), watchlist (free=20, pro=unlimited), screens (free=3, pro=unlimited)
+- Export watermarking for free users (CSV header, XLSX diagonal watermark)
+- DSL endpoints gated to Pro, key metrics customization gated to Pro
+- Technical scanners: 3 free (`golden-cross`, `rsi-oversold`, `volume-spike`), rest Pro-only
+
+**Phase 3 — Trial system:**
+- Instant 14-day Pro trial on signup (`trial_used_at` set in `signup()`)
+- `is_trial_active()` / `trial_days_remaining()` helpers
+
+**Phase 4 — Razorpay integration:**
+- `services/razorpay.py`: checkout, cancel, reactivate, webhook signature verification
+- `POST /webhooks/razorpay`: idempotent webhook handler (activated, charged, cancelled, payment.failed)
+- Kill switch via Redis key `payments:kill_switch` blocks new subscriptions
+
+**Phase 5 — Frontend:**
+- `useSubscription()` hook, `ProGate` blur-overlay component, `UpgradeBadge` header badge
+- `/pricing` page (public, Free vs Pro comparison, Razorpay Checkout integration)
+- `/billing` page (authenticated, plan status, cancel/reactivate)
+- `UpgradeRequiredError` class with sonner toast on 403 `upgrade_required`
+- ProGate applied to DSL queries, advanced scanners show PRO badge, key metrics gated
+
+**Phase 6 — Kill switch + admin tools:**
+- Backend: `POST /admin/accounts/{id}/set-tier`, `POST /admin/accounts/{id}/grant-trial`, `POST /admin/kill-switch`, `GET /admin/subscription-metrics`
+- Frontend: `AdminSubscriptionPanel` with kill switch toggle + metrics grid (total/free/pro/trial/MRR/conversion)
+- `AdminAccountsPanel` extended with tier column + set-tier/grant-trial actions per account
+- Admin API functions in `session.ts`, proxy allowlist updated
+
+**Verified:**
+- TypeScript compiles cleanly (0 errors)
+- Backend: 23 subscription tests pass, 19 auth tests pass, 626/652 total pass (26 pre-existing failures)
+- Frontend: 12 admin tests pass, 24 screener tests pass, 24 other tests pass
+- All test mock objects updated with subscription fields
+
+**Open questions:**
+- Rate limiting per tier (Phase 2h) not yet implemented — deferred
+- Razorpay plan seeding script (`seed_razorpay_plan.py`) not yet created — needed before first real checkout
+
 ## Session: 1000-Company Expansion — 2026-08-23
 
 Expanded IndiScreener from ~550 companies (Nifty 500) to a 1000-company universe with tiered API budget management.

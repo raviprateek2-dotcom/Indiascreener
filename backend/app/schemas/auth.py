@@ -47,6 +47,13 @@ class UserPublic(BaseModel):
     # Public attribution for community screens (Prompt 17 Slice C /
     # app/services/handle.py) -- None until the user sets one.
     handle: str | None = None
+    # Prompt 21 -- subscription. effective_tier is computed by the /auth/me
+    # endpoint (not a direct DB column read) so it accounts for trial
+    # status, expiry, and grace period.
+    subscription_tier: str = "free"
+    subscription_expires_at: datetime | None = None
+    trial_used_at: datetime | None = None
+    effective_tier: str = "free"
 
     model_config = {"from_attributes": True}
 

@@ -78,7 +78,7 @@ TRIGGER_HISTORY_LIMIT = 50
 # A ceiling per user, not a paywall tier -- every alert is work the
 # evaluation job does on every run, so an unbounded count is a way for
 # one account to degrade the job for everyone.
-MAX_ALERTS_PER_USER = 100
+MAX_ALERTS_PER_USER = 100  # hard ceiling for Pro; Free limit is tier-aware
 
 # Prompt 20 -- a placeholder cap on how many fired-alert lines go into
 # one digest email, same "provisional ceiling, not a paywall tier"
@@ -862,6 +862,7 @@ def create_alert(
     symbol: str | None = None,
     notify_email: bool = False,
     notify_push: bool = False,
+    account: Account | None = None,
 ) -> dict:
     """
     Validates everything before storing. Nothing invalid reaches the DB.
@@ -901,9 +902,15 @@ def create_alert(
         if db.query(Company.symbol).filter(Company.symbol == normalised_symbol).first() is None:
             raise UnknownSymbolError(f"Unknown symbol: {normalised_symbol!r}")
 
+    from app.services.subscription import effective_tier, get_limits
+
+    max_alerts = MAX_ALERTS_PER_USER
+    if account is not None:
+        tier = effective_tier(account)
+        max_alerts = get_limits(tier)["max_alerts"]
     existing = db.query(Alert.id).filter(Alert.user_id == user_id).count()
-    if existing >= MAX_ALERTS_PER_USER:
-        raise AlertLimitError(f"At the limit of {MAX_ALERTS_PER_USER} alerts")
+    if existing >= max_alerts:
+        raise AlertLimitError(f"At the limit of {max_alerts} alerts")
 
     alert = Alert(
         user_id=user_id,

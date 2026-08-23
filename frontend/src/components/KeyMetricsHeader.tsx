@@ -19,9 +19,11 @@
  * today; see app/services/key_metrics.py's docstring on the backend.
  */
 
+import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 
 import { useSession } from "./SessionProvider";
+import { useSubscription } from "@/lib/subscription";
 import { formatMetricValue } from "@/lib/format";
 import {
   fetchCompanyDetailClient,
@@ -172,6 +174,7 @@ export function KeyMetricsHeader({
   initialKeyMetrics: KeyMetric[];
 }) {
   const { status } = useSession();
+  const { isPro } = useSubscription();
   const [editing, setEditing] = useState(false);
 
   const loadPreference = useCallback(async () => {
@@ -203,24 +206,33 @@ export function KeyMetricsHeader({
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-label uppercase text-text-secondary">Key metrics</span>
         {status === "signed-in" && preference.data ? (
-          <div className="flex gap-3">
-            {!preference.data.is_default ? (
+          isPro ? (
+            <div className="flex gap-3">
+              {!preference.data.is_default ? (
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="text-label text-text-secondary underline decoration-border underline-offset-4 hover:decoration-accent"
+                >
+                  Reset to default
+                </button>
+              ) : null}
               <button
                 type="button"
-                onClick={handleReset}
+                onClick={() => setEditing((v) => !v)}
                 className="text-label text-text-secondary underline decoration-border underline-offset-4 hover:decoration-accent"
               >
-                Reset to default
+                {editing ? "Close" : "Edit"}
               </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setEditing((v) => !v)}
-              className="text-label text-text-secondary underline decoration-border underline-offset-4 hover:decoration-accent"
+            </div>
+          ) : (
+            <Link
+              href="/pricing"
+              className="text-label text-accent hover:underline underline-offset-4"
             >
-              {editing ? "Close" : "Edit"}
-            </button>
-          </div>
+              Pro — Customize
+            </Link>
+          )
         ) : null}
       </div>
 

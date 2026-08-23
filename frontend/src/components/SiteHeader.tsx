@@ -21,6 +21,7 @@ import { NotificationBell } from "./NotificationBell";
 import { useSession } from "./SessionProvider";
 import { ThemeToggle } from "./ThemeToggle";
 import { logout as logoutRequest } from "@/lib/session";
+import { useSubscription } from "@/lib/subscription";
 
 const PRIMARY_LINKS = [
   { href: "/", label: "Markets" },
@@ -188,6 +189,29 @@ function MoreDropdown({
   );
 }
 
+function UpgradeBadge() {
+  const { isPro, isTrialActive, trialDaysLeft } = useSubscription();
+  if (isPro && !isTrialActive) return null;
+  if (isTrialActive) {
+    return (
+      <Link
+        href="/pricing"
+        className="rounded-md bg-accent/15 px-2.5 py-1 text-xs font-medium text-accent transition-colors hover:bg-accent/25 whitespace-nowrap"
+      >
+        Trial: {trialDaysLeft}d left
+      </Link>
+    );
+  }
+  return (
+    <Link
+      href="/pricing"
+      className="rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-black transition-colors hover:bg-accent/90 whitespace-nowrap"
+    >
+      Upgrade
+    </Link>
+  );
+}
+
 export function SiteHeader() {
   const session = useSession();
   const pathname = usePathname();
@@ -305,6 +329,7 @@ export function SiteHeader() {
           <span className="hidden lg:contents">
             {session.status === "checking" ? null : session.status === "signed-in" ? (
               <>
+                <UpgradeBadge />
                 <span className="text-label text-text-secondary truncate max-w-[140px]">
                   {session.user.email}
                 </span>
@@ -399,6 +424,7 @@ export function SiteHeader() {
             <div className="mt-4 border-t border-border pt-6 sm:mt-8">
               {session.status === "checking" ? null : session.status === "signed-in" ? (
                 <div className="flex flex-col gap-3">
+                  <UpgradeBadge />
                   <span className="text-label text-text-secondary truncate">
                     {session.user.email}
                   </span>

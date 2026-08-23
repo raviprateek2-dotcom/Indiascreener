@@ -18,12 +18,14 @@ from app.core.cookies import ACCESS_TOKEN_COOKIE, CSRF_COOKIE, CSRF_HEADER, SAFE
 from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models.users import Account
+from app.services.subscription import effective_tier
 
 __all__ = [
     "get_db",
     "get_current_user",
     "get_current_user_optional",
     "get_current_admin",
+    "require_tier",
     "verify_csrf",
     "get_client_ip",
 ]
@@ -81,6 +83,26 @@ def get_current_admin(user: Account = Depends(get_current_user)) -> Account:
     if not user.is_admin:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
     return user
+
+
+def require_tier(*allowed_tiers: str):
+    """FastAPI dependency factory for tier-gated endpoints."""
+
+    async def dependency(user: Account = Depends(get_current_user)) -> Account:
+        tier = effective_tier(user)
+        if tier not in allowed_tiers:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "error": "upgrade_required",
+                    "current_tier": tier,
+                    "required_tier": list(allowed_tiers),
+                    "message": "This feature requires a Pro subscription.",
+                },
+            )
+        return user
+
+    return dependency
 
 
 def verify_csrf(

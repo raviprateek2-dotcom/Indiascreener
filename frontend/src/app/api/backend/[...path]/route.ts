@@ -190,10 +190,20 @@ const ALLOWED: Rule[] = [
   { pattern: new RegExp(`^admin/accounts/${UUID}/reactivate$`), methods: ["POST"] },
   { pattern: new RegExp(`^admin/accounts/${UUID}/export$`), methods: ["POST"] },
   { pattern: new RegExp(`^admin/accounts/${UUID}/deletion$`), methods: ["POST"] },
+  { pattern: new RegExp(`^admin/accounts/${UUID}/set-tier$`), methods: ["POST"] },
+  { pattern: new RegExp(`^admin/accounts/${UUID}/grant-trial$`), methods: ["POST"] },
+  { pattern: /^admin\/kill-switch$/, methods: ["POST"] },
+  { pattern: /^admin\/subscription-metrics$/, methods: ["GET"] },
   // Prompt 17 Slice C -- community screen reports/takedown.
   { pattern: /^admin\/screen-reports$/, methods: ["GET"] },
   { pattern: /^admin\/screen-reports\/\d+\/takedown$/, methods: ["POST"] },
   { pattern: /^admin\/screen-reports\/\d+\/dismiss$/, methods: ["POST"] },
+  // Prompt 21 -- subscription management (Razorpay checkout flow).
+  // Webhooks go direct to backend, NOT through this proxy.
+  { pattern: /^subscription\/status$/, methods: ["GET"] },
+  { pattern: /^subscription\/checkout$/, methods: ["POST"] },
+  { pattern: /^subscription\/cancel$/, methods: ["POST"] },
+  { pattern: /^subscription\/reactivate$/, methods: ["POST"] },
   // Company logos -- served from locally cached PNGs (worker downloads
   // from CDN, backend serves from volume). Public, no auth.
   { pattern: /^logos\/[A-Z0-9&_-]{1,32}\.png$/, methods: ["GET"] },

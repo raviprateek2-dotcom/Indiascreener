@@ -61,6 +61,7 @@ SCHEMAS = [
     "users",
     "portfolio",
     "ops",
+    "payments",
 ]
 
 engine = create_engine(settings.database_url)
@@ -164,3 +165,24 @@ def client(db: Session) -> Generator[TestClient, None, None]:
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def pro_client(client: TestClient, db: Session) -> TestClient:
+    """Authenticated TestClient for a Pro-tier user."""
+    from app.models.users import Account
+
+    resp = client.post(
+        "/auth/signup",
+        json={
+            "email": "pro-user@example.com",
+            "password": "correct-horse-battery-staple",
+            "consent_given": True,
+            "consent_version": "v1",
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    account = db.query(Account).filter(Account.email == "pro-user@example.com").one()
+    account.subscription_tier = "pro"
+    db.commit()
+    return client

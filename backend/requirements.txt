@@ -29,3 +29,6 @@ sentry-sdk[fastapi]==2.66.1
 
 # --- Prompt 20: web push ---
 pywebpush==2.4.0
+
+# --- Prompt 21: monetization / payments ---
+razorpay==2.0.1

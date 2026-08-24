@@ -136,32 +136,18 @@ export default async function CompanyDetailPage({ params }: PageProps) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd).replace(/</g, "\\u003c") }}
       />
 
-      <nav aria-label="Breadcrumb" className="mb-4">
-        <ol className="flex items-center space-x-2 text-xs sm:text-sm text-text-secondary">
-          <li>
-            <Link href="/" className="hover:text-text-primary transition-colors">
-              Home
-            </Link>
-          </li>
-          <li>
-            <span aria-hidden="true" className="mx-1 sm:mx-2">
-              /
-            </span>
-          </li>
-          <li>
-            <Link href="/screener" className="hover:text-text-primary transition-colors">
-              Stocks
-            </Link>
-          </li>
-          <li>
-            <span aria-hidden="true" className="mx-1 sm:mx-2">
-              /
-            </span>
-          </li>
-          <li className="text-text-primary font-medium" aria-current="page">
-            {company.symbol}
-          </li>
-        </ol>
+      <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-xs text-text-secondary">
+        <Link href="/" className="hover:text-text-primary transition-colors">
+          Home
+        </Link>
+        <span className="text-text-secondary/40 select-none">/</span>
+        <Link href="/screener" className="hover:text-text-primary transition-colors">
+          Stocks
+        </Link>
+        <span className="text-text-secondary/40 select-none">/</span>
+        <span className="text-text-primary font-medium" aria-current="page">
+          {company.symbol}
+        </span>
       </nav>
 
       <SnapshotHeader company={company} />

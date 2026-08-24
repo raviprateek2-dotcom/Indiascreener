@@ -209,7 +209,7 @@ export function DataTable<T extends object>({
                                   zebraStripe && !isEven
                                     ? "bg-surface"
                                     : "bg-surface"
-                                } group-hover:bg-elevated/50 border-r border-border/50`
+                                } group-hover:bg-elevated/50 border-r border-border/50 shadow-[2px_0_4px_-1px_rgba(0,0,0,0.15)]`
                               : ""
                           } ${col.className || ""}`.trim()}
                         >

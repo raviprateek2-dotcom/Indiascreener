@@ -16,7 +16,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core.disclaimers import CAPITAL_GAINS_DISCLAIMER
-from app.models.company import Company
+from app.models.core import Company
 from app.models.market_data import ValuationHistory
 from app.services import forensic_scores
 from app.services import portfolio as portfolio_service
@@ -26,7 +26,7 @@ def diagnose_portfolio(db: Session, user_id: uuid.UUID) -> dict[str, Any]:
     """
     Runs a 360-degree diagnostic audit on the user's current portfolio holdings.
     """
-    holdings_data = portfolio_service.get_holdings(db, user_id)
+    holdings_data = portfolio_service.compute_holdings(db, user_id)
     holdings = holdings_data.get("holdings", [])
     total_val = float(holdings_data.get("total_market_value") or 0.0)
 
@@ -109,12 +109,18 @@ def diagnose_portfolio(db: Session, user_id: uuid.UUID) -> dict[str, Any]:
         wt = stock_weights.get(sym, 0.0)
         dossier = forensic_scores.get_full_forensic_dossier(db, sym)
         if dossier:
-            piot = dossier.get("piotroski_f_score", {}).get("score", 7)
-            altman = dossier.get("altman_z_score", {}).get("zone", "Safe Zone")
-            forensic_scores_list.append(piot)
+            # Piotroski score is None (not 7, not 0) when the holding has
+            # fewer than 2 years of annual data -- too little history for a
+            # real F-Score, not evidence of quality either way. Excluded
+            # from the average rather than defaulted, so a data-sparse
+            # holding can't silently read as "healthy" or "distressed".
+            piot = dossier.get("piotroski_f_score", {}).get("score")
+            altman = dossier.get("altman_z_score", {}).get("zone")
 
-            if piot <= 3:
-                high_risk_symbols.append(sym)
+            if piot is not None:
+                forensic_scores_list.append(piot)
+                if piot <= 3:
+                    high_risk_symbols.append(sym)
             if altman == "Distress Zone":
                 distress_symbols.append(sym)
 
@@ -125,8 +131,8 @@ def diagnose_portfolio(db: Session, user_id: uuid.UUID) -> dict[str, Any]:
             .order_by(ValuationHistory.date.desc())
             .first()
         )
-        if val_row and val_row.pe_ratio and val_row.pe_ratio > 0:
-            pe_list.append((float(val_row.pe_ratio), wt))
+        if val_row and val_row.pe and val_row.pe > 0:
+            pe_list.append((float(val_row.pe), wt))
 
     # Compute Forensic Quality Score (0-100)
     avg_piot = (

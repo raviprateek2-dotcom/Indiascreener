@@ -50,6 +50,7 @@ from app.models.market_data import (
     TechnicalIndicators,
     ValuationHistory,
 )
+from app.services.cap_tier import classify_cap_tier
 
 CACHE_KEY = "screener:snapshot"
 CACHE_TTL_SECONDS = 60 * 60 * 12  # rebuilt after ingestion; 12h is just a safety net
@@ -517,20 +518,7 @@ def build_snapshot(db: Session) -> list[dict]:
         prev_dii_pct = s_prev.get("dii_pct")
 
         idx_list = symbol_indices.get(symbol, [])
-        if "NIFTY50" in idx_list or "NIFTYNEXT50" in idx_list or "NIFTY100" in idx_list:
-            cap_tier = "Large Cap"
-        elif "NIFTYMIDCAP150" in idx_list:
-            cap_tier = "Mid Cap"
-        elif "NIFTYSMALLCAP250" in idx_list:
-            cap_tier = "Small Cap"
-        else:
-            mcap_val = _num(v, "market_cap") or 0
-            if mcap_val >= 50000:
-                cap_tier = "Large Cap"
-            elif mcap_val >= 15000:
-                cap_tier = "Mid Cap"
-            else:
-                cap_tier = "Small Cap"
+        cap_tier = classify_cap_tier(idx_list, _num(v, "market_cap"))
 
         ac = analyst_consensus.get(symbol)
         rm = risk_meter.get(symbol)

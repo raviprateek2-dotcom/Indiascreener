@@ -18,6 +18,7 @@ and bleed into another test or real usage.
 from __future__ import annotations
 
 import datetime as dt
+import time
 
 import redis as redis_lib
 from fastapi.testclient import TestClient
@@ -274,12 +275,24 @@ def test_share_rejects_invalid_query(client: TestClient) -> None:
     assert response.status_code == 400
 
 
-def test_run_rate_limit_returns_429_for_unauthenticated(client: TestClient) -> None:
-    """Unauthenticated callers get 10 req/min. The 11th should be 429."""
+def test_run_rate_limit_returns_429_for_unauthenticated(client: TestClient, monkeypatch) -> None:
+    """Unauthenticated callers get 10 req/min. The 11th should be 429.
+
+    check_tier_rate_limit buckets by `int(time.time()) // 60` (a fixed
+    window) — 11 real sequential requests can straddle a minute boundary
+    mid-loop under slow/loaded conditions (e.g. the full suite run,
+    unlike this file in isolation), resetting the bucket and silently
+    passing the 11th request. Freezing time.time() for the duration
+    keeps every request in the same window regardless of wall-clock
+    drift, so the test verifies the counting logic rather than getting
+    lucky on timing.
+    """
     rl_prefix = "rl:tier:ip:"
     r = redis_lib.from_url(settings.redis_url)
     for key in r.keys(f"{rl_prefix}*"):
         r.delete(key)
+
+    monkeypatch.setattr(time, "time", lambda: 1_000_000_000.0)
 
     query = {"type": "condition", "metric": "pe", "operator": "lt", "value": 25}
     for _ in range(10):

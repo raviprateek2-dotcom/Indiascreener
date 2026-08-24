@@ -519,16 +519,11 @@ def get_forecasts(
     return {"symbol": sym, "forecasts": forecasts}
 
 
-@router.get("/{symbol}/segments")
-def get_company_segments(
-    symbol: str,
-    db: Session = Depends(get_db),
-) -> dict:
-    """
-    Business division revenue and EBIT margin contribution breakdown.
-    """
-    from app.services import segmental_revenue
-
-    segments_data = segmental_revenue.get_company_segmental_revenue(db, symbol)
-    segments_data["disclaimer"] = SCREENING_DISCLAIMER
-    return segments_data
+# NOTE: a /{symbol}/segments route (business division revenue/EBIT
+# breakdown) previously lived here, backed by app/services/segmental_revenue.py.
+# Removed from the API (Cycle 6, see CHANGE_LEDGER.md): IndianAPI has no
+# structured segment revenue/EBIT/growth data, only prose segment names in
+# a company's overview text, so that service's numbers were fabricated —
+# not permitted under CLAUDE.md's IndianAPI-only data source rule. The
+# service module itself is left in place, unwired, in case a real source
+# becomes available.

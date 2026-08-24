@@ -41,6 +41,7 @@ export function makeSnapshot(overrides: Partial<Snapshot> = {}): Snapshot {
     day_change_pct: 1.22,
     as_of: "2026-08-03",
     market_cap: 1.2e13,
+    cap_tier: "Large Cap",
     pe: 28.4,
     ptb: 12.1,
     book_value_per_share: 289.3,

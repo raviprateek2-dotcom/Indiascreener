@@ -709,8 +709,16 @@ async def ingest_price_technicals_daily(ctx: dict[str, Any]) -> None:
                         if not should_allow(db, Priority.CRITICAL):
                             break
                         try:
-                            await _ingest_price_technicals_one(db, client, symbol)
-                            succeeded += 1
+                            if await _ingest_price_technicals_one(db, client, symbol):
+                                succeeded += 1
+                            else:
+                                # IndianAPI had nothing usable for this
+                                # symbol -- a real gap, not a success. Prior
+                                # behavior counted this as succeeded, which
+                                # let the job-run log read "1000 succeeded"
+                                # while dozens of symbols never got a price
+                                # row at all.
+                                failed += 1
                         except (ForbiddenEndpointError, CircuitOpenError):
                             raise
                         except Exception:  # noqa: BLE001
@@ -741,7 +749,11 @@ async def ingest_price_technicals_daily(ctx: dict[str, Any]) -> None:
         logger.info("%s already running, skipping this tick", job_type)
 
 
-async def _ingest_price_technicals_one(db: Session, client: IndianApiClient, symbol: str) -> None:
+async def _ingest_price_technicals_one(db: Session, client: IndianApiClient, symbol: str) -> bool:
+    """Returns False when IndianAPI had nothing usable for this symbol (no
+    price points, or a close series with holes) -- the caller must count
+    that as a real gap, not a success, or a job-run summary can read
+    "1000 succeeded" while a symbol never actually got a price row."""
     api_symbol = INDIANAPI_SYMBOL_MAP.get(symbol, symbol)
     # period=1yr confirmed daily granularity (~245 points, real-tested
     # against RELIANCE -- see PROJECT_STATUS.md's Prompt 17 session) —
@@ -765,13 +777,13 @@ async def _ingest_price_technicals_one(db: Session, client: IndianApiClient, sym
 
     if not price_points:
         logger.warning("no price points returned for %s — skipping", symbol)
-        return
+        return False
 
     dates = [p[0] for p in price_points]
     closes = [_to_float(p[1]) for p in price_points]
     if any(c is None for c in closes):
         logger.warning("null close values in series for %s — skipping", symbol)
-        return
+        return False
     closes_f: list[float] = closes  # type: ignore[assignment]
 
     rsi_series = technicals.compute_rsi_14(closes_f)
@@ -844,6 +856,7 @@ async def _ingest_price_technicals_one(db: Session, client: IndianApiClient, sym
         tech_existing.volume_ratio = volume_ratio_series[i]
 
     db.commit()
+    return True
 
 
 # --------------------------------------------------------------------------

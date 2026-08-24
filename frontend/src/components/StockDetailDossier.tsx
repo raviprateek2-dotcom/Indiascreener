@@ -9,7 +9,6 @@ import type {
   ValuationBandsResponse,
   AnalystSummaryResponse,
   ForecastsResponse,
-  SegmentalRevenueResponse,
 } from "@/lib/types";
 import { formatCurrency } from "@/lib/format";
 import { CompanyLogo } from "@/components/CompanyLogo";
@@ -32,7 +31,6 @@ import { AnalystConsensus } from "@/components/AnalystConsensus";
 import { RiskMeterWidget } from "@/components/RiskMeterWidget";
 import { TargetPriceSection } from "@/components/TargetPriceSection";
 import { ForecastsTable } from "@/components/ForecastsTable";
-import { SegmentalRevenueBreakdown } from "@/components/SegmentalRevenueBreakdown";
 import {
   PriceChart,
   FinancialsTable,
@@ -333,7 +331,6 @@ export const StockDetailDossier = memo(function StockDetailDossier({
   valuationBands,
   analyst,
   forecasts,
-  segments,
 }: {
   company: CompanyDetail;
   priceSeries: PriceSeries | null;
@@ -342,7 +339,6 @@ export const StockDetailDossier = memo(function StockDetailDossier({
   valuationBands?: ValuationBandsResponse | null;
   analyst?: AnalystSummaryResponse | null;
   forecasts?: ForecastsResponse | null;
-  segments?: SegmentalRevenueResponse | null;
 }) {
   return (
     <div className="w-full flex flex-col gap-6 pt-1">
@@ -407,9 +403,6 @@ export const StockDetailDossier = memo(function StockDetailDossier({
           <div className="rounded-xl border border-border bg-surface p-4 sm:p-6">
             <SnapshotExtrasSection extras={company.snapshot_extras} />
           </div>
-
-          {/* Segmental Revenue Breakdown (if available) */}
-          {segments && <SegmentalRevenueBreakdown data={segments} />}
         </section>
 
         {/* ============================================================ */}

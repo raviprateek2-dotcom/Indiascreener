@@ -13,19 +13,18 @@ import type { CompanyDetail } from "@/lib/types";
 export function SnapshotHeader({ company }: { company: CompanyDetail }) {
   const { snapshot } = company;
 
-  const marketCap = snapshot.market_cap;
-  // Indian market cap tiers (SEBI standard thresholds in INR):
-  // Large Cap: >= 20,000 Cr (~₹200B)
-  // Mid Cap: 5,000 Cr to 20,000 Cr (~₹50B to ₹200B)
-  // Small Cap: < 5,000 Cr (< ₹50B)
-  const capTier =
-    marketCap !== null && marketCap > 0
-      ? marketCap >= 200_000_000_000
-        ? { label: "Large Cap", variant: "large-cap" as const }
-        : marketCap >= 50_000_000_000
-          ? { label: "Mid Cap", variant: "mid-cap" as const }
-          : { label: "Small Cap", variant: "small-cap" as const }
-      : null;
+  // Sourced from the backend's classify_cap_tier (real NSE index
+  // membership where available) — the same canonical value market
+  // movers and the heatmap use, not recomputed here. See
+  // backend/app/services/cap_tier.py.
+  const capTierVariant: Record<string, "large-cap" | "mid-cap" | "small-cap"> = {
+    "Large Cap": "large-cap",
+    "Mid Cap": "mid-cap",
+    "Small Cap": "small-cap",
+  };
+  const capTier = capTierVariant[snapshot.cap_tier]
+    ? { label: snapshot.cap_tier, variant: capTierVariant[snapshot.cap_tier] }
+    : null;
 
   return (
     <header className="flex flex-col gap-5 border-b border-border pb-6">

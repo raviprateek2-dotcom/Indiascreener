@@ -7,6 +7,7 @@ export const snapshotSchema = z.object({
     day_change_pct: z.number().nullable(),
     as_of: z.string().nullable(),
     market_cap: z.number().nullable(),
+    cap_tier: z.string(),
     pe: z.number().nullable(),
     ptb: z.number().nullable(),
     book_value_per_share: z.number().nullable(),

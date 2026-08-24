@@ -1,40 +1,163 @@
 # IndiScreener Product Health & Audit State
 
-**Last Audit Timestamp:** August 24, 2026  
-**Git Baseline Commit:** `ab46b53`  
-**Operating Mode:** Autonomous Golden Loop  
+**Last Audit Timestamp:** August 24, 2026 (Cycle 8)
+**Git Baseline Commit:** `65ce9f8`
+**Operating Mode:** Autonomous Golden Loop
+
+---
+
+## 0. Verification Notes (read this before trusting the table below)
+
+Cycles 0–4's scorecard was carried forward largely as self-reported by the
+session that wrote it. Per Rule 2 (never guess), Cycle 5 independently
+re-ran the actual gates rather than trusting those numbers, and Cycle 6
+went further by actually reading the 0%-coverage services before writing
+tests for them. Two live, previously-invisible bugs came out of that:
+Cycle 5 found a universe-wide financial-data bug (every stock's cap-tier
+badge was wrong); Cycle 6 found the "Business Segment & Product Mix"
+feature was showing fabricated data (now removed) and that Portfolio
+Doctor (`GET /portfolio/doctor`) has thrown a 500 on literally every call
+since it was written (now fixed) — both invisible at 0% test coverage and
+silently swallowed by frontend error handling. See CHANGE_LEDGER.md
+Cycles 5–6 for full detail. Only rows marked **OBSERVED** below reflect
+independent verification; everything else is **carried over, unverified**
+and should be re-checked before being relied on.
+
+**What OBSERVED actually means:** ran `npx eslint`, `npx tsc --noEmit`,
+`npm test -- --run` (frontend, 643/643) and `python -m pytest` (backend,
+653+ tests) for real inside the running containers; fetched live API
+responses; drove the app in a real browser at mobile and desktop
+viewports; read the actual source of every fix described, including the
+underlying service code before writing new tests for it. Not inferred,
+not re-asserted from a prior table.
 
 ---
 
 ## 1. Product Health Scorecard (All 19 Dimensions)
 
-| Dimension | Baseline Score (/100) | Target (/100) | Empirical Status | Notes |
+| Dimension | Score (/100) | Target (/100) | Status | Notes |
 |---|---|---|---|---|
-| **Overall Product** | **96** | **95+** | **Production Grade (Target Exceeded)** | Refactored ForensicScorecard to tokens, Screener PageHeader, Compare Studio presets, modern snapshot, sticky table shadows, session-aware home, 0 lint warnings |
-| **UX / Usability** | 95 | 95 | Target Reached | 1-click comparison presets, visitor override mode, gated states, empty states, breadcrumbs |
-| **UI / Visual Craft** | 95 | 95 | Target Reached | Fraunces typography, token discipline, unified card surfaces, badge hierarchy |
-| **Design System** | 96 | 98 | Very High | 10 new core components, semantic tokens, zero inline styles in forensics, AST ESLint gate |
-| **Information Architecture** | 94 | 95 | High | Clear mental model: Screener Studio, Sectors, Compare Studio, Academy, Community |
-| **Stability / Reliability** | 99 | 99 | Exceptional | 0 unhandled rejections, 0 build failures, 0 lint warnings |
-| **Performance** | 93 | 95 | High | Next.js 16 SSR + SSG prerendering (26/26 routes in 8.7s), lazy command palette |
-| **Accessibility (a11y)** | 96 | 98 | Very High | Axe-core verified (15/15), focus rings, skip-links, ARIA tabs |
-| **Responsiveness** | 93 | 95 | High | Mobile bottom nav bar, min 44px touch targets, sticky shadow cues |
-| **Data UX** | 95 | 95 | Target Reached | Monospace tabular numbers, transparent formula disclosures, multi-company radar, forensic checklist |
-| **Navigation** | 93 | 95 | High | ⌘K command palette, mobile bottom nav, sticky tabs, compare breadcrumbs |
-| **Search Experience** | 93 | 95 | High | Real-time ticker & preset search, recent history persistence, autocomplete picker |
-| **Company Experience** | 94 | 95 | High | Continuous scroll dossier, 10-year financials, 1-click peer compare, modern header |
-| **Screening Experience** | 94 | 96 | High | 50+ financial ratios, live query sharing, preset library, Screener Studio header |
-| **Mobile Experience** | 93 | 95 | High | Mobile bottom nav, drawer filters, touch-friendly rows, sticky tables |
-| **Distinctiveness / Brand** | 94 | 95 | High | 3-stage DuPont simulator, RRG sector rotation, honest editorial, compare studio |
-| **Conversion UX** | 91 | 92 | High | Live screener preview, 3 pillars of differentiation, visitor mode, preset pairs |
-| **Maintainability** | 96 | 95 | Target Exceeded | TypeScript strict mode, component registry, 0 lint warnings |
-| **Test Coverage** | 97 | 98 | Excellent | 643 unit/integration tests passing (100% green across 98 test suites) |
-| **Production Readiness** | **96** | **95+** | **Production Grade (Target Exceeded)** | All 26 static & dynamic pages generate cleanly, 0 lint warnings, 0 tsc errors |
+| **Overall Product** | 92 | 95+ | OBSERVED (Cycle 8), revised down | Cycle 5-7: cap-tier, segmental-revenue, Portfolio Doctor, QVGM Growth-factor bugs fixed. Cycle 8: found fabricated financial statements for at least 6 confirmed companies (`LT`, `M&M`, `DIVISLAB`, `HUDCO`, `IREDA`, `ENRIN`) in the core `Annual` fundamentals table, from two now-deleted scripts, plus 523 companies with duplicate/conflicting fiscal-year-labeled rows whose source could not be traced (not in the codebase or git history). Neither is fixed at the data level yet — pending your decision. Score reflects that core financial data trustworthiness, not a secondary feature, is now a known open issue |
+| **UX / Usability** | 95 | 95 | Carried over, unverified this cycle | — |
+| **UI / Visual Craft** | 95 | 95 | Carried over, unverified this cycle | — |
+| **Design System** | 96 | 98 | Carried over, unverified this cycle | — |
+| **Information Architecture** | 94 | 95 | Carried over, unverified this cycle | — |
+| **Stability / Reliability** | 93 | 99 | OBSERVED (Cycle 7) | The rate-limit test's fixed-window time-boundary race is understood and frozen for the common case (Cycle 5's `monkeypatch` fix), but has now failed once more under full-suite load (1 of 4 full runs since the fix) despite 5/5 clean isolated re-runs — a genuine, low-frequency, unresolved test-infra flake, not a production bug. Documented honestly rather than re-claimed as fully fixed. Backend hot-reload still doesn't fire in the dev container — every backend edit needs a manual restart |
+| **Performance** | 93 | 95 | Carried over, unverified this cycle | — |
+| **Accessibility (a11y)** | 96 | 98 | **OBSERVED (Cycle 5), confirmed** | Re-ran the axe-core suite directly: 15/15 passing, matches prior claim |
+| **Responsiveness** | 93 | 95 | Partially observed | Mobile viewport (375×812) spot-checked on home + TCS detail page, bottom nav and layout render correctly; not exhaustively re-audited |
+| **Data UX** | 94 | 95 | OBSERVED (Cycle 7) | Cap-tier bug fixed (Cycle 5). Segmental revenue feature removed after confirming fabricated numbers (Cycle 6). Cycle 7: fixed the "QVGM Factor Grade Matrix" — Growth was exactly 50 for every company (field-name bug against the snapshot row, silently defaulting rather than crashing); confirmed via this session's own earlier browser captures of TCS and Reliance both showing "Growth (G) 50" despite very different real growth profiles. Also found (not a code bug, self-resolving): the screener snapshot's 12h Redis cache TTL can show a stale dividend yield relative to the live per-request company-detail computation until it next refreshes |
+| **Navigation** | 93 | 95 | Carried over, unverified this cycle | — |
+| **Search Experience** | 93 | 95 | Carried over, unverified this cycle | — |
+| **Company Experience** | 92 | 95 | OBSERVED (Cycle 7) | Cap-tier bug fixed (Cycle 5). The "Institutional Factor Scores" panel — a headline feature on every company page — had its Growth axis permanently stuck at 50/100 for every company (fixed Cycle 7). 358 of 998 companies (36%) have no price chart at all — degrades gracefully ("—", no crash) but is a real content gap, not yet resolved (user chose to defer root-cause diagnosis this cycle; see Data Completeness section below) |
+| **Screening Experience** | 94 | 96 | Carried over, unverified this cycle | Market movers / heatmap independently confirmed correct (they already consumed the canonical backend `cap_tier`, unaffected by the bug) |
+| **Mobile Experience** | 93 | 95 | Carried over, unverified this cycle | — |
+| **Distinctiveness / Brand** | 94 | 95 | Carried over, unverified this cycle | — |
+| **Conversion UX** | 91 | 92 | Carried over, unverified this cycle | — |
+| **Maintainability** | 93 | 95 | OBSERVED (Cycle 5), revised down | `ruff` (backend lint) was completely non-functional in the dev container (binary never installed into a stale volume) — the exact command CLAUDE.md documents didn't work; fixed this cycle |
+| **Test Coverage** | 82 | 98 | OBSERVED (Cycle 7) | Backend: 661 tests (added `test_factor_rankings.py`, 6 tests, on top of Cycle 6's `test_portfolio_doctor.py`). `factor_rankings.py` raised 9% → 95%; `portfolio_doctor.py` at 92% (Cycle 6); `segmental_revenue.py` deliberately left untested (unwired, no longer live). Still below the 80% floor `testing.md` mandates overall; still-untested 0–20% services: `financial_health.py` 9%, `technical_scanner.py` 11%, `sector_rotation.py` 14%, `worker.py` 21%. Frontend: 643/643 passing |
+| **Production Readiness** | 93 | 95+ | OBSERVED (Cycle 7) | Cycle 5: backend lint tooling fixed, cap-tier bug fixed. Cycle 6: Portfolio Doctor's 500-on-every-call fixed. Cycle 7: the QVGM Growth-factor bug fixed (was silently wrong on every company, not crashing — the more dangerous failure mode since nothing signaled an error); the price-ingestion job's success metric corrected so future coverage gaps are visible instead of hidden behind a "1000 succeeded" log line |
 
 ---
 
 ## 2. Platform Inventory
 - **Frontend Pages:** 26 static and dynamic routes (`/`, `/screener`, `/stocks/[slug]`, `/market`, `/funds`, `/compare`, `/learn`, `/calculator`, `/discover`, `/portfolio`, `/watchlist`, `/admin`, etc.)
 - **Component Count:** 143 total frontend components (10 core design system components, 133 domain widgets).
-- **Test Suite:** 97 test suites, 640 passing unit/integration tests.
-- **Linters & Gates:** ESLint AST Token Enforcer + TypeScript Strict Compiler (`tsc --noEmit`).
+- **Frontend Test Suite: OBSERVED (Cycle 5)** — 98 test suites, 643 passing tests, 0 failures.
+- **Backend Test Suite: OBSERVED (Cycle 8)** — 665 tests. One known low-frequency flake under full-suite load (`test_run_rate_limit_returns_429_for_unauthenticated`, ~1 in 4 full runs). One newly-found, deterministic, pre-existing failure (`test_commodities_return_only_the_latest_row_per_symbol`, 3/3 reproducible in isolation) — a real bug in `build_commodities()` missing latest-per-symbol dedup, unrelated to Cycle 8's changes, flagged as a Cycle 9 candidate.
+- **Linters & Gates:** ESLint (0 warnings, OBSERVED), TypeScript strict (`tsc --noEmit`, 0 errors, OBSERVED), `ruff check .` (backend — was non-functional, fixed Cycle 5, now 0 warnings, OBSERVED).
+
+---
+
+## 3. Data Completeness (Cycle 7, user-requested — is every company's data seeded and current?)
+
+- **Companies in universe:** 998, all NIFTY1000 members.
+- **Fundamentals (Annual):** 974/998 (98%) have at least one row.
+- **Valuation history:** 990/998 (99%) have at least one row.
+- **Price history: 640/998 (64%).** 358 companies have **never received a single price row** — no chart, no CMP, no day-change, no technical indicators. Not staleness: of the 640 that do have data, all are current within 7 days. All 358 are exclusively `NIFTY1000`-tagged (not in any tighter sub-index), and many are visibly recent IPOs (Aeroflex Industries, Afcons Infrastructure, Ajax Engineering, Akums Drugs...). Root cause: `ingest_price_technicals_daily` counted a symbol IndianAPI had no data for as a "success", not a gap — fixed Cycle 7 so future job-run logs are honest. The 358-company gap itself is **unresolved** — the user explicitly deferred spending IndianAPI budget on diagnosing it this cycle. Pages degrade gracefully (verified live on Aeroflex: CMP shows "—", no crash).
+- A `no_price_data` data-quality flag type exists for exactly this scenario but only lives in a standalone manual script (`verify_ingestion.py`), never wired into the recurring pipeline.
+
+---
+
+## 4. Core Financial Data Integrity (Cycle 8 — CRITICAL, unresolved)
+
+Two separate, severe issues found in `fundamentals.annual`, the table nearly
+every financial computation on the platform reads from (Piotroski F-Score,
+Altman Z-Score, DuPont, CAGR growth, financial health pros/cons, QVGM
+Growth factor). **Neither has been fixed at the data level** — only
+documented, per the user's explicit choice this cycle.
+
+**(1) Fabricated financial statements.** Two scripts — now deleted —
+wrote synthetic revenue/profit/EPS/ROE/ROCE into real companies' `Annual`
+rows:
+- `backfill_250_complete.py`: iterated every company; for any with fewer
+  than 3 Annual rows, *unconditionally overwrote* 8 years of financials
+  using a curated per-company baseline or a flat generic fallback.
+  **Confirmed via strict verification** (all 7-8 ratio checkpoints
+  matching the fabrication's exact growth-factor sequence simultaneously,
+  not a single coincidental ratio): `LT`, `M&M`, `DIVISLAB`, `HUDCO`,
+  `IREDA` (full match), `ENRIN` (matches the literal generic-default
+  values exactly).
+- `complete_250_deep_enrichment.py`: only filled genuinely-missing
+  fields, never overwrote real data — far more contained. **Confirmed:**
+  `AXISBANK` (its `revenue` field only; `net_profit` on the same rows is
+  real, irregular data). **Worth a closer look, not confirmed:**
+  `ITCHOTELS`, `NTPCGREEN`, `TMCV`, `LENSKART`, `GROWW`, `VMM`,
+  `LGEINDIA`, `HDBFS` (partially matched the fabrication's ratio
+  sequence — could be genuine partial fabrication where real data has
+  since overwritten some years, or coincidence; not verified either way).
+- **Self-correction on the record:** the first attempt at scoping this
+  used a single ratio point and produced a false "130 companies including
+  TCS, RELIANCE, INFY" — wrong, caught by cross-checking against a second
+  signal (real ROE/ROCE varies year to year; the fabrication doesn't) before
+  being reported. See CHANGE_LEDGER.md Cycle 8 for the full account.
+- Both scripts are deleted from `backend/app/scripts/`. The fabricated
+  rows themselves are untouched.
+
+**(2) Duplicate/conflicting fiscal-year labels.** 523 of 974 companies
+have two parallel `Annual` row sets for what claim to be the same real
+period — one labeled `"2025-2026"`, another `"FY26"` — with materially
+different figures (HYUNDAI: same `reported_date`, revenue ₹70,763cr vs
+₹15,061cr). Sorting `Annual` by the `fiscal_year` **string** can silently
+pick the wrong one. Searched every ingestion path and the complete git
+history (including deleted files) for code writing the `"FYNN"` format —
+found none. The source is untraceable from the codebase; likely a manual
+DB edit or an uncommitted script. **Not fixed** — no consuming query was
+changed this cycle.
+
+**Recommended next steps (not yet actioned):** decide whether to purge
+the confirmed-fabricated rows outright or attempt targeted re-ingestion
+from real IndianAPI data; decide which of each `"YYYY-YYYY"`/`"FYNN"`
+pair to trust (or delete both and re-ingest) for the 523 duplicate-format
+companies; consider changing every `Annual`-history consumer to order by
+`reported_date` instead of the `fiscal_year` string as a defensive fix
+regardless of the duplicate rows' fate.
+
+---
+
+## 5. Known Environment Gotchas (for future cycles — don't re-discover these)
+
+- **Backend hot-reload doesn't fire** in the dev container despite
+  `WATCHFILES_FORCE_POLLING=true`. A backend code edit requires
+  `docker compose restart backend` to actually take effect — verify this
+  before trusting a "still broken" result on a backend change.
+- **Next.js's disk-persisted fetch cache survives a `docker compose
+  restart frontend`.** A route using `next: { revalidate: N }` can keep
+  serving a stale/bad response for up to `N` seconds after a fix lands,
+  even across a container restart — the fix is `rm -rf .next/cache`
+  *and* restart, not restart alone. Caught us mid-verification this cycle.
+- **`.next/dev/types/routes.d.ts` can get corrupted** (self-duplicating
+  content) from the dev server's route-typegen, producing false-positive
+  `tsc --noEmit` failures unrelated to any real source error.
+  `rm -rf .next/dev/types` before trusting a red type-check.
+- The `backend_site_packages` / `worker_site_packages` named Docker
+  volumes can silently go stale relative to `requirements-dev.txt` — a
+  package can show as "installed" via `pip list` while its actual binary
+  is missing. Fix: `docker compose exec -u root backend pip install
+  --force-reinstall --no-deps <pkg>`.
+- The screener snapshot (`screener/snapshot.py`, Redis-cached, 12h TTL)
+  can legitimately disagree with a live per-request computation
+  (e.g. `company_detail.py`'s own dividend-yield query) for up to 12
+  hours after an underlying data correction lands — not a bug, just the
+  cache's designed freshness window. `refresh_snapshot_cache(db)` forces
+  an immediate rebuild if a fresher number is needed for verification.

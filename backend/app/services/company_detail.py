@@ -58,6 +58,7 @@ from app.models.market_data import (
     ValuationHistory,
 )
 from app.models.users import Account
+from app.services.cap_tier import classify_cap_tier
 from app.services.key_metrics import resolve_key_metrics
 from app.services.screener.metrics import METRICS
 from app.services.screener.snapshot import get_cached_snapshot
@@ -202,6 +203,13 @@ def build_snapshot_section(db: Session, symbol: str) -> dict:
     market_cap = (
         float(valuation.market_cap) if valuation and valuation.market_cap is not None else None
     )
+    index_names = [
+        name
+        for (name,) in db.query(IndexMembership.index_name)
+        .filter(IndexMembership.symbol == symbol, IndexMembership.effective_to.is_(None))
+        .all()
+    ]
+    cap_tier = classify_cap_tier(index_names, market_cap)
     book_value_per_share = (
         (price["cmp"] / ptb) if price["cmp"] is not None and ptb not in (None, 0) else None
     )
@@ -226,6 +234,7 @@ def build_snapshot_section(db: Session, symbol: str) -> dict:
         "day_change_pct": price["day_change_pct"],
         "as_of": price["as_of"],
         "market_cap": market_cap,
+        "cap_tier": cap_tier,
         "pe": pe,
         "ptb": ptb,
         "book_value_per_share": book_value_per_share,

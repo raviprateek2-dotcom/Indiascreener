@@ -15,6 +15,11 @@ export type Snapshot = {
   day_change_pct: number | null;
   as_of: string | null;
   market_cap: number | null;
+  /** Large/Mid/Small Cap — canonical classification shared with the
+   * screener snapshot and market movers, sourced from real NSE index
+   * membership where available, falling back to a market-cap threshold
+   * otherwise. Always populated, even when market cap itself is null. */
+  cap_tier: string;
   pe: number | null;
   ptb: number | null;
   book_value_per_share: number | null;

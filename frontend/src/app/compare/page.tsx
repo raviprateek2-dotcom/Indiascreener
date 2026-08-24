@@ -1,17 +1,20 @@
 /**
- * Custom Compare — BUILD_PLAN.md Prompt 5 + V2 Upgrade Phase 2.
+ * Custom Compare Studio — Institutional Fundamental & Performance Analysis.
  *
- * Server-rendered comparison table driven by the `symbols` query parameter.
- * Includes interactive CompareCompanyPicker to search and add/remove companies dynamically.
+ * Side-by-side comparison across financial forensics, valuation multiples,
+ * margin trajectories, and rebased normalized price performance.
  */
 
 import type { Metadata } from "next";
+import Link from "next/link";
 
+import { PageHeader } from "@/components/PageHeader";
 import { CompareCompanyPicker } from "@/components/CompareCompanyPicker";
 import { CompareTable } from "@/components/CompareTable";
 import { CompareRebasedChart } from "@/components/CompareRebasedChart";
 import { CompareRadarChart } from "@/components/CompareRadarChart";
 import { CompareValuationSpread } from "@/components/CompareValuationSpread";
+import { EmptyState } from "@/components/EmptyState";
 import { Disclaimer } from "@/components/Disclaimer";
 import {
   MAX_COMPARE_SYMBOLS,
@@ -25,9 +28,9 @@ type PageProps = {
 };
 
 export const metadata: Metadata = {
-  title: "Compare Companies",
+  title: "Compare Companies Studio — IndiScreener",
   description:
-    "Compare fundamentals and normalized performance for 2-4 listed companies side by side. Informational only — not investment advice.",
+    "Compare fundamentals, valuation multiples, and normalized performance for 2 to 4 listed Indian companies side by side.",
 };
 
 function parseSymbols(raw: string | undefined): string[] {
@@ -39,13 +42,12 @@ function parseSymbols(raw: string | undefined): string[] {
   return [...new Set(parsed)];
 }
 
-function Explanation({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="rounded-md border border-border bg-surface px-4 py-6 text-body text-text-secondary">
-      {children}
-    </p>
-  );
-}
+const PRESET_PAIRS = [
+  { label: "IT Leaders", symbols: "TCS,INFY,WIPRO" },
+  { label: "Top Private Banks", symbols: "HDFCBANK,ICICIBANK,KOTAKBANK" },
+  { label: "Auto Majors", symbols: "TATAMOTORS,MARUTI,M&M" },
+  { label: "FMCG Titans", symbols: "HINDUNILVR,ITC,NESTLEIND" },
+];
 
 export default async function ComparePage({ searchParams }: PageProps) {
   const { symbols: raw, range: rangeParam } = await searchParams;
@@ -63,15 +65,12 @@ export default async function ComparePage({ searchParams }: PageProps) {
       ]);
 
   return (
-    <main id="main-content" className="mx-auto max-w-7xl px-6 py-10 lg:px-8 lg:py-14 flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="font-display text-section-heading text-text-primary">
-          Compare Companies Studio
-        </h1>
-        <p className="text-body text-text-secondary">
-          Analyze relative price outperformance, valuation multiples, margin trends, and balance sheets side by side.
-        </p>
-      </div>
+    <main id="main-content" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-10 flex flex-col gap-6">
+      <PageHeader
+        title="Compare Companies Studio"
+        subtitle="Analyze relative price outperformance, valuation multiples, margin trends, and balance sheets side by side."
+        breadcrumbs={[{ label: "Compare" }]}
+      />
 
       <CompareCompanyPicker
         currentSymbols={symbols}
@@ -93,26 +92,42 @@ export default async function ComparePage({ searchParams }: PageProps) {
 
       <div>
         {symbols.length === 0 ? (
-          <Explanation>
-            Select 2 to 4 companies above or use a popular pair to compare their fundamentals side by side.
-          </Explanation>
+          <EmptyState
+            heading="Select 2 to 4 Companies to Compare"
+            body="Search for NSE/BSE tickers above or launch one of our curated sector comparison presets:"
+            action={
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                {PRESET_PAIRS.map((pair) => (
+                  <Link
+                    key={pair.label}
+                    href={`/compare?symbols=${encodeURIComponent(pair.symbols)}`}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-surface text-xs font-semibold text-text-primary hover:bg-elevated hover:border-accent/40 transition-colors press-scale"
+                  >
+                    <span>⚡</span>
+                    <span>{pair.label}</span>
+                  </Link>
+                ))}
+              </div>
+            }
+          />
         ) : outOfRange ? (
-          <Explanation>
-            Comparison needs between {MIN_COMPARE_SYMBOLS} and{" "}
-            {MAX_COMPARE_SYMBOLS} distinct symbols — {symbols.length} selected.
-          </Explanation>
-        ) : compare === null ? (
-          <Explanation>
-            That comparison request wasn&apos;t accepted. Check the symbols and
-            try again.
-          </Explanation>
-        ) : (
+          <EmptyState
+            heading="Invalid Selection Range"
+            body={`Please select between ${MIN_COMPARE_SYMBOLS} and ${MAX_COMPARE_SYMBOLS} companies to generate side-by-side fundamentals.`}
+          />
+        ) : compare && compare.results.length >= 2 ? (
           <CompareTable compare={compare} />
+        ) : (
+          <EmptyState
+            heading="Comparison Data Unavailable"
+            body="Unable to retrieve side-by-side fundamentals for the selected symbols. Please verify tickers or select another pair."
+          />
         )}
       </div>
 
-      <Disclaimer />
+      <div className="mt-4">
+        <Disclaimer />
+      </div>
     </main>
   );
 }
-

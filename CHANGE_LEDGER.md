@@ -11,6 +11,7 @@ This ledger records every iterative cycle, identified root problem, applied chan
 | **Cycle 0** | 2026-08-24 | Baseline Audit & Governance | Need formal baseline, Design Constitution, and component registry | Established `docs/DESIGN_CONSTITUTION.md`, `docs/COMPONENT_REGISTRY.md`, `AUDIT_STATE.md` | 640/640 passing | 64/100 | 84/100 (+20) | None | **DONE** |
 | **Cycle 1** | 2026-08-24 | Session-Aware Home Architecture & Conversion UX | First-time visitors landed on raw market dashboard without product framing | Created `HomeView.tsx`, integrated `LandingPage.tsx` with visitor mode override, cleaned 100% lint warnings across 6 components | 51/51 core tests passing, 0 lint warnings, 0 tsc errors | 84/100 | 88/100 (+4) | None | **DONE** |
 | **Cycle 2** | 2026-08-24 | Company Detail Identity & Table UX Polish | Ad-hoc exchange badges, raw breadcrumbs, missing horizontal scroll cues on mobile tables | Upgraded `SnapshotHeader.tsx` with Badge tokens, modernized breadcrumbs, added sticky column shadows in `DataTable.tsx` | 643/643 passing, 0 lint warnings, 0 tsc errors | 88/100 | 91/100 (+3) | None | **DONE** |
+| **Cycle 3** | 2026-08-24 | Compare Studio Experience & Preset Launchers | Raw paragraph text on empty and out-of-range states, missing preset shortcuts | Upgraded `EmptyState.tsx` to support custom action slots/children, modernized `ComparePage` with `PageHeader`, `EmptyState`, and curated 1-click comparison pairs | 16/16 compare tests passing, production build 26/26 routes green | 91/100 | 94/100 (+3) | None | **DONE** |
 
 ---
 

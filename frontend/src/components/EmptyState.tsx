@@ -1,21 +1,24 @@
 import React from "react";
 import Link from "next/link";
 
+export interface EmptyStateAction {
+  label: string;
+  href?: string;
+  onClick?: () => void;
+}
+
 export interface EmptyStateProps {
   icon?: React.ReactNode;
   heading: string;
   body: string | React.ReactNode;
-  action?: {
-    label: string;
-    href?: string;
-    onClick?: () => void;
-  };
-  secondaryAction?: {
-    label: string;
-    href?: string;
-    onClick?: () => void;
-  };
+  action?: EmptyStateAction | React.ReactNode;
+  secondaryAction?: EmptyStateAction;
+  children?: React.ReactNode;
   className?: string;
+}
+
+function isActionObject(action: unknown): action is EmptyStateAction {
+  return typeof action === "object" && action !== null && "label" in action;
 }
 
 export function EmptyState({
@@ -24,6 +27,7 @@ export function EmptyState({
   body,
   action,
   secondaryAction,
+  children,
   className = "",
 }: EmptyStateProps) {
   return (
@@ -64,21 +68,25 @@ export function EmptyState({
       {(action || secondaryAction) && (
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
           {action &&
-            (action.href ? (
-              <Link
-                href={action.href}
-                className="inline-flex items-center justify-center px-4 py-2 rounded-md bg-accent text-accent-contrast text-sm font-semibold shadow-xs hover:opacity-90 transition-opacity press-scale"
-              >
-                {action.label}
-              </Link>
+            (isActionObject(action) ? (
+              action.href ? (
+                <Link
+                  href={action.href}
+                  className="inline-flex items-center justify-center px-4 py-2 rounded-md bg-accent text-accent-contrast text-sm font-semibold shadow-xs hover:opacity-90 transition-opacity press-scale"
+                >
+                  {action.label}
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={action.onClick}
+                  className="inline-flex items-center justify-center px-4 py-2 rounded-md bg-accent text-accent-contrast text-sm font-semibold shadow-xs hover:opacity-90 transition-opacity press-scale"
+                >
+                  {action.label}
+                </button>
+              )
             ) : (
-              <button
-                type="button"
-                onClick={action.onClick}
-                className="inline-flex items-center justify-center px-4 py-2 rounded-md bg-accent text-accent-contrast text-sm font-semibold shadow-xs hover:opacity-90 transition-opacity press-scale"
-              >
-                {action.label}
-              </button>
+              action
             ))}
 
           {secondaryAction &&
@@ -100,6 +108,8 @@ export function EmptyState({
             ))}
         </div>
       )}
+
+      {children}
     </div>
   );
 }

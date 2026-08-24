@@ -117,18 +117,32 @@ def build_sector_matrix(db: Session) -> dict[str, Any]:
         median_pe = round(statistics.median(pes), 1) if pes else 22.5
         median_roe = round(statistics.median(roes), 1) if roes else 16.0
 
-        # Leaders and Laggers
-        sorted_by_change = sorted(
-            matching, key=lambda x: _to_f(x.get("day_change_pct")), reverse=True
-        )
+        # Leaders and Laggers (compute day change % from close and prev_close)
+        matching_with_change = []
+        for r in matching:
+            c = _to_f(r.get("close"), None)
+            p = _to_f(r.get("prev_close"), None)
+            if c is not None and p is not None and p > 0:
+                chg = round(((c - p) / p) * 100.0, 2)
+            else:
+                chg = None
+            matching_with_change.append((r, chg))
+
+        # Filter to those with valid day change for ranking
+        valid_movers = [item for item in matching_with_change if item[1] is not None]
+        valid_movers.sort(key=lambda x: x[1], reverse=True)
+
         leaders = [
-            {"symbol": r.get("symbol"), "change_pct": r.get("day_change_pct")}
-            for r in sorted_by_change[:2]
+            {"symbol": item[0].get("symbol"), "change_pct": item[1]} for item in valid_movers[:2]
         ]
-        laggers = [
-            {"symbol": r.get("symbol"), "change_pct": r.get("day_change_pct")}
-            for r in sorted_by_change[-2:]
-        ]
+        laggers = (
+            [
+                {"symbol": item[0].get("symbol"), "change_pct": item[1]}
+                for item in reversed(valid_movers[-2:])
+            ]
+            if len(valid_movers) >= 2
+            else []
+        )
 
         # Relative Rotation Graph (RRG) Metrics
         rs_ratio = round(100.0 + (ret_3m - nifty_ret_3m), 2)
@@ -208,10 +222,10 @@ def build_institutional_ownership_trends(db: Session) -> dict[str, Any]:
 
     timeline = []
     for d_str, lists in dates_map.items():
-        avg_fii = statistics.mean(lists["fii"]) if lists["fii"] else 18.5
-        avg_dii = statistics.mean(lists["dii"]) if lists["dii"] else 15.2
-        avg_prom = statistics.mean(lists["promoter"]) if lists["promoter"] else 52.1
-        avg_pledge = statistics.mean(lists["pledge"]) if lists["pledge"] else 1.2
+        avg_fii = statistics.mean(lists["fii"]) if lists["fii"] else 0.0
+        avg_dii = statistics.mean(lists["dii"]) if lists["dii"] else 0.0
+        avg_prom = statistics.mean(lists["promoter"]) if lists["promoter"] else 0.0
+        avg_pledge = statistics.mean(lists["pledge"]) if lists["pledge"] else 0.0
 
         timeline.append(
             {
@@ -223,12 +237,19 @@ def build_institutional_ownership_trends(db: Session) -> dict[str, Any]:
             }
         )
 
+    fii_drift = (
+        round(timeline[-1]["avg_fii_pct"] - timeline[0]["avg_fii_pct"], 2)
+        if len(timeline) >= 2
+        else 0.0
+    )
+    dii_drift = (
+        round(timeline[-1]["avg_dii_pct"] - timeline[0]["avg_dii_pct"], 2)
+        if len(timeline) >= 2
+        else 0.0
+    )
+
     return {
         "timeline": timeline,
-        "fii_net_drift_1y": round(timeline[-1]["avg_fii_pct"] - timeline[0]["avg_fii_pct"], 2)
-        if len(timeline) >= 2
-        else 0.8,
-        "dii_net_drift_1y": round(timeline[-1]["avg_dii_pct"] - timeline[0]["avg_dii_pct"], 2)
-        if len(timeline) >= 2
-        else 1.1,
+        "fii_net_drift_1y": fii_drift,
+        "dii_net_drift_1y": dii_drift,
     }

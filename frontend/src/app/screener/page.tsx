@@ -431,6 +431,32 @@ export default function ScreenerPage() {
               placeholder="Market Cap > 5000 AND P/E < 25 AND ROE > 15"
               className="w-full rounded-md border border-border bg-surface px-3 py-2 font-mono text-body text-text-primary focus:border-accent focus:outline-none"
             />
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-label text-text-secondary pr-1">Quick Add:</span>
+              {[
+                { label: "+ ROCE > 20%", formula: "ROCE > 20" },
+                { label: "+ D/E < 0.5", formula: "Debt to Equity < 0.5" },
+                { label: "+ P/E < 25", formula: "P/E < 25" },
+                { label: "+ 3Y Sales Gr > 15%", formula: "Sales Growth 3Y > 15" },
+                { label: "+ 3Y Profit Gr > 15%", formula: "Profit Growth 3Y > 15" },
+                { label: "+ RSI < 40", formula: "RSI < 40" },
+                { label: "+ Promoter > 50%", formula: "Promoter Holding > 50" },
+              ].map((pill) => (
+                <button
+                  key={pill.label}
+                  type="button"
+                  onClick={() => {
+                    setDslText((prev) => {
+                      const trimmed = prev.trim();
+                      return trimmed ? `${trimmed} AND ${pill.formula}` : pill.formula;
+                    });
+                  }}
+                  className="rounded border border-border bg-surface px-2 py-1 text-xs text-text-secondary hover:border-accent hover:text-accent transition-colors press-scale"
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
             <p className="text-label text-text-secondary">
               Metric names, comparisons (&gt;, &lt;, &gt;=, &lt;=, =, !=), AND/OR,
               &quot;between X and Y&quot;, and parentheses for grouping.

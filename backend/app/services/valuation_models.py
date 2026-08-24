@@ -271,7 +271,8 @@ def compute_graham_and_peter_lynch(db: Session, symbol: str) -> dict[str, Any]:
 
 def compute_valuation_bands(db: Session, symbol: str) -> dict[str, Any]:
     """
-    Computes statistical P/E and P/B valuation corridors (+/- 1-sigma, 2-sigma channels).
+    Computes statistical P/E valuation corridors (+/- 1-sigma, 2-sigma channels)
+    and multi-timeframe historical valuation percentile rankings.
     """
     vh_rows = (
         db.query(ValuationHistory)
@@ -289,20 +290,44 @@ def compute_valuation_bands(db: Session, symbol: str) -> dict[str, Any]:
     if not vh_rows or not ph_rows:
         return {"dates": [], "series": []}
 
-    trailing_1y = 250
-    vh_tail = vh_rows[-trailing_1y:] if len(vh_rows) > trailing_1y else vh_rows
-    pes_1y = [_to_f(v.pe) for v in vh_tail if v.pe is not None and _to_f(v.pe) > 0]
-    if len(pes_1y) < 10:
+    # Match PriceHistory and ValuationHistory by exact date
+    vh_by_date = {v.date: v for v in vh_rows if v.pe is not None and _to_f(v.pe) > 0}
+    paired = []
+    for ph in ph_rows:
+        if ph.date in vh_by_date:
+            paired.append((ph, vh_by_date[ph.date]))
+
+    all_pes = [_to_f(vh.pe) for _, vh in paired if vh.pe is not None and _to_f(vh.pe) > 0]
+    if len(all_pes) < 10:
         return {"dates": [], "series": []}
 
-    median_pe = statistics.median(pes_1y)
-    stdev_pe = statistics.stdev(pes_1y) if len(pes_1y) > 1 else (median_pe * 0.15)
+    # Multi-timeframe historical medians
+    pe_1y_rows = all_pes[-250:] if len(all_pes) > 250 else all_pes
+    pe_3y_rows = all_pes[-750:] if len(all_pes) > 750 else all_pes
+    pe_5y_rows = all_pes[-1250:] if len(all_pes) > 1250 else all_pes
 
-    paired = list(zip(ph_rows, vh_rows, strict=False))
+    median_1y = statistics.median(pe_1y_rows)
+    median_3y = statistics.median(pe_3y_rows)
+    median_5y = statistics.median(pe_5y_rows)
+
+    current_pe = all_pes[-1]
+    stdev_pe = statistics.stdev(pe_1y_rows) if len(pe_1y_rows) > 1 else (median_1y * 0.15)
+
+    # Percentile rank (percentage of historical days trading below current P/E)
+    count_below = sum(1 for p in all_pes if p < current_pe)
+    percentile_rank = round((count_below / len(all_pes)) * 100.0, 1)
+
+    if current_pe <= (median_1y - stdev_pe):
+        valuation_status = "Historically Undervalued"
+    elif current_pe >= (median_1y + stdev_pe):
+        valuation_status = "Historically Overvalued"
+    else:
+        valuation_status = "Fairly Valued (Within 1-Sigma Corridor)"
+
     raw_eps = []
     for ph, vh in paired:
         close_p = _to_f(ph.close)
-        pe_val = _to_f(vh.pe, median_pe)
+        pe_val = _to_f(vh.pe, median_1y)
         raw_eps.append(close_p / pe_val if pe_val > 0 else 1.0)
 
     smoothed_eps = []
@@ -319,19 +344,24 @@ def compute_valuation_bands(db: Session, symbol: str) -> dict[str, Any]:
             {
                 "date": ph.date.isoformat(),
                 "close": round(_to_f(ph.close), 2),
-                "pe": round(_to_f(vh.pe, median_pe), 2),
-                "pe_median_line": round(eps * median_pe, 2),
-                "pe_plus_1sd": round(eps * (median_pe + stdev_pe), 2),
-                "pe_plus_2sd": round(eps * (median_pe + 2 * stdev_pe), 2),
-                "pe_minus_1sd": round(eps * max(2.0, median_pe - stdev_pe), 2),
-                "pe_minus_2sd": round(eps * max(1.0, median_pe - 2 * stdev_pe), 2),
+                "pe": round(_to_f(vh.pe, median_1y), 2),
+                "pe_median_line": round(eps * median_1y, 2),
+                "pe_plus_1sd": round(eps * (median_1y + stdev_pe), 2),
+                "pe_plus_2sd": round(eps * (median_1y + 2 * stdev_pe), 2),
+                "pe_minus_1sd": round(eps * max(2.0, median_1y - stdev_pe), 2),
+                "pe_minus_2sd": round(eps * max(1.0, median_1y - 2 * stdev_pe), 2),
             }
         )
 
     return {
         "symbol": symbol.upper(),
-        "median_pe": round(median_pe, 2),
+        "median_pe": round(median_1y, 2),
+        "pe_1y_median": round(median_1y, 2),
+        "pe_3y_median": round(median_3y, 2),
+        "pe_5y_median": round(median_5y, 2),
         "stdev_pe": round(stdev_pe, 2),
-        "current_pe": round(pes_1y[-1], 2),
+        "current_pe": round(current_pe, 2),
+        "percentile_rank": percentile_rank,
+        "valuation_status": valuation_status,
         "series": series[-250:],
     }

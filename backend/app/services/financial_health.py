@@ -40,7 +40,7 @@ def generate_financial_health_summary(db: Session, symbol: str) -> dict[str, Any
         .all()
     )
     if not annuals:
-        return {"pros": [], "cons": []}
+        return {"symbol": symbol.upper(), "pros": [], "cons": []}
 
     latest = annuals[-1]
     prev = annuals[-2] if len(annuals) > 1 else latest
@@ -65,8 +65,10 @@ def generate_financial_health_summary(db: Session, symbol: str) -> dict[str, Any
     de_ratio = _to_f(latest.debt_to_equity, debt_0 / equity_0)
     debt_prev = _to_f(prev.total_debt)
 
-    if de_ratio < 0.15:
-        pros.append("Company is virtually debt-free with a Debt-to-Equity ratio of 0.0x.")
+    if de_ratio <= 0.05:
+        pros.append(
+            f"Company is virtually debt-free with a Debt-to-Equity ratio of {de_ratio:.2f}x."
+        )
     elif de_ratio < 0.5:
         pros.append(f"Company maintains conservative leverage with D/E of {de_ratio:.2f}x.")
     elif de_ratio > 1.8:
@@ -84,14 +86,14 @@ def generate_financial_health_summary(db: Session, symbol: str) -> dict[str, Any
     rev_0 = max(1.0, _to_f(latest.revenue))
     rev_start = max(1.0, _to_f(t4.revenue))
     np_0 = _to_f(latest.net_profit)
-    np_start = max(0.1, _to_f(t4.net_profit))
+    raw_np_start = _to_f(t4.net_profit)
 
     years = max(1, len(annuals) - 1)
     sales_cagr = round((((rev_0 / rev_start) ** (1.0 / min(3, years))) - 1.0) * 100.0, 1)
-    if np_start > 0 and np_0 > 0:
-        profit_cagr = round((((np_0 / np_start) ** (1.0 / min(3, years))) - 1.0) * 100.0, 1)
+    if raw_np_start > 0 and np_0 > 0:
+        profit_cagr = round((((np_0 / raw_np_start) ** (1.0 / min(3, years))) - 1.0) * 100.0, 1)
     else:
-        profit_cagr = 0.0
+        profit_cagr = None
 
     if sales_cagr >= 15.0:
         pros.append(
@@ -102,7 +104,7 @@ def generate_financial_health_summary(db: Session, symbol: str) -> dict[str, Any
             f"Company has experienced sluggish sales growth of {sales_cagr}% CAGR over 3 years."
         )
 
-    if profit_cagr >= 18.0:
+    if profit_cagr is not None and profit_cagr >= 18.0:
         pros.append(f"Net profit has grown at an impressive {profit_cagr}% CAGR over 3 years.")
 
     # 4. Cash Flow Conversion

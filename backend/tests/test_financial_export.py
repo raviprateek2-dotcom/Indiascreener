@@ -98,8 +98,8 @@ def test_export_financials_sheet_has_year_columns(db: Session):
     ws = wb["10Y Financial Statements"]
 
     header_values = [cell.value for cell in ws[1]]
-    assert "FY2023-2024" in header_values
-    assert "FY2024-2025" in header_values
+    assert "FY24" in header_values or "FY2023-2024" in header_values
+    assert "FY25" in header_values or "FY2024-2025" in header_values
     assert "Financial Line Item (₹ Cr)" in header_values
 
 

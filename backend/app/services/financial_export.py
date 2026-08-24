@@ -194,10 +194,19 @@ def export_company_financial_model(db: Session, symbol: str) -> io.BytesIO:
 
     # 2. Historical Financials Sheet (P&L, Balance Sheet, Cash Flow)
     ws_fin = wb.create_sheet(title="10Y Financial Statements")
-    years = [
-        f"FY{str(a.fiscal_year)[-2:]}" if len(str(a.fiscal_year)) == 4 else f"FY{a.fiscal_year}"
-        for a in annual_rows
-    ]
+
+    def _format_fy_label(fy_val: str) -> str:
+        s = str(fy_val)
+        if s.startswith("FY"):
+            return s
+        if "-" in s:
+            parts = s.split("-")
+            return f"FY{parts[1][-2:]}" if len(parts) > 1 else f"FY{s[-2:]}"
+        if len(s) == 4:
+            return f"FY{s[-2:]}"
+        return f"FY{s}"
+
+    years = [_format_fy_label(a.fiscal_year) for a in annual_rows]
 
     fin_headers = ["Financial Line Item (₹ Cr)"] + years
     for col_num, h in enumerate(fin_headers, 1):
@@ -217,7 +226,7 @@ def export_company_financial_model(db: Session, symbol: str) -> io.BytesIO:
                 ("Revenue from Operations", "revenue"),
                 ("Operating Profit (EBITDA)", "operating_profit"),
                 ("Operating Profit Margin (OPM %)", "opm_pct"),
-                ("Profit Before Tax (PBT)", "pbt"),
+                ("Profit Before Tax (PBT)", "income_before_tax"),
                 ("Net Profit (PAT)", "net_profit"),
                 ("Earnings Per Share (EPS ₹)", "eps"),
             ],
@@ -225,9 +234,8 @@ def export_company_financial_model(db: Session, symbol: str) -> io.BytesIO:
         (
             "BALANCE SHEET",
             [
-                ("Equity Share Capital", "equity_capital"),
-                ("Reserves & Surplus", "reserves"),
                 ("Total Shareholders Equity", "total_equity"),
+                ("Retained Earnings", "retained_earnings"),
                 ("Total Borrowings (Debt)", "total_debt"),
                 ("Net Fixed Assets (PPE)", "net_ppe"),
                 ("Total Assets", "total_assets"),
@@ -238,16 +246,20 @@ def export_company_financial_model(db: Session, symbol: str) -> io.BytesIO:
             "CASH FLOW STATEMENT",
             [
                 ("Cash from Operations (CFO)", "operating_cash_flow"),
-                ("Free Cash Flow (FCF)", "free_cash_flow"),
+                ("Capital Expenditures (Capex)", "capital_expenditures"),
+                ("Free Cash Flow (FCF)", "fcf"),
             ],
         ),
         (
-            "KEY FINANCIAL RATIOS",
+            "KEY FINANCIAL RATIOS & DUPONT",
             [
                 ("Return on Equity (ROE %)", "roe"),
                 ("Return on Capital Employed (ROCE %)", "roce"),
                 ("Debt to Equity Ratio", "debt_to_equity"),
-                ("Dividend Payout Ratio (%)", "payout_ratio"),
+                ("Net Profit Margin (%)", "net_margin"),
+                ("Asset Turnover Ratio", "asset_turnover"),
+                ("Financial Leverage (Equity Multiplier)", "equity_multiplier"),
+                ("Current Ratio", "current_ratio"),
             ],
         ),
     ]

@@ -41,7 +41,9 @@ def export_company_financial_model(db: Session, symbol: str) -> io.BytesIO:
 
     annual_rows = (
         db.execute(
-            select(Annual).where(Annual.symbol == symbol.upper()).order_by(Annual.fiscal_year.asc())
+            select(Annual)
+            .where(Annual.symbol == symbol.upper())
+            .order_by(Annual.reported_date.asc())
         )
         .scalars()
         .all()

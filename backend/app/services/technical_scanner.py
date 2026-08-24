@@ -28,6 +28,19 @@ def _to_f(val: Any, default: float = 0.0) -> float:
         return default
 
 
+def _day_change_pct(close: Any, prev_close: Any) -> float | None:
+    """day_change_pct isn't a stored field on the snapshot row -- close
+    and prev_close are, and every other consumer (market_pulse.py)
+    computes the change itself rather than reading a field that doesn't
+    exist. Mirrors that logic locally rather than importing a
+    module-private helper across services for one small calculation."""
+    if not isinstance(close, int | float) or not isinstance(prev_close, int | float):
+        return None
+    if prev_close == 0:
+        return None
+    return (close - prev_close) / prev_close * 100.0
+
+
 def scan_technical_signals(db: Session) -> dict[str, Any]:
     """
     Scans the cached snapshot for active quantitative and technical breakout signals.
@@ -48,14 +61,14 @@ def scan_technical_signals(db: Session) -> dict[str, Any]:
             continue
 
         cmp_val = _to_f(r.get("close"))
-        high_52w = _to_f(r.get("high_52w"))
+        high_52w = _to_f(r.get("high_52wk"))
         sma_50 = _to_f(r.get("sma_50"))
         sma_200 = _to_f(r.get("sma_200"))
         rsi_14 = _to_f(r.get("rsi_14"))
         macd = _to_f(r.get("macd"))
         macd_sig = _to_f(r.get("macd_signal"))
         vol_ratio = _to_f(r.get("volume_ratio"), 1.0)
-        day_chg = _to_f(r.get("day_change_pct"))
+        day_chg = _to_f(_day_change_pct(r.get("close"), r.get("prev_close")))
         cap_tier = r.get("cap_tier", "Mid Cap")
 
         item = {

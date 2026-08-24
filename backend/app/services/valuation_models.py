@@ -44,7 +44,7 @@ def compute_dcf_model(
     annuals = (
         db.query(Annual)
         .filter(Annual.symbol == symbol.upper())
-        .order_by(Annual.fiscal_year.asc())
+        .order_by(Annual.reported_date.asc())
         .all()
     )
     if not annuals:
@@ -225,7 +225,7 @@ def compute_graham_and_peter_lynch(db: Session, symbol: str) -> dict[str, Any]:
     annuals = (
         db.query(Annual)
         .filter(Annual.symbol == symbol.upper())
-        .order_by(Annual.fiscal_year.asc())
+        .order_by(Annual.reported_date.asc())
         .all()
     )
     if not annuals:

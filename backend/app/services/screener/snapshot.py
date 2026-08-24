@@ -389,7 +389,7 @@ def build_snapshot(db: Session) -> list[dict]:
     annual_history = _latest_n_per_symbol(
         db,
         Annual,
-        "fiscal_year",
+        "reported_date",
         symbols,
         [
             "revenue",

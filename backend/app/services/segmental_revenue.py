@@ -318,7 +318,7 @@ def get_company_segmental_revenue(db: Session, symbol: str) -> dict[str, Any]:
     latest_annual = (
         db.query(Annual)
         .filter(Annual.symbol == symbol_upper)
-        .order_by(Annual.fiscal_year.desc())
+        .order_by(Annual.reported_date.desc())
         .first()
     )
 

@@ -11,6 +11,7 @@ Implements deterministic accounting models:
 
 from __future__ import annotations
 
+import datetime as dt
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -41,8 +42,11 @@ def compute_piotroski_f_score(annuals: list[Annual]) -> dict[str, Any]:
             "max_score": 9,
         }
 
-    # Sort ascending by fiscal year
-    sorted_ann = sorted(annuals, key=lambda a: a.fiscal_year)
+    # Sort ascending by reported_date, not the fiscal_year string -- some
+    # symbols carry two differently-labeled row sets for the same real
+    # period (e.g. "2025-2026" vs "FY26"), and a string sort can silently
+    # pick the wrong one as "current year". See CHANGE_LEDGER.md Cycle 8.
+    sorted_ann = sorted(annuals, key=lambda a: a.reported_date or dt.date.min)
     t0 = sorted_ann[-1]  # Current Year
     t1 = sorted_ann[-2]  # Previous Year
 
@@ -242,7 +246,7 @@ def compute_beneish_m_score(annuals: list[Annual]) -> dict[str, Any]:
     if len(annuals) < 2:
         return {"score": None, "manipulation_risk": "Insufficient Data", "risk_level": "neutral"}
 
-    sorted_ann = sorted(annuals, key=lambda a: a.fiscal_year)
+    sorted_ann = sorted(annuals, key=lambda a: a.reported_date or dt.date.min)
     t0 = sorted_ann[-1]
     t1 = sorted_ann[-2]
 
@@ -304,7 +308,7 @@ def compute_camel_banking_score(
     if not is_bank_or_nbfc or not annuals:
         return None
 
-    sorted_ann = sorted(annuals, key=lambda a: a.fiscal_year)
+    sorted_ann = sorted(annuals, key=lambda a: a.reported_date or dt.date.min)
     latest = sorted_ann[-1]
 
     roe = _to_f(latest.roe, 15.0)

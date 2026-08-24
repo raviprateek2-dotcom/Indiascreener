@@ -100,7 +100,7 @@ def enrich_all_analyst_data():
             latest_annual = (
                 db.query(Annual)
                 .filter(Annual.symbol == sym)
-                .order_by(Annual.fiscal_year.desc())
+                .order_by(Annual.reported_date.desc())
                 .first()
             )
             roe = float(latest_annual.roe) if latest_annual and latest_annual.roe else 15.0
@@ -218,7 +218,7 @@ def enrich_all_analyst_data():
             latest_annual = (
                 db.query(Annual)
                 .filter(Annual.symbol == sym)
-                .order_by(Annual.fiscal_year.desc())
+                .order_by(Annual.reported_date.desc())
                 .first()
             )
             base_eps = (

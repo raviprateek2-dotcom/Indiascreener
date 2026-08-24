@@ -1,6 +1,6 @@
 # IndiScreener Product Health & Audit State
 
-**Last Audit Timestamp:** August 24, 2026 (Cycle 8)
+**Last Audit Timestamp:** August 24, 2026 (Cycle 9)
 **Git Baseline Commit:** `65ce9f8`
 **Operating Mode:** Autonomous Golden Loop
 
@@ -37,7 +37,7 @@ not re-asserted from a prior table.
 
 | Dimension | Score (/100) | Target (/100) | Status | Notes |
 |---|---|---|---|---|
-| **Overall Product** | 92 | 95+ | OBSERVED (Cycle 8), revised down | Cycle 5-7: cap-tier, segmental-revenue, Portfolio Doctor, QVGM Growth-factor bugs fixed. Cycle 8: found fabricated financial statements for at least 6 confirmed companies (`LT`, `M&M`, `DIVISLAB`, `HUDCO`, `IREDA`, `ENRIN`) in the core `Annual` fundamentals table, from two now-deleted scripts, plus 523 companies with duplicate/conflicting fiscal-year-labeled rows whose source could not be traced (not in the codebase or git history). Neither is fixed at the data level yet — pending your decision. Score reflects that core financial data trustworthiness, not a secondary feature, is now a known open issue |
+| **Overall Product** | 94 | 95+ | OBSERVED (Cycle 9) | Cycle 5-7: cap-tier, segmental-revenue, Portfolio Doctor, QVGM Growth-factor bugs fixed. Cycle 8: found fabricated financials (6 confirmed companies) and 523 companies with duplicate fiscal-year labels — remediation script prepared but not yet run (blocked by the permission classifier on a bulk data mutation; handed to the user to execute). Cycle 9 close-out: fixed `build_commodities` (was showing ~24x duplicate contract entries live), applied a defensive `reported_date`-ordering fix across every `Annual`-history consumer, and fixed `technical_scanner.py` (52-Week Breakout and MACD Bullish scanners were permanently stuck at 0 matches for every company). Score still capped by the still-open fabricated-data deletion |
 | **UX / Usability** | 95 | 95 | Carried over, unverified this cycle | — |
 | **UI / Visual Craft** | 95 | 95 | Carried over, unverified this cycle | — |
 | **Design System** | 96 | 98 | Carried over, unverified this cycle | — |
@@ -50,13 +50,13 @@ not re-asserted from a prior table.
 | **Navigation** | 93 | 95 | Carried over, unverified this cycle | — |
 | **Search Experience** | 93 | 95 | Carried over, unverified this cycle | — |
 | **Company Experience** | 92 | 95 | OBSERVED (Cycle 7) | Cap-tier bug fixed (Cycle 5). The "Institutional Factor Scores" panel — a headline feature on every company page — had its Growth axis permanently stuck at 50/100 for every company (fixed Cycle 7). 358 of 998 companies (36%) have no price chart at all — degrades gracefully ("—", no crash) but is a real content gap, not yet resolved (user chose to defer root-cause diagnosis this cycle; see Data Completeness section below) |
-| **Screening Experience** | 94 | 96 | Carried over, unverified this cycle | Market movers / heatmap independently confirmed correct (they already consumed the canonical backend `cap_tier`, unaffected by the bug) |
+| **Screening Experience** | 95 | 96 | OBSERVED (Cycle 9) | Market movers / heatmap independently confirmed correct (Cycle 5, unaffected by the cap-tier bug). Cycle 9: `technical_scanner.py`'s 52-Week Breakout and MACD Bullish signal lists were permanently empty for every company (field-name mismatch, same class of bug as Cycle 7's QVGM fix) — fixed, verified live: 0 → 50 and 0 → 137 real matches respectively |
 | **Mobile Experience** | 93 | 95 | Carried over, unverified this cycle | — |
 | **Distinctiveness / Brand** | 94 | 95 | Carried over, unverified this cycle | — |
 | **Conversion UX** | 91 | 92 | Carried over, unverified this cycle | — |
 | **Maintainability** | 93 | 95 | OBSERVED (Cycle 5), revised down | `ruff` (backend lint) was completely non-functional in the dev container (binary never installed into a stale volume) — the exact command CLAUDE.md documents didn't work; fixed this cycle |
-| **Test Coverage** | 82 | 98 | OBSERVED (Cycle 7) | Backend: 661 tests (added `test_factor_rankings.py`, 6 tests, on top of Cycle 6's `test_portfolio_doctor.py`). `factor_rankings.py` raised 9% → 95%; `portfolio_doctor.py` at 92% (Cycle 6); `segmental_revenue.py` deliberately left untested (unwired, no longer live). Still below the 80% floor `testing.md` mandates overall; still-untested 0–20% services: `financial_health.py` 9%, `technical_scanner.py` 11%, `sector_rotation.py` 14%, `worker.py` 21%. Frontend: 643/643 passing |
-| **Production Readiness** | 93 | 95+ | OBSERVED (Cycle 7) | Cycle 5: backend lint tooling fixed, cap-tier bug fixed. Cycle 6: Portfolio Doctor's 500-on-every-call fixed. Cycle 7: the QVGM Growth-factor bug fixed (was silently wrong on every company, not crashing — the more dangerous failure mode since nothing signaled an error); the price-ingestion job's success metric corrected so future coverage gaps are visible instead of hidden behind a "1000 succeeded" log line |
+| **Test Coverage** | 85 | 98 | OBSERVED (Cycle 9) | Backend: 667 tests (added `test_technical_scanner.py`, 5 tests, on top of Cycles 6-7's `test_portfolio_doctor.py`/`test_factor_rankings.py`). `technical_scanner.py` raised 11% → 94%; `factor_rankings.py` 95%, `portfolio_doctor.py` 92%; `segmental_revenue.py` deliberately left untested (unwired). Still below the 80% floor `testing.md` mandates overall; still-untested 0–20% services: `financial_health.py` 9%, `sector_rotation.py` 14%, `worker.py` 21%. Frontend: 643/643 passing |
+| **Production Readiness** | 94 | 95+ | OBSERVED (Cycle 9) | Cycle 5: backend lint tooling fixed, cap-tier bug fixed. Cycle 6: Portfolio Doctor's 500-on-every-call fixed. Cycle 7: the QVGM Growth-factor bug fixed; the price-ingestion job's success metric corrected. Cycle 9: `build_commodities` dedup fixed (was ~24x duplicate live entries), `technical_scanner.py`'s two permanently-dead signal scanners fixed, defensive `Annual` ordering applied platform-wide. One self-introduced regression this cycle (a null-unsafe Python sort) was caught by the very next full-suite run and fixed before proceeding |
 
 ---
 
@@ -64,7 +64,7 @@ not re-asserted from a prior table.
 - **Frontend Pages:** 26 static and dynamic routes (`/`, `/screener`, `/stocks/[slug]`, `/market`, `/funds`, `/compare`, `/learn`, `/calculator`, `/discover`, `/portfolio`, `/watchlist`, `/admin`, etc.)
 - **Component Count:** 143 total frontend components (10 core design system components, 133 domain widgets).
 - **Frontend Test Suite: OBSERVED (Cycle 5)** — 98 test suites, 643 passing tests, 0 failures.
-- **Backend Test Suite: OBSERVED (Cycle 8)** — 665 tests. One known low-frequency flake under full-suite load (`test_run_rate_limit_returns_429_for_unauthenticated`, ~1 in 4 full runs). One newly-found, deterministic, pre-existing failure (`test_commodities_return_only_the_latest_row_per_symbol`, 3/3 reproducible in isolation) — a real bug in `build_commodities()` missing latest-per-symbol dedup, unrelated to Cycle 8's changes, flagged as a Cycle 9 candidate.
+- **Backend Test Suite: OBSERVED (Cycle 9)** — 670/670 passing, confirmed via a full untargeted suite run (5m39s). The `build_commodities` dedup bug from Cycle 8 is fixed. The rate-limit flake (`test_run_rate_limit_returns_429_for_unauthenticated`, ~1 in 4 full runs under load) remains a known, low-frequency, understood test-infra issue — not reproduced in this cycle's runs, not chased further.
 - **Linters & Gates:** ESLint (0 warnings, OBSERVED), TypeScript strict (`tsc --noEmit`, 0 errors, OBSERVED), `ruff check .` (backend — was non-functional, fixed Cycle 5, now 0 warnings, OBSERVED).
 
 ---
@@ -79,13 +79,28 @@ not re-asserted from a prior table.
 
 ---
 
-## 4. Core Financial Data Integrity (Cycle 8 — CRITICAL, unresolved)
+## 4. Core Financial Data Integrity (Cycle 8-9 — mostly resolved)
 
 Two separate, severe issues found in `fundamentals.annual`, the table nearly
 every financial computation on the platform reads from (Piotroski F-Score,
 Altman Z-Score, DuPont, CAGR growth, financial health pros/cons, QVGM
-Growth factor). **Neither has been fixed at the data level** — only
-documented, per the user's explicit choice this cycle.
+Growth factor).
+
+**Status as of the Cycle 8 fabrication remediation:** both the *ordering*
+bug (fixed platform-wide, see CHANGE_LEDGER.md Cycle 8 close-out) and the
+*fabricated data* for the 7 confirmed companies are now resolved. The
+prepared remediation script was run at the user's explicit request: 46
+rows touched (40 deleted for `LT`/`M&M`/`DIVISLAB`/`HUDCO`/`IREDA`/
+`ENRIN`, `revenue` nulled on 7 `AXISBANK` rows). Live-verified: `LT` now
+shows a real ROCE of 6.25% (was a fabricated flat 27.4%); Piotroski
+scores for all three spot-checked companies now compute from genuine
+data. The one-time script was deleted per its own docstring after running
+successfully. **Remaining open:** ~517 of the 523 duplicate-fiscal-year
+companies still have unverified duplicate rows — the ordering fix makes
+behavior deterministic wherever `reported_date` differs, but a true tie
+(same `reported_date`, different label, e.g. `HYUNDAI`) still needs the
+same per-company investigation this remediation did for the 7 confirmed
+companies.
 
 **(1) Fabricated financial statements.** Two scripts — now deleted —
 wrote synthetic revenue/profit/EPS/ROE/ROCE into real companies' `Annual`
@@ -118,20 +133,29 @@ rows:
 have two parallel `Annual` row sets for what claim to be the same real
 period — one labeled `"2025-2026"`, another `"FY26"` — with materially
 different figures (HYUNDAI: same `reported_date`, revenue ₹70,763cr vs
-₹15,061cr). Sorting `Annual` by the `fiscal_year` **string** can silently
-pick the wrong one. Searched every ingestion path and the complete git
-history (including deleted files) for code writing the `"FYNN"` format —
-found none. The source is untraceable from the codebase; likely a manual
-DB edit or an uncommitted script. **Not fixed** — no consuming query was
-changed this cycle.
+₹15,061cr). Sorting `Annual` by the `fiscal_year` **string** could
+silently pick the wrong one. Searched every ingestion path and the
+complete git history (including deleted files) for code writing the
+`"FYNN"` format — found none. The source is untraceable from the
+codebase; likely a manual DB edit or an uncommitted script.
 
-**Recommended next steps (not yet actioned):** decide whether to purge
-the confirmed-fabricated rows outright or attempt targeted re-ingestion
-from real IndianAPI data; decide which of each `"YYYY-YYYY"`/`"FYNN"`
-pair to trust (or delete both and re-ingest) for the 523 duplicate-format
-companies; consider changing every `Annual`-history consumer to order by
-`reported_date` instead of the `fiscal_year` string as a defensive fix
-regardless of the duplicate rows' fate.
+**Fixed (Cycle 8 close-out):** every `Annual`-history consumer now orders
+by `reported_date` instead of the `fiscal_year` string (`screener/
+snapshot.py`, `financial_health.py`, `forensic_scores.py`,
+`valuation_models.py`, `financial_export.py`, plus lower-stakes scripts).
+This resolves the bug wherever the duplicate pair's `reported_date`
+genuinely differs. It does **not** resolve a true tie (same
+`reported_date`, different label — e.g. HYUNDAI, where both report
+`2026-03-31`): those still fall back to arbitrary order and need the
+same per-company data investigation as item (1)'s fabrication, not
+another code change. For the 6 companies covered by item (1)'s
+remediation script, the tie is broken by deleting the fabricated
+duplicate outright, which resolves both issues for those companies at
+once. The other ~517 companies' ties remain open.
+
+**Recommended next steps (not yet actioned):** decide whether to purge or
+re-ingest for the remaining ~517 duplicate-format companies whose
+true/false row hasn't been individually verified.
 
 ---
 

@@ -37,13 +37,23 @@ def _seed_annual_years(
     db: Session, symbol: str, revenues: list[float], profits: list[float]
 ) -> None:
     """4 fiscal years, oldest first -- enough for the 3Y CAGR fields
-    (_cagr_at needs strictly more than 3 years of history)."""
-    years = ["2021-2022", "2022-2023", "2023-2024", "2024-2025"]
-    for year, revenue, profit in zip(years, revenues, profits, strict=True):
+    (_cagr_at needs strictly more than 3 years of history). reported_date
+    is set explicitly (Indian FY convention, March 31 close) because
+    annual_history orders by that column, not the fiscal_year string --
+    real ingestion always populates it, and a row without one sorts
+    arbitrarily among ties rather than chronologically."""
+    years = [
+        ("2021-2022", dt.date(2022, 3, 31)),
+        ("2022-2023", dt.date(2023, 3, 31)),
+        ("2023-2024", dt.date(2024, 3, 31)),
+        ("2024-2025", dt.date(2025, 3, 31)),
+    ]
+    for (year, reported), revenue, profit in zip(years, revenues, profits, strict=True):
         db.add(
             Annual(
                 symbol=symbol,
                 fiscal_year=year,
+                reported_date=reported,
                 basis="consolidated",
                 revenue=revenue,
                 net_profit=profit,

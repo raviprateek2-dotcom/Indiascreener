@@ -15,7 +15,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
-from sqlalchemy import desc
+from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
 from app.models.content import IpoData, NewsArticle
@@ -476,8 +476,27 @@ def build_briefing(db: Session, *, now: dt.datetime | None = None) -> dict:
 
 
 def build_commodities(db: Session) -> dict:
+    """One contract per (commodity_symbol, expiry_date) -- different
+    expiry_date values are genuinely different futures contracts sharing
+    one symbol (see Commodity.expiry_date's own docstring) and are kept
+    separate, but ingest_commodities is a plain INSERT with no upsert or
+    unique constraint, so every ingestion run adds a fresh row for the
+    same real contract. Without this row_number() filter, a contract
+    re-ingested daily would accumulate one duplicate "contract" entry
+    per day forever."""
+    row_number = (
+        func.row_number()
+        .over(
+            partition_by=(Commodity.commodity_symbol, Commodity.expiry_date),
+            order_by=Commodity.timestamp.desc(),
+        )
+        .label("rn")
+    )
+    subq = select(Commodity.id, row_number).subquery()
     rows = (
         db.query(Commodity)
+        .join(subq, Commodity.id == subq.c.id)
+        .filter(subq.c.rn == 1)
         .order_by(Commodity.commodity_symbol, Commodity.expiry_date.asc().nulls_last())
         .all()
     )

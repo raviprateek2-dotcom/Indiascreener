@@ -106,7 +106,7 @@ async def main() -> None:
         annual_sample = (
             db.query(Annual)
             .filter(Annual.symbol == symbol)
-            .order_by(Annual.fiscal_year.desc())
+            .order_by(Annual.reported_date.desc())
             .first()
         )
         if annual_sample:

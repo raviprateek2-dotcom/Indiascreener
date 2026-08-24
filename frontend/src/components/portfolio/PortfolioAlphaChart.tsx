@@ -81,7 +81,7 @@ export function PortfolioAlphaChart({ analytics }: PortfolioAlphaChartProps) {
       minVal,
       maxVal,
     };
-  }, [activeRange, alphaPct, beta]);
+  }, [activeRange, alphaPct, beta, analytics.has_holdings, risk]);
 
   const ranges: { key: "1m" | "3m" | "6m" | "1y"; label: string }[] = [
     { key: "1m", label: "1M" },

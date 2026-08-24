@@ -8,7 +8,7 @@ interface PortfolioRiskMatrixProps {
   totalMarketValue: number;
 }
 
-export function PortfolioRiskMatrix({ metrics, totalMarketValue }: PortfolioRiskMatrixProps) {
+export function PortfolioRiskMatrix({ metrics, totalMarketValue: _totalMarketValue }: PortfolioRiskMatrixProps) {
   const cards = [
     {
       label: "Portfolio Beta (β)",

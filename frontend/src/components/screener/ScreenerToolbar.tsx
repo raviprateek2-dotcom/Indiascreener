@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@/components/Button";
 import type { ScreenerRunResult } from "@/lib/types";
 
 type ColumnDef = {
@@ -9,7 +8,7 @@ type ColumnDef = {
 };
 
 export function ScreenerToolbar({
-  result,
+  result: _result,
   viewMode,
   onViewModeChange,
   pageSize,
@@ -41,7 +40,6 @@ export function ScreenerToolbar({
   onShareOpen: () => void;
   running: boolean;
 }) {
-  const startRow = result.total_matched > 0 ? (Math.floor(result.returned > 0 ? 1 : 0)) : 0;
 
   return (
     <div className="flex flex-wrap items-center gap-4">

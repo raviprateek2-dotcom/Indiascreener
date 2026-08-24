@@ -9,7 +9,7 @@ interface DividendCalendarWidgetProps {
   totalMarketValue: number;
 }
 
-export function DividendCalendarWidget({ data, totalMarketValue }: DividendCalendarWidgetProps) {
+export function DividendCalendarWidget({ data, totalMarketValue: _totalMarketValue }: DividendCalendarWidgetProps) {
   const { projected_annual_dividend, portfolio_dividend_yield_pct, events } = data;
 
   return (

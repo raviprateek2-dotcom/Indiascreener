@@ -20,23 +20,25 @@ import {
   VolumeSurgeSection,
 } from "@/components/home/HomeSections";
 import { MarketsHero } from "@/components/home/MarketsHero";
+import { HomeView } from "@/components/home/HomeView";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Markets Overview — IndiScreener",
+  title: "IndiScreener — Financial Intelligence for Indian Markets",
   description:
-    "Live snapshot of today's market health, movers, sector heatmap and company fundamentals. Informational only — not investment advice.",
+    "Screen 1,000+ Indian listed companies with deep financial forensics, 10-year financials, and zero broker noise.",
 };
 
 export default function MarketsPage() {
   return (
-    <main id="main-content" className="mx-auto max-w-6xl px-6 py-10 lg:px-8 lg:py-14 flex flex-col gap-2">
-      <MarketsHero />
+    <main id="main-content" className="mx-auto max-w-6xl px-4 sm:px-6 py-6 sm:py-10 lg:px-8 lg:py-12 flex flex-col gap-2">
+      <HomeView>
+        <MarketsHero />
 
-      <Suspense fallback={<HeatmapSkeleton />}>
-        <MarketRegimeSection />
-      </Suspense>
+        <Suspense fallback={<HeatmapSkeleton />}>
+          <MarketRegimeSection />
+        </Suspense>
 
       <Suspense fallback={<HeatmapSkeleton />}>
         <HeatmapSection />
@@ -67,6 +69,7 @@ export default function MarketsPage() {
       <Suspense fallback={<CommoditiesSkeleton />}>
         <CommoditiesSection />
       </Suspense>
+      </HomeView>
     </main>
   );
 }

@@ -6,7 +6,11 @@ import { LandingScreenerPreview } from "./LandingScreenerPreview";
 import { Card } from "../Card";
 import { Badge } from "../Badge";
 
-export function LandingPage() {
+export function LandingPage({
+  onExploreMarkets,
+}: {
+  onExploreMarkets?: () => void;
+} = {}) {
   const comparisonData = [
     {
       feature: "Fundamental Screener (50+ Ratios)",
@@ -76,6 +80,15 @@ export function LandingPage() {
           >
             Create Free Account
           </Link>
+          {onExploreMarkets && (
+            <button
+              type="button"
+              onClick={onExploreMarkets}
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-md text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors press-scale"
+            >
+              Browse Markets Overview →
+            </button>
+          )}
         </div>
       </section>
 

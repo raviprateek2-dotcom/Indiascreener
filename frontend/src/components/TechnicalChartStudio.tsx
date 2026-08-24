@@ -18,7 +18,7 @@ type CandlestickPattern = {
   description: string;
 };
 
-export function TechnicalChartStudio({ series, symbol, cmp }: TechnicalChartStudioProps) {
+export function TechnicalChartStudio({ series, symbol, cmp: _cmp }: TechnicalChartStudioProps) {
   const detectedPatterns = useMemo<CandlestickPattern[]>(() => {
     const points = series.prices;
     if (!points || points.length < 5) return [];
@@ -29,7 +29,7 @@ export function TechnicalChartStudio({ series, symbol, cmp }: TechnicalChartStud
     );
 
     for (let i = 2; i < validOhlc.length; i++) {
-      const prev2 = validOhlc[i - 2];
+      const _prev2 = validOhlc[i - 2];
       const prev1 = validOhlc[i - 1];
       const curr = validOhlc[i];
 

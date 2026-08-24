@@ -23,8 +23,8 @@ export function ScreenerResults({
   onSort,
   page,
   totalPages,
-  startRow,
-  endRow,
+  startRow: _startRow,
+  endRow: _endRow,
   onPageChange,
   running,
 }: {

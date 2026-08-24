@@ -22,10 +22,14 @@ function ScreenCard({ screen }: { screen: QuickScreen }) {
           <span className="font-semibold text-sm text-text-primary group-hover:text-accent transition-colors">
             {screen.name}
           </span>
-          {screen.match_count !== null && (
+          {screen.match_count !== null ? (
             <Badge variant="accent" size="sm">
-              {screen.match_count} {screen.match_count === 1 ? "stock" : "stocks"}
+              {screen.match_count === 1 ? "1 match" : `${screen.match_count} matches`}
             </Badge>
+          ) : (
+            <span className="text-[10px] text-text-secondary">
+              Match count unavailable
+            </span>
           )}
         </div>
 

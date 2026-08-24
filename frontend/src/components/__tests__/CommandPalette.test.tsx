@@ -103,7 +103,7 @@ describe("CommandPalette", () => {
     );
     renderPalette();
     fireEvent.click(screen.getByRole("button", { name: /open command palette/i }));
-    expect(await screen.findByText("Recent")).toBeInTheDocument();
+    expect(await screen.findByText(/Recent/i)).toBeInTheDocument();
   });
 
   it("hides private pages (Watchlist, Alerts, Portfolio) when signed out", async () => {

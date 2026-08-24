@@ -1,5 +1,45 @@
 # Project Status
 
+## Session: Platform-Wide Design Audit — 2026-08-23/24
+
+Conducted a complete 59-phase UI/UX audit of IndiScreener covering 29 pages, 143 components, and 25,935 lines of frontend code. Published as an artifact.
+
+**Overall Score: 64/100 — "Functional but Mediocre"**
+
+Architecture quality scored 78/100 (genuine token system, lean 11-dep bundle, streaming SSR). The surface experience scored lower due to missing shared components and weak first impressions.
+
+**Key findings:**
+- Best page: Stock detail — 8 parallel server-side fetches, tabbed dossier, DuPont/Piotroski/forensics depth exceeds all Indian competitors
+- Biggest failure: Homepage doesn't explain the product — "Markets Overview" is a dashboard, not a landing page
+- Biggest visual weakness: No shared Card (4+ patterns), Badge (6+ patterns), or Table (35 ad-hoc instances) components
+- Token violations: 6+ components use raw Tailwind colors (emerald/rose/amber) outside the semantic token system
+- Mobile: Hamburger-only nav (no bottom tabs), 55/100 mobile UX score
+- Accessibility: 74/100 — Delta triple-encoding, sr-only chart tables, skip link, prefers-reduced-motion
+- Competitive edge: Analytical depth (DuPont, Piotroski, Monte Carlo, forensic scorecard) and informational integrity (no buy/sell signals)
+
+**Top 10 transformation moves identified:**
+1. Build a real landing page (screener demo as hero)
+2. Extract Card, Badge, Tabs, DataTable shared components
+3. Fix token violations (1-2 days)
+4. Add mobile bottom navigation
+5. Categorize screener presets into groups
+6. Add post-signup onboarding
+7. Progressive disclosure on portfolio page
+8. Rename nav labels (Sector Matrix → Markets, Discover → Community Screens)
+9. Personalized returning-user homepage
+10. Stock page "Compare with peers" action
+
+**Deliverables:**
+- Design Constitution: 15 non-negotiable rules
+- Semantic token audit with missing tokens identified
+- Typography, spacing, and radius grammars codified
+- Component fingerprints (11 new shared components needed)
+- Competitive scorecard vs. Screener.in, Tickertape, Trendlyne, TradingView, Koyfin
+- 30/60/90 day implementation roadmap
+- "Delete from UI" list (6 items) and "Do Not Build" list (6 items)
+
+**Artifact:** https://claude.ai/code/artifact/17536732-ebb4-45cc-afd0-1b10cd0c9845
+
 ## Session: Forensic Audit Improvements (7 sprints) — 2026-08-23/24
 
 Implemented all 37 improvements from the 63/100 forensic audit across 7 sprints.

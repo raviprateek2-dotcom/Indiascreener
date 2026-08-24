@@ -8,9 +8,9 @@
  * ("is the promoter selling down? are institutions accumulating?") is
  * about composition shifting over time, not four unrelated lines.
  *
- * Charting uses Recharts, which is a fixed stack decision in CLAUDE.md,
- * not re-litigated here. It is styled from the design tokens rather than
- * left on default library theming (BUILD_PLAN Prompt 8).
+ * Charting uses pure SVG (previously Recharts, migrated to reduce bundle
+ * size). Styled from the design tokens rather than default library theming
+ * (BUILD_PLAN Prompt 8).
  *
  * **Colour is never the only carrier of meaning.** The series ramp is
  * ordered by descending luminance so stack layers stay distinguishable
@@ -21,16 +21,7 @@
  * the worst offender.
  */
 
-import { memo, useMemo } from "react";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { memo, useCallback, useRef, useState, useMemo } from "react";
 
 import { formatDate, formatPercent } from "@/lib/format";
 import type { Shareholding, ShareholdingPoint } from "@/lib/types";
@@ -38,10 +29,12 @@ import { useThemeColors } from "@/lib/useThemeColors";
 
 type SeriesKey = "promoter_pct" | "fii_pct" | "dii_pct" | "public_pct";
 
-// Token names, not colours -- resolved per-render by useThemeColors so
-// the chart repaints on a theme change. Module-level, so the array is a
-// stable reference across renders (see useThemeColors's docstring for
-// why that matters).
+const CHART_PAD = { top: 8, right: 8, bottom: 24, left: 44 };
+const CHART_W = 700;
+const CHART_H = 288;
+const CHART_CW = CHART_W - CHART_PAD.left - CHART_PAD.right;
+const CHART_CH = CHART_H - CHART_PAD.top - CHART_PAD.bottom;
+
 const SERIES: { key: SeriesKey; label: string; token: string }[] = [
   { key: "promoter_pct", label: "Promoter", token: "--color-series-1" },
   { key: "fii_pct", label: "FII", token: "--color-series-2" },
@@ -121,6 +114,176 @@ function AccessibleTable({ trend }: { trend: ShareholdingPoint[] }) {
   );
 }
 
+type ChartDatum = ShareholdingPoint & { label: string };
+
+function ShareholdingAreaChart({
+  chartData,
+  colors,
+}: {
+  chartData: ChartDatum[];
+  colors: Record<string, string>;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
+  const handleMouseMove = useCallback(
+    (e: React.MouseEvent) => {
+      if (!containerRef.current || chartData.length < 2) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      const mouseX = ((e.clientX - rect.left) / rect.width) * CHART_W;
+      const relX = (mouseX - CHART_PAD.left) / CHART_CW;
+      const idx = Math.round(relX * (chartData.length - 1));
+      setHoveredIdx(Math.max(0, Math.min(chartData.length - 1, idx)));
+    },
+    [chartData.length],
+  );
+
+  if (chartData.length === 0) return null;
+
+  const xOf = (i: number) =>
+    CHART_PAD.left +
+    (chartData.length > 1 ? (i / (chartData.length - 1)) * CHART_CW : CHART_CW / 2);
+  const yOf = (v: number) => CHART_PAD.top + CHART_CH - (v / 100) * CHART_CH;
+
+  const cumulative = chartData.map((point) => {
+    let sum = 0;
+    const sums: number[] = [];
+    for (const s of SERIES) {
+      sums.push(sum);
+      sum += (point[s.key] as number) ?? 0;
+    }
+    sums.push(sum);
+    return sums;
+  });
+
+  const areaPaths = SERIES.map((_, si) => {
+    const top = chartData.map(
+      (_, j) => `${j === 0 ? "M" : "L"}${xOf(j).toFixed(1)},${yOf(cumulative[j][si + 1]).toFixed(1)}`,
+    );
+    const bottom = chartData.map((_, j) => {
+      const rj = chartData.length - 1 - j;
+      return `L${xOf(rj).toFixed(1)},${yOf(cumulative[rj][si]).toFixed(1)}`;
+    });
+    return [...top, ...bottom, "Z"].join(" ");
+  });
+
+  const yTicks = [0, 20, 40, 60, 80, 100];
+  const xLabelStep = Math.max(1, Math.ceil(chartData.length / 8));
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative h-72 w-full"
+      aria-hidden="true"
+      onMouseMove={handleMouseMove}
+      onMouseLeave={() => setHoveredIdx(null)}
+    >
+      <svg
+        viewBox={`0 0 ${CHART_W} ${CHART_H}`}
+        className="h-full w-full"
+        preserveAspectRatio="xMidYMid meet"
+      >
+        {yTicks.map((t) => (
+          <g key={t}>
+            <line
+              x1={CHART_PAD.left}
+              y1={yOf(t)}
+              x2={CHART_W - CHART_PAD.right}
+              y2={yOf(t)}
+              style={{ stroke: colors["--color-elevated"] }}
+              strokeDasharray="2 4"
+            />
+            <text
+              x={CHART_PAD.left - 4}
+              y={yOf(t)}
+              textAnchor="end"
+              dominantBaseline="middle"
+              style={{ fill: colors["--color-text-secondary"], fontSize: 11 }}
+            >
+              {t}%
+            </text>
+          </g>
+        ))}
+
+        <line
+          x1={CHART_PAD.left}
+          y1={CHART_PAD.top + CHART_CH}
+          x2={CHART_W - CHART_PAD.right}
+          y2={CHART_PAD.top + CHART_CH}
+          style={{ stroke: colors["--color-elevated"] }}
+        />
+
+        {chartData.map((p, i) =>
+          i % xLabelStep === 0 ? (
+            <text
+              key={i}
+              x={xOf(i)}
+              y={CHART_H - 4}
+              textAnchor="middle"
+              style={{ fill: colors["--color-text-secondary"], fontSize: 11 }}
+            >
+              {p.label}
+            </text>
+          ) : null,
+        )}
+
+        {areaPaths.map((d, si) => (
+          <path
+            key={SERIES[si].key}
+            d={d}
+            style={{
+              fill: colors[SERIES[si].token],
+              stroke: colors[SERIES[si].token],
+            }}
+            fillOpacity={0.7}
+            strokeWidth={1}
+          />
+        ))}
+
+        {hoveredIdx !== null && (
+          <line
+            x1={xOf(hoveredIdx)}
+            y1={CHART_PAD.top}
+            x2={xOf(hoveredIdx)}
+            y2={CHART_PAD.top + CHART_CH}
+            style={{ stroke: colors["--color-text-primary"] }}
+            strokeDasharray="2 2"
+            strokeOpacity={0.4}
+          />
+        )}
+      </svg>
+
+      {hoveredIdx !== null && (
+        <div
+          className="pointer-events-none absolute z-10 rounded-md px-3 py-2 text-xs shadow-md"
+          style={{
+            backgroundColor: colors["--color-surface"],
+            border: `1px solid ${colors["--color-border"]}`,
+            left: `${(xOf(hoveredIdx) / CHART_W) * 100}%`,
+            top: 0,
+            transform: "translateX(-50%)",
+          }}
+        >
+          <div className="mb-1 font-medium" style={{ color: colors["--color-text-primary"] }}>
+            {chartData[hoveredIdx].label}
+          </div>
+          {SERIES.map((s) => (
+            <div key={s.key} className="flex items-center gap-2">
+              <span
+                className="inline-block h-2 w-2 rounded-sm"
+                style={{ backgroundColor: colors[s.token] }}
+              />
+              <span style={{ color: colors["--color-text-secondary"] }}>
+                {s.label}: {formatPercent(chartData[hoveredIdx][s.key])}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholding }) {
   const colors = useThemeColors(TOKENS);
   const { trend } = shareholding;
@@ -137,7 +300,7 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
 
   return (
     <section
-      className="flex flex-col gap-4 pt-0"
+      className="flex flex-col gap-4 pt-0 min-h-[360px]"
       aria-labelledby="shareholding-heading"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -191,60 +354,7 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
             </dl>
           </div>
 
-          <div className="h-72 w-full" aria-hidden="true">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-                <CartesianGrid
-                  stroke={colors["--color-elevated"]}
-                  strokeDasharray="2 4"
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="label"
-                  stroke={colors["--color-text-secondary"]}
-                  tick={{ fill: colors["--color-text-secondary"], fontSize: 11 }}
-                  tickLine={false}
-                  axisLine={{ stroke: colors["--color-elevated"] }}
-                  minTickGap={24}
-                />
-                <YAxis
-                  unit="%"
-                  domain={[0, 100]}
-                  stroke={colors["--color-text-secondary"]}
-                  tick={{ fill: colors["--color-text-secondary"], fontSize: 11 }}
-                  tickLine={false}
-                  axisLine={false}
-                  width={44}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: colors["--color-surface"],
-                    border: `1px solid ${colors["--color-border"]}`,
-                    borderRadius: "6px",
-                    fontSize: "13px",
-                  }}
-                  labelStyle={{ color: colors["--color-text-primary"] }}
-                  itemStyle={{ color: colors["--color-text-secondary"] }}
-                  formatter={(value: number | string) =>
-                    formatPercent(typeof value === "number" ? value : null)
-                  }
-                />
-                {SERIES.map((s) => (
-                  <Area
-                    key={s.key}
-                    type="monotone"
-                    dataKey={s.key}
-                    name={s.label}
-                    stackId="shareholding"
-                    stroke={colors[s.token]}
-                    fill={colors[s.token]}
-                    fillOpacity={0.7}
-                    isAnimationActive={false}
-                  />
-                ))}
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+          <ShareholdingAreaChart chartData={chartData} colors={colors} />
 
           {/* Institutional Shift Analysis & Ace Investors Panel */}
           {trend.length >= 2 && latest && (

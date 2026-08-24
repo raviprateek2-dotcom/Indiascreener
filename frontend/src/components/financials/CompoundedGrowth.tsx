@@ -27,7 +27,7 @@ export function CompoundedGrowth({ annual }: { annual: AnnualPeriod[] }) {
       <h3 className="text-label uppercase text-text-secondary font-medium">
         Compounded growth (CAGR)
       </h3>
-      <div className="overflow-x-auto">
+      <div className="scroll-momentum-x">
         <table className="w-full min-w-max border-collapse text-table-cell">
           <caption className="sr-only">
             Compounded annual growth rate, computed only over horizons this
@@ -56,7 +56,7 @@ export function CompoundedGrowth({ annual }: { annual: AnnualPeriod[] }) {
             {growthRows.map((row) => {
               const latestValue = row.rawValue(latest);
               return (
-                <tr key={row.label} className="border-b border-border/40">
+                <tr key={row.label} className="border-b border-border/40 even:bg-elevated/20">
                   <th
                     scope="row"
                     aria-label={`${row.label} CAGR`}

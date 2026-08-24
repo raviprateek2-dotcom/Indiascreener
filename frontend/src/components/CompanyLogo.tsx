@@ -2,20 +2,14 @@
 
 import { useCallback, useState } from "react";
 
-/* eslint-disable no-restricted-syntax -- fallback avatar palette: hex required for canvas-style rendering */
-const PALETTE = [
-  "#2563eb", "#7c3aed", "#db2777", "#dc2626",
-  "#ea580c", "#d97706", "#65a30d", "#0d9488",
-  "#0891b2", "#4f46e5", "#9333ea", "#c026d3",
-];
-/* eslint-enable no-restricted-syntax */
+const AVATAR_COUNT = 12;
 
-function colorForSymbol(symbol: string): string {
+function avatarIndexForSymbol(symbol: string): number {
   let hash = 0;
   for (let i = 0; i < symbol.length; i++) {
     hash = symbol.charCodeAt(i) + ((hash << 5) - hash);
   }
-  return PALETTE[Math.abs(hash) % PALETTE.length];
+  return (Math.abs(hash) % AVATAR_COUNT) + 1;
 }
 
 function initials(symbol: string): string {
@@ -52,7 +46,7 @@ export function CompanyLogo({
         style={{
           width: size,
           height: size,
-          backgroundColor: colorForSymbol(symbol),
+          backgroundColor: `rgb(var(--color-avatar-${avatarIndexForSymbol(symbol)}))`,
           fontSize,
           lineHeight: 1,
         }}

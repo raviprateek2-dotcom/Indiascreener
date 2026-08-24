@@ -23,6 +23,15 @@ SCREENING_DISCLAIMER = (
 # a simple FIFO calculator can't account for. Shown wherever this app
 # displays a gain/loss figure derived from the transaction ledger —
 # holdings, XIRR, and the capital gains report alike.
+SUPER_INVESTOR_DISCLAIMER = (
+    "Holdings shown are based on publicly reported bulk/block deal "
+    "disclosures and quarterly shareholding filings (>1% stake). This "
+    "data is historical, may be outdated, and does not reflect real-time "
+    "portfolio changes. IndiScreener does not verify the accuracy or "
+    "completeness of this data — always cross-check against official "
+    "BSE/NSE filings before making any investment decision."
+)
+
 CAPITAL_GAINS_DISCLAIMER = (
     "Cost basis, XIRR, and capital gains figures on this page are "
     "computed from the transactions you entered, using FIFO (first-in, "

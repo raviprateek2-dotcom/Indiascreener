@@ -5,6 +5,9 @@
  * extended with a computed historical series (real chart-depth pass,
  * same session as the balance sheet/cash flow additions).
  *
+ * Charting uses pure SVG (previously Recharts, migrated to reduce
+ * bundle size).
+ *
  * **Two separate charts, deliberately not one chart with two Y axes.**
  * P/E and P/B live on different scales, and a dual-axis chart would let
  * the two lines cross and diverge purely as an artefact of independently
@@ -32,18 +35,7 @@
  * informational tool.
  */
 
-import {
-  CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-
-import { memo, useMemo, useState } from "react";
+import { memo, useCallback, useRef, useState, useMemo } from "react";
 
 import { formatDate, formatRatio } from "@/lib/format";
 import type { ComputedValuationPoint, ValuationPoint } from "@/lib/types";
@@ -68,9 +60,11 @@ const HORIZONS: { key: ValuationHorizon; label: string; days: number | null }[] 
   { key: "max", label: "Max", days: null },
 ];
 
-// Token names, resolved per-render by useThemeColors -- see
-// ShareholdingTrend for the same pattern and why Recharts needs it
-// rather than a plain `var(--color-x)` string.
+const METRIC_PAD = { top: 4, right: 8, bottom: 24, left: 44 };
+const METRIC_W = 600;
+const METRIC_H = 224;
+const METRIC_CW = METRIC_W - METRIC_PAD.left - METRIC_PAD.right;
+const METRIC_CH = METRIC_H - METRIC_PAD.top - METRIC_PAD.bottom;
 const METRICS: { key: MetricKey; label: string; token: string }[] = [
   { key: "pe", label: "P/E", token: "--color-series-1" },
   { key: "ptb", label: "P/B", token: "--color-series-3" },
@@ -124,7 +118,7 @@ function mergeValuationSeries(
 
 /**
  * Adaptive decimation algorithm: downsamples large multi-year/max
- * datasets so Recharts renders lightweight SVG paths with instant response.
+ * datasets so the SVG chart renders lightweight paths with instant response.
  */
 function downsampleValuationPoints(points: MergedPoint[], targetCount = 280): MergedPoint[] {
   if (points.length <= targetCount) return points;
@@ -150,6 +144,26 @@ function latestValue(history: ValuationPoint[], key: MetricKey): number | null {
   return null;
 }
 
+function buildLinePath(
+  data: MergedPoint[],
+  key: string,
+  xOf: (i: number) => number,
+  yOf: (v: number) => number,
+): string {
+  const segments: string[] = [];
+  let drawing = false;
+  for (let i = 0; i < data.length; i++) {
+    const v = (data[i] as Record<string, unknown>)[key] as number | null;
+    if (v === null || v === undefined) {
+      drawing = false;
+      continue;
+    }
+    segments.push(`${drawing ? "L" : "M"}${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`);
+    drawing = true;
+  }
+  return segments.join(" ");
+}
+
 function MetricChart({
   label,
   color,
@@ -165,7 +179,49 @@ function MetricChart({
   current: number | null;
   colors: Record<string, string>;
 }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const computedKey = `computed_${dataKey}` as const;
+
+  const handleMouseMove = useCallback(
+    (e: React.MouseEvent) => {
+      if (!containerRef.current || data.length < 2) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      const mouseX = ((e.clientX - rect.left) / rect.width) * METRIC_W;
+      const relX = (mouseX - METRIC_PAD.left) / METRIC_CW;
+      const idx = Math.round(relX * (data.length - 1));
+      setHoveredIdx(Math.max(0, Math.min(data.length - 1, idx)));
+    },
+    [data.length],
+  );
+
+  const allValues = data.flatMap((p) =>
+    [p[dataKey], p[computedKey]].filter((v): v is number => v !== null && v !== undefined),
+  );
+  const minVal = allValues.length > 0 ? Math.min(...allValues) : 0;
+  const maxVal = allValues.length > 0 ? Math.max(...allValues) : 1;
+  const range = maxVal - minVal || 1;
+  const padded = { min: minVal - range * 0.05, max: maxVal + range * 0.05 };
+  const pRange = padded.max - padded.min;
+
+  const yOf = (v: number) =>
+    METRIC_PAD.top + METRIC_CH - ((v - padded.min) / pRange) * METRIC_CH;
+
+  const xOf = (i: number) =>
+    METRIC_PAD.left +
+    (data.length > 1 ? (i / (data.length - 1)) * METRIC_CW : METRIC_CW / 2);
+
+  const reportedPath = buildLinePath(data, dataKey, xOf, yOf);
+  const computedPath = buildLinePath(data, computedKey, xOf, yOf);
+
+  const tickCount = 5;
+  const yTicks: number[] = [];
+  for (let i = 0; i <= tickCount; i++) {
+    yTicks.push(padded.min + (pRange / tickCount) * i);
+  }
+
+  const xLabelStep = Math.max(1, Math.ceil(data.length / 8));
+
   return (
     <div className="flex flex-1 flex-col gap-3">
       <div className="flex items-baseline gap-3">
@@ -175,69 +231,136 @@ function MetricChart({
         </span>
         <span className="text-label text-text-secondary">current</span>
       </div>
-      <div className="h-56 w-full" aria-hidden="true">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
-            <CartesianGrid
-              stroke={colors["--color-elevated"]}
-              strokeDasharray="2 4"
-              vertical={false}
-            />
-            <XAxis
-              dataKey="label"
-              stroke={colors["--color-text-secondary"]}
-              tick={{ fill: colors["--color-text-secondary"], fontSize: 11 }}
-              tickLine={false}
-              axisLine={{ stroke: colors["--color-elevated"] }}
-              minTickGap={28}
-            />
-            <YAxis
-              stroke={colors["--color-text-secondary"]}
-              tick={{ fill: colors["--color-text-secondary"], fontSize: 11 }}
-              tickLine={false}
-              axisLine={false}
-              width={44}
-            />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: colors["--color-surface"],
-                border: `1px solid ${colors["--color-border"]}`,
-                borderRadius: "6px",
-                fontSize: "13px",
-              }}
-              labelStyle={{ color: colors["--color-text-primary"] }}
-              itemStyle={{ color: colors["--color-text-secondary"] }}
-              formatter={(value: number | string) =>
-                formatRatio(typeof value === "number" ? value : null)
-              }
-            />
-            <Legend
-              wrapperStyle={{ fontSize: 11, color: colors["--color-text-secondary"] }}
-            />
-            <Line
-              type="monotone"
-              dataKey={computedKey}
-              name="Computed, approximate"
-              stroke={color}
+      <div
+        ref={containerRef}
+        className="relative h-56 w-full"
+        aria-hidden="true"
+        onMouseMove={handleMouseMove}
+        onMouseLeave={() => setHoveredIdx(null)}
+      >
+        <svg
+          viewBox={`0 0 ${METRIC_W} ${METRIC_H}`}
+          className="h-full w-full"
+          preserveAspectRatio="xMidYMid meet"
+        >
+          {yTicks.map((t) => (
+            <g key={t}>
+              <line
+                x1={METRIC_PAD.left}
+                y1={yOf(t)}
+                x2={METRIC_W - METRIC_PAD.right}
+                y2={yOf(t)}
+                style={{ stroke: colors["--color-elevated"] }}
+                strokeDasharray="2 4"
+              />
+              <text
+                x={METRIC_PAD.left - 4}
+                y={yOf(t)}
+                textAnchor="end"
+                dominantBaseline="middle"
+                style={{ fill: colors["--color-text-secondary"], fontSize: 11 }}
+              >
+                {t.toFixed(1)}
+              </text>
+            </g>
+          ))}
+
+          <line
+            x1={METRIC_PAD.left}
+            y1={METRIC_PAD.top + METRIC_CH}
+            x2={METRIC_W - METRIC_PAD.right}
+            y2={METRIC_PAD.top + METRIC_CH}
+            style={{ stroke: colors["--color-elevated"] }}
+          />
+
+          {data.map((p, i) =>
+            i % xLabelStep === 0 ? (
+              <text
+                key={i}
+                x={xOf(i)}
+                y={METRIC_H - 4}
+                textAnchor="middle"
+                style={{ fill: colors["--color-text-secondary"], fontSize: 11 }}
+              >
+                {p.label}
+              </text>
+            ) : null,
+          )}
+
+          {computedPath && (
+            <path
+              d={computedPath}
+              fill="none"
+              style={{ stroke: color }}
               strokeWidth={1.5}
               strokeDasharray="4 3"
               strokeOpacity={0.55}
-              dot={false}
-              connectNulls={false}
-              isAnimationActive={false}
             />
-            <Line
-              type="monotone"
-              dataKey={dataKey}
-              name="Reported"
-              stroke={color}
+          )}
+
+          {reportedPath && (
+            <path
+              d={reportedPath}
+              fill="none"
+              style={{ stroke: color }}
               strokeWidth={2}
-              dot={false}
-              connectNulls={false}
-              isAnimationActive={false}
             />
-          </LineChart>
-        </ResponsiveContainer>
+          )}
+
+          {hoveredIdx !== null && (
+            <line
+              x1={xOf(hoveredIdx)}
+              y1={METRIC_PAD.top}
+              x2={xOf(hoveredIdx)}
+              y2={METRIC_PAD.top + METRIC_CH}
+              style={{ stroke: colors["--color-text-primary"] }}
+              strokeDasharray="2 2"
+              strokeOpacity={0.4}
+            />
+          )}
+        </svg>
+
+        {hoveredIdx !== null && (
+          <div
+            className="pointer-events-none absolute z-10 rounded-md px-3 py-2 text-xs shadow-md"
+            style={{
+              backgroundColor: colors["--color-surface"],
+              border: `1px solid ${colors["--color-border"]}`,
+              left: `${(xOf(hoveredIdx) / METRIC_W) * 100}%`,
+              top: 0,
+              transform: "translateX(-50%)",
+            }}
+          >
+            <div className="mb-1 font-medium" style={{ color: colors["--color-text-primary"] }}>
+              {data[hoveredIdx].label}
+            </div>
+            <div style={{ color: colors["--color-text-secondary"] }}>
+              Reported: {formatRatio(data[hoveredIdx][dataKey])}
+            </div>
+            <div style={{ color: colors["--color-text-secondary"] }}>
+              Computed: {formatRatio(data[hoveredIdx][computedKey])}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="flex gap-4 text-[11px]" style={{ color: colors["--color-text-secondary"] }}>
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block h-0.5 w-4" style={{ backgroundColor: color }} />
+          Reported
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span
+            className="inline-block h-0.5 w-4"
+            style={{
+              backgroundColor: color,
+              opacity: 0.55,
+              backgroundImage: `repeating-linear-gradient(90deg, ${color} 0 4px, transparent 4px 7px)`,
+              background: `repeating-linear-gradient(90deg, ${color} 0 4px, transparent 4px 7px)`,
+            }}
+          />
+          Computed, approximate
+        </span>
       </div>
     </div>
   );
@@ -302,7 +425,7 @@ function ValuationHistoryComponent({
   const evEbitdaMissing = history.every((point) => point.ev_ebitda === null);
 
   return (
-    <section className="flex flex-col gap-4 pt-0" aria-labelledby="valuation-heading">
+    <section className="flex flex-col gap-4 pt-0 min-h-[320px]" aria-labelledby="valuation-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2
           id="valuation-heading"

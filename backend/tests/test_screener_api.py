@@ -272,3 +272,23 @@ def test_share_rejects_invalid_query(client: TestClient) -> None:
         },
     )
     assert response.status_code == 400
+
+
+def test_run_rate_limit_returns_429_for_unauthenticated(client: TestClient) -> None:
+    """Unauthenticated callers get 10 req/min. The 11th should be 429."""
+    rl_prefix = "rl:tier:ip:"
+    r = redis_lib.from_url(settings.redis_url)
+    for key in r.keys(f"{rl_prefix}*"):
+        r.delete(key)
+
+    query = {"type": "condition", "metric": "pe", "operator": "lt", "value": 25}
+    for _ in range(10):
+        resp = client.post("/screener/run", json={"query": query})
+        assert resp.status_code == 200
+
+    resp = client.post("/screener/run", json={"query": query})
+    assert resp.status_code == 429
+    assert "Rate limit exceeded" in resp.json()["detail"]
+
+    for key in r.keys(f"{rl_prefix}*"):
+        r.delete(key)

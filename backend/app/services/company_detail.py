@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import datetime as dt
 import statistics
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -974,19 +975,53 @@ def build_snapshot_extras(db: Session, symbol: str) -> dict:
     return {field: self_row.get(field) for field in _SNAPSHOT_EXTRA_FIELDS}
 
 
+def _run_with_fresh_session(fn, *args):
+    """Run a section builder in its own short-lived DB session so it can
+    execute safely in a thread-pool thread without sharing the caller's
+    SQLAlchemy session (which is not thread-safe)."""
+    from app.db.session import SessionLocal
+
+    thread_db = SessionLocal()
+    try:
+        return fn(thread_db, *args)
+    finally:
+        thread_db.close()
+
+
 def build_company_detail(db: Session, symbol: str, user: Account | None = None) -> dict | None:
     company = _company_or_none(db, symbol)
     if company is None:
         return None
 
-    # Computed once and reused rather than re-queried: build_observations_section
-    # (18b) and the ROCE/revenue/margin rules within it read the exact same
-    # annual/shareholding/peer-percentile data these sections already expose,
-    # not a second, potentially-divergent calculation.
+    # --- Sequential: observations depends on these three results ---
     financials = build_financials_section(db, symbol)
     shareholding = build_shareholding_section(db, symbol)
     key_metrics = resolve_key_metrics(user, DEFAULT_KEY_METRICS)
     peer_percentiles = build_peer_percentile_section(db, symbol, company, key_metrics)
+
+    # --- Parallel: independent section builders, each with its own session ---
+    parallel_tasks = {
+        "snapshot": (build_snapshot_section, symbol),
+        "key_metrics_section": (build_key_metrics_section, symbol, key_metrics),
+        "dupont": (build_dupont_section, symbol),
+        "valuation_history": (build_valuation_history_section, symbol),
+        "valuation_history_computed": (build_computed_valuation_history, symbol),
+        "corporate_actions": (build_corporate_actions_section, symbol),
+        "news": (build_news_section, symbol),
+        "peers": (build_peers_section, symbol, company),
+        "snapshot_extras": (build_snapshot_extras, symbol),
+        "dividend_history": (build_dividend_history, symbol),
+        "announcements": (build_announcements_section, symbol),
+    }
+
+    results: dict = {}
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        futures = {
+            pool.submit(_run_with_fresh_session, fn, *args): name
+            for name, (fn, *args) in parallel_tasks.items()
+        }
+        for future in as_completed(futures):
+            results[futures[future]] = future.result()
 
     return {
         "symbol": company.symbol,
@@ -996,24 +1031,24 @@ def build_company_detail(db: Session, symbol: str, user: Account | None = None) 
         "exchange_bse": company.exchange_bse,
         "exchange_nse": company.exchange_nse,
         "listing_date": company.listing_date.isoformat() if company.listing_date else None,
-        "snapshot": build_snapshot_section(db, symbol),
-        "key_metrics": build_key_metrics_section(db, symbol, key_metrics),
+        "snapshot": results["snapshot"],
+        "key_metrics": results["key_metrics_section"],
         "financials": financials,
-        "dupont": build_dupont_section(db, symbol),
+        "dupont": results["dupont"],
         "shareholding": shareholding,
-        "valuation_history": build_valuation_history_section(db, symbol),
-        "valuation_history_computed": build_computed_valuation_history(db, symbol),
-        "corporate_actions": build_corporate_actions_section(db, symbol),
-        "news": build_news_section(db, symbol),
-        "peers": build_peers_section(db, symbol, company),
+        "valuation_history": results["valuation_history"],
+        "valuation_history_computed": results["valuation_history_computed"],
+        "corporate_actions": results["corporate_actions"],
+        "news": results["news"],
+        "peers": results["peers"],
         "peer_percentiles": peer_percentiles,
         "observations": build_observations_section(
             financials["annual"], shareholding["trend"], peer_percentiles, company.industry
         ),
         "roce_observation_threshold_pct": ROCE_OBSERVATION_THRESHOLD_PCT,
-        "snapshot_extras": build_snapshot_extras(db, symbol),
-        "dividend_history": build_dividend_history(db, symbol),
-        "announcements": build_announcements_section(db, symbol),
+        "snapshot_extras": results["snapshot_extras"],
+        "dividend_history": results["dividend_history"],
+        "announcements": results["announcements"],
     }
 
 

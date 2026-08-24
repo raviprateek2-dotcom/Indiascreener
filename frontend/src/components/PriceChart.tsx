@@ -414,7 +414,7 @@ function PriceChartComponent({
   }, [series, resolved, indicators.sma, indicators.ema, indicators.bollinger, range, handleLogicalRangeChange]);
 
   return (
-    <section className="flex flex-col gap-4 pt-0" aria-labelledby="price-chart-heading">
+    <section className="flex flex-col gap-4 pt-0 min-h-[420px]" aria-labelledby="price-chart-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2
           id="price-chart-heading"

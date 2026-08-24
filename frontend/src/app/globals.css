@@ -50,6 +50,19 @@
   --color-series-3: 91 141 239; /* #5B8DEF — 5.98:1 */
   --color-series-4: 139 92 246; /* #8B5CF6 — 4.56:1 */
 
+  --color-avatar-1: 37 99 235; /* #2563EB */
+  --color-avatar-2: 124 58 237; /* #7C3AED */
+  --color-avatar-3: 219 39 119; /* #DB2777 */
+  --color-avatar-4: 220 38 38; /* #DC2626 */
+  --color-avatar-5: 234 88 12; /* #EA580C */
+  --color-avatar-6: 217 119 6; /* #D97706 */
+  --color-avatar-7: 101 163 13; /* #65A30D */
+  --color-avatar-8: 13 148 136; /* #0D9488 */
+  --color-avatar-9: 8 145 178; /* #0891B2 */
+  --color-avatar-10: 79 70 229; /* #4F46E5 */
+  --color-avatar-11: 147 51 234; /* #9333EA */
+  --color-avatar-12: 192 38 211; /* #C026D3 */
+
   --color-heat-loss-3: 136 44 46; /* #882C2E */
   --color-heat-loss-2: 89 32 36; /* #592024 */
   --color-heat-loss-1: 47 23 28; /* #2F171C */
@@ -102,6 +115,19 @@
   --color-series-3: 23 94 232; /* #175EE8 — 4.53:1 */
   --color-series-4: 145 101 246; /* #9165F6 — 3.19:1 */
 
+  --color-avatar-1: 37 99 235; /* #2563EB */
+  --color-avatar-2: 124 58 237; /* #7C3AED */
+  --color-avatar-3: 219 39 119; /* #DB2777 */
+  --color-avatar-4: 220 38 38; /* #DC2626 */
+  --color-avatar-5: 234 88 12; /* #EA580C */
+  --color-avatar-6: 217 119 6; /* #D97706 */
+  --color-avatar-7: 101 163 13; /* #65A30D */
+  --color-avatar-8: 13 148 136; /* #0D9488 */
+  --color-avatar-9: 8 145 178; /* #0891B2 */
+  --color-avatar-10: 79 70 229; /* #4F46E5 */
+  --color-avatar-11: 147 51 234; /* #9333EA */
+  --color-avatar-12: 192 38 211; /* #C026D3 */
+
   /* Tints, so the tile carries dark text. Every one clears 8:1 against
      text-primary. Magnitude bands separate at 1.22 / 1.28 in greyscale;
      the ± pair at each magnitude is deliberately equal in luminance,
@@ -115,6 +141,18 @@
   --color-heat-gain-3: 95 191 134; /* #5FBF86 */
 
   color-scheme: light;
+}
+
+:root {
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-subtle: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.scroll-momentum-x {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
 }
 
 /*
@@ -221,14 +259,14 @@
 
 /* Micro-interaction classes */
 .press-scale {
-  transition: transform 100ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 100ms var(--ease-spring);
 }
 .press-scale:active {
   transform: scale(0.97);
 }
 
 .card-hover {
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease;
+  transition: transform 180ms var(--ease-spring), box-shadow 180ms var(--ease-spring), border-color 180ms var(--ease-subtle);
 }
 .card-hover:hover {
   transform: translateY(-1px);

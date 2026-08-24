@@ -18,6 +18,7 @@ import math
 import random
 from typing import Any
 
+from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.content import Announcement
 from app.models.core import Company
@@ -26,6 +27,12 @@ from app.models.market_data import IndexHistory
 from app.models.market_pulse import Commodity
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
+
+if settings.environment == "production":
+    raise RuntimeError(
+        "This script generates synthetic seed data and must NEVER run in production. "
+        "Set ENVIRONMENT to 'development' or 'staging' to proceed."
+    )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("enrich_data")

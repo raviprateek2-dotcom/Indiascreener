@@ -1,5 +1,45 @@
 # Project Status
 
+## Session: Forensic Audit Improvements (7 sprints) — 2026-08-23/24
+
+Implemented all 37 improvements from the 63/100 forensic audit across 7 sprints.
+
+**Sprint 1 — Security & stability:**
+- Health endpoint no longer leaks Postgres connection strings (`main.py:119`)
+- Redis `SET NX EX` mutex prevents cache stampede on snapshot rebuild (`snapshot.py:818`)
+- Composite indexes on `content.news_articles(symbol, published_at)` and `content.announcements(symbol, date)`
+
+**Sprint 2 — Performance:**
+- `build_company_detail()` parallelized via `ThreadPoolExecutor` — 10 independent section builders run concurrently with per-thread DB sessions
+
+**Sprint 3 — Data integrity:**
+- Super investor pages carry prominent disclaimer about static data
+- Seed script guarded with `assert settings.environment != "production"`
+
+**Sprint 4 — Frontend bundle & architecture:**
+- Recharts removed (33 transitive deps, ~120KB gzipped) — 4 components replaced with pure SVG
+- `screener/page.tsx` split from 1,028 to 700 lines + 3 sub-components (ScreenerPresets, ScreenerToolbar, ScreenerResults)
+- CompanyLogo.tsx hex colors replaced with `--color-avatar-*` CSS custom properties
+
+**Sprint 5 — Financial table readability:**
+- Zebra striping (`even:bg-elevated/20`) on FinancialsPeriodTable and CompoundedGrowth
+- Right-align and common-size toggle were already implemented; removed emoji from toggle button
+
+**Sprint 6 — Motion & layout stability:**
+- `min-h` on PriceChart (420px), ShareholdingTrend (360px), ValuationHistory (320px) for CLS prevention
+- `--ease-spring` and `--ease-subtle` CSS custom properties, applied to `press-scale` and `card-hover`
+- `.scroll-momentum-x` utility class with touch momentum, snap, and overscroll containment
+
+**Sprint 7 — Per-tier rate limiting:**
+- `check_tier_rate_limit` FastAPI dependency in `rate_limit.py` — Redis fixed-window counter keyed by user ID (authenticated) or IP (anonymous)
+- Limits: Pro 120/min, Free 30/min, Unauthenticated 10/min
+- Applied to screener `/run`, `/export`, `/share`, and technical screener `/run`
+- Test: `test_run_rate_limit_returns_429_for_unauthenticated`
+
+**Verification:** `npx tsc --noEmit` clean, ESLint clean, `python -c "from app.main import app"` OK, all imports verified.
+
+**Open:** Tests should be run with Docker (`pytest --cov`) for full verification including the new rate limit test.
+
 ## Session: Prompt 21 Monetization (Free + Pro) — 2026-08-23/24
 
 Implemented full monetization stack: Free + Pro (₹299/mo) subscription tiers with Razorpay integration, feature gating, 14-day trial, and admin tools.

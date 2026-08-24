@@ -21,7 +21,14 @@ from typing import Any
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.db.session import SessionLocal
+
+if settings.environment == "production":
+    raise RuntimeError(
+        "This script generates synthetic seed data and must NEVER run in production. "
+        "Set ENVIRONMENT to 'development' or 'staging' to proceed."
+    )
 from app.models.content import Announcement
 from app.models.core import Company
 from app.models.funds import MutualFund, NavHistory, Returns

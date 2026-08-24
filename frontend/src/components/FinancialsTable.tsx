@@ -187,7 +187,7 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
             }`}
             title="Toggle Common-Size (% of Revenue for Income, % of Total Assets for Balance Sheet)"
           >
-            📊 {isCommonSize ? "% Common-Size Active" : "% Common-Size"}
+            {isCommonSize ? "% Common-Size On" : "% Common-Size"}
           </button>
           <BasisToggle
             value={active}

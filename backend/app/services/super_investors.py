@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.core.disclaimers import SCREENING_DISCLAIMER
+from app.core.disclaimers import SCREENING_DISCLAIMER, SUPER_INVESTOR_DISCLAIMER
 
 SEBI_DISCLAIMER = SCREENING_DISCLAIMER
 
@@ -404,6 +404,7 @@ def get_super_investors_list() -> dict[str, Any]:
         "investors": summary_list,
         "total_investors_tracked": len(summary_list),
         "disclaimer": SEBI_DISCLAIMER,
+        "data_disclaimer": SUPER_INVESTOR_DISCLAIMER,
     }
 
 
@@ -416,5 +417,6 @@ def get_super_investor_detail(slug: str) -> dict[str, Any] | None:
             return {
                 "investor": inv,
                 "disclaimer": SEBI_DISCLAIMER,
+                "data_disclaimer": SUPER_INVESTOR_DISCLAIMER,
             }
     return None

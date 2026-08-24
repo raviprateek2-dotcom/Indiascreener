@@ -41,6 +41,7 @@ from app.api.deps import (
 )
 from app.core.disclaimers import SCREENING_DISCLAIMER
 from app.models.users import Account, Screen
+from app.services.rate_limit import check_tier_rate_limit
 from app.services.sanitize import sanitize_plain_text
 from app.services.screener import community
 from app.services.screener.dsl import DslParseError, get_metric_aliases, parse_dsl, render_dsl
@@ -353,7 +354,9 @@ def list_presets_with_live_counts(db: Session = Depends(get_db)) -> list[PresetW
     return results
 
 
-@router.post("/run", response_model=ScreenerRunResponse)
+@router.post(
+    "/run", response_model=ScreenerRunResponse, dependencies=[Depends(check_tier_rate_limit)]
+)
 def run_screen_endpoint(
     body: ScreenerRunRequest, db: Session = Depends(get_db)
 ) -> ScreenerRunResponse:
@@ -394,7 +397,12 @@ def _generate_unique_share_slug(db: Session) -> str:
     )
 
 
-@router.post("/share", response_model=ShareCreateResponse, status_code=201)
+@router.post(
+    "/share",
+    response_model=ShareCreateResponse,
+    status_code=201,
+    dependencies=[Depends(check_tier_rate_limit)],
+)
 def create_share(
     body: ShareCreateRequest,
     db: Session = Depends(get_db),
@@ -569,7 +577,7 @@ def report_screen(
     return {"message": "Report submitted for review"}
 
 
-@router.post("/export")
+@router.post("/export", dependencies=[Depends(check_tier_rate_limit)])
 def export_results(
     body: ExportRequest,
     db: Session = Depends(get_db),

@@ -3,27 +3,25 @@
 /**
  * The fundamental screener — BUILD_PLAN.md Prompt 4 + V2 Upgrade Phase 2.
  *
- * Upgrades:
- * - Sortable columns with ascending/descending toggles
- * - Cursor & offset pagination with configurable page size (25, 50, 100, All/250)
- * - Wider max-w-7xl data canvas
- * - Uses shared Button component
+ * Orchestrator: state management, query execution, and layout.
+ * Visual sub-components extracted to components/screener/.
  */
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
 import { Disclaimer } from "@/components/Disclaimer";
-import { FactorBubbleMatrix, type BubblePoint } from "@/components/FactorBubbleMatrix";
-import { MetricLabel } from "@/components/MetricLabel";
+import type { BubblePoint } from "@/components/FactorBubbleMatrix";
 import { RuleBuilder, ruleToCondition, type Rule } from "@/components/RuleBuilder";
 import { useSession } from "@/components/SessionProvider";
 import { SkeletonLines } from "@/components/Skeleton";
 import { StaleDataBanner } from "@/components/StaleDataBanner";
 import ProGate from "@/components/ProGate";
 import { TechnicalScannersPanel } from "@/components/TechnicalScannersPanel";
+import { ScreenerPresets } from "@/components/screener/ScreenerPresets";
+import { ScreenerResults } from "@/components/screener/ScreenerResults";
+import { ScreenerToolbar } from "@/components/screener/ScreenerToolbar";
 import { trackScreenRun, trackScreenExport, trackScreenShare } from "@/lib/analytics";
 import { formatIndianCurrencyScaled, formatRatio } from "@/lib/format";
 import {
@@ -119,13 +117,11 @@ export default function ScreenerPage() {
   const [makePublic, setMakePublic] = useState(false);
   const [sharing, setSharing] = useState(false);
 
-  // Sorting & Pagination state
   const [sortBy, setSortBy] = useState<string | null>("market_cap");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
 
-  // Dynamic Column Selector State
   const [selectedColumnKeys, setSelectedColumnKeys] = useState<string[]>(() => {
     if (typeof window !== "undefined") {
       try {
@@ -538,7 +534,6 @@ export default function ScreenerPage() {
         </p>
       </div>
 
-      {/* Top-Level Mode Tab Switcher */}
       <div className="flex items-center gap-2 border-b border-border/80 pb-2" role="tablist" aria-label="Screener Mode">
         <button
           type="button"
@@ -572,454 +567,181 @@ export default function ScreenerPage() {
         <TechnicalScannersPanel />
       ) : (
         <>
-          {presets.data && presets.data.length > 0 ? (
-        <section aria-labelledby="presets-heading" className="flex flex-col gap-2">
-          <h2 id="presets-heading" className="text-label uppercase text-text-secondary">
-            Start from a preset
-          </h2>
-          <div className="flex flex-wrap gap-2">
-            {presets.data.map((preset) => (
-              <button
-                key={preset.slug}
-                type="button"
-                onClick={() => {
-                  setRules(queryToRules(preset.query));
-                  setLogic(preset.query.logic === "OR" ? "OR" : "AND");
-                  setResult(null);
-                  setError(null);
-                  setPage(1);
-                }}
-                title={preset.description}
-                className="rounded border border-border px-3 py-1.5 text-label uppercase text-text-secondary transition-colors hover:text-text-primary hover:bg-surface press-scale"
-              >
-                {preset.name}
-              </button>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {isMobile ? (
-        <button
-          type="button"
-          onClick={() => setFilterSheetOpen(true)}
-          className="flex items-center justify-center gap-2 rounded-md border border-border px-4 py-2.5 text-body text-text-primary transition-colors hover:bg-elevated press-scale"
-        >
-          Filters{rules.length > 1 ? ` (${rules.length})` : ""}
-        </button>
-      ) : null}
-
-      {isMobile ? (
-        <BottomSheet
-          open={filterSheetOpen}
-          onClose={() => setFilterSheetOpen(false)}
-          title="Filters"
-        >
-          {rulesSection}
-        </BottomSheet>
-      ) : (
-        rulesSection
-      )}
-
-      {result ? (
-        <section aria-labelledby="results-heading" className="flex flex-col gap-4">
-          <StaleDataBanner refreshedAt={result.snapshot_refreshed_at} />
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <div className="flex items-baseline gap-3">
-              <h2
-                id="results-heading"
-                className="font-display text-card-heading text-text-primary"
-              >
-                {result.total_matched} match{result.total_matched === 1 ? "" : "es"}
-              </h2>
-              {result.total_matched > 0 ? (
-                <span className="text-label text-text-secondary">
-                  Showing {startRow}–{endRow}
-                </span>
-              ) : null}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-4">
-              {/* View Switcher: Table vs 2D Bubble Matrix */}
-              <div className="flex items-center rounded-lg border border-border bg-elevated/40 p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setViewMode("table")}
-                  className={`px-3 py-1 text-xs rounded-md font-medium transition-all press-scale ${
-                    viewMode === "table"
-                      ? "bg-accent text-accent-contrast shadow-sm"
-                      : "text-text-secondary hover:text-text-primary"
-                  }`}
-                >
-                  📊 Table
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("bubble")}
-                  className={`px-3 py-1 text-xs rounded-md font-medium transition-all press-scale ${
-                    viewMode === "bubble"
-                      ? "bg-accent text-accent-contrast shadow-sm"
-                      : "text-text-secondary hover:text-text-primary"
-                  }`}
-                >
-                  🎯 2D Bubble Matrix
-                </button>
-              </div>
-
-              {/* Page size picker */}
-              {viewMode === "table" && (
-                <div className="flex items-center gap-1.5 text-label text-text-secondary">
-                  <span>Per page:</span>
-                  {[25, 50, 100, 250, 500].map((size) => (
-                    <button
-                      key={size}
-                      type="button"
-                      onClick={() => handlePageSizeChange(size)}
-                      className={[
-                        "px-2 py-0.5 rounded text-label transition-colors press-scale",
-                        pageSize === size
-                          ? "bg-elevated text-text-primary border border-border font-medium"
-                          : "text-text-secondary hover:text-text-primary",
-                      ].join(" ")}
-                    >
-                      {size}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div className="flex items-center gap-2 relative">
-                {/* Columns dropdown toggle */}
-                <button
-                  type="button"
-                  onClick={() => setColumnPickerOpen((v) => !v)}
-                  className={`rounded border border-border px-2.5 py-1 text-label uppercase transition-colors press-scale flex items-center gap-1.5 ${
-                    columnPickerOpen ? "bg-accent text-white border-accent" : "text-text-secondary hover:text-text-primary hover:bg-surface"
-                  }`}
-                >
-                  <span>Columns ({activeColumns.length})</span>
-                  <span className="text-[10px]">▾</span>
-                </button>
-
-                {/* Columns Picker Popover */}
-                {columnPickerOpen && (
-                  <div className="absolute right-0 top-full mt-2 z-50 w-56 rounded-xl border border-border bg-surface p-3 shadow-xl flex flex-col gap-2">
-                    <div className="flex items-center justify-between border-b border-border/60 pb-2">
-                      <span className="text-xs font-bold text-text-primary">Customize Columns</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedColumnKeys(DEFAULT_COLUMN_KEYS);
-                          try {
-                            localStorage.removeItem("indiscreener_screener_cols");
-                          } catch {}
-                        }}
-                        className="text-[10px] text-accent hover:underline"
-                      >
-                        Reset
-                      </button>
-                    </div>
-                    <div className="flex flex-col gap-1.5 max-h-56 overflow-y-auto no-scrollbar py-1">
-                      {ALL_AVAILABLE_COLUMNS.map((col) => {
-                        const isChecked = selectedColumnKeys.includes(col.key);
-                        return (
-                          <label
-                            key={col.key}
-                            className="flex items-center gap-2 text-xs text-text-primary cursor-pointer hover:bg-surface-muted/60 p-1.5 rounded transition-colors"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={isChecked}
-                              onChange={() => toggleColumn(col.key)}
-                              className="rounded border-border accent-accent h-3.5 w-3.5"
-                            />
-                            <span>{col.label}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => handleExport("csv")}
-                  className="rounded border border-border px-2.5 py-1 text-label uppercase text-text-secondary transition-colors hover:text-text-primary hover:bg-surface press-scale"
-                >
-                  Export CSV
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleExport("xlsx")}
-                  className="rounded border border-border px-2.5 py-1 text-label uppercase text-text-secondary transition-colors hover:text-text-primary hover:bg-surface press-scale"
-                >
-                  Export Excel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShareFormOpen(true)}
-                  className="rounded border border-border px-2.5 py-1 text-label uppercase text-text-secondary transition-colors hover:text-text-primary hover:bg-surface press-scale"
-                >
-                  Share
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {shareFormOpen && !shareUrl ? (
-            <form
-              onSubmit={handleShareSubmit}
-              className="flex flex-col gap-3 rounded-md border border-border bg-surface px-4 py-4"
-            >
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="share-name" className="text-label uppercase text-text-secondary">
-                  Name
-                </label>
-                <input
-                  id="share-name"
-                  value={shareName}
-                  onChange={(e) => setShareName(e.target.value)}
-                  required
-                  maxLength={128}
-                  className="rounded-md border border-border bg-base px-3 py-2 text-body text-text-primary focus:border-accent focus:outline-none"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="share-description"
-                  className="text-label uppercase text-text-secondary"
-                >
-                  Description (optional)
-                </label>
-                <textarea
-                  id="share-description"
-                  value={shareDescription}
-                  onChange={(e) => setShareDescription(e.target.value)}
-                  maxLength={1000}
-                  rows={2}
-                  className="rounded-md border border-border bg-base px-3 py-2 text-body text-text-primary focus:border-accent focus:outline-none"
-                />
-              </div>
-              <label className="flex items-start gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={makePublic}
-                  disabled={sessionStatus !== "signed-in"}
-                  onChange={(e) => setMakePublic(e.target.checked)}
-                  className="mt-1"
-                />
-                <span className="text-body text-text-secondary">
-                  {sessionStatus === "signed-in" ? (
-                    "Make this public on the discover feed."
-                  ) : (
-                    <>
-                      Sign in to publish a screen to the discover feed — this
-                      link will stay private.
-                    </>
-                  )}
-                </span>
-              </label>
-              <div className="flex gap-2">
-                <Button
-                  type="submit"
-                  variant="primary"
-                  loading={sharing}
-                  disabled={!shareName.trim()}
-                >
-                  {sharing ? "Sharing…" : "Create link"}
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => setShareFormOpen(false)}
-                  disabled={sharing}
-                >
-                  Cancel
-                </Button>
-              </div>
-            </form>
-          ) : null}
-
-          {shareUrl ? (
-            <p className="rounded-md border border-border bg-surface px-4 py-3 text-body text-text-primary">
-              <span className="text-text-secondary">Shareable link: </span>
-              <code className="break-all font-mono text-accent">{shareUrl}</code>
-            </p>
-          ) : null}
-
-          {result.results.length === 0 ? (
-            <p className="rounded-md border border-border bg-surface px-4 py-6 text-body text-text-secondary">
-              {result.empty_state_hint ? (
-                <>
-                  No company matches those rules.{" "}
-                  <strong className="text-text-primary">
-                    {result.empty_state_hint.binding_display_name}
-                  </strong>{" "}
-                  is the most restrictive rule here
-                  {result.empty_state_hint.suggested_value !== undefined ? (
-                    <>
-                      {" "}
-                      — loosening it to around{" "}
-                      <strong className="text-text-primary">
-                        {result.empty_state_hint.suggested_value}
-                      </strong>{" "}
-                      would match {result.empty_state_hint.would_match} compan
-                      {result.empty_state_hint.would_match === 1 ? "y" : "ies"}.
-                    </>
-                  ) : (
-                    <>
-                      {" "}
-                      — removing it alone would match{" "}
-                      {result.empty_state_hint.would_match} compan
-                      {result.empty_state_hint.would_match === 1 ? "y" : "ies"}.
-                    </>
-                  )}
-                </>
-              ) : (
-                <>
-                  No company matches those rules. Try loosening one
-                  of them — this is a list of 1,000 companies, so narrow rules
-                  often match none.
-                </>
-              )}
-            </p>
-          ) : viewMode === "bubble" ? (
-            <FactorBubbleMatrix data={bubbleData} />
-          ) : (
-            <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-              <table className="w-full border-collapse text-table-cell">
-                <caption className="sr-only">
-                  Companies matching your rules, {result.returned} of{" "}
-                  {result.total_matched} shown.
-                </caption>
-                <thead>
-                  <tr className="border-b border-border text-left bg-base/50">
-                    <th scope="col" className="py-3 px-4 text-label uppercase text-text-secondary">
-                      Company
-                    </th>
-                    {activeColumns.map((column) => {
-                      const isSorted = sortBy === column.key;
-                      return (
-                        <th
-                          key={column.key}
-                          scope="col"
-                          aria-label={column.label}
-                          aria-sort={isSorted ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
-                          className="py-3 px-4 text-right text-label uppercase text-text-secondary select-none"
-                        >
-                          <div className="inline-flex items-center justify-end gap-1">
-                            <MetricLabel metric={column.key} label={column.label} />
-                            <button
-                              type="button"
-                              onClick={() => handleSort(column.key)}
-                              aria-label={`Sort by ${column.label}`}
-                              title={`Sort by ${column.label}`}
-                              className="inline-flex items-center justify-center p-0.5 rounded hover:bg-elevated hover:text-text-primary transition-colors cursor-pointer text-xs press-scale"
-                            >
-                              {isSorted ? (
-                                <span className="text-accent">{sortDir === "asc" ? "▲" : "▼"}</span>
-                              ) : (
-                                <span className="text-text-secondary/50 hover:text-text-secondary">⇅</span>
-                              )}
-                            </button>
-                          </div>
-                        </th>
-                      );
-                    })}
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.results.map((company) => (
-                    <tr
-                      key={String(company.symbol)}
-                      className="border-b border-border/40 last:border-b-0 hover:bg-base/30 transition-colors"
-                    >
-                      <th scope="row" className="py-3.5 px-4 text-left font-normal">
-                        <Link
-                          href={`/stocks/${String(company.symbol)}`}
-                          className="text-body text-text-primary font-medium underline decoration-border underline-offset-4 hover:decoration-accent hover:text-accent transition-colors"
-                        >
-                          {String(company.name ?? company.symbol)}
-                        </Link>
-                      </th>
-                      {activeColumns.map((column) => {
-                        const value = company[column.key];
-                        return (
-                          <td
-                            key={column.key}
-                            className={[
-                              "py-3.5 px-4 text-right tabular-nums",
-                              value === null || value === undefined
-                                ? "text-text-secondary"
-                                : "text-text-primary",
-                            ].join(" ")}
-                          >
-                            {typeof value === "number" ? column.format(value) : "—"}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          {presets.data && presets.data.length > 0 && (
+            <ScreenerPresets
+              presets={presets.data}
+              onSelect={(newRules, newLogic) => {
+                setRules(newRules);
+                setLogic(newLogic);
+                setResult(null);
+                setError(null);
+                setPage(1);
+              }}
+            />
           )}
 
-          {/* Pagination Controls */}
-          {result && totalPages > 1 ? (
-            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
-              <span className="text-label text-text-secondary">
-                Page {page} of {totalPages} ({result.total_matched} total matches)
-              </span>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={page <= 1 || running}
-                  onClick={() => handlePageChange(page - 1)}
-                >
-                  Previous
-                </Button>
-                <div className="flex items-center gap-1">
-                  {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                    let pageNum = i + 1;
-                    if (totalPages > 5 && page > 3) {
-                      pageNum = page - 3 + i + 1;
-                      if (pageNum > totalPages) {
-                        pageNum = totalPages - 4 + i;
-                      }
-                    }
-                    return (
-                      <button
-                        key={pageNum}
-                        type="button"
-                        onClick={() => handlePageChange(pageNum)}
-                        disabled={running}
-                        className={[
-                          "h-8 w-8 rounded text-label font-medium transition-all press-scale",
-                          page === pageNum
-                            ? "bg-accent text-[color:theme(colors.base)]"
-                            : "border border-border text-text-secondary hover:text-text-primary hover:bg-surface",
-                        ].join(" ")}
-                      >
-                        {pageNum}
-                      </button>
-                    );
-                  })}
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={page >= totalPages || running}
-                  onClick={() => handlePageChange(page + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
+          {isMobile ? (
+            <button
+              type="button"
+              onClick={() => setFilterSheetOpen(true)}
+              className="flex items-center justify-center gap-2 rounded-md border border-border px-4 py-2.5 text-body text-text-primary transition-colors hover:bg-elevated press-scale"
+            >
+              Filters{rules.length > 1 ? ` (${rules.length})` : ""}
+            </button>
           ) : null}
-        </section>
-      ) : null}
-      </>
+
+          {isMobile ? (
+            <BottomSheet
+              open={filterSheetOpen}
+              onClose={() => setFilterSheetOpen(false)}
+              title="Filters"
+            >
+              {rulesSection}
+            </BottomSheet>
+          ) : (
+            rulesSection
+          )}
+
+          {result ? (
+            <section aria-labelledby="results-heading" className="flex flex-col gap-4">
+              <StaleDataBanner refreshedAt={result.snapshot_refreshed_at} />
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <div className="flex items-baseline gap-3">
+                  <h2
+                    id="results-heading"
+                    className="font-display text-card-heading text-text-primary"
+                  >
+                    {result.total_matched} match{result.total_matched === 1 ? "" : "es"}
+                  </h2>
+                  {result.total_matched > 0 ? (
+                    <span className="text-label text-text-secondary">
+                      Showing {startRow}&ndash;{endRow}
+                    </span>
+                  ) : null}
+                </div>
+
+                <ScreenerToolbar
+                  result={result}
+                  viewMode={viewMode}
+                  onViewModeChange={setViewMode}
+                  pageSize={pageSize}
+                  onPageSizeChange={handlePageSizeChange}
+                  allColumns={ALL_AVAILABLE_COLUMNS}
+                  selectedColumnKeys={selectedColumnKeys}
+                  activeColumnCount={activeColumns.length}
+                  columnPickerOpen={columnPickerOpen}
+                  onColumnPickerToggle={() => setColumnPickerOpen((v) => !v)}
+                  onToggleColumn={toggleColumn}
+                  onResetColumns={() => {
+                    setSelectedColumnKeys(DEFAULT_COLUMN_KEYS);
+                    try {
+                      localStorage.removeItem("indiscreener_screener_cols");
+                    } catch {}
+                  }}
+                  onExport={handleExport}
+                  onShareOpen={() => setShareFormOpen(true)}
+                  running={running}
+                />
+              </div>
+
+              {shareFormOpen && !shareUrl ? (
+                <form
+                  onSubmit={handleShareSubmit}
+                  className="flex flex-col gap-3 rounded-md border border-border bg-surface px-4 py-4"
+                >
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="share-name" className="text-label uppercase text-text-secondary">
+                      Name
+                    </label>
+                    <input
+                      id="share-name"
+                      value={shareName}
+                      onChange={(e) => setShareName(e.target.value)}
+                      required
+                      maxLength={128}
+                      className="rounded-md border border-border bg-base px-3 py-2 text-body text-text-primary focus:border-accent focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label
+                      htmlFor="share-description"
+                      className="text-label uppercase text-text-secondary"
+                    >
+                      Description (optional)
+                    </label>
+                    <textarea
+                      id="share-description"
+                      value={shareDescription}
+                      onChange={(e) => setShareDescription(e.target.value)}
+                      maxLength={1000}
+                      rows={2}
+                      className="rounded-md border border-border bg-base px-3 py-2 text-body text-text-primary focus:border-accent focus:outline-none"
+                    />
+                  </div>
+                  <label className="flex items-start gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={makePublic}
+                      disabled={sessionStatus !== "signed-in"}
+                      onChange={(e) => setMakePublic(e.target.checked)}
+                      className="mt-1"
+                    />
+                    <span className="text-body text-text-secondary">
+                      {sessionStatus === "signed-in" ? (
+                        "Make this public on the discover feed."
+                      ) : (
+                        <>
+                          Sign in to publish a screen to the discover feed &mdash; this
+                          link will stay private.
+                        </>
+                      )}
+                    </span>
+                  </label>
+                  <div className="flex gap-2">
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      loading={sharing}
+                      disabled={!shareName.trim()}
+                    >
+                      {sharing ? "Sharing…" : "Create link"}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => setShareFormOpen(false)}
+                      disabled={sharing}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </form>
+              ) : null}
+
+              {shareUrl ? (
+                <p className="rounded-md border border-border bg-surface px-4 py-3 text-body text-text-primary">
+                  <span className="text-text-secondary">Shareable link: </span>
+                  <code className="break-all font-mono text-accent">{shareUrl}</code>
+                </p>
+              ) : null}
+
+              <ScreenerResults
+                result={result}
+                viewMode={viewMode}
+                activeColumns={activeColumns}
+                bubbleData={bubbleData}
+                sortBy={sortBy}
+                sortDir={sortDir}
+                onSort={handleSort}
+                page={page}
+                totalPages={totalPages}
+                startRow={startRow}
+                endRow={endRow}
+                onPageChange={handlePageChange}
+                running={running}
+              />
+            </section>
+          ) : null}
+        </>
       )}
 
       <Disclaimer />

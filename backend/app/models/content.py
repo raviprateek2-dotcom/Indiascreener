@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from sqlalchemy import DateTime, ForeignKey, String, Text
+from sqlalchemy import DateTime, ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -20,7 +20,10 @@ from app.db.base import Base
 
 class NewsArticle(Base):
     __tablename__ = "news_articles"
-    __table_args__ = {"schema": "content"}
+    __table_args__ = (
+        Index("ix_news_articles_symbol_published", "symbol", "published_at"),
+        {"schema": "content"},
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     symbol: Mapped[str | None] = mapped_column(ForeignKey("core.companies.symbol"))
@@ -33,7 +36,10 @@ class NewsArticle(Base):
 
 class Announcement(Base):
     __tablename__ = "announcements"
-    __table_args__ = {"schema": "content"}
+    __table_args__ = (
+        Index("ix_announcements_symbol_date", "symbol", "date"),
+        {"schema": "content"},
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     symbol: Mapped[str] = mapped_column(ForeignKey("core.companies.symbol"), nullable=False)

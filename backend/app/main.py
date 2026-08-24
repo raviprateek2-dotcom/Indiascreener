@@ -8,6 +8,7 @@ verifying per-user isolation (.../watchlist.py), security headers, and
 rate limiting. IndianAPI ingestion is still Prompt 3 — not here.
 """
 
+import logging
 from collections.abc import Generator
 from contextlib import contextmanager
 
@@ -117,10 +118,13 @@ def health() -> dict:
             db.execute(text("SELECT 1"))
         db_ok = True
     except Exception as exc:  # noqa: BLE001 - intentionally broad for a health check
-        db_error = str(exc)
+        logging.getLogger(__name__).error("Health check DB probe failed", exc_info=exc)
+        db_error = (
+            str(exc) if settings.environment == "development" else "Database connectivity failure"
+        )
 
     return {
-        "status": "ok",
+        "status": "ok" if db_ok else "degraded",
         "environment": settings.environment,
         "database_reachable": db_ok,
         "database_error": db_error,

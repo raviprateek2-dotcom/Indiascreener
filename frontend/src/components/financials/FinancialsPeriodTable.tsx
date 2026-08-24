@@ -66,7 +66,7 @@ export function FinancialsPeriodTable<T>({
   isCommonSize?: boolean;
 }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="scroll-momentum-x">
       <table className="w-full min-w-max border-collapse text-table-cell">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -95,11 +95,11 @@ export function FinancialsPeriodTable<T>({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.label} className="border-b border-border/40">
+            <tr key={row.label} className="border-b border-border/40 even:bg-elevated/20">
               <th
                 scope="row"
                 aria-label={row.label}
-                className="sticky left-0 bg-base py-2.5 pr-6 text-left font-normal text-text-secondary"
+                className="sticky left-0 bg-inherit py-2.5 pr-6 text-left font-normal text-text-secondary"
               >
                 <span className="flex items-center gap-2">
                   {row.metric ? (

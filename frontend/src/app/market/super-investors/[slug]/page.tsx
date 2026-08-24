@@ -212,6 +212,12 @@ export default async function SuperInvestorDetailPage({ params }: PageProps) {
         </div>
       </section>
 
+      {data.data_disclaimer && (
+        <div className="rounded-lg border border-accent/30 bg-accent/5 px-5 py-3 text-xs text-text-secondary leading-relaxed">
+          <span className="font-semibold text-accent">Data Notice:</span>{" "}
+          {data.data_disclaimer}
+        </div>
+      )}
       <Disclaimer text={data.disclaimer} />
     </main>
   );

@@ -1629,12 +1629,14 @@ export type SuperInvestorDetail = {
 export type SuperInvestorDetailResponse = {
   investor: SuperInvestorDetail;
   disclaimer: string;
+  data_disclaimer?: string;
 };
 
 export type SuperInvestorsResponse = {
   investors: SuperInvestorSummary[];
   total_investors_tracked: number;
   disclaimer: string;
+  data_disclaimer?: string;
 };
 
 export type MarketCorporateActionItem = {

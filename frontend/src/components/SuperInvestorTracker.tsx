@@ -246,6 +246,13 @@ export function SuperInvestorTracker({ data }: SuperInvestorTrackerProps) {
           </div>
         </div>
       )}
+
+      {data.data_disclaimer && (
+        <div className="rounded-lg border border-accent/30 bg-accent/5 px-4 py-2.5 text-xs text-text-secondary leading-relaxed">
+          <span className="font-semibold text-accent">Data Notice:</span>{" "}
+          {data.data_disclaimer}
+        </div>
+      )}
     </div>
   );
 }

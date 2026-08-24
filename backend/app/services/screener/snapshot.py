@@ -28,6 +28,8 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
+import time
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -51,6 +53,12 @@ from app.models.market_data import (
 
 CACHE_KEY = "screener:snapshot"
 CACHE_TTL_SECONDS = 60 * 60 * 12  # rebuilt after ingestion; 12h is just a safety net
+_REBUILD_LOCK_KEY = "lock:screener:snapshot:rebuild"
+_REBUILD_LOCK_TTL = 60  # seconds — generous ceiling for the build
+_REBUILD_POLL_INTERVAL = 0.1  # seconds
+_REBUILD_POLL_ATTEMPTS = 50  # 50 × 0.1s = 5s max wait
+
+log = logging.getLogger(__name__)
 INDEX_NAME = "NIFTY1000"
 
 # One row of _latest_n_per_symbol's output: field name -> its _coerce()d
@@ -802,14 +810,35 @@ def refresh_snapshot_cache(db: Session) -> int:
 
 def get_cached_snapshot(db: Session) -> tuple[list[dict], str | None]:
     """Returns (rows, refreshed_at_iso). Falls back to building fresh
-    (and caching it) on a cold cache rather than returning nothing."""
+    (and caching it) on a cold cache rather than returning nothing.
+
+    Uses a Redis distributed mutex to prevent thundering-herd stampedes
+    when the cache expires: only one caller rebuilds while others poll
+    for the result, falling back to a direct rebuild if the lock holder
+    crashes."""
     client = redis.from_url(settings.redis_url)
     cached = client.get(CACHE_KEY)
     if cached is not None:
         parsed = json.loads(cached)
         return parsed["rows"], parsed["refreshed_at"]
 
-    refresh_snapshot_cache(db)
+    acquired = client.set(_REBUILD_LOCK_KEY, "1", nx=True, ex=_REBUILD_LOCK_TTL)
+    if acquired:
+        try:
+            log.info("Snapshot cache miss — rebuilding (lock acquired)")
+            refresh_snapshot_cache(db)
+        finally:
+            client.delete(_REBUILD_LOCK_KEY)
+    else:
+        for _ in range(_REBUILD_POLL_ATTEMPTS):
+            time.sleep(_REBUILD_POLL_INTERVAL)
+            cached = client.get(CACHE_KEY)
+            if cached is not None:
+                parsed = json.loads(cached)
+                return parsed["rows"], parsed["refreshed_at"]
+        log.warning("Snapshot rebuild lock timed out — falling back to direct rebuild")
+        refresh_snapshot_cache(db)
+
     cached = client.get(CACHE_KEY)
     if cached is None:
         return [], None

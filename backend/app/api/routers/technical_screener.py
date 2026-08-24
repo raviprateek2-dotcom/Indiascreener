@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user_optional, get_db
 from app.core.disclaimers import SCREENING_DISCLAIMER
 from app.models.users import Account
+from app.services.rate_limit import check_tier_rate_limit
 from app.services.screener.snapshot import get_cached_snapshot
 from app.services.screener.sorting import sort_results
 from app.services.screener.technical_scanners import SCANNERS, SCANNERS_BY_SLUG
@@ -64,7 +65,9 @@ def list_scanners() -> list[ScannerPublic]:
     ]
 
 
-@router.post("/run", response_model=ScannerRunResponse)
+@router.post(
+    "/run", response_model=ScannerRunResponse, dependencies=[Depends(check_tier_rate_limit)]
+)
 def run_scanner(
     body: ScannerRunRequest,
     db: Session = Depends(get_db),

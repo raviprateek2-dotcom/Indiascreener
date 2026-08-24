@@ -395,8 +395,10 @@ def build_ipos(db: Session) -> dict:
     }
 
 
-def build_briefing(db: Session) -> dict:
-    cutoff = dt.datetime.now(dt.UTC) - dt.timedelta(days=BRIEFING_WINDOW_DAYS)
+def build_briefing(db: Session, *, now: dt.datetime | None = None) -> dict:
+    reference = now or dt.datetime.now(dt.UTC)
+    cutoff = reference - dt.timedelta(days=BRIEFING_WINDOW_DAYS)
+
     market_news = (
         db.query(NewsArticle)
         .filter(NewsArticle.symbol.is_(None), NewsArticle.published_at >= cutoff)
@@ -404,13 +406,50 @@ def build_briefing(db: Session) -> dict:
         .limit(BRIEFING_MARKET_LIMIT)
         .all()
     )
-    company_news = (
+
+    company_candidates = (
         db.query(NewsArticle)
         .filter(NewsArticle.symbol.is_not(None), NewsArticle.published_at >= cutoff)
         .order_by(NewsArticle.published_at.desc())
-        .limit(BRIEFING_COMPANY_LIMIT)
         .all()
     )
+    seen_symbols: set[str] = set()
+    company_news: list[NewsArticle] = []
+    for art in company_candidates:
+        if art.symbol in seen_symbols:
+            continue
+        seen_symbols.add(art.symbol)
+        company_news.append(art)
+        if len(company_news) >= BRIEFING_COMPANY_LIMIT:
+            break
+
+    all_articles = market_news + company_news
+    stale = len(all_articles) == 0
+
+    if stale:
+        market_news = (
+            db.query(NewsArticle)
+            .filter(NewsArticle.symbol.is_(None))
+            .order_by(NewsArticle.published_at.desc())
+            .limit(BRIEFING_MARKET_LIMIT)
+            .all()
+        )
+        company_candidates = (
+            db.query(NewsArticle)
+            .filter(NewsArticle.symbol.is_not(None))
+            .order_by(NewsArticle.published_at.desc())
+            .all()
+        )
+        seen_symbols = set()
+        company_news = []
+        for art in company_candidates:
+            if art.symbol in seen_symbols:
+                continue
+            seen_symbols.add(art.symbol)
+            company_news.append(art)
+            if len(company_news) >= BRIEFING_COMPANY_LIMIT:
+                break
+        all_articles = market_news + company_news
 
     def _article(art: NewsArticle) -> dict:
         return {
@@ -422,12 +461,10 @@ def build_briefing(db: Session) -> dict:
             "source_url": art.source_url or "",
         }
 
-    all_articles = market_news + company_news
     newest = max(
         (a.published_at for a in all_articles if a.published_at),
         default=None,
     )
-    stale = len(all_articles) == 0
 
     return {
         "market": [_article(a) for a in market_news],

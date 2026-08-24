@@ -14,7 +14,7 @@ import uuid
 from sqlalchemy.orm import Session
 
 from app.models.core import Company
-from app.models.market_data import DividendRecord, PriceHistory
+from app.models.market_data import DividendRecord, PriceHistory, ValuationHistory
 from app.models.portfolio import Transaction
 from app.models.users import Account
 from app.services.portfolio_analytics import (
@@ -27,8 +27,9 @@ def _make_user(db: Session, email: str = "zqtest@example.com") -> Account:
     user = Account(
         id=uuid.uuid4(),
         email=email,
-        hashed_password="fakehash",
+        password_hash="fakehash",
         is_active=True,
+        created_at=dt.datetime.now(dt.UTC),
     )
     db.add(user)
     db.commit()
@@ -37,8 +38,16 @@ def _make_user(db: Session, email: str = "zqtest@example.com") -> Account:
 
 def _seed_company(db: Session, symbol: str, sector: str = "IT", market_cap: float = 50000.0):
     if db.get(Company, symbol) is None:
-        db.add(Company(symbol=symbol, name=f"{symbol} Corp", sector=sector, market_cap=market_cap))
+        db.add(Company(symbol=symbol, name=f"{symbol} Corp", sector=sector))
         db.commit()
+    db.add(
+        ValuationHistory(
+            symbol=symbol,
+            date=dt.date.today(),
+            market_cap=market_cap,
+        )
+    )
+    db.commit()
 
 
 def _seed_prices(db: Session, symbol: str, num_days: int = 30, base_price: float = 100.0):

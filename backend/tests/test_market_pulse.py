@@ -125,8 +125,13 @@ def test_pulse_reports_each_section_separately(db: Session) -> None:
 def test_ipos_split_by_stored_status(db: Session) -> None:
     db.add_all(
         [
-            IpoData(company_name="ZQ Upcoming Ltd", status="upcoming", price_band="100-110"),
-            IpoData(company_name="ZQ Listed Ltd", status="listed"),
+            IpoData(
+                company_name="ZQ Upcoming Ltd",
+                status="upcoming",
+                price_band="100-110",
+                open_date=dt.date(2020, 1, 1),
+            ),
+            IpoData(company_name="ZQ Listed Ltd", status="listed", close_date=dt.date(2099, 1, 1)),
         ]
     )
     db.commit()
@@ -163,7 +168,7 @@ def test_commodities_return_only_the_latest_row_per_symbol(db: Session) -> None:
     )
     db.commit()
 
-    commodities = {c["symbol"]: c for c in market_pulse.build_commodities(db)}
+    commodities = {c["symbol"]: c for c in market_pulse.build_commodities(db)["commodities"]}
     # build_commodities groups by symbol with a "contracts" list — each contract
     # carries its own price. Since we inserted only two timestamps and the
     # "newer" one is picked, there's exactly one contract for ZQGOLD.

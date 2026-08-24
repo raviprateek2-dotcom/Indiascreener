@@ -119,26 +119,32 @@ def export_company_financial_model(db: Session, symbol: str) -> io.BytesIO:
         c.fill = header_fill
         c.font = header_font
         c.alignment = Alignment(horizontal="center" if col_num > 1 else "left")
-    f_score = forensics["piotroski_f_score"]["score"] or 0
-    f_cat = forensics["piotroski_f_score"]["category"]
-    z_score = forensics["altman_z_score"]["score"] or 0
-    z_zone = forensics["altman_z_score"]["zone"]
-    m_score = forensics["beneish_m_score"]["score"] or 0
-    m_risk = forensics["beneish_m_score"]["manipulation_risk"]
+    f_data = forensics.get("piotroski_f_score", {})
+    f_score = f_data.get("score") or 0
+    f_cat = f_data.get("category", "N/A")
+    z_data = forensics.get("altman_z_score", {})
+    z_score = z_data.get("score") or 0
+    z_zone = z_data.get("zone", "N/A")
+    m_data = forensics.get("beneish_m_score", {})
+    m_score = m_data.get("score") or 0
+    m_risk = m_data.get("manipulation_risk", "N/A")
 
-    dcf_fv = valuation["dcf_model"]["fair_value_per_share"]
-    dcf_wacc = valuation["dcf_model"]["wacc_pct"]
-    dcf_growth = valuation["dcf_model"]["assumed_growth_5y_pct"]
-    dcf_verdict = valuation["dcf_model"]["valuation_verdict"]
+    dcf = valuation["dcf_model"]
+    dcf_fv = dcf.get("fair_value_per_share", 0)
+    dcf_wacc = dcf.get("wacc_pct", 0)
+    dcf_growth = dcf.get("assumed_growth_5y_pct", 0)
+    dcf_verdict = dcf.get("valuation_verdict", "N/A")
 
-    rdcf_imp = valuation["reverse_dcf"]["implied_fcf_cagr_5y"]
-    rdcf_hist = valuation["reverse_dcf"]["historical_3y_cagr"]
-    rdcf_verdict = valuation["reverse_dcf"]["verdict"]
+    rdcf = valuation["reverse_dcf"]
+    rdcf_imp = rdcf.get("implied_fcf_cagr_5y", 0)
+    rdcf_hist = rdcf.get("historical_3y_cagr", 0)
+    rdcf_verdict = rdcf.get("verdict", "N/A")
 
-    gr_num = valuation["graham_and_lynch"]["graham_number"]
-    gr_disc = valuation["graham_and_lynch"]["graham_discount_pct"]
-    pl_fv = valuation["graham_and_lynch"]["peter_lynch_fair_value"]
-    pl_disc = valuation["graham_and_lynch"]["peter_lynch_discount_pct"]
+    gl = valuation["graham_and_lynch"]
+    gr_num = gl.get("graham_number", 0)
+    gr_disc = gl.get("graham_discount_pct", 0)
+    pl_fv = gl.get("peter_lynch_fair_value", 0)
+    pl_disc = gl.get("peter_lynch_discount_pct", 0)
 
     summary_rows = [
         ("Current Market Price (CMP)", f"₹{cmp_val:,.2f}", "Live NSE Quote", "Active Price"),

@@ -19,7 +19,7 @@ from app.services.corporate_actions_calendar import get_market_corporate_actions
 
 SYM_A = "ZQCALTEST"
 SYM_B = "ZQCALTEST2"
-TODAY = dt.date(2026, 8, 10)
+TODAY = dt.date.today()
 
 
 def _seed(db: Session) -> None:
@@ -52,7 +52,7 @@ def test_returns_upcoming_and_recent_corporate_actions(db: Session) -> None:
     )
     db.commit()
 
-    result = get_market_corporate_actions(db, days_ahead=45, days_past=90)
+    result = get_market_corporate_actions(db, days_ahead=45, days_past=90, limit=5000)
     items = result["corporate_actions"]
     symbols = {i["symbol"] for i in items}
 
@@ -81,7 +81,7 @@ def test_includes_dividend_records(db: Session) -> None:
     )
     db.commit()
 
-    result = get_market_corporate_actions(db, days_ahead=45, days_past=90)
+    result = get_market_corporate_actions(db, days_ahead=45, days_past=90, limit=5000)
     div_items = [
         i for i in result["corporate_actions"] if i["symbol"] == SYM_A and "12.50" in i["details"]
     ]
@@ -105,7 +105,7 @@ def test_deduplicates_corporate_actions(db: Session) -> None:
     )
     db.commit()
 
-    result = get_market_corporate_actions(db, days_ahead=45, days_past=90)
+    result = get_market_corporate_actions(db, days_ahead=45, days_past=90, limit=5000)
     split_items = [
         i
         for i in result["corporate_actions"]
@@ -148,7 +148,7 @@ def test_summary_counts_are_accurate(db: Session) -> None:
     )
     db.commit()
 
-    result = get_market_corporate_actions(db, days_ahead=45, days_past=90)
+    result = get_market_corporate_actions(db, days_ahead=45, days_past=90, limit=5000)
     summary = result["summary"]
 
     zq_items = [i for i in result["corporate_actions"] if i["symbol"] in (SYM_A, SYM_B)]

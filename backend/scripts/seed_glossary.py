@@ -1648,8 +1648,116 @@ GLOSSARY_BATCH_5: list[dict[str, str]] = [
     },
 ]
 
+GLOSSARY_BATCH_6: list[dict[str, str]] = [
+    {
+        "term": "Target Price (Mean)",
+        "slug": "target_price_mean",
+        "category": "analyst",
+        "short_definition": (
+            "The average of analyst price-estimate consensus for a company's "
+            "shares, sourced from third-party data."
+        ),
+        "long_explanation": (
+            "The arithmetic mean of individual analyst forward price estimates "
+            "for a company's shares, as reported by the data provider. Each "
+            "estimate represents that analyst's published view of what the "
+            "share price will be over a forward period, typically 12 months. "
+            "This figure is a third-party analyst estimate, not a "
+            "recommendation or prediction by this platform."
+        ),
+    },
+    {
+        "term": "Target Price Upside",
+        "slug": "target_upside_pct",
+        "category": "analyst",
+        "short_definition": (
+            "The percentage difference between the mean analyst consensus "
+            "estimate and the current share price."
+        ),
+        "long_explanation": (
+            "Calculated as (mean analyst estimate minus current close) divided "
+            "by current close, expressed as a percentage. A positive value "
+            "means the consensus estimate is above the current price; a "
+            "negative value means it is below. This figure is derived from "
+            "third-party analyst estimates, not a recommendation or prediction "
+            "by this platform."
+        ),
+    },
+    {
+        "term": "Analyst Coverage Count",
+        "slug": "analyst_count",
+        "category": "analyst",
+        "short_definition": (
+            "The number of analysts currently covering a company with "
+            "published estimates, as reported by the data provider."
+        ),
+        "long_explanation": (
+            "The count of individual analysts who have published an estimate "
+            "or rating for a company, as reported by the data provider. A "
+            "higher count generally indicates broader institutional coverage. "
+            "This figure reflects third-party analyst activity, not an "
+            "assessment by this platform."
+        ),
+    },
+    {
+        "term": "Analyst Positive %",
+        "slug": "analyst_buy_pct",
+        "category": "analyst",
+        "short_definition": (
+            "The percentage of covering analysts whose current recommendation "
+            "is classified as positive or equivalent by the data provider."
+        ),
+        "long_explanation": (
+            "The proportion of analysts covering a company whose most recent "
+            "published recommendation is classified as positive (the most "
+            "favourable category) by the data provider, expressed as a "
+            "percentage of total covering analysts. This figure summarises "
+            "third-party analyst opinions, not a recommendation by this "
+            "platform."
+        ),
+    },
+    {
+        "term": "Analyst Rating Score",
+        "slug": "mean_rating",
+        "category": "analyst",
+        "short_definition": (
+            "The average analyst recommendation on a 1-to-5 scale where 1 is "
+            "the most positive and 5 is the least positive."
+        ),
+        "long_explanation": (
+            "Each covering analyst's recommendation is mapped to a numeric "
+            "scale (1 = most positive, 2 = positive, 3 = neutral, 4 = "
+            "negative, 5 = most negative) and averaged across all covering "
+            "analysts. A lower value indicates a more favourable consensus. "
+            "This figure summarises third-party analyst opinions, not a "
+            "recommendation by this platform."
+        ),
+    },
+    {
+        "term": "Return Volatility (Std Dev)",
+        "slug": "risk_volatility_std_dev",
+        "category": "analyst",
+        "short_definition": (
+            "The standard deviation of a company's historical daily returns, "
+            "as reported by the data provider's risk metrics."
+        ),
+        "long_explanation": (
+            "A measure of the dispersion of daily price returns over a "
+            "historical period, as calculated and reported by the data "
+            "provider. A higher standard deviation indicates larger day-to-day "
+            "return variability over that period. This figure describes past "
+            "price behaviour and does not predict future movement."
+        ),
+    },
+]
+
 GLOSSARY_TERMS: list[dict[str, str]] = (
-    GLOSSARY_BATCH_1 + GLOSSARY_BATCH_2 + GLOSSARY_BATCH_3 + GLOSSARY_BATCH_4 + GLOSSARY_BATCH_5
+    GLOSSARY_BATCH_1
+    + GLOSSARY_BATCH_2
+    + GLOSSARY_BATCH_3
+    + GLOSSARY_BATCH_4
+    + GLOSSARY_BATCH_5
+    + GLOSSARY_BATCH_6
 )
 
 db = SessionLocal()

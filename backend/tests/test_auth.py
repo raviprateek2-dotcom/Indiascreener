@@ -76,6 +76,14 @@ def test_login_with_wrong_password_rejected(client: TestClient) -> None:
 
 
 def test_login_rate_limit_kicks_in_after_repeated_failures(client: TestClient) -> None:
+    import redis
+
+    from app.core.config import settings
+
+    r = redis.from_url(settings.redis_url)
+    for key in r.keys("LIMITER*login*"):
+        r.delete(key)
+
     _signup(client)
     client.cookies.clear()
     # settings.rate_limit_login defaults to "5/minute" — the 6th attempt

@@ -24,23 +24,21 @@ def _seed_company(db: Session, symbol: str = "ZQEXCEL") -> Company:
         name=f"{symbol} Corp",
         sector="Information Technology",
         industry="Software",
-        market_cap=50000.0,
-        current_price=1250.0,
-        pe=22.5,
     )
     db.add(company)
     db.commit()
     return company
 
 
-def _seed_annual(db: Session, symbol: str = "ZQEXCEL", fiscal_year: int = 2025) -> Annual:
+def _seed_annual(db: Session, symbol: str = "ZQEXCEL", fiscal_year: str = "2024-2025") -> Annual:
     annual = Annual(
         symbol=symbol,
         fiscal_year=fiscal_year,
+        basis="consolidated",
         revenue=10000.0,
         operating_profit=2500.0,
         opm_pct=25.0,
-        pbt=2200.0,
+        income_before_tax=2200.0,
         net_profit=1800.0,
         eps=45.0,
         total_equity=12000.0,
@@ -49,7 +47,7 @@ def _seed_annual(db: Session, symbol: str = "ZQEXCEL", fiscal_year: int = 2025) 
         roce=18.5,
         debt_to_equity=0.12,
         operating_cash_flow=2000.0,
-        free_cash_flow=1600.0,
+        fcf=1600.0,
     )
     db.add(annual)
     db.commit()
@@ -92,16 +90,16 @@ def test_export_summary_sheet_content(db: Session):
 def test_export_financials_sheet_has_year_columns(db: Session):
     """Financial Statements sheet includes FY columns matching seeded annual data."""
     _seed_company(db, "ZQFY")
-    _seed_annual(db, "ZQFY", fiscal_year=2024)
-    _seed_annual(db, "ZQFY", fiscal_year=2025)
+    _seed_annual(db, "ZQFY", fiscal_year="2023-2024")
+    _seed_annual(db, "ZQFY", fiscal_year="2024-2025")
 
     stream = export_company_financial_model(db, "ZQFY")
     wb = openpyxl.load_workbook(stream)
     ws = wb["10Y Financial Statements"]
 
     header_values = [cell.value for cell in ws[1]]
-    assert "FY24" in header_values
-    assert "FY25" in header_values
+    assert "FY2023-2024" in header_values
+    assert "FY2024-2025" in header_values
     assert "Financial Line Item (₹ Cr)" in header_values
 
 

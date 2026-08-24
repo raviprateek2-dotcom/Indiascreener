@@ -35,7 +35,7 @@ def compute_portfolio_analytics(db: Session, user_id: uuid_module.UUID) -> dict[
     """
     holdings_data = compute_holdings(db, user_id)
     holdings = holdings_data.get("holdings", [])
-    total_market_value = float(holdings_data.get("total_market_value", 0.0))
+    total_market_value = float(holdings_data.get("total_market_value") or 0.0)
 
     if not holdings or total_market_value <= 0:
         return {

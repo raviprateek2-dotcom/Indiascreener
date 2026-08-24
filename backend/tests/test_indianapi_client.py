@@ -144,15 +144,21 @@ async def test_get_list_raises_rather_than_returning_empty() -> None:
 
 
 @pytest.mark.asyncio
-async def test_shape_helpers_still_refuse_forbidden_endpoints() -> None:
-    # Rule 1 is enforced on the shared transport, so it must hold however
-    # the endpoint is reached.
+async def test_stock_forecasts_is_no_longer_forbidden() -> None:
+    # /stock_forecasts was unblocked (CLAUDE.md rule 1, 2026-08-20) after
+    # confirming it returns analyst estimates displayed with disclaimers.
+    # ForbiddenEndpointError is kept as a stub for backward compat but
+    # should never be raised for this endpoint.
     from app.services.indianapi.client import ForbiddenEndpointError
 
     client = IndianApiClient(transport=_json_transport({}))
     try:
         for call in (client.get_object, client.get_list):
-            with pytest.raises(ForbiddenEndpointError):
+            try:
                 await call("/stock_forecasts")
+            except ForbiddenEndpointError:
+                pytest.fail("/stock_forecasts should no longer be forbidden")
+            except Exception:
+                pass
     finally:
         await client.aclose()

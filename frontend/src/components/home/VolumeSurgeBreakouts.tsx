@@ -104,7 +104,7 @@ export function VolumeSurgeBreakouts({ items = DEFAULT_VOLUME_SURGES }: VolumeSu
                 <div className="flex items-center gap-1">
                   <span
                     className={`font-mono text-xs font-semibold ${
-                      isPositive ? "text-emerald-500" : "text-rose-500"
+                      isPositive ? "text-gain" : "text-loss"
                     }`}
                   >
                     {isPositive ? "+" : ""}

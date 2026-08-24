@@ -9,23 +9,23 @@ interface SegmentalRevenueBreakdownProps {
 }
 
 const SEGMENT_COLORS = [
-  "bg-blue-500",
-  "bg-emerald-500",
-  "bg-amber-500",
-  "bg-purple-500",
-  "bg-rose-500",
-  "bg-cyan-500",
-  "bg-indigo-500",
+  "bg-avatar-1",
+  "bg-avatar-2",
+  "bg-avatar-3",
+  "bg-avatar-4",
+  "bg-avatar-5",
+  "bg-avatar-6",
+  "bg-avatar-7",
 ];
 
 const SEGMENT_BG_HOVER = [
-  "border-blue-500/40 bg-blue-500/10",
-  "border-emerald-500/40 bg-emerald-500/10",
-  "border-amber-500/40 bg-amber-500/10",
-  "border-purple-500/40 bg-purple-500/10",
-  "border-rose-500/40 bg-rose-500/10",
-  "border-cyan-500/40 bg-cyan-500/10",
-  "border-indigo-500/40 bg-indigo-500/10",
+  "border-avatar-1/40 bg-avatar-1/10",
+  "border-avatar-2/40 bg-avatar-2/10",
+  "border-avatar-3/40 bg-avatar-3/10",
+  "border-avatar-4/40 bg-avatar-4/10",
+  "border-avatar-5/40 bg-avatar-5/10",
+  "border-avatar-6/40 bg-avatar-6/10",
+  "border-avatar-7/40 bg-avatar-7/10",
 ];
 
 export function SegmentalRevenueBreakdown({ data }: SegmentalRevenueBreakdownProps) {
@@ -170,7 +170,7 @@ export function SegmentalRevenueBreakdown({ data }: SegmentalRevenueBreakdownPro
                   </td>
                   <td
                     className={`py-2.5 px-3 text-right font-mono font-bold ${
-                      isPositiveGrowth ? "text-emerald-400" : "text-rose-400"
+                      isPositiveGrowth ? "text-gain" : "text-loss"
                     }`}
                   >
                     {isPositiveGrowth ? `+${seg.yoy_growth_pct}%` : `${seg.yoy_growth_pct}%`}

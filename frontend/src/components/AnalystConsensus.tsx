@@ -71,35 +71,35 @@ export function AnalystConsensus({ consensus }: AnalystConsensusProps) {
           {sbPct > 0 && (
             <div
               style={{ width: `${sbPct}%` }}
-              className="bg-emerald-500 transition-all"
+              className="bg-consensus-strong-buy transition-all"
               title={`Strong Buy: ${strongBuy} (${sbPct}%)`}
             />
           )}
           {bPct > 0 && (
             <div
               style={{ width: `${bPct}%` }}
-              className="bg-teal-400 transition-all"
+              className="bg-consensus-buy transition-all"
               title={`Buy: ${buy} (${bPct}%)`}
             />
           )}
           {hPct > 0 && (
             <div
               style={{ width: `${hPct}%` }}
-              className="bg-amber-400 transition-all"
+              className="bg-consensus-hold transition-all"
               title={`Hold: ${hold} (${hPct}%)`}
             />
           )}
           {sPct > 0 && (
             <div
               style={{ width: `${sPct}%` }}
-              className="bg-red-400 transition-all"
+              className="bg-consensus-sell transition-all"
               title={`Sell: ${sell} (${sPct}%)`}
             />
           )}
           {ssPct > 0 && (
             <div
               style={{ width: `${ssPct}%` }}
-              className="bg-rose-600 transition-all"
+              className="bg-consensus-strong-sell transition-all"
               title={`Strong Sell: ${strongSell} (${ssPct}%)`}
             />
           )}
@@ -108,27 +108,27 @@ export function AnalystConsensus({ consensus }: AnalystConsensusProps) {
         {/* Legend with Counts */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1">
           <div className="flex items-center gap-1.5 text-xs">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0" />
+            <span className="h-2.5 w-2.5 rounded-full bg-consensus-strong-buy shrink-0" />
             <span className="text-text-secondary">Strong Buy:</span>
             <span className="font-semibold text-text-primary">{strongBuy}</span>
           </div>
           <div className="flex items-center gap-1.5 text-xs">
-            <span className="h-2.5 w-2.5 rounded-full bg-teal-400 shrink-0" />
+            <span className="h-2.5 w-2.5 rounded-full bg-consensus-buy shrink-0" />
             <span className="text-text-secondary">Buy:</span>
             <span className="font-semibold text-text-primary">{buy}</span>
           </div>
           <div className="flex items-center gap-1.5 text-xs">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-400 shrink-0" />
+            <span className="h-2.5 w-2.5 rounded-full bg-consensus-hold shrink-0" />
             <span className="text-text-secondary">Hold:</span>
             <span className="font-semibold text-text-primary">{hold}</span>
           </div>
           <div className="flex items-center gap-1.5 text-xs">
-            <span className="h-2.5 w-2.5 rounded-full bg-red-400 shrink-0" />
+            <span className="h-2.5 w-2.5 rounded-full bg-consensus-sell shrink-0" />
             <span className="text-text-secondary">Sell:</span>
             <span className="font-semibold text-text-primary">{sell}</span>
           </div>
           <div className="flex items-center gap-1.5 text-xs">
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-600 shrink-0" />
+            <span className="h-2.5 w-2.5 rounded-full bg-consensus-strong-sell shrink-0" />
             <span className="text-text-secondary">Strong Sell:</span>
             <span className="font-semibold text-text-primary">{strongSell}</span>
           </div>

@@ -173,7 +173,7 @@ export function CommodityEquityMatrix() {
       {/* Header */}
       <div className="flex flex-col gap-1 border-b border-border/60 pb-4">
         <div className="flex items-center gap-2">
-          <span className="flex h-2.5 w-2.5 rounded-full bg-amber-500 animate-pulse" />
+          <span className="flex h-2.5 w-2.5 rounded-full bg-accent animate-pulse" />
           <h3 className="text-base font-bold text-text-primary tracking-tight">
             Commodity-Equity Impact Matrix™
           </h3>
@@ -219,26 +219,26 @@ export function CommodityEquityMatrix() {
         {/* Beneficiaries / Positive Tailwinds */}
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            <h4 className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
+            <span className="h-2 w-2 rounded-full bg-gain" />
+            <h4 className="text-xs font-bold text-gain uppercase tracking-wider">
               Tailwinds & Beneficiaries (Price ↑)
             </h4>
           </div>
 
           <div className="flex flex-col gap-3">
             {selectedCommodity.beneficiaries.map((b) => (
-              <div key={b.sector} className="p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/5 flex flex-col gap-2.5">
+              <div key={b.sector} className="p-4 rounded-xl border border-gain/20 bg-gain/5 flex flex-col gap-2.5">
                 <div>
                   <span className="font-bold text-text-primary text-xs block">{b.sector}</span>
                   <p className="text-[11px] text-text-secondary mt-0.5">{b.rationale}</p>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5 pt-1 border-t border-emerald-500/15">
+                <div className="flex flex-wrap gap-1.5 pt-1 border-t border-gain/15">
                   {b.tickers.map((t) => (
                     <Link
                       key={t.symbol}
                       href={`/stocks/${t.symbol}`}
-                      className="px-2 py-1 rounded bg-surface border border-border text-xs font-mono font-bold text-text-primary hover:border-emerald-500/40 hover:text-emerald-400 transition-colors"
+                      className="px-2 py-1 rounded bg-surface border border-border text-xs font-mono font-bold text-text-primary hover:border-gain/40 hover:text-gain transition-colors"
                     >
                       {t.symbol}
                     </Link>
@@ -252,26 +252,26 @@ export function CommodityEquityMatrix() {
         {/* Headwinds / Margin Pressure */}
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-rose-500" />
-            <h4 className="text-xs font-bold text-rose-400 uppercase tracking-wider">
+            <span className="h-2 w-2 rounded-full bg-loss" />
+            <h4 className="text-xs font-bold text-loss uppercase tracking-wider">
               Headwinds & Margin Pressure (Price ↑)
             </h4>
           </div>
 
           <div className="flex flex-col gap-3">
             {selectedCommodity.headwinds.map((h) => (
-              <div key={h.sector} className="p-4 rounded-xl border border-rose-500/20 bg-rose-500/5 flex flex-col gap-2.5">
+              <div key={h.sector} className="p-4 rounded-xl border border-loss/20 bg-loss/5 flex flex-col gap-2.5">
                 <div>
                   <span className="font-bold text-text-primary text-xs block">{h.sector}</span>
                   <p className="text-[11px] text-text-secondary mt-0.5">{h.rationale}</p>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5 pt-1 border-t border-rose-500/15">
+                <div className="flex flex-wrap gap-1.5 pt-1 border-t border-loss/15">
                   {h.tickers.map((t) => (
                     <Link
                       key={t.symbol}
                       href={`/stocks/${t.symbol}`}
-                      className="px-2 py-1 rounded bg-surface border border-border text-xs font-mono font-bold text-text-primary hover:border-rose-500/40 hover:text-rose-400 transition-colors"
+                      className="px-2 py-1 rounded bg-surface border border-border text-xs font-mono font-bold text-text-primary hover:border-loss/40 hover:text-loss transition-colors"
                     >
                       {t.symbol}
                     </Link>

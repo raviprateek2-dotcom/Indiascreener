@@ -79,21 +79,21 @@ export function BulkBlockDealsWidget({ data }: BulkBlockDealsWidgetProps) {
           <span className="text-[11px] text-text-secondary">Universe institutional activity</span>
         </div>
 
-        <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 flex flex-col gap-1">
-          <span className="text-[11px] font-semibold uppercase text-emerald-400">
+        <div className="p-4 rounded-xl border border-gain/30 bg-gain/5 flex flex-col gap-1">
+          <span className="text-[11px] font-semibold uppercase text-gain">
             Total Institutional Buy Value
           </span>
-          <div className="text-2xl font-bold font-mono text-emerald-400">
+          <div className="text-2xl font-bold font-mono text-gain">
             ₹{summary.total_buy_value_cr.toLocaleString()} Cr
           </div>
           <span className="text-[11px] text-text-secondary">Accumulation volume</span>
         </div>
 
-        <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/5 flex flex-col gap-1">
-          <span className="text-[11px] font-semibold uppercase text-rose-400">
+        <div className="p-4 rounded-xl border border-loss/30 bg-loss/5 flex flex-col gap-1">
+          <span className="text-[11px] font-semibold uppercase text-loss">
             Total Institutional Sell Value
           </span>
-          <div className="text-2xl font-bold font-mono text-rose-400">
+          <div className="text-2xl font-bold font-mono text-loss">
             ₹{summary.total_sell_value_cr.toLocaleString()} Cr
           </div>
           <span className="text-[11px] text-text-secondary">Distribution volume</span>
@@ -105,7 +105,7 @@ export function BulkBlockDealsWidget({ data }: BulkBlockDealsWidgetProps) {
           </span>
           <div
             className={`text-2xl font-bold font-mono ${
-              summary.net_institutional_flow_cr >= 0 ? "text-emerald-400" : "text-rose-400"
+              summary.net_institutional_flow_cr >= 0 ? "text-gain" : "text-loss"
             }`}
           >
             {summary.net_institutional_flow_cr >= 0 ? "+" : ""}
@@ -209,10 +209,10 @@ export function BulkBlockDealsWidget({ data }: BulkBlockDealsWidgetProps) {
                     <span
                       className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                         deal.deal_type === "BULK"
-                          ? "bg-purple-500/10 text-purple-400 border border-purple-500/20"
+                          ? "bg-series-4/10 text-series-4 border border-series-4/20"
                           : deal.deal_type === "BLOCK"
-                            ? "bg-blue-500/10 text-blue-400 border border-blue-500/20"
-                            : "bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                            ? "bg-info/10 text-info border border-info/20"
+                            : "bg-accent/10 text-accent border border-accent/20"
                       }`}
                     >
                       {deal.deal_type.replace("_", " ")}
@@ -225,8 +225,8 @@ export function BulkBlockDealsWidget({ data }: BulkBlockDealsWidgetProps) {
                     <span
                       className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                         deal.action === "BUY"
-                          ? "bg-emerald-500/10 text-emerald-400"
-                          : "bg-rose-500/10 text-rose-400"
+                          ? "bg-gain/10 text-gain"
+                          : "bg-loss/10 text-loss"
                       }`}
                     >
                       {deal.action}

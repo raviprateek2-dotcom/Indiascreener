@@ -18,6 +18,10 @@ vi.mock("@/lib/session", async (importOriginal) => {
   return { ...actual, ...mocks };
 });
 
+vi.mock("@/lib/subscription", () => ({
+  useSubscription: () => ({ isPro: true, tier: "pro", loading: false }),
+}));
+
 const USER = {
   id: "1",
   email: "a@example.com",

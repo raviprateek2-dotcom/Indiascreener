@@ -101,53 +101,31 @@ export function CompareRebasedChart({ data, onRangeChange, activeRange = "1y" }:
 
   return (
     <div
-      style={{
-        borderRadius: "var(--radius-lg, 12px)",
-        border: "1px solid rgb(var(--color-border))",
-        background: "rgb(var(--color-surface))",
-        padding: "1.25rem",
-        display: "flex",
-        flexDirection: "column",
-        gap: "1rem",
-      }}
+      className="rounded-xl border border-border bg-surface p-5 flex flex-col gap-4 shadow-sm"
       data-testid="compare-rebased-chart"
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>
+          <h3 className="text-base font-bold text-text-primary">
             Normalized Relative Performance (Base = 100)
           </h3>
-          <p style={{ margin: "0.2rem 0 0", fontSize: "0.78rem", color: "rgb(var(--color-text-secondary))" }}>
+          <p className="text-xs text-text-secondary mt-0.5">
             Rebased multi-asset price trajectory vs Nifty 500 benchmark
           </p>
         </div>
 
         {onRangeChange && (
-          <div
-            style={{
-              display: "inline-flex",
-              padding: "0.2rem",
-              borderRadius: "8px",
-              background: "rgb(var(--color-base))",
-              border: "1px solid rgb(var(--color-border))",
-              gap: "0.2rem",
-            }}
-          >
+          <div className="inline-flex rounded-lg border border-border bg-base p-1 gap-1">
             {ranges.map((r) => (
               <button
                 key={r.key}
                 type="button"
                 onClick={() => onRangeChange(r.key)}
-                style={{
-                  padding: "0.25rem 0.55rem",
-                  borderRadius: "5px",
-                  border: "none",
-                  fontSize: "0.72rem",
-                  fontWeight: activeRange === r.key ? 700 : 500,
-                  background: activeRange === r.key ? "rgb(var(--color-accent))" : "transparent",
-                  color: activeRange === r.key ? "rgb(var(--color-base))" : "rgb(var(--color-text-secondary))",
-                  cursor: "pointer",
-                }}
+                className={`px-2.5 py-1 rounded text-xs font-semibold transition-all press-scale ${
+                  activeRange === r.key
+                    ? "bg-accent text-accent-contrast shadow-xs"
+                    : "text-text-secondary hover:text-text-primary"
+                }`}
               >
                 {r.label}
               </button>
@@ -156,28 +134,18 @@ export function CompareRebasedChart({ data, onRangeChange, activeRange = "1y" }:
         )}
       </div>
 
-      <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap", alignItems: "center" }}>
+      <div className="flex flex-wrap items-center gap-3">
         {allSymbols.map((sym, idx) => {
           const color = PALETTE[idx % PALETTE.length];
           const ret = returns[sym] ?? 0;
           return (
             <div
               key={sym}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "0.4rem",
-                padding: "0.25rem 0.5rem",
-                borderRadius: "6px",
-                background: "rgb(var(--color-base))",
-                border: "1px solid rgb(var(--color-border))",
-                fontSize: "0.75rem",
-                fontWeight: 600,
-              }}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-base border border-border text-xs font-semibold"
             >
-              <span style={{ width: "10px", height: "10px", borderRadius: "50%", background: color }} />
-              <span style={{ color: "rgb(var(--color-text-primary))" }}>{sym}</span>
-              <span style={{ color: ret >= 0 ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))", fontWeight: 700 }}>
+              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: color }} />
+              <span className="text-text-primary">{sym}</span>
+              <span className={`font-bold font-mono ${ret >= 0 ? "text-gain" : "text-loss"}`}>
                 {ret >= 0 ? `+${ret.toFixed(1)}%` : `${ret.toFixed(1)}%`}
               </span>
             </div>
@@ -185,10 +153,10 @@ export function CompareRebasedChart({ data, onRangeChange, activeRange = "1y" }:
         })}
       </div>
 
-      <div style={{ width: "100%", overflowX: "auto" }}>
+      <div className="w-full overflow-x-auto">
         <svg
           viewBox={`0 0 ${chartData.width} ${chartData.height}`}
-          style={{ width: "100%", height: "auto", minWidth: "500px", display: "block" }}
+          className="w-full h-auto min-w-[500px] block"
           onMouseMove={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
             const mouseX = e.clientX - rect.left;
@@ -249,18 +217,7 @@ export function CompareRebasedChart({ data, onRangeChange, activeRange = "1y" }:
       </div>
 
       {activePoint && (
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "0.85rem",
-            padding: "0.45rem 0.75rem",
-            borderRadius: "6px",
-            background: "rgb(var(--color-base))",
-            border: "1px solid rgb(var(--color-border))",
-            fontSize: "0.72rem",
-          }}
-        >
+        <div className="flex flex-wrap gap-3.5 px-3 py-1.5 rounded-md bg-base border border-border text-xs">
           <span>Date: <strong>{activePoint.date}</strong></span>
           {allSymbols.map((sym, idx) => {
             const val = activePoint[sym];

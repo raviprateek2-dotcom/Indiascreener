@@ -143,7 +143,7 @@ export function CompanyActions({ symbol, name }: { symbol: string; name: string 
               : `Add ${name} to your watchlist`
           }
           className={[
-            "rounded-md px-4 py-2 text-body transition-colors",
+            "rounded-md px-4 py-2 text-body transition-colors min-h-[44px] flex items-center justify-center",
             effectivelyMobile ? "flex-1" : "",
             optimisticEntry
               ? "border border-border text-text-primary hover:bg-elevated"
@@ -166,11 +166,21 @@ export function CompanyActions({ symbol, name }: { symbol: string; name: string 
         <Link
           href={`/alerts?symbol=${encodeURIComponent(symbol)}`}
           className={[
-            "rounded-md border border-border px-4 py-2 text-body text-text-primary transition-colors hover:bg-elevated",
+            "rounded-md border border-border px-4 py-2 text-body text-text-primary transition-colors hover:bg-elevated min-h-[44px] flex items-center justify-center press-scale",
             effectivelyMobile ? "flex-1 text-center" : "",
           ].join(" ")}
         >
           Set an alert
+        </Link>
+
+        <Link
+          href={`/compare?symbols=${encodeURIComponent(symbol)}`}
+          className={[
+            "rounded-md border border-border px-4 py-2 text-body text-text-secondary hover:text-text-primary transition-colors hover:bg-elevated min-h-[44px] flex items-center justify-center press-scale",
+            effectivelyMobile ? "flex-1 text-center" : "",
+          ].join(" ")}
+        >
+          Compare with peers
         </Link>
       </div>
 

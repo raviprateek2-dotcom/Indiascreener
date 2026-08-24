@@ -3,6 +3,8 @@
 import { useMemo } from "react";
 import type { IndexBenchmark } from "@/lib/types";
 import { formatPercent } from "@/lib/format";
+import { Card } from "./Card";
+import { Badge } from "./Badge";
 
 type IndexBenchmarkBarProps = {
   benchmarks: IndexBenchmark[];
@@ -17,7 +19,7 @@ export function IndexBenchmarkBar({
   selectedIndex = "ALL",
   onSelectIndex,
 }: IndexBenchmarkBarProps) {
-  // Top 5 sectorals by relative strength vs Nifty 500
+  // Top 6 sectorals by relative strength vs Nifty 500
   const topSectorals = useMemo(() => {
     return [...sectorals]
       .sort((a, b) => b.rs_vs_nifty500 - a.rs_vs_nifty500)
@@ -29,7 +31,8 @@ export function IndexBenchmarkBar({
       {/* Benchmark Command Deck Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {benchmarks.map((idx) => {
-          const isSelected = selectedIndex.toUpperCase() === idx.index_name.toUpperCase();
+          const isSelected =
+            selectedIndex.toUpperCase() === idx.index_name.toUpperCase();
           const isGain = idx.pct_change >= 0;
           const sign = isGain ? "+" : "";
 
@@ -40,16 +43,18 @@ export function IndexBenchmarkBar({
           const points = idx.sparkline
             .map((val, i) => {
               const x = (i / (idx.sparkline.length - 1)) * 100;
-              const y = 30 - ((val - min) / range) * 26; // 4px padding
+              const y = 30 - ((val - min) / range) * 26;
               return `${x.toFixed(1)},${y.toFixed(1)}`;
             })
             .join(" ");
 
           return (
-            <div
+            <Card
               key={idx.index_name}
-              role="button"
+              variant={isSelected ? "elevated" : "default"}
+              padding="sm"
               tabIndex={0}
+              role="button"
               onClick={() => onSelectIndex?.(idx.index_name)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
@@ -57,21 +62,21 @@ export function IndexBenchmarkBar({
                   onSelectIndex?.(idx.index_name);
                 }
               }}
-              className={`group relative p-3.5 rounded-xl border transition-all duration-200 cursor-pointer text-left ${
+              className={`group relative transition-all duration-200 cursor-pointer text-left focus-visible:ring-2 focus-visible:ring-accent outline-none ${
                 isSelected
-                  ? "bg-surface-elevated border-brand shadow-sm ring-1 ring-brand/30"
-                  : "bg-surface-elevated/60 border-border/70 hover:border-border hover:bg-surface-elevated"
+                  ? "border-accent ring-1 ring-accent/30 shadow-xs"
+                  : "hover:border-accent/60 hover:bg-elevated/40"
               }`}
             >
-              {/* Header row: Index Name & Selection Dot */}
+              {/* Header row: Index Name & Selection Badge */}
               <div className="flex items-center justify-between mb-1.5">
                 <span className="text-xs font-semibold tracking-wider text-text-secondary uppercase">
                   {idx.display_name}
                 </span>
                 {isSelected && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-brand bg-brand/10 px-1.5 py-0.5 rounded-full">
+                  <Badge variant="accent" size="sm">
                     Active
-                  </span>
+                  </Badge>
                 )}
               </div>
 
@@ -86,8 +91,8 @@ export function IndexBenchmarkBar({
                 <div
                   className={`text-xs font-semibold tabular-nums px-1.5 py-0.5 rounded ${
                     isGain
-                      ? "text-emerald-400 bg-emerald-950/40"
-                      : "text-rose-400 bg-rose-950/40"
+                      ? "text-gain bg-gain/15"
+                      : "text-loss bg-loss/15"
                   }`}
                 >
                   {sign}
@@ -104,7 +109,11 @@ export function IndexBenchmarkBar({
                 >
                   <polyline
                     fill="none"
-                    stroke={isGain ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))"}
+                    stroke={
+                      isGain
+                        ? "rgb(var(--color-gain))"
+                        : "rgb(var(--color-loss))"
+                    }
                     strokeWidth="1.75"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -114,27 +123,27 @@ export function IndexBenchmarkBar({
               </div>
 
               {/* Footer row: Advances / Declines Pill */}
-              <div className="flex items-center justify-between pt-1 text-[11px] text-text-tertiary border-t border-border/40 mt-1">
+              <div className="flex items-center justify-between pt-1 text-[11px] text-text-secondary border-t border-border/40 mt-1">
                 <span className="font-mono">
-                  <span className="text-emerald-400 font-semibold">▲ {idx.advances}</span>
+                  <span className="text-gain font-semibold">▲ {idx.advances}</span>
                   {"  "}
-                  <span className="text-rose-400 font-semibold">▼ {idx.declines}</span>
+                  <span className="text-loss font-semibold">▼ {idx.declines}</span>
                 </span>
-                <span className="text-[10px] text-text-muted">
+                <span className="text-[10px] text-text-secondary/70">
                   {idx.constituent_count} Stocks
                 </span>
               </div>
-            </div>
+            </Card>
           );
         })}
       </div>
 
       {/* Sector Relative Strength (RS) Outperformance Ribbon */}
       {topSectorals.length > 0 && (
-        <div className="p-2.5 rounded-lg bg-surface-elevated/40 border border-border/50 flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-text-tertiary font-medium flex items-center gap-1">
+        <div className="p-2.5 rounded-lg bg-elevated/40 border border-border/50 flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-text-secondary font-medium flex items-center gap-1">
             <svg
-              className="w-3.5 h-3.5 text-brand"
+              className="w-3.5 h-3.5 text-accent"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -150,18 +159,19 @@ export function IndexBenchmarkBar({
           </span>
           {topSectorals.map((sec) => {
             const isLeader = sec.rs_vs_nifty500 >= 0;
-            const isSecSelected = selectedIndex.toUpperCase() === sec.index_name.toUpperCase();
+            const isSecSelected =
+              selectedIndex.toUpperCase() === sec.index_name.toUpperCase();
             return (
               <button
                 key={sec.index_name}
                 type="button"
                 onClick={() => onSelectIndex?.(sec.index_name)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors press-scale ${
                   isSecSelected
-                    ? "bg-brand text-white shadow-xs"
+                    ? "bg-accent text-accent-contrast shadow-xs font-bold"
                     : isLeader
-                    ? "bg-emerald-950/30 text-emerald-300 border border-emerald-800/40 hover:bg-emerald-900/40"
-                    : "bg-surface-subtle text-text-secondary border border-border/50 hover:bg-surface-elevated"
+                    ? "bg-gain/10 text-gain border border-gain/30 hover:bg-gain/20"
+                    : "bg-surface text-text-secondary border border-border/50 hover:bg-elevated"
                 }`}
               >
                 <span>{sec.display_name.replace("Nifty ", "")}</span>
@@ -176,7 +186,7 @@ export function IndexBenchmarkBar({
             <button
               type="button"
               onClick={() => onSelectIndex?.("ALL")}
-              className="ml-auto text-[11px] text-brand hover:underline font-medium"
+              className="ml-auto text-[11px] text-accent hover:underline font-medium press-scale"
             >
               Clear Filter (Show All 500)
             </button>

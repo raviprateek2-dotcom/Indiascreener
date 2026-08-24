@@ -40,11 +40,11 @@ export function SectorRrgChart({ sectors }: SectorRrgChartProps) {
   const getQuadrantColor = (quadrant?: string) => {
     switch (quadrant) {
       case "Leading":
-        return { bg: "bg-emerald-500/10", border: "border-emerald-500/30", text: "text-emerald-400", dot: "rgb(var(--color-gain))" };
+        return { bg: "bg-gain/10", border: "border-gain/30", text: "text-gain", dot: "rgb(var(--color-gain))" };
       case "Weakening":
-        return { bg: "bg-amber-500/10", border: "border-amber-500/30", text: "text-amber-400", dot: "rgb(var(--color-accent-muted))" };
+        return { bg: "bg-accent/10", border: "border-accent/30", text: "text-accent", dot: "rgb(var(--color-accent-muted))" };
       case "Lagging":
-        return { bg: "bg-rose-500/10", border: "border-rose-500/30", text: "text-rose-400", dot: "rgb(var(--color-loss))" };
+        return { bg: "bg-loss/10", border: "border-loss/30", text: "text-loss", dot: "rgb(var(--color-loss))" };
       case "Improving":
         return { bg: "bg-blue-500/10", border: "border-blue-500/30", text: "text-blue-400", dot: "rgb(var(--color-accent))" };
       default:
@@ -61,7 +61,7 @@ export function SectorRrgChart({ sectors }: SectorRrgChartProps) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
         <div>
           <div className="flex items-center gap-2">
-            <span className="flex h-2.5 w-2.5 rounded-full bg-blue-500 animate-pulse" />
+            <span className="flex h-2.5 w-2.5 rounded-full bg-accent animate-pulse" />
             <h3 className="text-base font-bold text-text-primary tracking-tight">
               Relative Rotation Graph™ (RRG) Sector Momentum
             </h3>
@@ -73,14 +73,14 @@ export function SectorRrgChart({ sectors }: SectorRrgChartProps) {
 
         {/* Legend */}
         <div className="flex items-center gap-2 text-[11px] font-semibold">
-          <span className="flex items-center gap-1 text-emerald-400">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" /> Leading
+          <span className="flex items-center gap-1 text-gain">
+            <span className="h-2 w-2 rounded-full bg-gain" /> Leading
           </span>
-          <span className="flex items-center gap-1 text-amber-400">
-            <span className="h-2 w-2 rounded-full bg-amber-500" /> Weakening
+          <span className="flex items-center gap-1 text-accent">
+            <span className="h-2 w-2 rounded-full bg-accent" /> Weakening
           </span>
-          <span className="flex items-center gap-1 text-rose-400">
-            <span className="h-2 w-2 rounded-full bg-rose-500" /> Lagging
+          <span className="flex items-center gap-1 text-loss">
+            <span className="h-2 w-2 rounded-full bg-loss" /> Lagging
           </span>
           <span className="flex items-center gap-1 text-blue-400">
             <span className="h-2 w-2 rounded-full bg-blue-500" /> Improving
@@ -159,16 +159,16 @@ export function SectorRrgChart({ sectors }: SectorRrgChartProps) {
             </text>
 
             {/* Quadrant Watermark Labels */}
-            <text x={width - padding - 10} y={padding + 20} textAnchor="end" className="text-xs font-black fill-emerald-500/20 uppercase tracking-widest">
+            <text x={width - padding - 10} y={padding + 20} textAnchor="end" className="text-xs font-black fill-gain/20 uppercase tracking-widest">
               Leading (RS &gt; 100, Mom &gt; 100)
             </text>
-            <text x={padding + 10} y={padding + 20} textAnchor="start" className="text-xs font-black fill-blue-500/20 uppercase tracking-widest">
+            <text x={padding + 10} y={padding + 20} textAnchor="start" className="text-xs font-black fill-info/20 uppercase tracking-widest">
               Improving (RS &lt; 100, Mom &gt; 100)
             </text>
-            <text x={padding + 10} y={height - padding - 10} textAnchor="start" className="text-xs font-black fill-rose-500/20 uppercase tracking-widest">
+            <text x={padding + 10} y={height - padding - 10} textAnchor="start" className="text-xs font-black fill-loss/20 uppercase tracking-widest">
               Lagging (RS &lt; 100, Mom &lt; 100)
             </text>
-            <text x={width - padding - 10} y={height - padding - 10} textAnchor="end" className="text-xs font-black fill-amber-500/20 uppercase tracking-widest">
+            <text x={width - padding - 10} y={height - padding - 10} textAnchor="end" className="text-xs font-black fill-accent/20 uppercase tracking-widest">
               Weakening (RS &gt; 100, Mom &lt; 100)
             </text>
 
@@ -262,7 +262,7 @@ export function SectorRrgChart({ sectors }: SectorRrgChartProps) {
                   <span className="text-text-secondary text-[10px] uppercase block">1Y Alpha</span>
                   <span
                     className={`font-mono font-bold ${
-                      hoveredSector.alpha_1y >= 0 ? "text-emerald-400" : "text-rose-400"
+                      hoveredSector.alpha_1y >= 0 ? "text-gain" : "text-loss"
                     }`}
                   >
                     {hoveredSector.alpha_1y >= 0 ? `+${hoveredSector.alpha_1y}%` : `${hoveredSector.alpha_1y}%`}

@@ -58,29 +58,29 @@ export function RiskMeterWidget({ riskMeter }: RiskMeterWidgetProps) {
           <div
             className={`h-2.5 rounded-l-full transition-all ${
               activeStep === 0
-                ? "bg-emerald-500 ring-2 ring-emerald-500/40 ring-offset-1 ring-offset-surface"
-                : "bg-emerald-500/30"
+                ? "bg-risk-low ring-2 ring-risk-low/40 ring-offset-1 ring-offset-surface"
+                : "bg-risk-low/30"
             }`}
           />
           <div
             className={`h-2.5 transition-all ${
               activeStep === 1
-                ? "bg-amber-400 ring-2 ring-amber-400/40 ring-offset-1 ring-offset-surface"
-                : "bg-amber-400/30"
+                ? "bg-risk-medium ring-2 ring-risk-medium/40 ring-offset-1 ring-offset-surface"
+                : "bg-risk-medium/30"
             }`}
           />
           <div
             className={`h-2.5 rounded-r-full transition-all ${
               activeStep === 2
-                ? "bg-rose-500 ring-2 ring-rose-500/40 ring-offset-1 ring-offset-surface"
-                : "bg-rose-500/30"
+                ? "bg-risk-high ring-2 ring-risk-high/40 ring-offset-1 ring-offset-surface"
+                : "bg-risk-high/30"
             }`}
           />
         </div>
         <div className="flex justify-between text-[11px] text-text-tertiary px-1">
-          <span className={activeStep === 0 ? "font-semibold text-emerald-400" : ""}>Low Risk</span>
-          <span className={activeStep === 1 ? "font-semibold text-amber-400" : ""}>Moderate Risk</span>
-          <span className={activeStep === 2 ? "font-semibold text-rose-400" : ""}>High Risk</span>
+          <span className={activeStep === 0 ? "font-semibold text-risk-low" : ""}>Low Risk</span>
+          <span className={activeStep === 1 ? "font-semibold text-risk-medium" : ""}>Moderate Risk</span>
+          <span className={activeStep === 2 ? "font-semibold text-risk-high" : ""}>High Risk</span>
         </div>
       </div>
 

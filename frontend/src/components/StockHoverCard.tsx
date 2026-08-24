@@ -2,141 +2,117 @@
 
 import React from "react";
 import type { HeatmapTile } from "@/lib/types";
-import { formatCurrency, formatPercent, EM_DASH } from "@/lib/format";
+import { formatCurrency, EM_DASH } from "@/lib/format";
+import { Card } from "./Card";
+import { Badge } from "./Badge";
+import { Delta } from "./Delta";
 
 type StockHoverCardProps = {
   tile: HeatmapTile;
+  className?: string;
 };
 
-export function StockHoverCard({ tile }: StockHoverCardProps) {
-  const isGain = (tile.day_change_pct ?? 0) >= 0;
-  const sign = isGain ? "+" : "";
+export function StockHoverCard({ tile, className = "" }: StockHoverCardProps) {
+  const getCapVariant = (tier?: string) => {
+    const t = tier?.toLowerCase();
+    if (t?.includes("large")) return "large-cap";
+    if (t?.includes("mid")) return "mid-cap";
+    if (t?.includes("small")) return "small-cap";
+    return "neutral";
+  };
+
+  const getRsiColor = (rsi?: number | null) => {
+    if (rsi == null) return "text-text-primary";
+    if (rsi > 70) return "text-loss font-semibold";
+    if (rsi < 30) return "text-gain font-semibold";
+    return "text-text-primary";
+  };
 
   return (
-    <div
-      style={{
-        padding: "0.75rem",
-        background: "rgb(var(--color-surface))",
-        border: "1px solid rgb(var(--color-border))",
-        borderRadius: "var(--radius-lg, 12px)",
-        boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3)",
-        width: "16rem",
-        textAlign: "left",
-        pointerEvents: "none",
-        userSelect: "none",
-        zIndex: 50,
-      }}
+    <Card
+      variant="elevated"
+      padding="sm"
+      className={`w-64 text-left pointer-events-none select-none z-50 shadow-lg ${className}`.trim()}
     >
       {/* Header */}
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "0.25rem", marginBottom: "0.375rem" }}>
-        <div>
-          <div style={{ fontWeight: 700, fontSize: "0.875rem", color: "rgb(var(--color-text-primary))", letterSpacing: "-0.01em" }}>
+      <div className="flex items-start justify-between gap-2 mb-1.5">
+        <div className="min-w-0">
+          <div className="font-bold text-sm text-text-primary tracking-tight">
             {tile.symbol}
           </div>
-          <div style={{ fontSize: "11px", color: "rgb(var(--color-text-secondary))", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "150px" }}>
+          <div className="text-[11px] text-text-secondary truncate max-w-[140px]">
             {tile.name}
           </div>
         </div>
         {tile.cap_tier && (
-          <span
-            style={{
-              fontSize: "10px",
-              fontWeight: 600,
-              padding: "0.125rem 0.375rem",
-              borderRadius: "4px",
-              border: "1px solid rgb(var(--color-border))",
-              background: "rgb(var(--color-base))",
-              color: "rgb(var(--color-accent))",
-              textTransform: "uppercase",
-              letterSpacing: "0.05em",
-            }}
-          >
+          <Badge variant={getCapVariant(tile.cap_tier)} size="sm">
             {tile.cap_tier}
-          </span>
+          </Badge>
         )}
       </div>
 
       {/* Sector */}
       {tile.sector && (
-        <div style={{ fontSize: "10px", fontWeight: 500, color: "rgb(var(--color-text-secondary))", marginBottom: "0.5rem" }}>
+        <div className="text-[10px] font-medium text-text-secondary mb-2">
           {tile.sector}
         </div>
       )}
 
       {/* Price & Change Row */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "baseline",
-          justifyContent: "space-between",
-          padding: "0.375rem 0",
-          borderTop: "1px solid rgb(var(--color-border))",
-          borderBottom: "1px solid rgb(var(--color-border))",
-          marginBottom: "0.5rem",
-        }}
-      >
-        <div>
-          <span style={{ fontSize: "10px", color: "rgb(var(--color-text-secondary))" }}>Price: </span>
-          <span style={{ fontSize: "0.75rem", fontWeight: 700, fontFamily: "monospace", color: "rgb(var(--color-text-primary))" }}>
+      <div className="flex items-baseline justify-between py-1.5 border-y border-border/60 mb-2">
+        <div className="flex items-baseline gap-1">
+          <span className="text-[10px] text-text-secondary">Price:</span>
+          <span className="text-xs font-bold font-mono text-text-primary tabular-nums">
             {tile.close !== null ? formatCurrency(tile.close) : EM_DASH}
           </span>
         </div>
-        <div
-          style={{
-            fontSize: "0.75rem",
-            fontWeight: 700,
-            fontFamily: "monospace",
-            color: isGain ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))",
-          }}
-        >
-          {tile.day_change_pct !== null ? `${sign}${formatPercent(tile.day_change_pct, 2)}` : EM_DASH}
+        <div className="text-xs font-bold font-mono">
+          {tile.day_change_pct !== null && tile.day_change_pct !== undefined ? (
+            <Delta value={tile.day_change_pct} format="percent" />
+          ) : (
+            EM_DASH
+          )}
         </div>
       </div>
 
       {/* Valuation & Technicals Grid */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: "0.5rem", rowGap: "0.25rem", fontSize: "11px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between" }}>
-          <span style={{ color: "rgb(var(--color-text-secondary))" }}>M.Cap:</span>
-          <span style={{ fontFamily: "monospace", color: "rgb(var(--color-text-primary))" }}>
-            {tile.market_cap ? `₹${Math.round(tile.market_cap).toLocaleString("en-IN")}Cr` : EM_DASH}
+      <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
+        <div className="flex justify-between">
+          <span className="text-text-secondary">M.Cap:</span>
+          <span className="font-mono text-text-primary">
+            {tile.market_cap
+              ? `₹${Math.round(tile.market_cap).toLocaleString("en-IN")}Cr`
+              : EM_DASH}
           </span>
         </div>
-        <div style={{ display: "flex", justifyContent: "space-between" }}>
-          <span style={{ color: "rgb(var(--color-text-secondary))" }}>P/E:</span>
-          <span style={{ fontFamily: "monospace", color: "rgb(var(--color-text-primary))" }}>
+        <div className="flex justify-between">
+          <span className="text-text-secondary">P/E:</span>
+          <span className="font-mono text-text-primary">
             {tile.pe ? tile.pe.toFixed(1) : EM_DASH}
           </span>
         </div>
-        <div style={{ display: "flex", justifyContent: "space-between" }}>
-          <span style={{ color: "rgb(var(--color-text-secondary))" }}>52W Dist:</span>
+        <div className="flex justify-between">
+          <span className="text-text-secondary">52W Dist:</span>
           <span
-            style={{
-              fontFamily: "monospace",
-              color: (tile.high_52wk_distance ?? 0) >= -3 ? "rgb(var(--color-gain))" : "rgb(var(--color-text-primary))",
-            }}
+            className={`font-mono ${
+              (tile.high_52wk_distance ?? 0) >= -3
+                ? "text-gain font-semibold"
+                : "text-text-primary"
+            }`}
           >
-            {tile.high_52wk_distance !== undefined && tile.high_52wk_distance !== null
+            {tile.high_52wk_distance !== undefined &&
+            tile.high_52wk_distance !== null
               ? `${tile.high_52wk_distance.toFixed(1)}%`
               : EM_DASH}
           </span>
         </div>
-        <div style={{ display: "flex", justifyContent: "space-between" }}>
-          <span style={{ color: "rgb(var(--color-text-secondary))" }}>RSI (14):</span>
-          <span
-            style={{
-              fontFamily: "monospace",
-              color:
-                (tile.rsi_14 ?? 50) > 70
-                  ? "rgb(var(--color-loss))"
-                  : (tile.rsi_14 ?? 50) < 30
-                  ? "rgb(var(--color-gain))"
-                  : "rgb(var(--color-text-primary))",
-            }}
-          >
+        <div className="flex justify-between">
+          <span className="text-text-secondary">RSI (14):</span>
+          <span className={`font-mono ${getRsiColor(tile.rsi_14)}`}>
             {tile.rsi_14 ? tile.rsi_14.toFixed(1) : EM_DASH}
           </span>
         </div>
       </div>
-    </div>
+    </Card>
   );
 }

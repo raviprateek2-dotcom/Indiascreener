@@ -6,7 +6,7 @@ import { VolumeSurgeBreakouts } from "../VolumeSurgeBreakouts";
 describe("MarketRegimeGauge Component", () => {
   it("renders with default props and computes regime score", () => {
     render(<MarketRegimeGauge vix={12.5} advances={180} declines={70} fiiNetCr={2100} />);
-    expect(screen.getByText("⚡ Market Regime & Sentiment Dial")).toBeInTheDocument();
+    expect(screen.getByText(/Market Regime & Sentiment Dial/i)).toBeInTheDocument();
     expect(screen.getByText(/India VIX \(30%\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Market Breadth \(25%\)/i)).toBeInTheDocument();
     expect(screen.getByText(/FII Net Flow \(25%\)/i)).toBeInTheDocument();

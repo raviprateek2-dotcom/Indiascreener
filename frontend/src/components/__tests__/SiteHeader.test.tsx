@@ -78,7 +78,8 @@ describe("SiteHeader", () => {
     expect(screen.getByText("IndiScreener")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Markets" }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: "Screener" }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("link", { name: "Discover" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("link", { name: "Community" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("link", { name: "Sectors" }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: "Compare" }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: "Funds" }).length).toBeGreaterThan(0);
 
@@ -86,7 +87,7 @@ describe("SiteHeader", () => {
     const moreButton = screen.getByRole("button", { name: /more/i });
     expect(moreButton).toBeInTheDocument();
     fireEvent.click(moreButton);
-    expect(screen.getAllByRole("link", { name: "Learn" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("link", { name: "Academy" }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: "Commodities" }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: "Calculator" }).length).toBeGreaterThan(0);
 

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { TechnicalScannersPanel } from "../TechnicalScannersPanel";
+import { SessionProvider } from "../SessionProvider";
 import * as session from "@/lib/session";
 import type { TechnicalScanner, TechnicalScannerRunResponse } from "@/lib/types";
 
@@ -60,12 +61,17 @@ const mockRunResponse: TechnicalScannerRunResponse = {
 describe("TechnicalScannersPanel Component", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(session, "fetchCurrentUser").mockResolvedValue(null);
     vi.spyOn(session, "fetchTechnicalScanners").mockResolvedValue(mockScanners);
     vi.spyOn(session, "runTechnicalScanner").mockResolvedValue(mockRunResponse);
   });
 
   it("renders header, categories, and scanner presets", async () => {
-    render(<TechnicalScannersPanel />);
+    render(
+      <SessionProvider>
+        <TechnicalScannersPanel />
+      </SessionProvider>
+    );
 
     expect(screen.getByTestId("technical-scanners-panel")).toBeInTheDocument();
     expect(screen.getByText("Institutional Technical Scanners")).toBeInTheDocument();
@@ -78,7 +84,11 @@ describe("TechnicalScannersPanel Component", () => {
   });
 
   it("executes scanner and displays matched stock results", async () => {
-    render(<TechnicalScannersPanel />);
+    render(
+      <SessionProvider>
+        <TechnicalScannersPanel />
+      </SessionProvider>
+    );
 
     await waitFor(() => {
       expect(screen.getByText("Tata Consultancy Services Ltd")).toBeInTheDocument();
@@ -90,7 +100,11 @@ describe("TechnicalScannersPanel Component", () => {
   });
 
   it("filters matched stocks using the search input", async () => {
-    render(<TechnicalScannersPanel />);
+    render(
+      <SessionProvider>
+        <TechnicalScannersPanel />
+      </SessionProvider>
+    );
 
     await waitFor(() => {
       expect(screen.getByText("TCS")).toBeInTheDocument();

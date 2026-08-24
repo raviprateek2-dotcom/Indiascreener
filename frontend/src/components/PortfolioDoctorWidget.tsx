@@ -74,10 +74,10 @@ export function PortfolioDoctorWidget({ initialData }: PortfolioDoctorWidgetProp
   }
 
   const getScoreColor = (score: number) => {
-    if (score >= 80) return { text: "text-emerald-400", bg: "bg-emerald-500/15", border: "border-emerald-500/30" };
-    if (score >= 65) return { text: "text-blue-400", bg: "bg-blue-500/15", border: "border-blue-500/30" };
-    if (score >= 50) return { text: "text-amber-400", bg: "bg-amber-500/15", border: "border-amber-500/30" };
-    return { text: "text-rose-400", bg: "bg-rose-500/15", border: "border-rose-500/30" };
+    if (score >= 80) return { text: "text-gain", bg: "bg-gain/15", border: "border-gain/30" };
+    if (score >= 65) return { text: "text-info", bg: "bg-info/15", border: "border-info/30" };
+    if (score >= 50) return { text: "text-accent", bg: "bg-accent/15", border: "border-accent/30" };
+    return { text: "text-loss", bg: "bg-loss/15", border: "border-loss/30" };
   };
 
   const badge = getScoreColor(data.health_score);
@@ -149,12 +149,12 @@ export function PortfolioDoctorWidget({ initialData }: PortfolioDoctorWidgetProp
                   style={{ width: `${pillar.score}%` }}
                   className={`h-full rounded-full transition-all duration-300 ${
                     pillar.score >= 80
-                      ? "bg-emerald-500"
+                      ? "bg-gain"
                       : pillar.score >= 65
-                      ? "bg-blue-500"
+                      ? "bg-info"
                       : pillar.score >= 50
-                      ? "bg-amber-500"
-                      : "bg-rose-500"
+                      ? "bg-accent"
+                      : "bg-loss"
                   }`}
                 />
               </div>
@@ -178,17 +178,17 @@ export function PortfolioDoctorWidget({ initialData }: PortfolioDoctorWidgetProp
                 key={flag.id}
                 className={`p-3.5 rounded-xl border flex flex-col gap-1.5 transition-all ${
                   isCritical
-                    ? "bg-rose-500/5 border-rose-500/30"
+                    ? "bg-loss/5 border-loss/30"
                     : isPass
-                    ? "bg-emerald-500/5 border-emerald-500/30"
-                    : "bg-amber-500/5 border-amber-500/30"
+                    ? "bg-gain/5 border-gain/30"
+                    : "bg-accent/5 border-accent/30"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span
                       className={`text-xs font-bold ${
-                        isCritical ? "text-rose-400" : isPass ? "text-emerald-400" : "text-amber-400"
+                        isCritical ? "text-loss" : isPass ? "text-gain" : "text-accent"
                       }`}
                     >
                       {isCritical ? "⚠️ Critical Risk" : isPass ? "✓ Clean Pass" : "⚡ Warning"}

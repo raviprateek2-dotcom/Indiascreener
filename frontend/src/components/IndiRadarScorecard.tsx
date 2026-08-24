@@ -98,9 +98,9 @@ export function IndiRadarScorecard({ qvgm, forensics }: IndiRadarScorecardProps)
   const rings = [0.2, 0.4, 0.6, 0.8, 1.0];
 
   const getScoreBadge = (score: number) => {
-    if (score >= 70) return { label: "Strong", bg: "bg-emerald-500/15", text: "text-emerald-400", border: "border-emerald-500/30" };
-    if (score >= 40) return { label: "Moderate", bg: "bg-amber-500/15", text: "text-amber-400", border: "border-amber-500/30" };
-    return { label: "Weak", bg: "bg-rose-500/15", text: "text-rose-400", border: "border-rose-500/30" };
+    if (score >= 70) return { label: "Strong", bg: "bg-gain/15", text: "text-gain", border: "border-gain/30" };
+    if (score >= 40) return { label: "Moderate", bg: "bg-accent/15", text: "text-accent", border: "border-accent/30" };
+    return { label: "Weak", bg: "bg-loss/15", text: "text-loss", border: "border-loss/30" };
   };
 
   return (
@@ -232,7 +232,7 @@ export function IndiRadarScorecard({ qvgm, forensics }: IndiRadarScorecardProps)
                     textAnchor="middle"
                     dominantBaseline="middle"
                     className={`text-[9px] font-mono font-bold ${
-                      p.score >= 70 ? "fill-emerald-400" : p.score >= 40 ? "fill-amber-400" : "fill-rose-400"
+                      p.score >= 70 ? "fill-gain" : p.score >= 40 ? "fill-accent" : "fill-loss"
                     }`}
                   >
                     {p.score}

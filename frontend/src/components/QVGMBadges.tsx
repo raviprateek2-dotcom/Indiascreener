@@ -10,11 +10,13 @@ interface QVGMBadgesProps {
 export function QVGMBadges({ qvgm }: QVGMBadgesProps) {
   const { quality, value, growth, momentum, composite, rank_in_sector, total_in_sector, sector } = qvgm;
 
-  const getBadgeColor = (score: number) => {
-    if (score >= 70) return "rgb(var(--color-gain))";
-    if (score >= 40) return "rgb(var(--color-accent-muted))";
-    return "rgb(var(--color-loss))";
+  const getScoreTheme = (score: number) => {
+    if (score >= 70) return { text: "text-gain", bg: "bg-gain", badgeBg: "bg-gain text-base" };
+    if (score >= 40) return { text: "text-accent", bg: "bg-accent", badgeBg: "bg-accent text-base" };
+    return { text: "text-loss", bg: "bg-loss", badgeBg: "bg-loss text-base" };
   };
+
+  const compositeTheme = getScoreTheme(composite);
 
   const factors = [
     { name: "Quality (Q)", score: quality, desc: "ROE, ROCE, Margins & Cash Conversion" },
@@ -25,112 +27,61 @@ export function QVGMBadges({ qvgm }: QVGMBadgesProps) {
 
   return (
     <div
-      style={{
-        borderRadius: "var(--radius-lg, 12px)",
-        border: "1px solid rgb(var(--color-border))",
-        background: "rgb(var(--color-surface))",
-        padding: "1.25rem",
-        display: "flex",
-        flexDirection: "column",
-        gap: "1rem",
-      }}
+      className="rounded-xl border border-border bg-surface p-5 flex flex-col gap-4 shadow-sm"
       data-testid="qvgm-factor-profile"
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>
+          <h3 className="text-base font-bold text-text-primary">
             Institutional Multi-Factor Profile (QVGM)
           </h3>
-          <p style={{ margin: "0.2rem 0 0", fontSize: "0.78rem", color: "rgb(var(--color-text-secondary))" }}>
+          <p className="text-xs text-text-secondary mt-0.5">
             Composite 0–100 percentile ranks normalized across all 500 universe constituents
           </p>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+        <div className="flex items-center gap-2">
+          {rank_in_sector && total_in_sector && (
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-accent/10 text-accent border border-border">
+              Rank #{rank_in_sector} of {total_in_sector} in {sector || "Sector"}
+            </span>
+          )}
           <span
-            style={{
-              padding: "0.3rem 0.65rem",
-              borderRadius: "999px",
-              background: "rgb(var(--color-accent) / 0.12)",
-              color: "rgb(var(--color-accent))",
-              fontSize: "0.78rem",
-              fontWeight: 700,
-              border: "1px solid rgb(var(--color-border))",
-            }}
-          >
-            Rank #{rank_in_sector} of {total_in_sector} in {sector}
-          </span>
-          <span
-            style={{
-              padding: "0.3rem 0.65rem",
-              borderRadius: "999px",
-              background: getBadgeColor(composite),
-              color: "rgb(var(--color-base))",
-              fontSize: "0.78rem",
-              fontWeight: 800,
-            }}
+            className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-black ${compositeTheme.badgeBg}`}
           >
             QVGM {composite}/100
           </span>
         </div>
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
-          gap: "0.75rem",
-        }}
-      >
-        {factors.map((f) => (
-          <div
-            key={f.name}
-            style={{
-              padding: "0.85rem",
-              borderRadius: "8px",
-              border: "1px solid rgb(var(--color-border))",
-              background: "rgb(var(--color-base))",
-              display: "flex",
-              flexDirection: "column",
-              gap: "0.35rem",
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-              <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>
-                {f.name}
-              </span>
-              <span
-                style={{
-                  fontSize: "1.15rem",
-                  fontWeight: 800,
-                  color: getBadgeColor(f.score),
-                }}
-              >
-                {f.score}
-              </span>
-            </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {factors.map((f) => {
+          const theme = getScoreTheme(f.score);
+          return (
             <div
-              style={{
-                height: "4px",
-                borderRadius: "2px",
-                background: "rgb(var(--color-border))",
-                overflow: "hidden",
-              }}
+              key={f.name}
+              className="p-3.5 rounded-lg border border-border bg-base flex flex-col gap-1.5"
             >
-              <div
-                style={{
-                  height: "100%",
-                  width: `${f.score}%`,
-                  background: getBadgeColor(f.score),
-                  transition: "width 0.4s ease",
-                }}
-              />
+              <div className="flex items-baseline justify-between">
+                <span className="text-xs font-bold text-text-primary">
+                  {f.name}
+                </span>
+                <span className={`text-base font-black font-mono ${theme.text}`}>
+                  {f.score}
+                </span>
+              </div>
+              <div className="h-1 w-full rounded-full bg-border overflow-hidden">
+                <div
+                  style={{ width: `${f.score}%` }}
+                  className={`h-full rounded-full ${theme.bg} transition-all duration-300`}
+                />
+              </div>
+              <span className="text-[11px] text-text-secondary mt-0.5 leading-tight">
+                {f.desc}
+              </span>
             </div>
-            <span style={{ fontSize: "0.68rem", color: "rgb(var(--color-text-secondary))", marginTop: "0.2rem" }}>
-              {f.desc}
-            </span>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

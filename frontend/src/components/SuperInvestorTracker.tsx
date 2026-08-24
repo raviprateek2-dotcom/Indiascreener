@@ -214,9 +214,9 @@ export function SuperInvestorTracker({ data }: SuperInvestorTrackerProps) {
                             <span
                               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
                                 isBuy
-                                  ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                                  ? "bg-gain/15 text-gain border border-gain/30"
                                   : isSell
-                                  ? "bg-rose-500/15 text-rose-400 border border-rose-500/30"
+                                  ? "bg-loss/15 text-loss border border-loss/30"
                                   : "bg-surface-muted text-text-secondary border border-border"
                               }`}
                             >

@@ -77,6 +77,21 @@ module.exports = {
           4: token("--color-series-4"),
         },
 
+        avatar: {
+          1: token("--color-avatar-1"),
+          2: token("--color-avatar-2"),
+          3: token("--color-avatar-3"),
+          4: token("--color-avatar-4"),
+          5: token("--color-avatar-5"),
+          6: token("--color-avatar-6"),
+          7: token("--color-avatar-7"),
+          8: token("--color-avatar-8"),
+          9: token("--color-avatar-9"),
+          10: token("--color-avatar-10"),
+          11: token("--color-avatar-11"),
+          12: token("--color-avatar-12"),
+        },
+
         // Market heatmap diverging scale. Luminance encodes magnitude,
         // hue encodes direction, and the sign is carried by the number
         // printed on every tile — colour is a scanning aid there, never
@@ -90,6 +105,33 @@ module.exports = {
           "gain-1": token("--color-heat-gain-1"),
           "gain-2": token("--color-heat-gain-2"),
           "gain-3": token("--color-heat-gain-3"),
+        },
+
+        // Cap-tier badges (replaces raw indigo/teal/amber in MoversList, CapTierBadge).
+        // See globals.css for contrast ratios on both palettes.
+        badge: {
+          large: token("--color-badge-large"),
+          mid:   token("--color-badge-mid"),
+          small: token("--color-badge-small"),
+        },
+
+        // Analyst consensus levels (replaces hardcoded returns in format.ts).
+        // Rule: these are exclusively for consensus data — never repurpose for
+        // generic success/warning/error UI state (use gain/loss/accent for that).
+        consensus: {
+          "strong-buy":  token("--color-consensus-strong-buy"),
+          buy:           token("--color-consensus-buy"),
+          hold:          token("--color-consensus-hold"),
+          sell:          token("--color-consensus-sell"),
+          "strong-sell": token("--color-consensus-strong-sell"),
+        },
+
+        // Risk meter levels (replaces hardcoded colors in RiskMeterWidget.tsx).
+        // Same colourblind-safety rule as gain/loss: pair with a non-colour cue.
+        risk: {
+          low:    token("--color-risk-low"),
+          medium: token("--color-risk-medium"),
+          high:   token("--color-risk-high"),
         },
       },
       fontFamily: {

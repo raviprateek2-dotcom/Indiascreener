@@ -198,7 +198,24 @@ export function CommandPalette() {
 
             {showRecents ? (
               <Command.Group
-                heading="Recent"
+                heading={
+                  <div className="flex items-center justify-between pr-1">
+                    <span>Recent Searches</span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        try {
+                          window.localStorage.removeItem(RECENTS_KEY);
+                        } catch {}
+                        setRecents([]);
+                      }}
+                      className="text-[10px] font-semibold text-text-secondary hover:text-loss transition-colors lowercase"
+                    >
+                      clear
+                    </button>
+                  </div>
+                }
                 className="px-2 py-1.5 text-label uppercase text-text-secondary [&_[cmdk-group-heading]]:px-1 [&_[cmdk-group-heading]]:pb-1"
               >
                 {recents.map((r) => (

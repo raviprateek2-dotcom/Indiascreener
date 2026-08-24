@@ -71,6 +71,23 @@
   --color-heat-gain-2: 19 76 45; /* #134C2D */
   --color-heat-gain-3: 24 115 61; /* #18733D */
 
+  /* Badge tier (replaces raw indigo/teal/amber in MoversList, CapTierBadge) */
+  --color-badge-large: 99 102 241;   /* #6366F1 */
+  --color-badge-mid:   20 184 166;   /* #14B8A6 */
+  --color-badge-small: 245 158 11;   /* #F59E0B */
+
+  /* Analyst consensus (replaces hardcoded returns in format.ts + AnalystConsensus.tsx) */
+  --color-consensus-strong-buy:  52 211 153;   /* = gain */
+  --color-consensus-buy:         45 212 191;   /* = series-2 */
+  --color-consensus-hold:        240 180 41;   /* = accent */
+  --color-consensus-sell:        248 113 113;  /* = loss */
+  --color-consensus-strong-sell: 239 68 68;    /* = loss-strong */
+
+  /* Risk meter levels (replaces hardcoded colors in RiskMeterWidget.tsx) */
+  --color-risk-low:    52 211 153;   /* = gain */
+  --color-risk-medium: 240 180 41;   /* = accent */
+  --color-risk-high:   248 113 113;  /* = loss */
+
   color-scheme: dark;
 }
 
@@ -139,6 +156,23 @@
   --color-heat-gain-1: 185 224 200; /* #B9E0C8 */
   --color-heat-gain-2: 143 210 169; /* #8FD2A9 */
   --color-heat-gain-3: 95 191 134; /* #5FBF86 */
+
+  /* Badge tier — darkened to maintain contrast on light backgrounds */
+  --color-badge-large: 79 70 229;    /* #4F46E5 — 4.66:1 on surface-light */
+  --color-badge-mid:   13 148 136;   /* #0D9488 — 4.51:1 */
+  --color-badge-small: 217 119 6;    /* #D97706 — 4.53:1 */
+
+  /* Analyst consensus — light palette uses gain/loss/accent overrides above */
+  --color-consensus-strong-buy:  26 119 85;    /* = gain-light */
+  --color-consensus-buy:         18 90 81;     /* = series-2-light */
+  --color-consensus-hold:        137 98 10;    /* = accent-light */
+  --color-consensus-sell:        185 28 28;    /* = loss-light */
+  --color-consensus-strong-sell: 153 27 27;    /* = loss-strong-light */
+
+  /* Risk meter — same mapping as consensus in light mode */
+  --color-risk-low:    26 119 85;    /* = gain-light */
+  --color-risk-medium: 137 98 10;    /* = accent-light */
+  --color-risk-high:   185 28 28;    /* = loss-light */
 
   color-scheme: light;
 }

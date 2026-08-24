@@ -27,53 +27,30 @@ export function SectorMatrixTable({ data }: SectorMatrixTableProps) {
 
   return (
     <div
-      style={{
-        borderRadius: "var(--radius-lg, 12px)",
-        border: "1px solid rgb(var(--color-border))",
-        background: "rgb(var(--color-surface))",
-        padding: "1.25rem",
-        display: "flex",
-        flexDirection: "column",
-        gap: "1.25rem",
-      }}
+      className="rounded-xl border border-border bg-surface p-5 flex flex-col gap-4 shadow-sm"
       data-testid="sector-matrix-table"
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem" }}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>
+          <h3 className="text-base font-bold text-text-primary">
             Sector Rotation & Outperformance Matrix
           </h3>
-          <p style={{ margin: "0.2rem 0 0", fontSize: "0.78rem", color: "rgb(var(--color-text-secondary))" }}>
+          <p className="text-xs text-text-secondary mt-0.5">
             10 Official NSE Sectoral Benchmarks ranked by excess return (Alpha) vs {benchmark.name}
           </p>
         </div>
 
-        <div
-          style={{
-            display: "inline-flex",
-            padding: "0.2rem",
-            borderRadius: "8px",
-            background: "rgb(var(--color-base))",
-            border: "1px solid rgb(var(--color-border))",
-            gap: "0.25rem",
-          }}
-        >
+        <div className="inline-flex rounded-lg border border-border bg-base p-1 gap-1">
           {timeframes.map((tf) => (
             <button
               key={tf.key}
               type="button"
               onClick={() => setActiveTf(tf.key)}
-              style={{
-                padding: "0.3rem 0.65rem",
-                borderRadius: "6px",
-                border: "none",
-                fontSize: "0.75rem",
-                fontWeight: activeTf === tf.key ? 700 : 500,
-                background: activeTf === tf.key ? "rgb(var(--color-accent))" : "transparent",
-                color: activeTf === tf.key ? "rgb(var(--color-base))" : "rgb(var(--color-text-secondary))",
-                cursor: "pointer",
-                transition: "all 0.15s ease",
-              }}
+              className={`px-2.5 py-1 rounded text-xs font-semibold transition-all press-scale ${
+                activeTf === tf.key
+                  ? "bg-accent text-accent-contrast shadow-xs font-bold"
+                  : "text-text-secondary hover:text-text-primary"
+              }`}
             >
               {tf.label}
             </button>
@@ -81,50 +58,31 @@ export function SectorMatrixTable({ data }: SectorMatrixTableProps) {
         </div>
       </div>
 
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          padding: "0.6rem 0.85rem",
-          borderRadius: "6px",
-          background: "rgb(var(--color-base))",
-          border: "1px solid rgb(var(--color-border))",
-          fontSize: "0.8rem",
-          fontWeight: 600,
-        }}
-      >
-        <span style={{ color: "rgb(var(--color-text-secondary))" }}>
-          Benchmark: <strong style={{ color: "rgb(var(--color-text-primary))" }}>{benchmark.name} ({benchmark.level.toLocaleString()})</strong>
+      <div className="flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-base border border-border text-xs font-semibold">
+        <span className="text-text-secondary">
+          Benchmark: <strong className="text-text-primary">{benchmark.name} ({benchmark.level.toLocaleString()})</strong>
         </span>
         <span>
           {timeframes.find((t) => t.key === activeTf)?.label} Return:{" "}
-          <strong style={{ color: benchmark[activeTf] >= 0 ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))" }}>
+          <strong className={benchmark[activeTf] >= 0 ? "text-gain" : "text-loss"}>
             {benchmark[activeTf] >= 0 ? `+${benchmark[activeTf].toFixed(2)}%` : `${benchmark[activeTf].toFixed(2)}%`}
           </strong>
         </span>
       </div>
 
-      <div style={{ overflowX: "auto" }}>
-        <table
-          style={{
-            width: "100%",
-            borderCollapse: "collapse",
-            fontSize: "0.8rem",
-            textAlign: "right",
-          }}
-        >
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-xs text-right">
           <thead>
-            <tr style={{ borderBottom: "1px solid rgb(var(--color-border))", color: "rgb(var(--color-text-secondary))" }}>
-              <th style={{ textAlign: "left", padding: "0.5rem 0.75rem" }}>Sector / Index</th>
-              <th style={{ padding: "0.5rem 0.75rem" }}>Index Level</th>
-              <th style={{ padding: "0.5rem 0.75rem" }}>1D Return</th>
-              <th style={{ padding: "0.5rem 0.75rem" }}>1M Return</th>
-              <th style={{ padding: "0.5rem 0.75rem" }}>1Y Return</th>
-              <th style={{ padding: "0.5rem 0.75rem" }}>1Y Alpha (α)</th>
-              <th style={{ padding: "0.5rem 0.75rem" }}>Median P/E</th>
-              <th style={{ padding: "0.5rem 0.75rem" }}>Median ROE</th>
-              <th style={{ textAlign: "left", padding: "0.5rem 0.75rem" }}>Top Leaders</th>
+            <tr className="border-b border-border text-text-secondary uppercase text-[11px]">
+              <th className="text-left py-2.5 px-3 font-semibold">Sector / Index</th>
+              <th className="py-2.5 px-3 font-semibold">Index Level</th>
+              <th className="py-2.5 px-3 font-semibold">1D Return</th>
+              <th className="py-2.5 px-3 font-semibold">1M Return</th>
+              <th className="py-2.5 px-3 font-semibold">1Y Return</th>
+              <th className="py-2.5 px-3 font-semibold">1Y Alpha (α)</th>
+              <th className="py-2.5 px-3 font-semibold">Median P/E</th>
+              <th className="py-2.5 px-3 font-semibold">Median ROE</th>
+              <th className="text-left py-2.5 px-3 font-semibold">Top Leaders</th>
             </tr>
           </thead>
           <tbody>
@@ -134,85 +92,62 @@ export function SectorMatrixTable({ data }: SectorMatrixTableProps) {
               return (
                 <tr
                   key={s.index_code}
-                  style={{
-                    borderBottom: "1px solid rgb(var(--color-border))",
-                    transition: "background 0.15s ease",
-                  }}
+                  className="border-b border-border/50 hover:bg-elevated/40 transition-colors"
                 >
-                  <td style={{ textAlign: "left", padding: "0.6rem 0.75rem" }}>
-                    <div style={{ fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>
+                  <td className="text-left py-2.5 px-3">
+                    <div className="font-bold text-text-primary text-sm">
                       {s.sector_name}
                     </div>
-                    <div style={{ fontSize: "0.7rem", color: "rgb(var(--color-text-secondary))" }}>
+                    <div className="text-[11px] text-text-secondary">
                       {s.index_name} • {s.constituent_count} Stocks
                     </div>
                   </td>
-                  <td style={{ padding: "0.6rem 0.75rem", fontWeight: 600, color: "rgb(var(--color-text-primary))" }}>
+                  <td className="py-2.5 px-3 font-mono font-semibold text-text-primary">
                     {s.level.toLocaleString()}
                   </td>
                   <td
-                    style={{
-                      padding: "0.6rem 0.75rem",
-                      fontWeight: 600,
-                      color: s.ret_1d >= 0 ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))",
-                    }}
+                    className={`py-2.5 px-3 font-mono font-semibold ${
+                      s.ret_1d >= 0 ? "text-gain" : "text-loss"
+                    }`}
                   >
                     {s.ret_1d >= 0 ? `+${s.ret_1d.toFixed(2)}%` : `${s.ret_1d.toFixed(2)}%`}
                   </td>
                   <td
-                    style={{
-                      padding: "0.6rem 0.75rem",
-                      fontWeight: 600,
-                      color: s.ret_1m >= 0 ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))",
-                    }}
+                    className={`py-2.5 px-3 font-mono font-semibold ${
+                      s.ret_1m >= 0 ? "text-gain" : "text-loss"
+                    }`}
                   >
                     {s.ret_1m >= 0 ? `+${s.ret_1m.toFixed(2)}%` : `${s.ret_1m.toFixed(2)}%`}
                   </td>
                   <td
-                    style={{
-                      padding: "0.6rem 0.75rem",
-                      fontWeight: 700,
-                      color: s.ret_1y >= 0 ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))",
-                    }}
+                    className={`py-2.5 px-3 font-mono font-bold ${
+                      s.ret_1y >= 0 ? "text-gain" : "text-loss"
+                    }`}
                   >
                     {s.ret_1y >= 0 ? `+${s.ret_1y.toFixed(2)}%` : `${s.ret_1y.toFixed(2)}%`}
                   </td>
-                  <td style={{ padding: "0.6rem 0.75rem" }}>
+                  <td className="py-2.5 px-3">
                     <span
-                      style={{
-                        padding: "0.2rem 0.45rem",
-                        borderRadius: "4px",
-                        fontSize: "0.75rem",
-                        fontWeight: 700,
-                        background: isOut ? "rgb(var(--color-gain) / 0.15)" : "rgb(var(--color-loss) / 0.15)",
-                        color: isOut ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))",
-                      }}
+                      className={`inline-block px-2 py-0.5 rounded font-mono font-bold text-xs ${
+                        isOut ? "bg-gain/15 text-gain" : "bg-loss/15 text-loss"
+                      }`}
                     >
                       {alpha >= 0 ? `+${alpha.toFixed(1)}%` : `${alpha.toFixed(1)}%`}
                     </span>
                   </td>
-                  <td style={{ padding: "0.6rem 0.75rem", color: "rgb(var(--color-text-primary))" }}>
+                  <td className="py-2.5 px-3 font-mono text-text-primary">
                     {s.median_pe.toFixed(1)}x
                   </td>
-                  <td style={{ padding: "0.6rem 0.75rem", color: "rgb(var(--color-text-primary))" }}>
+                  <td className="py-2.5 px-3 font-mono text-text-primary">
                     {s.median_roe.toFixed(1)}%
                   </td>
-                  <td style={{ textAlign: "left", padding: "0.6rem 0.75rem" }}>
-                    <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
+                  <td className="text-left py-2.5 px-3">
+                    <div className="flex gap-1.5 flex-wrap">
                       {s.leaders.map((lead) => (
                         <Link
                           key={lead.symbol}
                           href={`/stocks/${createStockSlug(lead.symbol)}`}
-                          style={{
-                            padding: "0.15rem 0.4rem",
-                            borderRadius: "4px",
-                            background: "rgb(var(--color-base))",
-                            border: "1px solid rgb(var(--color-border))",
-                            fontSize: "0.7rem",
-                            fontWeight: 600,
-                            color: "rgb(var(--color-accent))",
-                            textDecoration: "none",
-                          }}
+                          className="px-1.5 py-0.5 rounded bg-base border border-border text-[11px] font-semibold text-accent hover:border-accent transition-colors"
                         >
                           {lead.symbol}
                         </Link>

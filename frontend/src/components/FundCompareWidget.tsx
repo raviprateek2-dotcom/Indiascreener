@@ -129,7 +129,7 @@ export function FundCompareWidget({ initialFunds = [] }: FundCompareWidgetProps)
       )}
 
       {error && (
-        <div className="p-4 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs">
+        <div className="p-4 rounded-lg bg-loss/10 border border-loss/30 text-loss text-xs">
           {error}
         </div>
       )}
@@ -153,7 +153,7 @@ export function FundCompareWidget({ initialFunds = [] }: FundCompareWidgetProps)
                       <button
                         type="button"
                         onClick={() => removeFund(f.id)}
-                        className="text-text-secondary hover:text-rose-400 text-xs px-1"
+                        className="text-text-secondary hover:text-loss text-xs px-1"
                         title="Remove fund"
                       >
                         ✕
@@ -186,7 +186,7 @@ export function FundCompareWidget({ initialFunds = [] }: FundCompareWidgetProps)
                   <td
                     key={f.id}
                     className={`py-2.5 px-3 font-mono font-bold ${
-                      f.return_1y !== null && f.return_1y >= 0 ? "text-emerald-400" : "text-rose-400"
+                      f.return_1y !== null && f.return_1y >= 0 ? "text-gain" : "text-loss"
                     }`}
                   >
                     {formatPercent(f.return_1y)}
@@ -199,7 +199,7 @@ export function FundCompareWidget({ initialFunds = [] }: FundCompareWidgetProps)
                   <td
                     key={f.id}
                     className={`py-2.5 px-3 font-mono font-bold ${
-                      f.return_3y !== null && f.return_3y >= 0 ? "text-emerald-400" : "text-rose-400"
+                      f.return_3y !== null && f.return_3y >= 0 ? "text-gain" : "text-loss"
                     }`}
                   >
                     {formatPercent(f.return_3y)}
@@ -212,7 +212,7 @@ export function FundCompareWidget({ initialFunds = [] }: FundCompareWidgetProps)
                   <td
                     key={f.id}
                     className={`py-2.5 px-3 font-mono font-bold ${
-                      f.return_5y !== null && f.return_5y >= 0 ? "text-emerald-400" : "text-rose-400"
+                      f.return_5y !== null && f.return_5y >= 0 ? "text-gain" : "text-loss"
                     }`}
                   >
                     {formatPercent(f.return_5y)}

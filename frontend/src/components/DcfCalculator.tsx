@@ -65,7 +65,7 @@ export function DcfCalculator({ initialData, symbol }: DcfCalculatorProps) {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="flex h-2.5 w-2.5 rounded-full bg-gain animate-pulse" />
             <h3 className="text-base font-bold text-text-primary tracking-tight">
               Institutional DCF &amp; Intrinsic Valuation Studio {symbol ? `— ${symbol}` : ""}
             </h3>
@@ -79,7 +79,7 @@ export function DcfCalculator({ initialData, symbol }: DcfCalculatorProps) {
       {/* Model Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* 1. DCF Intrinsic Value */}
-        <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 flex flex-col gap-1">
+        <div className="p-4 rounded-xl border border-gain/30 bg-gain/5 flex flex-col gap-1">
           <span className="text-[11px] font-semibold uppercase text-text-secondary">
             DCF Intrinsic Fair Value
           </span>
@@ -91,10 +91,10 @@ export function DcfCalculator({ initialData, symbol }: DcfCalculatorProps) {
             <span
               className={`font-bold ${
                 verdict === "Undervalued"
-                  ? "text-emerald-400"
+                  ? "text-gain"
                   : verdict === "Overvalued"
-                    ? "text-rose-400"
-                    : "text-amber-400"
+                    ? "text-loss"
+                    : "text-accent"
               }`}
             >
               {verdict} ({marginOfSafety >= 0 ? `+${marginOfSafety.toFixed(1)}%` : `${marginOfSafety.toFixed(1)}%`})
@@ -327,9 +327,9 @@ export function DcfCalculator({ initialData, symbol }: DcfCalculatorProps) {
                           isActive
                             ? "ring-2 ring-accent bg-accent/20 font-bold"
                             : cellMos > 15
-                              ? "bg-emerald-500/10 text-emerald-400 font-semibold"
+                              ? "bg-gain/10 text-gain font-semibold"
                               : cellMos < -15
-                                ? "bg-rose-500/10 text-rose-400 font-semibold"
+                                ? "bg-loss/10 text-loss font-semibold"
                                 : "bg-surface text-text-primary"
                         }`}
                       >

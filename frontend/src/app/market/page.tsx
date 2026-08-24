@@ -23,9 +23,9 @@ import {
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Markets & Sector Rotation Intelligence",
+  title: "Sectors — Market Overview",
   description:
-    "Institutional macro dashboard: 10-sector performance matrix, alpha vs Nifty 500, smart-money FII/DII flow tracking, bulk/block deals, corporate action calendar, and quantitative technical breakout signals.",
+    "10-sector performance matrix, alpha vs Nifty 500, FII/DII flow tracking, bulk/block deals, corporate action calendar, and technical breakout signals.",
 };
 
 export default async function MarketDashboardPage() {

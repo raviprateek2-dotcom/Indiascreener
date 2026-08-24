@@ -83,20 +83,20 @@ export function FundOverlapXRay() {
     if (currentPreset.overlapPercent <= 20) {
       return {
         label: "Low Overlap (<20%)",
-        badgeColor: "text-emerald-500 bg-emerald-500/10 border-emerald-500/30",
+        badgeColor: "text-gain bg-gain/10 border-gain/30",
         advice: "Excellent diversification! These two funds hold distinct equity baskets with minimal concentration risk.",
       };
     }
     if (currentPreset.overlapPercent <= 40) {
       return {
         label: "Moderate Overlap (20–40%)",
-        badgeColor: "text-amber-500 bg-amber-500/10 border-amber-500/30",
+        badgeColor: "text-accent bg-accent/10 border-accent/30",
         advice: "Healthy overlap. Some large-cap commonality, but distinctive mid/small-cap allocations maintain diversification benefits.",
       };
     }
     return {
       label: "High Overlap (>40%)",
-      badgeColor: "text-rose-500 bg-rose-500/10 border-rose-500/30",
+      badgeColor: "text-loss bg-loss/10 border-loss/30",
       advice: "High duplication! You are paying double expense ratios for largely the same underlying stock portfolio.",
     };
   }, [currentPreset]);
@@ -150,10 +150,10 @@ export function FundOverlapXRay() {
             <div
               className={`h-full rounded-full transition-all duration-500 ${
                 currentPreset.overlapPercent <= 20
-                  ? "bg-emerald-500"
+                  ? "bg-gain"
                   : currentPreset.overlapPercent <= 40
-                  ? "bg-amber-500"
-                  : "bg-rose-500"
+                  ? "bg-accent"
+                  : "bg-loss"
               }`}
               style={{ width: `${currentPreset.overlapPercent}%` }}
             />

@@ -48,7 +48,7 @@ export function ReverseDcfSimulator() {
     if (impliedCagr > 25.0) {
       return {
         label: "Priced for Perfection (Ultra High Growth Implied)",
-        tone: "text-amber-400 border-amber-500/30 bg-amber-500/10",
+        tone: "text-accent border-accent/30 bg-accent/10",
         detail: "The current price requires exceptional multi-decade compounding. Any minor growth slowdown may cause valuation derating.",
       };
     }
@@ -62,13 +62,13 @@ export function ReverseDcfSimulator() {
     if (impliedCagr > 8.0) {
       return {
         label: "Reasonable / GDP-Aligned Growth",
-        tone: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10",
+        tone: "text-gain border-gain/30 bg-gain/10",
         detail: "The market is pricing in modest growth aligned with economic expansion. Favorable risk-reward margin of safety.",
       };
     }
     return {
       label: "Deep Value / Turnaround Pricing",
-      tone: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10",
+      tone: "text-gain border-gain/30 bg-gain/10",
       detail: "The market is pricing in near-zero or negative real growth. Substantial margin of safety if business stabilizes.",
     };
   }, [impliedCagr]);

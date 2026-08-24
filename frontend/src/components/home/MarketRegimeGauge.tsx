@@ -87,10 +87,10 @@ export function MarketRegimeGauge({
     <div className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 pb-3">
         <div className="flex items-center gap-2">
-          <span className="text-base font-semibold">⚡ Market Regime & Sentiment Dial</span>
-          <span className="rounded bg-elevated px-2 py-0.5 text-xs text-text-secondary font-mono">
-            Multi-Factor
-          </span>
+          <svg className="w-4 h-4 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+          </svg>
+          <h3 className="text-base font-semibold text-text-primary">Market Regime & Sentiment Dial</h3>
         </div>
         <button
           type="button"

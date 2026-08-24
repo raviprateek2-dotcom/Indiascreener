@@ -39,7 +39,7 @@ export function FundSipSimulator({ fund }: FundSipSimulatorProps) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-3">
         <div>
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="w-2.5 h-2.5 rounded-full bg-gain animate-pulse" />
             <h3 className="text-sm font-bold text-text-primary uppercase tracking-wider">
               SIP &amp; Wealth Growth Simulator
             </h3>
@@ -115,7 +115,7 @@ export function FundSipSimulator({ fund }: FundSipSimulatorProps) {
                   onClick={() => setDurationYears(yr)}
                   className={`rounded-lg border px-3 py-1 text-xs font-mono font-bold transition-all ${
                     isSelected
-                      ? "border-emerald-500 bg-emerald-500/15 text-emerald-400"
+                      ? "border-gain bg-gain/15 text-gain"
                       : "border-border bg-surface-muted/20 text-text-secondary hover:text-text-primary"
                   }`}
                 >
@@ -137,9 +137,9 @@ export function FundSipSimulator({ fund }: FundSipSimulatorProps) {
           <span className="text-[10px] text-text-secondary">Principal capital outlay</span>
         </div>
 
-        <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/5 flex flex-col gap-1">
-          <span className="text-[11px] font-semibold text-emerald-400 uppercase">Estimated Wealth Gain</span>
-          <span className="text-lg font-bold font-mono text-emerald-400">
+        <div className="p-3.5 rounded-xl border border-gain/30 bg-gain/5 flex flex-col gap-1">
+          <span className="text-[11px] font-semibold text-gain uppercase">Estimated Wealth Gain</span>
+          <span className="text-lg font-bold font-mono text-gain">
             +₹{Math.round(wealthGain).toLocaleString("en-IN")}
           </span>
           <span className="text-[10px] text-text-secondary">Compounded returns generated</span>
@@ -164,13 +164,13 @@ export function FundSipSimulator({ fund }: FundSipSimulatorProps) {
           />
           <div
             style={{ width: `${Math.max(0, (wealthGain / futureValue) * 100)}%` }}
-            className="h-full bg-emerald-500 transition-all duration-300"
+            className="h-full bg-gain transition-all duration-300"
             title="Wealth Gain"
           />
         </div>
         <div className="flex justify-between text-[10px] text-text-secondary font-mono">
           <span>Invested: {((totalInvested / futureValue) * 100).toFixed(0)}%</span>
-          <span className="text-emerald-400">Profit: {((wealthGain / futureValue) * 100).toFixed(0)}%</span>
+          <span className="text-gain">Profit: {((wealthGain / futureValue) * 100).toFixed(0)}%</span>
         </div>
       </div>
     </div>

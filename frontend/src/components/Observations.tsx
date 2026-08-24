@@ -1,17 +1,9 @@
 /**
- * Rule-based factual observations — BUILD_PLAN_V2 Prompt 18b, replacing
- * the rejected "Pros & Cons" framing (Conflict Register C1).
- *
- * Every string in `observations` is a neutral, mechanical statement
- * with its triggering threshold already inline (see
- * company_detail.py::build_observations_section) — there is no
- * per-item classification here, no green tick or red cross, and no
- * icon standing in for one. A single flat list, one bullet style,
- * because splitting these into "positive"/"negative" columns is
- * exactly the judgement this prompt's kill criterion forbids (no
- * first-party score, scale, or buy/sell/hold phrasing reaching a
- * rendered page).
+ * Rule-based factual observations — Neutral, mechanical statements
+ * with triggered thresholds inline.
  */
+
+import { Card } from "./Card";
 
 export function Observations({
   observations,
@@ -40,16 +32,26 @@ export function Observations({
           value tailored to this company.
         </p>
       </div>
-      <ul className="flex flex-col gap-2.5 rounded-md border border-border bg-surface px-5 py-4">
-        {observations.map((observation) => (
-          <li key={observation} className="flex gap-2.5 text-body text-text-primary">
-            <span aria-hidden="true" className="text-text-secondary">
-              •
-            </span>
-            <span>{observation}</span>
-          </li>
-        ))}
-      </ul>
+
+      <Card
+        variant="default"
+        padding="none"
+        className="border-l-4 border-l-accent overflow-hidden"
+      >
+        <ul className="flex flex-col gap-3 px-5 py-4 divide-y divide-border/20">
+          {observations.map((observation) => (
+            <li
+              key={observation}
+              className="flex items-start gap-2.5 text-body text-text-primary pt-2 first:pt-0"
+            >
+              <span aria-hidden="true" className="text-accent font-bold mt-0.5 select-none">
+                •
+              </span>
+              <span className="leading-relaxed">{observation}</span>
+            </li>
+          ))}
+        </ul>
+      </Card>
     </section>
   );
 }

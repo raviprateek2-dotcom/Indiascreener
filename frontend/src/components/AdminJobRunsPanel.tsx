@@ -124,7 +124,7 @@ export function AdminJobRunsPanel({
                 </div>
                 <div className="flex flex-col">
                   <span className="text-[10px] uppercase font-semibold text-text-secondary">Execution Success</span>
-                  <span className="text-base font-bold font-mono text-emerald-400">{totalSuccess} Runs</span>
+                  <span className="text-base font-bold font-mono text-gain">{totalSuccess} Runs</span>
                 </div>
                 <div className="flex flex-col">
                   <span className="text-[10px] uppercase font-semibold text-text-secondary">Ingestion Reliability</span>
@@ -132,7 +132,7 @@ export function AdminJobRunsPanel({
                 </div>
                 <div className="flex flex-col">
                   <span className="text-[10px] uppercase font-semibold text-text-secondary">Task Queue Status</span>
-                  <span className="text-base font-bold font-mono text-emerald-400">⚡ Healthy (&lt;50ms)</span>
+                  <span className="text-base font-bold font-mono text-gain">⚡ Healthy (&lt;50ms)</span>
                 </div>
               </div>
             );

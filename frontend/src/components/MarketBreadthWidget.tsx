@@ -14,10 +14,10 @@ export function MarketBreadthWidget({ breadth }: MarketBreadthWidgetProps) {
   // Sentiment color coding
   const sentimentColor =
     breadth.sentiment_label.includes("Bullish")
-      ? "bg-emerald-950/50 text-emerald-400 border-emerald-700/50"
+      ? "bg-gain/15 text-gain border-gain/30"
       : breadth.sentiment_label.includes("Bearish")
-      ? "bg-rose-950/50 text-rose-400 border-rose-700/50"
-      : "bg-amber-950/50 text-amber-400 border-amber-700/50";
+      ? "bg-loss/15 text-loss border-loss/30"
+      : "bg-accent/15 text-accent border-accent/30";
 
   return (
     <div
@@ -45,21 +45,21 @@ export function MarketBreadthWidget({ breadth }: MarketBreadthWidgetProps) {
       {/* Advance / Decline Split Bar */}
       <div className="space-y-1.5 mb-4">
         <div className="flex justify-between text-xs font-mono font-medium">
-          <span className="text-emerald-400">
+          <span className="text-gain">
             Advances: {breadth.advances} ({advPct}%)
           </span>
           <span className="text-text-muted">A/D Ratio: {breadth.advance_decline_ratio}</span>
-          <span className="text-rose-400">
+          <span className="text-loss">
             Declines: {breadth.declines} ({decPct}%)
           </span>
         </div>
         <div className="h-2.5 w-full bg-surface-subtle rounded-full overflow-hidden flex">
           <div
-            className="h-full bg-emerald-500 transition-all duration-500"
+            className="h-full bg-gain transition-all duration-500"
             style={{ width: `${advPct}%` }}
           />
           <div
-            className="h-full bg-rose-500 transition-all duration-500"
+            className="h-full bg-loss transition-all duration-500"
             style={{ width: `${decPct}%` }}
           />
         </div>
@@ -94,9 +94,9 @@ export function MarketBreadthWidget({ breadth }: MarketBreadthWidgetProps) {
         <div className="p-2 rounded-lg bg-surface-subtle/50 text-center">
           <div className="text-[11px] text-text-secondary font-medium">52W Extremes</div>
           <div className="text-sm font-bold font-mono text-text-primary mt-0.5">
-            <span className="text-emerald-400">{breadth.high_52wk_count}H</span>
+            <span className="text-gain">{breadth.high_52wk_count}H</span>
             {" / "}
-            <span className="text-rose-400">{breadth.low_52wk_count}L</span>
+            <span className="text-loss">{breadth.low_52wk_count}L</span>
           </div>
           <div className="text-[10px] text-text-muted">Highs vs Lows</div>
         </div>

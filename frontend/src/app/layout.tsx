@@ -7,6 +7,7 @@ import { OfflineBanner } from "@/components/OfflineBanner";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
 import { SessionProvider } from "@/components/SessionProvider";
 import { SiteHeader } from "@/components/SiteHeader";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { Footer } from "@/components/Footer";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { UmamiScript } from "@/components/UmamiScript";
@@ -149,8 +150,9 @@ export default function RootLayout({
             <div className="flex min-h-screen flex-col">
               <OfflineBanner />
               <SiteHeader />
-              <div className="flex-1 w-full">{children}</div>
+              <div id="main-content" className="flex-1 w-full pb-16 lg:pb-0">{children}</div>
               <Footer />
+              <MobileBottomNav />
             </div>
             <Toaster />
           </SessionProvider>

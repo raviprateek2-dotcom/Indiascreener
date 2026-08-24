@@ -58,10 +58,10 @@ export function ArticleQuiz({ articleTitle, questions }: ArticleQuizProps) {
             <span
               className={`rounded-full px-3.5 py-1 text-label font-bold border ${
                 correctCount === questions.length
-                  ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                  ? "bg-gain/10 text-gain border-gain/30"
                   : correctCount >= 1
-                  ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
-                  : "bg-rose-500/10 text-rose-400 border-rose-500/30"
+                  ? "bg-accent/10 text-accent border-accent/30"
+                  : "bg-loss/10 text-loss border-loss/30"
               }`}
             >
               Score: {correctCount} / {questions.length} Correct
@@ -98,9 +98,9 @@ export function ArticleQuiz({ articleTitle, questions }: ArticleQuizProps) {
 
                   if (submitted) {
                     if (optIndex === q.correctIndex) {
-                      optionStyle = "border-emerald-500/60 bg-emerald-500/10 text-emerald-300 font-medium";
+                      optionStyle = "border-gain/60 bg-gain/10 text-gain font-medium";
                     } else if (isOptionSelected && !isCorrect) {
-                      optionStyle = "border-rose-500/60 bg-rose-500/10 text-rose-300";
+                      optionStyle = "border-loss/60 bg-loss/10 text-loss";
                     } else {
                       optionStyle = "border-border/40 bg-surface/50 text-text-secondary opacity-60";
                     }
@@ -130,8 +130,8 @@ export function ArticleQuiz({ articleTitle, questions }: ArticleQuizProps) {
                 <div
                   className={`mt-2 rounded-lg p-3.5 text-xs leading-relaxed border ${
                     isCorrect
-                      ? "bg-emerald-500/5 border-emerald-500/20 text-text-primary"
-                      : "bg-amber-500/5 border-amber-500/20 text-text-primary"
+                      ? "bg-gain/5 border-gain/20 text-text-primary"
+                      : "bg-accent/5 border-accent/20 text-text-primary"
                   }`}
                 >
                   <span className="font-semibold block mb-1">

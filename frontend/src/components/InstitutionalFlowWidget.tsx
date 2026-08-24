@@ -118,7 +118,7 @@ export function InstitutionalFlowWidget({ data }: InstitutionalFlowWidgetProps) 
                 <span className="text-text-secondary">FII Flow</span>
               </div>
               <div className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />
+                <span className="w-2.5 h-2.5 rounded-sm bg-gain" />
                 <span className="text-text-secondary">DII Flow</span>
               </div>
               <div className="flex items-center gap-1">

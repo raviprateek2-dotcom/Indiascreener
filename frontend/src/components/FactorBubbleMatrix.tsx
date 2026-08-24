@@ -127,12 +127,12 @@ export function FactorBubbleMatrix({ data }: FactorBubbleMatrixProps) {
             width={plotWidth * 0.45}
             height={plotHeight * 0.6}
             fill="currentColor"
-            className="text-emerald-500/5"
+            className="text-gain/5"
           />
           <text
             x={padding.left + 15}
             y={padding.top + 25}
-            className="fill-emerald-600 dark:fill-emerald-400 font-mono text-[11px] font-bold"
+            className="fill-gain font-mono text-[11px] font-bold"
           >
             ★ BEST VALUE & HIGH ROCE QUADRANT
           </text>
@@ -298,7 +298,7 @@ export function FactorBubbleMatrix({ data }: FactorBubbleMatrixProps) {
               </div>
               <div className="flex flex-col">
                 <span className="text-text-secondary">ROCE:</span>
-                <span className="font-mono font-bold text-emerald-500">
+                <span className="font-mono font-bold text-gain">
                   {hoveredPoint.roce ? `${formatRatio(hoveredPoint.roce, 1)}%` : "—"}
                 </span>
               </div>

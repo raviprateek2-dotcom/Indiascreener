@@ -12,9 +12,9 @@ export function ConcentrationAdvisor({ concentration }: ConcentrationAdvisorProp
 
   // Colors for Cap Tiers
   const capTierColors: Record<string, string> = {
-    "Large Cap": "bg-indigo-500",
-    "Mid Cap": "bg-teal-500",
-    "Small Cap": "bg-amber-500",
+    "Large Cap": "bg-badge-large",
+    "Mid Cap": "bg-badge-mid",
+    "Small Cap": "bg-badge-small",
   };
 
   return (
@@ -33,11 +33,11 @@ export function ConcentrationAdvisor({ concentration }: ConcentrationAdvisorProp
         </div>
         <div className="flex items-center gap-2 text-xs">
           <span className="text-text-secondary">Top 3 Holdings:</span>
-          <span className={`font-mono font-bold ${top3_weight_pct > 50 ? "text-rose-400" : "text-text-primary"}`}>
+          <span className={`font-mono font-bold ${top3_weight_pct > 50 ? "text-loss" : "text-text-primary"}`}>
             {top3_weight_pct}%
           </span>
           <span className="text-text-secondary">| Top 5:</span>
-          <span className={`font-mono font-bold ${top5_weight_pct > 70 ? "text-rose-400" : "text-text-primary"}`}>
+          <span className={`font-mono font-bold ${top5_weight_pct > 70 ? "text-loss" : "text-text-primary"}`}>
             {top5_weight_pct}%
           </span>
         </div>
@@ -49,11 +49,11 @@ export function ConcentrationAdvisor({ concentration }: ConcentrationAdvisorProp
           {alerts.map((alert) => (
             <div
               key={alert}
-              className="flex items-start gap-2.5 p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-xs text-text-primary"
+              className="flex items-start gap-2.5 p-3 rounded-lg border border-accent/30 bg-accent/10 text-xs text-text-primary"
             >
-              <span className="text-amber-400 font-bold text-sm leading-none">⚠️</span>
+              <span className="text-accent font-bold text-sm leading-none">⚠️</span>
               <div className="flex flex-col">
-                <span className="font-semibold text-amber-300">Concentration Risk Warning</span>
+                <span className="font-semibold text-accent">Concentration Risk Warning</span>
                 <span className="text-text-secondary mt-0.5">{alert}</span>
               </div>
             </div>
@@ -104,7 +104,7 @@ export function ConcentrationAdvisor({ concentration }: ConcentrationAdvisorProp
                 key={sw.sector}
                 className={`p-3 rounded-lg border flex flex-col gap-1.5 transition-all ${
                   isOverweight
-                    ? "border-rose-500/40 bg-rose-500/5"
+                    ? "border-loss/40 bg-loss/5"
                     : "border-border bg-surface-muted/20"
                 }`}
               >
@@ -114,7 +114,7 @@ export function ConcentrationAdvisor({ concentration }: ConcentrationAdvisorProp
                   </span>
                   <span
                     className={`font-mono font-bold text-xs ${
-                      isOverweight ? "text-rose-400" : "text-text-primary"
+                      isOverweight ? "text-loss" : "text-text-primary"
                     }`}
                   >
                     {sw.weight_pct}%
@@ -125,13 +125,13 @@ export function ConcentrationAdvisor({ concentration }: ConcentrationAdvisorProp
                   <div
                     style={{ width: `${Math.min(100, (sw.weight_pct / 25.0) * 100)}%` }}
                     className={`h-full rounded-full ${
-                      isOverweight ? "bg-rose-500" : "bg-accent"
+                      isOverweight ? "bg-loss" : "bg-accent"
                     }`}
                   />
                 </div>
 
                 {isOverweight && (
-                  <span className="text-[10px] text-rose-400 font-semibold">
+                  <span className="text-[10px] text-loss font-semibold">
                     Exceeds 25% single-sector prudential guideline
                   </span>
                 )}

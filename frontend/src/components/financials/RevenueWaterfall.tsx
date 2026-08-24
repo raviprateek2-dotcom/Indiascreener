@@ -97,12 +97,12 @@ export function RevenueWaterfall({ annual }: { annual: AnnualPeriod[] }) {
                   style={{ height: `${heightPct}%` }}
                   className={`w-full rounded-sm transition-all duration-300 ${
                     item.type === "base"
-                      ? "bg-blue-500/80 border border-blue-400"
+                      ? "bg-info/80 border border-info"
                       : item.type === "final"
-                        ? "bg-emerald-500/90 border border-emerald-400"
+                        ? "bg-gain/90 border border-gain"
                         : item.type === "subtotal"
-                          ? "bg-teal-500/70 border border-teal-400"
-                          : "bg-rose-500/70 border border-rose-400"
+                          ? "bg-series-2/70 border border-series-2"
+                          : "bg-loss/70 border border-loss"
                   }`}
                 />
               </div>

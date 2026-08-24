@@ -62,7 +62,7 @@ export function TaxLossHarvestingWidget({
             <span className="font-display text-base font-semibold text-text-primary">
               🌱 Tax-Loss Harvesting Assistant
             </span>
-            <span className="rounded bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-500 font-mono">
+            <span className="rounded bg-gain/10 px-2 py-0.5 text-xs text-gain font-mono">
               FY25-26 Budget Slabs
             </span>
           </div>

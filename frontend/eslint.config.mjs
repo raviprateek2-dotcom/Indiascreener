@@ -55,6 +55,16 @@ const config = [
           message:
             "Raw hex colour. Use a design token (Tailwind class, var(--color-x), or useThemeColors for SVG/canvas) — see docs/DESIGN_SYSTEM.md.",
         },
+        {
+          selector: "Literal[value=/(text|bg|border)-(emerald|rose|amber|indigo|teal|purple|violet|cyan|sky|lime)-\\d{3}/]",
+          message:
+            "Raw Tailwind palette color violation. Use a semantic token (e.g. text-gain, text-loss, text-accent, bg-badge-*, text-consensus-*) instead.",
+        },
+        {
+          selector: "TemplateElement[value.raw=/(text|bg|border)-(emerald|rose|amber|indigo|teal|purple|violet|cyan|sky|lime)-\\d{3}/]",
+          message:
+            "Raw Tailwind palette color violation. Use a semantic token (e.g. text-gain, text-loss, text-accent, bg-badge-*, text-consensus-*) instead.",
+        },
       ],
     },
   },

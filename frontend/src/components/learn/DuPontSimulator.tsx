@@ -44,8 +44,8 @@ export function DuPontSimulator() {
           <span
             className={`rounded-full px-3 py-1 text-label font-medium ${
               isLeverageHeavy
-                ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
-                : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
+                ? "bg-accent/10 text-accent border border-accent/30"
+                : "bg-gain/10 text-gain border border-gain/30"
             }`}
           >
             {qualityScore}
@@ -107,7 +107,7 @@ export function DuPontSimulator() {
             <label htmlFor="dupont-leverage-slider" className="text-body font-medium text-text-primary">3. Financial Leverage (Assets / Equity)</label>
             <span
               className={`text-body font-bold tabular-nums ${
-                isLeverageHeavy ? "text-amber-400" : "text-accent"
+                isLeverageHeavy ? "text-accent" : "text-accent"
               }`}
             >
               {leverage.toFixed(2)}x
@@ -145,7 +145,7 @@ export function DuPontSimulator() {
           <span className="text-label uppercase text-text-secondary">Computed DuPont ROE</span>
           <span
             className={`text-3xl font-display font-bold tabular-nums mt-1 ${
-              isLeverageHeavy ? "text-amber-400" : "text-emerald-400"
+              isLeverageHeavy ? "text-accent" : "text-gain"
             }`}
           >
             {formatPercent(roe)}
@@ -159,7 +159,7 @@ export function DuPontSimulator() {
           <div className="w-full bg-base rounded-full h-3 overflow-hidden border border-border">
             <div
               className={`h-full transition-all duration-300 ${
-                isLeverageHeavy ? "bg-amber-400" : "bg-emerald-400"
+                isLeverageHeavy ? "bg-accent" : "bg-gain"
               }`}
               style={{ width: `${Math.min(100, (roe / 50) * 100)}%` }}
             />

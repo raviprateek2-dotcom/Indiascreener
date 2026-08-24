@@ -70,10 +70,10 @@ export function ForecastsTable({ forecastsData }: ForecastsTableProps) {
                       <td className="py-2.5 px-3 font-bold text-text-primary text-right">
                         {p.mean_value !== null ? formatCurrency(p.mean_value) : "—"}
                       </td>
-                      <td className="py-2.5 px-3 text-emerald-400 text-right">
+                      <td className="py-2.5 px-3 text-gain text-right">
                         {p.high_value !== null ? formatCurrency(p.high_value) : "—"}
                       </td>
-                      <td className="py-2.5 px-3 text-rose-400 text-right">
+                      <td className="py-2.5 px-3 text-loss text-right">
                         {p.low_value !== null ? formatCurrency(p.low_value) : "—"}
                       </td>
                       <td className="py-2.5 px-3 text-text-secondary text-right">

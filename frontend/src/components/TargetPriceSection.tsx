@@ -52,10 +52,10 @@ export function TargetPriceSection({ targetPrice, cmp }: TargetPriceSectionProps
           <div
             className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border ${
               isPositiveUpside
-                ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                ? "bg-gain/10 text-gain border-gain/30"
                 : isNegativeUpside
-                ? "bg-rose-500/10 text-rose-400 border-rose-500/30"
-                : "bg-slate-500/10 text-slate-400 border-slate-500/30"
+                ? "bg-loss/10 text-loss border-loss/30"
+                : "bg-elevated text-text-secondary border-border"
             }`}
           >
             Upside: {formatUpsidePct(upsidePct)}
@@ -79,11 +79,11 @@ export function TargetPriceSection({ targetPrice, cmp }: TargetPriceSectionProps
 
         <div className="rounded-lg border border-border/70 bg-base/50 p-3.5 flex flex-col">
           <span className="text-xs text-text-secondary">High Target</span>
-          <span className="text-lg font-bold text-emerald-400 mt-1">
+          <span className="text-lg font-bold text-gain mt-1">
             {formatCurrency(high)}
           </span>
           {cmpNum && high && (
-            <span className="text-[11px] text-emerald-500/80 mt-0.5">
+            <span className="text-[11px] text-gain/80 mt-0.5">
               +{(((high - cmpNum) / cmpNum) * 100).toFixed(1)}% max upside
             </span>
           )}
@@ -91,11 +91,11 @@ export function TargetPriceSection({ targetPrice, cmp }: TargetPriceSectionProps
 
         <div className="rounded-lg border border-border/70 bg-base/50 p-3.5 flex flex-col">
           <span className="text-xs text-text-secondary">Low Target</span>
-          <span className="text-lg font-bold text-rose-400 mt-1">
+          <span className="text-lg font-bold text-loss mt-1">
             {formatCurrency(low)}
           </span>
           {cmpNum && low && (
-            <span className="text-[11px] text-rose-500/80 mt-0.5">
+            <span className="text-[11px] text-loss/80 mt-0.5">
               {(((low - cmpNum) / cmpNum) * 100).toFixed(1)}% downside
             </span>
           )}
@@ -125,7 +125,7 @@ export function TargetPriceSection({ targetPrice, cmp }: TargetPriceSectionProps
 
           <div className="relative h-3 w-full rounded-full bg-base overflow-hidden border border-border/50">
             {/* Background gradient from low to high */}
-            <div className="absolute inset-0 bg-gradient-to-r from-rose-500/30 via-amber-400/30 to-emerald-500/30" />
+            <div className="absolute inset-0 bg-gradient-to-r from-loss/30 via-accent/30 to-gain/30" />
 
             {/* Mean marker */}
             {mean !== null && (

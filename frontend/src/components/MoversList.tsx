@@ -13,6 +13,8 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Delta } from "./Delta";
+import { Card } from "./Card";
+import { Badge } from "./Badge";
 import { formatCurrency } from "@/lib/format";
 import { createStockSlug } from "@/lib/slugify";
 import type { Mover } from "@/lib/types";
@@ -22,36 +24,28 @@ function CapTierBadge({ capTier }: { capTier?: string }) {
   const isLarge = capTier.toLowerCase().includes("large");
   const isMid = capTier.toLowerCase().includes("mid");
 
-  const badgeStyle = isLarge
-    ? "bg-indigo-950/70 text-indigo-300 border-indigo-700/40"
-    : isMid
-    ? "bg-teal-950/70 text-teal-300 border-teal-700/40"
-    : "bg-amber-950/70 text-amber-300 border-amber-700/40";
-
+  const variant = isLarge ? "large-cap" : isMid ? "mid-cap" : "small-cap";
   const letter = isLarge ? "L" : isMid ? "M" : "S";
 
   return (
-    <span
-      title={capTier}
-      className={`shrink-0 inline-flex items-center justify-center w-4 h-4 rounded text-[9px] font-bold font-mono border ${badgeStyle}`}
-    >
+    <Badge variant={variant} size="sm" className="w-4 h-4 p-0 justify-center font-mono">
       {letter}
-    </span>
+    </Badge>
   );
 }
 
 function MoverRow({ mover }: { mover: Mover }) {
   return (
-    <li className="flex items-center justify-between gap-3 border-b border-border/40 py-2.5 last:border-b-0 group hover:bg-surface-elevated/40 px-2 rounded-lg transition-colors">
+    <li className="flex items-center justify-between gap-3 py-2.5 px-2.5 rounded-lg transition-colors hover:bg-elevated/40 group">
       <div className="flex items-center gap-2 min-w-0 flex-1">
         <CapTierBadge capTier={mover.cap_tier} />
         <Link
           href={`/stocks/${createStockSlug(mover.symbol, mover.name)}`}
-          className="min-w-0 truncate text-sm font-medium text-text-primary underline decoration-border underline-offset-4 transition-colors group-hover:decoration-brand"
+          className="min-w-0 truncate text-sm font-medium text-text-primary underline decoration-border underline-offset-4 transition-colors group-hover:decoration-accent outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm"
         >
           {mover.name}
         </Link>
-        <span className="text-xs text-text-muted font-mono hidden sm:inline">
+        <span className="text-xs text-text-secondary/70 font-mono hidden sm:inline">
           {mover.symbol}
         </span>
       </div>
@@ -77,15 +71,17 @@ function Column({
   accentColor: string;
 }) {
   return (
-    <div className="flex flex-1 flex-col gap-2 p-3.5 rounded-xl bg-surface-elevated/50 border border-border/70 shadow-xs">
+    <Card variant="default" padding="sm" className="flex flex-1 flex-col gap-2">
       <div className="flex items-center justify-between pb-2 border-b border-border/60">
         <h3 className={`text-xs font-bold uppercase tracking-wider ${accentColor}`}>
           {heading}
         </h3>
-        <span className="text-[10px] text-text-muted font-mono">Top {movers.length}</span>
+        <span className="text-[10px] text-text-secondary/70 font-mono">
+          Top {movers.length}
+        </span>
       </div>
       {movers.length === 0 ? (
-        <p className="text-xs text-text-secondary py-4 text-center">{emptyText}</p>
+        <p className="text-xs text-text-secondary py-6 text-center">{emptyText}</p>
       ) : (
         <ul className="flex flex-col divide-y divide-border/20">
           {movers.map((mover) => (
@@ -93,7 +89,7 @@ function Column({
           ))}
         </ul>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -119,10 +115,17 @@ export function MoversList({
   const filteredLosers = filterMovers(losers);
 
   return (
-    <section className="flex flex-col gap-4 pt-10" aria-labelledby="movers-heading" data-testid="movers-list-section">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section
+      className="flex flex-col gap-4 pt-8"
+      aria-labelledby="movers-heading"
+      data-testid="movers-list-section"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/40 pb-3">
         <div>
-          <h2 id="movers-heading" className="font-display text-section-heading text-text-primary">
+          <h2
+            id="movers-heading"
+            className="font-display text-xl sm:text-2xl font-bold text-text-primary"
+          >
             Market Movers
           </h2>
           <p className="text-xs text-text-secondary mt-0.5">
@@ -132,13 +135,13 @@ export function MoversList({
 
         <div className="flex flex-wrap items-center gap-3">
           {rankedFrom < total ? (
-            <span className="text-xs text-text-muted">
+            <span className="text-xs text-text-secondary/70">
               ranked from {rankedFrom} of {total}
             </span>
           ) : null}
 
           {/* Tier Switcher */}
-          <div className="flex items-center gap-1 bg-surface-subtle p-1 rounded-lg border border-border/60">
+          <div className="flex items-center gap-1 bg-base p-1 rounded-lg border border-border/60">
             {[
               { key: "ALL", label: "All 500" },
               { key: "LARGE CAP", label: "Large" },
@@ -149,9 +152,9 @@ export function MoversList({
                 key={t.key}
                 type="button"
                 onClick={() => setSelectedTier(t.key)}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
+                className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all press-scale ${
                   selectedTier === t.key
-                    ? "bg-surface-elevated text-text-primary shadow-xs font-semibold"
+                    ? "bg-accent text-accent-contrast shadow-xs font-bold"
                     : "text-text-secondary hover:text-text-primary"
                 }`}
               >
@@ -171,7 +174,7 @@ export function MoversList({
               ? "No gainers could be ranked today."
               : "No gainers match the selected tier today."
           }
-          accentColor="text-emerald-400"
+          accentColor="text-gain"
         />
         <Column
           heading="Top Losers"
@@ -181,7 +184,7 @@ export function MoversList({
               ? "No losers could be ranked today."
               : "No losers match the selected tier today."
           }
-          accentColor="text-rose-400"
+          accentColor="text-loss"
         />
       </div>
     </section>

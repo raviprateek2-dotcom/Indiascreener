@@ -48,9 +48,14 @@ export function Footer() {
         </div>
 
         <div className="mt-8 flex flex-col items-start justify-between gap-4 border-t border-border/50 pt-6 sm:flex-row sm:items-center">
-          <p className="text-label text-text-secondary text-left text-xs">
-            &copy; {currentYear} IndiScreener. All rights reserved. Data is provided for informational purposes only and does not constitute investment advice.
-          </p>
+          <div className="flex flex-col gap-1">
+            <p className="text-label text-text-secondary text-left text-xs font-medium">
+              Built by an Indian investor, for Indian investors. Not affiliated with any brokerage or SEBI-registered entity.
+            </p>
+            <p className="text-label text-text-secondary/70 text-left text-[11px]">
+              &copy; {currentYear} IndiScreener. All rights reserved. Data is provided for informational purposes only and does not constitute investment advice.
+            </p>
+          </div>
           <p className="text-label text-text-secondary shrink-0 text-xs">
             Powered by NSE / BSE Historical Fundamentals
           </p>

@@ -77,7 +77,7 @@ export function PiotroskiChecklist() {
     if (score >= 8) {
       return {
         tier: "Strong Quality Compounder (F-Score 8-9)",
-        tone: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10",
+        tone: "text-gain border-gain/30 bg-gain/10",
         detail: "Institutional grade balance sheet, expanding margins, and superior earnings quality.",
       };
     }
@@ -90,7 +90,7 @@ export function PiotroskiChecklist() {
     }
     return {
       tier: "Weak / Distress Risk (F-Score 0-4)",
-      tone: "text-rose-400 border-rose-500/30 bg-rose-500/10",
+      tone: "text-loss border-loss/30 bg-loss/10",
       detail: "Deteriorating margins, rising leverage, or severe accrual earnings drag.",
     };
   }, [score]);

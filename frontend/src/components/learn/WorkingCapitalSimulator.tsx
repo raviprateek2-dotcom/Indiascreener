@@ -32,8 +32,8 @@ export function WorkingCapitalSimulator() {
           <span
             className={`rounded-full px-3 py-1 text-label font-medium border ${
               isNegativeCcc
-                ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                : "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                ? "bg-gain/10 text-gain border-gain/30"
+                : "bg-accent/10 text-accent border-accent/30"
             }`}
           >
             {isNegativeCcc ? "Negative CCC Advantage (Free Float)" : "Working Capital Drag"}
@@ -107,7 +107,7 @@ export function WorkingCapitalSimulator() {
           <span className="text-label uppercase text-text-secondary">Computed Cash Conversion Cycle (CCC)</span>
           <span
             className={`text-3xl font-display font-bold tabular-nums ${
-              isNegativeCcc ? "text-emerald-400" : "text-amber-400"
+              isNegativeCcc ? "text-gain" : "text-accent"
             }`}
           >
             {ccc > 0 ? `+${ccc}` : ccc} Days
@@ -122,9 +122,9 @@ export function WorkingCapitalSimulator() {
               <span>Financed by Suppliers: DPO ({dpo}d)</span>
             </div>
             <div className="w-full bg-base rounded-full h-3 overflow-hidden border border-border flex">
-              <div className="bg-blue-500 h-full" style={{ width: `${Math.min(50, (dio / 150) * 100)}%` }} title="Inventory" />
-              <div className="bg-amber-500 h-full" style={{ width: `${Math.min(30, (dso / 150) * 100)}%` }} title="Receivables" />
-              <div className="bg-emerald-500 h-full" style={{ width: `${Math.min(40, (dpo / 150) * 100)}%` }} title="Payables" />
+              <div className="bg-info h-full" style={{ width: `${Math.min(50, (dio / 150) * 100)}%` }} title="Inventory" />
+              <div className="bg-accent h-full" style={{ width: `${Math.min(30, (dso / 150) * 100)}%` }} title="Receivables" />
+              <div className="bg-gain h-full" style={{ width: `${Math.min(40, (dpo / 150) * 100)}%` }} title="Payables" />
             </div>
           </div>
         </div>

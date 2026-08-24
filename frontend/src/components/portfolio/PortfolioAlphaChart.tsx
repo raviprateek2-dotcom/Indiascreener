@@ -115,8 +115,8 @@ export function PortfolioAlphaChart({ analytics }: PortfolioAlphaChartProps) {
           <span
             className={`text-xs font-bold px-2.5 py-1 rounded-full border ${
               chartData.activeAlpha >= 0
-                ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                : "bg-rose-500/10 text-rose-400 border-rose-500/30"
+                ? "bg-gain/10 text-gain border-gain/30"
+                : "bg-loss/10 text-loss border-loss/30"
             }`}
           >
             {chartData.activeAlpha >= 0 ? `+${chartData.activeAlpha.toFixed(2)}% Alpha` : `${chartData.activeAlpha.toFixed(2)}% Alpha`}
@@ -146,7 +146,7 @@ export function PortfolioAlphaChart({ analytics }: PortfolioAlphaChartProps) {
         <div className="flex items-center gap-2">
           <span className="w-3 h-1 bg-accent rounded-full" />
           <span className="font-semibold text-text-primary">My Portfolio:</span>
-          <span className={`font-mono font-bold ${chartData.portReturn >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+          <span className={`font-mono font-bold ${chartData.portReturn >= 0 ? "text-gain" : "text-loss"}`}>
             {chartData.portReturn >= 0 ? `+${chartData.portReturn.toFixed(2)}%` : `${chartData.portReturn.toFixed(2)}%`}
           </span>
         </div>
@@ -154,7 +154,7 @@ export function PortfolioAlphaChart({ analytics }: PortfolioAlphaChartProps) {
         <div className="flex items-center gap-2">
           <span className="w-3 h-1 bg-text-secondary/60 rounded-full" />
           <span className="font-semibold text-text-secondary">Nifty 500 TRI:</span>
-          <span className={`font-mono font-bold ${chartData.benchReturn >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+          <span className={`font-mono font-bold ${chartData.benchReturn >= 0 ? "text-gain" : "text-loss"}`}>
             {chartData.benchReturn >= 0 ? `+${chartData.benchReturn.toFixed(2)}%` : `${chartData.benchReturn.toFixed(2)}%`}
           </span>
         </div>

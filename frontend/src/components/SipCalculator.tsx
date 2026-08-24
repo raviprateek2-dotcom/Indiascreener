@@ -227,9 +227,9 @@ export function SipCalculator() {
             {formatIndianCurrencyScaled(final.projectedValue)}
           </dd>
         </dl>
-        <dl className="rounded-md border border-emerald-500/40 bg-surface p-4">
-          <dt className="text-label uppercase text-emerald-400">Real Value (Inflation-Adjusted)</dt>
-          <dd className="pt-1 text-card-heading tabular-nums text-emerald-400">
+        <dl className="rounded-md border border-gain/40 bg-surface p-4">
+          <dt className="text-label uppercase text-gain">Real Value (Inflation-Adjusted)</dt>
+          <dd className="pt-1 text-card-heading tabular-nums text-gain">
             {formatIndianCurrencyScaled(realPurchasingPower)}
           </dd>
         </dl>

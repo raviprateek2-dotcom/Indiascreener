@@ -26,15 +26,15 @@ import { useSubscription } from "@/lib/subscription";
 const PRIMARY_LINKS = [
   { href: "/", label: "Markets" },
   { href: "/screener", label: "Screener" },
-  { href: "/discover", label: "Discover" },
-  { href: "/market", label: "Sector Matrix" },
+  { href: "/discover", label: "Community" },
+  { href: "/market", label: "Sectors" },
   { href: "/compare", label: "Compare" },
   { href: "/funds", label: "Funds" },
 ];
 
 const MORE_LINKS = [
   { href: "/commodities", label: "Commodities" },
-  { href: "/learn", label: "Learn" },
+  { href: "/learn", label: "Academy" },
   { href: "/calculator", label: "Calculator" },
 ];
 

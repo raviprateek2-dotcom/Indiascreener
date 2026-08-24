@@ -176,21 +176,21 @@ export function getConsensusColor(rating: string | null | undefined): {
 } {
   const r = (rating || "").toLowerCase();
   if (r.includes("strong buy")) {
-    return { bg: "bg-emerald-500/10", text: "text-emerald-400", border: "border-emerald-500/30" };
+    return { bg: "bg-consensus-strong-buy/10", text: "text-consensus-strong-buy", border: "border-consensus-strong-buy/30" };
   }
   if (r.includes("buy")) {
-    return { bg: "bg-teal-500/10", text: "text-teal-400", border: "border-teal-500/30" };
+    return { bg: "bg-consensus-buy/10", text: "text-consensus-buy", border: "border-consensus-buy/30" };
   }
   if (r.includes("hold") || r.includes("neutral")) {
-    return { bg: "bg-amber-500/10", text: "text-amber-400", border: "border-amber-500/30" };
+    return { bg: "bg-consensus-hold/10", text: "text-consensus-hold", border: "border-consensus-hold/30" };
   }
   if (r.includes("strong sell")) {
-    return { bg: "bg-rose-500/10", text: "text-rose-400", border: "border-rose-500/30" };
+    return { bg: "bg-consensus-strong-sell/10", text: "text-consensus-strong-sell", border: "border-consensus-strong-sell/30" };
   }
   if (r.includes("sell") || r.includes("bearish")) {
-    return { bg: "bg-red-500/10", text: "text-red-400", border: "border-red-500/30" };
+    return { bg: "bg-consensus-sell/10", text: "text-consensus-sell", border: "border-consensus-sell/30" };
   }
-  return { bg: "bg-slate-500/10", text: "text-slate-400", border: "border-slate-500/30" };
+  return { bg: "bg-elevated", text: "text-text-secondary", border: "border-border" };
 }
 
 /** Returns color styling for IndianAPI risk categories */
@@ -201,14 +201,14 @@ export function getRiskColor(category: string | null | undefined): {
 } {
   const c = (category || "").toLowerCase();
   if (c.includes("low")) {
-    return { bg: "bg-emerald-500/10", text: "text-emerald-400", border: "border-emerald-500/30" };
+    return { bg: "bg-risk-low/10", text: "text-risk-low", border: "border-risk-low/30" };
   }
   if (c.includes("moderate") || c.includes("balanced")) {
-    return { bg: "bg-amber-500/10", text: "text-amber-400", border: "border-amber-500/30" };
+    return { bg: "bg-risk-medium/10", text: "text-risk-medium", border: "border-risk-medium/30" };
   }
   if (c.includes("high") || c.includes("very high")) {
-    return { bg: "bg-rose-500/10", text: "text-rose-400", border: "border-rose-500/30" };
+    return { bg: "bg-risk-high/10", text: "text-risk-high", border: "border-risk-high/30" };
   }
-  return { bg: "bg-slate-500/10", text: "text-slate-400", border: "border-slate-500/30" };
+  return { bg: "bg-elevated", text: "text-text-secondary", border: "border-border" };
 }
 

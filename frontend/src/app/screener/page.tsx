@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
 import { Disclaimer } from "@/components/Disclaimer";
+import { PageHeader } from "@/components/PageHeader";
 import type { BubblePoint } from "@/components/FactorBubbleMatrix";
 import { RuleBuilder, ruleToCondition, type Rule } from "@/components/RuleBuilder";
 import { useSession } from "@/components/SessionProvider";
@@ -526,13 +527,12 @@ export default function ScreenerPage() {
   const endRow = result ? Math.min(page * pageSize, result.total_matched) : 0;
 
   return (
-    <main id="main-content" className="mx-auto flex max-w-7xl flex-col gap-8 px-6 py-10 lg:px-8 lg:py-14">
-      <div className="flex flex-col gap-2">
-        <h1 className="font-display text-section-heading text-text-primary">Screener</h1>
-        <p className="text-body text-text-secondary">
-          Filter and scan 1,000 Indian listed companies across fundamental accounting metrics and quantitative technical indicators.
-        </p>
-      </div>
+    <main id="main-content" className="mx-auto flex max-w-7xl flex-col gap-6 sm:gap-8 px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+      <PageHeader
+        title="Screener Studio"
+        subtitle="Filter and scan 1,000 Indian listed companies across fundamental accounting metrics and quantitative technical indicators."
+        breadcrumbs={[{ label: "Screener" }]}
+      />
 
       <div className="flex items-center gap-2 border-b border-border/80 pb-2" role="tablist" aria-label="Screener Mode">
         <button

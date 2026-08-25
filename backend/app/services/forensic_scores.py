@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.models.core import Company
 from app.models.fundamentals import Annual
+from app.services.annual_utils import dedup_annual_rows
 
 
 def _to_f(val: Any, default: float = 0.0) -> float:
@@ -34,7 +35,8 @@ def compute_piotroski_f_score(annuals: list[Annual]) -> dict[str, Any]:
     Computes the 9-criteria Piotroski F-Score (0-9) using consecutive annual reports.
     Requires at least 2 years of financial data.
     """
-    if len(annuals) < 2:
+    sorted_ann = dedup_annual_rows(annuals)
+    if len(sorted_ann) < 2:
         return {
             "score": None,
             "category": "Insufficient Data",
@@ -42,11 +44,6 @@ def compute_piotroski_f_score(annuals: list[Annual]) -> dict[str, Any]:
             "max_score": 9,
         }
 
-    # Sort ascending by reported_date, not the fiscal_year string -- some
-    # symbols carry two differently-labeled row sets for the same real
-    # period (e.g. "2025-2026" vs "FY26"), and a string sort can silently
-    # pick the wrong one as "current year". See CHANGE_LEDGER.md Cycle 8.
-    sorted_ann = sorted(annuals, key=lambda a: a.reported_date or dt.date.min)
     t0 = sorted_ann[-1]  # Current Year
     t1 = sorted_ann[-2]  # Previous Year
 
@@ -243,10 +240,10 @@ def compute_beneish_m_score(annuals: list[Annual]) -> dict[str, Any]:
     Computes Beneish M-Score for earnings manipulation detection.
     Score > -1.78 suggests higher likelihood of manipulation.
     """
-    if len(annuals) < 2:
+    sorted_ann = dedup_annual_rows(annuals)
+    if len(sorted_ann) < 2:
         return {"score": None, "manipulation_risk": "Insufficient Data", "risk_level": "neutral"}
 
-    sorted_ann = sorted(annuals, key=lambda a: a.reported_date or dt.date.min)
     t0 = sorted_ann[-1]
     t1 = sorted_ann[-2]
 

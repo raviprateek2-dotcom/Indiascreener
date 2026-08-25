@@ -58,6 +58,7 @@ from app.models.market_data import (
     ValuationHistory,
 )
 from app.models.users import Account
+from app.services.annual_utils import dedup_annual_rows
 from app.services.cap_tier import classify_cap_tier
 from app.services.key_metrics import resolve_key_metrics
 from app.services.screener.metrics import METRICS
@@ -185,12 +186,16 @@ def _trailing_dividend_per_share(db: Session, symbol: str) -> float | None:
 
 
 def _latest_annual(db: Session, symbol: str) -> Annual | None:
-    return (
+    rows = (
         db.query(Annual)
         .filter(Annual.symbol == symbol)
-        .order_by(Annual.reported_date.desc().nullslast(), Annual.fiscal_year.desc())
-        .first()
+        .order_by(Annual.reported_date.asc().nullslast(), Annual.fiscal_year.asc())
+        .all()
     )
+    if not rows:
+        return None
+    deduped = dedup_annual_rows(rows)
+    return deduped[-1] if deduped else None
 
 
 def build_snapshot_section(db: Session, symbol: str) -> dict:
@@ -365,6 +370,7 @@ def build_financials_section(db: Session, symbol: str) -> dict:
         .order_by(Annual.reported_date.asc().nullslast(), Annual.fiscal_year.asc())
         .all()
     )
+    deduped_annuals = dedup_annual_rows(annual_rows)
     quarterly_rows = (
         db.query(Quarterly)
         .filter(Quarterly.symbol == symbol)
@@ -372,8 +378,8 @@ def build_financials_section(db: Session, symbol: str) -> dict:
         .all()
     )
     return {
-        "annual": [_annual_row(a) for a in annual_rows],
-        "annual_periods_available": len(annual_rows),
+        "annual": [_annual_row(a) for a in deduped_annuals],
+        "annual_periods_available": len(deduped_annuals),
         "quarterly": [_quarterly_row(q) for q in quarterly_rows],
         "quarterly_periods_available": len(quarterly_rows),
         # Only consolidated is ever ingested (see module docstring) --

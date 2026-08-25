@@ -94,13 +94,21 @@ def _latest_per_symbol(
     rows = (
         db.query(model)
         .join(subq, (model.symbol == subq.c.symbol) & (date_col == subq.c.max_date))
+        .order_by(
+            model.symbol,
+            (
+                func.length(model.fiscal_year).desc()
+                if hasattr(model, "fiscal_year")
+                else model.id.desc()
+            ),
+        )
         .all()
     )
-    # A symbol can have two rows tied on the same max date in rare cases
-    # (shouldn't happen given the ingestion job's upsert pattern, but
-    # take the last one deterministically rather than let a duplicate
-    # silently pick whichever the DB returns first).
-    return {row.symbol: row for row in rows}
+    by_symbol: dict[str, Any] = {}
+    for row in rows:
+        if row.symbol not in by_symbol:
+            by_symbol[row.symbol] = row
+    return by_symbol
 
 
 def _latest_n_per_symbol(
@@ -112,33 +120,53 @@ def _latest_n_per_symbol(
     n: int = 2,
 ) -> dict[str, list[HistoryRow]]:
     """Returns {symbol: [most recent dict, ..., up to n]} using a
-    row_number() window function partitioned by symbol, ordered by date
-    descending, limited to the top `n` per symbol — a real "top-N per
-    group" query, not a full table scan filtered in Python, since these
-    time-series tables grow without bound. Fixed, not templated from
-    user input, same as _latest_per_symbol above.
-
-    n=2 covers this module's original need (today vs. yesterday, for
-    the crossover/breakout scanners); Prompt 17 Slice A reuses this with
-    a larger n for growth CAGR (several fiscal years of Annual) and the
-    ownership-trend QoQ deltas (2 ShareholdingPattern snapshots, same as
-    the default) -- same query shape, just a different depth."""
+    row_number() window function partitioned by symbol, deduplicated per distinct date,
+    ordered by date descending, limited to the top `n` per symbol."""
     date_col = getattr(model, date_field)
-    columns = [model.symbol, date_col, *(getattr(model, f) for f in fields)]
-    row_number = (
-        func.row_number().over(partition_by=model.symbol, order_by=date_col.desc()).label("rn")
+    columns = [model.id, model.symbol, date_col, *(getattr(model, f) for f in fields)]
+
+    if hasattr(model, "fiscal_year"):
+        tiebreaker = func.length(model.fiscal_year).desc()
+    else:
+        tiebreaker = model.id.desc()
+
+    # Step 1: Pick the single canonical row for each distinct (symbol, date)
+    rn_date = (
+        func.row_number()
+        .over(
+            partition_by=(model.symbol, date_col),
+            order_by=tiebreaker,
+        )
+        .label("rn_date")
     )
-    subq = select(*columns, row_number).where(model.symbol.in_(symbols)).subquery()
 
-    result = db.execute(select(subq).where(subq.c.rn <= n).order_by(subq.c.symbol, subq.c.rn)).all()
+    subq1 = (
+        select(*columns, rn_date).where(model.symbol.in_(symbols), date_col.isnot(None)).subquery()
+    )
 
-    by_symbol: dict[str, list[HistoryRow]] = {}
+    # Step 2: Rank the deduplicated distinct dates descending per symbol
+    rn_hist = (
+        func.row_number()
+        .over(
+            partition_by=subq1.c.symbol,
+            order_by=subq1.c[date_field].desc(),
+        )
+        .label("rn_hist")
+    )
+
+    subq2 = select(subq1, rn_hist).where(subq1.c.rn_date == 1).subquery()
+
+    result = db.execute(
+        select(subq2).where(subq2.c.rn_hist <= n).order_by(subq2.c.symbol, subq2.c.rn_hist)
+    ).all()
+
+    by_symbol_history: dict[str, list[HistoryRow]] = {}
     for row in result:
         mapping = dict(row._mapping)  # noqa: SLF001 -- SQLAlchemy's documented Row->dict pattern
         symbol = mapping["symbol"]
         clean: HistoryRow = {field: _coerce(mapping[field]) for field in fields}
-        by_symbol.setdefault(symbol, []).append(clean)
-    return by_symbol
+        by_symbol_history.setdefault(symbol, []).append(clean)
+    return by_symbol_history
 
 
 def _cagr(start: float | None, end: float | None, years: int) -> float | None:

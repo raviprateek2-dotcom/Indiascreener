@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.models.fundamentals import Annual
 from app.models.market_data import PriceHistory, ValuationHistory
+from app.services.annual_utils import dedup_annual_rows
 
 
 def _to_f(val: Any, default: float = 0.0) -> float:
@@ -47,10 +48,11 @@ def compute_dcf_model(
         .order_by(Annual.reported_date.asc())
         .all()
     )
-    if not annuals:
+    deduped = dedup_annual_rows(annuals)
+    if not deduped:
         return {"error": f"No fundamentals found for {symbol}"}
 
-    latest = annuals[-1]
+    latest = deduped[-1]
     rev_0 = max(100.0, _to_f(latest.revenue))
     fcf_0 = _to_f(latest.fcf)
     if fcf_0 <= 0:
@@ -228,10 +230,11 @@ def compute_graham_and_peter_lynch(db: Session, symbol: str) -> dict[str, Any]:
         .order_by(Annual.reported_date.asc())
         .all()
     )
-    if not annuals:
+    deduped = dedup_annual_rows(annuals)
+    if not deduped:
         return {}
 
-    latest = annuals[-1]
+    latest = deduped[-1]
     eps = max(0.01, _to_f(latest.eps))
     equity = max(1.0, _to_f(latest.total_equity))
     sh_cr = max(0.1, _to_f(latest.shares_outstanding, 10.0))

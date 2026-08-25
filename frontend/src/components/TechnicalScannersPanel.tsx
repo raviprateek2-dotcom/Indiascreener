@@ -9,8 +9,12 @@ import { formatPercent, formatRatio } from "@/lib/format";
 import { fetchTechnicalScanners, runTechnicalScanner } from "@/lib/session";
 import type { TechnicalScannerRunResponse } from "@/lib/types";
 import { useAsyncResource } from "@/lib/useAsyncResource";
+import { createStockSlug } from "@/lib/slugify";
 
 const FREE_SCANNER_SLUGS = new Set(["golden-cross", "rsi-oversold", "volume-spike"]);
+
+type SortColumn = "close" | "day_change_pct" | "rsi_14" | "sma_50" | "sma_200" | "volume";
+type SortDirection = "asc" | "desc";
 
 export function TechnicalScannersPanel() {
   const { isPro } = useSubscription();
@@ -24,6 +28,10 @@ export function TechnicalScannersPanel() {
   const [runResult, setRunResult] = useState<TechnicalScannerRunResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [searchFilter, setSearchFilter] = useState<string>("");
+
+  // Sorting state
+  const [sortColumn, setSortColumn] = useState<SortColumn | null>(null);
+  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -77,17 +85,64 @@ export function TechnicalScannersPanel() {
     }
   }, [scanners]);
 
+  const handleSort = (col: SortColumn) => {
+    if (sortColumn === col) {
+      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
+    } else {
+      setSortColumn(col);
+      setSortDirection("desc");
+    }
+  };
+
   const displayedResults = useMemo(() => {
     if (!runResult?.results) return [];
+    let items = [...runResult.results];
     const term = searchFilter.trim().toLowerCase();
-    if (!term) return runResult.results;
-    return runResult.results.filter((row) => {
-      const symbol = String(row.symbol || "").toLowerCase();
-      const name = String(row.name || "").toLowerCase();
-      const sector = String(row.sector || "").toLowerCase();
-      return symbol.includes(term) || name.includes(term) || sector.includes(term);
-    });
-  }, [runResult, searchFilter]);
+    if (term) {
+      items = items.filter((row) => {
+        const symbol = String(row.symbol || "").toLowerCase();
+        const name = String(row.name || "").toLowerCase();
+        const sector = String(row.sector || "").toLowerCase();
+        return symbol.includes(term) || name.includes(term) || sector.includes(term);
+      });
+    }
+
+    if (sortColumn) {
+      items.sort((a, b) => {
+        const valA = (a[sortColumn] as number) ?? -Infinity;
+        const valB = (b[sortColumn] as number) ?? -Infinity;
+        return sortDirection === "asc" ? valA - valB : valB - valA;
+      });
+    }
+
+    return items;
+  }, [runResult, searchFilter, sortColumn, sortDirection]);
+
+  // Export matched CSV
+  const handleExportCsv = () => {
+    if (!displayedResults || displayedResults.length === 0) return;
+    const headers = ["Symbol", "Name", "Sector", "Price", "DayChangePct", "RSI_14", "SMA_50", "SMA_200", "Volume"];
+    const rows = displayedResults.map((r) => [
+      String(r.symbol ?? ""),
+      `"${String(r.name ?? "").replace(/"/g, '""')}"`,
+      `"${String(r.sector ?? "").replace(/"/g, '""')}"`,
+      String(r.close ?? ""),
+      String(r.day_change_pct ?? ""),
+      String(r.rsi_14 ?? ""),
+      String(r.sma_50 ?? ""),
+      String(r.sma_200 ?? ""),
+      String(r.volume ?? ""),
+    ]);
+
+    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `${activeSlug}-technical-scan.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
 
   return (
     <div className="flex flex-col gap-8" data-testid="technical-scanners-panel">
@@ -136,6 +191,9 @@ export function TechnicalScannersPanel() {
           {filteredScanners.map((sc) => {
             const isActive = sc.slug === activeSlug;
             const isLocked = !isPro && !FREE_SCANNER_SLUGS.has(sc.slug);
+            const isBullish = sc.category?.toLowerCase().includes("bullish") || sc.slug.includes("golden") || sc.slug.includes("oversold");
+            const isBearish = sc.category?.toLowerCase().includes("bearish") || sc.slug.includes("death") || sc.slug.includes("overbought");
+
             return (
               <button
                 key={sc.slug}
@@ -166,7 +224,15 @@ export function TechnicalScannersPanel() {
                           PRO
                         </span>
                       )}
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-surface-muted border border-border text-text-secondary">
+                      <span
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                          isBullish
+                            ? "bg-gain-bg text-gain border-gain/30"
+                            : isBearish
+                            ? "bg-loss-bg text-loss border-loss/30"
+                            : "bg-surface-muted border-border text-text-secondary"
+                        }`}
+                      >
                         {sc.category}
                       </span>
                     </div>
@@ -210,7 +276,7 @@ export function TechnicalScannersPanel() {
             )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <input
               type="text"
               placeholder="Search matched stocks..."
@@ -218,6 +284,15 @@ export function TechnicalScannersPanel() {
               onChange={(e) => setSearchFilter(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-border bg-surface text-xs text-text-primary placeholder:text-text-secondary focus:border-accent focus:outline-none w-52"
             />
+            {displayedResults.length > 0 && (
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="px-3 py-1.5 rounded-lg border border-border bg-surface text-xs font-semibold text-text-secondary hover:text-text-primary hover:border-text-secondary/40 transition-colors whitespace-nowrap"
+              >
+                📥 Export CSV
+              </button>
+            )}
             {activeSlug && (
               <Link
                 href={`/alerts?symbol=&kind=technical_signal&scanner=${encodeURIComponent(activeSlug)}`}
@@ -248,12 +323,60 @@ export function TechnicalScannersPanel() {
                 <tr className="border-b border-border text-label uppercase text-text-secondary">
                   <th className="py-3 px-4 font-semibold">Company / Symbol</th>
                   <th className="py-3 px-4 font-semibold">Sector</th>
-                  <th className="py-3 px-4 font-semibold text-right">Price (₹)</th>
-                  <th className="py-3 px-4 font-semibold text-right">Day Change</th>
-                  <th className="py-3 px-4 font-semibold text-right">RSI (14)</th>
-                  <th className="py-3 px-4 font-semibold text-right">SMA 50</th>
-                  <th className="py-3 px-4 font-semibold text-right">SMA 200</th>
-                  <th className="py-3 px-4 font-semibold text-right">Volume</th>
+                  <th className="py-3 px-4 font-semibold text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleSort("close")}
+                      className="inline-flex items-center gap-1 hover:text-text-primary uppercase"
+                    >
+                      Price (₹) {sortColumn === "close" && (sortDirection === "asc" ? "▲" : "▼")}
+                    </button>
+                  </th>
+                  <th className="py-3 px-4 font-semibold text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleSort("day_change_pct")}
+                      className="inline-flex items-center gap-1 hover:text-text-primary uppercase"
+                    >
+                      Day Change {sortColumn === "day_change_pct" && (sortDirection === "asc" ? "▲" : "▼")}
+                    </button>
+                  </th>
+                  <th className="py-3 px-4 font-semibold text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleSort("rsi_14")}
+                      className="inline-flex items-center gap-1 hover:text-text-primary uppercase"
+                    >
+                      RSI (14) {sortColumn === "rsi_14" && (sortDirection === "asc" ? "▲" : "▼")}
+                    </button>
+                  </th>
+                  <th className="py-3 px-4 font-semibold text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleSort("sma_50")}
+                      className="inline-flex items-center gap-1 hover:text-text-primary uppercase"
+                    >
+                      SMA 50 {sortColumn === "sma_50" && (sortDirection === "asc" ? "▲" : "▼")}
+                    </button>
+                  </th>
+                  <th className="py-3 px-4 font-semibold text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleSort("sma_200")}
+                      className="inline-flex items-center gap-1 hover:text-text-primary uppercase"
+                    >
+                      SMA 200 {sortColumn === "sma_200" && (sortDirection === "asc" ? "▲" : "▼")}
+                    </button>
+                  </th>
+                  <th className="py-3 px-4 font-semibold text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleSort("volume")}
+                      className="inline-flex items-center gap-1 hover:text-text-primary uppercase"
+                    >
+                      Volume {sortColumn === "volume" && (sortDirection === "asc" ? "▲" : "▼")}
+                    </button>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -275,7 +398,7 @@ export function TechnicalScannersPanel() {
                     >
                       <td className="py-3.5 px-4">
                         <Link
-                          href={`/stocks/${encodeURIComponent(symbol.toLowerCase())}`}
+                          href={`/stocks/${createStockSlug(symbol, name)}`}
                           className="group flex flex-col"
                         >
                           <span className="font-bold text-text-primary group-hover:text-accent transition-colors">

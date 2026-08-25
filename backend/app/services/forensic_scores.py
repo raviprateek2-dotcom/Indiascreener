@@ -11,7 +11,6 @@ Implements deterministic accounting models:
 
 from __future__ import annotations
 
-import datetime as dt
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -302,10 +301,11 @@ def compute_camel_banking_score(
     """
     CAMEL evaluation for Financial Institutions.
     """
-    if not is_bank_or_nbfc or not annuals:
+    if not is_bank_or_nbfc:
         return None
-
-    sorted_ann = sorted(annuals, key=lambda a: a.reported_date or dt.date.min)
+    sorted_ann = dedup_annual_rows(annuals)
+    if not sorted_ann:
+        return None
     latest = sorted_ann[-1]
 
     roe = _to_f(latest.roe, 15.0)
@@ -372,8 +372,9 @@ def get_full_forensic_dossier(db: Session, symbol: str) -> dict[str, Any]:
         or ("Finance" in (comp.industry or ""))
     )
 
+    deduped = dedup_annual_rows(annuals)
     f_score = compute_piotroski_f_score(annuals)
-    z_score = compute_altman_z_score(annuals[-1] if annuals else None, is_financial=is_bank_or_nbfc)
+    z_score = compute_altman_z_score(deduped[-1] if deduped else None, is_financial=is_bank_or_nbfc)
     m_score = compute_beneish_m_score(annuals)
     camel = compute_camel_banking_score(annuals, is_bank_or_nbfc)
 

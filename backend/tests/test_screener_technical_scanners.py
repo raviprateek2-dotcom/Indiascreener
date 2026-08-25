@@ -132,6 +132,36 @@ def test_hammer_requires_long_lower_wick_and_small_upper_wick() -> None:
     assert predicate({"open": 100, "close": 102}) is False  # missing high/low
 
 
+def test_shooting_star_candlestick() -> None:
+    predicate = SCANNERS_BY_SLUG["shooting-star"].predicate
+    # body=2 (102->100), upper_wick=10 (>=2x body), lower_wick=0.5 (<=0.3x body)
+    assert predicate({"open": 102, "close": 100, "high": 112, "low": 99.5}) is True
+    # Lower wick too long
+    assert predicate({"open": 102, "close": 100, "high": 112, "low": 90}) is False
+    # Missing fields
+    assert predicate({"open": 102, "close": 100}) is False
+
+
+def test_bullish_harami_candlestick() -> None:
+    predicate = SCANNERS_BY_SLUG["bullish-harami"].predicate
+    # Yesterday big red (110->100), today small green (102->108) inside yesterday
+    assert predicate({"open": 102, "close": 108, "prev_open": 110, "prev_close": 100}) is True
+    # Today breaks outside yesterday's range
+    assert predicate({"open": 98, "close": 108, "prev_open": 110, "prev_close": 100}) is False
+    # Missing data
+    assert predicate({"open": 102, "close": 108}) is False
+
+
+def test_bearish_harami_candlestick() -> None:
+    predicate = SCANNERS_BY_SLUG["bearish-harami"].predicate
+    # Yesterday big green (100->110), today small red (108->102) inside yesterday
+    assert predicate({"open": 108, "close": 102, "prev_open": 100, "prev_close": 110}) is True
+    # Today breaks outside
+    assert predicate({"open": 112, "close": 102, "prev_open": 100, "prev_close": 110}) is False
+    # Missing data
+    assert predicate({"open": 108, "close": 102}) is False
+
+
 def test_all_scanners_registered_with_unique_slugs() -> None:
     assert len(SCANNERS) >= 11
     slugs = [s.slug for s in SCANNERS]

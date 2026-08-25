@@ -17,7 +17,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.models.core import Company
-from app.models.market_data import CorporateAction, PriceHistory, TechnicalIndicators
+from app.models.market_data import (
+    CorporateAction,
+    IndexHistory,
+    PriceHistory,
+    TechnicalIndicators,
+)
 from app.services import price_series
 
 SYM = "ZQPRICES"
@@ -268,3 +273,55 @@ def test_prices_export_endpoint(client: TestClient, db: Session) -> None:
     assert resp.headers["content-type"].startswith("text/csv")
     assert f'filename="{SYM}_price_history_1y.csv"' in resp.headers["content-disposition"]
     assert "2026-07-06" in resp.text
+
+
+def test_export_price_series_csv_empty(db: Session) -> None:
+    csv_data = price_series.export_price_series_csv(db, "EMPTYCO", "max")
+    assert csv_data == "Date,Open,High,Low,Close,Volume\n"
+
+
+def test_build_rebased_compare_series(db: Session) -> None:
+    _seed_company(db)
+    db.add(Company(symbol="PEERCO", name="Peer Test Co", sector="IT"))
+
+    d1 = dt.date(2026, 7, 1)
+    d2 = dt.date(2026, 7, 2)
+
+    db.query(IndexHistory).filter(
+        IndexHistory.index_name == "NIFTY500", IndexHistory.date.in_([d1, d2])
+    ).delete()
+    db.query(PriceHistory).filter(
+        PriceHistory.symbol.in_([SYM, "PEERCO"]), PriceHistory.date.in_([d1, d2])
+    ).delete()
+
+    db.add_all(
+        [
+            PriceHistory(symbol=SYM, date=d1, close=100.0, volume=1000),
+            PriceHistory(symbol=SYM, date=d2, close=110.0, volume=1200),
+            PriceHistory(symbol="PEERCO", date=d1, close=50.0, volume=500),
+            PriceHistory(symbol="PEERCO", date=d2, close=60.0, volume=600),
+            IndexHistory(index_name="NIFTY500", date=d1, close=20000.0),
+            IndexHistory(index_name="NIFTY500", date=d2, close=21000.0),
+        ]
+    )
+    db.commit()
+
+    res = price_series.build_rebased_compare_series(
+        db, [SYM, "PEERCO"], range_key="1y", include_benchmark=False
+    )
+    assert len(res["timeline"]) == 2
+    assert res["timeline"][0]["date"] == "2026-07-01"
+    assert res["timeline"][0][SYM] == 100.0
+    assert res["timeline"][1][SYM] == 110.0
+    assert res["timeline"][0]["PEERCO"] == 100.0
+    assert res["timeline"][1]["PEERCO"] == 120.0
+    assert res["returns"][SYM] == 10.0
+    assert res["returns"]["PEERCO"] == 20.0
+
+
+def test_build_rebased_compare_series_empty(db: Session) -> None:
+    res = price_series.build_rebased_compare_series(
+        db, ["EMPTY1", "EMPTY2"], range_key="1y", include_benchmark=False
+    )
+    assert res["timeline"] == []
+    assert res["returns"] == {}

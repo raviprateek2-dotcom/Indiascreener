@@ -27,6 +27,7 @@ import { FinancialHealthSummary } from "@/components/FinancialHealthSummary";
 import { DcfCalculator } from "@/components/DcfCalculator";
 import { ValuationBandsChart } from "@/components/ValuationBandsChart";
 import { FactsheetModal } from "@/components/FactsheetModal";
+import { ExecutiveVerdictCard } from "@/components/ExecutiveVerdictCard";
 import { AnalystConsensus } from "@/components/AnalystConsensus";
 import { RiskMeterWidget } from "@/components/RiskMeterWidget";
 import { TargetPriceSection } from "@/components/TargetPriceSection";
@@ -366,6 +367,14 @@ export const StockDetailDossier = memo(function StockDetailDossier({
               Section 1 of 9
             </span>
           </div>
+
+          {/* Executive Verdict & Quality Synthesis Card */}
+          <ExecutiveVerdictCard
+            company={company}
+            forensics={forensics}
+            valuationModels={valuationModels}
+            valuationBands={valuationBands}
+          />
 
           {/* Interactive Price Chart with Lightweight-Charts Canvas */}
           <div className="rounded-xl border border-border bg-surface p-3 sm:p-5 shadow-sm">

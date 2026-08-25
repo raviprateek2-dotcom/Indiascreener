@@ -59,7 +59,7 @@ describe("DcfCalculator Component", () => {
 
     expect(screen.getByTestId("dcf-calculator")).toBeInTheDocument();
     expect(screen.getByText(/Graham Number/i)).toBeInTheDocument();
-    expect(screen.getByText(/1792\.0/)).toBeInTheDocument();
+    expect(screen.getByText(/1,792\.0/)).toBeInTheDocument();
     expect(screen.getByText(/8\.5% CAGR/i)).toBeInTheDocument();
     expect(screen.getByText(/Undervalued/i)).toBeInTheDocument();
   });
@@ -88,7 +88,7 @@ describe("DcfCalculator Component", () => {
     expect(screen.getAllByText(/8\.0%/).length).toBeGreaterThanOrEqual(1);
 
     // Sensitivity matrix header and cells
-    expect(screen.getByText(/Intrinsic Fair Value Sensitivity Matrix/i)).toBeInTheDocument();
+    expect(screen.getByText(/2D Sensitivity Matrix/i)).toBeInTheDocument();
     expect(screen.getByText(/WACC \\ g\(Terminal\)/i)).toBeInTheDocument();
   });
 });

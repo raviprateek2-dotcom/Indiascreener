@@ -126,8 +126,8 @@ export function CompareValuationSpread({ companies }: CompareValuationSpreadProp
             {Math.abs(spreadPct) < 10
               ? "Parity / Close Range"
               : spread > 0
-                ? `${compA.symbol} Quality Premium`
-                : `${compB.symbol} Quality Premium`}
+                ? `${compA.symbol} Multiple Premium`
+                : `${compB.symbol} Multiple Premium`}
           </span>
         </div>
       )}

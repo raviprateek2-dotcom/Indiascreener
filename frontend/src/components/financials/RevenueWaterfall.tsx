@@ -21,26 +21,26 @@ export function RevenueWaterfall({ annual }: { annual: AnnualPeriod[] }) {
   const period = validPeriods.find((p) => p.fiscal_year === currentSelectedFy) || validPeriods[validPeriods.length - 1];
 
   const rev = period.revenue ?? 0;
-  const cor = period.cost_of_revenue ?? (rev * 0.45);
-  const gp = period.gross_profit ?? (rev - cor);
-  const op = period.operating_profit ?? (rev * 0.20);
+  const cor = period.cost_of_revenue ?? (period.gross_profit !== null && period.gross_profit !== undefined ? Math.max(0, rev - period.gross_profit) : 0);
+  const gp = period.gross_profit ?? (cor > 0 ? Math.max(0, rev - cor) : rev);
+  const op = period.operating_profit ?? (period.ebitda !== null && period.ebitda !== undefined ? period.ebitda : gp);
   const opex = Math.max(0, gp - op);
-  const da = period.depreciation_amortization ?? (op * 0.12);
+  const da = period.depreciation_amortization ?? 0;
   const ebit = op - da;
-  const intExp = period.interest_expense ?? (op * 0.10);
-  const taxExp = period.income_tax_expense ?? (period.income_before_tax ? period.income_before_tax * 0.25 : op * 0.20);
-  const np = period.net_profit ?? Math.max(0, ebit - intExp - taxExp);
+  const intExp = period.interest_expense ?? 0;
+  const taxExp = period.income_tax_expense ?? 0;
+  const np = period.net_profit ?? (ebit - intExp - taxExp);
 
   const items: WaterfallItem[] = [
     { label: "Gross Revenue", value: rev, type: "base", pctOfRevenue: 100.0 },
-    { label: "Cost of Goods", value: -cor, type: "subtraction", pctOfRevenue: (cor / rev) * 100 },
-    { label: "Gross Profit", value: gp, type: "subtotal", pctOfRevenue: (gp / rev) * 100 },
-    { label: "OpEx (S&A)", value: -opex, type: "subtraction", pctOfRevenue: (opex / rev) * 100 },
-    { label: "Operating Profit", value: op, type: "subtotal", pctOfRevenue: (op / rev) * 100 },
-    { label: "D&A", value: -da, type: "subtraction", pctOfRevenue: (da / rev) * 100 },
-    { label: "EBIT", value: ebit, type: "subtotal", pctOfRevenue: (ebit / rev) * 100 },
-    { label: "Interest & Tax", value: -(intExp + taxExp), type: "subtraction", pctOfRevenue: ((intExp + taxExp) / rev) * 100 },
-    { label: "Net Profit", value: np, type: "final", pctOfRevenue: (np / rev) * 100 },
+    { label: "Cost of Goods", value: -cor, type: "subtraction", pctOfRevenue: rev > 0 ? (cor / rev) * 100 : 0 },
+    { label: "Gross Profit", value: gp, type: "subtotal", pctOfRevenue: rev > 0 ? (gp / rev) * 100 : 0 },
+    { label: "OpEx (S&A)", value: -opex, type: "subtraction", pctOfRevenue: rev > 0 ? (opex / rev) * 100 : 0 },
+    { label: "Operating Profit", value: op, type: "subtotal", pctOfRevenue: rev > 0 ? (op / rev) * 100 : 0 },
+    { label: "D&A", value: -da, type: "subtraction", pctOfRevenue: rev > 0 ? (da / rev) * 100 : 0 },
+    { label: "EBIT", value: ebit, type: "subtotal", pctOfRevenue: rev > 0 ? (ebit / rev) * 100 : 0 },
+    { label: "Interest & Tax", value: -(intExp + taxExp), type: "subtraction", pctOfRevenue: rev > 0 ? ((intExp + taxExp) / rev) * 100 : 0 },
+    { label: "Net Profit", value: np, type: "final", pctOfRevenue: rev > 0 ? (np / rev) * 100 : 0 },
   ];
 
   const maxVal = Math.max(...items.map((i) => Math.abs(i.value)), rev);

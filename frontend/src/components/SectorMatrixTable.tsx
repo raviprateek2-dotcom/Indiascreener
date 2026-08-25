@@ -103,28 +103,40 @@ export function SectorMatrixTable({ data }: SectorMatrixTableProps) {
                     </div>
                   </td>
                   <td className="py-2.5 px-3 font-mono font-semibold text-text-primary">
-                    {s.level.toLocaleString()}
+                    {typeof s.level === "number" ? s.level.toLocaleString("en-IN") : "—"}
                   </td>
                   <td
                     className={`py-2.5 px-3 font-mono font-semibold ${
-                      s.ret_1d >= 0 ? "text-gain" : "text-loss"
+                      typeof s.ret_1d === "number" && s.ret_1d >= 0 ? "text-gain" : "text-loss"
                     }`}
                   >
-                    {s.ret_1d >= 0 ? `+${s.ret_1d.toFixed(2)}%` : `${s.ret_1d.toFixed(2)}%`}
+                    {typeof s.ret_1d === "number"
+                      ? s.ret_1d >= 0
+                        ? `+${s.ret_1d.toFixed(2)}%`
+                        : `${s.ret_1d.toFixed(2)}%`
+                      : "—"}
                   </td>
                   <td
                     className={`py-2.5 px-3 font-mono font-semibold ${
-                      s.ret_1m >= 0 ? "text-gain" : "text-loss"
+                      typeof s.ret_1m === "number" && s.ret_1m >= 0 ? "text-gain" : "text-loss"
                     }`}
                   >
-                    {s.ret_1m >= 0 ? `+${s.ret_1m.toFixed(2)}%` : `${s.ret_1m.toFixed(2)}%`}
+                    {typeof s.ret_1m === "number"
+                      ? s.ret_1m >= 0
+                        ? `+${s.ret_1m.toFixed(2)}%`
+                        : `${s.ret_1m.toFixed(2)}%`
+                      : "—"}
                   </td>
                   <td
                     className={`py-2.5 px-3 font-mono font-bold ${
-                      s.ret_1y >= 0 ? "text-gain" : "text-loss"
+                      typeof s.ret_1y === "number" && s.ret_1y >= 0 ? "text-gain" : "text-loss"
                     }`}
                   >
-                    {s.ret_1y >= 0 ? `+${s.ret_1y.toFixed(2)}%` : `${s.ret_1y.toFixed(2)}%`}
+                    {typeof s.ret_1y === "number"
+                      ? s.ret_1y >= 0
+                        ? `+${s.ret_1y.toFixed(2)}%`
+                        : `${s.ret_1y.toFixed(2)}%`
+                      : "—"}
                   </td>
                   <td className="py-2.5 px-3">
                     <span
@@ -132,14 +144,18 @@ export function SectorMatrixTable({ data }: SectorMatrixTableProps) {
                         isOut ? "bg-gain/15 text-gain" : "bg-loss/15 text-loss"
                       }`}
                     >
-                      {alpha >= 0 ? `+${alpha.toFixed(1)}%` : `${alpha.toFixed(1)}%`}
+                      {typeof alpha === "number"
+                        ? alpha >= 0
+                          ? `+${alpha.toFixed(1)}%`
+                          : `${alpha.toFixed(1)}%`
+                        : "—"}
                     </span>
                   </td>
                   <td className="py-2.5 px-3 font-mono text-text-primary">
-                    {s.median_pe.toFixed(1)}x
+                    {typeof s.median_pe === "number" ? `${s.median_pe.toFixed(1)}x` : "—"}
                   </td>
                   <td className="py-2.5 px-3 font-mono text-text-primary">
-                    {s.median_roe.toFixed(1)}%
+                    {typeof s.median_roe === "number" ? `${s.median_roe.toFixed(1)}%` : "—"}
                   </td>
                   <td className="text-left py-2.5 px-3">
                     <div className="flex gap-1.5 flex-wrap">

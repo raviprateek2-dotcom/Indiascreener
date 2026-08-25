@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import type { CompanyForensicsResponse, PiotroskiCriterion } from "@/lib/types";
+import { EM_DASH } from "@/lib/format";
 
 interface ForensicScorecardProps {
   forensics: CompanyForensicsResponse;
@@ -71,7 +72,7 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
               Piotroski F-Score
             </span>
             <span className={`text-xl font-bold font-mono ${getScoreColorClass(pScore, piotroski_f_score.max_score)}`}>
-              {pScore !== null ? `${pScore} / ${piotroski_f_score.max_score}` : "N/A"}
+              {pScore !== null ? `${pScore} / ${piotroski_f_score.max_score}` : EM_DASH}
             </span>
           </div>
           <div className={`text-xs font-semibold flex items-center gap-1.5 ${getScoreColorClass(pScore, piotroski_f_score.max_score)}`}>
@@ -94,7 +95,7 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
               Altman Z-Score
             </span>
             <span className={`text-xl font-bold font-mono ${getZoneColorClass(altman_z_score.zone_color)}`}>
-              {altman_z_score.score !== null ? altman_z_score.score.toFixed(2) : "N/A"}
+              {altman_z_score.score !== null ? altman_z_score.score.toFixed(2) : EM_DASH}
             </span>
           </div>
           <div className={`text-xs font-semibold flex items-center gap-1.5 ${getZoneColorClass(altman_z_score.zone_color)}`}>
@@ -112,7 +113,7 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
               Beneish M-Score
             </span>
             <span className={`text-xl font-bold font-mono ${getZoneColorClass(beneish_m_score.risk_level)}`}>
-              {beneish_m_score.score !== null ? beneish_m_score.score.toFixed(2) : "N/A"}
+              {beneish_m_score.score !== null ? beneish_m_score.score.toFixed(2) : EM_DASH}
             </span>
           </div>
           <div className={`text-xs font-semibold flex items-center gap-1.5 ${getZoneColorClass(beneish_m_score.risk_level)}`}>

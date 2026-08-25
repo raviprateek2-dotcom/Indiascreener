@@ -7,7 +7,7 @@ import { CompanyLogo } from "./CompanyLogo";
 import { Delta } from "./Delta";
 import { Badge } from "./Badge";
 import { KeyMetricsHeader } from "./KeyMetricsHeader";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency, formatDate, formatPercent } from "@/lib/format";
 import type { CompanyDetail } from "@/lib/types";
 
 export function SnapshotHeader({ company }: { company: CompanyDetail }) {
@@ -98,9 +98,7 @@ export function SnapshotHeader({ company }: { company: CompanyDetail }) {
             <span className="rounded bg-elevated/40 px-2 py-1 border border-border/40">
               Div yield{" "}
               <span className="font-mono font-medium text-text-primary">
-                {snapshot.dividend_yield !== null
-                  ? `${snapshot.dividend_yield.toFixed(2)}%`
-                  : "0.00%"}
+                {formatPercent(snapshot.dividend_yield)}
               </span>
             </span>
           )}

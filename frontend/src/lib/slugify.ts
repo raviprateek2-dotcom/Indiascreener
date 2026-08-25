@@ -10,7 +10,19 @@ export function createStockSlug(symbol: string, name?: string): string {
 export function parseSymbolFromSlug(slug: string): string {
   const decoded = decodeURIComponent(slug).trim();
   const upper = decoded.toUpperCase();
-  const knownDashSymbols = ["BAJAJ-AUTO", "NAM-INDIA"];
+
+  const knownAliases: Record<string, string> = {
+    "M-AND-M": "M&M",
+    "M-AND-MFIN": "M&MFIN",
+    "L-AND-TFH": "L&TFH",
+  };
+  for (const [alias, canonical] of Object.entries(knownAliases)) {
+    if (upper === alias || upper.startsWith(`${alias}-`)) {
+      return canonical;
+    }
+  }
+
+  const knownDashSymbols = ["BAJAJ-AUTO", "NAM-INDIA", "MCDOWELL-N"];
   for (const sym of knownDashSymbols) {
     if (upper === sym || upper.startsWith(`${sym}-`)) {
       return sym;

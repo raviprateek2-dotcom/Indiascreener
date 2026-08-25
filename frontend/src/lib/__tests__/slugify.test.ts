@@ -49,6 +49,19 @@ describe("parseSymbolFromSlug", () => {
     );
   });
 
+  it("recognises ampersand dash aliases: M-AND-M, M-AND-MFIN, L-AND-TFH", () => {
+    expect(parseSymbolFromSlug("m-and-m")).toBe("M&M");
+    expect(parseSymbolFromSlug("m-and-m-mahindra-and-mahindra-ltd")).toBe("M&M");
+    expect(parseSymbolFromSlug("M%26M-mahindra-ltd")).toBe("M&M");
+    expect(parseSymbolFromSlug("m-and-mfin")).toBe("M&MFIN");
+    expect(parseSymbolFromSlug("l-and-tfh")).toBe("L&TFH");
+  });
+
+  it("recognises known dash symbols: MCDOWELL-N", () => {
+    expect(parseSymbolFromSlug("mcdowell-n")).toBe("MCDOWELL-N");
+    expect(parseSymbolFromSlug("mcdowell-n-united-spirits-ltd")).toBe("MCDOWELL-N");
+  });
+
   it("falls back to first uppercase segment for unknown symbols", () => {
     expect(parseSymbolFromSlug("INFY-infosys-limited")).toBe("INFY");
   });

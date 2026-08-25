@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { createStockSlug } from "@/lib/slugify";
 
 interface CommodityImpact {
   name: string;
@@ -237,7 +238,7 @@ export function CommodityEquityMatrix() {
                   {b.tickers.map((t) => (
                     <Link
                       key={t.symbol}
-                      href={`/stocks/${t.symbol}`}
+                      href={`/stocks/${createStockSlug(t.symbol, t.name)}`}
                       className="px-2 py-1 rounded bg-surface border border-border text-xs font-mono font-bold text-text-primary hover:border-gain/40 hover:text-gain transition-colors"
                     >
                       {t.symbol}
@@ -270,7 +271,7 @@ export function CommodityEquityMatrix() {
                   {h.tickers.map((t) => (
                     <Link
                       key={t.symbol}
-                      href={`/stocks/${t.symbol}`}
+                      href={`/stocks/${createStockSlug(t.symbol, t.name)}`}
                       className="px-2 py-1 rounded bg-surface border border-border text-xs font-mono font-bold text-text-primary hover:border-loss/40 hover:text-loss transition-colors"
                     >
                       {t.symbol}

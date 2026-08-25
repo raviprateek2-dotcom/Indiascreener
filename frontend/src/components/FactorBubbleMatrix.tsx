@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatCurrency, formatIndianCurrencyScaled, formatRatio } from "@/lib/format";
+import { createStockSlug } from "@/lib/slugify";
 
 export interface BubblePoint {
   symbol: string;
@@ -313,12 +314,14 @@ export function FactorBubbleMatrix({ data }: FactorBubbleMatrixProps) {
               <div className="flex flex-col">
                 <span className="text-text-secondary">D/E:</span>
                 <span className="font-mono text-text-primary">
-                  {hoveredPoint.debtToEquity ? formatRatio(hoveredPoint.debtToEquity, 2) : "0.00"}
+                  {typeof hoveredPoint.debtToEquity === "number"
+                    ? formatRatio(hoveredPoint.debtToEquity, 2)
+                    : "—"}
                 </span>
               </div>
             </div>
             <Link
-              href={`/stocks/${hoveredPoint.symbol.toLowerCase()}`}
+              href={`/stocks/${createStockSlug(hoveredPoint.symbol, hoveredPoint.name)}`}
               className="mt-2 text-center rounded bg-accent/10 py-1 text-xs font-semibold text-accent hover:bg-accent/20 transition-colors"
             >
               Open Stock Dossier →

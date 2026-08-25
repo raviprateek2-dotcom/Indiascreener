@@ -3,6 +3,8 @@
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import type { BulkBlockDealsResponse } from "@/lib/types";
+import { createStockSlug } from "@/lib/slugify";
+import { formatCurrency } from "@/lib/format";
 
 interface BulkBlockDealsWidgetProps {
   data: BulkBlockDealsResponse;
@@ -196,7 +198,7 @@ export function BulkBlockDealsWidget({ data }: BulkBlockDealsWidgetProps) {
                   </td>
                   <td className="py-2.5 px-3">
                     <Link
-                      href={`/stocks/${deal.symbol}`}
+                      href={`/stocks/${createStockSlug(deal.symbol, deal.company_name)}`}
                       className="font-bold text-text-primary hover:text-accent hover:underline flex items-baseline gap-1.5"
                     >
                       <span>{deal.symbol}</span>
@@ -233,13 +235,13 @@ export function BulkBlockDealsWidget({ data }: BulkBlockDealsWidgetProps) {
                     </span>
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono text-text-primary">
-                    {deal.quantity.toLocaleString()}
+                    {deal.quantity.toLocaleString("en-IN")}
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono text-text-primary">
-                    ₹{deal.trade_price.toFixed(2)}
+                    {formatCurrency(deal.trade_price)}
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono font-bold text-text-primary">
-                    ₹{deal.value_cr.toFixed(2)}
+                    {deal.value_cr !== null && deal.value_cr !== undefined ? `₹${deal.value_cr.toFixed(2)} Cr` : "—"}
                   </td>
                   <td className="py-2.5 px-3 text-center font-mono text-[10px] text-text-secondary">
                     {deal.exchange}

@@ -32,6 +32,20 @@ SUPER_INVESTOR_DISCLAIMER = (
     "BSE/NSE filings before making any investment decision."
 )
 
+# CLAUDE.md rule 4's second, stricter requirement: pages showing analyst
+# views, forecasts, or target prices need this in addition to (not instead
+# of) SCREENING_DISCLAIMER, since "informational tool" alone doesn't
+# convey that these specific numbers are someone else's opinion, not
+# IndiScreener's own analysis.
+ANALYST_ESTIMATE_DISCLAIMER = (
+    "Analyst ratings, price targets, and earnings forecasts shown here are "
+    "third-party analyst estimates aggregated from broker research — not "
+    "IndiScreener's own view and not investment advice. Estimates vary "
+    "widely between analysts, are frequently revised, and have no "
+    "guarantee of accuracy. Please do your own research or consult a "
+    "SEBI-registered investment adviser before making investment decisions."
+)
+
 CAPITAL_GAINS_DISCLAIMER = (
     "Cost basis, XIRR, and capital gains figures on this page are "
     "computed from the transactions you entered, using FIFO (first-in, "

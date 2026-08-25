@@ -57,6 +57,11 @@ def _seed_pe(db: Session, symbol: str, pe: float) -> None:
     db.commit()
 
 
+def _seed_roe(db: Session, symbol: str, roe: float, fiscal_year: str = "2024-2025") -> None:
+    db.add(Annual(symbol=symbol, fiscal_year=fiscal_year, basis="consolidated", roe=roe))
+    db.commit()
+
+
 def _seed_transaction(
     db: Session, user_id: uuid.UUID, symbol: str, quantity: float, price: float
 ) -> None:
@@ -189,6 +194,32 @@ def test_diagnose_portfolio_runs_without_crashing_on_real_holdings(db: Session):
 
     assert result["has_holdings"] is True
     assert result["metrics_summary"]["weighted_pe"] == 22.5
+
+
+# --- weighted_roe was hardcoded to 19.4 for every user; now real ---
+
+
+def test_weighted_roe_is_computed_from_real_holdings_not_hardcoded(db: Session):
+    user = _make_user(db, "zqdoctor-roe@example.com")
+    _seed_company(db, "ZQDOC2")
+    _seed_price(db, "ZQDOC2", 100.0)
+    _seed_roe(db, "ZQDOC2", 42.0)
+    _seed_transaction(db, user.id, "ZQDOC2", quantity=10, price=90.0)
+
+    result = diagnose_portfolio(db, user.id)
+
+    assert result["metrics_summary"]["weighted_roe"] == 42.0
+
+
+def test_weighted_roe_is_zero_not_a_fabricated_number_when_no_roe_data_exists(db: Session):
+    user = _make_user(db, "zqdoctor-noroe@example.com")
+    _seed_company(db, "ZQDOC3")
+    _seed_price(db, "ZQDOC3", 100.0)
+    _seed_transaction(db, user.id, "ZQDOC3", quantity=10, price=90.0)
+
+    result = diagnose_portfolio(db, user.id)
+
+    assert result["metrics_summary"]["weighted_roe"] == 0.0
 
 
 # --- Insufficient annual data (the None-vs-missing-key regression) ---

@@ -1,79 +1,67 @@
 "use client";
 
-import React from "react";
+/**
+ * Live "Quality Compounders" preview for signed-out visitors.
+ *
+ * Sources its name, description, and filter query from the real
+ * `quality-compounders` preset (backend/app/services/screener/presets.py)
+ * via fetchScreenerPresets(), and its rows from a real runScreen() call —
+ * both public, no-login endpoints (screener.py's own docstring: screening
+ * requires no login and never touches per-user data). This used to render
+ * a hardcoded sample array under a "Live Fundamental Screening" label,
+ * which was inaccurate; sourcing the query from the preset itself means
+ * the on-page filter description can never drift from what's actually run,
+ * the way the old hand-typed "ROE > 20%" copy had drifted from the real
+ * "ROE >= 15%" preset.
+ */
+
+import React, { useCallback } from "react";
 import Link from "next/link";
 import { DataTable, ColumnDef } from "../DataTable";
 import { Badge } from "../Badge";
-import { Delta } from "../Delta";
 import { Card } from "../Card";
+import { StaleDataBanner } from "../StaleDataBanner";
+import { fetchScreenerPresets, runScreen } from "@/lib/session";
+import { useAsyncResource } from "@/lib/useAsyncResource";
 import { formatCurrency, formatPercent, formatRatio } from "@/lib/format";
 
-interface ScreenerPreviewItem {
+const PREVIEW_PRESET_SLUG = "quality-compounders";
+const PREVIEW_LIMIT = 5;
+
+type PreviewRow = {
   symbol: string;
   name: string;
   sector: string;
-  cap_tier: string;
   close: number;
-  pe: number;
   roe: number;
-  day_change_pct: number;
+  pe: number;
+};
+
+function loadPreset() {
+  return fetchScreenerPresets().then(
+    (presets) => presets.find((p) => p.slug === PREVIEW_PRESET_SLUG) ?? null,
+  );
 }
 
-const SAMPLE_QUALITY_COMPOUNDERS: ScreenerPreviewItem[] = [
-  {
-    symbol: "TCS",
-    name: "Tata Consultancy Services Ltd",
-    sector: "Information Technology",
-    cap_tier: "Large Cap",
-    close: 4250.0,
-    pe: 28.4,
-    roe: 48.2,
-    day_change_pct: 1.85,
-  },
-  {
-    symbol: "HDFCBANK",
-    name: "HDFC Bank Ltd",
-    sector: "Financial Services",
-    cap_tier: "Large Cap",
-    close: 1680.5,
-    pe: 19.2,
-    roe: 17.8,
-    day_change_pct: 0.95,
-  },
-  {
-    symbol: "INFY",
-    name: "Infosys Ltd",
-    sector: "Information Technology",
-    cap_tier: "Large Cap",
-    close: 1820.0,
-    pe: 24.6,
-    roe: 31.5,
-    day_change_pct: -0.45,
-  },
-  {
-    symbol: "TITAN",
-    name: "Titan Company Ltd",
-    sector: "Consumer Discretionary",
-    cap_tier: "Large Cap",
-    close: 3450.0,
-    pe: 82.1,
-    roe: 33.4,
-    day_change_pct: 2.15,
-  },
-  {
-    symbol: "BAJFINANCE",
-    name: "Bajaj Finance Ltd",
-    sector: "Financial Services",
-    cap_tier: "Large Cap",
-    close: 6890.0,
-    pe: 27.5,
-    roe: 22.1,
-    day_change_pct: 1.2,
-  },
-];
-
 export function LandingScreenerPreview() {
-  const columns: ColumnDef<ScreenerPreviewItem>[] = [
+  const presetResource = useAsyncResource(loadPreset, {
+    cacheKey: "landing-preview-preset",
+    ttlMs: 300_000,
+  });
+  const preset = presetResource.data;
+
+  const loadRows = useCallback(() => {
+    if (!preset) return Promise.resolve(null);
+    return runScreen({
+      query: preset.query,
+      sort_by: "roe",
+      sort_dir: "desc",
+      limit: PREVIEW_LIMIT,
+    });
+  }, [preset]);
+  const rowsResource = useAsyncResource(loadRows);
+
+  const columns: ColumnDef<PreviewRow>[] = [
     {
       key: "symbol",
       header: "Company",
@@ -102,35 +90,31 @@ export function LandingScreenerPreview() {
       key: "close",
       header: "Price",
       align: "right",
-      render: (val) => (
-        <span className="font-mono font-medium">{formatCurrency(val)}</span>
-      ),
-    },
-    {
-      key: "day_change_pct",
-      header: "1D Change",
-      align: "right",
-      render: (val) => <Delta value={val} format="percent" />,
+      render: (val) => <span className="font-mono font-medium">{formatCurrency(val)}</span>,
     },
     {
       key: "roe",
       header: "ROE",
       align: "right",
       render: (val) => (
-        <span className="font-mono font-bold text-gain">
-          {formatPercent(val, 1)}
-        </span>
+        <span className="font-mono font-bold text-gain">{formatPercent(val, 1)}</span>
       ),
     },
     {
       key: "pe",
       header: "P/E",
       align: "right",
-      render: (val) => (
-        <span className="font-mono text-text-primary">{formatRatio(val, 1)}</span>
-      ),
+      render: (val) => <span className="font-mono text-text-primary">{formatRatio(val, 1)}</span>,
     },
   ];
+
+  // ScreenerRunResult.results is a generic Record<string, string | number |
+  // null> row (any metric can be selected/absent), narrower than PreviewRow
+  // here only asserts. Safe in practice: the columns above only ever read
+  // symbol/name/sector/close/roe/pe, and formatCurrency/formatPercent/
+  // formatRatio (lib/format.ts) already accept null/undefined -- a missing
+  // field renders as empty rather than crashing, it just isn't type-checked.
+  const rows = (rowsResource.data?.results ?? []) as unknown as PreviewRow[];
 
   return (
     <Card variant="elevated" padding="none" className="overflow-hidden shadow-lg border-border/80">
@@ -139,10 +123,10 @@ export function LandingScreenerPreview() {
           <span className="w-2.5 h-2.5 rounded-full bg-gain animate-pulse" />
           <div>
             <h3 className="font-semibold text-sm sm:text-base text-text-primary">
-              Preset: High ROE Quality Compounders
+              {preset ? `Preset: ${preset.name}` : "Preset: Quality Compounders"}
             </h3>
             <p className="text-xs text-text-secondary">
-              Filter: ROE &gt; 20% · ROCE &gt; 20% · Debt/Equity &lt; 0.5
+              {preset?.description ?? "Loading live filter…"}
             </p>
           </div>
         </div>
@@ -155,12 +139,26 @@ export function LandingScreenerPreview() {
         </Link>
       </div>
 
-      <DataTable
-        columns={columns}
-        data={SAMPLE_QUALITY_COMPOUNDERS}
-        keyExtractor={(r) => r.symbol}
-        className="border-0 rounded-none shadow-none"
-      />
+      {rowsResource.error ? (
+        <p className="px-4 py-3 text-xs text-text-secondary">
+          Live figures couldn&apos;t be loaded right now.
+        </p>
+      ) : (
+        <>
+          <DataTable
+            columns={columns}
+            data={rows}
+            keyExtractor={(r) => r.symbol}
+            loading={presetResource.loading || rowsResource.loading}
+            className="border-0 rounded-none shadow-none"
+          />
+          {rowsResource.data ? (
+            <div className="px-4 pb-3">
+              <StaleDataBanner refreshedAt={rowsResource.data.snapshot_refreshed_at} />
+            </div>
+          ) : null}
+        </>
+      )}
     </Card>
   );
 }

@@ -88,6 +88,7 @@ describe("TargetPriceSection", () => {
 describe("ForecastsTable", () => {
   const mockForecasts: ForecastsResponse = {
     symbol: "RELIANCE",
+    disclaimer: "Informational only.",
     forecasts: [
       {
         measure_code: "EPS",

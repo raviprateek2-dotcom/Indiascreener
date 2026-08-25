@@ -78,7 +78,16 @@ export function CorporateActionsTimeline({
               {groups.map((group) =>
                 group.actions.map((action, idx) => (
                   <tr
-                    key={`${action.action_date}-${action.type}-${action.ratio_or_amount ?? ""}`}
+                    // action_date+type+ratio_or_amount alone isn't always
+                    // unique -- some companies have two real, distinct
+                    // corporate actions recorded for the same date/type/
+                    // amount (e.g. separate announcement/record rows for
+                    // the same interim dividend), which produced a real
+                    // "duplicate key" React warning. idx is a safe
+                    // tiebreaker here since it's stable within the render
+                    // and each group's actions correspond to a single
+                    // year, so no cross-group collision risk.
+                    key={`${action.action_date}-${action.type}-${action.ratio_or_amount ?? ""}-${idx}`}
                     className="border-b border-border last:border-0 hover:bg-elevated/50"
                   >
                     <td className="whitespace-nowrap px-4 py-2 tabular-nums text-table-cell text-text-secondary">

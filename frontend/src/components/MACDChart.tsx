@@ -125,8 +125,8 @@ export function MACDChart({
       chart.remove();
       chartRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- recreate chart on theme or dataset availability change
-  }, [hasData, resolved]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onLogicalRangeChange/logicalRange intentionally excluded (see below); `indicators` (not `hasData`) is the real trigger, same reasoning as VolumeChart.tsx/RSIChart.tsx.
+  }, [hasData, resolved, indicators]);
 
   useEffect(() => {
     if (chartRef.current && logicalRange) {

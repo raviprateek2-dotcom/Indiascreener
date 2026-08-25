@@ -2235,8 +2235,19 @@ async def ingest_analyst_weekly_tier2(ctx: dict) -> None:
                             if tp_row is None:
                                 tp_row = TargetPrice(symbol=symbol, date=today)
                                 db.add(tp_row)
-                            tp_row.target_price = tp_fields["target_price"]
-                            tp_row.recommendation = tp_fields["recommendation"]
+                            # Only write the non-snapshot scalar fields --
+                            # parse_target_price() doesn't return a
+                            # "target_price"/"recommendation" pair (see the
+                            # Tier 1 path above); it returns target_mean/
+                            # target_high/target_low/target_median/
+                            # target_num_estimates/target_std_dev/rec_mean/
+                            # rec_num. Hardcoding those two keys here made
+                            # every Tier 2 call raise KeyError, silently
+                            # counted as `failed` below.
+                            for field_name, value in tp_fields.items():
+                                if field_name == "snapshots":
+                                    continue
+                                setattr(tp_row, field_name, value)
                             succeeded += 1
                         except (CircuitOpenError, ForbiddenEndpointError):
                             raise

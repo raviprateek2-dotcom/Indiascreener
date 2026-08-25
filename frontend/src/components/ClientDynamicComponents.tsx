@@ -26,3 +26,13 @@ export const ValuationHistory = dynamic(
   () => import("@/components/ValuationHistory").then((mod) => mod.ValuationHistory),
   { ssr: false }
 );
+
+export const ScreenerLiveDemo = dynamic(
+  () => import("@/components/ScreenerLiveDemo").then((mod) => mod.ScreenerLiveDemo),
+  { ssr: false }
+);
+
+export const LiveStockCaseStudy = dynamic(
+  () => import("@/components/learn/LiveStockCaseStudy").then((mod) => mod.LiveStockCaseStudy),
+  { ssr: false }
+);

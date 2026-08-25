@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import get_client_ip, get_current_admin, get_db, verify_csrf
 from app.core.config import settings
@@ -69,7 +70,11 @@ async def retrigger_ingestion(
     except admin_service.UnknownJobTypeError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
-    record_event(
+    # record_event's db.add()/db.commit() are synchronous -- offloaded so
+    # this async def route (needed for the real await above) doesn't
+    # block the event loop for the DB write, same fix as webhooks.py.
+    await run_in_threadpool(
+        record_event,
         db,
         event_type="admin_retrigger_ingestion",
         user_id=None,

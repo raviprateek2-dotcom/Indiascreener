@@ -109,8 +109,8 @@ export function RSIChart({
       chart.remove();
       chartRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- recreate chart on theme or dataset change
-  }, [data.length, resolved]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onLogicalRangeChange/logicalRange intentionally excluded (see below); `indicators` (not `data.length`) is the real trigger, same reasoning as VolumeChart.tsx: a symbol/range change often keeps the same point count, so length alone left this chart showing the previous stock's stale RSI series.
+  }, [indicators, resolved]);
 
   useEffect(() => {
     if (chartRef.current && logicalRange) {

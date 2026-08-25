@@ -1844,6 +1844,7 @@ export type TargetPriceData = {
 
 export type AnalystSummaryResponse = {
   symbol: string;
+  disclaimer: string;
   consensus: AnalystConsensusData | null;
   risk_meter: RiskMeterData | null;
   target_price: TargetPriceData | null;
@@ -1869,6 +1870,7 @@ export type StockForecastGroup = {
 
 export type ForecastsResponse = {
   symbol: string;
+  disclaimer: string;
   forecasts: StockForecastGroup[];
 };
 

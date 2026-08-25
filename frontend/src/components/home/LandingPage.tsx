@@ -5,6 +5,11 @@ import Link from "next/link";
 import { LandingScreenerPreview } from "./LandingScreenerPreview";
 import { Card } from "../Card";
 import { Badge } from "../Badge";
+import { Disclaimer } from "../Disclaimer";
+import { ScreenerLiveDemo, LiveStockCaseStudy } from "../ClientDynamicComponents";
+import { CASE_STUDIES } from "../learn/learnData";
+
+const DUPONT_CASE_STUDY = CASE_STUDIES["dupont-analysis-5-stage"];
 
 export function LandingPage({
   onExploreMarkets,
@@ -105,6 +110,16 @@ export function LandingPage({
         <LandingScreenerPreview />
       </section>
 
+      {/* Live Interactive Demo — no signup required */}
+      <section className="flex flex-col gap-4">
+        <h2 className="font-display text-lg sm:text-xl font-bold text-text-primary">
+          Run a Real Filter — No Signup Required
+        </h2>
+        <ScreenerLiveDemo />
+      </section>
+
+      <Disclaimer />
+
       {/* 3 Pillars of Differentiation */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Card variant="default" padding="lg" className="flex flex-col gap-3">
@@ -158,6 +173,12 @@ export function LandingPage({
           <p className="text-xs text-text-secondary">
             How IndiScreener compares with popular Indian retail platforms.
           </p>
+          <Link
+            href="/about#methodology-heading"
+            className="text-xs font-semibold text-accent hover:underline"
+          >
+            How these scores are calculated →
+          </Link>
         </div>
 
         <Card variant="default" padding="none" className="overflow-hidden">
@@ -190,14 +211,37 @@ export function LandingPage({
         </Card>
       </section>
 
+      {/* Real Case Study — substantiates the DuPont differentiator above */}
+      {DUPONT_CASE_STUDY && (
+        <section className="flex flex-col gap-2">
+          <LiveStockCaseStudy data={DUPONT_CASE_STUDY} />
+          <Link
+            href="/learn/dupont-analysis-5-stage"
+            className="text-xs font-semibold text-accent hover:underline self-start"
+          >
+            Read the full DuPont breakdown →
+          </Link>
+        </section>
+      )}
+
+      {/* Community Proof */}
+      <section className="text-center">
+        <Link
+          href="/discover"
+          className="text-sm font-semibold text-accent hover:underline"
+        >
+          Browse screens other investors have already built and shared →
+        </Link>
+      </section>
+
       {/* Final Call to Action */}
       <section className="rounded-xl border border-accent/30 bg-accent/5 p-8 sm:p-12 text-center flex flex-col items-center gap-4">
         <h2 className="font-display text-2xl sm:text-3xl font-bold text-text-primary">
           Start Screening Indian Equities Today
         </h2>
         <p className="text-xs sm:text-sm text-text-secondary max-w-md">
-          Join thousands of long-term value investors, compounder researchers, and
-          portfolio managers.
+          Screen 1,000+ NSE and BSE companies with the same fundamental, forensic, and
+          DuPont tools used throughout this page — free to start.
         </p>
         <Link
           href="/signup"

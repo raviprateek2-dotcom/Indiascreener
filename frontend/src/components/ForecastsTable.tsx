@@ -88,8 +88,11 @@ export function ForecastsTable({ forecastsData }: ForecastsTableProps) {
         ))}
       </div>
 
+      {/* CLAUDE.md rule 4: forecast data needs its own disclaimer, beyond
+          the page-level informational one — the previous footnote here
+          never said "not investment advice." */}
       <div className="text-[11px] text-text-tertiary border-t border-border/50 pt-2.5">
-        Estimates represent institutional broker consensus and are subject to periodic revisions.
+        These are third-party analyst estimates compiled from institutional brokers, not IndiScreener&apos;s own analysis. They do not constitute investment advice and are subject to periodic revision.
       </div>
     </div>
   );

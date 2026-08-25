@@ -8889,3 +8889,164 @@ Intentionally left as typed-only (11 items — architectural overlap or internal
 - Linters: `eslint` (0 warnings), `ruff` (0 warnings), `tsc --noEmit` (0 errors)
 - Overall Product Score: **98 / 100**
 
+---
+
+## Session: Landing Page Honesty & Live-Data Rework — 2026-08-25
+
+### What was built
+Reworked the signed-out landing page (`components/home/LandingPage.tsx`) after
+auditing it against a "what would make this page 1000x better" list. The audit
+surfaced two real defects beyond the original wishlist, both fixed first:
+
+1. **`LandingScreenerPreview.tsx` was showing hardcoded mock rows** under a
+   "Live Fundamental Screening — Updated daily" label. Rewritten to fetch the
+   real `quality-compounders` preset (`fetchScreenerPresets()`) and real rows
+   (`runScreen()`) from the public, no-login `/screener/run` endpoint — same
+   pattern `ScreenerLiveDemo.tsx` already used. Dropped the fabricated "1D
+   Change" column (that field doesn't exist on screener snapshot rows). Added
+   `StaleDataBanner` fed by the real `snapshot_refreshed_at`.
+2. **The hardcoded filter label didn't match the real preset** ("ROE > 20%"
+   shown vs. the actual "ROE >= 15%" preset definition in
+   `backend/app/services/screener/presets.py`) — now sourced directly from
+   the preset's own `name`/`description`, so it can't drift again.
+3. **Unverifiable "thousands of investors" CTA claim** replaced with the
+   page's one real, already-used, checkable figure ("Screen 1,000+ NSE and
+   BSE companies...").
+
+Additive sections, all reusing existing, already-tested infrastructure rather
+than new components:
+- Embedded the existing `ScreenerLiveDemo` component ("Run a Real Filter — No
+  Signup Required") — a real interactive filter against live data, no signup.
+- Embedded `LiveStockCaseStudy` with the real `dupont-analysis-5-stage` case
+  study data, linking to the full `/learn` article.
+- Added the mandatory `<Disclaimer />` (CLAUDE.md rule 4 — was missing on
+  this page despite showing screening output).
+- Added a link to `/discover` (community proof) and to a new methodology
+  section on `/about` (`#methodology-heading`, explaining Altman Z / Beneish
+  M / Piotroski F in plain language, grounded in the real thresholds from
+  `financial_export.py`).
+- Added `Organization`/`WebApplication` JSON-LD structured data
+  (`app/homeJsonLd.ts`, real fields only, no fabricated ratings) — split into
+  a pure module since `page.tsx` composes async Suspense server sections
+  that can't be rendered by React Testing Library.
+- Extended `ClientDynamicComponents.tsx` with `ScreenerLiveDemo` and
+  `LiveStockCaseStudy` (`next/dynamic`, `ssr:false`) to keep the new
+  below-the-fold, chart-bearing sections off the hero's critical path.
+
+**Explicitly cut:** a real product-demo video — not something that can be
+produced honestly without fabricating footage that doesn't exist.
+
+### Tests added / fixed
+- `home/__tests__/LandingScreenerPreview.test.tsx` (6 tests, new)
+- `home/__tests__/LandingPage.test.tsx` (6 tests, new)
+- `about/__tests__/page.test.tsx` (2 tests, new)
+- `app/__tests__/homeJsonLd.test.ts` (3 tests, new)
+- Fixed a regression in `components/__tests__/Phase4And5Components.test.tsx`,
+  which asserted the old hardcoded preview rows (TCS/HDFCBANK/TITAN) directly
+  — caught by running the full suite, not just the new test files.
+
+### Verification Evidence
+- `npx vitest run`: **724 passed across 117 test files** (0 failures)
+- `npm run lint`: 0 warnings
+- Manually driven in-browser (signed-out visitor, http://localhost:3000):
+  confirmed real preset name/description/rows load, the live filter demo
+  returns real match counts (e.g. "487 of 973 companies"), the case study,
+  disclaimer, and `/discover` + `/about#methodology-heading` links all render
+  and resolve correctly.
+
+### Open questions / notes for next session
+- The public `/screener/run` and `/screener/presets` endpoints intermittently
+  timed out during this session while a full `vitest run` was executing
+  inside the same `frontend` container — CPU contention between the dev
+  server and the test runner, not an application bug. Worth keeping in mind
+  if a future session sees similar "hangs" while both are running at once.
+- Several companies in the quality-compounders preset have a null `close`
+  price (rendered as "—") — a real upstream data gap, not something this
+  session's changes touch or should mask.
+
+---
+
+## Session: Full-Stack Production-Readiness Audit — 2026-08-25 (continued)
+
+### What was built
+A full audit-and-repair pass across the whole stack, following on from the
+same day's landing-page session. Six specialized static-analysis passes
+(security, database, FastAPI, Python, React, TypeScript) ran in parallel
+against the real codebase, followed by direct verification and fixes, then
+a live browser walkthrough of every major user journey while signed in as
+a real test account. Full findings, root causes, and fixes are in
+`PROJECT_AUDIT.md`; genuinely unresolved items (needing a product decision,
+external access, or larger dedicated scope) are in `KNOWN_LIMITATIONS.md`.
+
+**Real, concrete defects found and fixed** (see `PROJECT_AUDIT.md` for
+full detail on each):
+- 247 real company logo images were git-committed to a path the app never
+  reads from — every logo 404'd. Moved to the correct path.
+- Two whole duplicate directory trees inside `backend/app/` (`alembic/`,
+  and root-level `Dockerfile`/`pyproject.toml`/`requirements*.txt`/
+  `pytest.ini`/`uv.lock`) — the alembic one was missing 3 real migrations,
+  meaning running migrations from the wrong directory would silently
+  produce an incomplete schema. Deleted the dead duplicates; merged two
+  proven content-loss cases in `scripts/` (5 missing learn articles, one
+  missing glossary batch) into the canonical tree.
+- A weekly analyst-ingestion worker job (`ingest_analyst_weekly_tier2`)
+  referenced two dict keys the parser never returns — every run raised
+  `KeyError`, silently caught, meaning it had never once persisted real
+  data for any Tier-2 symbol.
+- Portfolio Doctor returned a hardcoded `weighted_roe: 19.4` for every
+  user regardless of actual holdings (and a fabricated PE fallback) —
+  now computed from real holdings, `0.0` (not a fake plausible number)
+  when there's no data.
+- Payment-webhook and admin routes ran synchronous DB calls directly on
+  the event loop inside `async def` routes, blocking concurrent requests
+  for the duration of each call — moved to a threadpool via
+  `run_in_threadpool`.
+- Volume/RSI/MACD stock charts could silently show the previous stock's
+  data after switching symbol or date range (wrong effect dependency).
+- A real hydration mismatch on the screener page for returning users with
+  saved column/density preferences.
+- A duplicate-fetch race condition on the billing page's checkout-success
+  path.
+- Missing CLAUDE.md-mandated disclaimers on `/scanners`, the signed-in
+  home dashboard, and analyst/forecast data (backend now returns the
+  disclaimer text itself, not just the frontend hand-typing it).
+- A real React duplicate-key warning on a stock's dividend/corporate-
+  actions timeline, caught live in the browser console during the
+  walkthrough, not from static analysis.
+- `/screener/discover`'s unbounded limit/offset, missing rate limit, and
+  N+1 creator-handle lookup.
+
+### Verified clean (not just assumed)
+Auth (httpOnly cookies, Argon2id, timing-safe checks), per-user data
+isolation at the query level across watchlist/alerts/screens/portfolio,
+the screener evaluator's whitelist-only design (no eval/exec), IndianAPI
+allowlist parsing and background-jobs-only usage, CSRF, XSS, CORS,
+security headers, secrets management, Razorpay webhook signature
+verification — all independently re-verified by the security pass, not
+carried over from memory of the project.
+
+### Verification Evidence
+- Backend pytest: **733 passed**, 0 failures (up from a 727/728 baseline
+  where the 1 failure was confirmed flaky/environmental, not a real bug)
+- Frontend vitest: **726 passed across 118 files**, 0 failures
+- `ruff check .` and `npm run lint`: clean outside the already-flagged,
+  pre-existing `backend/app/scripts/` sprawl (logged, not fixed — see
+  `KNOWN_LIMITATIONS.md`)
+- Live browser walkthrough, signed in as a real test account: landing →
+  screener (preset load, run, 200 real matches, bubble-matrix viz) →
+  stock detail (logo, analyst disclaimer, forecasts, forensic tabs) →
+  scanners → signup → login → watchlist (add + live price/news tracking)
+  → portfolio (record a transaction, verify Portfolio Doctor's real
+  diagnostic output) → alerts (create + verify) → discover (community
+  feed) → billing → account (DPDP data export) → mobile responsive layout
+  (375px viewport, bottom nav, no overflow)
+
+### Open questions / not fixed this session
+See `KNOWN_LIMITATIONS.md` for full detail: two disagreeing forensic-
+scoring engines (Altman/Piotroski) need a product decision on which is
+canonical; `backend/app/scripts/`'s broader one-off-script sprawl needs a
+human triage pass; Portfolio Doctor's N+1 query pattern, three missing
+user_id indexes, and the systemic Zod-validation gap in `lib/session.ts`
+are real but deliberately deferred to dedicated follow-up sessions rather
+than rushed through at the end of an already-large one.
+

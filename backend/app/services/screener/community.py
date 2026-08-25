@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import datetime as dt
 import secrets
+import uuid
 
 from sqlalchemy.orm import Session
 
@@ -46,17 +47,14 @@ def _generate_unique_share_slug(db: Session) -> str:
     raise RuntimeError("Could not generate a unique share link, please retry")
 
 
-def _creator_handle(db: Session, screen: Screen) -> str | None:
+def _creator_handle(screen: Screen, handles_by_user_id: dict[uuid.UUID, str | None]) -> str | None:
     """ "Anonymous" for a screen with no owner (shouldn't happen for a
     published one, but degrades safely) or an owner who hasn't set a
     handle -- never the account's email. See migration 346dc8d5bda7's
     docstring for why there's no handle-setting UI yet."""
-    if screen.user_id is None:
+    if screen.user_id is None or screen.user_id not in handles_by_user_id:
         return None
-    account = db.get(Account, screen.user_id)
-    if account is None:
-        return None
-    return account.handle if account.handle else "Anonymous"
+    return handles_by_user_id[screen.user_id] or "Anonymous"
 
 
 def _live_match_count(rows: list[dict], query_json: dict) -> int | None:
@@ -99,6 +97,15 @@ def discover_feed(
     )
     screens = query.offset(offset).limit(limit).all()
 
+    # Batched, not one db.get(Account, ...) per screen -- a page of 100
+    # screens used to mean 100 extra round trips just for the byline.
+    user_ids = {screen.user_id for screen in screens if screen.user_id is not None}
+    handles_by_user_id: dict[uuid.UUID, str | None] = (
+        dict(db.query(Account.id, Account.handle).filter(Account.id.in_(user_ids)).all())
+        if user_ids
+        else {}
+    )
+
     rows, _refreshed_at = get_cached_snapshot(db)
     return [
         {
@@ -106,7 +113,7 @@ def discover_feed(
             "name": screen.name,
             "description": screen.description,
             "type": screen.type,
-            "creator_handle": _creator_handle(db, screen),
+            "creator_handle": _creator_handle(screen, handles_by_user_id),
             "match_count": _live_match_count(rows, screen.query_json),
             "usage_count": screen.usage_count,
             "updated_at": screen.updated_at.isoformat(),

@@ -127,28 +127,36 @@ export default function ScreenerPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
 
-  const [selectedColumnKeys, setSelectedColumnKeys] = useState<string[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("indiscreener_screener_cols");
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        }
-      } catch {}
-    }
-    return DEFAULT_COLUMN_KEYS;
-  });
+  // Initialized to the SSR-safe default, not read from localStorage here --
+  // a useState initializer runs on both the server render (where `window`
+  // is undefined, so it'd always return the default) and the client's
+  // hydration render (where it would read the real, possibly different,
+  // saved value). For any returning visitor with saved preferences those
+  // two renders would disagree, which is a real hydration mismatch, not
+  // just a lint nag. Applied instead in a useEffect below, after mount.
+  const [selectedColumnKeys, setSelectedColumnKeys] = useState<string[]>(DEFAULT_COLUMN_KEYS);
   const [columnPickerOpen, setColumnPickerOpen] = useState(false);
-  const [density, setDensity] = useState<"compact" | "comfortable">(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("indiscreener_screener_density");
-        if (saved === "compact" || saved === "comfortable") return saved;
-      } catch {}
-    }
-    return "comfortable";
-  });
+  const [density, setDensity] = useState<"compact" | "comfortable">("comfortable");
+
+  useEffect(() => {
+    try {
+      const savedCols = localStorage.getItem("indiscreener_screener_cols");
+      if (savedCols) {
+        const parsed = JSON.parse(savedCols);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hydration of a localStorage-derived value post-mount, not a render-driven cascade (see the comment on the initializer above)
+          setSelectedColumnKeys(parsed);
+        }
+      }
+    } catch {}
+    try {
+      const savedDensity = localStorage.getItem("indiscreener_screener_density");
+      if (savedDensity === "compact" || savedDensity === "comfortable") {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- same one-time post-mount hydration as above
+        setDensity(savedDensity);
+      }
+    } catch {}
+  }, []);
 
   const handleDensityChange = (d: "compact" | "comfortable") => {
     setDensity(d);

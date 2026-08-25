@@ -1,5 +1,5 @@
 import React from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 
 import { LandingPage } from "../home/LandingPage";
@@ -7,7 +7,39 @@ import { LandingScreenerPreview } from "../home/LandingScreenerPreview";
 import { PersonalizedDashboard } from "../home/PersonalizedDashboard";
 import { MethodologyDisclosure } from "../MethodologyDisclosure";
 import { MobileBottomNav } from "../MobileBottomNav";
-import type { MarketIndicesResponse, Movers } from "@/lib/types";
+import type { MarketIndicesResponse, Movers, ScreenerPreset } from "@/lib/types";
+
+// LandingPage and LandingScreenerPreview fetch real preset/screener data
+// (see home/__tests__/LandingScreenerPreview.test.tsx for full coverage of
+// that behavior) — mocked here too so this file's assertions don't depend
+// on network timing or stale hardcoded content.
+const sessionMocks = vi.hoisted(() => ({
+  fetchScreenerPresets: vi.fn(),
+  runScreen: vi.fn(),
+}));
+
+vi.mock("@/lib/session", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/session")>();
+  return { ...actual, ...sessionMocks };
+});
+
+const QUALITY_COMPOUNDERS_PRESET: ScreenerPreset = {
+  slug: "quality-compounders",
+  name: "Quality Compounders",
+  description: "High, capital-efficient returns with conservative leverage: ROE >= 15%, ROCE >= 15%, Debt/Equity < 0.5.",
+  type: "fundamental",
+  query: { type: "group", logic: "AND", conditions: [] },
+};
+
+sessionMocks.fetchScreenerPresets.mockResolvedValue([QUALITY_COMPOUNDERS_PRESET]);
+sessionMocks.runScreen.mockResolvedValue({
+  results: [{ symbol: "ZOMATO", name: "Zomato Ltd", sector: "Consumer Services", close: 210.5, roe: 18.2, pe: 45.1 }],
+  total_matched: 1,
+  returned: 1,
+  snapshot_refreshed_at: "2026-08-25T06:00:00Z",
+  disclaimer: "Informational only.",
+  empty_state_hint: null,
+});
 
 const mockIndices: MarketIndicesResponse = {
   benchmarks: [
@@ -54,12 +86,10 @@ describe("Phase 4 & 5 Experience and Signature Components", () => {
       expect(screen.getByRole("link", { name: /Launch Screener/i })).toHaveAttribute("href", "/screener");
     });
 
-    it("renders live screener compounders preview with DataTable", () => {
+    it("renders live screener compounders preview with DataTable", async () => {
       render(<LandingScreenerPreview />);
-      expect(screen.getByText(/High ROE Quality Compounders/i)).toBeInTheDocument();
-      expect(screen.getByText("TCS")).toBeInTheDocument();
-      expect(screen.getByText("HDFCBANK")).toBeInTheDocument();
-      expect(screen.getByText("TITAN")).toBeInTheDocument();
+      expect(await screen.findByText(/Quality Compounders/i)).toBeInTheDocument();
+      expect(await screen.findByText("ZOMATO")).toBeInTheDocument();
     });
   });
 

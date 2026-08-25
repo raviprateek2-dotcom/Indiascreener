@@ -104,6 +104,43 @@ export default function AboutPage() {
           </ul>
         </section>
 
+        <section aria-labelledby="methodology-heading" className="flex flex-col gap-6">
+          <h2 id="methodology-heading" className="font-display text-section-heading text-text-primary">
+            How We Calculate the Forensic Scores
+          </h2>
+          <p className="text-body text-text-secondary leading-relaxed">
+            These are published, externally defined academic models — not proprietary
+            scoring we invented — computed directly from each company&apos;s reported
+            financials.
+          </p>
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
+            <div className="rounded-lg border border-border bg-surface p-6 flex flex-col gap-2 card-hover">
+              <h3 className="font-display text-card-heading text-text-primary">Piotroski F-Score</h3>
+              <p className="text-body text-text-secondary">
+                A 0–9 checklist (Piotroski, 2000) across profitability, leverage/liquidity,
+                and operating efficiency — one point per criterion met. 7 or higher is
+                considered fundamentally strong; 3 or lower, weak.
+              </p>
+            </div>
+            <div className="rounded-lg border border-border bg-surface p-6 flex flex-col gap-2 card-hover">
+              <h3 className="font-display text-card-heading text-text-primary">Altman Z&rsquo;&rsquo;-Score</h3>
+              <p className="text-body text-text-secondary">
+                Altman&apos;s (1968) emerging-markets distress model, built from
+                liquidity, retained earnings, profitability, and leverage ratios.
+                Above 2.60 signals safety; below 1.10 signals bankruptcy risk.
+              </p>
+            </div>
+            <div className="rounded-lg border border-border bg-surface p-6 flex flex-col gap-2 card-hover">
+              <h3 className="font-display text-card-heading text-text-primary">Beneish M-Score</h3>
+              <p className="text-body text-text-secondary">
+                An earnings-manipulation probability index built from accrual and
+                growth ratios across consecutive annual reports. Below -1.78 signals
+                low manipulation risk.
+              </p>
+            </div>
+          </div>
+        </section>
+
         <section className="rounded-lg border border-border bg-surface p-8 flex flex-col gap-4 text-center items-center">
           <h2 className="font-display text-card-heading text-text-primary">
             Experience the Difference

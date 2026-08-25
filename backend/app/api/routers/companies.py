@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user_optional, get_db
-from app.core.disclaimers import SCREENING_DISCLAIMER
+from app.core.disclaimers import ANALYST_ESTIMATE_DISCLAIMER, SCREENING_DISCLAIMER
 from app.models.users import Account
 from app.services import (
     company_detail,
@@ -411,6 +411,7 @@ def get_analyst_summary(
 
     return {
         "symbol": sym,
+        "disclaimer": ANALYST_ESTIMATE_DISCLAIMER,
         "consensus": consensus_dict,
         "risk_meter": risk_meter_dict,
         "target_price": {
@@ -516,7 +517,7 @@ def get_forecasts(
             }
         )
 
-    return {"symbol": sym, "forecasts": forecasts}
+    return {"symbol": sym, "disclaimer": ANALYST_ESTIMATE_DISCLAIMER, "forecasts": forecasts}
 
 
 # NOTE: a /{symbol}/segments route (business division revenue/EBIT

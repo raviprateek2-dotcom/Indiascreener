@@ -100,8 +100,8 @@ export function VolumeChart({
       chart.remove();
       chartRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- recreate chart on theme or dataset availability change
-  }, [hasData, resolved]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onLogicalRangeChange/logicalRange intentionally excluded (see below); `prices` (not `hasData`) is the real trigger: `series.prices` is a stable reference from the parent's fetch resource, so this only recreates when the data actually changed, not on every re-render, and it makes the chart actually rebuild when it should (a stale-data bug when only `hasData`/length were used: switching symbol or date range often kept the same length/presence, so the effect never re-ran and old bars stayed on screen under a new x-axis).
+  }, [hasData, resolved, prices]);
 
   useEffect(() => {
     if (chartRef.current && logicalRange) {

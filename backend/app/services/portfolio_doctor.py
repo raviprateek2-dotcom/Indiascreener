@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.disclaimers import CAPITAL_GAINS_DISCLAIMER
 from app.models.core import Company
+from app.models.fundamentals import Annual
 from app.models.market_data import ValuationHistory
 from app.services import forensic_scores
 from app.services import portfolio as portfolio_service
@@ -103,6 +104,7 @@ def diagnose_portfolio(db: Session, user_id: uuid.UUID) -> dict[str, Any]:
     high_risk_symbols: list[str] = []
     distress_symbols: list[str] = []
     pe_list: list[tuple[float, float]] = []  # (pe, weight)
+    roe_list: list[tuple[float, float]] = []  # (roe, weight)
 
     for h in holdings:
         sym = h["symbol"]
@@ -134,6 +136,15 @@ def diagnose_portfolio(db: Session, user_id: uuid.UUID) -> dict[str, Any]:
         if val_row and val_row.pe and val_row.pe > 0:
             pe_list.append((float(val_row.pe), wt))
 
+        annual_row = (
+            db.query(Annual)
+            .filter(Annual.symbol == sym, Annual.roe.isnot(None))
+            .order_by(Annual.fiscal_year.desc())
+            .first()
+        )
+        if annual_row and annual_row.roe is not None:
+            roe_list.append((float(annual_row.roe), wt))
+
     # Compute Forensic Quality Score (0-100)
     avg_piot = (
         sum(forensic_scores_list) / len(forensic_scores_list) if forensic_scores_list else 7.0
@@ -150,7 +161,12 @@ def diagnose_portfolio(db: Session, user_id: uuid.UUID) -> dict[str, Any]:
 
     # Valuation Balance
     total_wt_pe = sum(w for _, w in pe_list)
-    weighted_pe = sum(pe * (w / total_wt_pe) for pe, w in pe_list) if total_wt_pe > 0 else 24.5
+    # 0.0, not a fabricated plausible-looking number, when no holding has a
+    # usable PE -- matches this function's own "no data" convention for an
+    # empty portfolio (see the early return above).
+    weighted_pe = sum(pe * (w / total_wt_pe) for pe, w in pe_list) if total_wt_pe > 0 else 0.0
+    total_wt_roe = sum(w for _, w in roe_list)
+    weighted_roe = sum(roe * (w / total_wt_roe) for roe, w in roe_list) if total_wt_roe > 0 else 0.0
     val_score = 85.0
     if weighted_pe > 45.0:
         val_score -= 25.0
@@ -340,7 +356,7 @@ def diagnose_portfolio(db: Session, user_id: uuid.UUID) -> dict[str, Any]:
         "prescriptions": prescriptions,
         "metrics_summary": {
             "weighted_pe": round(weighted_pe, 1),
-            "weighted_roe": 19.4,
+            "weighted_roe": round(weighted_roe, 1),
             "max_stock_concentration_pct": round(max_stock_wt, 1),
             "max_stock_symbol": max_stock_sym,
             "max_sector_concentration_pct": round(max_sec_wt, 1),

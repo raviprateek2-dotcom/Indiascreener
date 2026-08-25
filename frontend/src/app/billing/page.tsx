@@ -57,13 +57,28 @@ export default function BillingPage() {
       session.refresh();
     }
 
+    let cancelled = false;
     fetchSubscriptionStatus()
       .then((s) => {
+        if (cancelled) return;
         setStatus(s);
         setLoading(false);
       })
-      .catch(() => setLoading(false));
-  }, [session, session.status, router, justSubscribed]);
+      .catch(() => {
+        if (cancelled) return;
+        setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+    // session.refresh() (called above on the justSubscribed path) makes
+    // SessionProvider re-render with a new `session` object, which would
+    // re-trigger this effect and re-fetch a second time if `session`
+    // itself were a dependency -- session.status is the only part of it
+    // this effect actually needs to react to.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.status, router, justSubscribed]);
 
   if (session.status === "checking" || loading) {
     return (

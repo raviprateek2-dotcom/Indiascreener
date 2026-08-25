@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import get_db
 from app.models.payments import RazorpayEvent, SubscriptionHistory
@@ -44,6 +45,15 @@ async def razorpay_webhook(request: Request, db: Session = Depends(get_db)) -> d
     if not event_id:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Missing event_id")
 
+    # get_db's Session is a synchronous SQLAlchemy engine -- calling it
+    # directly here (in an async def route, which FastAPI runs on the
+    # event loop rather than in a threadpool) would block every other
+    # concurrent request for the duration of each DB call. Offloaded to a
+    # thread so only `await request.body()` above stays on the loop.
+    return await run_in_threadpool(_process_event, db, event_id, event_type, payload)
+
+
+def _process_event(db: Session, event_id: str, event_type: str, payload: dict) -> dict:
     existing = db.execute(
         select(RazorpayEvent).where(RazorpayEvent.razorpay_event_id == event_id)
     ).scalar_one_or_none()

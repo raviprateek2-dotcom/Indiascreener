@@ -27,7 +27,7 @@ import secrets
 from datetime import UTC, datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
@@ -467,11 +467,15 @@ def get_share(slug: str, db: Session = Depends(get_db)) -> ShareGetResponse:
     )
 
 
-@router.get("/discover", response_model=list[DiscoverFeedItem])
+@router.get(
+    "/discover",
+    response_model=list[DiscoverFeedItem],
+    dependencies=[Depends(check_tier_rate_limit)],
+)
 def discover_screens(
     sort: Literal["popularity", "recency"] = "popularity",
-    limit: int = 20,
-    offset: int = 0,
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ) -> list[DiscoverFeedItem]:
     """Public screens feed. Unauthenticated, like the rest of

@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useSession } from "@/components/SessionProvider";
 import { LandingPage } from "./LandingPage";
+import { Disclaimer } from "../Disclaimer";
 
 interface HomeViewProps {
   children: React.ReactNode;
@@ -31,6 +32,7 @@ export function HomeView({ children }: HomeViewProps) {
           </div>
         )}
         {children}
+        <Disclaimer />
       </div>
     );
   }

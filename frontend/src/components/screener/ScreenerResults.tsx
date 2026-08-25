@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/Button";
 import { FactorBubbleMatrix, type BubblePoint } from "@/components/FactorBubbleMatrix";
 import { MetricLabel } from "@/components/MetricLabel";
+import { createStockSlug } from "@/lib/slugify";
 import type { ScreenerRunResult } from "@/lib/types";
 
 type ColumnDef = {
@@ -16,6 +17,7 @@ type ColumnDef = {
 export function ScreenerResults({
   result,
   viewMode,
+  density = "comfortable",
   activeColumns,
   bubbleData,
   sortBy,
@@ -30,6 +32,7 @@ export function ScreenerResults({
 }: {
   result: ScreenerRunResult;
   viewMode: "table" | "bubble";
+  density?: "compact" | "comfortable";
   activeColumns: readonly ColumnDef[];
   bubbleData: BubblePoint[];
   sortBy: string | null;
@@ -85,10 +88,14 @@ export function ScreenerResults({
     return <FactorBubbleMatrix data={bubbleData} />;
   }
 
+  const isCompact = density === "compact";
+  const thPadding = isCompact ? "py-2 px-3 text-xs" : "py-3 px-4 text-label";
+  const tdPadding = isCompact ? "py-2 px-3 text-xs" : "py-3.5 px-4 text-table-cell";
+
   return (
     <>
       <div className="scroll-momentum-x rounded-lg border border-border bg-surface">
-        <table className="w-full border-collapse text-table-cell">
+        <table className={`w-full border-collapse ${isCompact ? "text-xs" : "text-table-cell"}`}>
           <caption className="sr-only">
             Companies matching your rules, {result.returned} of{" "}
             {result.total_matched} shown.
@@ -97,7 +104,7 @@ export function ScreenerResults({
             <tr className="border-b border-border text-left bg-base/50">
               <th
                 scope="col"
-                className="py-3 px-4 text-label uppercase text-text-secondary"
+                className={`${thPadding} uppercase text-text-secondary`}
               >
                 Company
               </th>
@@ -115,7 +122,7 @@ export function ScreenerResults({
                           : "descending"
                         : undefined
                     }
-                    className="py-3 px-4 text-right text-label uppercase text-text-secondary select-none"
+                    className={`${thPadding} text-right uppercase text-text-secondary select-none`}
                   >
                     <div className="inline-flex items-center justify-end gap-1">
                       <MetricLabel metric={column.key} label={column.label} />
@@ -143,40 +150,45 @@ export function ScreenerResults({
             </tr>
           </thead>
           <tbody>
-            {result.results.map((company) => (
-              <tr
-                key={String(company.symbol)}
-                className="border-b border-border/40 last:border-b-0 hover:bg-base/30 transition-colors"
-              >
-                <th
-                  scope="row"
-                  className="py-3.5 px-4 text-left font-normal"
+            {result.results.map((company) => {
+              const symbolStr = String(company.symbol);
+              const nameStr = String(company.name ?? company.symbol);
+              return (
+                <tr
+                  key={symbolStr}
+                  className="border-b border-border/40 last:border-b-0 hover:bg-base/30 transition-colors"
                 >
-                  <Link
-                    href={`/stocks/${String(company.symbol)}`}
-                    className="text-body text-text-primary font-medium underline decoration-border underline-offset-4 hover:decoration-accent hover:text-accent transition-colors"
+                  <th
+                    scope="row"
+                    className={`${tdPadding} text-left font-normal`}
                   >
-                    {String(company.name ?? company.symbol)}
-                  </Link>
-                </th>
-                {activeColumns.map((column) => {
-                  const value = company[column.key];
-                  return (
-                    <td
-                      key={column.key}
-                      className={[
-                        "py-3.5 px-4 text-right tabular-nums",
-                        value === null || value === undefined
-                          ? "text-text-secondary"
-                          : "text-text-primary",
-                      ].join(" ")}
+                    <Link
+                      href={`/stocks/${createStockSlug(symbolStr, nameStr)}`}
+                      className="text-text-primary font-medium underline decoration-border underline-offset-4 hover:decoration-accent hover:text-accent transition-colors"
                     >
-                      {typeof value === "number" ? column.format(value) : "—"}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
+                      {nameStr}
+                    </Link>
+                  </th>
+                  {activeColumns.map((column) => {
+                    const value = company[column.key];
+                    return (
+                      <td
+                        key={column.key}
+                        className={[
+                          tdPadding,
+                          "text-right tabular-nums",
+                          value === null || value === undefined
+                            ? "text-text-secondary"
+                            : "text-text-primary",
+                        ].join(" ")}
+                      >
+                        {typeof value === "number" ? column.format(value) : "—"}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

@@ -43,11 +43,15 @@ const ALL_AVAILABLE_COLUMNS = [
   { key: "market_cap", label: "Mkt cap", format: formatIndianCurrencyScaled },
   { key: "close", label: "Price", format: (v: number) => formatRatio(v, 2) },
   { key: "pe", label: "P/E", format: (v: number) => formatRatio(v, 1) },
+  { key: "ptb", label: "P/B", format: (v: number) => formatRatio(v, 2) },
   { key: "roe", label: "ROE", format: (v: number) => `${formatRatio(v, 1)}%` },
-  { key: "debt_to_equity", label: "D/E", format: (v: number) => formatRatio(v, 2) },
   { key: "roce", label: "ROCE", format: (v: number) => `${formatRatio(v, 1)}%` },
+  { key: "debt_to_equity", label: "D/E", format: (v: number) => formatRatio(v, 2) },
+  { key: "dividend_yield", label: "Div Yield", format: (v: number) => `${formatRatio(v, 2)}%` },
   { key: "sales_growth_3y", label: "3Y Sales Gr", format: (v: number) => `${formatRatio(v, 1)}%` },
   { key: "profit_growth_3y", label: "3Y Profit Gr", format: (v: number) => `${formatRatio(v, 1)}%` },
+  { key: "promoter_holding", label: "Promoter %", format: (v: number) => `${formatRatio(v, 1)}%` },
+  { key: "pledged_pct", label: "Pledged %", format: (v: number) => `${formatRatio(v, 1)}%` },
   { key: "target_upside_pct", label: "Target Upside", format: (v: number) => `${v > 0 ? "+" : ""}${formatRatio(v, 1)}%` },
   { key: "fii_pct", label: "FII %", format: (v: number) => `${formatRatio(v, 1)}%` },
   { key: "dii_pct", label: "DII %", format: (v: number) => `${formatRatio(v, 1)}%` },
@@ -136,6 +140,22 @@ export default function ScreenerPage() {
     return DEFAULT_COLUMN_KEYS;
   });
   const [columnPickerOpen, setColumnPickerOpen] = useState(false);
+  const [density, setDensity] = useState<"compact" | "comfortable">(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem("indiscreener_screener_density");
+        if (saved === "compact" || saved === "comfortable") return saved;
+      } catch {}
+    }
+    return "comfortable";
+  });
+
+  const handleDensityChange = (d: "compact" | "comfortable") => {
+    setDensity(d);
+    try {
+      localStorage.setItem("indiscreener_screener_density", d);
+    } catch {}
+  };
 
   const [viewMode, setViewMode] = useState<"table" | "bubble">("table");
 
@@ -650,6 +670,8 @@ export default function ScreenerPage() {
                   result={result}
                   viewMode={viewMode}
                   onViewModeChange={setViewMode}
+                  density={density}
+                  onDensityChange={handleDensityChange}
                   pageSize={pageSize}
                   onPageSizeChange={handlePageSizeChange}
                   allColumns={ALL_AVAILABLE_COLUMNS}
@@ -753,6 +775,7 @@ export default function ScreenerPage() {
               <ScreenerResults
                 result={result}
                 viewMode={viewMode}
+                density={density}
                 activeColumns={activeColumns}
                 bubbleData={bubbleData}
                 sortBy={sortBy}

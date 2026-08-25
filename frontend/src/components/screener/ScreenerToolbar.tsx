@@ -11,6 +11,8 @@ export function ScreenerToolbar({
   result: _result,
   viewMode,
   onViewModeChange,
+  density = "comfortable",
+  onDensityChange,
   pageSize,
   onPageSizeChange,
   allColumns,
@@ -27,6 +29,8 @@ export function ScreenerToolbar({
   result: ScreenerRunResult;
   viewMode: "table" | "bubble";
   onViewModeChange: (mode: "table" | "bubble") => void;
+  density?: "compact" | "comfortable";
+  onDensityChange?: (density: "compact" | "comfortable") => void;
   pageSize: number;
   onPageSizeChange: (size: number) => void;
   allColumns: readonly ColumnDef[];
@@ -40,56 +44,92 @@ export function ScreenerToolbar({
   onShareOpen: () => void;
   running: boolean;
 }) {
-
   return (
-    <div className="flex flex-wrap items-center gap-4">
-      <div className="flex items-center rounded-lg border border-border bg-elevated/40 p-0.5">
-        <button
-          type="button"
-          onClick={() => onViewModeChange("table")}
-          className={`px-3 py-1 text-xs rounded-md font-medium transition-all press-scale ${
-            viewMode === "table"
-              ? "bg-accent text-accent-contrast shadow-sm"
-              : "text-text-secondary hover:text-text-primary"
-          }`}
-        >
-          Table
-        </button>
-        <button
-          type="button"
-          onClick={() => onViewModeChange("bubble")}
-          className={`px-3 py-1 text-xs rounded-md font-medium transition-all press-scale ${
-            viewMode === "bubble"
-              ? "bg-accent text-accent-contrast shadow-sm"
-              : "text-text-secondary hover:text-text-primary"
-          }`}
-        >
-          2D Bubble Matrix
-        </button>
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        {/* View Mode Switcher */}
+        <div className="flex items-center rounded-lg border border-border bg-elevated/40 p-0.5">
+          <button
+            type="button"
+            onClick={() => onViewModeChange("table")}
+            className={`px-3 py-1 text-xs rounded-md font-medium transition-all press-scale ${
+              viewMode === "table"
+                ? "bg-accent text-accent-contrast shadow-sm"
+                : "text-text-secondary hover:text-text-primary"
+            }`}
+          >
+            Table
+          </button>
+          <button
+            type="button"
+            onClick={() => onViewModeChange("bubble")}
+            className={`px-3 py-1 text-xs rounded-md font-medium transition-all press-scale ${
+              viewMode === "bubble"
+                ? "bg-accent text-accent-contrast shadow-sm"
+                : "text-text-secondary hover:text-text-primary"
+            }`}
+          >
+            2D Bubble Matrix
+          </button>
+        </div>
+
+        {/* Density Switcher (Table mode only) */}
+        {viewMode === "table" && onDensityChange && (
+          <div className="flex items-center rounded-lg border border-border bg-elevated/40 p-0.5" aria-label="Table Density">
+            <button
+              type="button"
+              onClick={() => onDensityChange("compact")}
+              className={`px-2.5 py-1 text-xs rounded-md font-medium transition-all press-scale flex items-center gap-1 ${
+                density === "compact"
+                  ? "bg-elevated text-text-primary border border-border font-bold shadow-sm"
+                  : "text-text-secondary hover:text-text-primary"
+              }`}
+              title="Compact rows for high data density"
+            >
+              <span>≡</span>
+              <span>Compact</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onDensityChange("comfortable")}
+              className={`px-2.5 py-1 text-xs rounded-md font-medium transition-all press-scale flex items-center gap-1 ${
+                density === "comfortable"
+                  ? "bg-elevated text-text-primary border border-border font-bold shadow-sm"
+                  : "text-text-secondary hover:text-text-primary"
+              }`}
+              title="Comfortable row padding"
+            >
+              <span>☲</span>
+              <span>Comfortable</span>
+            </button>
+          </div>
+        )}
+
+        {/* Page Size Options */}
+        {viewMode === "table" && (
+          <div className="flex items-center gap-1.5 text-label text-text-secondary">
+            <span>Per page:</span>
+            {[25, 50, 100, 250, 500].map((size) => (
+              <button
+                key={size}
+                type="button"
+                onClick={() => onPageSizeChange(size)}
+                className={[
+                  "px-2 py-0.5 rounded text-label transition-colors press-scale",
+                  pageSize === size
+                    ? "bg-elevated text-text-primary border border-border font-medium"
+                    : "text-text-secondary hover:text-text-primary",
+                ].join(" ")}
+              >
+                {size}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {viewMode === "table" && (
-        <div className="flex items-center gap-1.5 text-label text-text-secondary">
-          <span>Per page:</span>
-          {[25, 50, 100, 250, 500].map((size) => (
-            <button
-              key={size}
-              type="button"
-              onClick={() => onPageSizeChange(size)}
-              className={[
-                "px-2 py-0.5 rounded text-label transition-colors press-scale",
-                pageSize === size
-                  ? "bg-elevated text-text-primary border border-border font-medium"
-                  : "text-text-secondary hover:text-text-primary",
-              ].join(" ")}
-            >
-              {size}
-            </button>
-          ))}
-        </div>
-      )}
-
       <div className="flex items-center gap-2 relative">
+        {/* Columns Customizer */}
         <button
           type="button"
           onClick={onColumnPickerToggle}
@@ -104,7 +144,7 @@ export function ScreenerToolbar({
         </button>
 
         {columnPickerOpen && (
-          <div className="absolute right-0 top-full mt-2 z-50 w-56 rounded-xl border border-border bg-surface p-3 shadow-xl flex flex-col gap-2">
+          <div className="absolute right-0 top-full mt-2 z-50 w-64 rounded-xl border border-border bg-surface p-3 shadow-xl flex flex-col gap-2">
             <div className="flex items-center justify-between border-b border-border/60 pb-2">
               <span className="text-xs font-bold text-text-primary">
                 Customize Columns
@@ -112,12 +152,12 @@ export function ScreenerToolbar({
               <button
                 type="button"
                 onClick={onResetColumns}
-                className="text-[10px] text-accent hover:underline"
+                className="text-[10px] text-accent hover:underline font-semibold"
               >
-                Reset
+                Reset Default
               </button>
             </div>
-            <div className="flex flex-col gap-1.5 max-h-56 overflow-y-auto no-scrollbar py-1">
+            <div className="flex flex-col gap-1.5 max-h-60 overflow-y-auto no-scrollbar py-1">
               {allColumns.map((col) => (
                 <label
                   key={col.key}

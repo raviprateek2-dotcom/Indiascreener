@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from "react";
 import type { ValuationModelsResponse } from "@/lib/types";
 import { Disclaimer } from "./Disclaimer";
-import { formatCurrency, formatPercent } from "@/lib/format";
+import { formatCurrency } from "@/lib/format";
 
 interface DcfCalculatorProps {
   initialData?: ValuationModelsResponse;

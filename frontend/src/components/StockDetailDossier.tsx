@@ -537,7 +537,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
             </span>
           </div>
 
-          <DividendHistory records={company.dividend_history} />
+          <DividendHistory records={company.dividend_history} cmp={company.snapshot?.cmp} />
           <CorporateActionsTimeline actions={company.corporate_actions} />
         </section>
 

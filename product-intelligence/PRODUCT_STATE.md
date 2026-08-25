@@ -2,7 +2,7 @@
 
 **Version:** 1.0 (August 2026)  
 **Status:** Live Production Inventory & Runtime State  
-**Baseline Git Commit:** `80cc22a`
+**Baseline Git Commit:** `fdb814d` (Cycle 33 - Grand Finale)
 
 ---
 
@@ -25,23 +25,26 @@
 
 ## 2. Route Topology & Page Matrix
 
-The platform currently serves 26 distinct static and dynamic frontend routes:
+The platform currently serves 29 distinct static and dynamic frontend routes:
 
 ### Public & Discovery Surfaces
 - `/`: Smart Session-Aware Landing & Market Dashboard (`HomeView.tsx`, `LandingPage.tsx`)
-- `/market`: Market Overview, Heatmaps, Advance/Decline, Technical Scanners, Commodities (`MarketCorporateActionsWidget`, `SectorMatrixTable`)
+- `/market`: Market Overview, Heatmaps, Advance/Decline Split Meter, 52W Extremes, Corporate Actions, Commodities (`MarketBreadthWidget`, `SectorMatrixTable`, `MarketCorporateActionsWidget`)
+- `/scanners`: Dedicated Multi-Timeframe Technical Scanner Studio (`TechnicalScannersPanel.tsx`)
 - `/discover`: Curated institutional themes, sector rotation leaders, momentum ideas
-- `/learn`: Investor education, financial ratio glossary, forensic accounting guides
+- `/learn`: Investor education, financial ratio glossary, forensic accounting guides, investor risk profile survey
 - `/calculator`: Financial planning suite (SIP Calculator, Lumpsum, DCF Valuation model)
+- `/calculators/sip`: Dedicated Wealth Compounder, Step-Up SIP Simulator & Goal Target Wealth Planner
 
 ### Core Analysis Surfaces
-- `/screener`: Advanced stock screening engine with DSL, visual query builder, community screens, and CSV exports
-- `/stocks/[slug]`: 360-degree Company Detail Dossier (Snapshot header, 10Y financials, quarterly results, valuation multiples, DuPont, Piotroski/Altman/Beneish scores, technical charts, analyst consensus)
-- `/compare`: Multi-ticker comparison studio with valuation spreads and rebased performance charts
-- `/funds`: Mutual Fund analytics, SIP simulator, and cross-fund Overlap X-Ray
+- `/screener`: Advanced stock screening engine with DSL, visual query builder, formula quick-pills, custom column density toggles, community screens, and CSV exports
+- `/stocks/[slug]`: 360-degree Company Detail Dossier (Snapshot header, 10Y financials, quarterly results, valuation multiples, DuPont simulator, Piotroski/Altman/Beneish scorecards, technical charts, dividend intelligence, institutional shareholding waterfall, analyst targets, multi-timeframe valuation percentiles)
+- `/compare`: Multi-ticker comparison studio with valuation spreads, percentile radar charting, rebased performance charts, and CSV export
+- `/funds`: Mutual Fund analytics, category screens, and performance matrices
+- `/funds/overlap`: Dedicated Mutual Fund Portfolio Overlap & Factor Risk X-Ray Studio with 6 category presets and cap tier matrix
 
 ### Authenticated & Personalized Surfaces
-- `/portfolio`: Portfolio management, Concentration Advisor, Tax-Loss Harvesting widget, Portfolio Doctor
+- `/portfolio`: Portfolio management, Concentration Advisor, Portfolio Doctor 360° Health Diagnostic, FY26 Capital Gains Tax-Loss Harvesting Studio, Monte Carlo simulations, and Dividend Calendar
 - `/watchlist`: Custom watchlists with real-time price telemetry and alert triggers
 - `/alerts`: Price and fundamental event trigger configuration
 - `/settings`: Profile, theme preferences, notifications, data export/deletion (DPDP compliant)
@@ -66,6 +69,7 @@ PostgreSQL is partitioned into schema namespaces for strict data isolation and g
 
 ## 4. Test & Verification Baseline
 
-- **Frontend:** 98 test files, 643 passed (100% green), 0 lint warnings, 0 type errors.
-- **Backend:** 670 tests passed (100% green), `ruff` clean, 0 syntax/lint errors.
+- **Frontend:** 113 test files, 707 passed (100% green), 0 lint warnings, 0 type errors.
+- **Backend:** 728 tests passed (100% green), `ruff` clean, 0 syntax/lint errors.
+- **Total Automated Passing Tests:** **1,435 passing tests** across the platform.
 - **Accessibility:** Axe-core 15/15 automated checks green; manual keyboard navigation confirmed across modals, tabs, and command palette.

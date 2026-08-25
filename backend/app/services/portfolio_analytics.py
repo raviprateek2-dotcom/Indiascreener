@@ -283,6 +283,17 @@ def compute_portfolio_analytics(db: Session, user_id: uuid_module.UUID) -> dict[
         r.symbol: float(r.market_cap) if r.market_cap else 0.0 for r in mcap_rows
     }
 
+    from app.models.core import IndexMembership
+    from app.services.cap_tier import classify_cap_tier
+
+    im_stmt = select(IndexMembership.symbol, IndexMembership.index_name).where(
+        IndexMembership.symbol.in_(symbols)
+    )
+    im_rows = db.execute(im_stmt).fetchall()
+    indices_by_symbol: dict[str, list[str]] = defaultdict(list)
+    for r in im_rows:
+        indices_by_symbol[r.symbol].append(r.index_name)
+
     sector_totals: dict[str, float] = defaultdict(float)
     cap_tier_totals: dict[str, float] = defaultdict(float)
 
@@ -294,12 +305,7 @@ def compute_portfolio_analytics(db: Session, user_id: uuid_module.UUID) -> dict[
         sector_totals[sec] += val
 
         mcap = mcap_map.get(sym, 0.0)
-        if mcap >= 20000:
-            cap_tier = "Large Cap"
-        elif mcap >= 5000:
-            cap_tier = "Mid Cap"
-        else:
-            cap_tier = "Small Cap"
+        cap_tier = classify_cap_tier(indices_by_symbol.get(sym, []), mcap)
         cap_tier_totals[cap_tier] += val
 
     sector_weights = [

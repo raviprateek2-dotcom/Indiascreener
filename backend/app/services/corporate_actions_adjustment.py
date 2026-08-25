@@ -70,8 +70,9 @@ def calculate_adjustment_factor(action_type: str, ratio_str: str | None) -> floa
         # Price multiplier = Y / (X + Y)
         # e.g., 1:1 bonus -> 1 / (1 + 1) = 0.5
         # e.g., 1:2 bonus (1 bonus for 2 held) -> 2 / (1 + 2) = 2/3 ≈ 0.6667
-        bonus_shares = min(a, b)
-        held_shares = max(a, b)
+        # e.g., 2:1 bonus (2 bonus for 1 held) -> 1 / (2 + 1) = 1/3 ≈ 0.3333
+        bonus_shares = a
+        held_shares = b
         return held_shares / (bonus_shares + held_shares)
 
     return 1.0

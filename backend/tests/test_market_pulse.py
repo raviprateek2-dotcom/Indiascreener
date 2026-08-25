@@ -301,3 +301,113 @@ def test_bulk_block_deals_endpoint(client: TestClient) -> None:
     assert "deals" in data
     assert "summary" in data
     assert "net_institutional_flow_cr" in data["summary"]
+
+
+def test_build_market_breadth_empty_and_metrics() -> None:
+    # Empty rows test
+    empty_res = market_pulse.build_market_breadth([])
+    assert empty_res["total_stocks"] == 0
+    assert empty_res["sentiment_label"] == "Neutral"
+
+    # Multi-stock breadth with advances, declines, moving averages
+    rows = [
+        {
+            "close": 110.0,
+            "prev_close": 100.0,
+            "sma_50": 95.0,
+            "sma_200": 90.0,
+            "high_52wk_distance": -1.0,
+        },
+        {
+            "close": 120.0,
+            "prev_close": 110.0,
+            "sma_50": 100.0,
+            "sma_200": 95.0,
+            "high_52wk_distance": -0.5,
+        },
+        {
+            "close": 80.0,
+            "prev_close": 90.0,
+            "sma_50": 85.0,
+            "sma_200": 100.0,
+            "high_52wk_distance": -40.0,
+        },
+    ]
+    res = market_pulse.build_market_breadth(rows)
+    assert res["total_stocks"] == 3
+    assert res["advances"] == 2
+    assert res["declines"] == 1
+    assert res["high_52wk_count"] == 2
+    assert res["low_52wk_count"] == 1
+    assert res["advance_decline_ratio"] == 2.0
+
+
+def test_build_heatmap_filtering() -> None:
+    rows = [
+        {
+            "symbol": "ZQA",
+            "sector": "IT",
+            "close": 100.0,
+            "prev_close": 90.0,
+            "indices": ["NIFTY50"],
+        },
+        {
+            "symbol": "ZQB",
+            "sector": "Auto",
+            "close": 200.0,
+            "prev_close": 190.0,
+            "indices": ["NIFTYNEXT50"],
+        },
+    ]
+    # Index filter
+    n50_tiles = market_pulse.build_heatmap(rows, index_filter="NIFTY50")
+    assert len(n50_tiles) == 1
+    assert n50_tiles[0]["symbol"] == "ZQA"
+
+    # Sector filter
+    auto_tiles = market_pulse.build_heatmap(rows, sector_filter="Auto")
+    assert len(auto_tiles) == 1
+    assert auto_tiles[0]["symbol"] == "ZQB"
+
+
+def test_build_movers_with_cap_tier_filter() -> None:
+    rows = [
+        {"symbol": "ZQLARGE", "cap_tier": "Large Cap", "close": 110.0, "prev_close": 100.0},
+        {"symbol": "ZQMID", "cap_tier": "Mid Cap", "close": 120.0, "prev_close": 100.0},
+        {"symbol": "ZQSMALL", "cap_tier": "Small Cap", "close": 90.0, "prev_close": 100.0},
+    ]
+    large_movers = market_pulse.build_movers(rows, cap_tier="large")
+    assert len(large_movers["gainers"]) == 1
+    assert large_movers["gainers"][0]["symbol"] == "ZQLARGE"
+    assert large_movers["cap_tier"] == "large"
+
+
+def test_build_ipos_categories(db: Session) -> None:
+    db.add_all(
+        [
+            IpoData(
+                company_name="ZQ IPO Upcoming",
+                symbol=None,
+                status="upcoming",
+                open_date=dt.date.today(),
+            ),
+            IpoData(
+                company_name="ZQ IPO Current",
+                symbol=None,
+                status="current",
+                close_date=dt.date.today(),
+            ),
+            IpoData(
+                company_name="ZQ IPO Listed",
+                symbol=None,
+                status="listed",
+                close_date=dt.date.today(),
+            ),
+        ]
+    )
+    db.commit()
+
+    ipos = market_pulse.build_ipos(db)
+    assert any(x["company_name"] == "ZQ IPO Upcoming" for x in ipos["upcoming"])
+    assert any(x["company_name"] == "ZQ IPO Current" for x in ipos["current"])
+    assert any(x["company_name"] == "ZQ IPO Listed" for x in ipos["listed"])

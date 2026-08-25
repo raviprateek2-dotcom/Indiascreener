@@ -165,3 +165,153 @@ def test_fund_endpoints_carry_the_disclaimer(client: TestClient, db: Session) ->
 
 def test_fund_endpoint_404s_for_unknown_id(client: TestClient) -> None:
     assert client.get("/funds/-1").status_code == 404
+
+
+def test_list_top_performers_for_periods(db: Session) -> None:
+    f1 = _seed_fund(db, "ZQ Top Fund A")
+    f2 = _seed_fund(db, "ZQ Top Fund B")
+    db.add_all(
+        [
+            Returns(
+                fund_id=f1.id,
+                as_of_date=dt.date(2026, 8, 1),
+                return_1y=888.0,
+                return_3y=555.0,
+                return_5y=333.0,
+            ),
+            Returns(
+                fund_id=f2.id,
+                as_of_date=dt.date(2026, 8, 1),
+                return_1y=999.0,
+                return_3y=666.0,
+                return_5y=444.0,
+            ),
+        ]
+    )
+    db.commit()
+
+    res_1y = funds_service.list_top_performers(db, period="1y", limit=10)
+    assert res_1y["period"] == "1y"
+    assert len(res_1y["results"]) >= 2
+    # Verify ordering descending by 1y return
+    top_1y = [
+        r for r in res_1y["results"] if r["scheme_name"] in ("ZQ Top Fund A", "ZQ Top Fund B")
+    ]
+    assert len(top_1y) == 2
+    assert top_1y[0]["scheme_name"] == "ZQ Top Fund B"
+    assert top_1y[1]["scheme_name"] == "ZQ Top Fund A"
+
+    # Test invalid period falls back to 1y
+    res_invalid = funds_service.list_top_performers(db, period="invalid_period", limit=10)
+    assert res_invalid["period"] == "1y"
+
+
+def test_build_fund_category_comparison_with_peers(db: Session) -> None:
+    cat = "ZQ Peer Test Category"
+    target = _seed_fund(db, "ZQ Target Fund", scheme_type=cat)
+    p1 = _seed_fund(db, "ZQ Peer 1", scheme_type=cat)
+    p2 = _seed_fund(db, "ZQ Peer 2", scheme_type=cat)
+    p3 = _seed_fund(db, "ZQ Peer 3", scheme_type=cat)
+
+    db.add_all(
+        [
+            Returns(
+                fund_id=target.id,
+                as_of_date=dt.date(2026, 8, 1),
+                return_1y=18.0,
+                return_3y=14.0,
+                star_rating=4,
+            ),
+            Returns(
+                fund_id=p1.id,
+                as_of_date=dt.date(2026, 8, 1),
+                return_1y=10.0,
+                return_3y=12.0,
+                star_rating=3,
+            ),
+            Returns(
+                fund_id=p2.id,
+                as_of_date=dt.date(2026, 8, 1),
+                return_1y=15.0,
+                return_3y=16.0,
+                star_rating=3,
+            ),
+            Returns(
+                fund_id=p3.id,
+                as_of_date=dt.date(2026, 8, 1),
+                return_1y=22.0,
+                return_3y=11.0,
+                star_rating=5,
+            ),
+        ]
+    )
+    db.commit()
+
+    comparisons = funds_service.build_fund_category_comparison(db, target)
+    assert len(comparisons) > 0
+    comp_1y = next(c for c in comparisons if c["metric"] == "return_1y")
+    assert comp_1y["value"] == 18.0
+    assert comp_1y["peer_count"] == 3
+    # 2 peers (10.0, 15.0) are below 18.0, so percentile is (2/3)*100 = 66.67%
+    assert round(comp_1y["percentile"], 1) == 66.7
+    assert comp_1y["peer_median"] == 15.0
+
+
+def test_compare_funds_multi_scheme(db: Session) -> None:
+    f1 = _seed_fund(db, "ZQ Compare Fund 1")
+    f2 = _seed_fund(db, "ZQ Compare Fund 2")
+    db.add_all(
+        [
+            Returns(fund_id=f1.id, as_of_date=dt.date(2026, 8, 1), return_1y=14.0, star_rating=4),
+            Returns(fund_id=f2.id, as_of_date=dt.date(2026, 8, 1), return_1y=19.0, star_rating=5),
+        ]
+    )
+    db.commit()
+
+    res = funds_service.compare_funds(db, [f1.id, f2.id])
+    assert res["count"] == 2
+    assert len(res["funds"]) == 2
+    assert res["funds"][0]["scheme_name"] in ("ZQ Compare Fund 1", "ZQ Compare Fund 2")
+
+    # Empty and invalid IDs
+    assert funds_service.compare_funds(db, []) == {"funds": [], "count": 0}
+    assert funds_service.compare_funds(db, [-999])["count"] == 0
+
+
+def test_sorting_and_null_handling(db: Session) -> None:
+    cat = "ZQ Sort Category"
+    f1 = _seed_fund(db, "ZQ Sort Alpha", scheme_type=cat)
+    f2 = _seed_fund(db, "ZQ Sort Beta", scheme_type=cat)
+    f3 = _seed_fund(db, "ZQ Sort Gamma", scheme_type=cat)
+    db.add_all(
+        [
+            Returns(
+                fund_id=f1.id,
+                as_of_date=dt.date(2026, 8, 1),
+                return_1y=25.0,
+                return_3y=12.0,
+                star_rating=5,
+            ),
+            Returns(
+                fund_id=f2.id,
+                as_of_date=dt.date(2026, 8, 1),
+                return_1y=10.0,
+                return_3y=20.0,
+                star_rating=3,
+            ),
+            # f3 has no returns row (tests nulls last)
+        ]
+    )
+    db.commit()
+
+    # Search with sort
+    search_res = funds_service.search_funds(db, "ZQ Sort", sort="return_1y")
+    matched = [r for r in search_res["results"] if r["scheme_name"].startswith("ZQ Sort")]
+    assert len(matched) >= 2
+    assert matched[0]["scheme_name"] == "ZQ Sort Alpha"
+
+    # Category with sort
+    cat_res = funds_service.list_by_category(db, cat, sort="return_3y")
+    assert cat_res["returned"] == 3
+    assert cat_res["results"][0]["scheme_name"] == "ZQ Sort Beta"
+    assert cat_res["results"][2]["scheme_name"] == f3.scheme_name

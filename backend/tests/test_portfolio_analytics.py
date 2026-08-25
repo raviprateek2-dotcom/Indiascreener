@@ -231,10 +231,10 @@ def test_analytics_concentration_single_stock_alert(db: Session):
 
 
 def test_analytics_cap_tier_classification(db: Session):
-    """Market cap tiers are correctly classified: >=20000 = Large, >=5000 = Mid, else Small."""
+    """Market cap tiers are correctly classified per canonical classify_cap_tier."""
     user = _make_user(db, "zqcaptier@example.com")
-    _seed_company(db, "ZQLARGE", market_cap=25000.0)
-    _seed_company(db, "ZQMID", market_cap=8000.0)
+    _seed_company(db, "ZQLARGE", market_cap=60000.0)
+    _seed_company(db, "ZQMID", market_cap=20000.0)
     _seed_company(db, "ZQSMALL", market_cap=2000.0)
 
     for sym in ["ZQLARGE", "ZQMID", "ZQSMALL"]:

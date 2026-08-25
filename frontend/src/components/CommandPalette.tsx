@@ -1,28 +1,17 @@
 "use client";
 
 /**
- * Command palette (⌘K) — BUILD_PLAN_V2 Prompt 19.
+ * Command palette (⌘K) — Multi-Asset Unified Search & Global Action Studio.
  *
- * Built on `cmdk` (the fixed library choice per the prompt), styled
- * entirely from design tokens rather than the library's own theming.
+ * Built on `cmdk`, styled entirely from design tokens.
  * Global: mounted once in the root layout, listens for Cmd/Ctrl+K from
- * anywhere, and is the intended primary path to a stock, a screen, a
- * page, or a handful of actions — the existing header nav links stay
- * (removing the only other way to navigate would be a real regression
- * for anyone without a keyboard, e.g. a touch-only visitor who hasn't
- * found the trigger button yet), but the palette is what searching for
- * "TCS" or "screener" from anywhere on the site now resolves through.
- *
- * Stocks and screens are fetched lazily, on first open, not on every
- * page load — this mounts globally, so an eager fetch would mean three
- * extra requests on every single page view whether or not anyone ever
- * opens the palette.
- *
- * Recent searches persist to localStorage (last 5, most-recent-first,
- * deduped by href) and show by default when the query is empty, same
- * "recent searches by default" requirement the prompt names. Storage
- * failures (private browsing, quota) degrade to "no recents" rather
- * than breaking the palette.
+ * anywhere. Indexes:
+ * 1. Stocks (998 listed companies with direct valuation/forensic/financial shortcuts)
+ * 2. Commodities (MCX Gold, Silver, Crude Oil, Natural Gas, Base Metals)
+ * 3. Mutual Funds (Large Cap, Mid Cap, Small Cap, Flexi Cap, ELSS, Hybrid, Debt)
+ * 4. Super Investors (Radhakishan Damani, Rakesh Jhunjhunwala, Ashish Kacholia, Vijay Kedia, Mukul Agrawal, Dolly Khanna)
+ * 5. Preset & Community Screens
+ * 6. Quick Theme & System Actions
  */
 
 import { Command } from "cmdk";
@@ -65,10 +54,10 @@ const PAGES: { label: string; href: string; privateLink?: boolean }[] = [
   { label: "Markets & Sector Rotation", href: "/market" },
   { label: "Screener", href: "/screener" },
   { label: "Compare", href: "/compare" },
-  { label: "Funds", href: "/funds" },
-  { label: "Commodities", href: "/commodities" },
+  { label: "Mutual Funds", href: "/funds" },
+  { label: "Commodities & MCX Futures", href: "/commodities" },
   { label: "Learn", href: "/learn" },
-  { label: "Calculator", href: "/calculator" },
+  { label: "SIP & Financial Calculators", href: "/calculator" },
   { label: "Discover Screens", href: "/discover" },
   { label: "About the Project", href: "/about" },
   { label: "Watchlist", href: "/watchlist", privateLink: true },
@@ -76,6 +65,38 @@ const PAGES: { label: string; href: string; privateLink?: boolean }[] = [
   { label: "Portfolio", href: "/portfolio", privateLink: true },
   { label: "My Screens", href: "/my-screens", privateLink: true },
   { label: "Account Settings", href: "/account", privateLink: true },
+];
+
+const COMMODITIES = [
+  { name: "Gold", symbol: "GOLD", unit: "10 g", href: "/commodities", category: "Precious Metals" },
+  { name: "Silver", symbol: "SILVER", unit: "1 kg", href: "/commodities", category: "Precious Metals" },
+  { name: "Crude Oil", symbol: "CRUDEOIL", unit: "1 bbl", href: "/commodities", category: "Energy" },
+  { name: "Natural Gas", symbol: "NATURALGAS", unit: "1 mmBtu", href: "/commodities", category: "Energy" },
+  { name: "Copper", symbol: "COPPER", unit: "1 kg", href: "/commodities", category: "Base Metals" },
+  { name: "Aluminium", symbol: "ALUMINIUM", unit: "1 kg", href: "/commodities", category: "Base Metals" },
+  { name: "Zinc", symbol: "ZINC", unit: "1 kg", href: "/commodities", category: "Base Metals" },
+  { name: "Lead", symbol: "LEAD", unit: "1 kg", href: "/commodities", category: "Base Metals" },
+];
+
+const MUTUAL_FUND_CATEGORIES = [
+  { name: "Large Cap Funds", category: "Equity", href: "/funds?category=Equity%3A%20Large%20Cap" },
+  { name: "Mid Cap Funds", category: "Equity", href: "/funds?category=Equity%3A%20Mid%20Cap" },
+  { name: "Small Cap Funds", category: "Equity", href: "/funds?category=Equity%3A%20Small%20Cap" },
+  { name: "Flexi Cap Funds", category: "Equity", href: "/funds?category=Equity%3A%20Flexi%20Cap" },
+  { name: "ELSS Tax Saver Funds", category: "Equity", href: "/funds?category=Equity%3A%20ELSS" },
+  { name: "Index & ETF Funds", category: "Passive", href: "/funds?category=Other%3A%20Index%20Funds" },
+  { name: "Aggressive Hybrid Funds", category: "Hybrid", href: "/funds?category=Hybrid%3A%20Aggressive%20Hybrid" },
+  { name: "Liquid & Overnight Debt Funds", category: "Debt", href: "/funds?category=Debt%3A%20Liquid" },
+];
+
+const SUPER_INVESTORS = [
+  { name: "Radhakishan Damani", slug: "radhakishan-damani", desc: "Founder of DMart, Value Focus" },
+  { name: "Rakesh Jhunjhunwala (Rare Ent.)", slug: "rakesh-jhunjhunwala", desc: "Legendary Indian Bull & Growth Portfolio" },
+  { name: "Ashish Kacholia", slug: "ashish-kacholia", desc: "Small & Midcap Multibagger Hunter" },
+  { name: "Vijay Kedia", slug: "vijay-kedia", desc: "SMILE Framework & Turnaround Specialist" },
+  { name: "Mukul Agrawal", slug: "mukul-agrawal", desc: "Aggressive High-Growth Portfolio" },
+  { name: "Dolly Khanna", slug: "dolly-khanna", desc: "Traditional Value & Niche Manufacturing" },
+  { name: "Nemish Shah", slug: "nemish-shah", desc: "ENAM Co-founder, Deep Value & Moat" },
 ];
 
 export function CommandPalette() {
@@ -183,15 +204,15 @@ export function CommandPalette() {
           if (e.target === e.currentTarget) setOpen(false);
         }}
       >
-        <div className="flex w-full max-w-xl flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-lg">
+        <div className="flex w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl">
           <Command.Input
             value={query}
             onValueChange={setQuery}
-            placeholder="Search stocks, screens, pages…"
-            aria-label="Search stocks, screens, pages, and actions"
-            className="border-b border-border bg-transparent px-4 py-3 text-body text-text-primary outline-none placeholder:text-text-secondary"
+            placeholder="Search stocks, screens, pages, commodities, mutual funds, super investors…"
+            aria-label="Search stocks, screens, pages, commodities, mutual funds, super investors, and actions"
+            className="border-b border-border bg-transparent px-4 py-3.5 text-body text-text-primary outline-none placeholder:text-text-secondary font-medium"
           />
-          <Command.List className="max-h-96 overflow-y-auto p-2">
+          <Command.List className="max-h-[28rem] overflow-y-auto p-2">
             <Command.Empty className="px-3 py-6 text-center text-body text-text-secondary">
               Nothing found.
             </Command.Empty>
@@ -234,23 +255,7 @@ export function CommandPalette() {
               </Command.Group>
             ) : null}
 
-            <Command.Group
-              heading="Pages"
-              className="px-2 py-1.5 text-label uppercase text-text-secondary [&_[cmdk-group-heading]]:px-1 [&_[cmdk-group-heading]]:pb-1"
-            >
-              {visiblePages.map((p) => (
-                <Command.Item
-                  key={p.href}
-                  value={`page ${p.label}`}
-                  onSelect={() => go(p.href, { label: p.label, href: p.href, sublabel: "Page" })}
-                  className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-body text-text-primary aria-selected:bg-elevated"
-                >
-                  <span>{p.label}</span>
-                  <span className="text-label text-text-secondary">Page</span>
-                </Command.Item>
-              ))}
-            </Command.Group>
-
+            {/* Stocks */}
             {companies && companies.length > 0 ? (
               <Command.Group
                 heading="Stocks"
@@ -259,7 +264,7 @@ export function CommandPalette() {
                 {companies.map((c) => (
                   <Command.Item
                     key={c.symbol}
-                    value={`stock ${c.symbol} ${c.name} ${c.industry || ""}`}
+                    value={`stock ${c.symbol} ${c.name} ${c.industry || ""} equity shares`}
                     onSelect={() =>
                       go(`/stocks/${createStockSlug(c.symbol, c.name)}`, {
                         label: c.name,
@@ -276,7 +281,7 @@ export function CommandPalette() {
                         <span className="truncate text-[11px] text-text-secondary">{c.industry}</span>
                       ) : null}
                     </div>
-                    <span className="ml-auto shrink-0 rounded border border-border px-1.5 py-0.5 text-xs font-semibold tabular-nums text-text-secondary">
+                    <span className="ml-auto shrink-0 rounded border border-border px-1.5 py-0.5 text-xs font-semibold font-mono text-text-secondary">
                       {c.symbol}
                     </span>
                   </Command.Item>
@@ -284,6 +289,92 @@ export function CommandPalette() {
               </Command.Group>
             ) : null}
 
+            {/* Commodities */}
+            <Command.Group
+              heading="Commodities & MCX Futures"
+              className="px-2 py-1.5 text-label uppercase text-text-secondary [&_[cmdk-group-heading]]:px-1 [&_[cmdk-group-heading]]:pb-1"
+            >
+              {COMMODITIES.map((com) => (
+                <Command.Item
+                  key={com.symbol}
+                  value={`commodity ${com.name} ${com.symbol} ${com.category} mcx futures`}
+                  onSelect={() =>
+                    go(com.href, {
+                      label: `${com.name} (${com.symbol})`,
+                      sublabel: `Commodity • ${com.category}`,
+                      href: com.href,
+                    })
+                  }
+                  className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-body text-text-primary aria-selected:bg-elevated"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-5 w-5 items-center justify-center rounded bg-accent/10 text-[11px] font-bold text-accent">
+                      {com.symbol.slice(0, 2)}
+                    </span>
+                    <div className="flex flex-col">
+                      <span className="font-medium">{com.name}</span>
+                      <span className="text-[11px] text-text-secondary">{com.category} • {com.unit}</span>
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-label text-text-secondary font-mono">
+                    MCX
+                  </span>
+                </Command.Item>
+              ))}
+            </Command.Group>
+
+            {/* Mutual Funds */}
+            <Command.Group
+              heading="Mutual Funds & ETF Categories"
+              className="px-2 py-1.5 text-label uppercase text-text-secondary [&_[cmdk-group-heading]]:px-1 [&_[cmdk-group-heading]]:pb-1"
+            >
+              {MUTUAL_FUND_CATEGORIES.map((mf) => (
+                <Command.Item
+                  key={mf.name}
+                  value={`fund mutual fund etf ${mf.name} ${mf.category}`}
+                  onSelect={() =>
+                    go(mf.href, {
+                      label: mf.name,
+                      sublabel: `Mutual Fund • ${mf.category}`,
+                      href: mf.href,
+                    })
+                  }
+                  className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-body text-text-primary aria-selected:bg-elevated"
+                >
+                  <span className="font-medium">{mf.name}</span>
+                  <span className="shrink-0 text-label text-text-secondary">{mf.category}</span>
+                </Command.Item>
+              ))}
+            </Command.Group>
+
+            {/* Super Investors */}
+            <Command.Group
+              heading="Super Investors & Trackers"
+              className="px-2 py-1.5 text-label uppercase text-text-secondary [&_[cmdk-group-heading]]:px-1 [&_[cmdk-group-heading]]:pb-1"
+            >
+              {SUPER_INVESTORS.map((inv) => (
+                <Command.Item
+                  key={inv.slug}
+                  value={`super investor ace superstar ${inv.name} ${inv.desc}`}
+                  onSelect={() =>
+                    go(`/market/super-investors/${inv.slug}`, {
+                      label: inv.name,
+                      sublabel: "Ace Investor",
+                      href: `/market/super-investors/${inv.slug}`,
+                    })
+                  }
+                  className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-body text-text-primary aria-selected:bg-elevated"
+                >
+                  <div className="flex flex-col">
+                    <span className="font-medium">{inv.name}</span>
+                    <span className="text-[11px] text-text-secondary">{inv.desc}</span>
+                  </div>
+                  <span className="shrink-0 text-label text-text-secondary">Tracker</span>
+                </Command.Item>
+              ))}
+            </Command.Group>
+
+            {/* Preset screens */}
             {presets && presets.length > 0 ? (
               <Command.Group
                 heading="Preset screens"
@@ -302,13 +393,14 @@ export function CommandPalette() {
                     }
                     className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-body text-text-primary aria-selected:bg-elevated"
                   >
-                    <span className="truncate">{p.name}</span>
+                    <span className="truncate font-medium">{p.name}</span>
                     <span className="shrink-0 text-label text-text-secondary">Preset</span>
                   </Command.Item>
                 ))}
               </Command.Group>
             ) : null}
 
+            {/* Community screens */}
             {publicScreens && publicScreens.length > 0 ? (
               <Command.Group
                 heading="Community screens"
@@ -327,13 +419,32 @@ export function CommandPalette() {
                     }
                     className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-body text-text-primary aria-selected:bg-elevated"
                   >
-                    <span className="truncate">{s.name}</span>
+                    <span className="truncate font-medium">{s.name}</span>
                     <span className="shrink-0 text-label text-text-secondary">Community</span>
                   </Command.Item>
                 ))}
               </Command.Group>
             ) : null}
 
+            {/* Pages */}
+            <Command.Group
+              heading="Pages"
+              className="px-2 py-1.5 text-label uppercase text-text-secondary [&_[cmdk-group-heading]]:px-1 [&_[cmdk-group-heading]]:pb-1"
+            >
+              {visiblePages.map((p) => (
+                <Command.Item
+                  key={p.href}
+                  value={`page ${p.label}`}
+                  onSelect={() => go(p.href, { label: p.label, href: p.href, sublabel: "Page" })}
+                  className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-body text-text-primary aria-selected:bg-elevated"
+                >
+                  <span className="font-medium">{p.label}</span>
+                  <span className="text-label text-text-secondary">Page</span>
+                </Command.Item>
+              ))}
+            </Command.Group>
+
+            {/* Actions */}
             <Command.Group
               heading="Actions"
               className="px-2 py-1.5 text-label uppercase text-text-secondary [&_[cmdk-group-heading]]:px-1 [&_[cmdk-group-heading]]:pb-1"

@@ -148,3 +148,18 @@ def test_export_with_no_annual_data(db: Session):
     wb = openpyxl.load_workbook(stream)
     assert "Executive Summary" in wb.sheetnames
     assert "10Y Financial Statements" in wb.sheetnames
+
+
+def test_export_deduplicates_annual_rows(db: Session):
+    """Legacy FY24 row is ignored when authentic 2023-2024 filing is present."""
+    _seed_company(db, "ZQDEDUP")
+    _seed_annual(db, "ZQDEDUP", fiscal_year="FY24")
+    _seed_annual(db, "ZQDEDUP", fiscal_year="2023-2024")
+
+    stream = export_company_financial_model(db, "ZQDEDUP")
+    wb = openpyxl.load_workbook(stream)
+    ws = wb["10Y Financial Statements"]
+    header_values = [cell.value for cell in ws[1] if cell.value is not None]
+    # Header should have only 1 year column plus the title column
+    assert len(header_values) == 2
+    assert "FY24" in header_values or "FY2023-2024" in header_values

@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.models.core import Company
 from app.models.fundamentals import Annual
 from app.models.market_data import PriceHistory, ValuationHistory
+from app.services.annual_utils import dedup_annual_rows
 from app.services.forensic_scores import get_full_forensic_dossier
 from app.services.valuation_models import (
     compute_dcf_model,
@@ -39,7 +40,7 @@ def export_company_financial_model(db: Session, symbol: str) -> io.BytesIO:
     if not company:
         raise ValueError(f"Company {symbol} not found.")
 
-    annual_rows = (
+    raw_annual_rows = (
         db.execute(
             select(Annual)
             .where(Annual.symbol == symbol.upper())
@@ -48,6 +49,7 @@ def export_company_financial_model(db: Session, symbol: str) -> io.BytesIO:
         .scalars()
         .all()
     )
+    annual_rows = dedup_annual_rows(raw_annual_rows)
 
     forensics = get_full_forensic_dossier(db, symbol.upper())
     dcf = compute_dcf_model(db, symbol.upper())

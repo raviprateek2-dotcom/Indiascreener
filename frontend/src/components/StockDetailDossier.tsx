@@ -27,6 +27,7 @@ import { FinancialHealthSummary } from "@/components/FinancialHealthSummary";
 import { DcfCalculator } from "@/components/DcfCalculator";
 import { ValuationBandsChart } from "@/components/ValuationBandsChart";
 import { FactsheetModal } from "@/components/FactsheetModal";
+import { ExportExcelButton } from "@/components/ExportExcelButton";
 import { ExecutiveVerdictCard } from "@/components/ExecutiveVerdictCard";
 import { AnalystConsensus } from "@/components/AnalystConsensus";
 import { RiskMeterWidget } from "@/components/RiskMeterWidget";
@@ -253,22 +254,7 @@ function StickyStockDossierNavbar({
 
         {/* Right: Quick Export Actions */}
         <div className="flex items-center gap-2 shrink-0">
-          <a
-            href={`/api/backend/companies/${encodeURIComponent(company.symbol)}/export-excel`}
-            download
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-border bg-surface text-text-primary text-xs font-semibold hover:bg-elevated transition-colors"
-            title="Download 10Y Financial Statements and DCF valuation model in Excel (.xlsx)"
-          >
-            <svg className="w-3.5 h-3.5 text-gain" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
-              <polyline points="14 2 14 8 20 8" />
-              <path d="M8 13h2" />
-              <path d="M8 17h2" />
-              <path d="M14 13h2" />
-              <path d="M14 17h2" />
-            </svg>
-            <span>10Y Excel</span>
-          </a>
+          <ExportExcelButton symbol={company.symbol} />
           <FactsheetModal company={company} forensics={forensics} valuation={valuationModels} />
         </div>
       </div>

@@ -35,7 +35,7 @@ describe("CompareValuationSpread Component", () => {
     render(<CompareValuationSpread companies={mockCompanies} />);
 
     expect(screen.getByTestId("compare-valuation-spread")).toBeInTheDocument();
-    expect(screen.getByText(/Valuation Multiple & Fundamental Spread Analysis/i)).toBeInTheDocument();
+    expect(screen.getByText(/Peer Valuation & Fundamental Spread Studio/i)).toBeInTheDocument();
     expect(screen.getByText("TCS")).toBeInTheDocument();
     expect(screen.getByText("INFY")).toBeInTheDocument();
     expect(screen.getByText(/31\.5x/)).toBeInTheDocument();
@@ -46,7 +46,7 @@ describe("CompareValuationSpread Component", () => {
   it("switches multiple tab when clicked", () => {
     render(<CompareValuationSpread companies={mockCompanies} />);
 
-    const pbBtn = screen.getByRole("button", { name: /P\/B Ratio/i });
+    const pbBtn = screen.getByRole("button", { name: /^P\/B$/i });
     fireEvent.click(pbBtn);
 
     expect(screen.getByText(/14\.2x/)).toBeInTheDocument();

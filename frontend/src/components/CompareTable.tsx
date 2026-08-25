@@ -18,6 +18,7 @@
  */
 
 import Link from "next/link";
+import { createStockSlug } from "@/lib/slugify";
 
 import { MetricLabel } from "@/components/MetricLabel";
 import {
@@ -91,7 +92,7 @@ export function CompareTable({ compare }: { compare: CustomCompare }) {
                 {compare.results.map((row) => (
                   <th key={row.symbol} scope="col" className="px-4 py-2 text-right">
                     <Link
-                      href={`/stocks/${row.symbol}`}
+                      href={`/stocks/${createStockSlug(row.symbol, row.name)}`}
                       className="text-text-primary underline decoration-border underline-offset-4 transition-colors hover:decoration-accent"
                     >
                       {row.name}

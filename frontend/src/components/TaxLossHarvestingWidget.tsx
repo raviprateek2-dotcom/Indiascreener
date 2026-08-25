@@ -1,12 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import type { Holding } from "@/lib/types";
 import { formatCurrency, formatPercent } from "@/lib/format";
+import { createStockSlug } from "@/lib/slugify";
 
 interface TaxLossHarvestingWidgetProps {
   holdings: Holding[];
-  totalRealizedGains?: number; // Realized gains in the current FY
+  totalRealizedGains?: number;
 }
 
 export function TaxLossHarvestingWidget({
@@ -23,7 +25,7 @@ export function TaxLossHarvestingWidget({
     );
   }, [holdings]);
 
-  // Initial selection: all loss-making holdings
+  // Active selection: all loss-making holdings if no manual filter, else chosen subset
   const activeLossHoldings = useMemo(() => {
     if (selectedHoldingSymbols.length === 0) return lossHoldings;
     return lossHoldings.filter((h) => selectedHoldingSymbols.includes(h.symbol));
@@ -41,7 +43,6 @@ export function TaxLossHarvestingWidget({
   const toggleHolding = (symbol: string) => {
     setSelectedHoldingSymbols((prev) => {
       if (prev.length === 0) {
-        // If all were selected by default, deselect this one
         return lossHoldings.map((h) => h.symbol).filter((s) => s !== symbol);
       }
       if (prev.includes(symbol)) {
@@ -54,16 +55,50 @@ export function TaxLossHarvestingWidget({
   const selectAll = () => setSelectedHoldingSymbols(lossHoldings.map((h) => h.symbol));
   const deselectAll = () => setSelectedHoldingSymbols([]);
 
+  const handleExportCsv = () => {
+    const headers = [
+      "Symbol",
+      "Quantity",
+      "Avg_Cost",
+      "Current_Price",
+      "Unrealized_Loss",
+      `Tax_Savings_${gainType.toUpperCase()}`,
+    ];
+
+    const rows = activeLossHoldings.map((h) => {
+      const loss = Math.abs(h.unrealized_pnl ?? 0);
+      const taxSaved = loss * taxRate;
+      return [
+        h.symbol,
+        h.quantity,
+        h.avg_cost ?? "",
+        h.current_price ?? "",
+        loss,
+        taxSaved,
+      ];
+    });
+
+    const csvContent =
+      "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `tax-loss-harvest-plan-${gainType}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   if (lossHoldings.length === 0) {
     return (
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5 shadow-sm">
-        <div className="flex items-center justify-between border-b border-border/40 pb-3">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-5 sm:p-6 shadow-sm">
+        <div className="flex items-center justify-between border-b border-border/70 pb-3">
           <div className="flex items-center gap-2">
-            <span className="font-display text-base font-semibold text-text-primary">
+            <span className="font-display text-base font-bold text-text-primary">
               🌱 Tax-Loss Harvesting Assistant
             </span>
-            <span className="rounded bg-gain/10 px-2 py-0.5 text-xs text-gain font-mono">
-              FY25-26 Budget Slabs
+            <span className="rounded-full bg-gain-bg border border-gain/30 px-2.5 py-0.5 text-xs text-gain font-mono font-semibold">
+              FY26 Tax Code
             </span>
           </div>
         </div>
@@ -75,104 +110,119 @@ export function TaxLossHarvestingWidget({
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5 shadow-sm" aria-labelledby="tax-loss-heading">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 pb-3">
-        <div className="flex items-center gap-2">
-          <span className="font-display text-base font-semibold text-text-primary" id="tax-loss-heading">
-            🌱 Tax-Loss Harvesting Assistant
-          </span>
-          <span className="rounded bg-accent/10 px-2 py-0.5 text-xs text-accent font-mono">
-            FY25-26 Budget Slabs (STCG 20% · LTCG 12.5%)
-          </span>
+    <section className="flex flex-col gap-5 rounded-2xl border border-border bg-surface p-5 sm:p-6 shadow-sm" aria-labelledby="tax-loss-heading">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 pb-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="font-display text-base sm:text-lg font-bold text-text-primary" id="tax-loss-heading">
+              🌱 Tax-Loss Harvesting Assistant
+            </span>
+            <span className="rounded-full bg-accent/10 border border-accent/20 px-2.5 py-0.5 text-xs text-accent font-mono font-semibold">
+              FY25-26 Budget Slabs (STCG 20% · LTCG 12.5%)
+            </span>
+          </div>
+          <p className="text-xs text-text-secondary mt-1">
+            Simulate harvesting unrealized losses to offset taxable capital gains under Indian Income Tax Act Sections 111A and 112A.
+          </p>
         </div>
 
-        {/* Gain Type Switcher */}
-        <div className="flex items-center rounded-lg border border-border bg-elevated/40 p-0.5 text-xs">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Gain Type Switcher */}
+          <div className="flex items-center rounded-xl border border-border bg-surface-muted/30 p-1 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setGainType("stcg")}
+              className={`px-3 py-1.5 rounded-lg transition-all press-scale ${
+                gainType === "stcg"
+                  ? "bg-accent text-accent-contrast shadow-sm"
+                  : "text-text-secondary hover:text-text-primary"
+              }`}
+            >
+              Offset STCG (20%)
+            </button>
+            <button
+              type="button"
+              onClick={() => setGainType("ltcg")}
+              className={`px-3 py-1.5 rounded-lg transition-all press-scale ${
+                gainType === "ltcg"
+                  ? "bg-accent text-accent-contrast shadow-sm"
+                  : "text-text-secondary hover:text-text-primary"
+              }`}
+            >
+              Offset LTCG (12.5%)
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={() => setGainType("stcg")}
-            className={`px-3 py-1 rounded font-medium transition-all press-scale ${
-              gainType === "stcg"
-                ? "bg-accent text-accent-contrast shadow-sm"
-                : "text-text-secondary hover:text-text-primary"
-            }`}
+            onClick={handleExportCsv}
+            className="px-3 py-1.5 rounded-lg border border-border bg-surface text-xs font-semibold text-text-secondary hover:text-text-primary hover:border-text-secondary/40 transition-colors whitespace-nowrap"
           >
-            Offset STCG (20%)
-          </button>
-          <button
-            type="button"
-            onClick={() => setGainType("ltcg")}
-            className={`px-3 py-1 rounded font-medium transition-all press-scale ${
-              gainType === "ltcg"
-                ? "bg-accent text-accent-contrast shadow-sm"
-                : "text-text-secondary hover:text-text-primary"
-            }`}
-          >
-            Offset LTCG (12.5%)
+            📥 Export Plan CSV
           </button>
         </div>
       </div>
 
       {/* Summary KPI Banner */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-elevated/30 p-4 rounded-xl border border-border/50">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-surface-muted/20 p-4 sm:p-5 rounded-xl border border-border/60">
         <div className="flex flex-col gap-1">
-          <span className="text-caption text-text-secondary">Selected Harvestable Loss</span>
-          <span className="font-mono text-xl font-bold text-loss">
+          <span className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider">Selected Harvestable Loss</span>
+          <span className="font-mono text-xl sm:text-2xl font-bold text-loss">
             -₹{totalHarvestableLoss.toLocaleString("en-IN", { maximumFractionDigits: 0 })}
           </span>
-          <span className="text-caption text-text-secondary">
+          <span className="text-xs text-text-secondary">
             across {activeLossHoldings.length} holding{activeLossHoldings.length === 1 ? "" : "s"}
           </span>
         </div>
 
         <div className="flex flex-col gap-1">
-          <span className="text-caption text-text-secondary">Estimated Tax Savings</span>
-          <span className="font-mono text-xl font-bold text-gain">
+          <span className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider">Estimated Tax Savings</span>
+          <span className="font-mono text-xl sm:text-2xl font-bold text-gain">
             +₹{potentialTaxSavings.toLocaleString("en-IN", { maximumFractionDigits: 0 })}
           </span>
-          <span className="text-caption text-text-secondary">
+          <span className="text-xs text-text-secondary">
             at {gainType === "stcg" ? "20% STCG" : "12.5% LTCG"} slab rate
           </span>
         </div>
 
         <div className="flex flex-col gap-1 justify-center">
-          <span className="text-caption text-text-secondary">Tax Offset Efficiency</span>
+          <span className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider">Tax Offset Efficiency</span>
           <div className="flex items-center gap-2">
-            <span className="font-mono text-sm font-semibold text-text-primary">
+            <span className="font-mono text-base font-bold text-text-primary">
               ₹{(potentialTaxSavings / 1000).toFixed(1)}k Saved
             </span>
           </div>
           <span className="text-[11px] text-text-secondary">
-            Can carry forward unadjusted losses for 8 FYs
+            Can carry forward unadjusted losses for up to 8 FYs
           </span>
         </div>
       </div>
 
       {/* Loss-making holdings checklist */}
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between text-xs text-text-secondary">
-          <span>Select holdings to include in tax-loss simulation:</span>
+          <span className="font-semibold text-text-primary">Select holdings to include in tax-loss simulation:</span>
           <div className="flex gap-2">
-            <button type="button" onClick={selectAll} className="text-accent hover:underline">
+            <button type="button" onClick={selectAll} className="text-accent font-semibold hover:underline">
               Select All
             </button>
             <span>·</span>
-            <button type="button" onClick={deselectAll} className="text-accent hover:underline">
+            <button type="button" onClick={deselectAll} className="text-accent font-semibold hover:underline">
               Deselect All
             </button>
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-lg border border-border/60">
+        <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full text-xs text-left">
-            <thead className="bg-elevated/40 text-text-secondary border-b border-border/40">
+            <thead className="bg-base/50 text-text-secondary border-b border-border font-semibold uppercase text-[11px]">
               <tr>
-                <th className="py-2 px-3">Include</th>
-                <th className="py-2 px-3">Holding</th>
-                <th className="py-2 px-3 text-right">Avg Cost</th>
-                <th className="py-2 px-3 text-right">Current Price</th>
-                <th className="py-2 px-3 text-right">Unrealized Loss</th>
-                <th className="py-2 px-3 text-right">Tax Saved ({gainType.toUpperCase()})</th>
+                <th className="py-3 px-4">Include</th>
+                <th className="py-3 px-4">Holding</th>
+                <th className="py-3 px-4 text-right">Avg Cost</th>
+                <th className="py-3 px-4 text-right">Current Price</th>
+                <th className="py-3 px-4 text-right">Unrealized Loss</th>
+                <th className="py-3 px-4 text-right">Tax Saved ({gainType.toUpperCase()})</th>
               </tr>
             </thead>
             <tbody>
@@ -186,35 +236,41 @@ export function TaxLossHarvestingWidget({
                 return (
                   <tr
                     key={h.symbol}
-                    className="border-b border-border/30 last:border-b-0 hover:bg-elevated/20 transition-colors"
+                    className="border-b border-border/40 last:border-b-0 hover:bg-base/30 transition-colors"
                   >
-                    <td className="py-2.5 px-3">
+                    <td className="py-3 px-4">
                       <input
                         type="checkbox"
                         checked={isSelected}
                         onChange={() => toggleHolding(h.symbol)}
-                        className="rounded border-border accent-accent h-3.5 w-3.5 cursor-pointer"
+                        className="rounded border-border accent-accent h-4 w-4 cursor-pointer"
+                        aria-label={`Select ${h.symbol}`}
                       />
                     </td>
-                    <td className="py-2.5 px-3 font-medium text-text-primary">
-                      <span className="font-mono font-bold">{h.symbol}</span>
+                    <td className="py-3 px-4 font-medium text-text-primary">
+                      <Link
+                        href={`/stocks/${createStockSlug(h.symbol, h.symbol)}`}
+                        className="font-mono font-bold text-accent hover:underline"
+                      >
+                        {h.symbol}
+                      </Link>
                       <span className="text-text-secondary ml-1.5 font-mono">
                         ({h.quantity} shares)
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono text-text-primary">
+                    <td className="py-3 px-4 text-right font-mono text-text-primary">
                       {h.avg_cost ? formatCurrency(h.avg_cost) : "—"}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono text-text-primary">
+                    <td className="py-3 px-4 text-right font-mono text-text-primary">
                       {h.current_price ? formatCurrency(h.current_price) : "—"}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-bold text-loss">
+                    <td className="py-3 px-4 text-right font-mono font-bold text-loss">
                       -₹{loss.toLocaleString("en-IN", { maximumFractionDigits: 0 })}
                       <span className="text-[10px] ml-1 opacity-80">
                         ({formatPercent(h.unrealized_pnl_pct ?? 0)})
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-bold text-gain">
+                    <td className="py-3 px-4 text-right font-mono font-bold text-gain">
                       +₹{holdingTaxSaved.toLocaleString("en-IN", { maximumFractionDigits: 0 })}
                     </td>
                   </tr>
@@ -225,8 +281,8 @@ export function TaxLossHarvestingWidget({
         </div>
       </div>
 
-      <div className="rounded-lg border border-border/40 bg-surface p-3 text-[11px] text-text-secondary leading-relaxed">
-        <strong>SEBI & Tax Advisory Disclaimer:</strong> Tax-loss harvesting involves selling securities at a loss to offset capital gains tax. Under Indian tax laws, STCL can offset both STCG and LTCG, whereas LTCL can only offset LTCG. Re-purchasing the same security immediately may be subject to tax scrutiny. Consult your registered Chartered Accountant before executing tax trades.
+      <div className="rounded-xl border border-border/60 bg-surface-muted/30 p-3.5 text-xs text-text-secondary leading-relaxed">
+        <strong className="text-text-primary">SEBI &amp; Tax Advisory Compliance:</strong> Tax-loss harvesting involves selling securities at an unrealized loss to offset taxable capital gains. Under Indian Income Tax rules, Short-Term Capital Losses (STCL) can offset both STCG and LTCG, whereas Long-Term Capital Losses (LTCL) can only offset LTCG. Unadjusted losses can be carried forward for up to 8 assessment years.
       </div>
     </section>
   );

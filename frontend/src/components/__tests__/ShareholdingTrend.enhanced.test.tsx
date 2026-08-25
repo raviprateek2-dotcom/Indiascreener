@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { ShareholdingTrend } from "../ShareholdingTrend";
 import { ThemeProvider } from "../ThemeProvider";
 import type { Shareholding } from "@/lib/types";

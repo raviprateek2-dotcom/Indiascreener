@@ -63,8 +63,8 @@ describe("SectorMatrixTable Component", () => {
     expect(screen.getByTestId("sector-matrix-table")).toBeInTheDocument();
     expect(screen.getByText("Automobile")).toBeInTheDocument();
     expect(screen.getByText("Information Technology")).toBeInTheDocument();
-    expect(screen.getByText("+20.0%")).toBeInTheDocument();
-    expect(screen.getByText("-3.2%")).toBeInTheDocument();
+    expect(screen.getByText("+20.00%")).toBeInTheDocument();
+    expect(screen.getByText("-3.20%")).toBeInTheDocument();
   });
 
   it("switches timeframe tabs correctly", () => {

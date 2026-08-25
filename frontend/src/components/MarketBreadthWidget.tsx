@@ -11,49 +11,55 @@ export function MarketBreadthWidget({ breadth }: MarketBreadthWidgetProps) {
   const advPct = ((breadth.advances / total) * 100).toFixed(1);
   const decPct = ((breadth.declines / total) * 100).toFixed(1);
 
+  // 52W Breakout ratio
+  const total52W = (breadth.high_52wk_count || 0) + (breadth.low_52wk_count || 0);
+  const high52WPct = total52W > 0 ? (((breadth.high_52wk_count || 0) / total52W) * 100).toFixed(1) : "50.0";
+
   // Sentiment color coding
   const sentimentColor =
     breadth.sentiment_label.includes("Bullish")
-      ? "bg-gain/15 text-gain border-gain/30"
+      ? "bg-gain-bg text-gain border-gain/30"
       : breadth.sentiment_label.includes("Bearish")
-      ? "bg-loss/15 text-loss border-loss/30"
+      ? "bg-loss-bg text-loss border-loss/30"
       : "bg-accent/15 text-accent border-accent/30";
 
   return (
     <div
-      className="p-4 rounded-xl bg-surface-elevated/70 border border-border/80 shadow-xs"
+      className="p-5 sm:p-6 rounded-2xl bg-surface border border-border shadow-sm flex flex-col gap-5"
       data-testid="market-breadth-widget"
     >
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
-          <h3 className="text-sm font-bold text-text-primary uppercase tracking-wider">
-            Market Breadth & Sentiment
+      {/* Header & Sentiment Regime */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3.5">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-2.5 w-2.5 rounded-full bg-accent animate-pulse" />
+          <h3 className="font-display text-sm sm:text-base font-bold text-text-primary uppercase tracking-wider">
+            Live Market Breadth &amp; Sentiment Speedometer
           </h3>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-text-secondary">Regime:</span>
+          <span className="text-xs text-text-secondary">Macro Sentiment:</span>
           <span
-            className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${sentimentColor}`}
+            className={`text-xs font-bold px-3 py-1 rounded-full border ${sentimentColor}`}
           >
             {breadth.sentiment_label}
           </span>
         </div>
       </div>
 
-      {/* Advance / Decline Split Bar */}
-      <div className="space-y-1.5 mb-4">
-        <div className="flex justify-between text-xs font-mono font-medium">
-          <span className="text-gain">
-            Advances: {breadth.advances} ({advPct}%)
+      {/* Advance / Decline Split Bar & Ratio */}
+      <div className="flex flex-col gap-2 p-4 rounded-xl border border-border/60 bg-surface-muted/20">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono font-medium">
+          <span className="text-gain font-bold">
+            ▲ Advances: {breadth.advances} ({advPct}%)
           </span>
-          <span className="text-text-muted">A/D Ratio: {breadth.advance_decline_ratio}</span>
-          <span className="text-loss">
-            Declines: {breadth.declines} ({decPct}%)
+          <span className="text-text-primary font-bold px-2 py-0.5 rounded bg-surface border border-border">
+            A/D Ratio: {breadth.advance_decline_ratio.toFixed(2)}
+          </span>
+          <span className="text-loss font-bold">
+            ▼ Declines: {breadth.declines} ({decPct}%)
           </span>
         </div>
-        <div className="h-2.5 w-full bg-surface-subtle rounded-full overflow-hidden flex">
+        <div className="h-3 w-full bg-surface-muted rounded-full overflow-hidden flex">
           <div
             className="h-full bg-gain transition-all duration-500"
             style={{ width: `${advPct}%` }}
@@ -65,40 +71,42 @@ export function MarketBreadthWidget({ breadth }: MarketBreadthWidgetProps) {
         </div>
       </div>
 
-      {/* Moving Average Health Metrics Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-border/50">
-        <div className="p-2 rounded-lg bg-surface-subtle/50 text-center">
-          <div className="text-[11px] text-text-secondary font-medium">Above 20 EMA</div>
-          <div className="text-sm font-bold font-mono text-text-primary mt-0.5">
+      {/* Moving Average Health & 52W Extremes Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+        <div className="p-3.5 rounded-xl bg-surface-muted/30 border border-border/70 text-center flex flex-col gap-1">
+          <span className="text-xs text-text-secondary font-semibold">Above 20 EMA</span>
+          <span className="text-base sm:text-lg font-bold font-mono text-text-primary">
             {breadth.pct_above_20_dma}%
-          </div>
-          <div className="text-[10px] text-text-muted">Short-term</div>
+          </span>
+          <span className="text-[11px] text-text-secondary font-medium">Short-Term Momentum</span>
         </div>
 
-        <div className="p-2 rounded-lg bg-surface-subtle/50 text-center">
-          <div className="text-[11px] text-text-secondary font-medium">Above 50 SMA</div>
-          <div className="text-sm font-bold font-mono text-text-primary mt-0.5">
+        <div className="p-3.5 rounded-xl bg-surface-muted/30 border border-border/70 text-center flex flex-col gap-1">
+          <span className="text-xs text-text-secondary font-semibold">Above 50 SMA</span>
+          <span className="text-base sm:text-lg font-bold font-mono text-text-primary">
             {breadth.pct_above_50_dma}%
-          </div>
-          <div className="text-[10px] text-text-muted">Medium-term</div>
+          </span>
+          <span className="text-[11px] text-text-secondary font-medium">Medium-Term Trend</span>
         </div>
 
-        <div className="p-2 rounded-lg bg-surface-subtle/50 text-center">
-          <div className="text-[11px] text-text-secondary font-medium">Above 200 SMA</div>
-          <div className="text-sm font-bold font-mono text-text-primary mt-0.5">
+        <div className="p-3.5 rounded-xl bg-surface-muted/30 border border-border/70 text-center flex flex-col gap-1">
+          <span className="text-xs text-text-secondary font-semibold">Above 200 SMA</span>
+          <span className="text-base sm:text-lg font-bold font-mono text-text-primary">
             {breadth.pct_above_200_dma}%
-          </div>
-          <div className="text-[10px] text-text-muted">Long-term Trend</div>
+          </span>
+          <span className="text-[11px] text-text-secondary font-medium">Long-Term Structural</span>
         </div>
 
-        <div className="p-2 rounded-lg bg-surface-subtle/50 text-center">
-          <div className="text-[11px] text-text-secondary font-medium">52W Extremes</div>
-          <div className="text-sm font-bold font-mono text-text-primary mt-0.5">
+        <div className="p-3.5 rounded-xl bg-surface-muted/30 border border-border/70 text-center flex flex-col gap-1">
+          <span className="text-xs text-text-secondary font-semibold">52W Extremes</span>
+          <div className="text-base sm:text-lg font-bold font-mono mt-0.5">
             <span className="text-gain">{breadth.high_52wk_count}H</span>
-            {" / "}
+            <span className="text-text-secondary mx-1">/</span>
             <span className="text-loss">{breadth.low_52wk_count}L</span>
           </div>
-          <div className="text-[10px] text-text-muted">Highs vs Lows</div>
+          <span className="text-[11px] text-text-secondary font-medium">
+            {high52WPct}% Highs Dominance
+          </span>
         </div>
       </div>
     </div>

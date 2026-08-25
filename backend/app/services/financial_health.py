@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.models.fundamentals import Annual, ShareholdingPattern
 from app.models.market_data import ValuationHistory
+from app.services.annual_utils import dedup_annual_rows
 
 
 def _to_f(val: Any, default: float = 0.0) -> float:
@@ -33,12 +34,13 @@ def generate_financial_health_summary(db: Session, symbol: str) -> dict[str, Any
     """
     Generates algorithmic, deterministic Pros and Risks for a company.
     """
-    annuals = (
+    raw_annuals = (
         db.query(Annual)
         .filter(Annual.symbol == symbol.upper())
         .order_by(Annual.reported_date.asc())
         .all()
     )
+    annuals = dedup_annual_rows(raw_annuals)
     if not annuals:
         return {"symbol": symbol.upper(), "pros": [], "cons": []}
 
@@ -46,8 +48,8 @@ def generate_financial_health_summary(db: Session, symbol: str) -> dict[str, Any
     prev = annuals[-2] if len(annuals) > 1 else latest
     t4 = annuals[-4] if len(annuals) >= 4 else annuals[0]
 
-    pros = []
-    cons = []
+    pros: list[str] = []
+    cons: list[str] = []
 
     # 1. ROE Analysis
     roe_0 = _to_f(latest.roe)
@@ -56,7 +58,7 @@ def generate_financial_health_summary(db: Session, symbol: str) -> dict[str, Any
         pros.append(f"Company has delivered a high Return on Equity (ROE) of {roe_0:.1f}%.")
     elif roe_avg >= 18.0:
         pros.append(f"Company has a solid 3-year average ROE of {roe_avg:.1f}%.")
-    elif roe_0 < 10.0 and roe_0 > 0:
+    elif 0 < roe_0 < 10.0:
         cons.append(f"Return on Equity (ROE) is currently modest at {roe_0:.1f}%.")
 
     # 2. Debt & Deleveraging
@@ -99,7 +101,7 @@ def generate_financial_health_summary(db: Session, symbol: str) -> dict[str, Any
         pros.append(
             f"Company has demonstrated healthy revenue growth of {sales_cagr}% CAGR over 3 years."
         )
-    elif sales_cagr < 4.0 and sales_cagr >= 0:
+    elif 0 <= sales_cagr < 4.0:
         cons.append(
             f"Company has experienced sluggish sales growth of {sales_cagr}% CAGR over 3 years."
         )
@@ -107,8 +109,9 @@ def generate_financial_health_summary(db: Session, symbol: str) -> dict[str, Any
     if profit_cagr is not None and profit_cagr >= 18.0:
         pros.append(f"Net profit has grown at an impressive {profit_cagr}% CAGR over 3 years.")
 
-    # 4. Cash Flow Conversion
+    # 4. Cash Flow Conversion & Accounting Quality
     cfo_0 = _to_f(latest.operating_cash_flow)
+    cfo_prev = _to_f(prev.operating_cash_flow)
     if np_0 > 0 and cfo_0 >= (np_0 * 0.9):
         fcf_conv = round((cfo_0 / np_0) * 100.0, 1)
         pros.append(
@@ -117,7 +120,12 @@ def generate_financial_health_summary(db: Session, symbol: str) -> dict[str, Any
     elif np_0 > 0 and cfo_0 < (np_0 * 0.5):
         cons.append("Cash conversion lag: Operating Cash Flow is below 50% of reported Net Profit.")
 
-    # 5. Shareholding & Pledges
+    if np_0 > 0 and cfo_0 < 0 and cfo_prev < 0:
+        cons.append(
+            "Persistent negative operating cash flow despite reported positive accounting profits."
+        )
+
+    # 5. Shareholding & Governance Pledges
     sh_row = (
         db.query(ShareholdingPattern)
         .filter(ShareholdingPattern.symbol == symbol.upper())
@@ -126,14 +134,18 @@ def generate_financial_health_summary(db: Session, symbol: str) -> dict[str, Any
     )
     if sh_row:
         pledge = _to_f(sh_row.promoter_pledge_pct)
+        promoter = _to_f(sh_row.promoter_pct)
         fii = _to_f(sh_row.fii_pct)
         dii = _to_f(sh_row.dii_pct)
-        if pledge > 5.0:
-            cons.append(f"Promoter pledge stands at {pledge:.1f}%, which requires monitoring.")
-        elif pledge == 0.0 and _to_f(sh_row.promoter_pct) > 50.0:
-            pros.append(
-                f"High promoter holding of {_to_f(sh_row.promoter_pct):.1f}% with zero pledge."
+
+        if pledge > 20.0:
+            cons.append(
+                f"High promoter pledge of {pledge:.1f}% indicates elevated encumbrance risk."
             )
+        elif pledge > 5.0:
+            cons.append(f"Promoter pledge stands at {pledge:.1f}%, which requires monitoring.")
+        elif pledge == 0.0 and promoter > 50.0:
+            pros.append(f"High promoter holding of {promoter:.1f}% with zero encumbrance / pledge.")
 
         if (fii + dii) > 25.0:
             pros.append(
@@ -154,6 +166,6 @@ def generate_financial_health_summary(db: Session, symbol: str) -> dict[str, Any
 
     return {
         "symbol": symbol.upper(),
-        "pros": pros[:5],
-        "cons": cons[:5],
+        "pros": pros[:6],
+        "cons": cons[:6],
     }

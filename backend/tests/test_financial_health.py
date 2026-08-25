@@ -179,7 +179,7 @@ def test_financial_health_shareholding_and_valuation(db: Session) -> None:
     db.commit()
 
     res = generate_financial_health_summary(db, sym)
-    assert any("High promoter holding of 58.5% with zero pledge" in p for p in res["pros"])
+    assert any("High promoter holding of 58.5% with zero encumbrance" in p for p in res["pros"])
     assert any(
         "High institutional backing: FIIs & DIIs hold a combined 30.6%" in p for p in res["pros"]
     )
@@ -214,3 +214,73 @@ def test_financial_health_high_promoter_pledge(db: Session) -> None:
 
     res = generate_financial_health_summary(db, sym)
     assert any("Promoter pledge stands at 18.5%" in c for c in res["cons"])
+
+
+def test_financial_health_critical_promoter_pledge_tier(db: Session) -> None:
+    sym = "HEALTH_CRIT_PLEDGE"
+    _seed_company(db, sym)
+
+    db.add(
+        Annual(
+            symbol=sym,
+            fiscal_year="2024-2025",
+            reported_date=dt.date(2025, 3, 31),
+            basis="consolidated",
+            roe=12.0,
+            debt_to_equity=0.8,
+        )
+    )
+    db.add(
+        ShareholdingPattern(
+            symbol=sym,
+            as_of_date=dt.date(2025, 6, 30),
+            promoter_pct=45.0,
+            promoter_pledge_pct=28.5,
+            fii_pct=5.0,
+            dii_pct=4.0,
+        )
+    )
+    db.commit()
+
+    res = generate_financial_health_summary(db, sym)
+    assert any(
+        "High promoter pledge of 28.5% indicates elevated encumbrance" in c for c in res["cons"]
+    )
+
+
+def test_financial_health_deduplicates_annual_rows(db: Session) -> None:
+    sym = "HEALTH_DEDUP"
+    _seed_company(db, sym)
+
+    # Seed duplicate legacy and official filings
+    db.add(
+        Annual(
+            symbol=sym,
+            fiscal_year="FY24",
+            reported_date=dt.date(2024, 3, 31),
+            basis="consolidated",
+            roe=22.0,
+            revenue=1000.0,
+            total_debt=10.0,
+            total_equity=500.0,
+            debt_to_equity=0.02,
+        )
+    )
+    db.add(
+        Annual(
+            symbol=sym,
+            fiscal_year="2023-2024",
+            reported_date=dt.date(2024, 3, 31),
+            basis="consolidated",
+            roe=22.0,
+            revenue=1000.0,
+            total_debt=10.0,
+            total_equity=500.0,
+            debt_to_equity=0.02,
+        )
+    )
+    db.commit()
+
+    res = generate_financial_health_summary(db, sym)
+    assert any("Return on Equity (ROE) of 22.0%" in p for p in res["pros"])
+    assert any("virtually debt-free" in p for p in res["pros"])

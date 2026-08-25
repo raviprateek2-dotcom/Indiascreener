@@ -76,11 +76,12 @@ describe("ShareholdingTrend", () => {
     expect(within(legend).queryByText("0.00%")).not.toBeInTheDocument();
   });
 
-  it("renders the Institutional Shift Analysis & Ace Investors panel", () => {
+  it("renders the Institutional Shift Analysis & Multi-Quarter Matrix panel", () => {
     renderChart(<ShareholdingTrend shareholding={makeShareholding()} />);
     expect(screen.getByTestId("ace-investors-panel")).toBeInTheDocument();
     expect(screen.getByText(/Smart-Money & Institutional Ownership Shift/i)).toBeInTheDocument();
-    expect(screen.getByText(/Life Insurance Corp/i)).toBeInTheDocument();
-    expect(screen.getByText(/Vanguard Emerging Markets/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Promoter Stake/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/FII \/ FPI Holding/i)).toBeInTheDocument();
+    expect(screen.getByText(/Quarter-by-Quarter Shareholding History/i)).toBeInTheDocument();
   });
 });

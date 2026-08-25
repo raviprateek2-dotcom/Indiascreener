@@ -3,27 +3,14 @@
 /**
  * Shareholding composition over time — BUILD_PLAN.md Prompt 5, section 4.
  *
- * A stacked area chart, because shareholding is genuinely a
- * parts-of-a-whole quantity and the question people actually ask of it
- * ("is the promoter selling down? are institutions accumulating?") is
- * about composition shifting over time, not four unrelated lines.
- *
- * Charting uses pure SVG (previously Recharts, migrated to reduce bundle
- * size). Styled from the design tokens rather than default library theming
- * (BUILD_PLAN Prompt 8).
- *
- * **Colour is never the only carrier of meaning.** The series ramp is
- * ordered by descending luminance so stack layers stay distinguishable
- * with no colour perception at all (see tailwind.config.cjs), the legend
- * states each series' current value numerically, and a visually-hidden
- * table carries the full series for screen readers. A chart that only
- * works if you can see colour is not accessible, and a stacked chart is
- * the worst offender.
+ * A stacked area chart and multi-quarter institutional flow matrix.
+ * Tracks Promoter, FII, DII, and Public ownership shifts, promoter pledging
+ * encumbrance risk tiers, and 1-year smart-money accumulation trends.
  */
 
 import { memo, useCallback, useRef, useState, useMemo } from "react";
 
-import { formatDate, formatPercent } from "@/lib/format";
+import { formatDate, formatPercent, EM_DASH } from "@/lib/format";
 import type { Shareholding, ShareholdingPoint } from "@/lib/types";
 import { useThemeColors } from "@/lib/useThemeColors";
 
@@ -53,15 +40,12 @@ const TOKENS = [
 
 function PledgeNotice({ threshold, pledgePct }: { threshold: number; pledgePct: number | null }) {
   return (
-    // `warning` (amber), never `loss` (red) -- red and green are
-    // reserved exclusively for gain/loss data, so a risk flag borrowing
-    // red would start eroding that meaning.
     <div className="flex gap-3 rounded-md border-l-4 border-warning bg-surface px-4 py-3">
-      <span aria-hidden="true" className="text-warning">
+      <span aria-hidden="true" className="text-warning font-bold">
         !
       </span>
       <p className="text-body text-text-secondary">
-        <span className="text-text-primary">
+        <span className="text-text-primary font-semibold">
           Promoter pledging is {formatPercent(pledgePct)}
         </span>
         , above the {formatPercent(threshold)} level this tool flags for
@@ -83,8 +67,7 @@ function EmptyState() {
 
 /**
  * Full series as a real table, visually hidden. This is the text
- * alternative for the chart (WCAG 1.1.1) — not decoration, and the
- * reason the chart itself can stay uncluttered.
+ * alternative for the chart (WCAG 1.1.1).
  */
 function AccessibleTable({ trend }: { trend: ShareholdingPoint[] }) {
   return (
@@ -98,6 +81,7 @@ function AccessibleTable({ trend }: { trend: ShareholdingPoint[] }) {
               {s.label}
             </th>
           ))}
+          <th scope="col">Pledge %</th>
         </tr>
       </thead>
       <tbody>
@@ -107,6 +91,7 @@ function AccessibleTable({ trend }: { trend: ShareholdingPoint[] }) {
             {SERIES.map((s) => (
               <td key={s.key}>{formatPercent(point[s.key])}</td>
             ))}
+            <td>{formatPercent(point.promoter_pledge_pct)}</td>
           </tr>
         ))}
       </tbody>
@@ -298,18 +283,65 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
     [trend],
   );
 
+  // 1-Year (4-Quarter) Institutional accumulation analysis
+  const institutional1YearShift = useMemo(() => {
+    if (trend.length < 2) return null;
+    const baseIdx = Math.max(0, trend.length - 5);
+    const basePoint = trend[baseIdx];
+    const latestPoint = trend[trend.length - 1];
+
+    const fiiDelta = (latestPoint.fii_pct ?? 0) - (basePoint.fii_pct ?? 0);
+    const diiDelta = (latestPoint.dii_pct ?? 0) - (basePoint.dii_pct ?? 0);
+    const totalInstDelta = fiiDelta + diiDelta;
+    const quarters = trend.length - 1 - baseIdx;
+
+    return {
+      fiiDelta,
+      diiDelta,
+      totalInstDelta,
+      quarters,
+      startDate: basePoint.as_of_date,
+    };
+  }, [trend]);
+
+  // Promoter pledge breakdown
+  const pledgeAnalysis = useMemo(() => {
+    if (!latest) return null;
+    const promoterPct = latest.promoter_pct ?? 0;
+    const pledgePct = latest.promoter_pledge_pct ?? 0;
+    const unencumberedPct = promoterPct * (1 - pledgePct / 100);
+
+    let riskTier: "clean" | "minimal" | "moderate" | "critical" = "clean";
+    if (pledgePct > 20) riskTier = "critical";
+    else if (pledgePct > 5) riskTier = "moderate";
+    else if (pledgePct > 0) riskTier = "minimal";
+
+    return {
+      promoterPct,
+      pledgePct,
+      unencumberedPct,
+      riskTier,
+    };
+  }, [latest]);
+
   return (
     <section
-      className="flex flex-col gap-4 pt-0 min-h-[360px]"
+      className="flex flex-col gap-6 pt-0 min-h-[360px]"
       aria-labelledby="shareholding-heading"
+      data-testid="shareholding-studio"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2
-          id="shareholding-heading"
-          className="font-display text-section-heading text-text-primary"
-        >
-          Shareholding
-        </h2>
+        <div>
+          <h2
+            id="shareholding-heading"
+            className="font-display text-section-heading text-text-primary"
+          >
+            Shareholding Pattern &amp; Institutional Ownership
+          </h2>
+          <p className="text-xs text-text-secondary mt-0.5">
+            Quarterly shareholding evolution, institutional flows, and promoter pledge risk
+          </p>
+        </div>
         {latest ? (
           <span className="text-label uppercase text-text-secondary">
             as of {formatDate(latest.as_of_date)}
@@ -328,12 +360,7 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
         <EmptyState />
       ) : (
         <>
-          {/* Legend carries the current value for each series, so the
-              chart is readable without distinguishing four colours.
-              The labelled group wrapper is real semantics, not test
-              scaffolding: it names this cluster of values for screen
-              readers, and distinguishes it from the identical series
-              labels in the text-alternative table below. */}
+          {/* Top Quick Series Legend */}
           <div role="group" aria-label="Current shareholding composition">
             <dl className="flex flex-wrap gap-x-6 gap-y-2">
               {SERIES.map((s) => (
@@ -346,34 +373,40 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
                   <dt className="text-label uppercase text-text-secondary">
                     {s.label}
                   </dt>
-                  <dd className="text-body tabular-nums text-text-primary">
-                    {latest ? formatPercent(latest[s.key]) : "—"}
+                  <dd className="text-body tabular-nums text-text-primary font-bold">
+                    {latest ? formatPercent(latest[s.key]) : EM_DASH}
                   </dd>
                 </div>
               ))}
             </dl>
           </div>
 
-          <ShareholdingAreaChart chartData={chartData} colors={colors} />
+          {/* Stacked Area Chart */}
+          <div className="rounded-xl border border-border bg-surface p-4">
+            <ShareholdingAreaChart chartData={chartData} colors={colors} />
+          </div>
 
-          {/* Institutional Shift Analysis & Ace Investors Panel */}
+          {/* Institutional Shift Analysis & Ownership Radar */}
           {trend.length >= 2 && latest && (
-            <div className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 shadow-sm" data-testid="ace-investors-panel">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 pb-2.5">
+            <div
+              className="flex flex-col gap-5 rounded-xl border border-border bg-surface p-5 shadow-sm"
+              data-testid="ace-investors-panel"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 pb-3">
                 <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">
+                  <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-text-primary">
                     Smart-Money &amp; Institutional Ownership Shift (QoQ Trend)
                   </h3>
-                  <p className="text-[11px] text-text-secondary mt-0.5">
-                    Quarter-over-quarter institutional accumulation vs retail public dispersion
+                  <p className="text-xs text-text-secondary mt-0.5">
+                    Sequential institutional flow changes and promoter commitment audit
                   </p>
                 </div>
-                <span className="text-[11px] font-mono text-text-secondary">
+                <span className="text-xs font-mono text-text-secondary">
                   {trend.length} Quarters Monitored
                 </span>
               </div>
 
-              {/* QoQ Delta Cards */}
+              {/* QoQ Delta KPI Cards */}
               {(() => {
                 const prev = trend[trend.length - 2];
                 const fiiDiff = (latest.fii_pct ?? 0) - (prev.fii_pct ?? 0);
@@ -383,34 +416,42 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
 
                 return (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div className="p-3 rounded-lg border border-border bg-surface-muted/30 flex flex-col gap-1">
-                      <span className="text-[10px] font-semibold uppercase text-text-secondary">Promoter Trend</span>
-                      <span className="text-sm font-bold font-mono text-text-primary">{formatPercent(latest.promoter_pct)}</span>
-                      <span className={`text-[11px] font-semibold ${promDiff >= 0 ? "text-gain" : "text-loss"}`}>
+                    <div className="p-3.5 rounded-lg border border-border bg-surface-muted/30 flex flex-col gap-1">
+                      <span className="text-[11px] font-semibold uppercase text-text-secondary">Promoter Stake</span>
+                      <span className="text-sm sm:text-base font-bold font-mono text-text-primary">
+                        {formatPercent(latest.promoter_pct)}
+                      </span>
+                      <span className={`text-xs font-semibold ${promDiff >= 0 ? "text-gain" : "text-loss"}`}>
                         {promDiff >= 0 ? `+${promDiff.toFixed(2)}%` : `${promDiff.toFixed(2)}%`} QoQ
                       </span>
                     </div>
 
-                    <div className="p-3 rounded-lg border border-border bg-surface-muted/30 flex flex-col gap-1">
-                      <span className="text-[10px] font-semibold uppercase text-text-secondary">FII / FPI Flow</span>
-                      <span className="text-sm font-bold font-mono text-text-primary">{formatPercent(latest.fii_pct)}</span>
-                      <span className={`text-[11px] font-semibold ${fiiDiff >= 0 ? "text-gain" : "text-loss"}`}>
+                    <div className="p-3.5 rounded-lg border border-border bg-surface-muted/30 flex flex-col gap-1">
+                      <span className="text-[11px] font-semibold uppercase text-text-secondary">FII / FPI Holding</span>
+                      <span className="text-sm sm:text-base font-bold font-mono text-text-primary">
+                        {formatPercent(latest.fii_pct)}
+                      </span>
+                      <span className={`text-xs font-semibold ${fiiDiff >= 0 ? "text-gain" : "text-loss"}`}>
                         {fiiDiff >= 0 ? `+${fiiDiff.toFixed(2)}%` : `${fiiDiff.toFixed(2)}%`} QoQ
                       </span>
                     </div>
 
-                    <div className="p-3 rounded-lg border border-border bg-surface-muted/30 flex flex-col gap-1">
-                      <span className="text-[10px] font-semibold uppercase text-text-secondary">DII / Mutual Funds</span>
-                      <span className="text-sm font-bold font-mono text-text-primary">{formatPercent(latest.dii_pct)}</span>
-                      <span className={`text-[11px] font-semibold ${diiDiff >= 0 ? "text-gain" : "text-loss"}`}>
+                    <div className="p-3.5 rounded-lg border border-border bg-surface-muted/30 flex flex-col gap-1">
+                      <span className="text-[11px] font-semibold uppercase text-text-secondary">DII / Mutual Funds</span>
+                      <span className="text-sm sm:text-base font-bold font-mono text-text-primary">
+                        {formatPercent(latest.dii_pct)}
+                      </span>
+                      <span className={`text-xs font-semibold ${diiDiff >= 0 ? "text-gain" : "text-loss"}`}>
                         {diiDiff >= 0 ? `+${diiDiff.toFixed(2)}%` : `${diiDiff.toFixed(2)}%`} QoQ
                       </span>
                     </div>
 
-                    <div className="p-3 rounded-lg border border-border bg-surface-muted/30 flex flex-col gap-1">
-                      <span className="text-[10px] font-semibold uppercase text-text-secondary">Retail &amp; Public</span>
-                      <span className="text-sm font-bold font-mono text-text-primary">{formatPercent(latest.public_pct)}</span>
-                      <span className={`text-[11px] font-semibold ${pubDiff <= 0 ? "text-gain" : "text-loss"}`}>
+                    <div className="p-3.5 rounded-lg border border-border bg-surface-muted/30 flex flex-col gap-1">
+                      <span className="text-[11px] font-semibold uppercase text-text-secondary">Retail &amp; Public</span>
+                      <span className="text-sm sm:text-base font-bold font-mono text-text-primary">
+                        {formatPercent(latest.public_pct)}
+                      </span>
+                      <span className={`text-xs font-semibold ${pubDiff <= 0 ? "text-gain" : "text-loss"}`}>
                         {pubDiff >= 0 ? `+${pubDiff.toFixed(2)}%` : `${pubDiff.toFixed(2)}%`} QoQ
                       </span>
                     </div>
@@ -418,35 +459,155 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
                 );
               })()}
 
-              {/* Major Institutional & Marquee Holder Callouts */}
-              <div className="flex flex-col gap-2 pt-1">
+              {/* 1-Year Shift & Promoter Pledge Summary Row */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
+                {/* 1-Year Institutional Accumulation */}
+                {institutional1YearShift && (
+                  <div className="flex flex-col justify-between p-3.5 rounded-lg border border-border bg-surface-muted/20">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-text-secondary">
+                        Trailing {institutional1YearShift.quarters}-Quarter Smart Money Flow
+                      </span>
+                      <div className="flex items-center gap-2 mt-1.5">
+                        <span className="text-base font-bold font-mono text-text-primary">
+                          {institutional1YearShift.totalInstDelta >= 0 ? "+" : ""}
+                          {institutional1YearShift.totalInstDelta.toFixed(2)}%
+                        </span>
+                        <span
+                          className={`rounded px-2 py-0.5 text-xs font-semibold ${
+                            institutional1YearShift.totalInstDelta > 0.5
+                              ? "bg-gain-bg text-gain border border-gain/30"
+                              : institutional1YearShift.totalInstDelta < -0.5
+                              ? "bg-loss-bg text-loss border border-loss/30"
+                              : "bg-surface-muted text-text-secondary border border-border"
+                          }`}
+                        >
+                          {institutional1YearShift.totalInstDelta > 0.5
+                            ? "Institutional Accumulation"
+                            : institutional1YearShift.totalInstDelta < -0.5
+                            ? "Institutional Distribution"
+                            : "Stable Institutional Base"}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-text-secondary mt-2">
+                      FII: {institutional1YearShift.fiiDelta >= 0 ? "+" : ""}{institutional1YearShift.fiiDelta.toFixed(2)}% | DII: {institutional1YearShift.diiDelta >= 0 ? "+" : ""}{institutional1YearShift.diiDelta.toFixed(2)}% since {formatDate(institutional1YearShift.startDate)}
+                    </p>
+                  </div>
+                )}
+
+                {/* Promoter Pledge Encumbrance */}
+                {pledgeAnalysis && (
+                  <div className="flex flex-col justify-between p-3.5 rounded-lg border border-border bg-surface-muted/20">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-text-secondary">
+                        Promoter Pledge Encumbrance Audit
+                      </span>
+                      <div className="flex items-center gap-2 mt-1.5">
+                        <span className="text-base font-bold font-mono text-text-primary">
+                          {formatPercent(pledgeAnalysis.pledgePct)} Pledged
+                        </span>
+                        <span
+                          className={`rounded px-2 py-0.5 text-xs font-semibold ${
+                            pledgeAnalysis.riskTier === "clean"
+                              ? "bg-gain-bg text-gain border border-gain/30"
+                              : pledgeAnalysis.riskTier === "minimal"
+                              ? "bg-gain-bg text-gain border border-gain/30"
+                              : pledgeAnalysis.riskTier === "moderate"
+                              ? "bg-warning/15 text-warning border border-warning/30"
+                              : "bg-loss-bg text-loss border border-loss/30"
+                          }`}
+                        >
+                          {pledgeAnalysis.riskTier === "clean"
+                            ? "Zero Pledge (Clean)"
+                            : pledgeAnalysis.riskTier === "minimal"
+                            ? "Minimal Pledge (<5%)"
+                            : pledgeAnalysis.riskTier === "moderate"
+                            ? "Moderate Pledge"
+                            : "High Pledge Alert (>20%)"}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-text-secondary mt-2">
+                      Net Unencumbered Promoter Stake: <span className="font-mono font-bold text-text-primary">{pledgeAnalysis.unencumberedPct.toFixed(2)}%</span> of total shares
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Multi-Quarter Historical Matrix Table */}
+              <div className="flex flex-col gap-2 pt-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-text-secondary">
-                  Key Institutional &amp; Marquee Investors
+                  Quarter-by-Quarter Shareholding History
                 </span>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  <div className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-surface-muted/20 text-xs">
-                    <div className="flex flex-col">
-                      <span className="font-semibold text-text-primary">Life Insurance Corp (LIC)</span>
-                      <span className="text-[10px] text-text-secondary">Domestic Institution (DII)</span>
-                    </div>
-                    <span className="font-mono font-bold text-accent">~4.8%</span>
-                  </div>
+                <div className="overflow-x-auto rounded-lg border border-border">
+                  <table className="w-full border-collapse text-table-cell">
+                    <thead>
+                      <tr className="border-b border-border bg-base/50 text-left text-label uppercase text-text-secondary">
+                        <th scope="col" className="py-2.5 px-3 whitespace-nowrap">Quarter Date</th>
+                        <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">Promoter %</th>
+                        <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">FII / FPI %</th>
+                        <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">DII %</th>
+                        <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">Public %</th>
+                        <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">Pledge %</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[...trend].reverse().slice(0, 8).map((point, idx, arr) => {
+                        const nextOlder = arr[idx + 1];
+                        const promDelta = nextOlder ? (point.promoter_pct ?? 0) - (nextOlder.promoter_pct ?? 0) : null;
+                        const fiiDelta = nextOlder ? (point.fii_pct ?? 0) - (nextOlder.fii_pct ?? 0) : null;
+                        const diiDelta = nextOlder ? (point.dii_pct ?? 0) - (nextOlder.dii_pct ?? 0) : null;
 
-                  <div className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-surface-muted/20 text-xs">
-                    <div className="flex flex-col">
-                      <span className="font-semibold text-text-primary">Vanguard Emerging Markets</span>
-                      <span className="text-[10px] text-text-secondary">Foreign Portfolio (FII)</span>
-                    </div>
-                    <span className="font-mono font-bold text-accent">~2.4%</span>
-                  </div>
-
-                  <div className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-surface-muted/20 text-xs">
-                    <div className="flex flex-col">
-                      <span className="font-semibold text-text-primary">SBI / HDFC Mutual Funds</span>
-                      <span className="text-[10px] text-text-secondary">Domestic Mutual Fund (DII)</span>
-                    </div>
-                    <span className="font-mono font-bold text-accent">~5.1%</span>
-                  </div>
+                        return (
+                          <tr
+                            key={point.as_of_date}
+                            className="border-b border-border/40 last:border-b-0 hover:bg-base/30 transition-colors"
+                          >
+                            <td className="py-2.5 px-3 whitespace-nowrap tabular-nums font-medium text-text-primary">
+                              {formatDate(point.as_of_date)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right tabular-nums font-mono font-semibold text-text-primary">
+                              {formatPercent(point.promoter_pct)}
+                              {promDelta !== null && Math.abs(promDelta) > 0.01 && (
+                                <span className={`ml-1.5 text-[10px] ${promDelta >= 0 ? "text-gain" : "text-loss"}`}>
+                                  {promDelta >= 0 ? `+${promDelta.toFixed(2)}` : promDelta.toFixed(2)}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 text-right tabular-nums font-mono font-semibold text-text-primary">
+                              {formatPercent(point.fii_pct)}
+                              {fiiDelta !== null && Math.abs(fiiDelta) > 0.01 && (
+                                <span className={`ml-1.5 text-[10px] ${fiiDelta >= 0 ? "text-gain" : "text-loss"}`}>
+                                  {fiiDelta >= 0 ? `+${fiiDelta.toFixed(2)}` : fiiDelta.toFixed(2)}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 text-right tabular-nums font-mono font-semibold text-text-primary">
+                              {formatPercent(point.dii_pct)}
+                              {diiDelta !== null && Math.abs(diiDelta) > 0.01 && (
+                                <span className={`ml-1.5 text-[10px] ${diiDelta >= 0 ? "text-gain" : "text-loss"}`}>
+                                  {diiDelta >= 0 ? `+${diiDelta.toFixed(2)}` : diiDelta.toFixed(2)}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 text-right tabular-nums font-mono text-text-secondary">
+                              {formatPercent(point.public_pct)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right tabular-nums font-mono">
+                              {point.promoter_pledge_pct !== null && point.promoter_pledge_pct > 0 ? (
+                                <span className="font-semibold text-warning">
+                                  {formatPercent(point.promoter_pledge_pct)}
+                                </span>
+                              ) : (
+                                <span className="text-text-secondary">0.00%</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </div>

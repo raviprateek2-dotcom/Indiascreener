@@ -126,7 +126,7 @@ export function BulkBlockDealsWidget({ data }: BulkBlockDealsWidgetProps) {
           onClick={() => setTab("ALL")}
           className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
             tab === "ALL"
-              ? "bg-accent text-white shadow-sm"
+              ? "bg-accent text-accent-contrast shadow-sm"
               : "bg-surface-muted text-text-secondary hover:text-text-primary"
           }`}
         >
@@ -137,7 +137,7 @@ export function BulkBlockDealsWidget({ data }: BulkBlockDealsWidgetProps) {
           onClick={() => setTab("BULK")}
           className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
             tab === "BULK"
-              ? "bg-accent text-white shadow-sm"
+              ? "bg-accent text-accent-contrast shadow-sm"
               : "bg-surface-muted text-text-secondary hover:text-text-primary"
           }`}
         >
@@ -148,7 +148,7 @@ export function BulkBlockDealsWidget({ data }: BulkBlockDealsWidgetProps) {
           onClick={() => setTab("BLOCK")}
           className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
             tab === "BLOCK"
-              ? "bg-accent text-white shadow-sm"
+              ? "bg-accent text-accent-contrast shadow-sm"
               : "bg-surface-muted text-text-secondary hover:text-text-primary"
           }`}
         >
@@ -159,7 +159,7 @@ export function BulkBlockDealsWidget({ data }: BulkBlockDealsWidgetProps) {
           onClick={() => setTab("INSIDER")}
           className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
             tab === "INSIDER"
-              ? "bg-accent text-white shadow-sm"
+              ? "bg-accent text-accent-contrast shadow-sm"
               : "bg-surface-muted text-text-secondary hover:text-text-primary"
           }`}
         >

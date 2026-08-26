@@ -92,7 +92,7 @@ export function MarketCorporateActionsWidget({ data }: MarketCorporateActionsWid
             onClick={() => setTimeTab("upcoming")}
             className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${
               timeTab === "upcoming"
-                ? "bg-accent text-white shadow-sm"
+                ? "bg-accent text-accent-contrast shadow-sm"
                 : "text-text-secondary hover:text-text-primary"
             }`}
           >
@@ -103,7 +103,7 @@ export function MarketCorporateActionsWidget({ data }: MarketCorporateActionsWid
             onClick={() => setTimeTab("recent")}
             className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${
               timeTab === "recent"
-                ? "bg-accent text-white shadow-sm"
+                ? "bg-accent text-accent-contrast shadow-sm"
                 : "text-text-secondary hover:text-text-primary"
             }`}
           >
@@ -114,7 +114,7 @@ export function MarketCorporateActionsWidget({ data }: MarketCorporateActionsWid
             onClick={() => setTimeTab("all")}
             className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${
               timeTab === "all"
-                ? "bg-accent text-white shadow-sm"
+                ? "bg-accent text-accent-contrast shadow-sm"
                 : "text-text-secondary hover:text-text-primary"
             }`}
           >

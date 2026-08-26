@@ -74,14 +74,14 @@ export function SuperInvestorTracker({ data }: SuperInvestorTrackerProps) {
               }}
               className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap flex items-center gap-2 border ${
                 isSelected
-                  ? "bg-accent text-white border-accent shadow-sm"
+                  ? "bg-accent text-accent-contrast border-accent shadow-sm"
                   : "bg-surface-muted text-text-secondary border-border hover:text-text-primary hover:border-text-secondary/40"
               }`}
             >
               <span>{inv.name}</span>
               <span
                 className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${
-                  isSelected ? "bg-white/20 text-white" : "bg-surface text-text-muted"
+                  isSelected ? "bg-black/10 text-accent-contrast" : "bg-surface text-text-secondary"
                 }`}
               >
                 ₹{inv.total_net_worth_cr >= 1000 ? `${(inv.total_net_worth_cr / 1000).toFixed(1)}k Cr` : `${inv.total_net_worth_cr} Cr`}

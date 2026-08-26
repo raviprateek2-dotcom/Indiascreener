@@ -52,7 +52,7 @@ export default async function SuperInvestorDetailPage({ params }: PageProps) {
       {/* Investor Profile Header Card */}
       <header className="rounded-2xl border border-border bg-surface p-6 lg:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-sm">
         <div className="flex items-start gap-4">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-accent text-xl font-black text-white shadow-md">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-accent text-xl font-black text-accent-contrast shadow-md">
             {inv.name.split(" ").map((n) => n[0]).slice(0, 2).join("")}
           </div>
           <div className="flex flex-col gap-1.5">

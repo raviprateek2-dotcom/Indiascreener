@@ -38,6 +38,7 @@
 
   --color-accent: 240 180 41; /* #F0B429 — 10.36:1 */
   --color-accent-muted: 212 160 23; /* #D4A017 */
+  --color-accent-contrast: 0 0 0; /* #000000 — 11.27:1 on accent, for text/icons placed ON a bg-accent surface (buttons, badges) */
   --color-info: 91 141 239; /* #5B8DEF */
 
   --color-gain: 52 211 153; /* #34D399 — 10.05:1, text */
@@ -115,6 +116,7 @@
 
   --color-accent: 137 98 10; /* #89620A — 4.51:1 */
   --color-accent-muted: 110 78 8; /* #6E4E08 — 6.25:1 */
+  --color-accent-contrast: 255 255 255; /* #FFFFFF — 5.50:1 on accent, for text/icons placed ON a bg-accent surface (buttons, badges) */
   --color-info: 24 94 232; /* #185EE8 — 4.52:1 */
 
   --color-gain: 26 119 85; /* #1A7755 — 4.51:1 */

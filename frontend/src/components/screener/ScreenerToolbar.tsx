@@ -135,7 +135,7 @@ export function ScreenerToolbar({
           onClick={onColumnPickerToggle}
           className={`rounded border border-border px-2.5 py-1 text-label uppercase transition-colors press-scale flex items-center gap-1.5 ${
             columnPickerOpen
-              ? "bg-accent text-white border-accent"
+              ? "bg-accent text-accent-contrast border-accent"
               : "text-text-secondary hover:text-text-primary hover:bg-surface"
           }`}
         >

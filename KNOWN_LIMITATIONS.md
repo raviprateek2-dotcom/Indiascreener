@@ -41,6 +41,35 @@ dir), archive, or delete.
 
 ## Deferred — real but lower priority than what got fixed this session
 
+**Remaining phantom design-token sweep (`PROJECT_AUDIT.md` #29).** While
+tracking down the "invisible text" reports, a broader pattern turned up:
+class names invented at the call site that were never actually added to
+`tailwind.config.cjs`, so Tailwind silently generates no CSS for them.
+The ones that directly caused illegible text (`text-accent-contrast`,
+the `base`/font-size collision, `text-white` on `bg-accent`, and
+`MarketHeatmap.tsx`'s cluster) are fixed. Still open, lower priority
+because these produce a *missing decorative background/border*, not
+illegible text:
+- `bg-gain-bg` / `bg-loss-bg` (16 files) — almost certainly meant to be
+  the `bg-gain/10` / `bg-loss/10` opacity-tint pattern already used
+  correctly elsewhere in the same files' own className strings.
+- `bg-surface-elevated` (3 files) — likely just meant to be the real
+  `bg-elevated` token.
+- `bg-surface-muted` (25 files) — the highest-volume one; looks like a
+  genuinely-wanted extra elevation step between `base` and `surface`
+  that was never added to the palette, rather than a typo for an
+  existing token. Needs a real value chosen and documented with a
+  contrast ratio (matching this file's own rigorous convention), not a
+  blind alias.
+- `border-border-hover` / `border-border-strong` (2 files) — hover-state
+  border variants, silently inert.
+- A handful of standalone `text-muted` icon-colour usages.
+
+Deliberately not swept in this same session: ~40 files, several
+different intended fixes (some aliases, some genuinely new tokens
+needing real contrast-checked values), and the request that started this
+was specifically about illegible text. Recommend a dedicated pass.
+
 **Portfolio Doctor N+1 query pattern (`PROJECT_AUDIT.md` #12).**
 `Company` and `ValuationHistory` are looked up per-holding in a loop
 instead of batched via `.in_()` — a 40-holding portfolio triggers

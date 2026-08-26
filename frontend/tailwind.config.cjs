@@ -54,6 +54,14 @@ module.exports = {
         accent: {
           DEFAULT: token("--color-accent"),
           muted: token("--color-accent-muted"),
+          // Was referenced as `text-accent-contrast` in ~20 components but
+          // never actually defined here or in globals.css -- Tailwind
+          // silently generated no rule for it, so every one of those
+          // elements fell back to inherited text-primary instead: near-
+          // white text on the bright-gold accent background in dark mode,
+          // ~1.6:1 contrast (WCAG minimum is 4.5:1) -- effectively
+          // invisible. See globals.css for the actual per-theme values.
+          contrast: token("--color-accent-contrast"),
         },
 
         info: token("--color-info"),
@@ -154,6 +162,25 @@ module.exports = {
       transitionDuration: {
         DEFAULT: "150ms",
       },
+    },
+    // Full override (not `extend`), deliberately: Tailwind's `fontSize`
+    // scale ships a key literally named `base` (its default 1rem size),
+    // and this project's colour palette also has a `base` (the page
+    // background). Both live under the same `text-` class prefix, so
+    // `extend.colors` alone made Tailwind emit TWO separate `.text-base`
+    // rules -- one for font-size, one for colour -- and the colour one
+    // (generated later) silently won the cascade wherever `text-base` /
+    // `sm:text-base` / etc. was combined with any other text-colour
+    // class, forcing that text to the page's own background colour.
+    // Effectively invisible text, in both themes, anywhere in the app
+    // that used the ordinary 1rem `text-base` font-size utility.
+    // Re-deriving `textColor` here, minus `base`, removes the colliding
+    // rule without touching `bg-base`/`border-base`/the many
+    // `text-[color:theme(colors.base)]` call sites, none of which read
+    // through this key.
+    textColor: ({ theme }) => {
+      const { base: _base, ...rest } = theme("colors");
+      return rest;
     },
   },
   plugins: [],

@@ -152,7 +152,6 @@ export default function ScreenerPage() {
     try {
       const savedDensity = localStorage.getItem("indiscreener_screener_density");
       if (savedDensity === "compact" || savedDensity === "comfortable") {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- same one-time post-mount hydration as above
         setDensity(savedDensity);
       }
     } catch {}
@@ -596,7 +595,7 @@ export default function ScreenerPage() {
           onClick={() => setActiveTab("fundamental")}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all border ${
             activeTab === "fundamental"
-              ? "bg-accent text-white border-accent shadow-sm"
+              ? "bg-accent text-accent-contrast border-accent shadow-sm"
               : "bg-surface text-text-secondary border-border hover:border-text-secondary/40 hover:text-text-primary"
           }`}
         >
@@ -609,7 +608,7 @@ export default function ScreenerPage() {
           onClick={() => setActiveTab("technical")}
           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all border ${
             activeTab === "technical"
-              ? "bg-accent text-white border-accent shadow-sm"
+              ? "bg-accent text-accent-contrast border-accent shadow-sm"
               : "bg-surface text-text-secondary border-border hover:border-text-secondary/40 hover:text-text-primary"
           }`}
         >

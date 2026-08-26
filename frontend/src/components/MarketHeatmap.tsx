@@ -109,7 +109,7 @@ function ViewToggle({ value, onChange }: { value: ViewMode; onChange: (v: ViewMo
     { key: "treemap", label: "Treemap" },
   ];
   return (
-    <div role="tablist" aria-label="Heatmap display" className="flex gap-1 bg-surface-subtle p-1 rounded-lg border border-border/60">
+    <div role="tablist" aria-label="Heatmap display" className="flex gap-1 bg-surface p-1 rounded-lg border border-border/60">
       {options.map((option) => {
         const selected = value === option.key;
         return (
@@ -197,7 +197,7 @@ function MarketHeatmapComponent({
             <h2 id="heatmap-heading" className="font-display text-section-heading text-text-primary">
               Market Heatmap
             </h2>
-            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-brand/10 text-brand border border-brand/20">
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-accent/10 text-accent border border-accent/20">
               {filteredTiles.length} Stocks
             </span>
           </div>
@@ -208,7 +208,7 @@ function MarketHeatmapComponent({
 
         <div className="flex items-center gap-3">
           {priced < count ? (
-            <span className="text-xs text-text-muted">
+            <span className="text-xs text-text-secondary">
               {priced} of {count} priced
             </span>
           ) : null}
@@ -221,7 +221,7 @@ function MarketHeatmapComponent({
         {/* Search input */}
         <div className="relative flex-1 min-w-[220px] max-w-sm">
           <svg
-            className="absolute left-3 top-2.5 w-4 h-4 text-text-muted"
+            className="absolute left-3 top-2.5 w-4 h-4 text-text-secondary"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -238,13 +238,13 @@ function MarketHeatmapComponent({
             placeholder="Search stock in heatmap (e.g. RELIANCE, TATA)..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-surface-subtle border border-border/60 text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-brand"
+            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-surface border border-border/60 text-text-primary placeholder:text-text-secondary focus:outline-none focus:ring-1 focus:ring-accent"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
-              className="absolute right-2.5 top-2 text-text-muted hover:text-text-primary text-xs"
+              className="absolute right-2.5 top-2 text-text-secondary hover:text-text-primary text-xs"
             >
               ✕
             </button>
@@ -253,7 +253,7 @@ function MarketHeatmapComponent({
 
         {/* Cap Tier Filter Tabs */}
         <div className="flex items-center gap-1.5">
-          <span className="text-xs text-text-tertiary font-medium mr-1">Tier:</span>
+          <span className="text-xs text-text-secondary font-medium mr-1">Tier:</span>
           {[
             { key: "ALL", label: "All Tiers" },
             { key: "LARGE CAP", label: "Large Cap" },
@@ -266,8 +266,8 @@ function MarketHeatmapComponent({
               onClick={() => setSelectedCapTier(tier.key)}
               className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
                 selectedCapTier === tier.key
-                  ? "bg-brand text-white shadow-xs"
-                  : "bg-surface-subtle text-text-secondary hover:text-text-primary border border-border/40"
+                  ? "bg-accent text-accent-contrast shadow-xs"
+                  : "bg-surface text-text-secondary hover:text-text-primary border border-border/40"
               }`}
             >
               {tier.label}
@@ -304,7 +304,7 @@ function MarketHeatmapComponent({
               setSelectedCapTier("ALL");
               onSelectIndex?.("ALL");
             }}
-            className="mt-2 text-xs text-brand font-semibold hover:underline"
+            className="mt-2 text-xs text-accent font-semibold hover:underline"
           >
             Reset Filters
           </button>
@@ -321,7 +321,7 @@ function MarketHeatmapComponent({
                     <h3 className="text-xs font-bold uppercase tracking-wider text-text-secondary">
                       {group.sector}
                     </h3>
-                    <span className="text-[10px] text-text-muted font-mono">
+                    <span className="text-[10px] text-text-secondary font-mono">
                       {group.tiles.length} Stocks
                     </span>
                   </div>

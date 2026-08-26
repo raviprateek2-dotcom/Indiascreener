@@ -173,7 +173,7 @@ export function TechnicalScannersPanel() {
               onClick={() => setSelectedCategory(cat)}
               className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap border ${
                 isSelected
-                  ? "bg-accent text-white border-accent shadow-sm"
+                  ? "bg-accent text-accent-contrast border-accent shadow-sm"
                   : "bg-surface text-text-secondary border-border hover:border-text-secondary/40 hover:text-text-primary"
               }`}
             >

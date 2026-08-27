@@ -165,7 +165,7 @@ export function SuperInvestorTracker({ data }: SuperInvestorTrackerProps) {
                   placeholder="Filter holdings..."
                   value={holdingSearch}
                   onChange={(e) => setHoldingSearch(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-lg border border-border bg-surface text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-accent"
+                  className="w-full px-3 py-1.5 rounded-lg border border-border bg-surface text-xs text-text-primary placeholder:text-text-secondary focus:outline-none focus:ring-1 focus:ring-accent"
                 />
               </div>
             </div>

@@ -1,5 +1,4 @@
-"use client";
-
+import React, { useRef, useEffect } from "react";
 import { MetricLabel } from "@/components/MetricLabel";
 import { EM_DASH } from "@/lib/format";
 import type { Row } from "./financialsRows";
@@ -65,15 +64,24 @@ export function FinancialsPeriodTable<T>({
   sectionLabel?: string;
   isCommonSize?: boolean;
 }) {
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Initialize scroll position to the right (latest fiscal years visible first)
+  useEffect(() => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollLeft = scrollContainerRef.current.scrollWidth;
+    }
+  }, [periods]);
+
   return (
-    <div className="scroll-momentum-x">
+    <div ref={scrollContainerRef} className="scroll-momentum-x overflow-x-auto">
       <table className="w-full min-w-max border-collapse text-table-cell">
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className="border-b border-border">
             <th
               scope="col"
-              className="sticky left-0 bg-base py-2 pr-6 text-left text-label uppercase text-text-secondary"
+              className="sticky left-0 z-20 bg-surface py-2.5 pr-6 pl-2 text-left text-label uppercase text-text-secondary border-r border-border/80 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.15)]"
             >
               Metric {isCommonSize ? "(% Common-Size)" : ""}
             </th>
@@ -84,7 +92,7 @@ export function FinancialsPeriodTable<T>({
                   key={i}
                   scope="col"
                   aria-label={sectionLabel ? `${periodLabel(period)} — ${sectionLabel}` : undefined}
-                  className="px-4 py-2 text-right text-label uppercase tabular-nums text-text-secondary"
+                  className="px-4 py-2.5 text-right text-label uppercase tabular-nums text-text-secondary"
                 >
                   {periodLabel(period)}
                   {sub ? <span className="block text-[0.625rem] normal-case text-text-secondary/60">{sub}</span> : null}
@@ -95,11 +103,11 @@ export function FinancialsPeriodTable<T>({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.label} className="border-b border-border/40 even:bg-elevated/20">
+            <tr key={row.label} className="border-b border-border/40 hover:bg-base/30 transition-colors">
               <th
                 scope="row"
                 aria-label={row.label}
-                className="sticky left-0 bg-inherit py-2.5 pr-6 text-left font-normal text-text-secondary"
+                className="sticky left-0 z-10 bg-surface py-2.5 pr-6 pl-2 text-left font-normal text-text-secondary border-r border-border/80 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.15)]"
               >
                 <span className="flex items-center gap-2">
                   {row.metric ? (
@@ -136,15 +144,10 @@ export function FinancialsPeriodTable<T>({
                     className={[
                       "px-4 py-2.5 text-right tabular-nums",
                       displayValue === EM_DASH ? "text-text-secondary" : "text-text-primary",
-                      outlier ? "bg-accent-muted" : "",
+                      outlier ? "bg-accent-muted/40 font-semibold" : "",
                     ].join(" ")}
                   >
                     {displayValue}
-                    {outlier ? (
-                      <span aria-hidden="true" className="ml-1 text-warning">
-                        ▲▼
-                      </span>
-                    ) : null}
                   </td>
                 );
               })}

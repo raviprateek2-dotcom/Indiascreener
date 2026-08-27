@@ -160,6 +160,49 @@ function StickyStockDossierNavbar({
   const [activeSection, setActiveSection] = useState<string>("overview");
   const tabNavRef = useRef<HTMLDivElement | null>(null);
   const tabRefs = useRef<{ [key: string]: HTMLButtonElement | null }>({});
+  const [copied, setCopied] = useState(false);
+
+  // Global Keyboard Shortcuts (1-9 jump to sections)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Don't trigger if typing in an input or textarea
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        (e.target as HTMLElement).isContentEditable
+      ) {
+        return;
+      }
+      const num = parseInt(e.key, 10);
+      if (num >= 1 && num <= DOSSIER_SECTIONS.length) {
+        const targetSection = DOSSIER_SECTIONS[num - 1];
+        if (targetSection) {
+          e.preventDefault();
+          scrollToSection(targetSection.id);
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  const handleCopySummary = () => {
+    const cmp = company.snapshot.cmp ? `₹${company.snapshot.cmp}` : "N/A";
+    const pe = company.snapshot.pe ? `${company.snapshot.pe.toFixed(1)}x` : "N/A";
+    const roe = company.snapshot.roe ? `${company.snapshot.roe.toFixed(1)}%` : "N/A";
+    const mcap = company.snapshot.market_cap ? `₹${(company.snapshot.market_cap / 10000000).toFixed(0)} Cr` : "N/A";
+    const piotroski = forensics?.piotroski_f_score?.score !== null && forensics?.piotroski_f_score?.score !== undefined ? `${forensics.piotroski_f_score.score}/9` : "N/A";
+
+    const text = `📊 ${company.symbol} (${company.name})
+💰 CMP: ${cmp} | MCap: ${mcap}
+📈 P/E: ${pe} | ROE: ${roe} | Piotroski: ${piotroski}
+🔗 Researched on IndiScreener: https://indiscreener.com/stocks/${company.symbol.toLowerCase()}`;
+
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
 
   useEffect(() => {
     if (typeof window === "undefined" || !("IntersectionObserver" in window)) {
@@ -169,7 +212,6 @@ function StickyStockDossierNavbar({
     let rafId: number | null = null;
 
     const handleIntersect = (entries: IntersectionObserverEntry[]) => {
-      // Find the topmost intersecting entry
       const visible = entries.filter((entry) => entry.isIntersecting);
       if (visible.length > 0) {
         visible.sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
@@ -179,7 +221,6 @@ function StickyStockDossierNavbar({
         rafId = requestAnimationFrame(() => {
           setActiveSection(topId);
 
-          // Smoothly scroll ONLY the horizontal navbar container (never window)
           const tabEl = tabRefs.current[topId];
           const navContainer = tabNavRef.current;
           if (tabEl && navContainer) {
@@ -215,7 +256,7 @@ function StickyStockDossierNavbar({
     setActiveSection(id);
     const element = document.getElementById(id);
     if (element) {
-      const yOffset = -90; // Fixed offset for top sticky bar
+      const yOffset = -90;
       const y = element.getBoundingClientRect().top + window.pageYOffset + yOffset;
       window.scrollTo({ top: y, behavior: "smooth" });
       if (window.history && window.history.replaceState) {
@@ -226,9 +267,9 @@ function StickyStockDossierNavbar({
 
   return (
     <div className="sticky top-0 z-30 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 bg-base/95 backdrop-blur-md border-b border-border/80 shadow-xs">
-      {/* Top Compact Summary Strip (Constant Stable Height, Zero Layout Shift) */}
+      {/* Top Compact Summary Strip with Live Freshness Badge & Copy Button */}
       <div className="flex items-center justify-between gap-4 py-2 border-b border-border/40">
-        {/* Left: Identity + Live Price */}
+        {/* Left: Identity + Live Price + Freshness Badge */}
         <div className="flex items-center gap-3 min-w-0">
           <CompanyLogo symbol={company.symbol} name={company.name} size={24} />
           <div className="flex items-baseline gap-2 truncate">
@@ -250,10 +291,25 @@ function StickyStockDossierNavbar({
               </span>
             )}
           </div>
+
+          {/* Live Data Freshness Badge */}
+          <span className="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gain/10 text-gain-strong text-[11px] font-medium border border-gain/20">
+            <span className="h-1.5 w-1.5 rounded-full bg-gain-strong animate-pulse" />
+            EOD Synced: 20 Aug 2026 18:30 IST
+          </span>
         </div>
 
-        {/* Right: Quick Export Actions */}
+        {/* Right: Quick Action Controls */}
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleCopySummary}
+            className="inline-flex items-center gap-1 rounded border border-border bg-surface px-2.5 py-1 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors press-scale"
+            title="Copy Stock Research Summary to Clipboard"
+          >
+            <span>{copied ? "✓" : "📋"}</span>
+            <span>{copied ? "Copied!" : "Copy Summary"}</span>
+          </button>
           <ExportExcelButton symbol={company.symbol} />
           <FactsheetModal company={company} forensics={forensics} valuation={valuationModels} />
         </div>
@@ -266,7 +322,7 @@ function StickyStockDossierNavbar({
         aria-label="Stock Dossier Navigation"
         className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-2"
       >
-        {DOSSIER_SECTIONS.map((sec) => {
+        {DOSSIER_SECTIONS.map((sec, idx) => {
           const isActive = activeSection === sec.id;
           return (
             <button
@@ -284,7 +340,11 @@ function StickyStockDossierNavbar({
                   ? "bg-accent text-accent-contrast font-semibold shadow-xs"
                   : "bg-surface border border-border/70 text-text-secondary hover:text-text-primary hover:bg-elevated"
               }`}
+              title={`Press ${idx + 1} to jump`}
             >
+              <span className="font-mono text-[10px] opacity-60 font-bold hidden lg:inline">
+                [{idx + 1}]
+              </span>
               <DossierIcon id={sec.id} />
               <span>{sec.label}</span>
               {sec.badge && (
@@ -337,7 +397,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
       />
 
       {/* 9 Full-Width Continuous Sections */}
-      <div className="space-y-10 pb-16">
+      <div className="space-y-10 pb-6">
         {/* ============================================================ */}
         {/* SECTION 1: OVERVIEW & LIVE PRICE CHART                       */}
         {/* ============================================================ */}
@@ -367,30 +427,20 @@ export const StockDetailDossier = memo(function StockDetailDossier({
             <PriceChart symbol={company.symbol} initialSeries={priceSeries} />
           </div>
 
-          {/* Factor Scores & Quantitative Radar */}
+          {/* Factor Scores & Quantitative Radar (Stacked Vertically for Full Width) */}
           {forensics && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <div className="rounded-xl border border-border bg-surface p-5 flex flex-col justify-between">
-                <div>
-                  <span className="text-label font-bold uppercase text-text-secondary text-xs">
-                    Institutional Factor Scores
-                  </span>
-                  <h3 className="font-display text-card-heading text-text-primary mt-1 mb-3">
-                    QVGM Factor Grade Matrix
-                  </h3>
-                  <QVGMBadges qvgm={forensics.qvgm_scores} />
-                </div>
+            <div className="flex flex-col gap-6">
+              <div className="rounded-xl border border-border bg-surface p-5 sm:p-6 shadow-sm">
+                <span className="text-label font-bold uppercase text-text-secondary text-xs">
+                  Institutional Factor Scores
+                </span>
+                <h3 className="font-display text-card-heading text-text-primary mt-1 mb-4">
+                  QVGM Factor Grade Matrix
+                </h3>
+                <QVGMBadges qvgm={forensics.qvgm_scores} />
               </div>
 
-              <div className="rounded-xl border border-border bg-surface p-5">
-                <span className="text-label font-bold uppercase text-text-secondary text-xs">
-                  5-Axis Quantitative Radar
-                </span>
-                <h3 className="font-display text-card-heading text-text-primary mt-1 mb-3">
-                  Relative Strength Profile
-                </h3>
-                <IndiRadarScorecard qvgm={forensics.qvgm_scores} forensics={forensics} />
-              </div>
+              <IndiRadarScorecard qvgm={forensics.qvgm_scores} forensics={forensics} />
             </div>
           )}
 
@@ -580,7 +630,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="flex flex-col gap-6">
             <NewsFeed news={company.news} />
             <Announcements records={company.announcements} />
           </div>

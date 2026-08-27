@@ -18,9 +18,9 @@ export function MarketBreadthWidget({ breadth }: MarketBreadthWidgetProps) {
   // Sentiment color coding
   const sentimentColor =
     breadth.sentiment_label.includes("Bullish")
-      ? "bg-gain-bg text-gain border-gain/30"
+      ? "bg-gain/10 text-gain border-gain/30"
       : breadth.sentiment_label.includes("Bearish")
-      ? "bg-loss-bg text-loss border-loss/30"
+      ? "bg-loss/10 text-loss border-loss/30"
       : "bg-accent/15 text-accent border-accent/30";
 
   return (

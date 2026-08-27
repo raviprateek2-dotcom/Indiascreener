@@ -27,6 +27,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -109,7 +110,12 @@ class PasswordResetToken(Base):
 
 class WatchlistItem(Base):
     __tablename__ = "watchlist_items"
-    __table_args__ = {"schema": "users"}
+    # user_id is filtered on by every watchlist read/write; indexed the
+    # same way Notification.user_id already is (migration d1a2… ).
+    __table_args__ = (
+        Index("ix_watchlist_items_user", "user_id"),
+        {"schema": "users"},
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[uuid_module.UUID] = mapped_column(
@@ -138,6 +144,9 @@ class Alert(Base):
             "OR (symbol IS NULL AND screen_id IS NOT NULL)",
             name="ck_alerts_exactly_one_of_symbol_screen_id",
         ),
+        # user_id is filtered on by every alert list/read, and the alert-
+        # evaluation background job scans by it too.
+        Index("ix_alerts_user", "user_id"),
         {"schema": "users"},
     )
 
@@ -190,7 +199,17 @@ class AlertTrigger(Base):
 
 class Screen(Base):
     __tablename__ = "screens"
-    __table_args__ = {"schema": "users"}
+    # Partial index: /screens/mine and the alert screener-trigger picker
+    # filter by user_id, and preset rows (is_preset=True) have user_id
+    # NULL and are never looked up that way, so they're excluded.
+    __table_args__ = (
+        Index(
+            "ix_screens_user",
+            "user_id",
+            postgresql_where=text("user_id IS NOT NULL"),
+        ),
+        {"schema": "users"},
+    )
 
     id: Mapped[uuid_module.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid_module.uuid4

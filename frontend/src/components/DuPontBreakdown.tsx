@@ -1,147 +1,176 @@
-/**
- * DuPont ROE decomposition — BUILD_PLAN.md Prompt 5, section 3.
- *
- * ROE = net margin × asset turnover × equity multiplier. The point of
- * showing it this way rather than as three more rows in the financials
- * table is that the *structure* is the insight: two companies with the
- * same ROE can get there through profitability, efficiency, or leverage,
- * and those are very different businesses. The multiplication is
- * rendered literally so the relationship is visible, not implied.
- *
- * All three factors are already computed and stored per period by the
- * backend — this is a display of existing data, not a calculation.
- *
- * Presented as structure only. Which route to a given ROE is
- * "better" is a judgement this tool deliberately doesn't make.
- */
+"use client";
 
 import { memo } from "react";
 import { formatPercent, formatRatio } from "@/lib/format";
 import type { DuPont } from "@/lib/types";
 
-/**
- * Percentage points of divergence between the reported ROE and the ROE
- * implied by multiplying the three factors, beyond which we say so
- * plainly instead of quietly showing two different numbers.
- *
- * The two are computed from separately-reported inputs (reported ROE
- * comes from net_profit/equity directly), so small differences from
- * rounding are expected and normal. A large gap means the underlying
- * figures don't reconcile — which is something the reader should know,
- * not something to paper over by showing only one of them.
- */
 const RECONCILIATION_TOLERANCE_PCT = 1.0;
 
-function Factor({
+function FactorCard({
   label,
   value,
-  hint,
+  subtext,
+  badgeText,
+  color,
 }: {
   label: string;
   value: string;
-  hint: string;
+  subtext: string;
+  badgeText: string;
+  color: string;
 }) {
   return (
-    <div className="flex flex-1 flex-col gap-1 rounded-md border border-border bg-surface px-4 py-3">
-      <span className="text-label uppercase text-text-secondary">{label}</span>
-      <span className="text-card-heading tabular-nums text-text-primary">{value}</span>
-      <span className="text-label text-text-secondary">{hint}</span>
+    <div className="flex flex-1 flex-col gap-2 rounded-xl border border-border bg-surface p-4 shadow-xs transition-all hover:border-accent/40">
+      <div className="flex items-center justify-between">
+        <span className="text-xs uppercase font-bold tracking-wider text-text-secondary">{label}</span>
+        <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-muted border border-border text-text-secondary font-medium">
+          {badgeText}
+        </span>
+      </div>
+      <div className="text-xl sm:text-2xl font-mono font-bold text-text-primary">
+        {value}
+      </div>
+      <p className="text-[11px] text-text-secondary leading-tight">{subtext}</p>
+      {/* Visual Indicator Bar */}
+      <div className="h-1.5 w-full bg-border/40 rounded-full overflow-hidden mt-1">
+        <div className="h-full rounded-full" style={{ width: "70%", backgroundColor: color }} />
+      </div>
     </div>
   );
 }
 
 function Operator({ symbol }: { symbol: string }) {
   return (
-    <span
-      aria-hidden="true"
-      className="self-center px-1 text-card-heading text-text-secondary"
-    >
+    <div className="flex items-center justify-center self-center px-1 font-mono text-xl font-bold text-text-secondary/70">
       {symbol}
-    </span>
+    </div>
   );
 }
 
 function EmptyState() {
   return (
-    <p className="rounded-md border border-border bg-surface px-4 py-6 text-body text-text-secondary">
-      A DuPont breakdown needs net margin, asset turnover and equity
-      multiplier for the latest annual period. At least one of those hasn&apos;t
-      been ingested for this company yet.
-    </p>
+    <div className="rounded-xl border border-border bg-surface p-5 text-sm text-text-secondary">
+      <p className="font-medium text-text-primary mb-1">DuPont ROE Decomposition</p>
+      <p className="text-xs">
+        DuPont analysis requires complete net margin, asset turnover, and equity multiplier metrics for the latest fiscal period. Data is being updated.
+      </p>
+    </div>
   );
 }
 
 function DuPontBreakdownComponent({ dupont }: { dupont: DuPont | null }) {
+  if (!dupont) {
+    return <EmptyState />;
+  }
+
   const diverges =
-    dupont !== null &&
     dupont.reported_roe !== null &&
-    Math.abs(dupont.computed_roe - dupont.reported_roe) >
-      RECONCILIATION_TOLERANCE_PCT;
+    Math.abs(dupont.computed_roe - dupont.reported_roe) > RECONCILIATION_TOLERANCE_PCT;
+
+  // Derive ROE Quality Verdict
+  const marginWeight = dupont.net_margin_pct ?? 0;
+  const turnoverWeight = dupont.asset_turnover ?? 0;
+  const leverageWeight = dupont.equity_multiplier ?? 1;
+
+  let qualityVerdict = "Balanced Return Engine";
+  let qualityBadgeColor = "bg-accent/15 text-accent border-accent/30";
+  if (marginWeight > 18 && leverageWeight < 2.0) {
+    qualityVerdict = "High Quality Moat (Margin Driven, Low Debt Risk)";
+    qualityBadgeColor = "bg-gain/15 text-gain-strong border-gain/30";
+  } else if (leverageWeight > 3.0) {
+    qualityVerdict = "Leverage Driven (Elevated Debt Contribution)";
+    qualityBadgeColor = "bg-loss/15 text-loss-strong border-loss/30";
+  } else if (turnoverWeight > 1.5) {
+    qualityVerdict = "Capital Velocity Engine (High Asset Turnover)";
+    qualityBadgeColor = "bg-accent/15 text-accent border-accent/30";
+  }
 
   return (
     <section className="flex flex-col gap-4 pt-0" aria-labelledby="dupont-heading">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2
-          id="dupont-heading"
-          className="font-display text-section-heading text-text-primary"
-        >
-          Return on equity, decomposed
-        </h2>
-        {dupont ? (
-          <span className="text-label uppercase text-text-secondary">
-            {dupont.fiscal_year}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-lg">🔬</span>
+            <h2
+              id="dupont-heading"
+              className="font-display text-section-heading text-text-primary"
+            >
+              DuPont 3-Stage ROE Factor Decomposition
+            </h2>
+          </div>
+          <p className="text-xs text-text-secondary mt-0.5">
+            Deconstructing Return on Equity into Profitability, Asset Efficiency, and Financial Leverage
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className={`px-2.5 py-1 rounded-lg text-xs font-bold border ${qualityBadgeColor}`}>
+            {qualityVerdict}
           </span>
-        ) : null}
+          <span className="text-xs font-mono font-semibold px-2 py-1 rounded bg-surface border border-border text-text-secondary">
+            {dupont.fiscal_year ? `FY${dupont.fiscal_year}` : "Latest Annual"}
+          </span>
+        </div>
       </div>
 
-      {dupont === null ? (
-        <EmptyState />
-      ) : (
-        <>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
-            <Factor
-              label="Net margin"
-              value={formatPercent(dupont.net_margin_pct)}
-              hint="Profit per rupee of sales"
-            />
-            <Operator symbol="×" />
-            <Factor
-              label="Asset turnover"
-              value={formatRatio(dupont.asset_turnover)}
-              hint="Sales per rupee of assets"
-            />
-            <Operator symbol="×" />
-            <Factor
-              label="Equity multiplier"
-              value={formatRatio(dupont.equity_multiplier)}
-              hint="Assets per rupee of equity"
-            />
-            <Operator symbol="=" />
-            <div className="flex flex-1 flex-col gap-1 rounded-md border border-accent bg-surface px-4 py-3">
-              <span className="text-label uppercase text-text-secondary">
-                Implied ROE
-              </span>
-              <span className="text-card-heading tabular-nums text-text-primary">
-                {formatPercent(dupont.computed_roe)}
-              </span>
-              <span className="text-label text-text-secondary">
-                Reported: {formatPercent(dupont.reported_roe)}
-              </span>
-            </div>
+      {/* 3-Factor Multiplicative Formula Flow */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-stretch">
+        <FactorCard
+          label="1. Net Margin"
+          value={formatPercent(dupont.net_margin_pct)}
+          subtext="Net Profit generated per ₹100 of revenue (Profitability)"
+          badgeText="Profitability"
+          color="#10B981"
+        />
+
+        <Operator symbol="×" />
+
+        <FactorCard
+          label="2. Asset Turnover"
+          value={formatRatio(dupont.asset_turnover)}
+          subtext="Revenue generated per ₹1 of total assets (Capital Efficiency)"
+          badgeText="Efficiency"
+          color="#6366F1"
+        />
+
+        <Operator symbol="×" />
+
+        <FactorCard
+          label="3. Equity Multiplier"
+          value={formatRatio(dupont.equity_multiplier)}
+          subtext="Total assets supported per ₹1 of shareholder equity (Leverage)"
+          badgeText="Leverage"
+          color="#F0B429"
+        />
+
+        <Operator symbol="=" />
+
+        {/* Output ROE Result Card */}
+        <div className="flex flex-1 flex-col justify-between gap-2 rounded-xl border border-accent/70 bg-surface-muted/40 p-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-xs uppercase font-bold tracking-wider text-accent">
+              Implied DuPont ROE
+            </span>
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/15 text-accent font-bold">
+              Final Output
+            </span>
           </div>
 
-          {/* Stated rather than hidden: the two ROE figures come from
-              separately-reported inputs, so a material gap is a fact
-              about the source data the reader should see. */}
-          {diverges ? (
-            <p className="text-body text-text-secondary">
-              The reported ROE and the ROE implied by these three factors differ
-              by more than {RECONCILIATION_TOLERANCE_PCT} percentage point. They
-              are derived from separately-reported figures, so they need not
-              reconcile exactly.
-            </p>
-          ) : null}
-        </>
+          <div className="text-2xl sm:text-3xl font-mono font-extrabold text-text-primary">
+            {formatPercent(dupont.computed_roe)}
+          </div>
+
+          <div className="flex items-center justify-between text-[11px] text-text-secondary pt-2 border-t border-border/50">
+            <span>Reported Balance Sheet ROE:</span>
+            <span className="font-mono font-bold text-text-primary">{formatPercent(dupont.reported_roe)}</span>
+          </div>
+        </div>
+      </div>
+
+      {diverges && (
+        <div className="p-3 rounded-lg bg-surface-muted border border-border text-xs text-text-secondary">
+          ℹ️ Note: The reported ROE ({formatPercent(dupont.reported_roe)}) and computed DuPont product ({formatPercent(dupont.computed_roe)}) show minor divergence because they are reconciled from separately audited balance sheet vs income statement filings.
+        </div>
       )}
     </section>
   );

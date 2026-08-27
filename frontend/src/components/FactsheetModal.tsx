@@ -51,7 +51,7 @@ export function FactsheetModal({ company, forensics, valuation }: FactsheetModal
           role="dialog"
           aria-modal="true"
           aria-label={`${company.name} Factsheet`}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-base/80 backdrop-blur-sm animate-in fade-in duration-150"
         >
           <div
             className="w-full max-w-2xl bg-surface border border-border rounded-xl shadow-2xl p-6 flex flex-col gap-5 max-h-[90vh] overflow-y-auto"

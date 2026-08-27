@@ -77,7 +77,7 @@ export function RiskMeterWidget({ riskMeter }: RiskMeterWidgetProps) {
             }`}
           />
         </div>
-        <div className="flex justify-between text-[11px] text-text-tertiary px-1">
+        <div className="flex justify-between text-[11px] text-text-secondary px-1">
           <span className={activeStep === 0 ? "font-semibold text-risk-low" : ""}>Low Risk</span>
           <span className={activeStep === 1 ? "font-semibold text-risk-medium" : ""}>Moderate Risk</span>
           <span className={activeStep === 2 ? "font-semibold text-risk-high" : ""}>High Risk</span>

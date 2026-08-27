@@ -150,7 +150,7 @@ export default function RootLayout({
             <div className="flex min-h-screen flex-col">
               <OfflineBanner />
               <SiteHeader />
-              <div id="main-content" className="flex-1 w-full pb-16 lg:pb-0">{children}</div>
+              <div id="main-content" className="flex-1 w-full pb-12 lg:pb-0">{children}</div>
               <Footer />
               <MobileBottomNav />
             </div>

@@ -227,9 +227,9 @@ export function TechnicalScannersPanel() {
                       <span
                         className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
                           isBullish
-                            ? "bg-gain-bg text-gain border-gain/30"
+                            ? "bg-gain/10 text-gain border-gain/30"
                             : isBearish
-                            ? "bg-loss-bg text-loss border-loss/30"
+                            ? "bg-loss/10 text-loss border-loss/30"
                             : "bg-surface-muted border-border text-text-secondary"
                         }`}
                       >

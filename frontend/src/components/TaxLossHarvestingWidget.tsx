@@ -97,7 +97,7 @@ export function TaxLossHarvestingWidget({
             <span className="font-display text-base font-bold text-text-primary">
               🌱 Tax-Loss Harvesting Assistant
             </span>
-            <span className="rounded-full bg-gain-bg border border-gain/30 px-2.5 py-0.5 text-xs text-gain font-mono font-semibold">
+            <span className="rounded-full bg-gain/10 border border-gain/30 px-2.5 py-0.5 text-xs text-gain font-mono font-semibold">
               FY26 Tax Code
             </span>
           </div>

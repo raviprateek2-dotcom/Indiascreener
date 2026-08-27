@@ -705,6 +705,26 @@ export type IndicatorPoint = {
 
 export type PriceRange = "1w" | "1m" | "3m" | "6m" | "1y" | "3y" | "5y" | "max" | "all";
 
+export type ChartEvent = {
+  date: string;
+  type: string;
+  badge: string;
+  title: string;
+  amount?: number | null;
+  color?: string;
+};
+
+export type BenchmarkPoint = {
+  date: string;
+  close: number | null;
+  rebased_pct: number | null;
+};
+
+export type BenchmarkSeries = {
+  name: string;
+  points: BenchmarkPoint[];
+};
+
 export type PriceSeries = {
   symbol: string;
   range: string;
@@ -712,6 +732,8 @@ export type PriceSeries = {
   history_start_date?: string | null;
   prices: PricePoint[];
   indicators: IndicatorPoint[];
+  events?: ChartEvent[];
+  benchmark?: BenchmarkSeries;
   corporate_actions: CorporateAction[];
   points: number;
   ohlc_points: number;

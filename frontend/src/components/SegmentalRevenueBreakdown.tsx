@@ -117,7 +117,7 @@ export function SegmentalRevenueBreakdown({ data }: SegmentalRevenueBreakdownPro
               >
                 <span className={`h-2 w-2 rounded-full ${colorClass}`} />
                 <span>{seg.segment_name}</span>
-                <span className="font-mono text-text-muted">({seg.revenue_share_pct}%)</span>
+                <span className="font-mono text-text-secondary">({seg.revenue_share_pct}%)</span>
               </button>
             );
           })}

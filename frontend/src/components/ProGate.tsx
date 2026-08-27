@@ -30,7 +30,7 @@ export default function ProGate({ children, feature }: ProGateProps) {
       <div className="absolute inset-0 flex items-center justify-center">
         <div className="rounded-lg border border-border bg-surface/95 px-6 py-4 text-center shadow-lg backdrop-blur-sm">
           <svg
-            className="mx-auto mb-2 h-6 w-6 text-muted"
+            className="mx-auto mb-2 h-6 w-6 text-text-secondary"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"

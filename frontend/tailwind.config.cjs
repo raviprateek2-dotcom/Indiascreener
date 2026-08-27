@@ -44,9 +44,29 @@ module.exports = {
         // design doc already said the fills were, a supplementary depth
         // cue rather than the primary boundary mechanism.
         base: token("--color-base"),
-        surface: token("--color-surface"),
+        surface: {
+          // `bg-surface` / `border-surface` still resolve via DEFAULT.
+          // `muted` and `elevated` back the `bg-surface-muted` /
+          // `bg-surface-elevated` classes that were used across ~28
+          // components but never defined -- Tailwind generated no rule for
+          // them, so those panels rendered with no background at all.
+          // `elevated` aliases the top-level elevated token (they were
+          // meant to be the same raised-panel fill); `muted` is its own
+          // subtle recessed step (see globals.css for both palettes).
+          DEFAULT: token("--color-surface"),
+          muted: token("--color-surface-muted"),
+          elevated: token("--color-elevated"),
+        },
         elevated: token("--color-elevated"),
-        border: token("--color-border"),
+        border: {
+          // `border-hover` / `border-strong` were referenced for emphasis/
+          // hover border states but never defined; both map to the
+          // existing text-secondary tone already used elsewhere as an
+          // emphasized border (`hover:border-text-secondary/40`).
+          DEFAULT: token("--color-border"),
+          hover: token("--color-text-secondary"),
+          strong: token("--color-text-secondary"),
+        },
 
         "text-primary": token("--color-text-primary"),
         "text-secondary": token("--color-text-secondary"),

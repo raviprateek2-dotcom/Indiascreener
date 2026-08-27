@@ -52,7 +52,19 @@ from app.db.session import SessionLocal  # noqa: E402
 from app.middleware.security_headers import SecurityHeadersMiddleware  # noqa: E402
 from app.services.rate_limit import limiter  # noqa: E402
 
-app = FastAPI(title="IndiScreener API", version="0.1.0")
+# Interactive API docs (/docs, /redoc) and the raw OpenAPI schema publish
+# the full route map -- including admin endpoints -- to anyone. There's no
+# reason to expose that in production (every route is still independently
+# auth-gated, so this is defense-in-depth / reduced attack-surface, not the
+# only line of defense). Enabled in non-production only.
+_docs_enabled = not settings.is_production
+app = FastAPI(
+    title="IndiScreener API",
+    version="0.1.0",
+    docs_url="/docs" if _docs_enabled else None,
+    redoc_url="/redoc" if _docs_enabled else None,
+    openapi_url="/openapi.json" if _docs_enabled else None,
+)
 
 app.state.limiter = limiter
 

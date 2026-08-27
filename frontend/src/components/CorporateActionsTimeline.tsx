@@ -1,10 +1,4 @@
-/**
- * Corporate actions — BUILD_PLAN.md Prompt 5, section 6.
- *
- * Compact horizontal table grouped by year, newest first. Each action
- * is a single row: date | type | value — dense enough that a 20-year
- * history fits without dominating the page.
- */
+"use client";
 
 import { EM_DASH, formatDate } from "@/lib/format";
 import type { CorporateAction } from "@/lib/types";
@@ -33,11 +27,11 @@ function groupByYearDescending(
   return groups;
 }
 
-const TYPE_COLORS: Record<string, string> = {
-  dividend: "text-gain",
-  bonus: "text-accent",
-  split: "text-accent",
-  rights: "text-text-primary",
+const TYPE_STYLES: Record<string, { bg: string; text: string; border: string }> = {
+  dividend: { bg: "bg-gain/10", text: "text-gain-strong", border: "border-gain/30" },
+  bonus: { bg: "bg-accent/15", text: "text-accent", border: "border-accent/30" },
+  split: { bg: "bg-series-3/15", text: "text-series-3", border: "border-series-3/30" },
+  rights: { bg: "bg-surface-elevated", text: "text-text-primary", border: "border-border" },
 };
 
 export function CorporateActionsTimeline({
@@ -48,71 +42,81 @@ export function CorporateActionsTimeline({
   const groups = groupByYearDescending(actions);
 
   return (
-    <section
-      className="flex flex-col gap-4 pt-0"
+    <div
+      className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5 sm:p-6 shadow-xs"
       aria-labelledby="corporate-actions-heading"
     >
-      <h2
-        id="corporate-actions-heading"
-        className="font-display text-section-heading text-text-primary"
-      >
-        Corporate actions
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
+        <div>
+          <h3
+            id="corporate-actions-heading"
+            className="font-display text-base font-bold text-text-primary"
+          >
+            Chronological Corporate Actions Registry
+          </h3>
+          <p className="text-xs text-text-secondary mt-0.5">
+            Historical stock splits, bonus shares, rights issues, and corporate schemes
+          </p>
+        </div>
+        <span className="text-xs font-mono text-text-secondary px-2 py-0.5 rounded bg-surface-muted border border-border">
+          {actions.length} Total Events
+        </span>
+      </div>
 
       {groups.length === 0 ? (
-        <p className="rounded-md border border-border bg-surface px-4 py-6 text-body text-text-secondary">
-          No corporate actions have been ingested for this company yet.
+        <p className="rounded-lg border border-border bg-surface-muted/30 p-4 text-xs text-text-secondary">
+          No corporate actions or splits have been recorded for this company.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-md border border-border">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="border-b border-border bg-elevated text-label uppercase text-text-secondary">
-                <th className="whitespace-nowrap px-4 py-2 font-semibold">Year</th>
-                <th className="whitespace-nowrap px-4 py-2 font-semibold">Date</th>
-                <th className="whitespace-nowrap px-4 py-2 font-semibold">Type</th>
-                <th className="whitespace-nowrap px-4 py-2 font-semibold">Value</th>
+        <div className="overflow-x-auto rounded-lg border border-border/80">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-surface-muted border-b border-border/80 text-text-secondary">
+              <tr>
+                <th className="whitespace-nowrap px-4 py-2.5 font-semibold uppercase">Year</th>
+                <th className="whitespace-nowrap px-4 py-2.5 font-semibold uppercase">Execution Date</th>
+                <th className="whitespace-nowrap px-4 py-2.5 font-semibold uppercase">Action Type</th>
+                <th className="whitespace-nowrap px-4 py-2.5 font-semibold uppercase">Ratio / Term</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border/40 bg-surface">
               {groups.map((group) =>
-                group.actions.map((action, idx) => (
-                  <tr
-                    // action_date+type+ratio_or_amount alone isn't always
-                    // unique -- some companies have two real, distinct
-                    // corporate actions recorded for the same date/type/
-                    // amount (e.g. separate announcement/record rows for
-                    // the same interim dividend), which produced a real
-                    // "duplicate key" React warning. idx is a safe
-                    // tiebreaker here since it's stable within the render
-                    // and each group's actions correspond to a single
-                    // year, so no cross-group collision risk.
-                    key={`${action.action_date}-${action.type}-${action.ratio_or_amount ?? ""}-${idx}`}
-                    className="border-b border-border last:border-0 hover:bg-elevated/50"
-                  >
-                    <td className="whitespace-nowrap px-4 py-2 tabular-nums text-table-cell text-text-secondary">
-                      {idx === 0 ? group.year : ""}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2 tabular-nums text-table-cell text-text-secondary">
-                      {formatDate(action.action_date)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2">
-                      <span
-                        className={`text-table-cell font-medium uppercase ${TYPE_COLORS[action.type.toLowerCase()] ?? "text-text-secondary"}`}
-                      >
-                        {action.type}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2 tabular-nums text-table-cell text-text-primary">
-                      {action.ratio_or_amount ?? EM_DASH}
-                    </td>
-                  </tr>
-                )),
+                group.actions.map((action, idx) => {
+                  const style = TYPE_STYLES[action.type.toLowerCase()] || {
+                    bg: "bg-surface-muted",
+                    text: "text-text-secondary",
+                    border: "border-border",
+                  };
+
+                  return (
+                    <tr
+                      key={`${action.action_date}-${action.type}-${action.ratio_or_amount ?? ""}-${idx}`}
+                      className="hover:bg-base/30 transition-colors"
+                    >
+                      <td className="whitespace-nowrap px-4 py-2.5 tabular-nums font-mono font-bold text-text-primary">
+                        {idx === 0 ? group.year : ""}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5 tabular-nums text-text-secondary">
+                        {formatDate(action.action_date)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5">
+                        <span
+                          className={`inline-flex items-center rounded px-2 py-0.5 text-[10px] font-bold uppercase border ${style.bg} ${style.text} ${style.border}`}
+                        >
+                          {action.type}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5 tabular-nums font-mono font-semibold text-text-primary">
+                        {action.ratio_or_amount ?? EM_DASH}
+                      </td>
+                    </tr>
+                  );
+                }),
               )}
             </tbody>
           </table>
         </div>
       )}
-    </section>
+    </div>
   );
 }
+

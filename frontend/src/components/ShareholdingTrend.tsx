@@ -476,9 +476,9 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
                         <span
                           className={`rounded px-2 py-0.5 text-xs font-semibold ${
                             institutional1YearShift.totalInstDelta > 0.5
-                              ? "bg-gain-bg text-gain border border-gain/30"
+                              ? "bg-gain/10 text-gain border border-gain/30"
                               : institutional1YearShift.totalInstDelta < -0.5
-                              ? "bg-loss-bg text-loss border border-loss/30"
+                              ? "bg-loss/10 text-loss border border-loss/30"
                               : "bg-surface-muted text-text-secondary border border-border"
                           }`}
                         >
@@ -510,12 +510,12 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
                         <span
                           className={`rounded px-2 py-0.5 text-xs font-semibold ${
                             pledgeAnalysis.riskTier === "clean"
-                              ? "bg-gain-bg text-gain border border-gain/30"
+                              ? "bg-gain/10 text-gain border border-gain/30"
                               : pledgeAnalysis.riskTier === "minimal"
-                              ? "bg-gain-bg text-gain border border-gain/30"
+                              ? "bg-gain/10 text-gain border border-gain/30"
                               : pledgeAnalysis.riskTier === "moderate"
                               ? "bg-warning/15 text-warning border border-warning/30"
-                              : "bg-loss-bg text-loss border border-loss/30"
+                              : "bg-loss/10 text-loss border border-loss/30"
                           }`}
                         >
                           {pledgeAnalysis.riskTier === "clean"

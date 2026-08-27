@@ -270,7 +270,7 @@ export function SectorMatrixTable({ data }: SectorMatrixTableProps) {
                   <td className="py-3 px-4 font-mono">
                     <span
                       className={`inline-flex items-center px-2 py-0.5 rounded font-bold ${
-                        isOut ? "bg-gain-bg text-gain border border-gain/30" : "bg-loss-bg text-loss border border-loss/30"
+                        isOut ? "bg-gain/10 text-gain border border-gain/30" : "bg-loss/10 text-loss border border-loss/30"
                       }`}
                     >
                       {alpha >= 0 ? `+${alpha.toFixed(2)}%` : `${alpha.toFixed(2)}%`}

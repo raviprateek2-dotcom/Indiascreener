@@ -30,6 +30,7 @@
   /* ---- Dark (default) ---- */
   --color-base: 11 14 20; /* #0B0E14 */
   --color-surface: 27 33 44; /* #1B212C — 1.20:1 on base */
+  --color-surface-muted: 35 42 54; /* #232A36 — subtle recessed panel fill, between surface and elevated; text-secondary clears 6:1 on it */
   --color-elevated: 45 54 68; /* #2D3644 — 1.32:1 on surface */
   --color-border: 86 97 115; /* #566173 — 3.08:1, clears WCAG 1.4.11 */
 
@@ -108,6 +109,7 @@
 :root.light {
   --color-base: 232 233 229; /* #E8E9E5 */
   --color-surface: 247 247 245; /* #F7F7F5 — 1.14:1 on base */
+  --color-surface-muted: 238 239 235; /* #EEEFEB — subtle panel fill between base and surface; text-secondary clears ~5.9:1 on it */
   --color-elevated: 255 255 255; /* #FFFFFF — 1.22:1 on base */
   --color-border: 123 134 151; /* #7B8697 — 3.02:1, clears WCAG 1.4.11 */
 

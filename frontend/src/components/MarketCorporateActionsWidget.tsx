@@ -210,7 +210,7 @@ export function MarketCorporateActionsWidget({ data }: MarketCorporateActionsWid
                         className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
                           item.is_upcoming
                             ? "bg-accent/15 text-accent border border-accent/30"
-                            : "bg-surface-muted text-text-muted border border-border"
+                            : "bg-surface-muted text-text-secondary border border-border"
                         }`}
                       >
                         {item.is_upcoming

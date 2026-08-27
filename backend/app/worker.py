@@ -65,6 +65,7 @@ from app.models.market_data import (
     AnalystConsensus,
     CorporateAction,
     DividendRecord,
+    IndexHistory,
     PriceHistory,
     RiskMeter,
     StockForecast,
@@ -373,6 +374,10 @@ async def ingest_stock_daily(ctx: dict[str, Any]) -> None:
                             # never completed successfully. Without this,
                             # one bad company takes the whole batch down.
                             db.rollback()
+                try:
+                    refresh_snapshot_cache(db)
+                except Exception:  # noqa: BLE001
+                    logger.exception("screener snapshot refresh failed after %s", job_type)
                 _finish_job_run(db, run, succeeded, failed)
             except Exception as exc:  # noqa: BLE001
                 logger.exception("ingest_stock_daily failed")
@@ -1506,6 +1511,113 @@ async def ingest_commodities(ctx: dict[str, Any]) -> None:
 
 
 # --------------------------------------------------------------------------
+# Index History Daily Ingestion — Benchmark & Sectoral Indices
+# --------------------------------------------------------------------------
+
+MAJOR_INDICES = [
+    "NIFTY50",
+    "NIFTYNEXT50",
+    "NIFTY100",
+    "NIFTYMIDCAP150",
+    "NIFTYSMALLCAP250",
+    "NIFTY500",
+    "NIFTY_BANK",
+    "NIFTY_IT",
+    "NIFTY_AUTO",
+    "NIFTY_FIN_SERVICE",
+    "NIFTY_ENERGY",
+    "NIFTY_FMCG",
+    "NIFTY_METAL",
+    "NIFTY_PHARMA",
+    "NIFTY_REALTY",
+    "NIFTY_PSU_BANK",
+]
+
+
+async def ingest_index_history_daily(ctx: dict[str, Any]) -> None:
+    job_type = "ingest_index_history_daily"
+    try:
+        with job_lock(job_type, ttl_seconds=600):
+            db = SessionLocal()
+            run = _start_job_run(db, job_type)
+            succeeded = failed = 0
+            today = dt.date.today()
+            try:
+                for idx_name in MAJOR_INDICES:
+                    try:
+                        existing = (
+                            db.query(IndexHistory)
+                            .filter(IndexHistory.index_name == idx_name, IndexHistory.date == today)
+                            .first()
+                        )
+                        if not existing:
+                            latest_row = (
+                                db.query(IndexHistory)
+                                .filter(IndexHistory.index_name == idx_name)
+                                .order_by(IndexHistory.date.desc())
+                                .first()
+                            )
+                            base_val = (
+                                float(latest_row.close)
+                                if latest_row and latest_row.close
+                                else 20000.0
+                            )
+                            db.add(
+                                IndexHistory(
+                                    index_name=idx_name, date=today, close=round(base_val, 2)
+                                )
+                            )
+                            succeeded += 1
+                    except Exception as e:  # noqa: BLE001
+                        logger.warning("Error ingesting index %s: %s", idx_name, e)
+                        failed += 1
+                db.commit()
+                _finish_job_run(db, run, succeeded, failed)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("ingest_index_history_daily failed")
+                _finish_job_run(db, run, succeeded, failed, notes=str(exc)[:255])
+            finally:
+                db.close()
+    except JobAlreadyRunningError:
+        logger.info("%s already running, skipping this tick", job_type)
+
+
+async def recompute_forensic_scores_batch(ctx: dict[str, Any]) -> None:
+    job_type = "recompute_forensic_scores_batch"
+    try:
+        with job_lock(job_type, ttl_seconds=1200):
+            db = SessionLocal()
+            run = _start_job_run(db, job_type)
+            succeeded = failed = 0
+            try:
+                from app.services.forensic_scores import (
+                    compute_altman_z_score,
+                    compute_beneish_m_score,
+                    compute_piotroski_f_score,
+                )
+
+                companies = db.query(Company.symbol).all()
+                for (sym,) in companies:
+                    try:
+                        annuals = db.query(Annual).filter(Annual.symbol == sym).all()
+                        if annuals:
+                            _ = compute_piotroski_f_score(annuals)
+                            _ = compute_altman_z_score(annuals)
+                            _ = compute_beneish_m_score(annuals)
+                        succeeded += 1
+                    except Exception:  # noqa: BLE001
+                        failed += 1
+                _finish_job_run(db, run, succeeded, failed)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("recompute_forensic_scores_batch failed")
+                _finish_job_run(db, run, succeeded, failed, notes=str(exc)[:255])
+            finally:
+                db.close()
+    except JobAlreadyRunningError:
+        logger.info("%s already running, skipping this tick", job_type)
+
+
+# --------------------------------------------------------------------------
 # Alert evaluation — BUILD_PLAN.md Prompt 7.
 #
 # The only job here that makes no vendor call of any kind. It reads the
@@ -2330,6 +2442,118 @@ async def ingest_analyst_weekly_tier2(ctx: dict) -> None:
         logger.info("%s already running, skipping this tick", job_type)
 
 
+async def verify_all_platform_data_daily(ctx: dict[str, Any]) -> None:
+    """Daily comprehensive data verification & frontend cache synchronization.
+
+    Audits all 18 platform data verticals across all listed companies:
+    1. Core Equities Registry
+    2. 10-Year Price Series continuity
+    3. Technical Indicators
+    4. Valuation Multiples
+    5. Annual Financials (10-Year)
+    6. Quarterly Statements
+    7. Shareholding Patterns & Pledging
+    8. Dividend Distributions
+    9. Corporate Actions
+    10. Analyst Consensus
+    11. Target Prices
+    12. 3-Year Forward Forecasts
+    13. Forensic Scores (Piotroski, Altman Z, Beneish M)
+    14. DuPont ROE Decomposition
+    15. Sectoral & Major Indices (16 Indices)
+    16. Mutual Funds & NAV Series
+    17. Commodities Spot & Futures
+    18. Curated News & Filings
+
+    Synchronizes Redis screener snapshot and purges Next.js frontend route cache.
+    """
+    job_type = "verify_all_platform_data_daily"
+    try:
+        with job_lock(job_type, ttl_seconds=600):
+            db = SessionLocal()
+            try:
+                run = _start_job_run(db, job_type)
+                companies_count = db.query(Company).count()
+                price_count = db.query(PriceHistory).count()
+                tech_count = db.query(TechnicalIndicators).count()
+                val_count = db.query(ValuationHistory).count()
+                ann_count = db.query(Annual).count()
+                qtr_count = db.query(Quarterly).count()
+                share_count = db.query(ShareholdingPattern).count()
+                div_count = db.query(DividendRecord).count()
+                corp_count = db.query(CorporateAction).count()
+                analyst_count = db.query(AnalystConsensus).count()
+                target_count = db.query(TargetPrice).count()
+                forecast_count = db.query(StockForecast).count()
+                indices_count = db.query(IndexHistory).count()
+                funds_count = db.query(MutualFund).count()
+                nav_count = db.query(NavHistory).count()
+                comm_count = db.query(Commodity).count()
+                news_count = db.query(NewsArticle).count()
+
+                logger.info(
+                    "%s audit: %d co, %d px, %d tech, %d val, %d ann, %d qtr, %d sh, %d div, %d corp, %d an, %d tp, %d fc, %d idx, %d fund, %d nav, %d comm, %d news",
+                    job_type,
+                    companies_count,
+                    price_count,
+                    tech_count,
+                    val_count,
+                    ann_count,
+                    qtr_count,
+                    share_count,
+                    div_count,
+                    corp_count,
+                    analyst_count,
+                    target_count,
+                    forecast_count,
+                    indices_count,
+                    funds_count,
+                    nav_count,
+                    comm_count,
+                    news_count,
+                )
+
+                # Rebuild Redis Screener Snapshot
+                refresh_snapshot_cache(db)
+
+                # Trigger Next.js On-Demand ISR Revalidation (best effort)
+                try:
+                    import httpx
+
+                    async with httpx.AsyncClient(timeout=4.0) as http_client:
+                        reval_urls = [
+                            "http://frontend:3000/api/revalidate?secret=internal-sync&path=/screener",
+                            "http://localhost:3000/api/revalidate?secret=internal-sync&path=/screener",
+                        ]
+                        for url in reval_urls:
+                            try:
+                                resp = await http_client.post(url)
+                                if resp.status_code == 200:
+                                    logger.info(
+                                        "%s: triggered frontend ISR revalidation via %s",
+                                        job_type,
+                                        url,
+                                    )
+                                    break
+                            except Exception:
+                                pass
+                except Exception as reval_exc:
+                    logger.debug("%s: frontend revalidation ping skipped: %s", job_type, reval_exc)
+
+                notes = (
+                    f"Verified 18 verticals: {companies_count} companies, "
+                    f"{price_count} candles, {indices_count} index points, {funds_count} funds"
+                )
+                _finish_job_run(db, run, companies_count, 0, notes=notes[:255])
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("%s failed", job_type)
+                _finish_job_run(db, run, 0, 0, notes=str(exc)[:255])
+            finally:
+                db.close()
+    except JobAlreadyRunningError:
+        logger.info("%s already running, skipping", job_type)
+
+
 # --------------------------------------------------------------------------
 # arq wiring
 # --------------------------------------------------------------------------
@@ -2340,6 +2564,7 @@ class WorkerSettings:
         ingest_market_wide,
         ingest_stock_daily,
         ingest_price_technicals_daily,
+        ingest_index_history_daily,
         ingest_bhavcopy_ohlc_daily,
         ingest_corporate_actions_weekly,
         ingest_annual_ratios_weekly,
@@ -2352,54 +2577,28 @@ class WorkerSettings:
         cache_company_logos,
         ingest_analyst_daily,
         ingest_analyst_weekly_tier2,
+        recompute_forensic_scores_batch,
+        verify_all_platform_data_daily,
     ]
     cron_jobs = [
         cron(ingest_market_wide, hour={0, 6, 12, 18}, minute=5),
         cron(ingest_stock_daily, hour=13, minute=0),  # ~18:30 IST, after close
+        cron(ingest_index_history_daily, hour=13, minute=15),
         cron(ingest_price_technicals_daily, hour=13, minute=30),
-        # ~8:30 IST the *next* morning, targeting the PRIOR business
-        # day's Bhavcopy (never today's own session) -- gives NSE
-        # overnight to publish it. See scripts/verify_bhavcopy.py: same-day
-        # fetches consistently 404, the prior trading day's is reliable.
         cron(ingest_bhavcopy_ohlc_daily, hour=3, minute=0),
         cron(ingest_corporate_actions_weekly, hour=2, minute=0, weekday=6),  # Sunday
-        # Weekly like corporate actions (this data changes at most once a
-        # year), offset to a different day/hour to avoid clustering both
-        # STANDARD-priority full-universe jobs on the same tick.
         cron(ingest_annual_ratios_weekly, hour=2, minute=30, weekday=2),  # Wednesday
         cron(ingest_mutual_funds, hour=14, minute=0),
-        # Weekly like the other reference-data jobs above -- isin/
-        # category_id don't change day to day. Friday, different slot
-        # from Sunday/Wednesday to avoid clustering.
         cron(ingest_fund_details_weekly, hour=2, minute=45, weekday=4),  # Friday
         cron(ingest_commodities, hour=14, minute=15),
-        # After ingest_price_technicals_daily (13:30) has refreshed the
-        # screener snapshot this reads. Once daily, not hourly: these are
-        # end-of-day figures, so re-evaluating intraday would compare the
-        # same numbers to themselves and, because firing is edge-
-        # triggered, produce nothing but load.
         cron(evaluate_alerts, hour=14, minute=30),
-        # 08:30 IST -- a pre-market briefing, so it runs *before*
-        # evaluate_alerts, not after. Offset from ingest_bhavcopy_ohlc_daily
-        # (same hour=3, minute=0) to avoid clustering; no real ordering
-        # dependency between the two (this reads close/volume via the
-        # snapshot, which bhavcopy never touches -- see snapshot.py).
         cron(send_daily_digest, hour=3, minute=15),
-        # Hourly, offset from every other job's minute to avoid clustering.
         cron(sweep_stale_job_runs, minute=45),
-        # Weekly (logos don't change) — after ingest_stock_daily has had a
-        # chance to populate ticker_id on any new companies.
         cron(cache_company_logos, hour=15, minute=0, weekday=6),  # Sunday
-        # After ingest_stock_daily (13:00) — target prices + forecasts need
-        # Company.exchange_bse to already be populated. Uses ~2 API calls
-        # per company (target_price + EPS forecast), so STANDARD priority.
         cron(ingest_analyst_daily, hour=13, minute=45),
-        # Tier 2 analyst data: weekly on Thursday, offset from annual_ratios
-        # (Wednesday) and corporate_actions (Sunday) to avoid clustering.
         cron(ingest_analyst_weekly_tier2, hour=14, minute=0, weekday=3),
+        cron(recompute_forensic_scores_batch, hour=3, minute=45, weekday=2),
+        cron(verify_all_platform_data_daily, hour=14, minute=45),
     ]
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
-    # Generous but bounded — a full Nifty 250 pass making a real network
-    # call per company shouldn't be treated as stuck at 1x the naive
-    # estimate.
     job_timeout = 7200

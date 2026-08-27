@@ -67,7 +67,7 @@ export function DividendHistory({ records = [], cmp }: DividendHistoryProps) {
     }
     if (lower.includes("interim")) {
       return (
-        <span className="rounded px-2 py-0.5 text-xs font-semibold bg-gain-bg text-gain border border-gain/30">
+        <span className="rounded px-2 py-0.5 text-xs font-semibold bg-gain/10 text-gain border border-gain/30">
           Interim
         </span>
       );

@@ -159,9 +159,9 @@ export const ExecutiveVerdictCard = memo(function ExecutiveVerdictCard({
             <span
               className={`rounded px-2 py-0.5 text-[10px] font-mono font-semibold uppercase ${
                 moatTone === "positive"
-                  ? "bg-gain-bg text-gain"
+                  ? "bg-gain/10 text-gain"
                   : moatTone === "warning"
-                  ? "bg-loss-bg text-loss"
+                  ? "bg-loss/10 text-loss"
                   : "bg-surface text-text-secondary"
               }`}
             >
@@ -193,9 +193,9 @@ export const ExecutiveVerdictCard = memo(function ExecutiveVerdictCard({
             <span
               className={`rounded px-2 py-0.5 text-[10px] font-mono font-semibold uppercase ${
                 forensicTone === "positive"
-                  ? "bg-gain-bg text-gain"
+                  ? "bg-gain/10 text-gain"
                   : forensicTone === "warning"
-                  ? "bg-loss-bg text-loss"
+                  ? "bg-loss/10 text-loss"
                   : "bg-surface text-text-secondary"
               }`}
             >
@@ -241,9 +241,9 @@ export const ExecutiveVerdictCard = memo(function ExecutiveVerdictCard({
             <span
               className={`rounded px-2 py-0.5 text-[10px] font-mono font-semibold uppercase ${
                 valuationTone === "positive"
-                  ? "bg-gain-bg text-gain"
+                  ? "bg-gain/10 text-gain"
                   : valuationTone === "warning"
-                  ? "bg-loss-bg text-loss"
+                  ? "bg-loss/10 text-loss"
                   : "bg-surface text-text-secondary"
               }`}
             >
@@ -279,9 +279,9 @@ export const ExecutiveVerdictCard = memo(function ExecutiveVerdictCard({
             <span
               className={`rounded px-2 py-0.5 text-[10px] font-mono font-semibold uppercase ${
                 governanceTone === "positive"
-                  ? "bg-gain-bg text-gain"
+                  ? "bg-gain/10 text-gain"
                   : governanceTone === "warning"
-                  ? "bg-loss-bg text-loss"
+                  ? "bg-loss/10 text-loss"
                   : "bg-surface text-text-secondary"
               }`}
             >

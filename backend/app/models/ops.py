@@ -12,7 +12,7 @@ from __future__ import annotations
 import datetime as dt
 import uuid as uuid_module
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -59,7 +59,14 @@ class ApiUsageLog(Base):
 
 class AuditLog(Base):
     __tablename__ = "audit_log"
-    __table_args__ = {"schema": "ops"}
+    # The brute-force check (audit.py::recent_failed_login_count) runs on
+    # every login attempt and filters by event_type + occurred_at (+ IP);
+    # without this it seq-scans a table that grows on every attempt.
+    __table_args__ = (
+        Index("ix_audit_log_event_occurred", "event_type", "occurred_at"),
+        Index("ix_audit_log_ip_occurred", "ip_address", "occurred_at"),
+        {"schema": "ops"},
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     event_type: Mapped[str] = mapped_column(String(64), nullable=False)

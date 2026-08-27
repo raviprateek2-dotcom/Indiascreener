@@ -37,7 +37,13 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.models.core import Company
-from app.models.market_data import CorporateAction, PriceHistory, TechnicalIndicators
+from app.models.market_data import (
+    CorporateAction,
+    DividendRecord,
+    IndexHistory,
+    PriceHistory,
+    TechnicalIndicators,
+)
 
 # Ranges the UI offers. `max` and `all` deliberately have no bound rather
 # than a large number of days -- "everything we hold" is a different
@@ -225,15 +231,18 @@ def build_price_series(
     price_query = db.query(PriceHistory).filter(PriceHistory.symbol == symbol)
     indicator_query = db.query(TechnicalIndicators).filter(TechnicalIndicators.symbol == symbol)
     action_query = db.query(CorporateAction).filter(CorporateAction.symbol == symbol)
+    dividend_query = db.query(DividendRecord).filter(DividendRecord.symbol == symbol)
 
     if start is not None:
         price_query = price_query.filter(PriceHistory.date >= start)
         indicator_query = indicator_query.filter(TechnicalIndicators.date >= start)
         action_query = action_query.filter(CorporateAction.action_date >= start)
+        dividend_query = dividend_query.filter(DividendRecord.ex_date >= start)
 
     price_rows = price_query.order_by(PriceHistory.date.asc()).all()
     indicator_rows = indicator_query.order_by(TechnicalIndicators.date.asc()).all()
     action_rows = action_query.order_by(CorporateAction.action_date.asc()).all()
+    dividend_rows = dividend_query.order_by(DividendRecord.ex_date.asc()).all()
 
     raw_prices = [_price_row(r) for r in price_rows]
     raw_indicators = [_indicator_row(r) for r in indicator_rows]
@@ -264,6 +273,62 @@ def build_price_series(
     )
     history_start_date = earliest_row[0].isoformat() if earliest_row else None
 
+    # Unified event timeline markers:
+    events = []
+    for d in dividend_rows:
+        amt = float(d.amount_per_share) if d.amount_per_share is not None else None
+        amt_str = f"₹{amt:,.1f}" if amt else ""
+        events.append(
+            {
+                "date": d.ex_date.isoformat(),
+                "type": "Dividend",
+                "badge": "D",
+                "title": f"Dividend {amt_str} ({d.dividend_type or 'Payout'})".strip(),
+                "amount": amt,
+                "color": "#10B981",
+            }
+        )
+    for a in action_rows:
+        a_type = a.type or "Corporate Action"
+        badge = "S" if "split" in a_type.lower() else ("B" if "bonus" in a_type.lower() else "CA")
+        events.append(
+            {
+                "date": a.action_date.isoformat(),
+                "type": a_type,
+                "badge": badge,
+                "title": f"{a_type}: {a.ratio_or_amount or ''}".strip(),
+                "amount": None,
+                "color": "#8B5CF6" if badge == "S" else "#3B82F6",
+            }
+        )
+    events.sort(key=lambda e: e["date"])
+
+    # Query benchmark (NIFTY 50) for the same date window
+    benchmark_query = db.query(IndexHistory).filter(
+        IndexHistory.index_name.in_(["NIFTY50", "NIFTY 50"])
+    )
+    if start is not None:
+        benchmark_query = benchmark_query.filter(IndexHistory.date >= start)
+    benchmark_rows = benchmark_query.order_by(IndexHistory.date.asc()).all()
+
+    benchmark_points = []
+    if benchmark_rows:
+        first_close = float(benchmark_rows[0].close) if benchmark_rows[0].close else None
+        for b in benchmark_rows:
+            c_val = float(b.close) if b.close is not None else None
+            rebased_pct = (
+                round(((c_val - first_close) / first_close) * 100, 2)
+                if first_close and c_val
+                else 0.0
+            )
+            benchmark_points.append(
+                {
+                    "date": b.date.isoformat(),
+                    "close": c_val,
+                    "rebased_pct": rebased_pct,
+                }
+            )
+
     return {
         "symbol": symbol,
         "range": range_norm,
@@ -271,6 +336,11 @@ def build_price_series(
         "history_start_date": history_start_date,
         "prices": prices,
         "indicators": indicators,
+        "events": events,
+        "benchmark": {
+            "name": "NIFTY 50",
+            "points": benchmark_points,
+        },
         "corporate_actions": [
             {
                 "action_date": r.action_date.isoformat(),

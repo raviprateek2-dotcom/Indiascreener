@@ -71,7 +71,7 @@ export function TargetPriceSection({ targetPrice, cmp }: TargetPriceSectionProps
             {formatCurrency(mean)}
           </span>
           {cmpNum && mean && (
-            <span className="text-[11px] text-text-tertiary mt-0.5">
+            <span className="text-[11px] text-text-secondary mt-0.5">
               vs CMP {formatCurrency(cmpNum)}
             </span>
           )}
@@ -107,7 +107,7 @@ export function TargetPriceSection({ targetPrice, cmp }: TargetPriceSectionProps
             {formatCurrency(median)}
           </span>
           {numEstimates !== null && (
-            <span className="text-[11px] text-text-tertiary mt-0.5">
+            <span className="text-[11px] text-text-secondary mt-0.5">
               {numEstimates} estimate{numEstimates === 1 ? "" : "s"}
             </span>
           )}
@@ -150,7 +150,7 @@ export function TargetPriceSection({ targetPrice, cmp }: TargetPriceSectionProps
             )}
           </div>
 
-          <div className="flex justify-between text-[11px] text-text-tertiary">
+          <div className="flex justify-between text-[11px] text-text-secondary">
             <span className="flex items-center gap-1">
               <span className="inline-block w-2 h-2 bg-text-primary rounded-sm" /> Mean Target
             </span>
@@ -164,7 +164,7 @@ export function TargetPriceSection({ targetPrice, cmp }: TargetPriceSectionProps
       )}
 
       {/* Target Price Disclaimer note */}
-      <div className="text-[11px] text-text-tertiary border-t border-border/50 pt-2.5">
+      <div className="text-[11px] text-text-secondary border-t border-border/50 pt-2.5">
         <span>
           Price targets are third-party analyst estimates compiled from institutional brokers. They do not constitute investment advice.
         </span>

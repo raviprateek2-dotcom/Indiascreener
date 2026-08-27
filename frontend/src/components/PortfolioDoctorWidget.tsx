@@ -75,10 +75,10 @@ export function PortfolioDoctorWidget({ initialData }: PortfolioDoctorWidgetProp
   }
 
   const getScoreColor = (score: number) => {
-    if (score >= 80) return { text: "text-gain", bg: "bg-gain-bg", border: "border-gain/30" };
+    if (score >= 80) return { text: "text-gain", bg: "bg-gain/10", border: "border-gain/30" };
     if (score >= 65) return { text: "text-info", bg: "bg-info/15", border: "border-info/30" };
     if (score >= 50) return { text: "text-accent", bg: "bg-accent/15", border: "border-accent/30" };
-    return { text: "text-loss", bg: "bg-loss-bg", border: "border-loss/30" };
+    return { text: "text-loss", bg: "bg-loss/10", border: "border-loss/30" };
   };
 
   const badge = getScoreColor(data.health_score);
@@ -210,9 +210,9 @@ export function PortfolioDoctorWidget({ initialData }: PortfolioDoctorWidgetProp
                 key={flag.id}
                 className={`p-3.5 rounded-xl border flex flex-col gap-1.5 transition-all ${
                   isCritical
-                    ? "bg-loss-bg/30 border-loss/30"
+                    ? "bg-loss/10 border-loss/30"
                     : isPass
-                    ? "bg-gain-bg/30 border-gain/30"
+                    ? "bg-gain/10 border-gain/30"
                     : "bg-accent/5 border-accent/30"
                 }`}
               >

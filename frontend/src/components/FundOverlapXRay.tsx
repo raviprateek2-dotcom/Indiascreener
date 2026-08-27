@@ -152,7 +152,7 @@ export function FundOverlapXRay() {
     if (currentPreset.overlapPercent <= 20) {
       return {
         label: "Low Overlap (<20%)",
-        badgeColor: "text-gain bg-gain-bg border-gain/30",
+        badgeColor: "text-gain bg-gain/10 border-gain/30",
         advice: "Excellent diversification! These two funds hold distinct equity baskets with minimal concentration risk.",
       };
     }
@@ -165,7 +165,7 @@ export function FundOverlapXRay() {
     }
     return {
       label: "High Overlap (>40%)",
-      badgeColor: "text-loss bg-loss-bg border-loss/30",
+      badgeColor: "text-loss bg-loss/10 border-loss/30",
       advice: "High duplication! You are paying double expense ratios for largely the same underlying stock portfolio.",
     };
   }, [currentPreset]);
@@ -241,7 +241,7 @@ export function FundOverlapXRay() {
           <h4 className="font-display text-sm sm:text-base font-bold text-text-primary">
             {currentPreset.fundAName}
           </h4>
-          <span className="text-xs text-text-muted">{currentPreset.category} Category</span>
+          <span className="text-xs text-text-secondary">{currentPreset.category} Category</span>
         </div>
 
         <div className="md:col-span-4 flex flex-col items-center justify-center text-center p-3 bg-surface rounded-xl border border-border/80 shadow-xs">
@@ -271,7 +271,7 @@ export function FundOverlapXRay() {
           <h4 className="font-display text-sm sm:text-base font-bold text-text-primary">
             {currentPreset.fundBName}
           </h4>
-          <span className="text-xs text-text-muted">{currentPreset.category} Category</span>
+          <span className="text-xs text-text-secondary">{currentPreset.category} Category</span>
         </div>
       </div>
 

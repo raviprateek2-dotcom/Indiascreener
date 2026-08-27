@@ -13,6 +13,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.disclaimers import CAPITAL_GAINS_DISCLAIMER
@@ -21,6 +22,40 @@ from app.models.fundamentals import Annual
 from app.models.market_data import ValuationHistory
 from app.services import forensic_scores
 from app.services import portfolio as portfolio_service
+
+
+def _latest_by_symbol(
+    db: Session,
+    model: type[Any],
+    date_col: Any,
+    symbols: list[str],
+    *,
+    extra_filter: Any = None,
+) -> dict[str, Any]:
+    """{symbol: most-recent row} in a single query, instead of one query
+    per holding. Same GROUP BY(symbol) + MAX(date) + self-join shape used
+    by the screener snapshot builder. `extra_filter` (e.g. roe IS NOT
+    NULL) is applied to both the subquery and the outer select so the
+    "latest row that actually has the value" semantics are preserved."""
+    if not symbols:
+        return {}
+    subq = select(model.symbol, func.max(date_col).label("max_date")).where(
+        model.symbol.in_(symbols)
+    )
+    if extra_filter is not None:
+        subq = subq.where(extra_filter)
+    subq = subq.group_by(model.symbol).subquery()
+
+    query = db.query(model).join(
+        subq, (model.symbol == subq.c.symbol) & (date_col == subq.c.max_date)
+    )
+    if extra_filter is not None:
+        query = query.filter(extra_filter)
+
+    by_symbol: dict[str, Any] = {}
+    for row in query.all():
+        by_symbol.setdefault(row.symbol, row)
+    return by_symbol
 
 
 def diagnose_portfolio(db: Session, user_id: uuid.UUID) -> dict[str, Any]:
@@ -60,6 +95,16 @@ def diagnose_portfolio(db: Session, user_id: uuid.UUID) -> dict[str, Any]:
             "disclaimer": CAPITAL_GAINS_DISCLAIMER,
         }
 
+    # All per-symbol reference data fetched in one batched query each,
+    # not one-query-per-holding (a 40-holding portfolio previously issued
+    # 80-160+ sequential round trips for a single /portfolio/doctor call).
+    symbols = [h["symbol"] for h in holdings]
+    companies = {c.symbol: c for c in db.query(Company).filter(Company.symbol.in_(symbols)).all()}
+    latest_valuation = _latest_by_symbol(db, ValuationHistory, ValuationHistory.date, symbols)
+    latest_annual = _latest_by_symbol(
+        db, Annual, Annual.fiscal_year, symbols, extra_filter=Annual.roe.isnot(None)
+    )
+
     # 1. Concentration Analysis
     stock_weights: dict[str, float] = {}
     sector_weights: dict[str, float] = {}
@@ -71,7 +116,7 @@ def diagnose_portfolio(db: Session, user_id: uuid.UUID) -> dict[str, Any]:
         wt = (val / total_val) * 100.0
         stock_weights[sym] = wt
 
-        company = db.query(Company).filter(Company.symbol == sym).first()
+        company = companies.get(sym)
         sec = company.sector if company and company.sector else "Unclassified"
         sector_by_symbol[sym] = sec
         sector_weights[sec] = sector_weights.get(sec, 0.0) + wt
@@ -126,22 +171,12 @@ def diagnose_portfolio(db: Session, user_id: uuid.UUID) -> dict[str, Any]:
             if altman == "Distress Zone":
                 distress_symbols.append(sym)
 
-        # Get latest PE
-        val_row = (
-            db.query(ValuationHistory)
-            .filter(ValuationHistory.symbol == sym)
-            .order_by(ValuationHistory.date.desc())
-            .first()
-        )
+        # Latest PE, from the batched lookup above
+        val_row = latest_valuation.get(sym)
         if val_row and val_row.pe and val_row.pe > 0:
             pe_list.append((float(val_row.pe), wt))
 
-        annual_row = (
-            db.query(Annual)
-            .filter(Annual.symbol == sym, Annual.roe.isnot(None))
-            .order_by(Annual.fiscal_year.desc())
-            .first()
-        )
+        annual_row = latest_annual.get(sym)
         if annual_row and annual_row.roe is not None:
             roe_list.append((float(annual_row.roe), wt))
 

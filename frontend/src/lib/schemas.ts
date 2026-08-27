@@ -575,6 +575,26 @@ export const indicatorPointSchema = z.object({
 
 export const priceRangeSchema = z.union([z.literal("1m"), z.literal("6m"), z.literal("1y"), z.literal("5y"), z.literal("max")]);
 
+export const chartEventSchema = z.object({
+    date: z.string(),
+    type: z.string(),
+    badge: z.string(),
+    title: z.string(),
+    amount: z.number().nullable().optional(),
+    color: z.string().optional()
+});
+
+export const benchmarkPointSchema = z.object({
+    date: z.string(),
+    close: z.number().nullable(),
+    rebased_pct: z.number().nullable()
+});
+
+export const benchmarkSeriesSchema = z.object({
+    name: z.string(),
+    points: z.array(benchmarkPointSchema)
+});
+
 export const priceSeriesSchema = z.object({
     symbol: z.string(),
     range: z.string(),
@@ -582,12 +602,14 @@ export const priceSeriesSchema = z.object({
     history_start_date: z.string().optional().nullable(),
     prices: z.array(pricePointSchema),
     indicators: z.array(indicatorPointSchema),
+    events: z.array(chartEventSchema).optional(),
+    benchmark: benchmarkSeriesSchema.optional(),
     corporate_actions: z.array(corporateActionSchema),
     points: z.number(),
     ohlc_points: z.number(),
     ohlc_from: z.string().nullable(),
     ohlc_complete: z.boolean(),
-    disclaimer: z.string()
+    disclaimer: z.string().optional().default("")
 });
 
 export const compareRowSchema = z.object({

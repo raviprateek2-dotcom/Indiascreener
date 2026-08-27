@@ -54,9 +54,46 @@ import type {
 } from "./types";
 import { toast } from "sonner";
 import { z } from "zod";
+import * as Sentry from "@sentry/nextjs";
 import * as schemas from "./schemas";
 
 const BASE = "/api/backend";
+
+/**
+ * Validate a response against its Zod schema, but NEVER throw on a
+ * mismatch: a schema that has drifted from the real backend response
+ * must not take down a page that was otherwise working. Instead the
+ * drift is reported loudly (console in dev, Sentry in prod) so it gets
+ * fixed, and the raw payload is returned so the UI keeps rendering.
+ *
+ * This is the deliberate difference from lib/api.ts's SSR fetches, which
+ * `.parse()` (hard-throw): there a drift surfaces as a build/render
+ * error caught before ship, whereas here it would hit a live user. The
+ * previous state -- validation simply skipped for ~75 of 76 client
+ * calls -- meant drift was silent AND unreported; this makes it
+ * observable without making it user-facing.
+ */
+function validate<T>(payload: unknown, schema: z.ZodTypeAny | undefined, path: string): T {
+  if (schema) {
+    const result = schema.safeParse(payload);
+    if (!result.success) {
+      const message = `Response for "${path}" did not match its schema (returning raw payload)`;
+      if (process.env.NODE_ENV !== "production") {
+        // eslint-disable-next-line no-console
+        console.error(message, result.error.issues);
+      }
+      Sentry.captureException(new Error(message), {
+        extra: { path, issues: result.error.issues },
+      });
+    }
+  }
+  // Raw payload is returned in all cases (typed by the caller's own
+  // annotation). The schema is a runtime observability check, deliberately
+  // not the source of the compile-time type -- the hand-written types in
+  // types.ts stay authoritative, so wiring a schema in can never introduce
+  // a build error from a minor schema/type divergence.
+  return payload as T;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -131,7 +168,7 @@ async function request<T>(
     throw new ApiError(res.status, detail);
   }
 
-  return init.schema ? init.schema.parse(payload) : (payload as T);
+  return validate(payload, init.schema, path);
 }
 
 // --- companies (Prompt 19 command palette) -------------------------------

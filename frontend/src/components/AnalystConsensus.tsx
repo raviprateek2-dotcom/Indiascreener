@@ -136,7 +136,7 @@ export function AnalystConsensus({ consensus }: AnalystConsensusProps) {
       </div>
 
       {consensus.total_analysts !== null && (
-        <div className="text-xs text-text-tertiary flex items-center justify-between border-t border-border/50 pt-2.5">
+        <div className="text-xs text-text-secondary flex items-center justify-between border-t border-border/50 pt-2.5">
           <span>Coverage: {consensus.total_analysts} contributing analysts</span>
           <span>Scale: 1 (Strong Buy) – 5 (Strong Sell)</span>
         </div>
@@ -144,7 +144,7 @@ export function AnalystConsensus({ consensus }: AnalystConsensusProps) {
 
       {/* CLAUDE.md rule 4: analyst data needs its own disclaimer, beyond
           the page-level informational one. */}
-      <div className="text-[11px] text-text-tertiary border-t border-border/50 pt-2.5">
+      <div className="text-[11px] text-text-secondary border-t border-border/50 pt-2.5">
         <span>
           Ratings shown are third-party analyst estimates compiled from institutional brokers. They do not constitute investment advice.
         </span>

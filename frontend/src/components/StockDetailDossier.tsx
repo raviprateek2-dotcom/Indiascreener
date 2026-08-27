@@ -35,13 +35,11 @@ import { RiskMeterWidget } from "@/components/RiskMeterWidget";
 import { TargetPriceSection } from "@/components/TargetPriceSection";
 import { ForecastsTable } from "@/components/ForecastsTable";
 import { DynamicScrollHUD } from "@/components/DynamicScrollHUD";
-import {
-  PriceChart,
-  FinancialsTable,
-  DuPontBreakdown,
-  ShareholdingTrend,
-  ValuationHistory,
-} from "@/components/ClientDynamicComponents";
+import { PriceChart } from "@/components/ClientDynamicComponents";
+import { FinancialsTable } from "@/components/FinancialsTable";
+import { DuPontBreakdown } from "@/components/DuPontBreakdown";
+import { ShareholdingTrend } from "@/components/ShareholdingTrend";
+import { ValuationHistory } from "@/components/ValuationHistory";
 
 interface SectionConfig {
   id: string;

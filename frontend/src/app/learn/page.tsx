@@ -1,5 +1,5 @@
 /**
- * Learn Hub — IndiScreener Academy & Financial Glossary.
+ * Learn Hub — TheScreener Academy & Financial Glossary.
  *
  * Provides structured educational guides on fundamental analysis,
  * technical indicators, valuation multiples, corporate actions, and
@@ -15,7 +15,7 @@ import { fetchArticleList, fetchGlossaryList } from "@/lib/api";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Learning Hub & Financial Glossary",
+  title: "Learning Hub & Financial Glossary · TheScreener",
   description:
     "Master Indian stock market fundamentals, valuation multiples, technical indicators, and financial statements. Plain language, pure signal, zero financial jargon.",
 };
@@ -43,7 +43,7 @@ export default async function LearnPage({ searchParams }: PageProps) {
       <header className="flex flex-col items-center text-center gap-4 pb-4">
         <div className="flex items-center gap-2">
           <span className="rounded-full bg-accent/10 px-3.5 py-1 text-label font-semibold text-accent">
-            IndiScreener Academy & Reference
+            TheScreener Academy & Reference
           </span>
         </div>
         <h1 className="font-display text-hero text-text-primary max-w-3xl">

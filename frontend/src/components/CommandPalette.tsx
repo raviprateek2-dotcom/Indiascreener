@@ -25,7 +25,7 @@ import { useTheme } from "./ThemeProvider";
 import { fetchCompanyList, fetchDiscoverFeed, fetchScreenerPresets } from "@/lib/session";
 import type { CompanyRosterItem, DiscoverScreen, ScreenerPreset } from "@/lib/types";
 
-const RECENTS_KEY = "indiscreener:recent-searches-v2";
+const RECENTS_KEY = "thescreener:recent-searches-v2";
 const MAX_RECENTS = 5;
 
 type RecentEntry = { label: string; sublabel?: string; href: string };

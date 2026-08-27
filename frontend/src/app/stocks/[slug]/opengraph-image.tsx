@@ -8,7 +8,7 @@ import { parseSymbolFromSlug } from "@/lib/slugify";
 export const runtime = "edge";
 
 // Image metadata
-export const alt = "IndiScreener Stock Details";
+export const alt = "TheScreener Stock Details";
 export const size = {
   width: 1200,
   height: 630,
@@ -38,7 +38,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
               justifyContent: "center",
             }}
           >
-            IndiScreener
+            TheScreener
           </div>
         ),
         { ...size }
@@ -63,78 +63,102 @@ export default async function Image({ params }: { params: Promise<{ slug: string
             justifyContent: "space-between",
             padding: "80px",
             fontFamily: "sans-serif",
-            color: "white",
           }}
         >
           {/* Header */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "24px" }}>
-              <div
-                style={{
-                  fontSize: 84,
-                  fontWeight: 800,
-                  color: "#F0B429", // Indiscreener Gold
-                  lineHeight: 1,
-                }}
-              >
-                {company.symbol}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+            <div style={{ display: "flex", flexDirection: "column" }}>
+              <div style={{ fontSize: 64, fontWeight: 900, color: "white", letterSpacing: "-0.02em" }}>
+                {name}
               </div>
-              <div
-                style={{
-                  fontSize: 32,
-                  color: "#94A3B8",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.1em",
-                }}
-              >
-                {industry}
+              <div style={{ fontSize: 28, color: "#94A3B8", marginTop: "8px", fontWeight: 600 }}>
+                {symbol} · {industry || "Indian Equity"}
               </div>
             </div>
-            <div
-              style={{
-                fontSize: 48,
-                fontWeight: 600,
-                color: "#F8FAFC",
-                maxWidth: "800px",
-              }}
-            >
-              {name}
-            </div>
-          </div>
-
-          {/* Metrics Grid */}
-          <div
-            style={{
-              display: "flex",
-              width: "100%",
-              gap: "48px",
-            }}
-          >
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              <div style={{ fontSize: 24, color: "#94A3B8" }}>Market Cap</div>
-              <div style={{ fontSize: 48, fontWeight: 700, color: "white" }}>
-                {snapshot.market_cap ? formatIndianCurrencyScaled(snapshot.market_cap) : "-"}
-              </div>
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              <div style={{ fontSize: 24, color: "#94A3B8" }}>Price</div>
-              <div style={{ fontSize: 48, fontWeight: 700, color: "white" }}>
-                {snapshot.cmp ? `₹${snapshot.cmp.toFixed(2)}` : "-"}
-              </div>
-            </div>
-
-            {snapshot.pe && (
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                <div style={{ fontSize: 24, color: "#94A3B8" }}>P/E Ratio</div>
-                <div style={{ fontSize: 48, fontWeight: 700, color: "white" }}>
-                  {formatRatio(snapshot.pe, 1)}
+            
+            {snapshot.cmp && (
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
+                <div style={{ fontSize: 56, fontWeight: 900, color: "#F0B429" }}>
+                  ₹{snapshot.cmp.toLocaleString("en-IN")}
                 </div>
+                {snapshot.day_change_pct !== null && (
+                  <div
+                    style={{
+                      fontSize: 24,
+                      fontWeight: 700,
+                      color: snapshot.day_change_pct >= 0 ? "#10B981" : "#EF4444",
+                      marginTop: "4px",
+                    }}
+                  >
+                    {snapshot.day_change_pct >= 0 ? "+" : ""}
+                    {snapshot.day_change_pct.toFixed(2)}%
+                  </div>
+                )}
               </div>
             )}
           </div>
 
-          {/* Footer Branding */}
+          {/* Grid Stats */}
+          <div style={{ display: "flex", gap: "32px", marginTop: "40px" }}>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                background: "rgba(30, 41, 59, 0.5)",
+                border: "1px solid #334155",
+                borderRadius: "16px",
+                padding: "24px 32px",
+                flex: 1,
+              }}
+            >
+              <div style={{ fontSize: 20, color: "#94A3B8", textTransform: "uppercase", fontWeight: 700 }}>
+                Market Cap
+              </div>
+              <div style={{ fontSize: 36, fontWeight: 800, color: "white", marginTop: "8px" }}>
+                {formatIndianCurrencyScaled(snapshot.market_cap)}
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                background: "rgba(30, 41, 59, 0.5)",
+                border: "1px solid #334155",
+                borderRadius: "16px",
+                padding: "24px 32px",
+                flex: 1,
+              }}
+            >
+              <div style={{ fontSize: 20, color: "#94A3B8", textTransform: "uppercase", fontWeight: 700 }}>
+                P/E Ratio
+              </div>
+              <div style={{ fontSize: 36, fontWeight: 800, color: "white", marginTop: "8px" }}>
+                {formatRatio(snapshot.pe)}
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                background: "rgba(30, 41, 59, 0.5)",
+                border: "1px solid #334155",
+                borderRadius: "16px",
+                padding: "24px 32px",
+                flex: 1,
+              }}
+            >
+              <div style={{ fontSize: 20, color: "#94A3B8", textTransform: "uppercase", fontWeight: 700 }}>
+                ROE
+              </div>
+              <div style={{ fontSize: 36, fontWeight: 800, color: "white", marginTop: "8px" }}>
+                {snapshot.roe !== null ? `${snapshot.roe.toFixed(1)}%` : "—"}
+              </div>
+            </div>
+          </div>
+
+          {/* Footer branding */}
           <div
             style={{
               display: "flex",
@@ -146,7 +170,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
             }}
           >
             <div style={{ fontSize: 32, fontWeight: 800, color: "white" }}>
-              IndiScreener
+              TheScreener
             </div>
             <div style={{ fontSize: 24, color: "#64748B" }}>
               Informational only — not investment advice.
@@ -171,7 +195,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
             justifyContent: "center",
           }}
         >
-          IndiScreener
+          TheScreener
         </div>
       ),
       { ...size }

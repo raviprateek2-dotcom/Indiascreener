@@ -19,6 +19,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CommandPalette } from "./CommandPalette";
 import { NotificationBell } from "./NotificationBell";
 import { useSession } from "./SessionProvider";
+import { TheScreenerLogo } from "./TheScreenerLogo";
 import { ThemeToggle } from "./ThemeToggle";
 import { logout as logoutRequest } from "@/lib/session";
 import { useSubscription } from "@/lib/subscription";
@@ -292,13 +293,8 @@ export function SiteHeader() {
 
   return (
     <header className="border-b border-border bg-surface sticky top-0 z-30">
-      <div className="mx-auto flex max-w-7xl items-center gap-x-4 px-4 py-3 lg:px-6">
-        <Link
-          href="/"
-          className="font-display text-card-heading text-text-primary tracking-tight shrink-0"
-        >
-          IndiScreener
-        </Link>
+      <div className="mx-auto flex max-w-7xl items-center gap-x-4 px-4 py-2.5 lg:px-6">
+        <TheScreenerLogo size="md" />
 
         {/* Desktop navigation — hidden on mobile/tablet */}
         <nav

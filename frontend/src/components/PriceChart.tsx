@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax, @typescript-eslint/no-explicit-any -- Canvas Lightweight-Charts tokens */
 "use client";
 
 /**
@@ -37,7 +38,15 @@ import { RSIChart } from "@/components/RSIChart";
 import { VolumeChart } from "@/components/VolumeChart";
 import { EM_DASH, formatCurrency, formatDate, formatPercent } from "@/lib/format";
 import { tokenColor } from "@/lib/theme";
-import type { PriceRange, PriceSeries } from "@/lib/types";
+import type { IndicatorPoint, PriceRange, PriceSeries } from "@/lib/types";
+import {
+  calculateSMA,
+  calculateEMA,
+  calculateBollingerBands,
+  calculateRSI,
+  calculateMACD,
+  calculateVolumeMA,
+} from "@/lib/technicals";
 
 type IndicatorVisibility = {
   sma: boolean;
@@ -216,10 +225,56 @@ function PriceChartComponent({
     }));
   }, [series]);
 
-  const indMap = useMemo(() => {
-    if (!series) return new Map();
-    return new Map(series.indicators.map((ind) => [ind.date, ind]));
+  // Dynamic Mathematical Indicator Engine across active timeframe
+  const computedTechnicals = useMemo(() => {
+    if (!series || !series.prices.length) return null;
+    const closes = series.prices.map((p) => p.close);
+    const volumes = series.prices.map((p) => p.volume);
+
+    const sma50 = calculateSMA(closes, 50);
+    const sma200 = calculateSMA(closes, 200);
+    const ema20 = calculateEMA(closes, 20);
+    const ema50 = calculateEMA(closes, 50);
+    const ema200 = calculateEMA(closes, 200);
+    const bollinger = calculateBollingerBands(closes, 20, 2);
+    const rsi14 = calculateRSI(closes, 14);
+    const macd = calculateMACD(closes, 12, 26, 9);
+    const volumeMA = calculateVolumeMA(volumes, 20);
+
+    const fullIndicatorPoints: IndicatorPoint[] = series.prices.map((p, idx) => ({
+      date: p.date,
+      sma_50: sma50[idx],
+      sma_200: sma200[idx],
+      ema_20: ema20[idx],
+      ema_50: ema50[idx],
+      ema_200: ema200[idx],
+      bollinger_pct_b: bollinger.pctB[idx],
+      rsi_14: rsi14[idx],
+      macd: macd.macd[idx],
+      macd_signal: macd.signal[idx],
+      obv: null,
+      volatility_20d: null,
+      volume_ratio: null,
+    }));
+
+    return {
+      sma50,
+      sma200,
+      ema20,
+      ema50,
+      ema200,
+      bollinger,
+      rsi14,
+      macd,
+      volumeMA,
+      indicatorPoints: fullIndicatorPoints,
+    };
   }, [series]);
+
+  const indMap = useMemo(() => {
+    if (!computedTechnicals) return new Map();
+    return new Map(computedTechnicals.indicatorPoints.map((ind) => [ind.date, ind]));
+  }, [computedTechnicals]);
 
   const handleDownloadCsv = useCallback(() => {
     if (!series || !series.prices.length) return;
@@ -263,7 +318,7 @@ function PriceChartComponent({
       const imgUrl = canvas.toDataURL("image/png");
       const link = document.createElement("a");
       link.href = imgUrl;
-      link.download = `${symbol}_chart_${range}_indiscreener.png`;
+      link.download = `${symbol}_chart_${range}_thescreener.png`;
       link.click();
     } catch {
       // Best effort fallback
@@ -451,15 +506,15 @@ function PriceChartComponent({
       }
     }
 
-    // SMA Overlays
-    if (indicators.sma && series.indicators.length > 0) {
-      const sma50Data = series.indicators
-        .filter((d) => d.sma_50 !== null)
-        .map((d) => ({ time: d.date as Time, value: d.sma_50 as number }));
+    // SMA Overlays (Dynamic Rolling Calculations)
+    if (indicators.sma && computedTechnicals) {
+      const sma50Data = series.prices
+        .map((p, idx) => ({ time: p.date as Time, value: computedTechnicals.sma50[idx] }))
+        .filter((d): d is { time: Time; value: number } => d.value !== null && !isNaN(d.value));
 
-      const sma200Data = series.indicators
-        .filter((d) => d.sma_200 !== null)
-        .map((d) => ({ time: d.date as Time, value: d.sma_200 as number }));
+      const sma200Data = series.prices
+        .map((p, idx) => ({ time: p.date as Time, value: computedTechnicals.sma200[idx] }))
+        .filter((d): d is { time: Time; value: number } => d.value !== null && !isNaN(d.value));
 
       if (sma50Data.length > 0) {
         const sma50Series = chart.addSeries(LineSeries, {
@@ -484,17 +539,17 @@ function PriceChartComponent({
       }
     }
 
-    // EMA Overlays
-    if (indicators.ema && series.indicators.length > 0) {
+    // EMA Overlays (Dynamic Rolling Calculations)
+    if (indicators.ema && computedTechnicals) {
       const emaConfigs = [
-        { field: "ema_20" as const, color: COLORS.ema20, title: "EMA 20" },
-        { field: "ema_50" as const, color: COLORS.ema50, title: "EMA 50" },
-        { field: "ema_200" as const, color: COLORS.ema200, title: "EMA 200" },
+        { data: computedTechnicals.ema20, color: COLORS.ema20, title: "EMA 20" },
+        { data: computedTechnicals.ema50, color: COLORS.ema50, title: "EMA 50" },
+        { data: computedTechnicals.ema200, color: COLORS.ema200, title: "EMA 200" },
       ];
       for (const cfg of emaConfigs) {
-        const data = series.indicators
-          .filter((d) => d[cfg.field] !== null)
-          .map((d) => ({ time: d.date as Time, value: d[cfg.field] as number }));
+        const data = series.prices
+          .map((p, idx) => ({ time: p.date as Time, value: cfg.data[idx] }))
+          .filter((d): d is { time: Time; value: number } => d.value !== null && !isNaN(d.value));
         if (data.length > 0) {
           const s = chart.addSeries(LineSeries, {
             color: cfg.color,
@@ -508,24 +563,51 @@ function PriceChartComponent({
       }
     }
 
-    // Bollinger %B Overlay
-    if (indicators.bollinger && series.indicators.length > 0) {
-      const bData = series.indicators
-        .filter((d) => d.bollinger_pct_b !== null)
-        .map((d) => ({ time: d.date as Time, value: d.bollinger_pct_b as number }));
-      if (bData.length > 0) {
-        const bSeries = chart.addSeries(LineSeries, {
-          color: COLORS.bollinger,
+    // Bollinger Bands Overlays (Upper, Mid, Lower Channels)
+    if (indicators.bollinger && computedTechnicals) {
+      const upperData = series.prices
+        .map((p, idx) => ({ time: p.date as Time, value: computedTechnicals.bollinger.upper[idx] }))
+        .filter((d): d is { time: Time; value: number } => d.value !== null && !isNaN(d.value));
+
+      const lowerData = series.prices
+        .map((p, idx) => ({ time: p.date as Time, value: computedTechnicals.bollinger.lower[idx] }))
+        .filter((d): d is { time: Time; value: number } => d.value !== null && !isNaN(d.value));
+
+      const middleData = series.prices
+        .map((p, idx) => ({ time: p.date as Time, value: computedTechnicals.bollinger.middle[idx] }))
+        .filter((d): d is { time: Time; value: number } => d.value !== null && !isNaN(d.value));
+
+      if (upperData.length > 0) {
+        const uSeries = chart.addSeries(LineSeries, {
+          color: "rgba(240, 180, 41, 0.6)",
+          lineWidth: 1,
+          lineStyle: 2,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          title: "BB Upper",
+        });
+        uSeries.setData(upperData);
+      }
+      if (middleData.length > 0) {
+        const mSeries = chart.addSeries(LineSeries, {
+          color: "rgba(240, 180, 41, 0.8)",
           lineWidth: 1,
           priceLineVisible: false,
           lastValueVisible: false,
-          title: "%B",
-          priceScaleId: "bollinger",
+          title: "BB Mid (20)",
         });
-        bSeries.setData(bData);
-        chart.priceScale("bollinger").applyOptions({
-          scaleMargins: { top: 0.8, bottom: 0 },
+        mSeries.setData(middleData);
+      }
+      if (lowerData.length > 0) {
+        const lSeries = chart.addSeries(LineSeries, {
+          color: "rgba(240, 180, 41, 0.6)",
+          lineWidth: 1,
+          lineStyle: 2,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          title: "BB Lower",
         });
+        lSeries.setData(lowerData);
       }
     }
 
@@ -549,6 +631,7 @@ function PriceChartComponent({
     handleLogicalRangeChange,
     priceMap,
     indMap,
+    computedTechnicals,
   ]);
 
   const isPositiveReturn = (summary?.returnPct ?? 0) >= 0;
@@ -886,7 +969,7 @@ function PriceChartComponent({
           {/* Synchronized RSI (14) Sub-Pane */}
           {indicators.rsi ? (
             <RSIChart
-              indicators={series.indicators}
+              indicators={computedTechnicals?.indicatorPoints ?? series.indicators}
               onLogicalRangeChange={handleLogicalRangeChange}
               logicalRange={syncRange}
             />
@@ -895,7 +978,7 @@ function PriceChartComponent({
           {/* Synchronized MACD Sub-Pane */}
           {indicators.macd ? (
             <MACDChart
-              indicators={series.indicators}
+              indicators={computedTechnicals?.indicatorPoints ?? series.indicators}
               onLogicalRangeChange={handleLogicalRangeChange}
               logicalRange={syncRange}
             />

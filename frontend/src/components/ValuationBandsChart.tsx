@@ -9,7 +9,17 @@ interface ValuationBandsChartProps {
 
 export function ValuationBandsChart({ data }: ValuationBandsChartProps) {
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
-  const { series, median_pe, stdev_pe, current_pe } = data;
+  const [activeRange, setActiveRange] = useState<"1y" | "3y" | "5y" | "max">("1y");
+  const { series: rawSeries, median_pe, stdev_pe, current_pe } = data;
+
+  const series = useMemo(() => {
+    if (!rawSeries || rawSeries.length === 0) return [];
+    if (activeRange === "max") return rawSeries;
+
+    const daysMap = { "1y": 252, "3y": 756, "5y": 1260 };
+    const maxDays = daysMap[activeRange] || 252;
+    return rawSeries.slice(-maxDays);
+  }, [rawSeries, activeRange]);
 
   const chartData = useMemo(() => {
     if (!series || series.length === 0) return null;
@@ -74,58 +84,63 @@ export function ValuationBandsChart({ data }: ValuationBandsChartProps) {
 
   return (
     <div
-      style={{
-        borderRadius: "var(--radius-lg, 12px)",
-        border: "1px solid rgb(var(--color-border))",
-        background: "rgb(var(--color-surface))",
-        padding: "1.25rem",
-        display: "flex",
-        flexDirection: "column",
-        gap: "1rem",
-      }}
+      className="rounded-2xl border border-border bg-surface p-5 sm:p-6 flex flex-col gap-4 shadow-sm"
       data-testid="valuation-bands-chart"
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
         <div>
-          <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "rgb(var(--color-text-primary))" }}>
-            Historical Valuation Bands (+/- 2σ Corridors)
-          </h3>
-          <p style={{ margin: "0.2rem 0 0", fontSize: "0.78rem", color: "rgb(var(--color-text-secondary))" }}>
-            Price overlaid on trailing 1-Year Median P/E ({median_pe}x) and standard deviation channels
+          <div className="flex items-center gap-2">
+            <span className="flex h-2 w-2 rounded-full bg-accent" />
+            <h3 className="font-display text-base font-bold text-text-primary">
+              Historical Valuation Bands (±2σ Corridors)
+            </h3>
+          </div>
+          <p className="text-xs text-text-secondary mt-0.5">
+            Price trajectory overlaid on trailing Median P/E ({median_pe}x) and standard deviation valuation channels
           </p>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", fontSize: "0.8rem" }}>
-          <span style={{ color: "rgb(var(--color-text-secondary))" }}>Current P/E: <strong style={{ color: "rgb(var(--color-text-primary))" }}>{current_pe}x</strong></span>
-          <span style={{ color: "rgb(var(--color-text-secondary))" }}>Median P/E: <strong style={{ color: "rgb(var(--color-text-primary))" }}>{median_pe}x</strong></span>
-          <span style={{ color: "rgb(var(--color-text-secondary))" }}>σ: <strong style={{ color: "rgb(var(--color-text-primary))" }}>{stdev_pe}x</strong></span>
+
+        {/* Controls: Range + Key Ratios */}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1 bg-surface-muted/30 p-1 rounded-lg border border-border">
+            {(["1y", "3y", "5y", "max"] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setActiveRange(r)}
+                className={`rounded px-2.5 py-0.5 text-xs font-semibold uppercase transition-all ${
+                  activeRange === r
+                    ? "bg-elevated text-accent font-bold shadow-sm"
+                    : "text-text-secondary hover:text-text-primary"
+                }`}
+              >
+                {r.toUpperCase()}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-text-secondary">Current P/E: <strong className="text-text-primary font-mono">{current_pe}x</strong></span>
+            <span className="text-text-secondary">Median P/E: <strong className="text-text-primary font-mono">{median_pe}x</strong></span>
+            <span className="text-text-secondary">σ: <strong className="text-text-primary font-mono">{stdev_pe}x</strong></span>
+          </div>
         </div>
       </div>
 
       {activePoint && (
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "1rem",
-            padding: "0.5rem 0.75rem",
-            borderRadius: "6px",
-            background: "rgb(var(--color-base))",
-            border: "1px solid rgb(var(--color-border))",
-            fontSize: "0.75rem",
-          }}
-        >
-          <span>Date: <strong>{activePoint.date}</strong></span>
-          <span>Close Price: <strong style={{ color: "rgb(var(--color-accent))" }}>₹{activePoint.close.toFixed(2)}</strong></span>
-          <span>Median Band: <strong>₹{activePoint.pe_median_line.toFixed(2)}</strong></span>
-          <span>+2σ Upper: <strong style={{ color: "rgb(var(--color-loss))" }}>₹{activePoint.pe_plus_2sd.toFixed(2)}</strong></span>
-          <span>-2σ Lower: <strong style={{ color: "rgb(var(--color-gain))" }}>₹{activePoint.pe_minus_2sd.toFixed(2)}</strong></span>
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4 p-2.5 rounded-lg bg-base border border-border text-xs">
+          <span>Date: <strong className="font-mono">{activePoint.date}</strong></span>
+          <span>Close: <strong className="font-mono text-accent">₹{activePoint.close.toFixed(2)}</strong></span>
+          <span>Median Band: <strong className="font-mono text-text-primary">₹{activePoint.pe_median_line.toFixed(2)}</strong></span>
+          <span>+2σ (Overvalued): <strong className="font-mono text-loss">₹{activePoint.pe_plus_2sd.toFixed(2)}</strong></span>
+          <span>-2σ (Undervalued): <strong className="font-mono text-gain">₹{activePoint.pe_minus_2sd.toFixed(2)}</strong></span>
         </div>
       )}
 
-      <div style={{ width: "100%", overflowX: "auto" }}>
+      <div className="w-full overflow-x-auto">
         <svg
           viewBox={`0 0 ${chartData.width} ${chartData.height}`}
-          style={{ width: "100%", height: "auto", minWidth: "500px", display: "block" }}
+          className="w-full h-auto min-w-[500px] block"
           onMouseMove={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
             const mouseX = e.clientX - rect.left;
@@ -162,18 +177,18 @@ export function ValuationBandsChart({ data }: ValuationBandsChartProps) {
         </svg>
       </div>
 
-      <div style={{ display: "flex", justifyContent: "center", gap: "1.25rem", fontSize: "0.72rem", color: "rgb(var(--color-text-secondary))", flexWrap: "wrap" }}>
-        <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-          <span style={{ width: "12px", height: "2px", background: "rgb(var(--color-accent))" }} /> Close Price
+      <div className="flex justify-center gap-4 sm:gap-6 text-xs text-text-secondary flex-wrap border-t border-border/50 pt-2">
+        <span className="flex items-center gap-1.5">
+          <span className="w-3 h-0.5 bg-accent" /> Close Price
         </span>
-        <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-          <span style={{ width: "12px", height: "2px", background: "rgb(var(--color-accent-muted))" }} /> Median PE Multiple
+        <span className="flex items-center gap-1.5">
+          <span className="w-3 h-0.5 bg-accent-muted" /> Median PE Multiple
         </span>
-        <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-          <span style={{ width: "12px", height: "2px", background: "rgb(var(--color-loss))" }} /> +2σ Overvalued Channel
+        <span className="flex items-center gap-1.5">
+          <span className="w-3 h-0.5 bg-loss" /> +2σ Overvalued Channel
         </span>
-        <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-          <span style={{ width: "12px", height: "2px", background: "rgb(var(--color-gain))" }} /> -2σ Undervalued Channel
+        <span className="flex items-center gap-1.5">
+          <span className="w-3 h-0.5 bg-gain" /> -2σ Undervalued Channel
         </span>
       </div>
     </div>

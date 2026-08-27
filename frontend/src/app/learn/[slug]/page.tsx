@@ -27,9 +27,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title: article.title,
     description: `${article.title} — Comprehensive educational guide on Indian stock market fundamentals. Informational only, not investment advice.`,
     openGraph: {
-      title: `${article.title} · IndiScreener Academy`,
+      title: `${article.title} · TheScreener Academy`,
       description: `Comprehensive educational guide on ${article.title.toLowerCase()}.`,
-      url: `https://indiscreener.com/learn/${slug}`,
+      url: `https://thescreener.com/learn/${slug}`,
       type: "article",
     },
   };

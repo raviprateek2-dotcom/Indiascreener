@@ -60,7 +60,7 @@ export async function generateMetadata({
       title: `${company.name} (${company.symbol})`,
       description,
       type: "website",
-      siteName: "IndiScreener",
+      siteName: "TheScreener",
       locale: "en_IN",
     },
     twitter: {

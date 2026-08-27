@@ -4,7 +4,7 @@ import { FundOverlapXRay } from "@/components/FundOverlapXRay";
 import { Disclaimer } from "@/components/Disclaimer";
 
 export const metadata: Metadata = {
-  title: "Mutual Fund Portfolio Overlap X-Ray | Indiscreener",
+  title: "Mutual Fund Portfolio Overlap X-Ray | TheScreener",
   description:
     "Analyze mutual fund portfolio overlap %, common stock holdings, and market cap tier allocation drift across major Indian AMCs.",
 };

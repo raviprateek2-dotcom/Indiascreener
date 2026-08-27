@@ -3,9 +3,9 @@ import Link from "next/link";
 import { Disclaimer } from "@/components/Disclaimer";
 
 export const metadata: Metadata = {
-  title: "About the Project",
+  title: "About the Project · TheScreener",
   description:
-    "Why IndiScreener was built: creating an uncompromising, high-speed, zero-clutter financial screening platform for Indian equity markets.",
+    "Why TheScreener was built: creating an uncompromising, high-speed, zero-clutter financial screening platform for Indian equity markets.",
 };
 
 export default function AboutPage() {
@@ -19,7 +19,7 @@ export default function AboutPage() {
           Building the Screen We Always Wanted
         </h1>
         <p className="text-body text-text-secondary leading-relaxed text-lg">
-          IndiScreener was born from a fundamental frustration with modern retail investing tools:
+          TheScreener was born from a fundamental frustration with modern retail investing tools:
           bloated interfaces, algorithmic noise, hidden assumptions, and slow, ad-ridden platforms.
           We set out to build the antithesis — an uncompromising, high-speed terminal for Indian equities.
         </p>
@@ -86,7 +86,7 @@ export default function AboutPage() {
             The Architecture Behind It
           </h2>
           <p className="text-body text-text-secondary leading-relaxed">
-            IndiScreener is engineered with a battle-tested stack:
+            TheScreener is engineered with a battle-tested stack:
           </p>
           <ul className="flex flex-col gap-3 pl-4 border-l-2 border-border text-body text-text-secondary">
             <li>

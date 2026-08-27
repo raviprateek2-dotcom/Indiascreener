@@ -3,7 +3,7 @@ import Link from "next/link";
 import { SipCalculator } from "@/components/SipCalculator";
 
 export const metadata: Metadata = {
-  title: "Step-Up SIP & Wealth Compounder Calculator | Indiscreener",
+  title: "Step-Up SIP & Wealth Compounder Calculator | TheScreener",
   description:
     "Simulate monthly SIPs, annual step-up compounding, retirement wealth goals, FY26 LTCG tax deductions, and inflation-discounted real wealth.",
 };

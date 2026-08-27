@@ -161,7 +161,7 @@ export function FactsheetModal({ company, forensics, valuation }: FactsheetModal
             )}
 
             <div className="text-[11px] text-text-secondary border-t border-border pt-3">
-              Indiscreener Institutional Platform • For informational and educational research purposes only. Not SEBI investment advice.
+              TheScreener Institutional Platform • For informational and educational research purposes only. Not SEBI investment advice.
             </div>
           </div>
         </div>

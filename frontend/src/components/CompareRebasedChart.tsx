@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { RebasedCompareResponse } from "@/lib/types";
 
 interface CompareRebasedChartProps {
@@ -19,8 +20,20 @@ const PALETTE = [
 ];
 
 export function CompareRebasedChart({ data, onRangeChange, activeRange = "1y" }: CompareRebasedChartProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const { timeline, symbols, returns } = data;
+
+  const handleRange = (key: string) => {
+    if (onRangeChange) {
+      onRangeChange(key);
+    } else {
+      const params = new URLSearchParams(searchParams?.toString() ?? "");
+      params.set("range", key);
+      router.push(`/compare?${params.toString()}`);
+    }
+  };
 
   const ranges = [
     { key: "1m", label: "1M" },
@@ -114,24 +127,22 @@ export function CompareRebasedChart({ data, onRangeChange, activeRange = "1y" }:
           </p>
         </div>
 
-        {onRangeChange && (
-          <div className="inline-flex rounded-lg border border-border bg-base p-1 gap-1">
-            {ranges.map((r) => (
-              <button
-                key={r.key}
-                type="button"
-                onClick={() => onRangeChange(r.key)}
-                className={`px-2.5 py-1 rounded text-xs font-semibold transition-all press-scale ${
-                  activeRange === r.key
-                    ? "bg-accent text-accent-contrast shadow-xs"
-                    : "text-text-secondary hover:text-text-primary"
-                }`}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="inline-flex rounded-lg border border-border bg-base p-1 gap-1">
+          {ranges.map((r) => (
+            <button
+              key={r.key}
+              type="button"
+              onClick={() => handleRange(r.key)}
+              className={`px-2.5 py-1 rounded text-xs font-semibold transition-all press-scale ${
+                activeRange === r.key
+                  ? "bg-accent text-accent-contrast shadow-xs font-bold"
+                  : "text-text-secondary hover:text-text-primary"
+              }`}
+            >
+              {r.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">

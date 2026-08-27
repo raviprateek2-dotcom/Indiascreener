@@ -4,7 +4,7 @@
  * Toast notification container powered by sonner.
  *
  * Automatically syncs with ThemeProvider's resolved theme and styles
- * toasts using IndiScreener's design system tokens (dual palette, WCAG contrast).
+ * toasts using TheScreener's design system tokens (dual palette, WCAG contrast).
  */
 
 import { Toaster as SonnerToaster } from "sonner";

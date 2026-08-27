@@ -10,7 +10,7 @@ beforeEach(() => {
 describe("OnboardingBanner", () => {
   it("shows on a first visit", () => {
     render(<OnboardingBanner />);
-    expect(screen.getByRole("note", { name: "Welcome to IndiScreener" })).toBeInTheDocument();
+    expect(screen.getByRole("note", { name: "Welcome to TheScreener" })).toBeInTheDocument();
   });
 
   it("is not a modal -- no overlay, dismiss is a real button", () => {

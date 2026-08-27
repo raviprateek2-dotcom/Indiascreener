@@ -82,7 +82,7 @@ export default function AccountPage() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "indiscreener-data-export.json";
+      link.download = "thescreener-data-export.json";
       link.click();
       URL.revokeObjectURL(url);
     } catch {

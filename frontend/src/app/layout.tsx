@@ -35,14 +35,15 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://indiscreener.com"),
+  metadataBase: new URL("https://thescreener.com"),
   title: {
-    default: "IndiScreener — Financial Intelligence for Indian Markets",
-    template: "%s · IndiScreener",
+    default: "TheScreener — Financial Intelligence for Indian Markets",
+    template: "%s · TheScreener",
   },
   description:
     "Fundamental and technical stock screening, financial statements, and valuation analytics for 1,000 Indian listed companies. Pure signal, zero clutter.",
   keywords: [
+    "TheScreener",
     "Stock Screener India",
     "Nifty 500",
     "Nifty 1000",
@@ -53,27 +54,27 @@ export const metadata: Metadata = {
     "Technical Indicators",
     "Financial Ratios",
   ],
-  authors: [{ name: "IndiScreener Team" }],
-  creator: "IndiScreener",
-  publisher: "IndiScreener",
+  authors: [{ name: "TheScreener Team" }],
+  creator: "TheScreener",
+  publisher: "TheScreener",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "IndiScreener",
+    title: "TheScreener",
   },
   openGraph: {
-    title: "IndiScreener — Financial Intelligence for Indian Markets",
+    title: "TheScreener — Financial Intelligence for Indian Markets",
     description:
       "Fundamental and technical stock screening, financial statements, and valuation analytics for 1,000 Indian listed companies.",
-    url: "https://indiscreener.com",
-    siteName: "IndiScreener",
+    url: "https://thescreener.com",
+    siteName: "TheScreener",
     locale: "en_IN",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "IndiScreener — Financial Intelligence for Indian Markets",
+    title: "TheScreener — Financial Intelligence for Indian Markets",
     description:
       "Fundamental and technical stock screening, financial statements, and valuation analytics for 1,000 Indian listed companies.",
   },
@@ -150,7 +151,7 @@ export default function RootLayout({
             <div className="flex min-h-screen flex-col">
               <OfflineBanner />
               <SiteHeader />
-              <div id="main-content" className="flex-1 w-full pb-12 lg:pb-0">{children}</div>
+              <div id="main-content" className="flex-1 w-full">{children}</div>
               <Footer />
               <MobileBottomNav />
             </div>

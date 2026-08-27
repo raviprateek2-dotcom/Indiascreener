@@ -79,7 +79,6 @@ function validate<T>(payload: unknown, schema: z.ZodTypeAny | undefined, path: s
     if (!result.success) {
       const message = `Response for "${path}" did not match its schema (returning raw payload)`;
       if (process.env.NODE_ENV !== "production") {
-        // eslint-disable-next-line no-console
         console.error(message, result.error.issues);
       }
       Sentry.captureException(new Error(message), {

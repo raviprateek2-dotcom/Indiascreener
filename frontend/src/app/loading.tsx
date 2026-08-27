@@ -16,7 +16,7 @@ export default function HomeLoading() {
       <header className="flex flex-col items-center gap-4 pb-12 pt-6 text-center">
         <div className="flex flex-col gap-2">
           <h1 className="font-display text-hero text-text-primary">
-            IndiScreener
+            TheScreener
           </h1>
           <p className="text-body text-text-secondary max-w-2xl">
             Fundamental and technical screening for 1,000 listed companies.

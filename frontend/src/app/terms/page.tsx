@@ -3,9 +3,9 @@ import Link from "next/link";
 import { Disclaimer } from "@/components/Disclaimer";
 
 export const metadata: Metadata = {
-  title: "Terms of Service",
+  title: "Terms of Service · TheScreener",
   description:
-    "Terms and conditions for using IndiScreener. Fundamental financial research and screening platform.",
+    "Terms and conditions for using TheScreener. Fundamental financial research and screening platform.",
 };
 
 export default function TermsPage() {
@@ -14,7 +14,7 @@ export default function TermsPage() {
       <header className="flex flex-col gap-2 border-b border-border pb-8">
         <h1 className="font-display text-hero text-text-primary">Terms of Service</h1>
         <p className="text-body text-text-secondary">
-          Last updated: August 16, 2026. Please read these terms carefully before using IndiScreener.
+          Last updated: August 27, 2026. Please read these terms carefully before using TheScreener.
         </p>
       </header>
 
@@ -22,11 +22,11 @@ export default function TermsPage() {
         <section className="flex flex-col gap-3">
           <h2 className="font-display text-section-heading text-text-primary">1. Informational Purposes Only</h2>
           <p>
-            IndiScreener is an analytical and educational platform designed to help users filter, analyze, and
+            TheScreener is an analytical and educational platform designed to help users filter, analyze, and
             visualize publicly reported financial and market data.
           </p>
           <p className="font-medium text-text-primary">
-            IndiScreener is not a SEBI-registered investment advisor or research analyst. No content, calculations,
+            TheScreener is not a SEBI-registered investment advisor or research analyst. No content, calculations,
             metrics, or screen results on this website constitute financial, investment, legal, or tax advice.
           </p>
         </section>
@@ -53,7 +53,7 @@ export default function TermsPage() {
         <section className="flex flex-col gap-3">
           <h2 className="font-display text-section-heading text-text-primary">4. Limitation of Liability</h2>
           <p>
-            Under no circumstances shall IndiScreener or its contributors be held liable for any direct, indirect,
+            Under no circumstances shall TheScreener or its contributors be held liable for any direct, indirect,
             incidental, or consequential investment losses resulting from the use of or inability to use this platform.
           </p>
         </section>

@@ -120,7 +120,7 @@ function DuPontBreakdownComponent({ dupont }: { dupont: DuPont | null }) {
           value={formatPercent(dupont.net_margin_pct)}
           subtext="Net Profit generated per ₹100 of revenue (Profitability)"
           badgeText="Profitability"
-          color="#10B981"
+          color="rgb(var(--color-gain))"
         />
 
         <Operator symbol="×" />
@@ -130,7 +130,7 @@ function DuPontBreakdownComponent({ dupont }: { dupont: DuPont | null }) {
           value={formatRatio(dupont.asset_turnover)}
           subtext="Revenue generated per ₹1 of total assets (Capital Efficiency)"
           badgeText="Efficiency"
-          color="#6366F1"
+          color="rgb(var(--color-info))"
         />
 
         <Operator symbol="×" />
@@ -140,7 +140,7 @@ function DuPontBreakdownComponent({ dupont }: { dupont: DuPont | null }) {
           value={formatRatio(dupont.equity_multiplier)}
           subtext="Total assets supported per ₹1 of shareholder equity (Leverage)"
           badgeText="Leverage"
-          color="#F0B429"
+          color="rgb(var(--color-accent))"
         />
 
         <Operator symbol="=" />

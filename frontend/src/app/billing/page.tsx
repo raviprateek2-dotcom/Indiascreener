@@ -118,7 +118,7 @@ export default function BillingPage() {
       const options = {
         key: razorpay_key_id,
         subscription_id,
-        name: "IndiScreener",
+        name: "TheScreener",
         description: "Pro Plan - Monthly",
         handler: () => {
           router.push("/billing?success=1");
@@ -143,7 +143,7 @@ export default function BillingPage() {
       const options = {
         key: razorpay_key_id,
         subscription_id,
-        name: "IndiScreener",
+        name: "TheScreener",
         description: "Pro Plan - Monthly",
         handler: () => {
           router.push("/billing?success=1");

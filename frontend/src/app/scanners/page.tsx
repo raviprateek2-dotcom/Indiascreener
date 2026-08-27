@@ -3,7 +3,7 @@ import { TechnicalScannersPanel } from "@/components/TechnicalScannersPanel";
 import { Disclaimer } from "@/components/Disclaimer";
 
 export const metadata: Metadata = {
-  title: "Technical Scanners | Indiscreener",
+  title: "Technical Scanners | TheScreener",
   description:
     "Institutional technical scanners calculated against daily OHLCV and indicator snapshots across 1,000 Indian equities.",
 };

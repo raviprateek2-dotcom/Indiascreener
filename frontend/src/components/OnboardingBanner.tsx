@@ -66,7 +66,7 @@ export function OnboardingBanner() {
       variant="default"
       padding="md"
       role="note"
-      aria-label="Welcome to IndiScreener"
+      aria-label="Welcome to TheScreener"
       className="mb-6 border-accent/40 bg-accent/5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
     >
       <div className="flex items-start gap-3 flex-1">
@@ -76,14 +76,14 @@ export function OnboardingBanner() {
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
             <span className="font-bold text-sm text-text-primary">
-              Welcome to IndiScreener
+              Welcome to TheScreener
             </span>
             <Badge variant="accent" size="sm">
               Quick Guide
             </Badge>
           </div>
           <p className="text-xs text-text-secondary leading-relaxed">
-            IndiScreener screens 1,000 listed companies by fundamentals and
+            TheScreener screens 1,000 listed companies by fundamentals and
             technicals. New to a metric? Look for the{" "}
             <span aria-hidden="true" className="font-semibold text-text-primary">ⓘ</span> next to it, or visit{" "}
             <Link

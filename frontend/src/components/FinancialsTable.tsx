@@ -16,6 +16,7 @@ import { CompoundedGrowth } from "./financials/CompoundedGrowth";
 import { FinancialsCardView } from "./financials/FinancialsCardView";
 import { FinancialsPeriodTable } from "./financials/FinancialsPeriodTable";
 import { RevenueWaterfall } from "./financials/RevenueWaterfall";
+import { CashFlowWaterfall } from "./financials/CashFlowWaterfall";
 import {
   ANNUAL_ROWS,
   BALANCE_SHEET_ROWS,
@@ -239,6 +240,7 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
                 caption="Balance sheet by fiscal year"
                 isCommonSize={isCommonSize}
               />
+              <CashFlowWaterfall annual={financials.annual} />
               <FinancialSection
                 title="Cash flow"
                 rows={CASH_FLOW_ROWS}

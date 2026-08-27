@@ -7,6 +7,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: ["/api/", "/admin/", "/account/"],
     },
-    sitemap: "https://indiscreener.com/sitemap.xml",
+    sitemap: "https://thescreener.com/sitemap.xml",
   };
 }

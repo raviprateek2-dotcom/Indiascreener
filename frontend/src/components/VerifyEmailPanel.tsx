@@ -117,7 +117,7 @@ export function VerifyEmailPanel() {
           href="/"
           className="text-body text-text-primary underline decoration-border underline-offset-4 hover:decoration-accent"
         >
-          Continue to IndiScreener
+          Continue to TheScreener
         </Link>
       )}
     </div>

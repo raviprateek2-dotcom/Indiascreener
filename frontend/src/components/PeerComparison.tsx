@@ -78,8 +78,8 @@ export function PeerComparison({
   const sortedPeers = useMemo(() => {
     if (!peers || peers.length === 0) return [];
     return [...peers].sort((a, b) => {
-      let aVal = a[sortField] ?? -Infinity;
-      let bVal = b[sortField] ?? -Infinity;
+      const aVal = a[sortField] ?? -Infinity;
+      const bVal = b[sortField] ?? -Infinity;
       if (sortAsc) {
         return aVal > bVal ? 1 : -1;
       }

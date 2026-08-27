@@ -171,7 +171,7 @@ export function LandingPage({
             Engineered for Serious Indian Investors
           </h2>
           <p className="text-xs text-text-secondary">
-            How IndiScreener compares with popular Indian retail platforms.
+            How TheScreener compares with popular Indian retail platforms.
           </p>
           <Link
             href="/about#methodology-heading"
@@ -183,11 +183,11 @@ export function LandingPage({
 
         <Card variant="default" padding="none" className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead className="bg-elevated/80 border-b border-border text-left text-xs uppercase tracking-wider text-text-secondary">
+            <table className="w-full text-left">
+              <thead className="bg-elevated/50 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
                 <tr>
-                  <th className="py-3 px-4">Feature / Capability</th>
-                  <th className="py-3 px-4 text-accent font-bold">IndiScreener</th>
+                  <th className="py-3 px-4">Analytical Feature</th>
+                  <th className="py-3 px-4 text-accent font-bold">TheScreener</th>
                   <th className="py-3 px-4">Screener.in</th>
                   <th className="py-3 px-4">Tickertape</th>
                 </tr>

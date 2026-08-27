@@ -3,9 +3,9 @@ import Link from "next/link";
 import { Disclaimer } from "@/components/Disclaimer";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy",
+  title: "Privacy Policy · TheScreener",
   description:
-    "Privacy policy and data protection practices for IndiScreener. We respect your privacy and collect minimal data.",
+    "Privacy policy and data protection practices for TheScreener. We respect your privacy and collect minimal data.",
 };
 
 export default function PrivacyPage() {
@@ -14,7 +14,7 @@ export default function PrivacyPage() {
       <header className="flex flex-col gap-2 border-b border-border pb-8">
         <h1 className="font-display text-hero text-text-primary">Privacy Policy</h1>
         <p className="text-body text-text-secondary">
-          Last updated: August 16, 2026. Your privacy is paramount.
+          Last updated: August 27, 2026. Your privacy is paramount.
         </p>
       </header>
 
@@ -22,7 +22,7 @@ export default function PrivacyPage() {
         <section className="flex flex-col gap-3">
           <h2 className="font-display text-section-heading text-text-primary">1. Our Privacy Philosophy</h2>
           <p>
-            IndiScreener is built on a minimal-data paradigm. We do not sell your personal data, we do not track you
+            TheScreener is built on a minimal-data paradigm. We do not sell your personal data, we do not track you
             across the web, and we do not use third-party advertising trackers.
           </p>
         </section>

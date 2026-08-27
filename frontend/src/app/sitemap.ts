@@ -5,7 +5,7 @@ import { createStockSlug } from "@/lib/slugify";
 export const revalidate = 3600; // Re-generate sitemap every hour
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = "https://indiscreener.com";
+  const baseUrl = "https://thescreener.com";
 
   // Static core routes
   const routes: MetadataRoute.Sitemap = [

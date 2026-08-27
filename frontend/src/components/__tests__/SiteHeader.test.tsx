@@ -75,7 +75,7 @@ describe("SiteHeader", () => {
     renderHeader();
     await waitFor(() => expect(mocks.fetchCurrentUser).toHaveBeenCalled());
 
-    expect(screen.getByText("IndiScreener")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /The.*Screener/i })).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Markets" }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: "Screener" }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: "Community" }).length).toBeGreaterThan(0);

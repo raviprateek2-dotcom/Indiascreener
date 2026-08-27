@@ -161,7 +161,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           />
           <div className="flex flex-col">
             <span className="text-body text-text-secondary">
-              I understand IndiScreener is an informational tool, not investment
+              I understand TheScreener is an informational tool, not investment
               advice, and I agree to my account data being stored so the service
               can work.
             </span>

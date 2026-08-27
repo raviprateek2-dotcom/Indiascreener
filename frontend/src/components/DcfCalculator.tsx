@@ -75,7 +75,7 @@ export function DcfCalculator({ initialData, symbol }: DcfCalculatorProps) {
   }, [wacc, growth5Y, terminalGrowth, baseFcf, cmp, dcf]);
 
   const handleCopySummary = () => {
-    const summaryText = `[IndiScreener DCF Valuation: ${symbol || "Company"}]
+    const summaryText = `[TheScreener DCF Valuation: ${symbol || "Company"}]
 Current Market Price: ₹${cmp.toFixed(1)}
 DCF Intrinsic Fair Value: ₹${fairValue.toFixed(1)} (${marginOfSafety >= 0 ? `+${marginOfSafety.toFixed(1)}% Margin of Safety` : `${marginOfSafety.toFixed(1)}% Premium`})
 Valuation Verdict: ${verdict}

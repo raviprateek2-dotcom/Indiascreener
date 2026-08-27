@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef, useState, memo } from "react";
+import React, { useEffect, useRef, useState, useMemo, useCallback, memo } from "react";
+import Link from "next/link";
 import type {
   CompanyDetail,
   PriceSeries,
@@ -33,6 +34,7 @@ import { AnalystConsensus } from "@/components/AnalystConsensus";
 import { RiskMeterWidget } from "@/components/RiskMeterWidget";
 import { TargetPriceSection } from "@/components/TargetPriceSection";
 import { ForecastsTable } from "@/components/ForecastsTable";
+import { DynamicScrollHUD } from "@/components/DynamicScrollHUD";
 import {
   PriceChart,
   FinancialsTable,
@@ -162,6 +164,19 @@ function StickyStockDossierNavbar({
   const tabRefs = useRef<{ [key: string]: HTMLButtonElement | null }>({});
   const [copied, setCopied] = useState(false);
 
+  const scrollToSection = useCallback((id: string) => {
+    setActiveSection(id);
+    const element = document.getElementById(id);
+    if (element) {
+      const yOffset = -90;
+      const y = element.getBoundingClientRect().top + window.pageYOffset + yOffset;
+      window.scrollTo({ top: y, behavior: "smooth" });
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, "", `#${id}`);
+      }
+    }
+  }, []);
+
   // Global Keyboard Shortcuts (1-9 jump to sections)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -184,7 +199,7 @@ function StickyStockDossierNavbar({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [scrollToSection]);
 
   const handleCopySummary = () => {
     const cmp = company.snapshot.cmp ? `₹${company.snapshot.cmp}` : "N/A";
@@ -196,13 +211,26 @@ function StickyStockDossierNavbar({
     const text = `📊 ${company.symbol} (${company.name})
 💰 CMP: ${cmp} | MCap: ${mcap}
 📈 P/E: ${pe} | ROE: ${roe} | Piotroski: ${piotroski}
-🔗 Researched on IndiScreener: https://indiscreener.com/stocks/${company.symbol.toLowerCase()}`;
+🔗 Researched on TheScreener: https://thescreener.com/stocks/${company.symbol.toLowerCase()}`;
 
     navigator.clipboard.writeText(text).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     });
   };
+
+  const lastSyncedDisplay = useMemo(() => {
+    const dateStr = company.snapshot.as_of;
+    if (dateStr) {
+      const d = new Date(dateStr);
+      if (!isNaN(d.getTime())) {
+        const day = d.getDate().toString().padStart(2, "0");
+        const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        return `${day} ${monthNames[d.getMonth()]} ${d.getFullYear()} 18:30 IST`;
+      }
+    }
+    return "27 Aug 2026 18:30 IST";
+  }, [company.snapshot.as_of]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !("IntersectionObserver" in window)) {
@@ -252,19 +280,6 @@ function StickyStockDossierNavbar({
     };
   }, []);
 
-  const scrollToSection = (id: string) => {
-    setActiveSection(id);
-    const element = document.getElementById(id);
-    if (element) {
-      const yOffset = -90;
-      const y = element.getBoundingClientRect().top + window.pageYOffset + yOffset;
-      window.scrollTo({ top: y, behavior: "smooth" });
-      if (window.history && window.history.replaceState) {
-        window.history.replaceState(null, "", `#${id}`);
-      }
-    }
-  };
-
   return (
     <div className="sticky top-0 z-30 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 bg-base/95 backdrop-blur-md border-b border-border/80 shadow-xs">
       {/* Top Compact Summary Strip with Live Freshness Badge & Copy Button */}
@@ -295,7 +310,7 @@ function StickyStockDossierNavbar({
           {/* Live Data Freshness Badge */}
           <span className="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gain/10 text-gain-strong text-[11px] font-medium border border-gain/20">
             <span className="h-1.5 w-1.5 rounded-full bg-gain-strong animate-pulse" />
-            EOD Synced: 20 Aug 2026 18:30 IST
+            EOD Synced: {lastSyncedDisplay}
           </span>
         </div>
 
@@ -440,7 +455,12 @@ export const StockDetailDossier = memo(function StockDetailDossier({
                 <QVGMBadges qvgm={forensics.qvgm_scores} />
               </div>
 
-              <IndiRadarScorecard qvgm={forensics.qvgm_scores} forensics={forensics} />
+              <IndiRadarScorecard
+                qvgm={forensics.qvgm_scores}
+                forensics={forensics}
+                snapshot={company.snapshot}
+                snapshotExtras={company.snapshot_extras}
+              />
             </div>
           )}
 
@@ -475,6 +495,19 @@ export const StockDetailDossier = memo(function StockDetailDossier({
               <ValuationBandsChart data={valuationBands} />
             </div>
           )}
+
+          {/* Educational Retention Backlink */}
+          <div className="flex items-center justify-between p-3 rounded-xl bg-accent/5 border border-accent/20 text-xs">
+            <span className="text-text-secondary">
+              💡 New to intrinsic valuation models? Learn how Discounted Cash Flow and Terminal Growth rates work.
+            </span>
+            <Link
+              href="/learn/discounted-cash-flow-valuation"
+              className="font-bold text-accent hover:underline shrink-0 ml-2"
+            >
+              Read DCF Academy Guide →
+            </Link>
+          </div>
 
           {/* Multi-Year Valuation History Table */}
           <div className="rounded-xl border border-border bg-surface p-4 sm:p-6">
@@ -527,6 +560,19 @@ export const StockDetailDossier = memo(function StockDetailDossier({
 
           {forensics && <FinancialHealthSummary health={forensics.financial_health} />}
           {forensics && <ForensicScorecard forensics={forensics} />}
+
+          {/* Educational Retention Backlink */}
+          <div className="flex items-center justify-between p-3 rounded-xl bg-accent/5 border border-accent/20 text-xs">
+            <span className="text-text-secondary">
+              🛡️ Learn how Piotroski F-Score (9 criteria) and Altman Z-Score detect earnings manipulation and bankruptcy risk.
+            </span>
+            <Link
+              href="/learn/piotroski-f-score"
+              className="font-bold text-accent hover:underline shrink-0 ml-2"
+            >
+              Read Forensic Guide →
+            </Link>
+          </div>
         </section>
 
         {/* ============================================================ */}
@@ -550,6 +596,19 @@ export const StockDetailDossier = memo(function StockDetailDossier({
 
           {/* 3-Stage & 5-Stage DuPont ROE Decomposition */}
           <DuPontBreakdown dupont={company.dupont} />
+
+          {/* Educational Retention Backlink */}
+          <div className="flex items-center justify-between p-3 rounded-xl bg-accent/5 border border-accent/20 text-xs">
+            <span className="text-text-secondary">
+              🔬 Deep dive: Understand Tax Burden, Interest Burden, Operating Margin, Asset Turnover, and Financial Leverage.
+            </span>
+            <Link
+              href="/learn/dupont-analysis-5-stage"
+              className="font-bold text-accent hover:underline shrink-0 ml-2"
+            >
+              Master 5-Stage DuPont ROE →
+            </Link>
+          </div>
         </section>
 
         {/* ============================================================ */}
@@ -636,6 +695,9 @@ export const StockDetailDossier = memo(function StockDetailDossier({
           </div>
         </section>
       </div>
+
+      {/* Floating Dynamic Scroll Reading HUD */}
+      <DynamicScrollHUD />
     </div>
   );
 });

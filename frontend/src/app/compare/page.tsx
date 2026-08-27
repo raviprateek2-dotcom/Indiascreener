@@ -28,7 +28,7 @@ type PageProps = {
 };
 
 export const metadata: Metadata = {
-  title: "Compare Companies Studio — IndiScreener",
+  title: "Compare Companies Studio — TheScreener",
   description:
     "Compare fundamentals, valuation multiples, and normalized performance for 2 to 4 listed Indian companies side by side.",
 };

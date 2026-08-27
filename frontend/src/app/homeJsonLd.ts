@@ -11,8 +11,8 @@ export function getHomeJsonLd() {
   const organizationLd = {
     "@context": "https://schema.org",
     "@type": "Organization",
-    name: "IndiScreener",
-    url: "https://indiscreener.com",
+    name: "TheScreener",
+    url: "https://thescreener.com",
     description:
       "Fundamental and technical stock screening, financial statements, and valuation analytics for 1,000 Indian listed companies.",
   };
@@ -20,8 +20,8 @@ export function getHomeJsonLd() {
   const webAppLd = {
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    name: "IndiScreener",
-    url: "https://indiscreener.com",
+    name: "TheScreener",
+    url: "https://thescreener.com",
     applicationCategory: "FinanceApplication",
     operatingSystem: "Web",
   };

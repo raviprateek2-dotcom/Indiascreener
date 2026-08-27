@@ -175,7 +175,14 @@ export function StockDetailTabs({
           {analyst?.target_price && (
             <TargetPriceSection targetPrice={analyst.target_price} cmp={company.snapshot?.cmp} />
           )}
-          {forensics && <IndiRadarScorecard qvgm={forensics.qvgm_scores} forensics={forensics} />}
+          {forensics && (
+            <IndiRadarScorecard
+              qvgm={forensics.qvgm_scores}
+              forensics={forensics}
+              snapshot={company.snapshot}
+              snapshotExtras={company.snapshot_extras}
+            />
+          )}
           {forensics && <QVGMBadges qvgm={forensics.qvgm_scores} />}
           {forensics && <FinancialHealthSummary health={forensics.financial_health} />}
           <SnapshotExtrasSection extras={company.snapshot_extras} />

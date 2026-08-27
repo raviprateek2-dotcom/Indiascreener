@@ -149,7 +149,7 @@ function PriceChartComponent({
   const { resolved } = useTheme();
 
   const [range, setRange] = useState<PriceRange>("1y");
-  const [chartType, setChartType] = useState<ChartType>("candles");
+  const [chartType, setChartType] = useState<ChartType>("area");
   const [isLogScale, setIsLogScale] = useState<boolean>(false);
   const [showBenchmark, setShowBenchmark] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);

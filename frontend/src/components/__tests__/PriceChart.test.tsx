@@ -138,7 +138,14 @@ describe("PriceChart", () => {
     expect(screen.queryByText(/closing-price line/i)).not.toBeInTheDocument();
   });
 
-  it("never builds a candlestick series from close-only rows", () => {
+  it("defaults to AreaSeries in Area mode", () => {
+    addSeries.mockClear();
+    renderChart(<PriceChart symbol="ZQTEST" initialSeries={makePriceSeries()} />);
+    const kinds = addSeries.mock.calls.map((call) => call[0]);
+    expect(kinds).toContain("AreaSeries");
+  });
+
+  it("never builds a candlestick series from close-only rows when in candlestick mode", () => {
     addSeries.mockClear();
     renderChart(
       <PriceChart
@@ -152,14 +159,16 @@ describe("PriceChart", () => {
         })}
       />,
     );
+    fireEvent.click(screen.getByRole("button", { name: /candlestick mode/i }));
     const kinds = addSeries.mock.calls.map((call) => call[0]);
     expect(kinds).toContain("LineSeries");
     expect(kinds).not.toContain("CandlestickSeries");
   });
 
-  it("builds both series when the data is mixed", () => {
+  it("builds both series when the data is mixed in candlestick mode", () => {
     addSeries.mockClear();
     renderChart(<PriceChart symbol="ZQTEST" initialSeries={makePriceSeries()} />);
+    fireEvent.click(screen.getByRole("button", { name: /candlestick mode/i }));
     const kinds = addSeries.mock.calls.map((call) => call[0]);
     expect(kinds).toContain("LineSeries");
     expect(kinds).toContain("CandlestickSeries");

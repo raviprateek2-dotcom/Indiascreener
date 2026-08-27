@@ -269,31 +269,153 @@ function ShareholdingAreaChart({
   );
 }
 
+function ShareholdingDonutChart({
+  point,
+  colors,
+}: {
+  point: ShareholdingPoint;
+  colors: Record<string, string>;
+}) {
+  const [hoveredSlice, setHoveredSlice] = useState<string | null>(null);
+
+  const slices = useMemo(() => {
+    const raw = [
+      { key: "promoter_pct", label: "Promoter", val: point.promoter_pct ?? 0, color: colors["--color-series-1"] || "rgb(var(--color-series-1))" },
+      { key: "fii_pct", label: "FII / FPI", val: point.fii_pct ?? 0, color: colors["--color-series-2"] || "rgb(var(--color-series-2))" },
+      { key: "dii_pct", label: "DII / Mutual Funds", val: point.dii_pct ?? 0, color: colors["--color-series-3"] || "rgb(var(--color-series-3))" },
+      { key: "public_pct", label: "Public / Retail", val: point.public_pct ?? 0, color: colors["--color-series-4"] || "rgb(var(--color-series-4))" },
+    ];
+
+    const total = raw.reduce((sum, s) => sum + s.val, 0);
+    let currentAngle = -Math.PI / 2;
+
+    return raw.map((s) => {
+      const angle = total > 0 ? (s.val / total) * Math.PI * 2 : 0;
+      const startAngle = currentAngle;
+      const endAngle = currentAngle + angle;
+      currentAngle = endAngle;
+
+      const rOuter = 85;
+      const rInner = 52;
+      const cx = 110;
+      const cy = 110;
+
+      const x1 = cx + rOuter * Math.cos(startAngle);
+      const y1 = cy + rOuter * Math.sin(startAngle);
+      const x2 = cx + rOuter * Math.cos(endAngle);
+      const y2 = cy + rOuter * Math.sin(endAngle);
+
+      const x3 = cx + rInner * Math.cos(endAngle);
+      const y3 = cy + rInner * Math.sin(endAngle);
+      const x4 = cx + rInner * Math.cos(startAngle);
+      const y4 = cy + rInner * Math.sin(startAngle);
+
+      const largeArc = angle > Math.PI ? 1 : 0;
+
+      const path =
+        angle >= Math.PI * 1.999
+          ? `M ${cx} ${cy - rOuter} A ${rOuter} ${rOuter} 0 1 1 ${cx - 0.01} ${cy - rOuter} M ${cx} ${cy - rInner} A ${rInner} ${rInner} 0 1 0 ${cx - 0.01} ${cy - rInner} Z`
+          : `M ${x1} ${y1} A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${x2} ${y2} L ${x3} ${y3} A ${rInner} ${rInner} 0 ${largeArc} 0 ${x4} ${y4} Z`;
+
+      return {
+        ...s,
+        path,
+      };
+    });
+  }, [point, colors]);
+
+  const instTotal = (point.fii_pct ?? 0) + (point.dii_pct ?? 0);
+
+  return (
+    <div className="flex flex-col md:flex-row items-center justify-around gap-6 p-4 rounded-xl border border-border/80 bg-surface/90">
+      <div className="relative w-56 h-56 shrink-0 flex items-center justify-center">
+        <svg viewBox="0 0 220 220" className="w-full h-full">
+          {slices.map((slice) => {
+            const isHovered = hoveredSlice === slice.key;
+            return (
+              <path
+                key={slice.key}
+                d={slice.path}
+                fill={slice.color}
+                opacity={hoveredSlice === null || isHovered ? 0.95 : 0.4}
+                stroke={isHovered ? "rgb(var(--color-accent))" : "rgb(var(--color-surface))"}
+                strokeWidth={isHovered ? 2 : 1}
+                className="cursor-pointer transition-all duration-200"
+                onMouseEnter={() => setHoveredSlice(slice.key)}
+                onMouseLeave={() => setHoveredSlice(null)}
+              />
+            );
+          })}
+        </svg>
+
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+          <span className="text-[10px] uppercase font-bold text-text-secondary tracking-wider">
+            Smart Money
+          </span>
+          <span className="text-xl font-mono font-extrabold text-text-primary">
+            {instTotal.toFixed(1)}%
+          </span>
+          <span className="text-[9px] text-accent font-semibold">
+            FII + DII Stake
+          </span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 w-full max-w-md">
+        {slices.map((slice) => {
+          const isHovered = hoveredSlice === slice.key;
+          return (
+            <div
+              key={slice.key}
+              onMouseEnter={() => setHoveredSlice(slice.key)}
+              onMouseLeave={() => setHoveredSlice(null)}
+              className={`p-3 rounded-lg border transition-all cursor-pointer ${
+                isHovered
+                  ? "border-accent bg-accent/10 shadow-xs"
+                  : "border-border/60 bg-surface-muted/30 hover:border-border"
+              }`}
+            >
+              <div className="flex items-center gap-1.5 mb-1">
+                <span
+                  className="h-2.5 w-2.5 rounded-full shrink-0"
+                  style={{ backgroundColor: slice.color }}
+                />
+                <span className="text-xs font-semibold text-text-secondary truncate">
+                  {slice.label}
+                </span>
+              </div>
+              <div className="text-base font-mono font-bold text-text-primary">
+                {formatPercent(slice.val)}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholding }) {
-  const colors = useThemeColors(TOKENS);
   const { trend } = shareholding;
+  const colors = useThemeColors(TOKENS);
+  const [activeTab, setActiveTab] = useState<"stacked" | "donut" | "matrix">("stacked");
   const latest = trend.length > 0 ? trend[trend.length - 1] : null;
 
-  const chartData = useMemo(
-    () =>
-      trend.map((point) => ({
-        ...point,
-        label: formatDate(point.as_of_date),
-      })),
-    [trend],
-  );
+  const chartData = useMemo(() =>
+    trend.map((point) => ({
+      ...point,
+      label: point.as_of_date.slice(0, 7),
+    })), [trend]);
 
-  // 1-Year (4-Quarter) Institutional accumulation analysis
   const institutional1YearShift = useMemo(() => {
     if (trend.length < 2) return null;
-    const baseIdx = Math.max(0, trend.length - 5);
-    const basePoint = trend[baseIdx];
+    const quarters = Math.min(4, trend.length - 1);
+    const basePoint = trend[trend.length - 1 - quarters];
     const latestPoint = trend[trend.length - 1];
 
     const fiiDelta = (latestPoint.fii_pct ?? 0) - (basePoint.fii_pct ?? 0);
     const diiDelta = (latestPoint.dii_pct ?? 0) - (basePoint.dii_pct ?? 0);
     const totalInstDelta = fiiDelta + diiDelta;
-    const quarters = trend.length - 1 - baseIdx;
 
     return {
       fiiDelta,
@@ -304,7 +426,6 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
     };
   }, [trend]);
 
-  // Promoter pledge breakdown
   const pledgeAnalysis = useMemo(() => {
     if (!latest) return null;
     const promoterPct = latest.promoter_pct ?? 0;
@@ -326,11 +447,11 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
 
   return (
     <section
-      className="flex flex-col gap-6 pt-0 min-h-[360px]"
+      className="flex flex-col gap-5 pt-0 min-h-0"
       aria-labelledby="shareholding-heading"
       data-testid="shareholding-studio"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
         <div>
           <h2
             id="shareholding-heading"
@@ -342,11 +463,50 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
             Quarterly shareholding evolution, institutional flows, and promoter pledge risk
           </p>
         </div>
-        {latest ? (
-          <span className="text-label uppercase text-text-secondary">
-            as of {formatDate(latest.as_of_date)}
-          </span>
-        ) : null}
+
+        <div className="flex items-center gap-2">
+          {latest ? (
+            <span className="text-xs font-mono px-2.5 py-1 rounded bg-surface-muted border border-border text-text-secondary hidden sm:inline">
+              as of {formatDate(latest.as_of_date)}
+            </span>
+          ) : null}
+
+          <div className="inline-flex rounded-lg border border-border bg-surface p-0.5">
+            <button
+              type="button"
+              onClick={() => setActiveTab("stacked")}
+              className={`rounded px-2.5 py-1 text-xs font-medium transition-all ${
+                activeTab === "stacked"
+                  ? "bg-elevated text-text-primary shadow-xs font-semibold"
+                  : "text-text-secondary hover:text-text-primary"
+              }`}
+            >
+              Timeline
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("donut")}
+              className={`rounded px-2.5 py-1 text-xs font-medium transition-all ${
+                activeTab === "donut"
+                  ? "bg-elevated text-text-primary shadow-xs font-semibold"
+                  : "text-text-secondary hover:text-text-primary"
+              }`}
+            >
+              Donut
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("matrix")}
+              className={`rounded px-2.5 py-1 text-xs font-medium transition-all ${
+                activeTab === "matrix"
+                  ? "bg-elevated text-text-primary shadow-xs font-semibold"
+                  : "text-text-secondary hover:text-text-primary"
+              }`}
+            >
+              Matrix
+            </button>
+          </div>
+        </div>
       </div>
 
       {shareholding.promoter_pledge_flagged && latest ? (
@@ -360,7 +520,6 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
         <EmptyState />
       ) : (
         <>
-          {/* Top Quick Series Legend */}
           <div role="group" aria-label="Current shareholding composition">
             <dl className="flex flex-wrap gap-x-6 gap-y-2">
               {SERIES.map((s) => (
@@ -381,12 +540,16 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
             </dl>
           </div>
 
-          {/* Stacked Area Chart */}
-          <div className="rounded-xl border border-border bg-surface p-4">
-            <ShareholdingAreaChart chartData={chartData} colors={colors} />
-          </div>
+          {activeTab === "stacked" && (
+            <div className="rounded-xl border border-border bg-surface p-4">
+              <ShareholdingAreaChart chartData={chartData} colors={colors} />
+            </div>
+          )}
 
-          {/* Institutional Shift Analysis & Ownership Radar */}
+          {activeTab === "donut" && latest && (
+            <ShareholdingDonutChart point={latest} colors={colors} />
+          )}
+
           {trend.length >= 2 && latest && (
             <div
               className="flex flex-col gap-5 rounded-xl border border-border bg-surface p-5 shadow-sm"
@@ -406,7 +569,6 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
                 </span>
               </div>
 
-              {/* QoQ Delta KPI Cards */}
               {(() => {
                 const prev = trend[trend.length - 2];
                 const fiiDiff = (latest.fii_pct ?? 0) - (prev.fii_pct ?? 0);
@@ -459,9 +621,7 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
                 );
               })()}
 
-              {/* 1-Year Shift & Promoter Pledge Summary Row */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
-                {/* 1-Year Institutional Accumulation */}
                 {institutional1YearShift && (
                   <div className="flex flex-col justify-between p-3.5 rounded-lg border border-border bg-surface-muted/20">
                     <div>
@@ -496,7 +656,6 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
                   </div>
                 )}
 
-                {/* Promoter Pledge Encumbrance */}
                 {pledgeAnalysis && (
                   <div className="flex flex-col justify-between p-3.5 rounded-lg border border-border bg-surface-muted/20">
                     <div>
@@ -535,81 +694,82 @@ function ShareholdingTrendComponent({ shareholding }: { shareholding: Shareholdi
                 )}
               </div>
 
-              {/* Multi-Quarter Historical Matrix Table */}
-              <div className="flex flex-col gap-2 pt-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-text-secondary">
-                  Quarter-by-Quarter Shareholding History
-                </span>
-                <div className="overflow-x-auto rounded-lg border border-border">
-                  <table className="w-full border-collapse text-table-cell">
-                    <thead>
-                      <tr className="border-b border-border bg-base/50 text-left text-label uppercase text-text-secondary">
-                        <th scope="col" className="py-2.5 px-3 whitespace-nowrap">Quarter Date</th>
-                        <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">Promoter %</th>
-                        <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">FII / FPI %</th>
-                        <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">DII %</th>
-                        <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">Public %</th>
-                        <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">Pledge %</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[...trend].reverse().slice(0, 8).map((point, idx, arr) => {
-                        const nextOlder = arr[idx + 1];
-                        const promDelta = nextOlder ? (point.promoter_pct ?? 0) - (nextOlder.promoter_pct ?? 0) : null;
-                        const fiiDelta = nextOlder ? (point.fii_pct ?? 0) - (nextOlder.fii_pct ?? 0) : null;
-                        const diiDelta = nextOlder ? (point.dii_pct ?? 0) - (nextOlder.dii_pct ?? 0) : null;
+              {(activeTab === "matrix" || activeTab === "stacked") && (
+                <div className="flex flex-col gap-2 pt-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-text-secondary">
+                    Quarter-by-Quarter Shareholding History
+                  </span>
+                  <div className="overflow-x-auto rounded-lg border border-border">
+                    <table className="w-full border-collapse text-table-cell">
+                      <thead>
+                        <tr className="border-b border-border bg-base/50 text-left text-label uppercase text-text-secondary">
+                          <th scope="col" className="py-2.5 px-3 whitespace-nowrap">Quarter Date</th>
+                          <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">Promoter %</th>
+                          <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">FII / FPI %</th>
+                          <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">DII %</th>
+                          <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">Public %</th>
+                          <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">Pledge %</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {[...trend].reverse().slice(0, 8).map((point, idx, arr) => {
+                          const nextOlder = arr[idx + 1];
+                          const promDelta = nextOlder ? (point.promoter_pct ?? 0) - (nextOlder.promoter_pct ?? 0) : null;
+                          const fiiDelta = nextOlder ? (point.fii_pct ?? 0) - (nextOlder.fii_pct ?? 0) : null;
+                          const diiDelta = nextOlder ? (point.dii_pct ?? 0) - (nextOlder.dii_pct ?? 0) : null;
 
-                        return (
-                          <tr
-                            key={point.as_of_date}
-                            className="border-b border-border/40 last:border-b-0 hover:bg-base/30 transition-colors"
-                          >
-                            <td className="py-2.5 px-3 whitespace-nowrap tabular-nums font-medium text-text-primary">
-                              {formatDate(point.as_of_date)}
-                            </td>
-                            <td className="py-2.5 px-3 text-right tabular-nums font-mono font-semibold text-text-primary">
-                              {formatPercent(point.promoter_pct)}
-                              {promDelta !== null && Math.abs(promDelta) > 0.01 && (
-                                <span className={`ml-1.5 text-[10px] ${promDelta >= 0 ? "text-gain" : "text-loss"}`}>
-                                  {promDelta >= 0 ? `+${promDelta.toFixed(2)}` : promDelta.toFixed(2)}
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-2.5 px-3 text-right tabular-nums font-mono font-semibold text-text-primary">
-                              {formatPercent(point.fii_pct)}
-                              {fiiDelta !== null && Math.abs(fiiDelta) > 0.01 && (
-                                <span className={`ml-1.5 text-[10px] ${fiiDelta >= 0 ? "text-gain" : "text-loss"}`}>
-                                  {fiiDelta >= 0 ? `+${fiiDelta.toFixed(2)}` : fiiDelta.toFixed(2)}
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-2.5 px-3 text-right tabular-nums font-mono font-semibold text-text-primary">
-                              {formatPercent(point.dii_pct)}
-                              {diiDelta !== null && Math.abs(diiDelta) > 0.01 && (
-                                <span className={`ml-1.5 text-[10px] ${diiDelta >= 0 ? "text-gain" : "text-loss"}`}>
-                                  {diiDelta >= 0 ? `+${diiDelta.toFixed(2)}` : diiDelta.toFixed(2)}
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-2.5 px-3 text-right tabular-nums font-mono text-text-secondary">
-                              {formatPercent(point.public_pct)}
-                            </td>
-                            <td className="py-2.5 px-3 text-right tabular-nums font-mono">
-                              {point.promoter_pledge_pct !== null && point.promoter_pledge_pct > 0 ? (
-                                <span className="font-semibold text-warning">
-                                  {formatPercent(point.promoter_pledge_pct)}
-                                </span>
-                              ) : (
-                                <span className="text-text-secondary">0.00%</span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                          return (
+                            <tr
+                              key={point.as_of_date}
+                              className="border-b border-border/40 last:border-b-0 hover:bg-base/30 transition-colors"
+                            >
+                              <td className="py-2.5 px-3 whitespace-nowrap tabular-nums font-medium text-text-primary">
+                                {formatDate(point.as_of_date)}
+                              </td>
+                              <td className="py-2.5 px-3 text-right tabular-nums font-mono font-semibold text-text-primary">
+                                {formatPercent(point.promoter_pct)}
+                                {promDelta !== null && Math.abs(promDelta) > 0.01 && (
+                                  <span className={`ml-1.5 text-[10px] ${promDelta >= 0 ? "text-gain" : "text-loss"}`}>
+                                    {promDelta >= 0 ? `+${promDelta.toFixed(2)}` : promDelta.toFixed(2)}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-right tabular-nums font-mono font-semibold text-text-primary">
+                                {formatPercent(point.fii_pct)}
+                                {fiiDelta !== null && Math.abs(fiiDelta) > 0.01 && (
+                                  <span className={`ml-1.5 text-[10px] ${fiiDelta >= 0 ? "text-gain" : "text-loss"}`}>
+                                    {fiiDelta >= 0 ? `+${fiiDelta.toFixed(2)}` : fiiDelta.toFixed(2)}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-right tabular-nums font-mono font-semibold text-text-primary">
+                                {formatPercent(point.dii_pct)}
+                                {diiDelta !== null && Math.abs(diiDelta) > 0.01 && (
+                                  <span className={`ml-1.5 text-[10px] ${diiDelta >= 0 ? "text-gain" : "text-loss"}`}>
+                                    {diiDelta >= 0 ? `+${diiDelta.toFixed(2)}` : diiDelta.toFixed(2)}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-right tabular-nums font-mono text-text-secondary">
+                                {formatPercent(point.public_pct)}
+                              </td>
+                              <td className="py-2.5 px-3 text-right tabular-nums font-mono">
+                                {point.promoter_pledge_pct !== null && point.promoter_pledge_pct > 0 ? (
+                                  <span className="font-semibold text-warning">
+                                    {formatPercent(point.promoter_pledge_pct)}
+                                  </span>
+                                ) : (
+                                  <span className="text-text-secondary">0.00%</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
 

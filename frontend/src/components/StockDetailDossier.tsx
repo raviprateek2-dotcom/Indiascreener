@@ -412,20 +412,20 @@ export const StockDetailDossier = memo(function StockDetailDossier({
       />
 
       {/* 9 Full-Width Continuous Sections */}
-      <div className="space-y-10 pb-6">
+      <div className="flex flex-col gap-8 pb-8">
         {/* ============================================================ */}
         {/* SECTION 1: OVERVIEW & LIVE PRICE CHART                       */}
         {/* ============================================================ */}
-        <section id="overview" className="scroll-mt-24 flex flex-col gap-6">
-          <div className="flex items-center justify-between border-b border-border/80 pb-2">
+        <section id="overview" className="scroll-mt-20 flex flex-col gap-5">
+          <div className="flex items-center justify-between border-b border-border/70 pb-2">
             <div className="flex items-center gap-2">
-              <span className="text-lg">📌</span>
-              <h2 className="font-display text-section-heading text-text-primary">
+              <span className="text-base">📌</span>
+              <h2 className="font-display text-lg sm:text-xl font-bold text-text-primary">
                 Overview &amp; Live Price Chart
               </h2>
             </div>
-            <span className="rounded bg-accent/10 px-2 py-0.5 text-label font-medium text-accent uppercase text-xs">
-              Section 1 of 9
+            <span className="rounded-md bg-accent/10 px-2 py-0.5 text-[11px] font-bold text-accent uppercase font-mono">
+              1 / 9
             </span>
           </div>
 
@@ -444,12 +444,12 @@ export const StockDetailDossier = memo(function StockDetailDossier({
 
           {/* Factor Scores & Quantitative Radar (Stacked Vertically for Full Width) */}
           {forensics && (
-            <div className="flex flex-col gap-6">
-              <div className="rounded-xl border border-border bg-surface p-5 sm:p-6 shadow-sm">
-                <span className="text-label font-bold uppercase text-text-secondary text-xs">
+            <div className="flex flex-col gap-5">
+              <div className="rounded-xl border border-border bg-surface p-4 sm:p-5 shadow-sm">
+                <span className="text-[11px] font-bold uppercase text-text-secondary tracking-wider">
                   Institutional Factor Scores
                 </span>
-                <h3 className="font-display text-card-heading text-text-primary mt-1 mb-4">
+                <h3 className="font-display text-card-heading text-text-primary mt-1 mb-3">
                   QVGM Factor Grade Matrix
                 </h3>
                 <QVGMBadges qvgm={forensics.qvgm_scores} />
@@ -465,7 +465,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
           )}
 
           {/* Key Metrics and Snapshot Extras */}
-          <div className="rounded-xl border border-border bg-surface p-4 sm:p-6">
+          <div className="rounded-xl border border-border bg-surface p-4 sm:p-5">
             <SnapshotExtrasSection extras={company.snapshot_extras} />
           </div>
         </section>
@@ -473,16 +473,16 @@ export const StockDetailDossier = memo(function StockDetailDossier({
         {/* ============================================================ */}
         {/* SECTION 2: INTRINSIC VALUATION & DCF MATRIX                  */}
         {/* ============================================================ */}
-        <section id="valuation" className="scroll-mt-24 flex flex-col gap-6 pt-2 border-t border-border/60">
-          <div className="flex items-center justify-between border-b border-border/80 pb-2">
+        <section id="valuation" className="scroll-mt-20 flex flex-col gap-5 pt-4 border-t border-border/60">
+          <div className="flex items-center justify-between border-b border-border/70 pb-2">
             <div className="flex items-center gap-2">
-              <span className="text-lg">💎</span>
-              <h2 className="font-display text-section-heading text-text-primary">
-                Intrinsic Valuation Models &amp; DCF Sensitivity Matrix
+              <span className="text-base">💎</span>
+              <h2 className="font-display text-lg sm:text-xl font-bold text-text-primary">
+                Intrinsic Valuation Models &amp; DCF Sensitivity
               </h2>
             </div>
-            <span className="rounded bg-accent/10 px-2 py-0.5 text-label font-medium text-accent uppercase text-xs">
-              Section 2 of 9
+            <span className="rounded-md bg-accent/10 px-2 py-0.5 text-[11px] font-bold text-accent uppercase font-mono">
+              2 / 9
             </span>
           </div>
 
@@ -510,7 +510,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
           </div>
 
           {/* Multi-Year Valuation History Table */}
-          <div className="rounded-xl border border-border bg-surface p-4 sm:p-6">
+          <div className="rounded-xl border border-border bg-surface p-4 sm:p-5">
             <ValuationHistory
               history={company.valuation_history}
               computed={company.valuation_history_computed}
@@ -521,20 +521,20 @@ export const StockDetailDossier = memo(function StockDetailDossier({
         {/* ============================================================ */}
         {/* SECTION 3: ANALYST CONSENSUS & FORECASTS                     */}
         {/* ============================================================ */}
-        <section id="analyst" className="scroll-mt-24 flex flex-col gap-6 pt-2 border-t border-border/60">
-          <div className="flex items-center justify-between border-b border-border/80 pb-2">
+        <section id="analyst" className="scroll-mt-20 flex flex-col gap-5 pt-4 border-t border-border/60">
+          <div className="flex items-center justify-between border-b border-border/70 pb-2">
             <div className="flex items-center gap-2">
-              <span className="text-lg">🎯</span>
-              <h2 className="font-display text-section-heading text-text-primary">
+              <span className="text-base">🎯</span>
+              <h2 className="font-display text-lg sm:text-xl font-bold text-text-primary">
                 Analyst Consensus, Price Targets &amp; Forecasts
               </h2>
             </div>
-            <span className="rounded bg-accent/10 px-2 py-0.5 text-label font-medium text-accent uppercase text-xs">
-              Section 3 of 9
+            <span className="rounded-md bg-accent/10 px-2 py-0.5 text-[11px] font-bold text-accent uppercase font-mono">
+              3 / 9
             </span>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <AnalystConsensus consensus={analyst?.consensus} />
             <RiskMeterWidget riskMeter={analyst?.risk_meter} />
           </div>
@@ -545,16 +545,16 @@ export const StockDetailDossier = memo(function StockDetailDossier({
         {/* ============================================================ */}
         {/* SECTION 4: FORENSIC ACCOUNTING & HEALTH                      */}
         {/* ============================================================ */}
-        <section id="forensics" className="scroll-mt-24 flex flex-col gap-6 pt-2 border-t border-border/60">
-          <div className="flex items-center justify-between border-b border-border/80 pb-2">
+        <section id="forensics" className="scroll-mt-20 flex flex-col gap-5 pt-4 border-t border-border/60">
+          <div className="flex items-center justify-between border-b border-border/70 pb-2">
             <div className="flex items-center gap-2">
-              <span className="text-lg">🔍</span>
-              <h2 className="font-display text-section-heading text-text-primary">
+              <span className="text-base">🔍</span>
+              <h2 className="font-display text-lg sm:text-xl font-bold text-text-primary">
                 Forensic Accounting Audit &amp; Solvency Risk
               </h2>
             </div>
-            <span className="rounded bg-accent/10 px-2 py-0.5 text-label font-medium text-accent uppercase text-xs">
-              Section 4 of 9
+            <span className="rounded-md bg-accent/10 px-2 py-0.5 text-[11px] font-bold text-accent uppercase font-mono">
+              4 / 9
             </span>
           </div>
 
@@ -578,16 +578,16 @@ export const StockDetailDossier = memo(function StockDetailDossier({
         {/* ============================================================ */}
         {/* SECTION 5: FINANCIAL STATEMENTS & DUPONT                     */}
         {/* ============================================================ */}
-        <section id="financials" className="scroll-mt-24 flex flex-col gap-6 pt-2 border-t border-border/60">
-          <div className="flex items-center justify-between border-b border-border/80 pb-2">
+        <section id="financials" className="scroll-mt-20 flex flex-col gap-5 pt-4 border-t border-border/60">
+          <div className="flex items-center justify-between border-b border-border/70 pb-2">
             <div className="flex items-center gap-2">
-              <span className="text-lg">📊</span>
-              <h2 className="font-display text-section-heading text-text-primary">
-                10-Year Financial Statements &amp; DuPont ROE Breakdown
+              <span className="text-base">📊</span>
+              <h2 className="font-display text-lg sm:text-xl font-bold text-text-primary">
+                10-Year Financial Statements &amp; DuPont ROE
               </h2>
             </div>
-            <span className="rounded bg-accent/10 px-2 py-0.5 text-label font-medium text-accent uppercase text-xs">
-              Section 5 of 9
+            <span className="rounded-md bg-accent/10 px-2 py-0.5 text-[11px] font-bold text-accent uppercase font-mono">
+              5 / 9
             </span>
           </div>
 
@@ -600,72 +600,61 @@ export const StockDetailDossier = memo(function StockDetailDossier({
           {/* Educational Retention Backlink */}
           <div className="flex items-center justify-between p-3 rounded-xl bg-accent/5 border border-accent/20 text-xs">
             <span className="text-text-secondary">
-              🔬 Deep dive: Understand Tax Burden, Interest Burden, Operating Margin, Asset Turnover, and Financial Leverage.
+              📈 Explore the 3-Stage DuPont Formula: Net Margin × Asset Turnover × Leverage Multiplier.
             </span>
             <Link
-              href="/learn/dupont-analysis-5-stage"
+              href="/learn/dupont-analysis-guide"
               className="font-bold text-accent hover:underline shrink-0 ml-2"
             >
-              Master 5-Stage DuPont ROE →
+              Read DuPont Guide →
             </Link>
           </div>
         </section>
 
         {/* ============================================================ */}
-        {/* SECTION 6: SHAREHOLDING PATTERN & PLEDGING                   */}
+        {/* SECTION 6: SHAREHOLDING PATTERN & INSIDER TRENDS             */}
         {/* ============================================================ */}
-        <section id="shareholding" className="scroll-mt-24 flex flex-col gap-6 pt-2 border-t border-border/60">
-          <div className="flex items-center justify-between border-b border-border/80 pb-2">
-            <div className="flex items-center gap-2">
-              <span className="text-lg">🏛️</span>
-              <h2 className="font-display text-section-heading text-text-primary">
-                Institutional Shareholding Evolution &amp; Promoter Pledging
-              </h2>
-            </div>
-            <span className="rounded bg-accent/10 px-2 py-0.5 text-label font-medium text-accent uppercase text-xs">
-              Section 6 of 9
-            </span>
-          </div>
-
+        <section id="shareholding" className="scroll-mt-20 flex flex-col gap-5 pt-4 border-t border-border/60">
           <ShareholdingTrend shareholding={company.shareholding} />
+
+          {/* Educational Retention Backlink */}
+          <div className="flex items-center justify-between p-3 rounded-xl bg-accent/5 border border-accent/20 text-xs">
+            <span className="text-text-secondary">
+              🏛️ How to interpret Institutional Accumulation: tracking FII &amp; DII shifts before quarterly breakouts.
+            </span>
+            <Link
+              href="/learn/smart-money-institutional-tracking"
+              className="font-bold text-accent hover:underline shrink-0 ml-2"
+            >
+              Read Smart Money Guide →
+            </Link>
+          </div>
         </section>
 
         {/* ============================================================ */}
         {/* SECTION 7: CORPORATE ACTIONS & DIVIDENDS                     */}
         {/* ============================================================ */}
-        <section id="corporate" className="scroll-mt-24 flex flex-col gap-6 pt-2 border-t border-border/60">
-          <div className="flex items-center justify-between border-b border-border/80 pb-2">
+        <section id="corporate" className="scroll-mt-20 flex flex-col gap-5 pt-4 border-t border-border/60">
+          <div className="flex items-center justify-between border-b border-border/70 pb-2">
             <div className="flex items-center gap-2">
-              <span className="text-lg">📋</span>
-              <h2 className="font-display text-section-heading text-text-primary">
-                Corporate Actions, Dividends, Splits &amp; Bonus Issues
+              <span className="text-base">📅</span>
+              <h2 className="font-display text-lg sm:text-xl font-bold text-text-primary">
+                Corporate Actions, Dividends &amp; Capital Changes
               </h2>
             </div>
-            <span className="rounded bg-accent/10 px-2 py-0.5 text-label font-medium text-accent uppercase text-xs">
-              Section 7 of 9
+            <span className="rounded-md bg-accent/10 px-2 py-0.5 text-[11px] font-bold text-accent uppercase font-mono">
+              7 / 9
             </span>
           </div>
 
-          <DividendHistory records={company.dividend_history} cmp={company.snapshot?.cmp} />
           <CorporateActionsTimeline actions={company.corporate_actions} />
+          <DividendHistory records={company.dividend_history} cmp={company.snapshot?.cmp} />
         </section>
 
         {/* ============================================================ */}
-        {/* SECTION 8: PEER & SECTOR COMPARISON                          */}
+        {/* SECTION 8: SECTOR PEER COMPARISON MATRIX                     */}
         {/* ============================================================ */}
-        <section id="peers" className="scroll-mt-24 flex flex-col gap-6 pt-2 border-t border-border/60">
-          <div className="flex items-center justify-between border-b border-border/80 pb-2">
-            <div className="flex items-center gap-2">
-              <span className="text-lg">👥</span>
-              <h2 className="font-display text-section-heading text-text-primary">
-                Peer Comparison &amp; Sector Valuation Spread
-              </h2>
-            </div>
-            <span className="rounded bg-accent/10 px-2 py-0.5 text-label font-medium text-accent uppercase text-xs">
-              Section 8 of 9
-            </span>
-          </div>
-
+        <section id="peers" className="scroll-mt-20 flex flex-col gap-5 pt-4 border-t border-border/60">
           <PeerComparison
             peers={company.peers}
             industry={company.industry}
@@ -674,24 +663,24 @@ export const StockDetailDossier = memo(function StockDetailDossier({
         </section>
 
         {/* ============================================================ */}
-        {/* SECTION 9: REGULATORY FILINGS & NEWS                         */}
+        {/* SECTION 9: EXCHANGE FILINGS & LIVE NEWS                      */}
         {/* ============================================================ */}
-        <section id="news" className="scroll-mt-24 flex flex-col gap-6 pt-2 border-t border-border/60">
-          <div className="flex items-center justify-between border-b border-border/80 pb-2">
+        <section id="news" className="scroll-mt-20 flex flex-col gap-5 pt-4 border-t border-border/60">
+          <div className="flex items-center justify-between border-b border-border/70 pb-2">
             <div className="flex items-center gap-2">
-              <span className="text-lg">📰</span>
-              <h2 className="font-display text-section-heading text-text-primary">
-                Regulatory Corporate Filings &amp; Curated News
+              <span className="text-base">📰</span>
+              <h2 className="font-display text-lg sm:text-xl font-bold text-text-primary">
+                Regulatory Filings &amp; Market Intelligence
               </h2>
             </div>
-            <span className="rounded bg-accent/10 px-2 py-0.5 text-label font-medium text-accent uppercase text-xs">
-              Section 9 of 9
+            <span className="rounded-md bg-accent/10 px-2 py-0.5 text-[11px] font-bold text-accent uppercase font-mono">
+              9 / 9
             </span>
           </div>
 
-          <div className="flex flex-col gap-6">
-            <NewsFeed news={company.news} />
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <Announcements records={company.announcements} />
+            <NewsFeed news={company.news} />
           </div>
         </section>
       </div>

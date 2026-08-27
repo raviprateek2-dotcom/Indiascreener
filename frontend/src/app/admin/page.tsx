@@ -21,6 +21,7 @@ import { AdminDataQualityPanel } from "@/components/AdminDataQualityPanel";
 import { AdminJobRunsPanel } from "@/components/AdminJobRunsPanel";
 import { AdminScreenReportsPanel } from "@/components/AdminScreenReportsPanel";
 import { AdminSubscriptionPanel } from "@/components/AdminSubscriptionPanel";
+import { AdminUniverseHealthPanel } from "@/components/AdminUniverseHealthPanel";
 import { useSession } from "@/components/SessionProvider";
 import { ApiError } from "@/lib/session";
 import {
@@ -34,6 +35,7 @@ import {
   fetchAdminJobRuns,
   fetchAdminScreenReports,
   fetchSubscriptionMetrics,
+  fetchUniverseHealth,
   grantAccountTrial,
   reactivateAccount,
   retriggerIngestion,
@@ -94,6 +96,12 @@ export default function AdminPage() {
     [isAdmin],
   );
   const subMetrics = useAsyncResource(loadSubMetrics);
+
+  const loadUniverseHealth = useCallback(
+    () => (isAdmin ? fetchUniverseHealth() : new Promise<never>(() => {})),
+    [isAdmin],
+  );
+  const universeHealth = useAsyncResource(loadUniverseHealth);
 
   async function handleRetrigger(jobType: string) {
     await retriggerIngestion(jobType);
@@ -227,6 +235,13 @@ export default function AdminPage() {
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-10 px-6 py-10 lg:px-8 lg:py-14">
       <h1 className="font-display text-section-heading text-text-primary">Admin</h1>
+
+      {universeHealth.data && (
+        <AdminUniverseHealthPanel
+          data={universeHealth.data}
+          onRefresh={() => universeHealth.reload()}
+        />
+      )}
 
       <section className="flex flex-col gap-4" aria-labelledby="subscription-heading">
         <h2 id="subscription-heading" className="font-display text-card-heading text-text-primary">

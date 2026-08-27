@@ -1773,6 +1773,46 @@ export type PortfolioRiskMetrics = {
   risk_free_rate_pct: number;
 };
 
+export type AdminSubscriptionMetrics = {
+  total_accounts: number;
+  free: number;
+  pro: number;
+  trial_active: number;
+  mrr_inr: number;
+  kill_switch: boolean;
+};
+
+export type UniverseHealthCompany = {
+  symbol: string;
+  name: string;
+  sector: string | null;
+  industry: string | null;
+  price_date: string;
+  price_history_days: number;
+  technicals_date: string;
+  technicals_days: number;
+  annual_periods: number;
+  latest_fy: string;
+  quarterly_periods: number;
+  latest_quarter: string;
+  shareholding_periods: number;
+  latest_shareholding: string;
+  corporate_actions: number;
+  is_synced: boolean;
+  issues: string[];
+};
+
+export type UniverseHealthResponse = {
+  target_date: string;
+  total_companies: number;
+  verified_count: number;
+  verified_pct: number;
+  discrepancies_count: number;
+  discrepant_symbols: string[];
+  elapsed_seconds: number;
+  companies: UniverseHealthCompany[];
+};
+
 export type MonteCarloPercentiles = {
   p5_bear: number;
   p25_lower: number;

@@ -697,6 +697,10 @@ export function toggleKillSwitch(
   return request("admin/kill-switch", { method: "POST", body: { enabled } });
 }
 
+export function fetchUniverseHealth(): Promise<import("./types").UniverseHealthResponse> {
+  return request("admin/universe-health");
+}
+
 // --- subscription (Prompt 21) ----------------------------------------------
 
 export function fetchSubscriptionStatus(): Promise<{

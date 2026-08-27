@@ -455,3 +455,13 @@ def admin_subscription_metrics(
         "mrr_inr": mrr,
         "kill_switch": kill_switch_on,
     }
+
+
+@router.get("/universe-health")
+def admin_universe_health(
+    db: Session = Depends(get_db),
+    _admin: Account = Depends(get_current_admin),
+) -> dict:
+    from app.services.universe_health import compute_universe_health
+
+    return compute_universe_health(db)

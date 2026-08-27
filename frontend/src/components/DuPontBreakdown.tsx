@@ -52,7 +52,7 @@ function EmptyState() {
     <div className="rounded-xl border border-border bg-surface p-5 text-sm text-text-secondary">
       <p className="font-medium text-text-primary mb-1">DuPont ROE Decomposition</p>
       <p className="text-xs">
-        DuPont analysis requires complete net margin, asset turnover, and equity multiplier metrics for the latest fiscal period. Data is being updated.
+        DuPont analysis requires complete net margin, asset turnover, and equity multiplier metrics for the latest fiscal period. At least one of those hasn&apos;t been ingested yet for this company.
       </p>
     </div>
   );
@@ -116,7 +116,7 @@ function DuPontBreakdownComponent({ dupont }: { dupont: DuPont | null }) {
       {/* 3-Factor Multiplicative Formula Flow */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-stretch">
         <FactorCard
-          label="1. Net Margin"
+          label="Net margin"
           value={formatPercent(dupont.net_margin_pct)}
           subtext="Net Profit generated per ₹100 of revenue (Profitability)"
           badgeText="Profitability"
@@ -126,7 +126,7 @@ function DuPontBreakdownComponent({ dupont }: { dupont: DuPont | null }) {
         <Operator symbol="×" />
 
         <FactorCard
-          label="2. Asset Turnover"
+          label="Asset turnover"
           value={formatRatio(dupont.asset_turnover)}
           subtext="Revenue generated per ₹1 of total assets (Capital Efficiency)"
           badgeText="Efficiency"
@@ -136,7 +136,7 @@ function DuPontBreakdownComponent({ dupont }: { dupont: DuPont | null }) {
         <Operator symbol="×" />
 
         <FactorCard
-          label="3. Equity Multiplier"
+          label="Equity multiplier"
           value={formatRatio(dupont.equity_multiplier)}
           subtext="Total assets supported per ₹1 of shareholder equity (Leverage)"
           badgeText="Leverage"
@@ -161,15 +161,14 @@ function DuPontBreakdownComponent({ dupont }: { dupont: DuPont | null }) {
           </div>
 
           <div className="flex items-center justify-between text-[11px] text-text-secondary pt-2 border-t border-border/50">
-            <span>Reported Balance Sheet ROE:</span>
-            <span className="font-mono font-bold text-text-primary">{formatPercent(dupont.reported_roe)}</span>
+            <span>Reported: {dupont.reported_roe !== null ? formatPercent(dupont.reported_roe) : "—"}</span>
           </div>
         </div>
       </div>
 
       {diverges && (
         <div className="p-3 rounded-lg bg-surface-muted border border-border text-xs text-text-secondary">
-          ℹ️ Note: The reported ROE ({formatPercent(dupont.reported_roe)}) and computed DuPont product ({formatPercent(dupont.computed_roe)}) show minor divergence because they are reconciled from separately audited balance sheet vs income statement filings.
+          ℹ️ Note: The reported ROE ({formatPercent(dupont.reported_roe)}) and computed DuPont product ({formatPercent(dupont.computed_roe)}) need not reconcile exactly because they are reconciled from separately audited balance sheet vs income statement filings.
         </div>
       )}
     </section>

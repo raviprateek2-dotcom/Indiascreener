@@ -2,7 +2,6 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 import { EM_DASH, formatIndianCurrencyScaled, formatMetricValue, formatRatio } from "@/lib/format";
 import { createStockSlug } from "@/lib/slugify";
@@ -25,7 +24,7 @@ function PercentileBar({ percentile }: { percentile: PeerPercentile }) {
         />
       </div>
       <span className="text-[11px] text-text-secondary">
-        Beats <span className="font-bold text-text-primary">{Math.round(percentile.percentile)}%</span> of {percentile.peer_count} sector peers · median {formatMetricValue(percentile.peer_median, percentile.unit)}
+        Beats {Math.round(percentile.percentile)}% of {percentile.peer_count} industry peers · median {formatMetricValue(percentile.peer_median, percentile.unit)}
       </span>
     </div>
   );
@@ -71,7 +70,6 @@ export function PeerComparison({
   industry: string | null;
   percentiles: PeerPercentile[];
 }) {
-  const router = useRouter();
   const [sortField, setSortField] = useState<SortField>("market_cap");
   const [sortAsc, setSortAsc] = useState<boolean>(false);
 
@@ -96,11 +94,8 @@ export function PeerComparison({
     }
   };
 
-  const handleOpenCompare = () => {
-    if (!peers || peers.length === 0) return;
-    const symbols = peers.slice(0, 4).map((p) => p.symbol).join(",");
-    router.push(`/compare?symbols=${symbols}`);
-  };
+  const compareSymbols = (peers || []).slice(0, 4).map((p) => p.symbol).join(",");
+  const compareHref = `/compare?symbols=${compareSymbols}`;
 
   return (
     <section className="flex flex-col gap-5 pt-0" aria-labelledby="peers-heading">
@@ -121,14 +116,13 @@ export function PeerComparison({
             </span>
           )}
           {peers.length > 0 && (
-            <button
-              type="button"
-              onClick={handleOpenCompare}
+            <Link
+              href={compareHref}
               className="inline-flex items-center gap-1.5 rounded-lg border border-accent/40 bg-accent/10 px-3 py-1 text-xs font-bold text-accent hover:bg-accent hover:text-accent-contrast transition-all press-scale"
             >
               <span>⚡</span>
               <span>Compare Peers in Studio</span>
-            </button>
+            </Link>
           )}
         </div>
       </div>
@@ -138,7 +132,7 @@ export function PeerComparison({
           <p className="font-medium text-text-primary mb-1">No Industry Peers Found</p>
           <p className="text-xs">
             {industry
-              ? `No other active company in the universe is categorized under ${industry}.`
+              ? `No other company in our universe is listed under ${industry}.`
               : "No industry classification is recorded for this company."}
           </p>
         </div>
@@ -202,7 +196,7 @@ export function PeerComparison({
           </div>
 
           <p className="text-[11px] text-text-secondary leading-relaxed">
-            Peers represent active companies sharing this company&apos;s listed industry classification. Percentile benchmarks are computed across all peers reporting active valuation and financial statements.
+            Peers are chosen strictly by industry classification. A classification doesn&apos;t always describe what a company actually competes in, but gives an objective starting point across the universe.
           </p>
         </>
       )}

@@ -343,7 +343,7 @@ function PriceChartComponent({
       },
       rightPriceScale: {
         borderColor: COLORS.border,
-        mode: isLogScale ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal,
+        mode: isLogScale ? (PriceScaleMode?.Logarithmic ?? 1) : (PriceScaleMode?.Normal ?? 0),
       },
       timeScale: {
         borderColor: COLORS.border,
@@ -779,8 +779,8 @@ function PriceChartComponent({
         <>
           {/* Real-Time Interactive Crosshair HUD Bar */}
           <div
-            role="region"
-            aria-label="Crosshair HUD values"
+            role="group"
+            aria-label="Price summary for the selected period"
             className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/80 bg-surface/70 px-4 py-2.5 shadow-xs backdrop-blur-xs"
           >
             {hoverData ? (
@@ -881,10 +881,10 @@ function PriceChartComponent({
               >
                 {(
                   [
-                    { key: "sma", label: "SMA 50/200" },
-                    { key: "ema", label: "EMA 20/50/200" },
-                    { key: "bollinger", label: "Bollinger %B" },
-                    { key: "rsi", label: "RSI 14" },
+                    { key: "sma", label: "SMA" },
+                    { key: "ema", label: "EMA" },
+                    { key: "bollinger", label: "Bollinger" },
+                    { key: "rsi", label: "RSI" },
                     { key: "macd", label: "MACD" },
                   ] as const
                 ).map(({ key, label }) => {

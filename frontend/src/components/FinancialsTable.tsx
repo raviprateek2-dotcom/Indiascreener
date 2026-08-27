@@ -165,6 +165,7 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
   const [basis, setBasis] = useState<Basis>("annual");
   const [layout, setLayout] = useState<Layout>("table");
   const [isCommonSize, setIsCommonSize] = useState<boolean>(false);
+  const [waterfallView, setWaterfallView] = useState<"cashflow" | "revenue" | "both">("cashflow");
   const active: Basis = basis === "quarterly" && !hasQuarterly ? "annual" : basis;
 
   return (
@@ -203,9 +204,62 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
         {financials.basis_available.join(", ")} · {isCommonSize ? "values formatted as % common-size" : "amounts in ₹ Crores"}
       </p>
 
-      {/* Revenue Waterfall Component for Annual Statement */}
+      {/* Interactive Institutional Waterfall Studio */}
       {active === "annual" && financials.annual.length > 0 && (
-        <RevenueWaterfall annual={financials.annual} />
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center justify-between flex-wrap gap-2 border-b border-border/80 pb-2">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-text-primary">
+                Accounting Flow:
+              </span>
+              <div className="flex items-center gap-1 bg-surface-muted/40 p-1 rounded-lg border border-border">
+                <button
+                  type="button"
+                  onClick={() => setWaterfallView("cashflow")}
+                  className={`px-3 py-1 text-xs font-bold rounded-md transition-all press-scale ${
+                    waterfallView === "cashflow"
+                      ? "bg-accent text-accent-contrast shadow-xs"
+                      : "text-text-secondary hover:text-text-primary"
+                  }`}
+                >
+                  🌊 Wall Street Cash Flow &amp; FCF Cascade
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWaterfallView("revenue")}
+                  className={`px-3 py-1 text-xs font-bold rounded-md transition-all press-scale ${
+                    waterfallView === "revenue"
+                      ? "bg-accent text-accent-contrast shadow-xs"
+                      : "text-text-secondary hover:text-text-primary"
+                  }`}
+                >
+                  📊 Revenue Margin Waterfall
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWaterfallView("both")}
+                  className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all press-scale ${
+                    waterfallView === "both"
+                      ? "bg-accent text-accent-contrast shadow-xs"
+                      : "text-text-secondary hover:text-text-primary"
+                  }`}
+                >
+                  Show Both
+                </button>
+              </div>
+            </div>
+            <span className="text-[11px] text-text-secondary hidden sm:inline">
+              Interactive Owner Earnings &amp; Margin Deconstruction
+            </span>
+          </div>
+
+          {(waterfallView === "cashflow" || waterfallView === "both") && (
+            <CashFlowWaterfall annual={financials.annual} />
+          )}
+          {(waterfallView === "revenue" || waterfallView === "both") && (
+            <RevenueWaterfall annual={financials.annual} />
+          )}
+        </div>
       )}
 
       <div role="tabpanel" id="financials-panel" className="flex flex-col gap-6">
@@ -240,7 +294,6 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
                 caption="Balance sheet by fiscal year"
                 isCommonSize={isCommonSize}
               />
-              <CashFlowWaterfall annual={financials.annual} />
               <FinancialSection
                 title="Cash flow"
                 rows={CASH_FLOW_ROWS}

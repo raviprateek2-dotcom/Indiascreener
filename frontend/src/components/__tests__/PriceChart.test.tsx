@@ -64,14 +64,18 @@ vi.mock("lightweight-charts", () => ({
       unsubscribeVisibleLogicalRangeChange: vi.fn(),
       setVisibleLogicalRange: vi.fn(),
     }),
+    subscribeCrosshairMove: vi.fn(),
+    unsubscribeCrosshairMove: vi.fn(),
     remove: vi.fn(),
   })),
   createSeriesMarkers: vi.fn(),
   CandlestickSeries: "CandlestickSeries",
   LineSeries: "LineSeries",
+  AreaSeries: "AreaSeries",
   HistogramSeries: "HistogramSeries",
   ColorType: { Solid: "solid" },
   CrosshairMode: { Normal: 0 },
+  PriceScaleMode: { Normal: 0, Logarithmic: 1, Percentage: 2, IndexedTo100: 3 },
 }));
 
 describe("PriceChart", () => {
@@ -248,21 +252,21 @@ describe("PriceChart", () => {
       renderChart(
         <PriceChart symbol="ZQTEST" initialSeries={seriesWithIndicators} />,
       );
-      expect(screen.getByRole("button", { name: "SMA 50/200" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "SMA" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "RSI" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "MACD" })).toBeInTheDocument();
     });
 
     it("hides toggle buttons when no indicators are available", () => {
       renderChart(<PriceChart symbol="ZQTEST" initialSeries={makePriceSeries()} />);
-      expect(screen.queryByRole("button", { name: "SMA 50/200" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "SMA" })).not.toBeInTheDocument();
     });
 
     it("SMA toggle is on by default", () => {
       renderChart(
         <PriceChart symbol="ZQTEST" initialSeries={seriesWithIndicators} />,
       );
-      expect(screen.getByRole("button", { name: "SMA 50/200" })).toHaveAttribute(
+      expect(screen.getByRole("button", { name: "SMA" })).toHaveAttribute(
         "aria-pressed",
         "true",
       );

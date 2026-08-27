@@ -7,10 +7,19 @@ interface CashFlowWaterfallProps {
   annual: AnnualPeriod[];
 }
 
+function formatFyLabel(fy: string): string {
+  if (!fy) return "";
+  const match = fy.match(/(\d{4})-(\d{4})/);
+  if (match) {
+    return `FY${match[2].slice(-2)}`;
+  }
+  return fy;
+}
+
 export function CashFlowWaterfall({ annual }: CashFlowWaterfallProps) {
   const validPeriods = useMemo(() => {
     return (annual || []).filter(
-      (p) => p.fiscal_year && (p.net_profit !== null || p.operating_cash_flow !== null)
+      (p) => p.fiscal_year && (p.net_profit !== null || p.operating_cash_flow !== null || p.revenue !== null)
     );
   }, [annual]);
 
@@ -121,10 +130,13 @@ export function CashFlowWaterfall({ annual }: CashFlowWaterfallProps) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="flex h-2 w-2 rounded-full bg-accent" />
+            <span className="flex h-2 w-2 rounded-full bg-accent animate-pulse" />
             <h3 className="font-display text-base sm:text-lg font-bold text-text-primary tracking-tight">
               Wall Street Cash Flow &amp; Free Cash Flow (FCF) Cascade
             </h3>
+            <span className="font-mono text-xs px-2 py-0.5 rounded bg-elevated text-accent border border-border font-bold">
+              {formatFyLabel(currentPeriod.fiscal_year)} ({currentPeriod.fiscal_year})
+            </span>
           </div>
           <p className="text-xs text-text-secondary mt-0.5">
             3-Stage institutional flow from reported earnings to owner Free Cash Flow and capital allocation
@@ -132,21 +144,21 @@ export function CashFlowWaterfall({ annual }: CashFlowWaterfallProps) {
         </div>
 
         {/* Fiscal Year Selector Tabs */}
-        <div className="flex items-center gap-1 bg-surface-muted/30 p-1 rounded-lg border border-border">
-          {validPeriods.slice(-6).map((p) => {
+        <div className="flex items-center gap-1 bg-surface-muted/30 p-1 rounded-lg border border-border overflow-x-auto max-w-full">
+          {validPeriods.slice(-8).map((p) => {
             const isSelected = p.fiscal_year === (selectedFy || latestFy);
             return (
               <button
                 key={p.fiscal_year}
                 type="button"
                 onClick={() => setSelectedFy(p.fiscal_year)}
-                className={`rounded px-2.5 py-1 text-xs font-semibold uppercase transition-all press-scale ${
+                className={`rounded px-2.5 py-1 text-xs font-semibold uppercase transition-all whitespace-nowrap press-scale ${
                   isSelected
-                    ? "bg-elevated text-accent font-bold shadow-sm"
+                    ? "bg-accent text-accent-contrast font-bold shadow-xs"
                     : "text-text-secondary hover:text-text-primary"
                 }`}
               >
-                {p.fiscal_year}
+                {formatFyLabel(p.fiscal_year)}
               </button>
             );
           })}
@@ -228,17 +240,17 @@ export function CashFlowWaterfall({ annual }: CashFlowWaterfallProps) {
                   style={{ height: `${heightPct}%` }}
                   className={`w-full rounded-md transition-all duration-500 flex items-center justify-center ${
                     step.type === "fcf"
-                      ? "bg-accent text-accent-contrast shadow-sm"
+                      ? "bg-accent text-accent-contrast shadow-sm font-bold"
                       : step.type === "subtotal"
-                      ? "bg-gain-strong text-white"
+                      ? "bg-gain-strong text-white font-bold"
                       : step.type === "base"
-                      ? "bg-info text-white"
+                      ? "bg-info text-white font-bold"
                       : isNegative
-                      ? "bg-loss/80 text-white"
-                      : "bg-gain/80 text-white"
+                      ? "bg-loss/80 text-white font-bold"
+                      : "bg-gain/80 text-white font-bold"
                   }`}
                 >
-                  <span className="text-[9px] font-bold font-mono px-1 truncate">
+                  <span className="text-[9px] font-mono px-1 truncate">
                     {Math.abs(Math.round(step.value)).toLocaleString()}
                   </span>
                 </div>
@@ -266,22 +278,22 @@ export function CashFlowWaterfall({ annual }: CashFlowWaterfallProps) {
 
       {/* 10-Year Historical FCF vs PAT Trend Strip */}
       <div className="flex flex-col gap-2 pt-2 border-t border-border/60">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-2">
           <span className="text-xs font-bold text-text-primary uppercase tracking-wider">
-            10-Year Historical FCF vs Reported PAT Trajectory:
+            Multi-Year Historical FCF vs Reported PAT Trajectory:
           </span>
           <div className="flex items-center gap-4 text-xs">
-            <span className="flex items-center gap-1.5">
+            <span className="flex items-center gap-1.5 font-medium">
               <span className="w-2.5 h-2.5 rounded-xs bg-accent" /> Free Cash Flow (FCF)
             </span>
-            <span className="flex items-center gap-1.5">
+            <span className="flex items-center gap-1.5 font-medium">
               <span className="w-2.5 h-2.5 rounded-xs bg-info" /> Reported Net Profit (PAT)
             </span>
           </div>
         </div>
 
-        <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 pt-1">
-          {validPeriods.map((p) => {
+        <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 pt-1">
+          {validPeriods.slice(-8).map((p) => {
             const periodPat = p.net_profit ?? 0;
             const periodFcf =
               p.fcf ??
@@ -296,14 +308,14 @@ export function CashFlowWaterfall({ annual }: CashFlowWaterfallProps) {
                 onClick={() => setSelectedFy(p.fiscal_year)}
                 className={`p-2 rounded-lg border text-center flex flex-col gap-1 transition-all ${
                   isSelected
-                    ? "border-accent bg-accent/10 shadow-xs"
+                    ? "border-accent bg-accent/15 shadow-xs"
                     : "border-border/60 bg-base/50 hover:bg-elevated"
                 }`}
               >
-                <span className="text-[10px] font-bold text-text-primary">{p.fiscal_year}</span>
+                <span className="text-[10px] font-bold text-text-primary">{formatFyLabel(p.fiscal_year)}</span>
                 <div className="flex flex-col gap-0.5 font-mono text-[10px]">
-                  <span className="text-accent font-bold">₹{Math.round(periodFcf)}</span>
-                  <span className="text-text-secondary">₹{Math.round(periodPat)}</span>
+                  <span className="text-accent font-bold">₹{Math.round(periodFcf).toLocaleString()}</span>
+                  <span className="text-text-secondary">₹{Math.round(periodPat).toLocaleString()}</span>
                 </div>
               </button>
             );

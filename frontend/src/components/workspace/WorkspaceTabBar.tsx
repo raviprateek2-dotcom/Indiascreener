@@ -1,0 +1,162 @@
+"use client";
+
+import React, { useRef } from "react";
+import { useWorkspaceTabs, WorkspaceTab } from "./WorkspaceTabsContext";
+
+function getTabIcon(tab: WorkspaceTab) {
+  if (tab.iconType === "stock") return "📈";
+  if (tab.iconType === "commodity") return "🪙";
+  if (tab.iconType === "screen") return "⚡";
+  if (tab.iconType === "compare") return "📊";
+  if (tab.iconType === "fund") return "🏛️";
+  return "🌐";
+}
+
+export function WorkspaceTabBar() {
+  const {
+    tabs,
+    activeTabId,
+    isTabModeEnabled,
+    selectTab,
+    closeTab,
+    closeOtherTabs,
+    closeAllTabs,
+    toggleTabMode,
+  } = useWorkspaceTabs();
+
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  if (!isTabModeEnabled || tabs.length <= 1) {
+    return null;
+  }
+
+  const handleWheel = (e: React.WheelEvent) => {
+    if (scrollContainerRef.current && e.deltaY !== 0) {
+      scrollContainerRef.current.scrollLeft += e.deltaY;
+    }
+  };
+
+  const handleOpenSearch = () => {
+    document.dispatchEvent(new CustomEvent("open-command-palette"));
+  };
+
+  return (
+    <div
+      role="region"
+      aria-label="Workspace Tabs"
+      className="sticky top-14 z-30 w-full bg-base/95 border-b border-border/70 backdrop-blur-md transition-all select-none"
+    >
+      <div className="mx-auto max-w-6xl px-2 sm:px-4 flex items-center justify-between gap-2 h-10">
+        {/* Left: Tab Strip with Horizontal Scroll */}
+        <div
+          ref={scrollContainerRef}
+          onWheel={handleWheel}
+          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 flex-1 mask-gradient-x"
+        >
+          {tabs.map((tab) => {
+            const isActive = tab.id === activeTabId;
+            return (
+              <div
+                key={tab.id}
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => selectTab(tab.id)}
+                onAuxClick={(e) => {
+                  // Middle-click closes tab
+                  if (e.button === 1 && tab.closable) {
+                    e.preventDefault();
+                    closeTab(tab.id);
+                  }
+                }}
+                className={`group relative flex items-center gap-1.5 px-3 py-1 rounded-t-lg text-xs font-semibold cursor-pointer transition-all duration-150 shrink-0 border-t border-x ${
+                  isActive
+                    ? "bg-surface text-text-primary border-border shadow-xs"
+                    : "bg-surface/40 text-text-secondary border-transparent hover:bg-surface/80 hover:text-text-primary"
+                }`}
+              >
+                {/* 5D Active Top Highlight Bar */}
+                {isActive && (
+                  <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-accent via-series-2 to-series-4 rounded-t-sm" />
+                )}
+
+                <span className="text-xs shrink-0">{getTabIcon(tab)}</span>
+
+                <span className="truncate max-w-[120px] font-mono">
+                  {tab.title}
+                </span>
+
+                {/* Live Price Chip if available */}
+                {tab.price && (
+                  <span className="text-[10px] font-mono text-text-secondary pl-0.5 tabular-nums">
+                    {tab.price}
+                  </span>
+                )}
+
+                {/* Close Button */}
+                {tab.closable && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      closeTab(tab.id);
+                    }}
+                    className={`ml-1 flex items-center justify-center h-4 w-4 rounded-full text-[11px] leading-none transition-colors ${
+                      isActive
+                        ? "text-text-secondary hover:bg-elevated hover:text-text-primary"
+                        : "opacity-0 group-hover:opacity-100 text-text-secondary hover:bg-surface hover:text-text-primary"
+                    }`}
+                    title="Close Tab (Middle-click)"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            );
+          })}
+
+          {/* New Tab (+) Trigger */}
+          <button
+            type="button"
+            onClick={handleOpenSearch}
+            className="flex items-center justify-center h-6 w-6 rounded-md border border-border/60 bg-surface/60 hover:bg-elevated text-text-secondary hover:text-text-primary text-xs transition-colors shrink-0"
+            title="Open Stock or Page in New Tab (⌘K)"
+          >
+            +
+          </button>
+        </div>
+
+        {/* Right: Quick Tab Actions */}
+        <div className="flex items-center gap-1.5 shrink-0 pl-2">
+          {tabs.length > 2 && (
+            <button
+              type="button"
+              onClick={() => closeOtherTabs(activeTabId)}
+              className="text-[10px] px-2 py-0.5 rounded bg-surface border border-border/60 text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors hidden sm:inline"
+              title="Close All Other Tabs"
+            >
+              Close Others
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={closeAllTabs}
+            className="text-[10px] px-2 py-0.5 rounded bg-surface border border-border/60 text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors hidden md:inline"
+            title="Close All Tabs"
+          >
+            Reset
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleTabMode}
+            className="text-[10px] px-1.5 py-0.5 rounded text-text-secondary hover:text-text-primary transition-colors"
+            title="Toggle Tab Bar"
+          >
+            📑
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

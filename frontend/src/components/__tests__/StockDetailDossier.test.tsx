@@ -5,12 +5,27 @@ import { StockDetailDossier } from "../StockDetailDossier";
 import { makeCompany, makePriceSeries } from "@/test/fixtures";
 import type { CompanyForensicsResponse, ValuationModelsResponse } from "@/lib/types";
 
+import { ThemeProvider } from "@/components/ThemeProvider";
+import { WorkspaceTabsProvider } from "@/components/workspace/WorkspaceTabsContext";
+
 // Mock child sections
 vi.mock("@/components/ClientDynamicComponents", () => ({
   PriceChart: () => <div data-testid="mock-price-chart">Price Chart</div>,
+}));
+
+vi.mock("@/components/FinancialsTable", () => ({
   FinancialsTable: () => <div data-testid="mock-financials-table">Financials Table</div>,
+}));
+
+vi.mock("@/components/DuPontBreakdown", () => ({
   DuPontBreakdown: () => <div data-testid="mock-dupont">DuPont Breakdown</div>,
+}));
+
+vi.mock("@/components/ShareholdingTrend", () => ({
   ShareholdingTrend: () => <div data-testid="mock-shareholding">Shareholding Trend</div>,
+}));
+
+vi.mock("@/components/ValuationHistory", () => ({
   ValuationHistory: () => <div data-testid="mock-valuation">Valuation History</div>,
 }));
 
@@ -89,12 +104,16 @@ describe("StockDetailDossier", () => {
     };
 
     render(
-      <StockDetailDossier
-        company={company}
-        priceSeries={priceSeries}
-        valuationModels={mockValuation as unknown as ValuationModelsResponse}
-        forensics={mockForensics as unknown as CompanyForensicsResponse}
-      />,
+      <ThemeProvider>
+        <WorkspaceTabsProvider>
+          <StockDetailDossier
+            company={company}
+            priceSeries={priceSeries}
+            valuationModels={mockValuation as unknown as ValuationModelsResponse}
+            forensics={mockForensics as unknown as CompanyForensicsResponse}
+          />
+        </WorkspaceTabsProvider>
+      </ThemeProvider>
     );
 
     // Check Horizontal Navigation Tabs
@@ -125,7 +144,13 @@ describe("StockDetailDossier", () => {
     const company = makeCompany();
     const priceSeries = makePriceSeries();
 
-    render(<StockDetailDossier company={company} priceSeries={priceSeries} />);
+    render(
+      <ThemeProvider>
+        <WorkspaceTabsProvider>
+          <StockDetailDossier company={company} priceSeries={priceSeries} />
+        </WorkspaceTabsProvider>
+      </ThemeProvider>
+    );
 
     const valTab = screen.getByRole("tab", { name: /Valuation & DCF/i });
     fireEvent.click(valTab);

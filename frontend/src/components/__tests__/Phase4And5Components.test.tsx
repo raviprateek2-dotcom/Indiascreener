@@ -79,7 +79,7 @@ describe("Phase 4 & 5 Experience and Signature Components", () => {
   describe("LandingPage & LandingScreenerPreview", () => {
     it("renders hero value proposition, competitor comparison, and CTA", () => {
       render(<LandingPage />);
-      expect(screen.getByRole("heading", { level: 1, name: /Research Indian equities/i })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 1, name: /Financial intelligence/i })).toBeInTheDocument();
       expect(screen.getByText(/Zero Sponsored Tips/i)).toBeInTheDocument();
       expect(screen.getByText(/Institutional Forensic Audits/i)).toBeInTheDocument();
       expect(screen.getByText(/Engineered for Serious Indian Investors/i)).toBeInTheDocument();

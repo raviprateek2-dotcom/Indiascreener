@@ -368,6 +368,17 @@ function PriceChartComponent({
       },
       crosshair: { mode: CrosshairMode.Normal },
       autoSize: true,
+      handleScroll: {
+        mouseWheel: false, // Do NOT trap page mouse wheel scrolling
+        pressedMouseMove: true,
+        horzTouchDrag: true,
+        vertTouchDrag: false,
+      },
+      handleScale: {
+        axisPressedMouseMove: true,
+        mouseWheel: false, // Prevents dead-scroll when hovering over chart
+        pinch: true,
+      },
     });
     chartRef.current = chart;
 

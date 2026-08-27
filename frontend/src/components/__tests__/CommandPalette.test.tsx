@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { CommandPalette } from "../CommandPalette";
 import { SessionProvider } from "../SessionProvider";
 import { ThemeProvider } from "../ThemeProvider";
+import { WorkspaceTabsProvider } from "../workspace/WorkspaceTabsContext";
 
 const mocks = vi.hoisted(() => ({
   fetchCurrentUser: vi.fn(),
@@ -26,6 +27,8 @@ vi.mock("@/lib/session", async (importOriginal) => {
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mocks.push }),
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 const COMPANIES = [
@@ -37,7 +40,9 @@ function renderPalette() {
   return render(
     <ThemeProvider>
       <SessionProvider>
-        <CommandPalette />
+        <WorkspaceTabsProvider>
+          <CommandPalette />
+        </WorkspaceTabsProvider>
       </SessionProvider>
     </ThemeProvider>,
   );
@@ -83,7 +88,7 @@ describe("CommandPalette", () => {
     fireEvent.click(item);
 
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/stocks/TCS-tata-consultancy-services-ltd"));
-    const stored = JSON.parse(window.localStorage.getItem("indiscreener:recent-searches-v2") ?? "[]");
+    const stored = JSON.parse(window.localStorage.getItem("thescreener:recent-searches-v2") ?? "[]");
     expect(stored[0]).toMatchObject({ href: "/stocks/TCS-tata-consultancy-services-ltd", label: "Tata Consultancy Services Ltd." });
   });
 
@@ -98,7 +103,7 @@ describe("CommandPalette", () => {
 
   it("shows a Recent group on the next open, from a prior real selection", async () => {
     window.localStorage.setItem(
-      "indiscreener:recent-searches-v2",
+      "thescreener:recent-searches-v2",
       JSON.stringify([{ label: "Tata Consultancy Services Ltd.", sublabel: "TCS", href: "/stocks/TCS-tata-consultancy-services-ltd" }]),
     );
     renderPalette();

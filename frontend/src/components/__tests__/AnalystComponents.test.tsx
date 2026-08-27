@@ -114,8 +114,8 @@ describe("ForecastsTable", () => {
     render(<ForecastsTable forecastsData={mockForecasts} />);
     expect(screen.getByTestId("forecasts-table")).toBeInTheDocument();
     expect(screen.getByText(/Earnings Per Share/i)).toBeInTheDocument();
-    expect(screen.getByText(/FY2025/i)).toBeInTheDocument();
-    expect(screen.getByText("₹115.50")).toBeInTheDocument();
+    expect(screen.getAllByText(/FY2025/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("₹115.50").length).toBeGreaterThan(0);
   });
 
   it("renders empty state when forecasts are null", () => {

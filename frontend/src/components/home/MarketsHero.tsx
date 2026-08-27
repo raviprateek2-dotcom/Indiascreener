@@ -4,44 +4,44 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { HeroSearch } from "@/components/HeroSearch";
 
-const PHRASES = [
-  "screen 1,000+ Indian stocks with zero broker noise.",
-  "uncover forensic accounting red flags before the crowd.",
-  "deconstruct DuPont ROE & Wall St cash flow waterfalls.",
-  "track FII & DII smart money accumulation in real-time.",
-  "calculate intrinsic DCF fair value in under 3 seconds.",
-  "filter by 14+ technical scanners and volume breakouts.",
+const WORDS = [
+  "Precision.",
+  "Forensics.",
+  "Alpha.",
+  "Valuation.",
+  "Clarity.",
+  "Discipline.",
 ];
 
 export function MarketsHero() {
-  const [phraseIdx, setPhraseIdx] = useState(0);
+  const [wordIdx, setWordIdx] = useState(0);
   const [displayedText, setDisplayedText] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
-    const fullText = PHRASES[phraseIdx];
-    const typingSpeed = isDeleting ? 30 : 65;
+    const fullWord = WORDS[wordIdx];
+    const typingSpeed = isDeleting ? 25 : 45;
 
     const timer = setTimeout(() => {
       if (!isDeleting) {
-        if (displayedText.length < fullText.length) {
-          setDisplayedText(fullText.slice(0, displayedText.length + 1));
+        if (displayedText.length < fullWord.length) {
+          setDisplayedText(fullWord.slice(0, displayedText.length + 1));
         } else {
-          // Pause at end of phrase
-          setTimeout(() => setIsDeleting(true), 2200);
+          // Pause at end of word
+          setTimeout(() => setIsDeleting(true), 1600);
         }
       } else {
         if (displayedText.length > 0) {
-          setDisplayedText(fullText.slice(0, displayedText.length - 1));
+          setDisplayedText(fullWord.slice(0, displayedText.length - 1));
         } else {
           setIsDeleting(false);
-          setPhraseIdx((prev) => (prev + 1) % PHRASES.length);
+          setWordIdx((prev) => (prev + 1) % WORDS.length);
         }
       }
     }, typingSpeed);
 
     return () => clearTimeout(timer);
-  }, [displayedText, isDeleting, phraseIdx]);
+  }, [displayedText, isDeleting, wordIdx]);
 
   return (
     <header className="relative flex flex-col gap-6 pb-6 pt-3 border-b border-border/80 mb-6 animate-fade-in">
@@ -83,8 +83,8 @@ export function MarketsHero() {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="max-w-2xl">
           <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl text-text-primary leading-tight font-extrabold tracking-tight">
-            Financial intelligence to{" "}
-            <span className="inline-block text-accent underline decoration-accent/40 underline-offset-4 font-extrabold">
+            Financial intelligence for{" "}
+            <span className="inline-block text-accent underline decoration-accent/40 underline-offset-4 font-extrabold min-w-[130px]">
               {displayedText}
             </span>
             <span className="typewriter-cursor" aria-hidden="true" />

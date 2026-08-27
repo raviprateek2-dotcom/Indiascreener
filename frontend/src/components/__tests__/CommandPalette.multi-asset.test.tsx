@@ -3,6 +3,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { CommandPalette } from "../CommandPalette";
 import { SessionProvider } from "../SessionProvider";
 import { ThemeProvider } from "../ThemeProvider";
+import { WorkspaceTabsProvider } from "../workspace/WorkspaceTabsContext";
 
 const pushMock = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -10,6 +11,8 @@ vi.mock("next/navigation", () => ({
     push: pushMock,
     prefetch: vi.fn(),
   }),
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock("@/lib/session", () => ({
@@ -31,7 +34,9 @@ function renderCommandPalette() {
   return render(
     <ThemeProvider>
       <SessionProvider>
-        <CommandPalette />
+        <WorkspaceTabsProvider>
+          <CommandPalette />
+        </WorkspaceTabsProvider>
       </SessionProvider>
     </ThemeProvider>
   );

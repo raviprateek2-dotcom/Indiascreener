@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { EM_DASH, formatIndianCurrencyScaled, formatMetricValue, formatRatio } from "@/lib/format";
 import { createStockSlug } from "@/lib/slugify";
+import { useWorkspaceTabs } from "./workspace/WorkspaceTabsContext";
 import type { Peer, PeerPercentile } from "@/lib/types";
 
 function PercentileBar({ percentile }: { percentile: PeerPercentile }) {
@@ -70,6 +71,7 @@ export function PeerComparison({
   industry: string | null;
   percentiles: PeerPercentile[];
 }) {
+  const { openTab } = useWorkspaceTabs();
   const [sortField, setSortField] = useState<SortField>("market_cap");
   const [sortAsc, setSortAsc] = useState<boolean>(false);
 
@@ -177,7 +179,18 @@ export function PeerComparison({
                       <div className="flex items-center gap-2">
                         <Link
                           href={`/stocks/${createStockSlug(peer.symbol, peer.name)}`}
-                          className="font-semibold text-text-primary hover:text-accent transition-colors"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            openTab({
+                              href: `/stocks/${createStockSlug(peer.symbol, peer.name)}`,
+                              title: peer.symbol,
+                              subtitle: peer.name,
+                              symbol: peer.symbol,
+                              iconType: "stock",
+                            });
+                          }}
+                          className="font-semibold text-text-primary hover:text-accent transition-colors text-left"
+                          title={`Open ${peer.symbol} in Workspace Tab`}
                         >
                           {peer.name}
                         </Link>

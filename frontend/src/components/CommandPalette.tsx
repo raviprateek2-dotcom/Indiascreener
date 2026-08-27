@@ -15,13 +15,13 @@
  */
 
 import { Command } from "cmdk";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createStockSlug } from "@/lib/slugify";
 
 import { CompanyLogo } from "./CompanyLogo";
 import { useSession } from "./SessionProvider";
 import { useTheme } from "./ThemeProvider";
+import { useWorkspaceTabs } from "./workspace/WorkspaceTabsContext";
 import { fetchCompanyList, fetchDiscoverFeed, fetchScreenerPresets } from "@/lib/session";
 import type { CompanyRosterItem, DiscoverScreen, ScreenerPreset } from "@/lib/types";
 
@@ -100,9 +100,9 @@ const SUPER_INVESTORS = [
 ];
 
 export function CommandPalette() {
-  const router = useRouter();
   const { status } = useSession();
   const { setPreference } = useTheme();
+  const { openTab } = useWorkspaceTabs();
 
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -154,11 +154,25 @@ export function CommandPalette() {
     };
   }, []);
 
-  function go(href: string, entry?: RecentEntry) {
+  function go(
+    href: string,
+    entry?: RecentEntry,
+    tabInfo?: {
+      title?: string;
+      symbol?: string;
+      iconType?: "stock" | "route" | "compare" | "screen" | "fund" | "commodity";
+    }
+  ) {
     if (entry) pushRecent(entry);
     setOpen(false);
     setQuery("");
-    router.push(href);
+    openTab({
+      href,
+      title: tabInfo?.title || entry?.label || "Page",
+      subtitle: entry?.sublabel,
+      symbol: tabInfo?.symbol,
+      iconType: tabInfo?.iconType || (href.startsWith("/stocks/") ? "stock" : "route"),
+    });
   }
 
   const visiblePages = useMemo(
@@ -266,11 +280,19 @@ export function CommandPalette() {
                     key={c.symbol}
                     value={`stock ${c.symbol} ${c.name} ${c.industry || ""} equity shares`}
                     onSelect={() =>
-                      go(`/stocks/${createStockSlug(c.symbol, c.name)}`, {
-                        label: c.name,
-                        sublabel: `${c.symbol} • ${c.industry || "Stock"}`,
-                        href: `/stocks/${createStockSlug(c.symbol, c.name)}`,
-                      })
+                      go(
+                        `/stocks/${createStockSlug(c.symbol, c.name)}`,
+                        {
+                          label: c.name,
+                          sublabel: `${c.symbol} • ${c.industry || "Stock"}`,
+                          href: `/stocks/${createStockSlug(c.symbol, c.name)}`,
+                        },
+                        {
+                          title: c.symbol,
+                          symbol: c.symbol,
+                          iconType: "stock",
+                        }
+                      )
                     }
                     className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-body text-text-primary aria-selected:bg-elevated"
                   >

@@ -117,16 +117,17 @@ if (!HTMLDialogElement.prototype.showModal) {
   };
 }
 
-// A previous version of this file had an afterEach here attempting to
-// flush ThemeProvider's mount-time correction into a recognised act()
-// scope, to silence "not wrapped in act(...)" warnings. It didn't work:
-// the deferred microtask resolves as soon as the synchronous test body
-// returns control to Vitest's own internal await between tests, which
-// happens *before* this file's afterEach ever runs — so by the time the
-// flush executed, there was nothing left to flush. The warnings kept
-// printing regardless of whether the hook was there.
-//
-// ThemeProvider itself no longer has this problem: it reads its state
-// via useSyncExternalStore rather than useState + a deferred effect, so
-// there's no correction to land outside act() in the first place. See
-// ThemeProvider.tsx and the store implementations in theme.ts.
+import { vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    back: vi.fn(),
+    forward: vi.fn(),
+    refresh: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+}));

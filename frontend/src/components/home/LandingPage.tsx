@@ -10,13 +10,13 @@ import { CASE_STUDIES } from "../learn/learnData";
 
 const DUPONT_CASE_STUDY = CASE_STUDIES["dupont-analysis-5-stage"];
 
-const HERO_PHRASES = [
-  "screen 1,000+ Indian stocks with zero broker noise.",
-  "uncover forensic accounting red flags before the crowd.",
-  "deconstruct DuPont ROE & Wall St cash flow waterfalls.",
-  "track FII & DII smart money accumulation in real-time.",
-  "calculate intrinsic DCF fair value in under 3 seconds.",
-  "filter by 14+ technical scanners and volume breakouts.",
+const HERO_WORDS = [
+  "Precision.",
+  "Forensics.",
+  "Alpha.",
+  "Valuation.",
+  "Clarity.",
+  "Discipline.",
 ];
 
 export function LandingPage({
@@ -24,33 +24,33 @@ export function LandingPage({
 }: {
   onExploreMarkets?: () => void;
 } = {}) {
-  const [phraseIdx, setPhraseIdx] = useState(0);
+  const [wordIdx, setWordIdx] = useState(0);
   const [displayedText, setDisplayedText] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
-    const fullText = HERO_PHRASES[phraseIdx];
-    const typingSpeed = isDeleting ? 30 : 65;
+    const fullWord = HERO_WORDS[wordIdx];
+    const typingSpeed = isDeleting ? 25 : 45;
 
     const timer = setTimeout(() => {
       if (!isDeleting) {
-        if (displayedText.length < fullText.length) {
-          setDisplayedText(fullText.slice(0, displayedText.length + 1));
+        if (displayedText.length < fullWord.length) {
+          setDisplayedText(fullWord.slice(0, displayedText.length + 1));
         } else {
-          setTimeout(() => setIsDeleting(true), 2200);
+          setTimeout(() => setIsDeleting(true), 1600);
         }
       } else {
         if (displayedText.length > 0) {
-          setDisplayedText(fullText.slice(0, displayedText.length - 1));
+          setDisplayedText(fullWord.slice(0, displayedText.length - 1));
         } else {
           setIsDeleting(false);
-          setPhraseIdx((prev) => (prev + 1) % HERO_PHRASES.length);
+          setWordIdx((prev) => (prev + 1) % HERO_WORDS.length);
         }
       }
     }, typingSpeed);
 
     return () => clearTimeout(timer);
-  }, [displayedText, isDeleting, phraseIdx]);
+  }, [displayedText, isDeleting, wordIdx]);
 
   const comparisonData = [
     {
@@ -105,8 +105,8 @@ export function LandingPage({
         </div>
 
         <h1 className="font-display text-3xl sm:text-5xl font-extrabold text-text-primary tracking-tight leading-tight">
-          Financial intelligence to{" "}
-          <span className="inline-block text-accent underline decoration-accent/40 underline-offset-8 font-extrabold">
+          Financial intelligence for{" "}
+          <span className="inline-block text-accent underline decoration-accent/40 underline-offset-8 font-extrabold min-w-[130px] text-left sm:text-center">
             {displayedText}
           </span>
           <span className="typewriter-cursor" aria-hidden="true" />

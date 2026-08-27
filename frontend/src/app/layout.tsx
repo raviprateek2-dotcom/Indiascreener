@@ -16,6 +16,8 @@ import { RouteAnnouncer } from "@/components/RouteAnnouncer";
 import { themeInitScript } from "@/lib/theme";
 
 import { Toaster } from "@/components/Toaster";
+import { WorkspaceTabsProvider } from "@/components/workspace/WorkspaceTabsContext";
+import { WorkspaceTabBar } from "@/components/workspace/WorkspaceTabBar";
 
 // Design system typography — see tailwind.config.cjs and
 // docs/DESIGN_SYSTEM.md. `display` (Fraunces) is headings/editorial only;
@@ -148,14 +150,17 @@ export default function RootLayout({
         <RouteAnnouncer />
         <ThemeProvider>
           <SessionProvider>
-            <div className="flex min-h-screen flex-col">
-              <OfflineBanner />
-              <SiteHeader />
-              <div id="main-content" className="flex-1 w-full">{children}</div>
-              <Footer />
-              <MobileBottomNav />
-            </div>
-            <Toaster />
+            <WorkspaceTabsProvider>
+              <div className="flex min-h-screen flex-col">
+                <OfflineBanner />
+                <SiteHeader />
+                <WorkspaceTabBar />
+                <div id="main-content" className="flex-1 w-full">{children}</div>
+                <Footer />
+                <MobileBottomNav />
+              </div>
+              <Toaster />
+            </WorkspaceTabsProvider>
           </SessionProvider>
         </ThemeProvider>
         <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />

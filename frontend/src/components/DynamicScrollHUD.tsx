@@ -9,14 +9,15 @@ interface SectionItem {
 }
 
 const SECTIONS: SectionItem[] = [
-  { id: "overview", label: "Overview & Charts", icon: "📈" },
-  { id: "valuation", label: "DCF & Valuation", icon: "💎" },
-  { id: "dupont", label: "DuPont ROE Analysis", icon: "🔬" },
-  { id: "financials", label: "10Y Financials", icon: "📑" },
-  { id: "peers", label: "Sector Peers", icon: "👥" },
-  { id: "shareholding", label: "Shareholding (FII/DII)", icon: "🏛️" },
+  { id: "overview", label: "Overview & Chart", icon: "📈" },
+  { id: "valuation", label: "Valuation & DCF", icon: "💎" },
+  { id: "analyst", label: "Analyst Targets", icon: "🎯" },
   { id: "forensics", label: "Forensic Health", icon: "🛡️" },
-  { id: "documents", label: "Exchange Filings", icon: "📁" },
+  { id: "financials", label: "Financials & DuPont", icon: "📑" },
+  { id: "shareholding", label: "Shareholding (FII/DII)", icon: "🏛️" },
+  { id: "corporate", label: "Corporate Actions", icon: "💰" },
+  { id: "peers", label: "Sector Peers", icon: "👥" },
+  { id: "news", label: "Filings & News", icon: "📁" },
 ];
 
 export function DynamicScrollHUD() {

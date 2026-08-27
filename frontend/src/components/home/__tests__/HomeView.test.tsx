@@ -19,7 +19,7 @@ describe("HomeView Component", () => {
       </HomeView>
     );
 
-    expect(screen.getByRole("heading", { level: 1, name: /Research Indian equities/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: /Financial intelligence/i })).toBeInTheDocument();
     expect(screen.queryByTestId("live-market-content")).not.toBeInTheDocument();
   });
 
@@ -45,7 +45,7 @@ describe("HomeView Component", () => {
     const backButton = screen.getByRole("button", { name: /Back to Product Overview/i });
     fireEvent.click(backButton);
 
-    expect(screen.getByRole("heading", { level: 1, name: /Research Indian equities/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: /Financial intelligence/i })).toBeInTheDocument();
     expect(screen.queryByTestId("live-market-content")).not.toBeInTheDocument();
   });
 
@@ -59,11 +59,11 @@ describe("HomeView Component", () => {
         is_active: true,
         email_verified: true,
         is_admin: false,
+        created_at: "2026-01-01T00:00:00Z",
         subscription_tier: "free",
         subscription_expires_at: null,
         trial_used_at: null,
         effective_tier: "free",
-        created_at: "2026-08-01",
       },
       refresh: vi.fn(),
     });
@@ -75,6 +75,6 @@ describe("HomeView Component", () => {
     );
 
     expect(screen.getByTestId("live-market-content")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { level: 1, name: /Research Indian equities/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1, name: /Financial intelligence/i })).not.toBeInTheDocument();
   });
 });

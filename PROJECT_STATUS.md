@@ -9228,3 +9228,36 @@ points; no synthetic infill.
 ### Next
 Step 4 (per-company completeness matrix + typed flags), Step 5 (24
 missing-fundamentals triage), Step 6 (alerting), Step 7 (regression net).
+
+### Steps 4–7 done — ultra-stability plan COMPLETE (commits d42a301, 1a829b1, ce3c8c6, 01a6a77)
+- **Step 4 (per-company matrix):** `app/services/data_completeness.py` — every
+  998×5 cell classified ok/stale/missing/source_unavailable + standing
+  integrity invariants (future-date, pre-listing, dup-key, price/tech
+  alignment). `GET /admin/data-completeness`, a CSV report script, durable
+  coverage/staleness flags, and wired into the daily verify job. Surfaced &
+  fixed two real DB quirks: annual `fiscal_year` stored as BOTH `FY26` and
+  `2025-2026`; `max(quarter)` string-sorts wrong (`Q4FY26` vs `Q1FY27`).
+- **Step 5 (close gaps):** backfilled real fundamentals for ACL, ALGOQUANT,
+  ASIANHOTNR, EQUITASBNK, ARDEE; flagged the rest source_unavailable.
+  Rejected wrong-company look-alikes (TI=Tilaknagar ≠ Tube Investments;
+  IRB≠IRB Trust). **Root-caused a real bug:** derived ratios in NUMERIC(9,4)
+  overflowed on near-zero denominators (−152525%) → aborted inserts; parser
+  now nulls ratios beyond ±9999. Result: **0 silent gaps** — every vertical
+  is ok/stale/source_unavailable.
+- **Step 6 (alerting):** `data_health_alerts.py` — coverage regression
+  (Redis snapshot), integrity, and silent-job-failure detection → Sentry +
+  job_runs notes. Immediately caught a REAL failure: `ingest_analyst_weekly_
+  tier2` failed 951 symbols (needs separate follow-up).
+- **Step 7 (regression net):** 5 DB-backed completeness/integrity contract
+  tests; migration safety already covered by `test_migrations.py`.
+
+**Totals:** 998 companies. Prices 100% real (987 ok + 11 documented
+source_unavailable, 0 synthetic). Fundamentals 0 silent gaps. Freshness
+computed. 36 new tests, all green. Integrity invariants ALL CLEAN.
+
+**Open follow-ups (out of the data-integrity scope):**
+- `ingest_analyst_weekly_tier2` failing 951 symbols (surfaced by Step 6).
+- 4 symbols (GSPL, CIGNITITEC, JBCHEPHARM, ASSAMENT) stale because IndianAPI's
+  own series ends weeks back — source-side, correctly flagged.
+- Optional: real weekly history to ~2005 for true 10-yr charts.
+- Optional: AdminUniverseHealthPanel drill-down UI for the new matrix.

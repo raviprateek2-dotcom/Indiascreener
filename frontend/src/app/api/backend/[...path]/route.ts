@@ -85,6 +85,10 @@ const ALLOWED: Rule[] = [
   { pattern: /^screener\/metrics$/, methods: ["GET"] },
   { pattern: /^screener\/presets$/, methods: ["GET"] },
   { pattern: /^screener\/run$/, methods: ["POST"] },
+  // Historical backtesting (Prompt 22). Presets are public; custom runs are
+  // Pro-gated server-side.
+  { pattern: /^backtest\/presets$/, methods: ["GET"] },
+  { pattern: /^backtest\/run$/, methods: ["POST"] },
   { pattern: /^screener\/export$/, methods: ["POST"] },
   { pattern: /^screener\/share$/, methods: ["POST"] },
   { pattern: /^screener\/share\/[A-Za-z0-9_-]{1,32}$/, methods: ["GET"] },

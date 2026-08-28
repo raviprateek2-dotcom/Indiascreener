@@ -117,3 +117,25 @@ class AuditLog(Base):
     ip_address: Mapped[str | None] = mapped_column(String(64))
     occurred_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     details_json: Mapped[dict | None] = mapped_column(JSONB)
+
+
+class BacktestResult(Base):
+    """Cache for computed backtests (BUILD_PLAN_V2 Prompt 22). A backtest is a
+    pure function of (screen query, params) over the fixed historical data, so
+    results are cached by a hash of both and recomputed only when the inputs or
+    the underlying data window change. `owner_id` is NULL for shared preset
+    backtests (the free-tier samples)."""
+
+    __tablename__ = "backtest_results"
+    __table_args__ = {"schema": "ops"}
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    cache_key: Mapped[str] = mapped_column(String(80), nullable=False, unique=True)
+    owner_id: Mapped[uuid_module.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.accounts.id")
+    )
+    label: Mapped[str | None] = mapped_column(String(128))
+    query_json: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    params_json: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    result_json: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    computed_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)

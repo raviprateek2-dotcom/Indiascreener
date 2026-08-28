@@ -34,6 +34,7 @@ from app.api.routers import (  # noqa: E402
     admin,
     alerts,
     auth,
+    backtest,
     companies,
     funds,
     learn,
@@ -90,6 +91,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(backtest.router)
 app.include_router(oauth.router)
 app.include_router(account.router)
 app.include_router(watchlist.router)

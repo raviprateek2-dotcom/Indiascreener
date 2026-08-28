@@ -9305,3 +9305,19 @@ Pure wasted DB load + misleading success signal. Removed. 18→17 jobs.
 ### Open recommendation
 Per-symbol failure ledger + bounded retry/dead-letter surfaced in admin (the
 one unmet piece of plan Step 6) — a real feature, not yet built.
+
+### Per-symbol failure ledger — built (commit b460b01)
+Closed the one open recommendation from the worker audit. New table
+`ops.ingest_failures` (migration `e7c4a9d1f5b2` — **apply in prod**: README
+step-3 direct-URL `alembic upgrade head`) + `app/services/ingest_ledger.py`:
+- record_failure: exponential backoff (30m→24h cap), dead-letter after 5 attempts.
+- record_success: resolves an open row (no-op when healthy).
+- Wired into the price / stock / analyst per-symbol paths (transient errors
+  only; source gaps stay a coverage matter).
+- `retry_failed_ingests` cron (4×/day) re-runs due pending symbols, refreshes
+  the snapshot on recovery, dead-letters the exhausted.
+- Dead-lettered symbols raise a Step-6 alert; `GET /admin/ingest-failures`
+  exposes counts + the dead-letter list.
+Verified live (RELIANCE seeded-failure → recovered to resolved). 8 tests +
+migration round-trip. Self-healing "till solution" is now complete:
+transient failures auto-recover, permanent ones are surfaced, never silently dropped.

@@ -2574,7 +2574,15 @@ async def verify_all_platform_data_daily(ctx: dict[str, Any]) -> None:
                             v["count"],
                             v["symbols"][:10],
                         )
+
+                    # Step 6: turn the matrix + invariants into alerts
+                    # (coverage regression / integrity / silent job failure),
+                    # captured to Sentry and summarised into this run's notes.
+                    from app.services.data_health_alerts import evaluate_and_alert
+
+                    health_alerts = evaluate_and_alert(db, matrix, violations)
                 except Exception:
+                    health_alerts = []
                     logger.exception("%s: completeness/integrity step failed", job_type)
 
                 # Rebuild Redis Screener Snapshot
@@ -2604,9 +2612,15 @@ async def verify_all_platform_data_daily(ctx: dict[str, Any]) -> None:
                 except Exception as reval_exc:
                     logger.debug("%s: frontend revalidation ping skipped: %s", job_type, reval_exc)
 
+                alert_note = (
+                    f" | {len(health_alerts)} health alert(s): {'; '.join(health_alerts)}"
+                    if health_alerts
+                    else " | health OK"
+                )
                 notes = (
                     f"Verified 18 verticals: {companies_count} companies, "
-                    f"{price_count} candles, {indices_count} index points, {funds_count} funds"
+                    f"{price_count} candles, {indices_count} index points, "
+                    f"{funds_count} funds{alert_note}"
                 )
                 _finish_job_run(db, run, companies_count, 0, notes=notes[:255])
             except Exception as exc:  # noqa: BLE001

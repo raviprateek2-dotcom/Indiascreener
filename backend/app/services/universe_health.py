@@ -1,21 +1,78 @@
 """
 Universe Health & Single-Company Freshness Service
 Computes real-time data integrity metrics across all 998 equities in PostgreSQL and Redis.
+
+Freshness is *computed*, not hardcoded: the expected latest trading day is
+derived from the current date every call, so the signal can never silently
+freeze on a rollover (it previously pinned a literal TARGET_DATE = "2026-08-27").
+Each vertical's staleness rule + tolerance lives in one FRESHNESS config.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import time
 from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-TARGET_DATE = "2026-08-27"
+# Per-vertical freshness rules in one place. `stale_after_days` is a business-day
+# tolerance on top of the expected date (absorbs the pre-ingest window and single
+# NSE holidays, since there is no holiday calendar wired yet). Corporate actions
+# are event-driven: absence is not staleness, so they are not freshness-gated.
+FRESHNESS: dict[str, dict[str, Any]] = {
+    "price": {"cadence": "daily", "stale_after_days": 1},
+    "technicals": {"cadence": "daily", "stale_after_days": 1},
+}
+
+
+def _last_trading_day(today: dt.date | None = None) -> dt.date:
+    """Most recent weekday (Mon-Fri) on or before `today`. No NSE holiday
+    calendar yet -- same documented limitation as worker._is_business_day; the
+    per-vertical stale_after_days tolerance absorbs a single holiday."""
+    cursor = today or dt.date.today()
+    while cursor.weekday() >= 5:  # 5=Sat, 6=Sun
+        cursor -= dt.timedelta(days=1)
+    return cursor
+
+
+def _shift_business_days(day: dt.date, n: int) -> dt.date:
+    """`day` moved back by `n` business days (weekends skipped)."""
+    cursor = day
+    while n > 0:
+        cursor -= dt.timedelta(days=1)
+        if cursor.weekday() < 5:
+            n -= 1
+    return cursor
+
+
+def _parse_date(value: str) -> dt.date | None:
+    try:
+        return dt.date.fromisoformat(value)
+    except (ValueError, TypeError):
+        return None
+
+
+def is_daily_vertical_stale(
+    latest: str | None, vertical: str, today: dt.date | None = None
+) -> bool:
+    """True if a daily vertical's latest date is older than the expected
+    trading day minus its tolerance. Missing (None/"NONE") counts as stale."""
+    expected = _last_trading_day(today)
+    tolerance = FRESHNESS.get(vertical, {}).get("stale_after_days", 0)
+    floor = _shift_business_days(expected, tolerance)
+    d = _parse_date(latest) if latest else None
+    if d is None:
+        return True
+    return d < floor
 
 
 def compute_universe_health(db: Session) -> dict[str, Any]:
     start = time.time()
+    today = dt.date.today()
+    expected_trading_day = _last_trading_day(today)
+    target_date = expected_trading_day.isoformat()
 
     # 1. Total Universe Roster
     roster_sql = text("""
@@ -94,11 +151,11 @@ def compute_universe_health(db: Session) -> dict[str, Any]:
 
         comp_issues: list[str] = []
 
-        if p_info[0] != TARGET_DATE:
-            comp_issues.append(f"Price date is {p_info[0]} (expected {TARGET_DATE})")
+        if is_daily_vertical_stale(p_info[0], "price", today):
+            comp_issues.append(f"Price date is {p_info[0]} (expected {target_date})")
 
-        if t_info[0] != TARGET_DATE:
-            comp_issues.append(f"Technicals date is {t_info[0]} (expected {TARGET_DATE})")
+        if is_daily_vertical_stale(t_info[0], "technicals", today):
+            comp_issues.append(f"Technicals date is {t_info[0]} (expected {target_date})")
 
         is_synced = len(comp_issues) == 0
         if is_synced:
@@ -132,7 +189,7 @@ def compute_universe_health(db: Session) -> dict[str, Any]:
     elapsed = round(time.time() - start, 3)
 
     return {
-        "target_date": TARGET_DATE,
+        "target_date": target_date,
         "total_companies": total_companies,
         "verified_count": verified_count,
         "verified_pct": round(verified_count / total_companies * 100, 2) if total_companies else 0,

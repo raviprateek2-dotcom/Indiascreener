@@ -115,3 +115,16 @@ the engineering-resolvable ones were closed:
 
 Remaining open items are external/live/paid actions only — see
 `KNOWN_LIMITATIONS.md`.
+
+---
+
+## Data-integrity findings — 2026-08-28 (feed the single implementation plan in docs/ULTRA_STABILITY_PLAN.md)
+
+Measured against the live database; these drive the ultra-stability plan.
+
+| # | Area | Issue | Severity | Evidence | Status |
+|---|------|-------|----------|----------|--------|
+| D1 | Data integrity | **Fabricated pre-listing price history.** All 998 companies' `price_history` starts on exactly `2017-01-20` (a uniform backfill window). Of the 551 companies with a real `listing_date`, **250 hold 560,958 price rows dated before they listed** (e.g. DOMS, IPO Dec 2023, has ~1,790 rows back to 2017). Corrupts 52W hi/lo, CAGR, SMA/technicals, valuation bands, and charts for those names. The 447 companies with NULL `listing_date` (incl. the recent IPOs) hide the rest. | **P0** | `SELECT count(DISTINCT symbol), count(*) FROM core.companies c JOIN market_data.price_history p ON p.symbol=c.symbol WHERE c.listing_date IS NOT NULL AND p.date < c.listing_date` → 250 / 560,958. DOMS earliest price 2017-01-20 with 1,790 distinct pre-IPO closes. | Open → Plan Steps 1–2 |
+| D2 | Freshness | **Hardcoded freshness.** `universe_health.py` `TARGET_DATE = "2026-08-27"`; a company is "synced" only if its price/tech date `== that literal`. Frozen — already wrong on 2026-08-28, breaks every date rollover. | **P0** | `app/services/universe_health.py:14` | Open → Plan Step 3 |
+| D3 | Data scope | **24 companies missing all fundamentals** (no annual + no quarterly): screener/forensics/DuPont blank for them. Several are established (CHAMBLFERT, BBTC, ASTRAZEN, GMMPFAUDLR, AGL, TI) → real ingestion gaps; rest are recent IPOs → must be marked source-unavailable. Also quarterly −26, shareholding −9. | **P1** | Coverage query across all verticals; named list in the plan. | Open → Plan Steps 4–5 |
+| D4 | Observability | **Gaps aren't durable/alertable.** Daily verify job logs aggregate counts only, writes no per-company flags; `data_quality_flags` capture value anomalies (3 sites) but never coverage/staleness; no zero-row / freshness-SLA alerting. | **P1** | `verify_all_platform_data_daily` in worker.py; flag call sites. | Open → Plan Steps 4, 6 |

@@ -47,3 +47,4 @@ worker.log
 # Scratch file for commit messages, written per-commit and deleted after.
 # Never part of a commit.
 COMMIT_MSG.txt
+backend/data_completeness.csv

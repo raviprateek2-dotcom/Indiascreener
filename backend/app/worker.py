@@ -1612,39 +1612,14 @@ async def ingest_index_history_daily(ctx: dict[str, Any]) -> None:
         logger.info("%s already running, skipping this tick", job_type)
 
 
-async def recompute_forensic_scores_batch(ctx: dict[str, Any]) -> None:
-    job_type = "recompute_forensic_scores_batch"
-    try:
-        with job_lock(job_type, ttl_seconds=1200):
-            db = SessionLocal()
-            run = _start_job_run(db, job_type)
-            succeeded = failed = 0
-            try:
-                from app.services.forensic_scores import (
-                    compute_altman_z_score,
-                    compute_beneish_m_score,
-                    compute_piotroski_f_score,
-                )
-
-                companies = db.query(Company.symbol).all()
-                for (sym,) in companies:
-                    try:
-                        annuals = db.query(Annual).filter(Annual.symbol == sym).all()
-                        if annuals:
-                            _ = compute_piotroski_f_score(annuals)
-                            _ = compute_altman_z_score(annuals)
-                            _ = compute_beneish_m_score(annuals)
-                        succeeded += 1
-                    except Exception:  # noqa: BLE001
-                        failed += 1
-                _finish_job_run(db, run, succeeded, failed)
-            except Exception as exc:  # noqa: BLE001
-                logger.exception("recompute_forensic_scores_batch failed")
-                _finish_job_run(db, run, succeeded, failed, notes=str(exc)[:255])
-            finally:
-                db.close()
-    except JobAlreadyRunningError:
-        logger.info("%s already running, skipping this tick", job_type)
+# NOTE: recompute_forensic_scores_batch was removed 2026-08-28. It computed
+# the three forensic scores for all 998 companies weekly and *discarded* every
+# result (`_ = compute_...`) -- there is no forensic-score table, and the
+# scores are computed fresh on demand in both build_snapshot (rebuilt after
+# every price/stock/bhavcopy ingest) and get_full_forensic_dossier (per detail
+# page). The batch persisted nothing and updated nothing: pure wasted DB load
+# and a misleading "success" signal. Any compute crash surfaces daily via
+# build_snapshot, so no canary value is lost.
 
 
 # --------------------------------------------------------------------------
@@ -2571,7 +2546,6 @@ class WorkerSettings:
         cache_company_logos,
         ingest_analyst_daily,
         ingest_analyst_weekly_tier2,
-        recompute_forensic_scores_batch,
         verify_all_platform_data_daily,
     ]
     cron_jobs = [
@@ -2591,7 +2565,6 @@ class WorkerSettings:
         cron(cache_company_logos, hour=15, minute=0, weekday=6),  # Sunday
         cron(ingest_analyst_daily, hour=13, minute=45),
         cron(ingest_analyst_weekly_tier2, hour=14, minute=0, weekday=3),
-        cron(recompute_forensic_scores_batch, hour=3, minute=45, weekday=2),
         cron(verify_all_platform_data_daily, hour=14, minute=45),
     ]
     redis_settings = RedisSettings.from_dsn(settings.redis_url)

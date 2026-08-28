@@ -9350,3 +9350,35 @@ the IST **Worker Schedule** and the **Launch Plan** roadmap.
 Domain + DNS, VPS provisioning, Razorpay KYC + live keys, IndianAPI/Resend/
 Sentry keys, GitHub deploy secrets. Then run `docs/GO_LIVE.md` top to bottom.
 One thing to confirm: the `support@thescreener.in` placeholder on Refund/Contact.
+
+---
+
+## 2026-08-29 — Feature batch: quick wins (loader, sayings, verify-nag, speed)
+
+User asked for: Google/Facebook login, email verification, faster browsing,
+logo loaders, market sayings. Decisions taken: **Google + Apple** (skip
+Facebook), **soft-nag** verification, **quick wins first**. Batch 1 done
+(OAuth = Batch 2, pending the user registering the OAuth apps).
+
+- **Branded loader + market sayings** (2bf8a83): extracted `TheScreenerMark`
+  from the logo; `BrandLoader` (mark + accent ring, motion-safe) wired into
+  the verify-email pending state and the heavy dynamic-widget fallbacks;
+  `MarketSaying` (16 attributed aphorisms, SSR-safe) placed subtly in the
+  global footer. Fixed a pre-existing `<svg height="auto">` console error.
+- **Email-verification soft-nag** (7212007): verification was already built
+  but toothless. Added `POST /auth/resend-verification`, a dismissible global
+  `EmailVerificationBanner` with resend, and gated Pro checkout on a verified
+  email. Verified end-to-end in the browser. 4 backend tests.
+- **Speed pass** (19fb8c1): profiled browsing paths → the stock detail
+  endpoint was the bottleneck (3.5s cold, up to 11s under load, no cache).
+  Added a Redis cache for the logged-out detail layout (30-min TTL,
+  invalidated on each ingest via refresh_snapshot_cache; signed-in users build
+  fresh). **RELIANCE 4.76s → 0.07s (~70x).** 54 detail tests pass.
+
+**Dev note surfaced:** the backend does NOT hot-reload (watchfiles can't cross
+the Windows bind-mount) — code changes need `docker compose restart backend`.
+
+### Next: Batch 2 — OAuth (Google + Apple)
+Greenfield. I build the flow (nullable password_hash, provider fields, OAuth
+callbacks, same httpOnly session cookie, auto-verified email, "Continue with"
+buttons); needs the user to register a Google OAuth client + Apple Sign-In.

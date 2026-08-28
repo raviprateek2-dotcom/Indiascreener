@@ -9382,3 +9382,23 @@ the Windows bind-mount) — code changes need `docker compose restart backend`.
 Greenfield. I build the flow (nullable password_hash, provider fields, OAuth
 callbacks, same httpOnly session cookie, auto-verified email, "Continue with"
 buttons); needs the user to register a Google OAuth client + Apple Sign-In.
+
+### Batch 2 — Google + Apple social login (commit d5ff117)
+Full OIDC sign-in flow, dependency-light (httpx + PyJWT). Dormant until
+credentials are set — providers with no config 404, and the buttons only
+render for configured providers.
+- accounts.password_hash nullable + oauth_provider/oauth_subject (unique),
+  migration f1a2b3c4d5e6 (applied to dev).
+- `services/oauth.py`: authorize URL, token exchange, JWKS id_token
+  verification (sig/iss/aud/exp/nonce), Apple ES256 client secret, find-or-
+  create-and-link (links to a password account ONLY on a verified email).
+- `routers/oauth.py`: /auth/oauth/{google,apple}/{start,callback} + /providers;
+  signed state cookie (SameSite=None in prod for Apple's form_post); issues the
+  same httpOnly session cookies; OAuth users are auto-verified.
+- Frontend: `SocialLoginButtons` on login/signup; proxy allowlist + Location
+  forwarding so the 302 flow works. 9 tests.
+
+**To switch on (you):** register a Google OAuth client + Apple Sign-In, set the
+env vars in `.env.example`, redirect URI
+`<FRONTEND_BASE_URL>/api/backend/auth/oauth/<provider>/callback`. Full e2e needs
+real credentials on the real https domain.

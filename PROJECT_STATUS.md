@@ -9207,3 +9207,24 @@ points; no synthetic infill.
 - Step 1: real `listing_date` backfill for ~619 (null the bogus 2025-09-02
   batch first), then Step 3 (computed freshness, kill hardcoded TARGET_DATE),
   Step 4 (per-company completeness matrix), Step 5 (24 missing-fundamentals).
+
+### Steps 1 & 3 done (commit 0332e34, pushed)
+- **Step 1 (listing_date):** discovered the column was *100% fabricated* — all
+  551 non-null values sat on 3 placeholder dates (2010-01-01×301, 2025-09-02×178,
+  2025-08-18×72), zero real. IndianAPI has no listing_date for the established
+  universe (/ipo overlaps just 1 symbol, ARDEE; /stock has none). Nulled the
+  fabricated column, set the 1 real value, left the rest honestly NULL. No
+  fabrication. (`scripts/fix_listing_dates.py`)
+- **Step 3 (freshness):** killed the hardcoded `TARGET_DATE = "2026-08-27"`.
+  `universe_health.py` now computes the expected trading day per call
+  (`_last_trading_day`) with a per-vertical `FRESHNESS` tolerance config.
+  target_date is dynamic (2026-08-28 today); 983/998 synced. 8 new pure-function
+  tests (`test_universe_health_freshness.py`) cover weekend/rollover. Admin panel
+  + admin/health suites green (26 pass).
+- Note: 4 symbols (GSPL, CIGNITITEC, JBCHEPHARM, ASSAMENT) show stale because
+  IndianAPI's *own* series for them ends weeks/months back — a source-side gap
+  the freshness signal now correctly surfaces (not fabricated over).
+
+### Next
+Step 4 (per-company completeness matrix + typed flags), Step 5 (24
+missing-fundamentals triage), Step 6 (alerting), Step 7 (regression net).

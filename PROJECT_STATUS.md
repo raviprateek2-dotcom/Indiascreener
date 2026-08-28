@@ -9420,3 +9420,37 @@ work:
 Still needs (you): seed the semi-annual/annual plans with the LIVE Razorpay
 keys (`scripts/seed_razorpay_plan.py`) and set the three plan-id env vars; the
 lifetime order needs no plan. Full payment testing needs live keys.
+
+---
+
+## 2026-08-29 — Phase 2: Historical Backtesting Engine (Prompt 22) — DONE
+
+The strongest Pro-retention feature from BUILD_PLAN_V2, built full-stack.
+
+**Engine** (commit 1715001): point-in-time by construction — at each rebalance
+date the screen is re-evaluated against data KNOWN as of that date (annuals
+only once filed ~6mo after year-end; prices/technicals up to the date), reusing
+the live screener's evaluate() on a point-in-time row. Daily mark-to-market NAV;
+CAGR, max drawdown, Sharpe, win rate, per-period holdings. ~5s cold, cached in
+ops.backtest_results (migration a2b3c4d5e6f7), instant thereafter. Runs on
+cached data only (Rule 5).
+
+**Honesty (verified against the data first, per the spec):**
+- Only ~1yr daily price history → longer lookbacks capped + disclosed.
+- index_history is synthetic → NO benchmark shown (kill criterion honored,
+  never fabricated).
+- index_membership is current-only → survivorship bias disclosed prominently.
+- A deliberate look-ahead case is unit-tested (a stock passing only on FY26 is
+  excluded before FY26 is filed).
+
+**API + UI** (commits 1715001, 85ec340): GET /backtest/presets (free samples),
+POST /backtest/run (Pro-gated, 402 for free). /backtest studio page — sample
+backtests + a Pro custom runner (strategy/lookback/rebalance), SVG NAV chart,
+metric cards, disclosures on every result, BrandLoader while computing.
+
+Verified live: Low-Debt +6.8% CAGR / -21.5% DD / 0.48 Sharpe / 75% win; High-ROE
++11.3%; Large-Cap +48.5%; 0-match → cash; cache hit 0.76s; no console errors.
+8 backend tests. Frontend tsc + eslint clean.
+
+**Phase 2 remaining:** Revenue-ops dashboards (Prompt 23, partial) and
+WhatsApp/Telegram alerts (Prompt 20 remainder, gated on unit economics).

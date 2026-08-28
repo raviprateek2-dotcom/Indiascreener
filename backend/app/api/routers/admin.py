@@ -465,3 +465,20 @@ def admin_universe_health(
     from app.services.universe_health import compute_universe_health
 
     return compute_universe_health(db)
+
+
+@router.get("/data-completeness")
+def admin_data_completeness(
+    db: Session = Depends(get_db),
+    _admin: Account = Depends(get_current_admin),
+) -> dict:
+    """Per-company x vertical completeness matrix (ok/stale/missing/
+    source_unavailable) plus standing integrity-invariant violations."""
+    from app.services.data_completeness import (
+        check_integrity_invariants,
+        compute_completeness_matrix,
+    )
+
+    matrix = compute_completeness_matrix(db)
+    matrix["integrity_violations"] = check_integrity_invariants(db)
+    return matrix

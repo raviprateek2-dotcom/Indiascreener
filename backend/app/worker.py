@@ -2541,6 +2541,38 @@ async def verify_all_platform_data_daily(ctx: dict[str, Any]) -> None:
                     news_count,
                 )
 
+                # Per-company completeness matrix + standing integrity
+                # invariants (ultra-stability Step 4). Persists coverage/
+                # staleness gaps durably so a vertical that silently stops
+                # updating is caught, and logs any invariant violation loudly.
+                try:
+                    from app.services.data_completeness import (
+                        check_integrity_invariants,
+                        compute_completeness_matrix,
+                        persist_gap_flags,
+                    )
+
+                    matrix = compute_completeness_matrix(db)
+                    gap_flags = persist_gap_flags(db, matrix)
+                    violations = check_integrity_invariants(db)
+                    logger.info(
+                        "%s completeness: %d/%d fully-ok, %d gap flags persisted",
+                        job_type,
+                        matrix["fully_ok"],
+                        matrix["total_companies"],
+                        gap_flags,
+                    )
+                    for v in violations:
+                        logger.warning(
+                            "%s integrity VIOLATION [%s]: %d symbols %s",
+                            job_type,
+                            v["invariant"],
+                            v["count"],
+                            v["symbols"][:10],
+                        )
+                except Exception:
+                    logger.exception("%s: completeness/integrity step failed", job_type)
+
                 # Rebuild Redis Screener Snapshot
                 refresh_snapshot_cache(db)
 

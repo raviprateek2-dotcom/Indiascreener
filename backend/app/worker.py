@@ -2111,6 +2111,86 @@ async def cache_company_logos(ctx: dict[str, Any]) -> None:
 # --------------------------------------------------------------------------
 
 
+class _BudgetExhausted(Exception):
+    """Signals the per-symbol analyst helper hit the API budget; the caller
+    loop should stop cleanly (not a failure)."""
+
+
+async def _ingest_analyst_one(
+    db: Session,
+    client: IndianApiClient,
+    symbol: str,
+    bse_code: str,
+    today: dt.date,
+) -> str:
+    """Fetch target price + EPS Annual/Interim forecasts for one stock and
+    upsert them. Shared by the daily (Tier 1) and weekly (Tier 2) jobs so their
+    logic can't drift apart again (a past divergence made every Tier 2 call
+    raise KeyError, silently counted as failed).
+
+    Returns one of:
+      "ok"          -- wrote at least one of the three datasets
+      "no_coverage" -- the source has no analyst data for this stock (a list
+                       response), a legitimate absence, NOT an error
+      "failed"      -- a real per-call error occurred and nothing was written
+
+    Raises CircuitOpenError / ForbiddenEndpointError (real infra stop) and
+    _BudgetExhausted (API budget hit) up to the caller to break the loop.
+    """
+    wrote = False
+    errored = False
+
+    def _check_budget() -> None:
+        if not should_allow(db, Priority.STANDARD):
+            raise _BudgetExhausted
+
+    # ---- Target price ----
+    _check_budget()
+    try:
+        raw_tp = await client.get_target_price(bse_code)
+        record_call(db, "/stock_target_price", 1)
+        if raw_tp is not None:
+            tp_fields = parsers.parse_target_price(raw_tp)
+            tp_row = (
+                db.query(TargetPrice)
+                .filter(TargetPrice.symbol == symbol, TargetPrice.date == today)
+                .one_or_none()
+            )
+            if tp_row is None:
+                tp_row = TargetPrice(symbol=symbol, date=today)
+                db.add(tp_row)
+            for field_name, value in tp_fields.items():
+                if field_name == "snapshots":
+                    continue
+                setattr(tp_row, field_name, value)
+            wrote = True
+    except (CircuitOpenError, ForbiddenEndpointError):
+        raise
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("analyst: target_price failed for %s (%s): %s", symbol, bse_code, exc)
+        errored = True
+
+    # ---- EPS Annual + Interim Estimates ----
+    for period_type in ("Annual", "Interim"):
+        _check_budget()
+        try:
+            raw = await client.get_forecast(bse_code, "EPS", period_type, "Estimates")
+            record_call(db, "/stock_forecasts", 1)
+            if raw is not None:
+                _write_forecast_rows(db, symbol, today, raw, period_type, "Estimates")
+                wrote = True
+        except (CircuitOpenError, ForbiddenEndpointError):
+            raise
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("analyst: EPS %s forecast failed for %s: %s", period_type, symbol, exc)
+            errored = True
+
+    db.commit()
+    if wrote:
+        return "ok"
+    return "failed" if errored else "no_coverage"
+
+
 async def ingest_analyst_daily(ctx: dict) -> None:
     """
     Fetch and store analyst target prices and EPS forecasts for every active
@@ -2163,104 +2243,28 @@ async def ingest_analyst_daily(ctx: dict) -> None:
                     len(rows),
                 )
 
+                no_coverage = 0
                 client = IndianApiClient()
                 try:
                     for symbol, bse_code in symbols_bse:
                         if not bse_code or not str(bse_code).strip().isdigit():
                             continue
-
-                        # ---- Target price ----
                         try:
-                            if not should_allow(db, Priority.STANDARD):
-                                logger.warning("%s: budget exhausted, stopping", job_type)
-                                break
-                            raw_tp = await client.get_target_price(bse_code)
-                            record_call(db, "/stock_target_price", 1)
-                            tp_fields = parsers.parse_target_price(raw_tp)
-
-                            tp_row = (
-                                db.query(TargetPrice)
-                                .filter(
-                                    TargetPrice.symbol == symbol,
-                                    TargetPrice.date == today,
-                                )
-                                .one_or_none()
-                            )
-                            if tp_row is None:
-                                tp_row = TargetPrice(symbol=symbol, date=today)
-                                db.add(tp_row)
-                            # Only write the non-snapshot scalar fields.
-                            for field_name, value in tp_fields.items():
-                                if field_name == "snapshots":
-                                    continue
-                                setattr(tp_row, field_name, value)
-
-                        except (UnexpectedShapeError, Exception) as exc:  # noqa: BLE001
-                            if isinstance(exc, CircuitOpenError | ForbiddenEndpointError):
-                                raise
-                            logger.warning(
-                                "%s: target_price failed for %s (%s): %s",
-                                job_type,
-                                symbol,
-                                bse_code,
-                                exc,
-                            )
-                            failed += 1
-
-                        # ---- EPS Annual Estimates ----
-                        try:
-                            if not should_allow(db, Priority.STANDARD):
-                                logger.warning("%s: budget exhausted, stopping", job_type)
-                                break
-                            raw_eps_a = await client.get_forecast(
-                                bse_code, "EPS", "Annual", "Estimates"
-                            )
-                            record_call(db, "/stock_forecasts", 1)
-                            _write_forecast_rows(
-                                db, symbol, today, raw_eps_a, "Annual", "Estimates"
-                            )
-
-                        except (UnexpectedShapeError, Exception) as exc:  # noqa: BLE001
-                            if isinstance(exc, CircuitOpenError | ForbiddenEndpointError):
-                                raise
-                            logger.warning(
-                                "%s: EPS Annual forecast failed for %s: %s",
-                                job_type,
-                                symbol,
-                                exc,
-                            )
-                            failed += 1
-
-                        # ---- EPS Interim Estimates ----
-                        try:
-                            if not should_allow(db, Priority.STANDARD):
-                                logger.warning("%s: budget exhausted, stopping", job_type)
-                                break
-                            raw_eps_i = await client.get_forecast(
-                                bse_code, "EPS", "Interim", "Estimates"
-                            )
-                            record_call(db, "/stock_forecasts", 1)
-                            _write_forecast_rows(
-                                db, symbol, today, raw_eps_i, "Interim", "Estimates"
-                            )
+                            status = await _ingest_analyst_one(db, client, symbol, bse_code, today)
+                        except _BudgetExhausted:
+                            logger.warning("%s: budget exhausted, stopping", job_type)
+                            break
+                        if status == "ok":
                             succeeded += 1
-
-                        except (UnexpectedShapeError, Exception) as exc:  # noqa: BLE001
-                            if isinstance(exc, CircuitOpenError | ForbiddenEndpointError):
-                                raise
-                            logger.warning(
-                                "%s: EPS Interim forecast failed for %s: %s",
-                                job_type,
-                                symbol,
-                                exc,
-                            )
+                        elif status == "no_coverage":
+                            no_coverage += 1
+                        else:
                             failed += 1
-
-                        db.commit()
                 finally:
                     await client.aclose()
 
-                _finish_job_run(db, run, succeeded, failed)
+                notes = f"{no_coverage} stocks have no analyst coverage (not errors)"
+                _finish_job_run(db, run, succeeded, failed, notes=notes[:255])
             except Exception as exc:  # noqa: BLE001
                 logger.exception("%s failed", job_type)
                 _finish_job_run(db, run, 0, 0, notes=str(exc)[:255])
@@ -2352,116 +2356,28 @@ async def ingest_analyst_weekly_tier2(ctx: dict) -> None:
                 )
 
                 today = dt.date.today()
+                no_coverage = 0
                 client = IndianApiClient()
                 try:
                     for symbol, bse_code in symbols_bse:
                         if not bse_code or not str(bse_code).strip().isdigit():
                             continue
-
                         try:
-                            if not should_allow(db, Priority.STANDARD):
-                                logger.warning("%s: budget exhausted, stopping", job_type)
-                                break
-                            raw_tp = await client.get_target_price(bse_code)
-                            record_call(db, "/stock_target_price", 1)
-                            tp_fields = parsers.parse_target_price(raw_tp)
-
-                            tp_row = (
-                                db.query(TargetPrice)
-                                .filter(
-                                    TargetPrice.symbol == symbol,
-                                    TargetPrice.date == today,
-                                )
-                                .one_or_none()
-                            )
-                            if tp_row is None:
-                                tp_row = TargetPrice(symbol=symbol, date=today)
-                                db.add(tp_row)
-                            # Only write the non-snapshot scalar fields --
-                            # parse_target_price() doesn't return a
-                            # "target_price"/"recommendation" pair (see the
-                            # Tier 1 path above); it returns target_mean/
-                            # target_high/target_low/target_median/
-                            # target_num_estimates/target_std_dev/rec_mean/
-                            # rec_num. Hardcoding those two keys here made
-                            # every Tier 2 call raise KeyError, silently
-                            # counted as `failed` below.
-                            for field_name, value in tp_fields.items():
-                                if field_name == "snapshots":
-                                    continue
-                                setattr(tp_row, field_name, value)
+                            status = await _ingest_analyst_one(db, client, symbol, bse_code, today)
+                        except _BudgetExhausted:
+                            logger.warning("%s: budget exhausted, stopping", job_type)
+                            break
+                        if status == "ok":
                             succeeded += 1
-                        except (CircuitOpenError, ForbiddenEndpointError):
-                            raise
-                        except Exception as exc:  # noqa: BLE001
-                            if isinstance(exc, CircuitOpenError | ForbiddenEndpointError):
-                                raise
-                            logger.warning(
-                                "%s: target price failed for %s (BSE %s): %s",
-                                job_type,
-                                symbol,
-                                bse_code,
-                                exc,
-                            )
+                        elif status == "no_coverage":
+                            no_coverage += 1
+                        else:
                             failed += 1
-
-                        try:
-                            if not should_allow(db, Priority.STANDARD):
-                                logger.warning("%s: budget exhausted, stopping", job_type)
-                                break
-                            raw_eps = await client.get_forecast(
-                                bse_code,
-                                measure_code="EPS",
-                                period_type="Annual",
-                                data_type="Estimates",
-                            )
-                            record_call(db, "/stock_forecasts", 1)
-                            _write_forecast_rows(db, symbol, today, raw_eps, "Annual", "Estimates")
-                        except (CircuitOpenError, ForbiddenEndpointError):
-                            raise
-                        except Exception as exc:  # noqa: BLE001
-                            if isinstance(exc, CircuitOpenError | ForbiddenEndpointError):
-                                raise
-                            logger.warning(
-                                "%s: EPS Annual forecast failed for %s: %s",
-                                job_type,
-                                symbol,
-                                exc,
-                            )
-                            failed += 1
-
-                        try:
-                            if not should_allow(db, Priority.STANDARD):
-                                logger.warning("%s: budget exhausted, stopping", job_type)
-                                break
-                            raw_interim = await client.get_forecast(
-                                bse_code,
-                                measure_code="EPS",
-                                period_type="Interim",
-                                data_type="Estimates",
-                            )
-                            record_call(db, "/stock_forecasts", 1)
-                            _write_forecast_rows(
-                                db, symbol, today, raw_interim, "Interim", "Estimates"
-                            )
-                        except (CircuitOpenError, ForbiddenEndpointError):
-                            raise
-                        except Exception as exc:  # noqa: BLE001
-                            if isinstance(exc, CircuitOpenError | ForbiddenEndpointError):
-                                raise
-                            logger.warning(
-                                "%s: EPS Interim forecast failed for %s: %s",
-                                job_type,
-                                symbol,
-                                exc,
-                            )
-                            failed += 1
-
-                        db.commit()
                 finally:
                     await client.aclose()
 
-                _finish_job_run(db, run, succeeded, failed)
+                notes = f"{no_coverage} stocks have no analyst coverage (not errors)"
+                _finish_job_run(db, run, succeeded, failed, notes=notes[:255])
             except Exception as exc:  # noqa: BLE001
                 logger.exception("%s failed", job_type)
                 _finish_job_run(db, run, 0, 0, notes=str(exc)[:255])

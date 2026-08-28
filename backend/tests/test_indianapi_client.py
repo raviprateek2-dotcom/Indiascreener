@@ -162,3 +162,45 @@ async def test_stock_forecasts_is_no_longer_forbidden() -> None:
                 pass
     finally:
         await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_get_target_price_returns_none_for_no_coverage_list() -> None:
+    # A stock with no analyst coverage gets a JSON *list* (empty or an error
+    # dict), not an object. That is a legitimate absence -> None, NOT a raised
+    # error. Previously this raised UnexpectedShapeError and the analyst job
+    # counted it as a per-symbol failure (951 "failures" that were really
+    # "no coverage"). Regression guard.
+    client = IndianApiClient(transport=_json_transport([]))
+    try:
+        assert await client.get_target_price("500325") is None
+    finally:
+        await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_get_target_price_returns_none_for_error_dict() -> None:
+    client = IndianApiClient(transport=_json_transport({"error": "not found"}))
+    try:
+        assert await client.get_target_price("500325") is None
+    finally:
+        await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_get_target_price_returns_object_when_covered() -> None:
+    client = IndianApiClient(transport=_json_transport({"priceTarget": {"mean": 100}}))
+    try:
+        result = await client.get_target_price("500325")
+        assert result == {"priceTarget": {"mean": 100}}
+    finally:
+        await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_get_forecast_returns_none_for_no_coverage_list() -> None:
+    client = IndianApiClient(transport=_json_transport([]))
+    try:
+        assert await client.get_forecast("500325", "EPS", "Annual", "Estimates") is None
+    finally:
+        await client.aclose()

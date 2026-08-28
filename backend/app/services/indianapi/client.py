@@ -218,22 +218,27 @@ class IndianApiClient:
         assert last_exc is not None
         raise last_exc
 
-    async def get_target_price(self, bse_code: str) -> dict:
+    async def get_target_price(self, bse_code: str) -> dict | None:
         """
         Fetch /stock_target_price for a single stock.
 
         stock_id must be the BSE exchange code (e.g. "500325"), confirmed
-        by probing on 2026-08-20. NSE symbols return 422. The returned
-        object always has keys: priceTarget, priceTargetSnapshots,
-        recommendation, recommendationSnapshots.
+        by probing on 2026-08-20. NSE symbols return 422. When a stock HAS
+        analyst coverage the endpoint returns an object with keys
+        priceTarget, priceTargetSnapshots, recommendation,
+        recommendationSnapshots.
+
+        Returns None when the stock has no analyst coverage: for those IDs the
+        vendor returns HTTP 200 with a JSON *list* (empty, or a single
+        server-side-error dict) instead of an object. That is a legitimate
+        absence -- most small/mid caps have no target-price coverage -- NOT
+        an ingestion failure, so callers must treat None as "no data" rather
+        than count it as an error. A genuine transport/circuit failure still
+        raises out of self.get().
         """
-        raw = await self.get_object("/stock_target_price", {"stock_id": bse_code})
-        # Vendor occasionally returns HTTP 200 with a server-side error
-        # body (list with an error dict) for IDs it can't find internally.
-        if isinstance(raw, list) or "error" in raw:
-            raise UnexpectedShapeError(
-                f"/stock_target_price({bse_code}) returned a server-side error: {raw}"
-            )
+        raw = await self.get("/stock_target_price", {"stock_id": bse_code})
+        if not isinstance(raw, dict) or "error" in raw:
+            return None
         return raw
 
     async def get_forecast(
@@ -242,7 +247,7 @@ class IndianApiClient:
         measure_code: str,
         period_type: Literal["Annual", "Interim"],
         data_type: Literal["Estimates", "Actuals"],
-    ) -> dict:
+    ) -> dict | None:
         """
         Fetch /stock_forecasts for a single stock + measure.
 
@@ -252,8 +257,12 @@ class IndianApiClient:
           - Valid measure_code examples: EPS, DPS, EBI, EBT, GPS, CPS, CPX.
           - period_type must be exactly "Annual" or "Interim" (title-case).
           - data_type must be exactly "Estimates" or "Actuals" (title-case).
+
+        Returns None when the stock has no forecast coverage for this measure
+        (the vendor returns a JSON list instead of an object) -- a legitimate
+        absence, not a failure. See get_target_price for the same contract.
         """
-        raw = await self.get_object(
+        raw = await self.get(
             "/stock_forecasts",
             {
                 "stock_id": bse_code,
@@ -263,8 +272,6 @@ class IndianApiClient:
                 "age": "Current",
             },
         )
-        if isinstance(raw, list) or "error" in raw:
-            raise UnexpectedShapeError(
-                f"/stock_forecasts({bse_code},{measure_code}) returned a server-side error: {raw}"
-            )
+        if not isinstance(raw, dict) or "error" in raw:
+            return None
         return raw

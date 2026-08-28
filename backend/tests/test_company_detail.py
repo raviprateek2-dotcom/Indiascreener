@@ -55,6 +55,36 @@ def test_build_company_detail_unknown_symbol_returns_none(db: Session) -> None:
     assert company_detail.build_company_detail(db, "ZQNOTREAL") is None
 
 
+def test_cached_detail_falls_through_and_matches_uncached(db: Session, monkeypatch) -> None:
+    # With no Redis available the wrapper must still return the correct, fresh
+    # result — the cache can only ever make it faster, never wrong/unavailable.
+    _seed_base_company(db)
+    monkeypatch.setattr(company_detail, "_detail_cache", lambda: None)
+    cached = company_detail.build_company_detail_cached(db, SYM, None)
+    fresh = company_detail.build_company_detail(db, SYM, None)
+    assert cached is not None
+    assert set(cached.keys()) == set(fresh.keys())
+    assert cached["symbol"] == fresh["symbol"]
+
+
+def test_cached_detail_bypassed_for_signed_in_user(db: Session, monkeypatch) -> None:
+    # A signed-in user has their own key-metrics ordering, so their response is
+    # per-user and must be built fresh (never served from the shared cache).
+    _seed_base_company(db)
+    calls = {"n": 0}
+    real = company_detail.build_company_detail
+
+    def spy(dbx, sym, usr=None):
+        calls["n"] += 1
+        return real(dbx, sym, usr)
+
+    monkeypatch.setattr(company_detail, "build_company_detail", spy)
+    # A transient (non-None) user is enough to force the fresh, un-cached path.
+    account = Account(email="cachebypass@example.com", password_hash="x")
+    company_detail.build_company_detail_cached(db, SYM, account)
+    assert calls["n"] == 1
+
+
 def test_snapshot_section_cmp_and_day_change(db: Session) -> None:
     _seed_base_company(db)
     db.add_all(

@@ -42,12 +42,17 @@ Real, deliberate scope boundaries (not silent omissions):
 from __future__ import annotations
 
 import datetime as dt
+import json
+import logging
 import statistics
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+import redis as redis_lib
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.content import Announcement, NewsArticle
 from app.models.core import Company, IndexMembership
 from app.models.fundamentals import Annual, Quarterly, ShareholdingPattern
@@ -1001,6 +1006,77 @@ def _run_with_fresh_session(fn, *args):
         return fn(thread_db, *args)
     finally:
         thread_db.close()
+
+
+logger = logging.getLogger(__name__)
+
+# The company-detail response is expensive to assemble (peer-percentile ranks
+# over the whole universe + ~40 queries, ~3.5s cold). The data only changes on
+# the daily ingest, so the logged-out layout is cached in Redis with a short
+# TTL. Signed-in users get their own key-metrics ordering (resolve_key_metrics),
+# so their responses are per-user and never cached here.
+_DETAIL_CACHE_TTL_SECONDS = 1800  # 30 min — well under the daily ingest cadence
+_DETAIL_CACHE_PREFIX = "company_detail:v1:"
+_detail_redis: redis_lib.Redis | None = None
+
+
+def _detail_cache() -> redis_lib.Redis | None:
+    global _detail_redis
+    if _detail_redis is None:
+        try:
+            _detail_redis = redis_lib.from_url(settings.redis_url)
+        except redis_lib.RedisError:
+            return None
+    return _detail_redis
+
+
+def clear_detail_cache() -> int:
+    """Drop all cached company-detail responses. Called after the daily ingest
+    refreshes the snapshot, so detail pages reflect new data immediately rather
+    than waiting out the TTL. Uses SCAN (not KEYS) so it's safe on a live Redis.
+    Returns the number of keys removed."""
+    client = _detail_cache()
+    if client is None:
+        return 0
+    removed = 0
+    try:
+        for key in client.scan_iter(match=f"{_DETAIL_CACHE_PREFIX}*", count=200):
+            client.delete(key)
+            removed += 1
+    except redis_lib.RedisError:
+        logger.debug("company_detail cache clear failed")
+    return removed
+
+
+def build_company_detail_cached(
+    db: Session, symbol: str, user: Account | None = None
+) -> dict | None:
+    """build_company_detail with a Redis cache for the logged-out layout.
+
+    Only the anonymous response is cacheable (deterministic default key-metrics
+    ordering); a signed-in user's response is built fresh. Cache errors and
+    serialization edge-cases fall through to a fresh build, so this can only
+    make the endpoint faster, never wrong or unavailable."""
+    if user is not None:
+        return build_company_detail(db, symbol, user)
+
+    key = f"{_DETAIL_CACHE_PREFIX}{symbol}"
+    client = _detail_cache()
+    if client is not None:
+        try:
+            hit = client.get(key)
+            if hit:
+                return json.loads(hit)
+        except (redis_lib.RedisError, ValueError):
+            pass
+
+    detail = build_company_detail(db, symbol, None)
+    if detail is not None and client is not None:
+        try:
+            client.set(key, json.dumps(jsonable_encoder(detail)), ex=_DETAIL_CACHE_TTL_SECONDS)
+        except (redis_lib.RedisError, TypeError, ValueError):
+            logger.debug("company_detail cache set failed for %s", symbol)
+    return detail
 
 
 def build_company_detail(db: Session, symbol: str, user: Account | None = None) -> dict | None:

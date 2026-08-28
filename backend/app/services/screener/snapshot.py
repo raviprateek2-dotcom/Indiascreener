@@ -741,6 +741,13 @@ def refresh_snapshot_cache(db: Session) -> int:
         json.dumps({"rows": snapshot, "refreshed_at": datetime.now(UTC).isoformat()}),
         ex=CACHE_TTL_SECONDS,
     )
+    # New underlying data has landed -> drop the per-company detail cache so
+    # detail pages reflect it immediately instead of waiting out their TTL.
+    # Imported lazily to avoid a circular import (company_detail imports from
+    # this module).
+    from app.services.company_detail import clear_detail_cache
+
+    clear_detail_cache()
     return len(snapshot)
 
 

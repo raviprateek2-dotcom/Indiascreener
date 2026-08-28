@@ -97,7 +97,7 @@ def get_company_detail(
     db: Session = Depends(get_db),
     user: Account | None = Depends(get_current_user_optional),
 ) -> dict:
-    detail = company_detail.build_company_detail(db, symbol.upper(), user)
+    detail = company_detail.build_company_detail_cached(db, symbol.upper(), user)
     if detail is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown company: {symbol!r}")
     detail["disclaimer"] = SCREENING_DISCLAIMER

@@ -269,6 +269,49 @@ def verify_email(token: str, db: Session = Depends(get_db)) -> MessageResponse:
     return MessageResponse(message="Email verified")
 
 
+@router.post(
+    "/resend-verification",
+    response_model=MessageResponse,
+    dependencies=[Depends(verify_csrf)],
+)
+@limiter.limit(settings.rate_limit_password_reset)
+def resend_verification(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: Account = Depends(get_current_user),
+) -> MessageResponse:
+    """Re-send the email-verification link to the signed-in user. Idempotent:
+    a no-op message if already verified. Rate-limited like password reset so it
+    can't be used to spam an inbox."""
+    if user.email_verified:
+        return MessageResponse(message="Your email is already verified.")
+
+    verify_token = generate_opaque_token()
+    db.add(
+        PasswordResetToken(
+            user_id=user.id,
+            token_hash=hash_opaque_token(f"verify:{verify_token}"),
+            expires_at=datetime.now(UTC)
+            + timedelta(hours=settings.email_verification_token_ttl_hours),
+        )
+    )
+    db.commit()
+
+    verify_url = f"{settings.frontend_base_url}/verify-email?token={verify_token}"
+    try:
+        email.send_verification_email(to=user.email, verify_url=verify_url)
+    except Exception:
+        logger.exception("Failed to resend verification email to %s", user.email)
+
+    audit.record_event(
+        db,
+        event_type="resend_verification",
+        user_id=user.id,
+        ip_address=get_client_ip(request),
+    )
+    return MessageResponse(message="Verification email sent — check your inbox.")
+
+
 @router.post("/password-reset/request", response_model=MessageResponse)
 @limiter.limit(settings.rate_limit_password_reset)
 def request_password_reset(

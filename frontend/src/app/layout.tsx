@@ -3,6 +3,7 @@ import Script from "next/script";
 import { Fraunces, Inter } from "next/font/google";
 import "./globals.css";
 
+import { EmailVerificationBanner } from "@/components/EmailVerificationBanner";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
 import { SessionProvider } from "@/components/SessionProvider";
@@ -155,6 +156,7 @@ export default function RootLayout({
                 <OfflineBanner />
                 <SiteHeader />
                 <WorkspaceTabBar />
+                <EmailVerificationBanner />
                 <div id="main-content" className="flex-1 w-full">{children}</div>
                 <Footer />
                 <MobileBottomNav />

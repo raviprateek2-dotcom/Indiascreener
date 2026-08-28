@@ -36,6 +36,7 @@ const ALLOWED: Rule[] = [
   { pattern: /^auth\/refresh$/, methods: ["POST"] },
   { pattern: /^auth\/me$/, methods: ["GET"] },
   { pattern: /^auth\/verify-email$/, methods: ["GET"] },
+  { pattern: /^auth\/resend-verification$/, methods: ["POST"] },
   { pattern: /^auth\/password-reset\/request$/, methods: ["POST"] },
   { pattern: /^auth\/password-reset\/confirm$/, methods: ["POST"] },
   { pattern: /^watchlist$/, methods: ["GET", "POST"] },

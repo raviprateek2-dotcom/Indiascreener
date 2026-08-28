@@ -189,6 +189,52 @@ def test_email_verification_flow(client: TestClient, db: Session) -> None:
     assert bad_response.status_code == 400
 
 
+def test_resend_verification_issues_a_new_token(client: TestClient, db: Session) -> None:
+    signed_up = _signup(client)
+    account = db.get(Account, signed_up["id"])
+    before = db.execute(
+        select(PasswordResetToken).where(PasswordResetToken.user_id == account.id)
+    ).all()
+
+    csrf = client.cookies.get(CSRF_COOKIE)
+    response = client.post("/auth/resend-verification", headers={CSRF_HEADER: csrf})
+    assert response.status_code == 200, response.text
+
+    after = db.execute(
+        select(PasswordResetToken).where(PasswordResetToken.user_id == account.id)
+    ).all()
+    assert len(after) == len(before) + 1
+
+
+def test_resend_verification_is_noop_when_already_verified(client: TestClient, db: Session) -> None:
+    signed_up = _signup(client)
+    account = db.get(Account, signed_up["id"])
+    account.email_verified = True
+    db.commit()
+
+    csrf = client.cookies.get(CSRF_COOKIE)
+    response = client.post("/auth/resend-verification", headers={CSRF_HEADER: csrf})
+    assert response.status_code == 200
+    assert "already verified" in response.json()["message"].lower()
+
+
+def test_resend_verification_requires_csrf(client: TestClient) -> None:
+    _signup(client)
+    response = client.post("/auth/resend-verification")
+    assert response.status_code == 403
+
+
+def test_checkout_blocked_until_email_verified(client: TestClient) -> None:
+    # Soft-nag everywhere else, but the Pro checkout requires a verified email.
+    # The gate fires before Razorpay is ever contacted, so this holds even with
+    # payments unconfigured in the test env.
+    _signup(client)  # freshly signed-up accounts are unverified
+    csrf = client.cookies.get(CSRF_COOKIE)
+    response = client.post("/subscription/checkout", headers={CSRF_HEADER: csrf})
+    assert response.status_code == 403
+    assert "verify" in response.json()["detail"].lower()
+
+
 def test_password_reset_request_always_returns_200(client: TestClient) -> None:
     # Same response whether or not the email exists — enumeration
     # resistance, see app/api/routers/auth.py's comment on this.

@@ -64,6 +64,15 @@ def checkout(
     db: Session = Depends(get_db),
     user: Account = Depends(get_current_user),
 ) -> CheckoutResponse:
+    # Soft-nag verification everywhere else, but a paid subscription must go to
+    # a confirmed inbox — receipts, renewal notices and cancellation links all
+    # depend on it. (OAuth sign-ins arrive already verified.)
+    if not user.email_verified:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Please verify your email before subscribing — check your inbox for the link.",
+        )
+
     if user.subscription_tier == "pro" and user.razorpay_subscription_id:
         raise HTTPException(
             status.HTTP_409_CONFLICT,

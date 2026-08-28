@@ -215,6 +215,10 @@ export function logout(): Promise<{ message: string }> {
   return request("auth/logout", { method: "POST" });
 }
 
+export function resendVerification(): Promise<{ message: string }> {
+  return request("auth/resend-verification", { method: "POST" });
+}
+
 /**
  * Returns null when signed out rather than throwing. "Not logged in" is
  * the expected state for most visitors, not an error condition, and

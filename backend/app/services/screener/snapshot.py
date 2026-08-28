@@ -50,7 +50,9 @@ from app.models.market_data import (
     TechnicalIndicators,
     ValuationHistory,
 )
+from app.services.annual_utils import dedup_annual_rows
 from app.services.cap_tier import classify_cap_tier
+from app.services.forensic_scores import compute_altman_z_score, compute_piotroski_f_score
 
 CACHE_KEY = "screener:snapshot"
 CACHE_TTL_SECONDS = 60 * 60 * 12  # rebuilt after ingestion; 12h is just a safety net
@@ -182,116 +184,6 @@ def _cagr(start: float | None, end: float | None, years: int) -> float | None:
     # complex), so without this the whole expression -- and this
     # function's return -- would silently infer as Any.
     return float((end / start) ** (1 / years) - 1) * 100
-
-
-def _piotroski_f_score(hist: list[HistoryRow]) -> float | None:
-    """Piotroski F-Score, 0-9 -- one point per criterion met, published
-    and externally defined (Piotroski, 2000), acceptable under CLAUDE.md
-    Rule 8. `hist` is annual_history[symbol], newest-first; needs at
-    least 2 real fiscal years (this year + last year, for the
-    year-over-year criteria) or returns None rather than a partial
-    score that would look complete but silently drop questions.
-
-    One real, disclosed simplification from the textbook version:
-    criterion 5 (leverage) uses total debt / total assets, not
-    specifically long-term debt / total assets -- IndianAPI's
-    stockFinancialMap doesn't cleanly separate the two the way the
-    original definition assumes, and total debt is the closest real
-    figure available (see fundamentals.Annual.total_debt)."""
-    if len(hist) < 2:
-        return None
-    cur, prev = hist[0], hist[1]
-
-    def _get(row: HistoryRow, field: str) -> float | None:
-        return row.get(field)
-
-    score = 0
-    roa, prev_roa = _get(cur, "roa"), _get(prev, "roa")
-    ocf = _get(cur, "operating_cash_flow")
-    net_profit = _get(cur, "net_profit")
-    debt, assets = _get(cur, "total_debt"), _get(cur, "total_assets")
-    prev_debt, prev_assets = _get(prev, "total_debt"), _get(prev, "total_assets")
-    current_ratio, prev_current_ratio = _get(cur, "current_ratio"), _get(prev, "current_ratio")
-    shares, prev_shares = _get(cur, "shares_outstanding"), _get(prev, "shares_outstanding")
-    gross_margin, prev_gross_margin = _get(cur, "gross_margin"), _get(prev, "gross_margin")
-    asset_turnover, prev_asset_turnover = _get(cur, "asset_turnover"), _get(prev, "asset_turnover")
-
-    if roa is not None and roa > 0:
-        score += 1
-    if ocf is not None and ocf > 0:
-        score += 1
-    if roa is not None and prev_roa is not None and roa > prev_roa:
-        score += 1
-    if ocf is not None and net_profit is not None and ocf > net_profit:
-        score += 1
-    if (
-        debt is not None
-        and assets
-        and prev_debt is not None
-        and prev_assets
-        and (debt / assets) < (prev_debt / prev_assets)
-    ):
-        score += 1
-    if (
-        current_ratio is not None
-        and prev_current_ratio is not None
-        and current_ratio > prev_current_ratio
-    ):
-        score += 1
-    if shares is not None and prev_shares is not None and shares <= prev_shares:
-        score += 1
-    if (
-        gross_margin is not None
-        and prev_gross_margin is not None
-        and gross_margin > prev_gross_margin
-    ):
-        score += 1
-    if (
-        asset_turnover is not None
-        and prev_asset_turnover is not None
-        and asset_turnover > prev_asset_turnover
-    ):
-        score += 1
-    return float(score)
-
-
-def _altman_z_score(a: object, market_cap: float | None) -> float | None:
-    """Altman Z-Score, published and externally defined (Altman, 1968),
-    acceptable under CLAUDE.md Rule 8. Only meaningful for non-financial
-    companies -- the original model was built on manufacturing firms'
-    balance sheets, and banks/NBFCs don't report the current-asset/
-    current-liability or total-liabilities structure it needs anyway
-    (same sector limitation as the efficiency/leverage metrics above),
-    so it degrades to None the same way. `a` is the latest Annual row
-    (or None); `market_cap` comes from ValuationHistory, a separate
-    table -- a single point-in-time score, no history needed."""
-    if a is None:
-        return None
-    current_assets = _num(a, "total_current_assets")
-    current_liabilities = _num(a, "total_current_liabilities")
-    total_assets = _num(a, "total_assets")
-    retained_earnings = _num(a, "retained_earnings")
-    operating_profit = _num(a, "operating_profit")
-    total_liabilities = _num(a, "total_liabilities")
-    revenue = _num(a, "revenue")
-    if not total_assets or current_assets is None or current_liabilities is None:
-        return None
-    if retained_earnings is None or operating_profit is None or revenue is None:
-        return None
-    if not total_liabilities or market_cap is None:
-        return None
-    working_capital_ratio = (current_assets - current_liabilities) / total_assets
-    retained_earnings_ratio = retained_earnings / total_assets
-    ebit_ratio = operating_profit / total_assets
-    market_value_ratio = market_cap / total_liabilities
-    sales_ratio = revenue / total_assets
-    return (
-        1.2 * working_capital_ratio
-        + 1.4 * retained_earnings_ratio
-        + 3.3 * ebit_ratio
-        + 0.6 * market_value_ratio
-        + 1.0 * sales_ratio
-    )
 
 
 def _graham_number(eps: float | None, close: float | None, ptb: float | None) -> float | None:
@@ -440,6 +332,18 @@ def build_snapshot(db: Session) -> list[dict]:
         ],
         n=6,
     )
+    # Full Annual ORM rows per symbol, batched. The Piotroski F-Score and
+    # Altman Z''-Score are computed by the SAME canonical functions the
+    # per-company Forensics tab / Portfolio Doctor use
+    # (forensic_scores.compute_*), so a stock's screener-filterable score
+    # can never disagree with the one shown on its own page. Those
+    # functions take Annual ORM entities and dedup internally, so this
+    # mirrors what get_full_forensic_dossier does per symbol -- batched
+    # into one query for the whole universe instead of one query each.
+    annual_orm_by_symbol: dict[str, list[Annual]] = {}
+    for row in db.query(Annual).filter(Annual.symbol.in_(symbols)).all():
+        annual_orm_by_symbol.setdefault(row.symbol, []).append(row)
+
     # Ownership-trend QoQ deltas need the previous ShareholdingPattern
     # snapshot alongside the latest one already fetched above.
     shareholding_2 = _latest_n_per_symbol(
@@ -472,6 +376,23 @@ def build_snapshot(db: Session) -> list[dict]:
         a = annual.get(symbol)
         v = valuation.get(symbol)
         s = shareholding.get(symbol)
+
+        # Canonical forensic scores -- identical inputs and functions to
+        # forensic_scores.get_full_forensic_dossier so the screener and
+        # the Forensics tab can never show different numbers for the same
+        # stock (is_financial uses the same sector/industry heuristic).
+        symbol_annuals = annual_orm_by_symbol.get(symbol, [])
+        deduped_annuals = dedup_annual_rows(symbol_annuals)
+        is_financial = (
+            ("Financial" in (company.sector or ""))
+            or ("Bank" in (company.industry or ""))
+            or ("NBFC" in (company.industry or ""))
+            or ("Finance" in (company.industry or ""))
+        )
+        piotroski_score = compute_piotroski_f_score(symbol_annuals).get("score")
+        altman_score = compute_altman_z_score(
+            deduped_annuals[-1] if deduped_annuals else None, is_financial=is_financial
+        ).get("score")
 
         t_rows = technicals_2.get(symbol, [])
         t: HistoryRow = t_rows[0] if len(t_rows) > 0 else {}
@@ -771,12 +692,11 @@ def build_snapshot(db: Session) -> list[dict]:
                 ),
                 # Academic composites -- published, externally defined
                 # formulas (CLAUDE.md Rule 8), never IndiScreener's own
-                # opinion. See _piotroski_f_score/_altman_z_score/
-                # _graham_number's own docstrings for exact formulas,
-                # real data requirements, and why banks/NBFCs degrade to
-                # None for Altman.
-                "piotroski_f_score": _piotroski_f_score(a_hist),
-                "altman_z_score": _altman_z_score(a, market_cap),
+                # opinion. Piotroski/Altman come from the shared canonical
+                # forensic_scores functions (computed above); see
+                # _graham_number's docstring for its formula.
+                "piotroski_f_score": piotroski_score,
+                "altman_z_score": altman_score,
                 "graham_number": _graham_number(eps, close_price, ptb),
                 # Analyst consensus & price target metrics
                 "target_price_mean": target_mean,

@@ -125,7 +125,7 @@ export function AdminUniverseHealthPanel({
               setPage(1);
             }}
             placeholder="Search symbol, company name, sector..."
-            className="w-full rounded-lg border border-border bg-base px-3.5 py-2 text-xs text-text-primary placeholder:text-text-secondary/60 focus:border-accent focus:outline-hidden"
+            className="w-full rounded-lg border border-border bg-base px-3.5 py-2 text-xs text-text-primary placeholder:text-text-secondary/60 focus:border-accent focus:outline-none"
           />
           {query && (
             <button

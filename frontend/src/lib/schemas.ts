@@ -795,7 +795,11 @@ export const emptyStateHintSchema = z.object({
 });
 
 export const screenerRunResultSchema = z.object({
-    results: z.array(z.record(z.string(), z.union([z.string(), z.number()]).nullable())),
+    // A row is a dynamic bag of metric values: string | number | null,
+    // plus the `indices` field which is a string[] (e.g. ["NIFTY1000"]).
+    results: z.array(
+        z.record(z.string(), z.union([z.string(), z.number(), z.array(z.string())]).nullable()),
+    ),
     total_matched: z.number(),
     returned: z.number(),
     snapshot_refreshed_at: z.string().nullable(),

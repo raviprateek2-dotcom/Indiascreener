@@ -184,28 +184,33 @@ export function ScreenerLiveDemo() {
           <ScreenerDistributionChart buckets={buckets} colors={colors} />
 
           {/* Text alternative for the chart -- WCAG 1.1.1, same discipline
-              as ShareholdingTrend's AccessibleTable. */}
-          <table className="sr-only">
-            <caption>
-              Distribution of {selectedMetric?.display_name ?? metric} across listed companies
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Range starting at</th>
-                <th scope="col">Companies</th>
-                <th scope="col">Matches current value</th>
-              </tr>
-            </thead>
-            <tbody>
-              {buckets.map((b, i) => (
-                <tr key={i}>
-                  <td>{b.label}</td>
-                  <td>{b.count}</td>
-                  <td>{b.matches ? "Yes" : "No"}</td>
+              as ShareholdingTrend's AccessibleTable. sr-only on the
+              wrapping <div>, not the <table> (see ValuationHistory's
+              AccessibleTable for why a display:table can't be sr-only'd
+              directly). */}
+          <div className="sr-only">
+            <table>
+              <caption>
+                Distribution of {selectedMetric?.display_name ?? metric} across listed companies
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Range starting at</th>
+                  <th scope="col">Companies</th>
+                  <th scope="col">Matches current value</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {buckets.map((b, i) => (
+                  <tr key={i}>
+                    <td>{b.label}</td>
+                    <td>{b.count}</td>
+                    <td>{b.matches ? "Yes" : "No"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </>
       ) : null}
     </div>

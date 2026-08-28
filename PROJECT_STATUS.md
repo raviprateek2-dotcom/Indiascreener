@@ -9080,3 +9080,68 @@ user_id indexes, and the systemic Zod-validation gap in `lib/session.ts`
 are real but deliberately deferred to dedicated follow-up sessions rather
 than rushed through at the end of an already-large one.
 
+
+---
+
+## Session: Known-Limitations Closeout, Zod Wiring, Dead-Scroll Fix — 2026-08-28
+
+Follow-up pass after the "TheScreener" rebrand rewrite. Re-verified every
+open item in `KNOWN_LIMITATIONS.md` against the current code and closed the
+engineering-resolvable ones; details/ledger in `PROJECT_AUDIT.md` (follow-up
+table) and `KNOWN_LIMITATIONS.md` (now a resolved/remaining split).
+
+### Fixed
+1. **Forensic engine unification (correctness).** Per the product decision,
+   `forensic_scores.py` is canonical: `screener/snapshot.py` now calls its
+   `compute_piotroski_f_score` / `compute_altman_z_score` (the same
+   functions the Forensics tab / Portfolio Doctor use) and the two
+   divergent snapshot-local implementations were deleted. A stock's
+   screener-filterable Piotroski/Altman score can no longer differ from the
+   one shown on its own page. Verified on real data: 15/15 sampled companies
+   now agree (previously all 15 diverged); new integration test
+   `test_snapshot_forensic_scores_match_the_canonical_functions`; snapshot
+   cache rebuilt.
+2. **Scripts sprawl archived non-destructively.** Non-canonical
+   `backend/app/scripts/` (41 files) → `backend/scripts/_archive/` with git
+   history preserved, a reconciliation README, and a ruff exclude.
+3. **Zod validation gap.** `lib/session.ts`'s `request()` now runs a
+   non-throwing `safeParse` (warns to console in dev, Sentry in prod,
+   returns the raw payload so a drifted schema can't break a live page);
+   ~26 structured-data endpoints wired to their schemas, with the schema
+   param decoupled from the compile-time type so wiring can never cause a
+   build error. This immediately surfaced real drift: `screenerRunResultSchema`
+   was missing the `indices: string[]` row field the rewrite added — fixed
+   (widened the schema; verified it now accepts every field of the live
+   response with zero rejections). `userSchema`/`adminAccountSchema` drift
+   (missing subscription fields) noted in `KNOWN_LIMITATIONS.md` to
+   reconcile.
+4. **Dead scroll on detail pages.** The Valuation chart's screen-reader
+   accessible-table alternative (2,502 rows) was coded as
+   `<table className="sr-only">`; `height:1px` is a *minimum* on
+   `display:table`, so the table stayed 65,076px tall (only visually
+   clipped) and its `position:absolute` box extended the document scroll by
+   ~43,700px past the footer. Moved `sr-only` onto a wrapping `<div>` in all
+   5 components using the anti-pattern (ValuationHistory, ShareholdingTrend,
+   Treemap, ScreenerLiveDemo, SipCalculator). Verified: dead space below
+   footer 43,683px → 0; scrollHeight 72,626 → 28,943 (= footer bottom).
+5. **One phantom Tailwind class** (`outline-hidden`, a v4 name in this
+   v3.4 project) → `outline-none`.
+
+Also confirmed already-present from earlier work: Portfolio Doctor N+1
+batching, user-scoped/audit-log index migration (`d5e1a7f3b920`, applied +
+reversible), `/docs` gating (verified 404 in prod / 200 in dev),
+`accent-contrast`/`surface-muted` tokens.
+
+### Verification
+- Backend: forensic/snapshot/portfolio (25) + screener/evaluator/presets/
+  worker-ratios/snapshot-stripping (41) tests pass; import + ruff clean.
+- Frontend: full suite **729/729** pass; the 5 dead-scroll components'
+  suites (50 tests) pass; tsc + eslint clean.
+- Live browser (dev stack, code mounted, cache rebuilt): screener run
+  (200, no schema-drift), stock detail (financials/forensics/corporate
+  actions), market overview in light + dark (no invisible text), footer is
+  the true page end (no dead scroll).
+
+### Remaining (external / live only)
+Live Razorpay checkout, `/health` proxy-layer routing, a live pentest, and
+reconciling the two drifted client schemas — see `KNOWN_LIMITATIONS.md`.

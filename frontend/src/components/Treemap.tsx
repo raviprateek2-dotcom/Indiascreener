@@ -175,37 +175,42 @@ export function Treemap({ tiles }: { tiles: HeatmapTile[] }) {
 
       {/* Text alternative -- colour and area both carry meaning here,
           so a reader who can't see either still gets the real numbers,
-          same discipline as ShareholdingTrend's sr-only table. */}
-      <table className="sr-only">
-        <caption>
-          Listed companies, sector-grouped, with market cap and day
-          change — the same data the treemap encodes as area and colour
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Company</th>
-            <th scope="col">Sector</th>
-            <th scope="col">Market cap</th>
-            <th scope="col">Day change</th>
-          </tr>
-        </thead>
-        <tbody>
-          {groups.flatMap((group) =>
-            group.tiles.map((tile) => (
-              <tr key={tile.symbol}>
-                <th scope="row">{tile.name}</th>
-                <td>{group.sector}</td>
-                <td>{formatIndianCurrencyScaled(tile.market_cap)}</td>
-                <td>
-                  {tile.day_change_pct === null
-                    ? "unavailable"
-                    : `${tile.day_change_pct > 0 ? "+" : ""}${formatPercent(tile.day_change_pct, 1)}`}
-                </td>
-              </tr>
-            )),
-          )}
-        </tbody>
-      </table>
+          same discipline as ShareholdingTrend's sr-only table. sr-only
+          on the wrapping <div>, not the <table> (height:1px is a minimum
+          on display:table, so the table would keep full height and extend
+          the page scroll -- see ValuationHistory's AccessibleTable). */}
+      <div className="sr-only">
+        <table>
+          <caption>
+            Listed companies, sector-grouped, with market cap and day
+            change — the same data the treemap encodes as area and colour
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Company</th>
+              <th scope="col">Sector</th>
+              <th scope="col">Market cap</th>
+              <th scope="col">Day change</th>
+            </tr>
+          </thead>
+          <tbody>
+            {groups.flatMap((group) =>
+              group.tiles.map((tile) => (
+                <tr key={tile.symbol}>
+                  <th scope="row">{tile.name}</th>
+                  <td>{group.sector}</td>
+                  <td>{formatIndianCurrencyScaled(tile.market_cap)}</td>
+                  <td>
+                    {tile.day_change_pct === null
+                      ? "unavailable"
+                      : `${tile.day_change_pct > 0 ? "+" : ""}${formatPercent(tile.day_change_pct, 1)}`}
+                  </td>
+                </tr>
+              )),
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

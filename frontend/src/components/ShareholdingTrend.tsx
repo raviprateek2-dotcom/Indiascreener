@@ -70,32 +70,38 @@ function EmptyState() {
  * alternative for the chart (WCAG 1.1.1).
  */
 function AccessibleTable({ trend }: { trend: ShareholdingPoint[] }) {
+  // sr-only on a wrapping <div>, not the <table>: height:1px is a minimum
+  // on display:table, so the table would keep full height and extend the
+  // page scroll despite being visually clipped. See ValuationHistory's
+  // AccessibleTable for the full explanation.
   return (
-    <table className="sr-only">
-      <caption>Shareholding pattern by reporting date</caption>
-      <thead>
-        <tr>
-          <th scope="col">Date</th>
-          {SERIES.map((s) => (
-            <th key={s.key} scope="col">
-              {s.label}
-            </th>
-          ))}
-          <th scope="col">Pledge %</th>
-        </tr>
-      </thead>
-      <tbody>
-        {trend.map((point) => (
-          <tr key={point.as_of_date}>
-            <th scope="row">{formatDate(point.as_of_date)}</th>
+    <div className="sr-only">
+      <table>
+        <caption>Shareholding pattern by reporting date</caption>
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
             {SERIES.map((s) => (
-              <td key={s.key}>{formatPercent(point[s.key])}</td>
+              <th key={s.key} scope="col">
+                {s.label}
+              </th>
             ))}
-            <td>{formatPercent(point.promoter_pledge_pct)}</td>
+            <th scope="col">Pledge %</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {trend.map((point) => (
+            <tr key={point.as_of_date}>
+              <th scope="row">{formatDate(point.as_of_date)}</th>
+              {SERIES.map((s) => (
+                <td key={s.key}>{formatPercent(point[s.key])}</td>
+              ))}
+              <td>{formatPercent(point.promoter_pledge_pct)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

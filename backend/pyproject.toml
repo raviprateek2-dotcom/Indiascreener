@@ -1,6 +1,10 @@
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# Archived, non-canonical one-off scripts moved out of the duplicate
+# backend/app/scripts/ tree (see scripts/_archive/README.md). Kept for
+# reference, not maintained, so not linted.
+extend-exclude = ["scripts/_archive"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

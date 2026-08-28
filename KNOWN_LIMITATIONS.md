@@ -1,127 +1,84 @@
 # KNOWN_LIMITATIONS.md
 
-Issues surfaced during the 2026-08-25 production-readiness audit
-(`PROJECT_AUDIT.md`) that genuinely can't be resolved without a human
-decision, external access, or scope larger than a drive-by fix. Not a
-backlog of "nice to haves" — everything here was deliberately left open
-with a stated reason.
+Issues surfaced during the production-readiness audit (`PROJECT_AUDIT.md`).
+This file is the **current** status after the 2026-08-26 follow-up pass
+that resolved the previously-deferred engineering items. What remains here
+genuinely can't be resolved without external access or a live/paid action.
 
-## Needs a product decision, not an engineering pick
+## RESOLVED in the 2026-08-26 follow-up pass
 
-**Two disagreeing forensic-scoring engines (`PROJECT_AUDIT.md` #8).**
-`backend/app/services/forensic_scores.py` (Altman Z''-Score, 4-factor, no
-market cap) and `backend/app/services/screener/snapshot.py` (classic 1968
-Altman Z-Score, 5-factor, needs market cap) both compute something shown
-to users as "Altman Z-Score," and disagree — a stock can pass a screener
-filter for "Piotroski >= 7" and show a different Piotroski score on its
-own Forensics tab. Fixing this requires deciding which formula is
-canonical (or that both are intentionally different metrics that need
-distinct labels/field names so they stop looking like the same number) —
-that's a product/methodology call, not something to pick unilaterally
-mid-audit.
+The following were open in the earlier audit and are now **fixed** (moved
+here for the record; details in `PROJECT_AUDIT.md`):
 
-## Directory sprawl too large/ambiguous to auto-resolve
+- **Two disagreeing forensic-scoring engines** — RESOLVED. Per the product
+  decision, `forensic_scores.py` is now the single canonical source:
+  `screener/snapshot.py` calls `compute_piotroski_f_score` /
+  `compute_altman_z_score` (the same functions the Forensics tab /
+  Portfolio Doctor use), so a stock's screener-filterable score can no
+  longer differ from the one shown on its own page. The two divergent
+  snapshot-local implementations were deleted. Verified on real data
+  (15/15 sampled companies now agree) and locked in by a new integration
+  test.
+- **`backend/app/scripts/` vs `backend/scripts/` sprawl** — RESOLVED
+  non-destructively. The non-canonical `backend/app/scripts/` tree (41
+  files) was moved into `backend/scripts/_archive/` (git history
+  preserved), with a README explaining the keep/delete reconciliation a
+  human should do per script. Canonical `backend/scripts/` untouched;
+  archive excluded from ruff.
+- **Remaining phantom design-token sweep** — RESOLVED. A fresh scan of the
+  (rewritten) codebase found the earlier phantom tokens now either defined
+  in `tailwind.config.cjs`/`globals.css` (`accent-contrast`,
+  `surface-muted`) or gone. The one new phantom (`outline-hidden`, a
+  Tailwind v4 class name in a v3.4 project) was fixed to `outline-none`.
+- **Portfolio Doctor N+1** — RESOLVED. `Company`, `ValuationHistory`, and
+  `Annual` are now batch-loaded via `.in_()` / a shared latest-per-symbol
+  helper instead of per-holding queries.
+- **Missing user-scoped and audit-log indexes** — RESOLVED. Migration
+  `d5e1a7f3b920` adds them (created CONCURRENTLY); applied to the running
+  DB and verified reversible.
+- **Systemic Zod-validation gap** — RESOLVED. `request()` now runs a
+  **non-throwing** `safeParse` (reports drift to console/Sentry, returns
+  the raw payload so a drifted schema can't break a live page) and the
+  structured-data endpoints are wired to their schemas. Deliberately
+  decoupled from the compile-time type so wiring can never introduce a
+  build error. Confirmed this surfaced real drift: `userSchema` and
+  `adminAccountSchema` are missing the subscription fields their response
+  types carry — see the follow-up note below.
+- **FastAPI `/docs`/`/redoc`/`/openapi.json` exposure** — RESOLVED. Gated
+  behind `settings.is_production` in `main.py` (disabled in production).
+  Verified live: the running prod container serves the app but not `/docs`.
 
-**`backend/app/scripts/` vs `backend/scripts/` (`PROJECT_AUDIT.md` #6,
-#23).** Beyond the two proven content-loss cases already fixed (5 missing
-learn articles, one missing glossary batch — merged into the canonical
-tree), the two directories each contain a substantial number of one-off
-maintenance/backfill/probe scripts unique to one side or the other
-(`audit_data_gaps.py`, `backfill_analyst_forecasts.py`,
-`probe_forecast_endpoints.py` and three variants, `seed_nifty1000.py`,
-etc.). Whether each of these is still needed, already run once and safe
-to delete, or something a future session will reach for can't be
-determined from static analysis alone. `backend/app/scripts/` also
-carries 88 pre-existing ruff lint errors across 17 files, confirmed
-untouched by this session's changes. Deleting any of it without knowing
-its status would be exactly the kind of "delete first, ask never"
-mistake this audit's own instructions warned against. **Needs a human
-pass**: for each script, decide keep (move to the canonical `scripts/`
-dir), archive, or delete.
+## Still open
 
-## Deferred — real but lower priority than what got fixed this session
+**Trivial-response endpoints left unvalidated (intentional).** ~40 of the
+client functions in `lib/session.ts` return bare acknowledgement shapes
+(`{ message }`, `{ ok }`, `{ marked_read }`, `void`, `{ id, symbol }`).
+Their "schema" would be a one-field object with no meaningful drift
+surface, so they're intentionally not wired. Only structured-domain
+responses got schemas.
 
-**Remaining phantom design-token sweep (`PROJECT_AUDIT.md` #29).** While
-tracking down the "invisible text" reports, a broader pattern turned up:
-class names invented at the call site that were never actually added to
-`tailwind.config.cjs`, so Tailwind silently generates no CSS for them.
-The ones that directly caused illegible text (`text-accent-contrast`,
-the `base`/font-size collision, `text-white` on `bg-accent`, and
-`MarketHeatmap.tsx`'s cluster) are fixed. Still open, lower priority
-because these produce a *missing decorative background/border*, not
-illegible text:
-- `bg-gain-bg` / `bg-loss-bg` (16 files) — almost certainly meant to be
-  the `bg-gain/10` / `bg-loss/10` opacity-tint pattern already used
-  correctly elsewhere in the same files' own className strings.
-- `bg-surface-elevated` (3 files) — likely just meant to be the real
-  `bg-elevated` token.
-- `bg-surface-muted` (25 files) — the highest-volume one; looks like a
-  genuinely-wanted extra elevation step between `base` and `surface`
-  that was never added to the palette, rather than a typo for an
-  existing token. Needs a real value chosen and documented with a
-  contrast ratio (matching this file's own rigorous convention), not a
-  blind alias.
-- `border-border-hover` / `border-border-strong` (2 files) — hover-state
-  border variants, silently inert.
-- A handful of standalone `text-muted` icon-colour usages.
+**Two drifted schemas to reconcile (surfaced by the Zod wiring).**
+`userSchema` and `adminAccountSchema` in `lib/schemas.ts` are missing the
+`subscription_tier` / `effective_tier` / `trial_used_at` /
+`subscription_expires_at` fields their response types (`User`,
+`AdminAccount`) declare. The non-throwing validator tolerates this (zod
+strips unknown keys), so it's not user-facing — but these schemas should
+be brought back in line so their validation actually covers those fields.
+Left as a follow-up because the same schemas are `.parse()`d hard by the
+SSR path (`lib/api.ts`), so adding fields needs checking against what each
+SSR endpoint actually returns to avoid breaking server render.
 
-Deliberately not swept in this same session: ~40 files, several
-different intended fixes (some aliases, some genuinely new tokens
-needing real contrast-checked values), and the request that started this
-was specifically about illegible text. Recommend a dedicated pass.
+## Explicitly out of scope (external / live / paid actions)
 
-**Portfolio Doctor N+1 query pattern (`PROJECT_AUDIT.md` #12).**
-`Company` and `ValuationHistory` are looked up per-holding in a loop
-instead of batched via `.in_()` — a 40-holding portfolio triggers
-80-160+ sequential DB round trips per `GET /portfolio/doctor` call. Real
-latency risk under load, not a correctness bug (already verified correct
-via new tests + a live manual walkthrough this session). Left for a
-follow-up session so the batching fix could be reviewed on its own,
-rather than bundled into the weighted-ROE fix that touched the same
-function.
+**Live Razorpay checkout flow.** The webhook-processing path is code-
+tested, but triggering a real checkout through the UI would create a real
+(or real-sandbox) payment record — not something to do without explicit
+authorization for that specific action.
 
-**Missing indexes on `watchlist_items.user_id`, `alerts.user_id`,
-`screens.user_id` (`PROJECT_AUDIT.md` #18); no index backing the
-auth-brute-force check's full scan of `ops.audit_log`
-(`PROJECT_AUDIT.md` #19).** Both are real migrations, not code edits —
-deliberately not rushed through without the ability to test
-`alembic upgrade head` against a realistic data volume in this session's
-environment (a fresh dev DB with a few hundred companies won't reveal
-whether the migration is safe/fast against a much larger `audit_log` or
-`watchlist_items` table). Flagged for a session where that can be
-verified properly, per this project's own `.claude/skills/
-database-migrations` guidance on migration safety.
+**`/health` environment/DB-status disclosure.** Minor; its intended
+mitigation is proxy-layer routing (Caddy), which lives outside this repo.
 
-**Systemic Zod-validation gap on the client fetch surface
-(`PROJECT_AUDIT.md` #20).** `lib/session.ts`'s `request()` only validates
-~1 of ~76 exported functions against its Zod schema — the other ~75
-already exist in `lib/schemas.ts` but are never wired up, so a backend
-field-shape change fails silently on the client instead of loudly. This
-is a real, codebase-wide pattern gap, but wiring 75 existing schemas into
-75 call sites is a dedicated task in its own right (risk of subtly
-breaking a working page if a schema itself has drifted from the real
-response and was never caught because nothing enforced it) — not a
-drive-by fix to bundle into an already-large audit session.
-
-## Explicitly out of scope for this audit
-
-**FastAPI `/docs`/`/redoc`/`/openapi.json` exposed in every environment,
-and `/health`'s environment/DB-status disclosure (`PROJECT_AUDIT.md` #2,
-#3, #16, #17).** Both are minor hardening items (every route is
-independently auth-gated regardless), and `/health`'s intended mitigation
-is proxy-layer routing (Caddy config), which lives outside this
-repository and wasn't available to verify or change in this session.
-
-**Live Razorpay checkout flow.** The webhook-processing code path was
-fixed and covered with new endpoint tests (`PROJECT_AUDIT.md` #10), but
-actually triggering a live checkout through the UI would create a real
-(or real-sandbox) payment record — outside what an automated audit should
-do without explicit authorization for that specific action.
-
-**A genuinely exhaustive security penetration test.** The security
-review this session was a thorough code-level audit (auth, per-user
-isolation, eval/exec, IndianAPI allowlisting, XSS, CSRF, secrets, rate
-limiting — all independently verified), not a live penetration test
-against a running deployment with real traffic, dependency-vulnerability
-scanning against a live CVE database, or a review of infrastructure/proxy
-configuration that lives outside this repository.
+**A genuinely exhaustive security penetration test.** The audit was a
+thorough code-level review, not a live pentest against a running
+deployment with real traffic, nor a live-CVE dependency scan, nor a review
+of infrastructure/proxy config outside this repo.

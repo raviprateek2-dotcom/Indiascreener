@@ -367,30 +367,38 @@ function MetricChart({
 }
 
 function AccessibleTable({ history }: { history: ValuationPoint[] }) {
+  // The sr-only class must live on a wrapping block element, NOT on the
+  // <table> itself: `height:1px`/`width:1px` are treated as *minimums* on
+  // display:table, so a many-row table stays full-height (only visually
+  // clipped) and, being position:absolute, extends the document's scroll
+  // height -- a "dead scroll" past the footer. A block <div> honours the
+  // 1px height + overflow:hidden and clips the table inside it.
   return (
-    <table className="sr-only">
-      <caption>Valuation multiples by date</caption>
-      <thead>
-        <tr>
-          <th scope="col">Date</th>
-          {METRICS.map((m) => (
-            <th key={m.key} scope="col">
-              {m.label}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {history.map((point) => (
-          <tr key={point.date}>
-            <th scope="row">{formatDate(point.date)}</th>
+    <div className="sr-only">
+      <table>
+        <caption>Valuation multiples by date</caption>
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
             {METRICS.map((m) => (
-              <td key={m.key}>{formatRatio(point[m.key])}</td>
+              <th key={m.key} scope="col">
+                {m.label}
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {history.map((point) => (
+            <tr key={point.date}>
+              <th scope="row">{formatDate(point.date)}</th>
+              {METRICS.map((m) => (
+                <td key={m.key}>{formatRatio(point[m.key])}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

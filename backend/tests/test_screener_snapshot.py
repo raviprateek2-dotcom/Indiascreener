@@ -33,12 +33,12 @@ from app.core.config import settings
 from app.models.core import Company, IndexMembership
 from app.models.fundamentals import Annual, ShareholdingPattern
 from app.models.market_data import PriceHistory, TechnicalIndicators, ValuationHistory
+from app.services.annual_utils import dedup_annual_rows
+from app.services.forensic_scores import compute_altman_z_score, compute_piotroski_f_score
 from app.services.screener.snapshot import (
     CACHE_KEY,
-    _altman_z_score,
     _cagr,
     _graham_number,
-    _piotroski_f_score,
     build_snapshot,
     get_cached_snapshot,
     refresh_snapshot_cache,
@@ -259,16 +259,8 @@ def test_get_cached_snapshot_rebuilds_on_cold_cache(db: Session) -> None:
 
 
 # --------------------------------------------------------------------------
-# Prompt 17 Slice A -- pure derivation functions, no DB needed. A plain
-# object with the right attributes stands in for an Annual row, since
-# _num()/the composite functions only ever call getattr() on it.
+# Prompt 17 Slice A -- pure derivation functions, no DB needed.
 # --------------------------------------------------------------------------
-
-
-class _Row:
-    def __init__(self, **kwargs: float | None) -> None:
-        for key, value in kwargs.items():
-            setattr(self, key, value)
 
 
 def test_cagr_basic_case() -> None:
@@ -286,98 +278,26 @@ def test_cagr_none_for_non_positive_years() -> None:
     assert _cagr(100.0, 200.0, 0) is None
 
 
-def test_piotroski_needs_two_years_of_history() -> None:
-    assert _piotroski_f_score([{"roa": 5.0}]) is None
-    assert _piotroski_f_score([]) is None
+def test_snapshot_forensic_scores_match_the_canonical_functions(db: Session) -> None:
+    """The Piotroski/Altman scores the screener filters on MUST equal the
+    ones the per-company Forensics tab / Portfolio Doctor show for the
+    same stock -- they now share forensic_scores.compute_*. This is the
+    regression guard for the two-divergent-engines bug (a stock passing a
+    'Piotroski >= 7' screen but showing a different score on its own
+    page). Asserted against the real build_snapshot output, not the
+    deleted snapshot-local re-implementations."""
+    _seed_two_companies(db)
+    by_symbol = {row["symbol"]: row for row in build_snapshot(db)}
 
-
-def test_piotroski_awards_a_point_per_criterion_met() -> None:
-    # newest-first: index 0 is this year, index 1 is last year. Every
-    # criterion set up to pass here -- a synthetic "textbook improving
-    # company," not real data, to exercise every branch independently.
-    this_year = {
-        "roa": 10.0,
-        "operating_cash_flow": 500.0,
-        "net_profit": 400.0,
-        "total_debt": 100.0,
-        "total_assets": 1000.0,
-        "current_ratio": 1.5,
-        "shares_outstanding": 100.0,
-        "gross_margin": 40.0,
-        "asset_turnover": 1.2,
-    }
-    last_year = {
-        "roa": 8.0,
-        "total_debt": 150.0,
-        "total_assets": 1000.0,
-        "current_ratio": 1.2,
-        "shares_outstanding": 100.0,
-        "gross_margin": 35.0,
-        "asset_turnover": 1.0,
-    }
-    assert _piotroski_f_score([this_year, last_year]) == 9.0
-
-
-def test_piotroski_zero_when_every_criterion_fails() -> None:
-    this_year = {
-        "roa": -5.0,
-        "operating_cash_flow": -100.0,
-        "net_profit": 50.0,  # ocf < net_profit, so criterion 4 also fails
-        "total_debt": 200.0,
-        "total_assets": 1000.0,
-        "current_ratio": 0.8,
-        "shares_outstanding": 120.0,  # increased -- criterion 7 fails
-        "gross_margin": 20.0,
-        "asset_turnover": 0.5,
-    }
-    last_year = {
-        "roa": 2.0,  # roa declined -- criterion 3 fails
-        "total_debt": 100.0,
-        "total_assets": 1000.0,  # debt ratio improved (lower last year) -- criterion 5 fails
-        "current_ratio": 1.2,  # declined -- criterion 6 fails
-        "shares_outstanding": 100.0,
-        "gross_margin": 30.0,  # declined -- criterion 8 fails
-        "asset_turnover": 0.9,  # declined -- criterion 9 fails
-    }
-    assert _piotroski_f_score([this_year, last_year]) == 0.0
-
-
-def test_altman_z_none_when_annual_row_missing() -> None:
-    assert _altman_z_score(None, 1000.0) is None
-
-
-def test_altman_z_none_when_market_cap_missing() -> None:
-    row = _Row(
-        total_current_assets=500.0,
-        total_current_liabilities=300.0,
-        total_assets=1000.0,
-        retained_earnings=200.0,
-        operating_profit=150.0,
-        total_liabilities=600.0,
-        revenue=900.0,
-    )
-    assert _altman_z_score(row, None) is None
-
-
-def test_altman_z_computed_correctly_against_hand_worked_example() -> None:
-    row = _Row(
-        total_current_assets=500.0,
-        total_current_liabilities=300.0,
-        total_assets=1000.0,
-        retained_earnings=200.0,
-        operating_profit=150.0,
-        total_liabilities=600.0,
-        revenue=900.0,
-    )
-    market_cap = 1200.0
-    expected = (
-        1.2 * ((500.0 - 300.0) / 1000.0)
-        + 1.4 * (200.0 / 1000.0)
-        + 3.3 * (150.0 / 1000.0)
-        + 0.6 * (1200.0 / 600.0)
-        + 1.0 * (900.0 / 1000.0)
-    )
-    assert round(_altman_z_score(row, market_cap), 6) == round(expected, 6)
+    for sym in (SYM_A, SYM_B):
+        annuals = db.query(Annual).filter(Annual.symbol == sym).all()
+        deduped = dedup_annual_rows(annuals)
+        expected_p = compute_piotroski_f_score(annuals).get("score")
+        expected_z = compute_altman_z_score(
+            deduped[-1] if deduped else None, is_financial=False
+        ).get("score")
+        assert by_symbol[sym]["piotroski_f_score"] == expected_p
+        assert by_symbol[sym]["altman_z_score"] == expected_z
 
 
 def test_graham_number_computed_correctly() -> None:

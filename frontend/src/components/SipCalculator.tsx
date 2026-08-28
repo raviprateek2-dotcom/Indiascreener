@@ -394,26 +394,31 @@ export function SipCalculator() {
         )}
       </div>
 
-      {/* Screen Reader Table */}
-      <table className="sr-only">
-        <caption>Amount invested vs. projected value, by year</caption>
-        <thead>
-          <tr>
-            <th scope="col">Year</th>
-            <th scope="col">Amount invested</th>
-            <th scope="col">Projected value</th>
-          </tr>
-        </thead>
-        <tbody>
-          {series.map((point) => (
-            <tr key={point.year}>
-              <th scope="row">{point.year}</th>
-              <td>{formatIndianCurrencyScaled(point.invested)}</td>
-              <td>{formatIndianCurrencyScaled(point.projectedValue)}</td>
+      {/* Screen Reader Table -- sr-only on the wrapping <div>, not the
+          <table> (height:1px is a minimum on display:table, so the table
+          would keep full height and extend page scroll; see
+          ValuationHistory's AccessibleTable). */}
+      <div className="sr-only">
+        <table>
+          <caption>Amount invested vs. projected value, by year</caption>
+          <thead>
+            <tr>
+              <th scope="col">Year</th>
+              <th scope="col">Amount invested</th>
+              <th scope="col">Projected value</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {series.map((point) => (
+              <tr key={point.year}>
+                <th scope="row">{point.year}</th>
+                <td>{formatIndianCurrencyScaled(point.invested)}</td>
+                <td>{formatIndianCurrencyScaled(point.projectedValue)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       <Disclaimer text="This is an arithmetic projection at a rate you chose, computed with plain compound interest — not a forecast, not a promise of return, and not investment advice. Real returns vary and can be negative. Consult a SEBI-registered investment adviser before making investment decisions." />
     </section>

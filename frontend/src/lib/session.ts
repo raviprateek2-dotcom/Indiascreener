@@ -79,7 +79,10 @@ function validate<T>(payload: unknown, schema: z.ZodTypeAny | undefined, path: s
     if (!result.success) {
       const message = `Response for "${path}" did not match its schema (returning raw payload)`;
       if (process.env.NODE_ENV !== "production") {
-        console.error(message, result.error.issues);
+        // warn, not error: the page still renders (raw payload is returned);
+        // this is an observability signal that a schema has drifted from the
+        // real response, not a failure the user experiences.
+        console.warn(message, result.error.issues);
       }
       Sentry.captureException(new Error(message), {
         extra: { path, issues: result.error.issues },
@@ -123,7 +126,14 @@ function csrfToken(): string | null {
 
 async function request<T>(
   path: string,
-  init: { method?: string; body?: unknown; schema?: z.ZodType<T> } = {},
+  // `schema` is z.ZodTypeAny, deliberately NOT z.ZodType<T>: it's a
+  // runtime observability check (see validate()), not the source of the
+  // compile-time type. Decoupling means a schema that is narrower than
+  // the hand-written response type -- e.g. userSchema not yet listing a
+  // newly-added field -- can be wired in without a build error, and
+  // (because zod objects strip unknown keys by default) without a false
+  // "drift" report either. types.ts stays authoritative for `T`.
+  init: { method?: string; body?: unknown; schema?: z.ZodTypeAny } = {},
 ): Promise<T> {
   const method = init.method ?? "GET";
   const headers: Record<string, string> = {};
@@ -173,7 +183,9 @@ async function request<T>(
 // --- companies (Prompt 19 command palette) -------------------------------
 
 export function fetchCompanyList(): Promise<{ companies: CompanyRosterItem[] }> {
-  return request("companies");
+  return request("companies", {
+    schema: z.object({ companies: z.array(schemas.companyRosterItemSchema) }),
+  });
 }
 
 // --- auth ---------------------------------------------------------------
@@ -184,11 +196,19 @@ export function signup(input: {
   consent_given: boolean;
   consent_version: string;
 }): Promise<User> {
-  return request<User>("auth/signup", { method: "POST", body: input });
+  return request<User>("auth/signup", {
+    method: "POST",
+    body: input,
+    schema: schemas.userSchema,
+  });
 }
 
 export function login(email: string, password: string): Promise<User> {
-  return request<User>("auth/login", { method: "POST", body: { email, password } });
+  return request<User>("auth/login", {
+    method: "POST",
+    body: { email, password },
+    schema: schemas.userSchema,
+  });
 }
 
 export function logout(): Promise<{ message: string }> {
@@ -202,7 +222,7 @@ export function logout(): Promise<{ message: string }> {
  */
 export async function fetchCurrentUser(): Promise<User | null> {
   try {
-    return await request<User>("auth/me");
+    return await request<User>("auth/me", { schema: schemas.userSchema });
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) return null;
     throw error;
@@ -230,11 +250,11 @@ export function verifyEmail(token: string): Promise<{ message: string }> {
 // --- watchlist ----------------------------------------------------------
 
 export function fetchEnrichedWatchlist(): Promise<EnrichedWatchlist> {
-  return request("watchlist/enriched");
+  return request("watchlist/enriched", { schema: schemas.enrichedWatchlistSchema });
 }
 
 export function fetchWatchlistDigest(): Promise<WatchlistDigest> {
-  return request("watchlist/digest");
+  return request("watchlist/digest", { schema: schemas.watchlistDigestSchema });
 }
 
 export function addToWatchlist(symbol: string): Promise<{ id: number; symbol: string }> {
@@ -248,7 +268,9 @@ export function removeFromWatchlist(itemId: number): Promise<void> {
 // --- alerts -------------------------------------------------------------
 
 export function fetchAlerts(): Promise<{ alerts: Alert[]; disclaimer: string }> {
-  return request("alerts");
+  return request("alerts", {
+    schema: z.object({ alerts: z.array(schemas.alertSchema), disclaimer: z.string() }),
+  });
 }
 
 export function createAlert(input: {
@@ -268,13 +290,13 @@ export function deleteAlert(alertId: string): Promise<void> {
 }
 
 export function fetchAlertTriggers(alertId: string): Promise<AlertTriggers> {
-  return request(`alerts/${alertId}/triggers`);
+  return request(`alerts/${alertId}/triggers`, { schema: schemas.alertTriggersSchema });
 }
 
 // --- screener_trigger / technical_signal picker sources (Prompt 20) ------
 
 export function fetchMyScreens(): Promise<MyScreen[]> {
-  return request("screener/screens/mine");
+  return request("screener/screens/mine", { schema: z.array(schemas.myScreenSchema) });
 }
 
 /**
@@ -304,7 +326,7 @@ export function cloneScreen(
 }
 
 export function fetchTechnicalScanners(): Promise<TechnicalScanner[]> {
-  return request("screener/technical/scanners");
+  return request("screener/technical/scanners", { schema: z.array(schemas.technicalScannerSchema) });
 }
 
 export function runTechnicalScanner(input: {
@@ -320,7 +342,9 @@ export function runTechnicalScanner(input: {
 // --- notifications (Prompt 20) -------------------------------------------
 
 export function fetchNotifications(unreadOnly = false): Promise<NotificationsResponse> {
-  return request(`notifications${unreadOnly ? "?unread_only=true" : ""}`);
+  return request(`notifications${unreadOnly ? "?unread_only=true" : ""}`, {
+    schema: schemas.notificationsResponseSchema,
+  });
 }
 
 export function markNotificationRead(notificationId: string): Promise<{ ok: boolean }> {
@@ -334,7 +358,7 @@ export function markAllNotificationsRead(): Promise<{ marked_read: number }> {
 // --- web push (Prompt 20) -------------------------------------------------
 
 export function fetchVapidPublicKey(): Promise<VapidPublicKeyResponse> {
-  return request("push/vapid-public-key");
+  return request("push/vapid-public-key", { schema: schemas.vapidPublicKeyResponseSchema });
 }
 
 export function subscribeToPush(input: {
@@ -356,11 +380,11 @@ export function unsubscribeFromPush(endpoint: string): Promise<{ ok: boolean }> 
  * so there is exactly one path from the browser to the backend.
  */
 export function fetchScreenerMetrics(): Promise<ScreenerMetrics> {
-  return request("screener/metrics");
+  return request("screener/metrics", { schema: schemas.screenerMetricsSchema });
 }
 
 export function fetchScreenerPresets(): Promise<ScreenerPreset[]> {
-  return request("screener/presets");
+  return request("screener/presets", { schema: z.array(schemas.screenerPresetSchema) });
 }
 
 export function fetchDiscoverFeed(
@@ -368,7 +392,9 @@ export function fetchDiscoverFeed(
   limit = 20,
   offset = 0,
 ): Promise<DiscoverScreen[]> {
-  return request(`screener/discover?sort=${sort}&limit=${limit}&offset=${offset}`);
+  return request(`screener/discover?sort=${sort}&limit=${limit}&offset=${offset}`, {
+    schema: z.array(schemas.discoverScreenSchema),
+  });
 }
 
 export function reportScreen(slug: string, reason: string): Promise<{ message: string }> {
@@ -385,7 +411,11 @@ export function runScreen(input: {
   limit?: number;
   offset?: number;
 }): Promise<ScreenerRunResult> {
-  return request("screener/run", { method: "POST", body: input });
+  return request("screener/run", {
+    method: "POST",
+    body: input,
+    schema: schemas.screenerRunResultSchema,
+  });
 }
 
 export function shareScreen(input: {
@@ -407,15 +437,23 @@ export function fetchSharedScreen(
 // --- screener DSL (Prompt 17 Slice B) --------------------------------------
 
 export function parseDsl(text: string): Promise<DslParseResult> {
-  return request("screener/dsl/parse", { method: "POST", body: { text } });
+  return request("screener/dsl/parse", {
+    method: "POST",
+    body: { text },
+    schema: schemas.dslParseResultSchema,
+  });
 }
 
 export function renderDsl(query: object): Promise<DslRenderResult> {
-  return request("screener/dsl/render", { method: "POST", body: { query } });
+  return request("screener/dsl/render", {
+    method: "POST",
+    body: { query },
+    schema: schemas.dslRenderResultSchema,
+  });
 }
 
 export function fetchDslAutocomplete(): Promise<DslAutocomplete> {
-  return request("screener/dsl/autocomplete");
+  return request("screener/dsl/autocomplete", { schema: schemas.dslAutocompleteSchema });
 }
 
 // --- learning layer -------------------------------------------------------
@@ -451,7 +489,7 @@ export function fetchGlossaryTerm(slug: string): Promise<GlossaryTerm> {
 // --- portfolio tracking (Prompt 10) --------------------------------------
 
 export function fetchTransactions(): Promise<Transaction[]> {
-  return request("portfolio/transactions");
+  return request("portfolio/transactions", { schema: z.array(schemas.transactionSchema) });
 }
 
 export function recordTransaction(input: {
@@ -462,7 +500,11 @@ export function recordTransaction(input: {
   transaction_date: string;
   fees?: number | null;
 }): Promise<Transaction> {
-  return request("portfolio/transactions", { method: "POST", body: input });
+  return request("portfolio/transactions", {
+    method: "POST",
+    body: input,
+    schema: schemas.transactionSchema,
+  });
 }
 
 /**
@@ -476,6 +518,7 @@ export function importTransactionsCsv(csvText: string): Promise<ImportTransactio
   return request("portfolio/transactions/import", {
     method: "POST",
     body: { csv_text: csvText },
+    schema: schemas.importTransactionsResultSchema,
   });
 }
 
@@ -484,25 +527,27 @@ export function deleteTransaction(transactionId: string): Promise<void> {
 }
 
 export function fetchHoldings(): Promise<HoldingsResponse> {
-  return request("portfolio/holdings");
+  return request("portfolio/holdings", { schema: schemas.holdingsResponseSchema });
 }
 
 export function fetchXirr(): Promise<XirrResponse> {
-  return request("portfolio/xirr");
+  return request("portfolio/xirr", { schema: schemas.xirrResponseSchema });
 }
 
 export function fetchCapitalGains(financialYear: string): Promise<CapitalGainsReport> {
-  return request(`portfolio/capital-gains?financial_year=${encodeURIComponent(financialYear)}`);
+  return request(`portfolio/capital-gains?financial_year=${encodeURIComponent(financialYear)}`, {
+    schema: schemas.capitalGainsReportSchema,
+  });
 }
 
 export function fetchPortfolioDeltas(): Promise<PortfolioDeltas> {
-  return request("portfolio/deltas");
+  return request("portfolio/deltas", { schema: schemas.portfolioDeltasSchema });
 }
 
 // --- admin dashboard (Prompt 11) -----------------------------------------
 
 export function fetchAdminJobRuns(): Promise<JobRunsResponse> {
-  return request("admin/job-runs");
+  return request("admin/job-runs", { schema: schemas.jobRunsResponseSchema });
 }
 
 export function retriggerIngestion(jobType: string): Promise<{ job_type: string; job_id: string }> {
@@ -513,20 +558,25 @@ export function fetchAdminDataQualityFlags(
   reviewed: boolean | null = false,
 ): Promise<DataQualityFlag[]> {
   const query = reviewed === null ? "" : `?reviewed=${reviewed}`;
-  return request(`admin/data-quality-flags${query}`);
+  return request(`admin/data-quality-flags${query}`, {
+    schema: z.array(schemas.dataQualityFlagSchema),
+  });
 }
 
 export function reviewDataQualityFlag(flagId: number): Promise<DataQualityFlag> {
-  return request(`admin/data-quality-flags/${flagId}/review`, { method: "POST" });
+  return request(`admin/data-quality-flags/${flagId}/review`, {
+    method: "POST",
+    schema: schemas.dataQualityFlagSchema,
+  });
 }
 
 export function fetchAdminApiUsage(): Promise<ApiUsageResponse> {
-  return request("admin/api-usage");
+  return request("admin/api-usage", { schema: schemas.apiUsageResponseSchema });
 }
 
 export function fetchAdminAccounts(search?: string): Promise<AdminAccount[]> {
   const query = search ? `?search=${encodeURIComponent(search)}` : "";
-  return request(`admin/accounts${query}`);
+  return request(`admin/accounts${query}`, { schema: z.array(schemas.adminAccountSchema) });
 }
 
 export function disableAccount(accountId: string): Promise<{ id: string; is_active: boolean }> {
@@ -542,7 +592,9 @@ export function deleteAccountAsAdmin(accountId: string): Promise<{ message: stri
 }
 
 export function fetchAdminScreenReports(statusFilter = "pending"): Promise<ScreenReport[]> {
-  return request(`admin/screen-reports?status_filter=${encodeURIComponent(statusFilter)}`);
+  return request(`admin/screen-reports?status_filter=${encodeURIComponent(statusFilter)}`, {
+    schema: z.array(schemas.screenReportSchema),
+  });
 }
 
 export function takedownScreen(
@@ -596,7 +648,7 @@ export async function exportScreen(
 // --- key metrics header (Prompt 18c) --------------------------------------
 
 export function fetchKeyMetricsPreference(): Promise<KeyMetricsPreference> {
-  return request("account/key-metrics");
+  return request("account/key-metrics", { schema: schemas.keyMetricsPreferenceSchema });
 }
 
 export function updateKeyMetricsPreference(
@@ -652,7 +704,9 @@ export function deleteSelfAccount(): Promise<{ message: string }> {
  * non-default key-metrics selection -- see components/KeyMetricsHeader.tsx.
  */
 export function fetchCompanyDetailClient(symbol: string): Promise<CompanyDetail> {
-  return request(`companies/${encodeURIComponent(symbol.toUpperCase())}`);
+  return request(`companies/${encodeURIComponent(symbol.toUpperCase())}`, {
+    schema: schemas.companyDetailSchema,
+  });
 }
 
 export function fetchPortfolioAnalytics(): Promise<PortfolioAnalyticsResponse> {

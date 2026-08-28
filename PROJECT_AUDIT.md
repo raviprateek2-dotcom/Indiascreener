@@ -94,3 +94,24 @@ Once the background test runs finished and load returned to normal,
 every subsequent page load was fast and clean. Worth knowing for future
 sessions: don't run a full test suite and heavy browser automation
 against the same dev containers at the same time.
+
+---
+
+## Follow-up pass — 2026-08-26 (resolving the deferred engineering items)
+
+After a project rewrite (the "TheScreener" rebrand), the still-open
+`KNOWN_LIMITATIONS.md` items were re-verified against the current code and
+the engineering-resolvable ones were closed:
+
+| # | Item | Resolution | Validation |
+|---|------|-----------|------------|
+| 8 | Two disagreeing forensic engines | `screener/snapshot.py` now calls the canonical `forensic_scores.compute_piotroski_f_score` / `compute_altman_z_score` (same functions the Forensics tab uses); the two divergent snapshot-local implementations were deleted. Product decision: `forensic_scores.py` canonical. | Real-data check: 15/15 sampled companies' snapshot scores now equal their dossier scores (previously 15/15 diverged). New integration test `test_snapshot_forensic_scores_match_the_canonical_functions`. 25/25 snapshot+forensic+portfolio tests pass. |
+| 6/23 | `backend/app/scripts/` sprawl | Non-canonical tree (41 files) archived non-destructively to `backend/scripts/_archive/` (git history preserved) with a reconciliation README; ruff-excluded. Canonical `backend/scripts/` untouched. | `git mv` preserved history; dir counts confirmed (41 archived, 44 canonical intact). |
+| 29 | Remaining phantom design tokens | Fresh scan of the rewritten code: earlier phantoms now defined or gone; one new one (`outline-hidden`, a Tailwind-v4 name in this v3.4 project) fixed to `outline-none`. | Full token cross-reference scan returns zero undefined color classes. |
+| 12 | Portfolio Doctor N+1 | Batched `Company`/`ValuationHistory`/`Annual` via `.in_()` + shared latest-per-symbol helper. | Present in current code; portfolio-doctor tests pass. |
+| 18/19 | Missing user-scoped + audit-log indexes | Migration `d5e1a7f3b920` (CONCURRENTLY). | Applied to running DB, reversible (down/up verified), 5 indexes confirmed via `pg_indexes`. |
+| 20 | Systemic Zod-validation gap | `request()` runs non-throwing `safeParse` (reports drift to console/Sentry, returns raw payload); ~26 structured-data endpoints wired to their schemas; schema param decoupled from the compile-time type so wiring can't cause build errors. | tsc + eslint clean; full frontend suite 729/729 pass. Surfaced real drift in `userSchema`/`adminAccountSchema` (now noted in KNOWN_LIMITATIONS). |
+| 2/16 | `/docs`,`/redoc`,`/openapi.json` exposure | Gated behind `settings.is_production` in `main.py`. | Verified live on the running production container: `/docs` and `/openapi.json` → 404, `/health` → 200. |
+
+Remaining open items are external/live/paid actions only — see
+`KNOWN_LIMITATIONS.md`.

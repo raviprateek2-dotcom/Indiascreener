@@ -107,6 +107,18 @@ def detect_silent_job_failures(db: Session, *, within_hours: int = 26) -> list[s
     return alerts
 
 
+def detect_dead_letter(db: Session) -> list[str]:
+    """Symbols the retry ledger has given up on (status='dead') need a human --
+    surface them so a persistently-failing symbol is never silently dropped."""
+    rows = db.execute(
+        text(
+            "SELECT job_type, count(*) n FROM ops.ingest_failures "
+            "WHERE status = 'dead' GROUP BY job_type"
+        )
+    ).fetchall()
+    return [f"dead-letter [{r.job_type}]: {r.n} symbols exhausted retries" for r in rows]
+
+
 def evaluate_and_alert(
     db: Session, matrix: dict[str, Any], integrity_violations: list[dict[str, Any]]
 ) -> list[str]:
@@ -124,6 +136,7 @@ def evaluate_and_alert(
         for v in integrity_violations
     ]
     alerts += detect_silent_job_failures(db)
+    alerts += detect_dead_letter(db)
 
     for a in alerts:
         logger.warning("DATA HEALTH ALERT: %s", a)

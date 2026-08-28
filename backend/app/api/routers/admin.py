@@ -482,3 +482,15 @@ def admin_data_completeness(
     matrix = compute_completeness_matrix(db)
     matrix["integrity_violations"] = check_integrity_invariants(db)
     return matrix
+
+
+@router.get("/ingest-failures")
+def admin_ingest_failures(
+    db: Session = Depends(get_db),
+    _admin: Account = Depends(get_current_admin),
+) -> dict:
+    """Per-symbol ingestion failure ledger: counts by status
+    (pending/dead/resolved) plus the current dead-letter list."""
+    from app.services.ingest_ledger import ledger_summary
+
+    return ledger_summary(db)

@@ -93,6 +93,7 @@ from app.services.indianapi.client import (
     UnexpectedShapeError,
 )
 from app.services.indianapi.locking import JobAlreadyRunningError, job_lock
+from app.services.ingest_ledger import due_retries, record_failure, record_success
 from app.services.screener.snapshot import get_cached_snapshot, refresh_snapshot_cache
 
 logger = logging.getLogger("indianapi.worker")
@@ -373,9 +374,10 @@ async def ingest_stock_daily(ctx: dict[str, Any]) -> None:
                         try:
                             await _ingest_one_stock(db, client, symbol)
                             succeeded += 1
+                            record_success(db, symbol, job_type, stage="stock")
                         except (ForbiddenEndpointError, CircuitOpenError):
                             raise
-                        except Exception:  # noqa: BLE001
+                        except Exception as exc:  # noqa: BLE001
                             logger.exception("stock ingestion failed for %s", symbol)
                             failed += 1
                             # A failed flush leaves the session unusable
@@ -388,6 +390,7 @@ async def ingest_stock_daily(ctx: dict[str, Any]) -> None:
                             # never completed successfully. Without this,
                             # one bad company takes the whole batch down.
                             db.rollback()
+                            record_failure(db, symbol, job_type, str(exc), stage="stock")
                 try:
                     refresh_snapshot_cache(db)
                 except Exception:  # noqa: BLE001
@@ -730,17 +733,19 @@ async def ingest_price_technicals_daily(ctx: dict[str, Any]) -> None:
                         try:
                             if await _ingest_price_technicals_one(db, client, symbol):
                                 succeeded += 1
+                                record_success(db, symbol, job_type, stage="price")
                             else:
                                 # IndianAPI had nothing usable for this
                                 # symbol -- a real gap, not a success. Prior
                                 # behavior counted this as succeeded, which
                                 # let the job-run log read "1000 succeeded"
                                 # while dozens of symbols never got a price
-                                # row at all.
+                                # row at all. (A source gap, not a transient
+                                # op failure, so it is not ledgered for retry.)
                                 failed += 1
                         except (ForbiddenEndpointError, CircuitOpenError):
                             raise
-                        except Exception:  # noqa: BLE001
+                        except Exception as exc:  # noqa: BLE001
                             logger.exception("price/technicals ingestion failed for %s", symbol)
                             failed += 1
                             # See ingest_stock_daily's identical fix for
@@ -749,6 +754,7 @@ async def ingest_price_technicals_daily(ctx: dict[str, Any]) -> None:
                             # unusable for every symbol after it until
                             # rolled back.
                             db.rollback()
+                            record_failure(db, symbol, job_type, str(exc), stage="price")
                 try:
                     refresh_snapshot_cache(db)
                 except Exception:  # noqa: BLE001
@@ -2231,10 +2237,18 @@ async def ingest_analyst_daily(ctx: dict) -> None:
                             break
                         if status == "ok":
                             succeeded += 1
+                            record_success(db, symbol, job_type, stage="analyst")
                         elif status == "no_coverage":
                             no_coverage += 1
                         else:
                             failed += 1
+                            record_failure(
+                                db,
+                                symbol,
+                                job_type,
+                                "analyst sub-call failed (see logs)",
+                                stage="analyst",
+                            )
                 finally:
                     await client.aclose()
 
@@ -2344,10 +2358,18 @@ async def ingest_analyst_weekly_tier2(ctx: dict) -> None:
                             break
                         if status == "ok":
                             succeeded += 1
+                            record_success(db, symbol, job_type, stage="analyst")
                         elif status == "no_coverage":
                             no_coverage += 1
                         else:
                             failed += 1
+                            record_failure(
+                                db,
+                                symbol,
+                                job_type,
+                                "analyst sub-call failed (see logs)",
+                                stage="analyst",
+                            )
                 finally:
                     await client.aclose()
 
@@ -2524,6 +2546,90 @@ async def verify_all_platform_data_daily(ctx: dict[str, Any]) -> None:
 
 
 # --------------------------------------------------------------------------
+# Per-symbol failure ledger: retry due `pending` rows, dead-letter the rest.
+# --------------------------------------------------------------------------
+
+
+async def _retry_price(db: Session, client: IndianApiClient, symbol: str) -> bool:
+    return bool(await _ingest_price_technicals_one(db, client, symbol))
+
+
+async def _retry_stock(db: Session, client: IndianApiClient, symbol: str) -> bool:
+    await _ingest_one_stock(db, client, symbol)  # raises on real error
+    return True
+
+
+async def _retry_analyst(db: Session, client: IndianApiClient, symbol: str) -> bool:
+    comp = db.get(Company, symbol)
+    bse = getattr(comp, "exchange_bse", None)
+    if not bse or not str(bse).strip().isdigit():
+        return False
+    return await _ingest_analyst_one(db, client, symbol, bse, dt.date.today()) == "ok"
+
+
+# feed job_type -> (retry coroutine, ledger stage). The two analyst jobs share
+# one stage/operation, so both ledger under the daily job_type on retry.
+_RETRY_DISPATCH: dict[str, tuple] = {
+    "ingest_price_technicals_daily": (_retry_price, "price"),
+    "ingest_stock_daily": (_retry_stock, "stock"),
+    "ingest_analyst_daily": (_retry_analyst, "analyst"),
+}
+
+
+async def retry_failed_ingests(ctx: dict[str, Any]) -> None:
+    """Re-attempt per-symbol ingests recorded in ops.ingest_failures whose
+    backoff has elapsed. Recovers transient failures without waiting for the
+    next daily run; exhausted symbols were already dead-lettered by
+    record_failure and are skipped here (due_retries returns only 'pending')."""
+    job_type = "retry_failed_ingests"
+    try:
+        with job_lock(job_type, ttl_seconds=1800):
+            db = SessionLocal()
+            try:
+                run = _start_job_run(db, job_type)
+                recovered = still_failing = retried = 0
+                async with IndianApiClient() as client:
+                    for feed_job, (retry_fn, stage) in _RETRY_DISPATCH.items():
+                        for symbol in due_retries(db, feed_job):
+                            if not should_allow(db, Priority.STANDARD):
+                                logger.warning("%s: budget exhausted, stopping", job_type)
+                                break
+                            retried += 1
+                            try:
+                                if await retry_fn(db, client, symbol):
+                                    record_success(db, symbol, feed_job, stage=stage)
+                                    recovered += 1
+                                else:
+                                    record_failure(
+                                        db, symbol, feed_job, "retry: still no data", stage=stage
+                                    )
+                                    still_failing += 1
+                            except (ForbiddenEndpointError, CircuitOpenError):
+                                raise
+                            except Exception as exc:  # noqa: BLE001
+                                logger.warning("%s: retry failed for %s: %s", job_type, symbol, exc)
+                                db.rollback()
+                                record_failure(db, symbol, feed_job, str(exc), stage=stage)
+                                still_failing += 1
+                if recovered:
+                    # Recovered symbols changed the DB -> refresh the snapshot
+                    # so the frontend reflects the recovery same-cycle.
+                    try:
+                        refresh_snapshot_cache(db)
+                    except Exception:  # noqa: BLE001
+                        logger.exception("%s: snapshot refresh failed", job_type)
+                notes = f"{retried} retried, {recovered} recovered, {still_failing} still failing"
+                _finish_job_run(db, run, recovered, still_failing, notes=notes[:255])
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("%s failed", job_type)
+                _finish_job_run(db, run, 0, 0, notes=str(exc)[:255])
+            finally:
+                db.close()
+    except JobAlreadyRunningError:
+        logger.info("%s already running, skipping", job_type)
+
+
+# --------------------------------------------------------------------------
 # arq wiring
 # --------------------------------------------------------------------------
 
@@ -2547,6 +2653,7 @@ class WorkerSettings:
         ingest_analyst_daily,
         ingest_analyst_weekly_tier2,
         verify_all_platform_data_daily,
+        retry_failed_ingests,
     ]
     cron_jobs = [
         cron(ingest_market_wide, hour={0, 6, 12, 18}, minute=5),
@@ -2566,6 +2673,9 @@ class WorkerSettings:
         cron(ingest_analyst_daily, hour=13, minute=45),
         cron(ingest_analyst_weekly_tier2, hour=14, minute=0, weekday=3),
         cron(verify_all_platform_data_daily, hour=14, minute=45),
+        # Retry the per-symbol failure ledger a few times a day, after the main
+        # ingest window and spaced out so backoff windows actually elapse.
+        cron(retry_failed_ingests, hour={16, 20, 0, 4}, minute=20),
     ]
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
     job_timeout = 7200

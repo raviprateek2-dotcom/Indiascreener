@@ -12,7 +12,15 @@ from __future__ import annotations
 import datetime as dt
 import uuid as uuid_module
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, Text
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -44,6 +52,39 @@ class DataQualityFlag(Base):
     issue: Mapped[str] = mapped_column(String(255), nullable=False)
     raw_value: Mapped[str | None] = mapped_column(Text)
     reviewed: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class IngestFailure(Base):
+    """Per-symbol ingestion failure ledger with bounded retry + dead-letter.
+
+    One row per (symbol, job_type, stage). A per-symbol failure records/updates
+    a row here with exponential-backoff `next_retry_at`; the retry_failed_ingests
+    cron re-runs the matching ingest for due `pending` rows, marking `resolved`
+    on success or `dead` once `attempts` hits the cap. Distinct from
+    DataQualityFlag (which records data *value/coverage* anomalies) -- this
+    tracks *transient operational* failures so nothing is silently dropped.
+    """
+
+    __tablename__ = "ingest_failures"
+    __table_args__ = (
+        UniqueConstraint("symbol", "job_type", "stage", name="uq_ingest_failure_key"),
+        Index("ix_ingest_failures_due", "status", "next_retry_at"),
+        {"schema": "ops"},
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    symbol: Mapped[str] = mapped_column(ForeignKey("core.companies.symbol"), nullable=False)
+    job_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    # sub-operation within the job (e.g. "price", "target_price", "eps_annual");
+    # "" when the job has a single stage.
+    stage: Mapped[str] = mapped_column(String(48), nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    attempts: Mapped[int] = mapped_column(default=0)
+    first_failed_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_failed_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    next_retry_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    resolved_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
 
 
 class ApiUsageLog(Base):

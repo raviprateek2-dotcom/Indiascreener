@@ -9321,3 +9321,32 @@ step-3 direct-URL `alembic upgrade head`) + `app/services/ingest_ledger.py`:
 Verified live (RELIANCE seeded-failure → recovered to resolved). 8 tests +
 migration round-trip. Self-healing "till solution" is now complete:
 transient failures auto-recover, permanent ones are surfaced, never silently dropped.
+
+---
+
+## 2026-08-28 — Launch-prep: the buildable (no-accounts-needed) items (commit 5b838e1)
+
+Executed the "Claude can do now" half of the launch plan — everything that
+doesn't wait on a domain/VPS/Razorpay account:
+
+- **`scripts/seed_razorpay_plan.py`** — the missing script that stood between a
+  configured Razorpay account and first checkout. Creates/reuses the ₹299
+  monthly Pro plan and prints `RAZORPAY_PLAN_ID`; idempotent; also seeds
+  semi-annual/annual for future multi-cycle. Verified ruff-clean + graceful
+  without keys.
+- **Refund & Cancellation + Contact pages** — both were missing and are
+  required by Razorpay KYC + a SEBI-adjacent checkout. Mirror the existing
+  policy pages; linked in the footer. Rendered live, both themes.
+- **Fixed doubled `<title>`** on all four policy pages (root layout already
+  applies the `%s · TheScreener` template).
+- **`docs/GO_LIVE.md`** — operational runbook: accounts, secrets/.env template
+  with generation commands, staging→payments→prod deploy sequence, live-URL
+  smoke-test checklist.
+
+Frontend tsc + eslint clean. Two visual artifacts also produced this session:
+the IST **Worker Schedule** and the **Launch Plan** roadmap.
+
+### What's left for launch = the "[you]" items only
+Domain + DNS, VPS provisioning, Razorpay KYC + live keys, IndianAPI/Resend/
+Sentry keys, GitHub deploy secrets. Then run `docs/GO_LIVE.md` top to bottom.
+One thing to confirm: the `support@thescreener.in` placeholder on Refund/Contact.

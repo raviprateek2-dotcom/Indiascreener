@@ -209,6 +209,7 @@ const ALLOWED: Rule[] = [
   // Webhooks go direct to backend, NOT through this proxy.
   { pattern: /^subscription\/status$/, methods: ["GET"] },
   { pattern: /^subscription\/checkout$/, methods: ["POST"] },
+  { pattern: /^subscription\/verify-lifetime$/, methods: ["POST"] },
   { pattern: /^subscription\/cancel$/, methods: ["POST"] },
   { pattern: /^subscription\/reactivate$/, methods: ["POST"] },
   // Company logos -- served from locally cached PNGs (worker downloads

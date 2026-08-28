@@ -773,11 +773,25 @@ export function fetchSubscriptionStatus(): Promise<{
   return request("subscription/status");
 }
 
-export function createCheckout(): Promise<{
-  subscription_id: string;
+export interface CheckoutResult {
+  mode: "subscription" | "order";
   razorpay_key_id: string;
-}> {
-  return request("subscription/checkout", { method: "POST" });
+  subscription_id?: string | null;
+  order_id?: string | null;
+  amount?: number | null;
+  currency?: string | null;
+}
+
+export function createCheckout(cycle: string = "monthly"): Promise<CheckoutResult> {
+  return request("subscription/checkout", { method: "POST", body: { cycle } });
+}
+
+export function verifyLifetime(payload: {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}): Promise<{ message: string }> {
+  return request("subscription/verify-lifetime", { method: "POST", body: payload });
 }
 
 export function cancelSubscription(): Promise<{ message: string }> {

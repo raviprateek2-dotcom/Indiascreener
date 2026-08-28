@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useSession } from "@/components/SessionProvider";
 import { Disclaimer } from "@/components/Disclaimer";
 import { useSubscription } from "@/lib/subscription";
-import { ApiError, createCheckout } from "@/lib/session";
+import { ApiError, createCheckout, verifyLifetime } from "@/lib/session";
 
 declare global {
   interface Window {
@@ -22,6 +22,8 @@ interface PricingPlan {
   name: string;
   badge?: string;
   price: number;
+  // Anchor price shown struck-through beside the real price (e.g. was ₹500).
+  originalPrice?: number;
   periodLabel: string;
   subtext: string;
   savingsPill?: string;
@@ -35,8 +37,10 @@ const PLANS: PricingPlan[] = [
     id: "monthly",
     name: "Pro Monthly",
     price: 299,
+    originalPrice: 500,
     periodLabel: "/month",
     subtext: "Billed monthly. Cancel anytime.",
+    savingsPill: "Launch offer — 40% off",
     features: [
       "Full 1,000+ Indian stock screener",
       "All 14+ real-time technical scanners",
@@ -92,7 +96,7 @@ const PLANS: PricingPlan[] = [
 const LIFETIME_TIER = {
   name: "Founding Member (Lifetime)",
   badge: "👑 5D Holographic Exclusive",
-  price: 6999,
+  price: 11000,
   subtext: "One-time payment forever. No renewals. Ever.",
   features: [
     "Permanent Lifetime Access to all Pro features",
@@ -163,21 +167,50 @@ export default function PricingPage() {
     setLoading(true);
     setError(null);
     try {
-      const { subscription_id, razorpay_key_id } = await createCheckout();
-      const options = {
-        key: razorpay_key_id,
-        subscription_id,
+      const result = await createCheckout(planId);
+      const base = {
+        key: result.razorpay_key_id,
         name: "TheScreener",
-        description: `Pro Plan - ${planId.toUpperCase()}`,
-        handler: () => {
-          router.push("/billing?success=1");
-        },
-        modal: {
-          ondismiss: () => setLoading(false),
-        },
+        modal: { ondismiss: () => setLoading(false) },
       };
-      const rzp = new window.Razorpay(options);
-      rzp.open();
+
+      if (result.mode === "order") {
+        // One-time Lifetime payment: verify the signed success callback on the
+        // server before granting access, so the amount can't be tampered.
+        const options = {
+          ...base,
+          order_id: result.order_id,
+          amount: result.amount,
+          currency: result.currency ?? "INR",
+          description: "TheScreener Lifetime — Founding Member",
+          handler: async (resp: {
+            razorpay_order_id: string;
+            razorpay_payment_id: string;
+            razorpay_signature: string;
+          }) => {
+            try {
+              await verifyLifetime({
+                razorpay_order_id: resp.razorpay_order_id,
+                razorpay_payment_id: resp.razorpay_payment_id,
+                razorpay_signature: resp.razorpay_signature,
+              });
+              router.push("/billing?success=1");
+            } catch {
+              setError("Payment received but activation failed — please contact support.");
+              setLoading(false);
+            }
+          },
+        };
+        new window.Razorpay(options).open();
+      } else {
+        const options = {
+          ...base,
+          subscription_id: result.subscription_id,
+          description: `Pro Plan — ${planId.toUpperCase()}`,
+          handler: () => router.push("/billing?success=1"),
+        };
+        new window.Razorpay(options).open();
+      }
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not start checkout. Please try again.");
       setLoading(false);
@@ -307,7 +340,12 @@ export default function PricingPage() {
                 <h3 className="font-display text-xl font-bold text-text-primary">{currentPlan.name}</h3>
                 <p className="text-xs text-text-secondary mt-1">For serious investors &amp; positional traders</p>
 
-                <div className="mt-4 flex items-baseline gap-1">
+                <div className="mt-4 flex items-baseline gap-2">
+                  {currentPlan.originalPrice ? (
+                    <span className="font-mono text-lg text-text-secondary/50 line-through">
+                      ₹{currentPlan.originalPrice.toLocaleString("en-IN")}
+                    </span>
+                  ) : null}
                   <span className="text-3xl sm:text-4xl font-mono font-extrabold text-text-primary">
                     ₹{currentPlan.price.toLocaleString("en-IN")}
                   </span>

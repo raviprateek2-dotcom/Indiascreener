@@ -90,7 +90,12 @@ class Settings(BaseSettings):
     razorpay_key_id: str | None = None
     razorpay_key_secret: str | None = None
     razorpay_webhook_secret: str | None = None
-    razorpay_plan_id: str | None = None
+    razorpay_plan_id: str | None = None  # monthly
+    # Recurring plans for the longer cycles (seed them with
+    # scripts/seed_razorpay_plan.py). Each optional; a cycle with no plan id
+    # simply can't be checked out until it's set.
+    razorpay_plan_id_semi_annual: str | None = None
+    razorpay_plan_id_annual: str | None = None
 
     # --- Social login (Google + Apple OAuth/OIDC) ---
     # All optional: when a provider's settings are unset, its buttons are not

@@ -40,23 +40,27 @@ PLANS: dict[str, dict] = {
         "interval": 1,
         "amount": 29900,  # ₹299
         "description": "Pro access, billed monthly. Cancel anytime.",
-        "env_primary": True,
+        "env_var": "RAZORPAY_PLAN_ID",
     },
     "TheScreener Pro — 6 Months": {
         "period": "monthly",
         "interval": 6,
         "amount": 149900,  # ₹1,499
         "description": "Pro access, billed every 6 months.",
-        "env_primary": False,
+        "env_var": "RAZORPAY_PLAN_ID_SEMI_ANNUAL",
     },
     "TheScreener Pro — Annual": {
         "period": "yearly",
         "interval": 1,
         "amount": 249900,  # ₹2,499
         "description": "Pro access, billed yearly (2 months free).",
-        "env_primary": False,
+        "env_var": "RAZORPAY_PLAN_ID_ANNUAL",
     },
 }
+
+# The Lifetime tier is a one-time Order (see app/services/razorpay.py
+# create_lifetime_order), not a recurring Plan — its ₹11,000 amount is fixed
+# server-side, so there is nothing to seed here for it.
 
 
 def _client():
@@ -95,7 +99,7 @@ def main() -> None:
         return
 
     print(f"Razorpay mode: {'LIVE' if live else 'TEST'}\n")
-    primary_id: str | None = None
+    env_lines: list[str] = []
     for name, spec in PLANS.items():
         if name in existing:
             pid = existing[name]
@@ -117,16 +121,14 @@ def main() -> None:
             pid = created["id"]
             action = "created"
         rupees = spec["amount"] // 100
-        star = " *" if spec["env_primary"] else "  "
-        print(f"{star}{action:8} {pid}  ₹{rupees:>5}  {name}")
-        if spec["env_primary"]:
-            primary_id = pid
+        print(f"  {action:8} {pid}  ₹{rupees:>5}  {name}")
+        env_lines.append(f"    {spec['env_var']}={pid}")
 
-    if primary_id:
-        print("\n* = the plan the backend bills against today. Set this in your env:")
-        print(f"\n    RAZORPAY_PLAN_ID={primary_id}\n")
+    if env_lines:
+        print("\nSet these in your env (Lifetime is a one-time order, no plan id):")
+        print("\n" + "\n".join(env_lines) + "\n")
         if not live:
-            print("This is a TEST plan id. Re-run with LIVE keys before going live.")
+            print("These are TEST plan ids. Re-run with LIVE keys before going live.")
 
 
 if __name__ == "__main__":

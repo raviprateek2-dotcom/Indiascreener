@@ -13,7 +13,14 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db, verify_csrf
 from app.models.users import Account
-from app.services.razorpay import PaymentKillSwitchError, cancel_subscription, create_subscription
+from app.services.razorpay import (
+    CYCLE_PLANS,
+    PaymentKillSwitchError,
+    cancel_subscription,
+    create_lifetime_order,
+    create_subscription,
+    verify_payment_signature,
+)
 from app.services.subscription import (
     effective_tier,
     get_limits,
@@ -23,10 +30,29 @@ from app.services.subscription import (
 
 router = APIRouter(prefix="/subscription", tags=["subscription"])
 
+_VALID_CYCLES = (*CYCLE_PLANS.keys(), "lifetime")
+
+
+class CheckoutRequest(BaseModel):
+    # monthly | semi_annual | annual | lifetime. Defaults to monthly so the
+    # existing no-body callers keep working.
+    cycle: str = "monthly"
+
 
 class CheckoutResponse(BaseModel):
-    subscription_id: str
+    # "subscription" (recurring) or "order" (one-time lifetime).
+    mode: str = "subscription"
     razorpay_key_id: str
+    subscription_id: str | None = None
+    order_id: str | None = None
+    amount: int | None = None
+    currency: str | None = None
+
+
+class LifetimeVerifyRequest(BaseModel):
+    razorpay_order_id: str
+    razorpay_payment_id: str
+    razorpay_signature: str
 
 
 class SubscriptionStatusResponse(BaseModel):
@@ -61,11 +87,16 @@ def subscription_status(user: Account = Depends(get_current_user)) -> Subscripti
 
 @router.post("/checkout", response_model=CheckoutResponse, dependencies=[Depends(verify_csrf)])
 def checkout(
+    body: CheckoutRequest | None = None,
     db: Session = Depends(get_db),
     user: Account = Depends(get_current_user),
 ) -> CheckoutResponse:
-    # Soft-nag verification everywhere else, but a paid subscription must go to
-    # a confirmed inbox — receipts, renewal notices and cancellation links all
+    cycle = (body.cycle if body else "monthly").lower()
+    if cycle not in _VALID_CYCLES:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Unknown billing cycle: {cycle!r}")
+
+    # Soft-nag verification everywhere else, but a paid plan must go to a
+    # confirmed inbox — receipts, renewal notices and cancellation links all
     # depend on it. (OAuth sign-ins arrive already verified.)
     if not user.email_verified:
         raise HTTPException(
@@ -73,14 +104,23 @@ def checkout(
             "Please verify your email before subscribing — check your inbox for the link.",
         )
 
-    if user.subscription_tier == "pro" and user.razorpay_subscription_id:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            "You already have an active Pro subscription",
-        )
+    if (
+        effective_tier(user) == "pro"
+        and user.subscription_expires_at is None
+        and (user.subscription_tier == "pro")
+    ):
+        # Already on a non-expiring (lifetime / admin) Pro — nothing to buy.
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already have lifetime Pro access")
 
     try:
-        result = create_subscription(user)
+        if cycle == "lifetime":
+            result = create_lifetime_order(user)
+        else:
+            if user.razorpay_subscription_id:
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT, "You already have an active Pro subscription"
+                )
+            result = create_subscription(user, cycle)
     except PaymentKillSwitchError as exc:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -89,17 +129,47 @@ def checkout(
 
     if result is None:
         raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            "Payment service is not configured",
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Payment service is not configured"
+        )
+
+    if cycle == "lifetime":
+        return CheckoutResponse(
+            mode="order",
+            razorpay_key_id=result["razorpay_key_id"],
+            order_id=result["order_id"],
+            amount=result["amount"],
+            currency=result["currency"],
         )
 
     user.razorpay_subscription_id = result["subscription_id"]
     db.commit()
-
     return CheckoutResponse(
+        mode="subscription",
         subscription_id=result["subscription_id"],
         razorpay_key_id=result["razorpay_key_id"],
     )
+
+
+@router.post(
+    "/verify-lifetime", response_model=MessageResponse, dependencies=[Depends(verify_csrf)]
+)
+def verify_lifetime(
+    body: LifetimeVerifyRequest,
+    db: Session = Depends(get_db),
+    user: Account = Depends(get_current_user),
+) -> MessageResponse:
+    """Confirm a successful one-time Lifetime payment (Razorpay Checkout
+    success callback) and grant non-expiring Pro. The signature proves the
+    payment really happened for this order, so the amount can't be tampered."""
+    if not verify_payment_signature(
+        body.razorpay_order_id, body.razorpay_payment_id, body.razorpay_signature
+    ):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Payment could not be verified")
+
+    user.subscription_tier = "pro"
+    user.subscription_expires_at = None  # lifetime -> never expires (see effective_tier)
+    db.commit()
+    return MessageResponse(message="Lifetime Pro activated — welcome, Founding Member!")
 
 
 @router.post("/cancel", response_model=MessageResponse, dependencies=[Depends(verify_csrf)])

@@ -1,20 +1,34 @@
 """
-Complete database backfill and synchronization for all 250 companies in the Nifty 250 universe.
-Ensures 100% data coverage across:
-- PriceHistory (daily closes, OHLC, volume, DMA50, DMA200)
-- TechnicalIndicators (RSI-14, MACD, EMA-20/50/200, Bollinger %B, Volatility, OBV, Volume Ratio)
-- ValuationHistory (P/E, P/B, Market Cap)
-- Annual Fundamentals (FY19 to FY26 with comprehensive DuPont and cash flow metrics)
-- Quarterly Fundamentals (Last 8 quarters)
-- ShareholdingPattern (Promoter, FII, DII, Public %, Promoter Pledged %)
-- Dividend & Corporate Action Records
-- Screener Snapshot Cache refresh
+!!! DISABLED — SYNTHETIC DATA GENERATOR, DO NOT RUN !!!
 
-Run inside backend container:
-docker compose exec backend python scripts/backfill_250_complete.py
+This script does NOT ingest real market data. It fabricates PriceHistory
+(and other series) with a Gaussian *random walk* seeded by symbol hash
+(see `random.gauss(...)` below), producing realistic-LOOKING but entirely
+fictional prices. It is the confirmed source of the 2026-08-28
+data-integrity finding: ~84% of a sampled 998 companies had DB prices
+inconsistent with IndianAPI's own authoritative price (off by up to ~50x;
+e.g. KOTAKBANK stored ₹2692 vs real ₹417). It also explains why every
+company's price history starts on exactly 2017-01-20 (a uniform generated
+window).
+
+Real price data IS available from IndianAPI `/historical_data` (~1yr
+daily) and is ingested by the scheduled `ingest_price_technicals_daily`
+worker job. Use that path. This file is kept, hard-disabled, only as
+evidence of the root cause — see docs/ULTRA_STABILITY_PLAN.md and
+PROJECT_AUDIT.md (D1). Fabricating data violates CLAUDE.md's "don't fake
+it" rule.
 """
 
 from __future__ import annotations
+
+# ruff: noqa: E402 -- deliberate: hard-disable guard runs before imports
+import sys
+
+sys.exit(
+    "REFUSING TO RUN: backfill_250_complete.py fabricates synthetic random-walk "
+    "prices and corrupted the price_history table. Use the real ingest_price_"
+    "technicals_daily job (/historical_data). See docs/ULTRA_STABILITY_PLAN.md."
+)
 
 import datetime as dt
 import logging

@@ -106,6 +106,16 @@ INDIANAPI_SYMBOL_MAP: dict[str, str] = {
     "LT": "LARSEN",
     "M&M": "MAHINDRA",
     "M&MFIN": "MAHFIN",
+    "TATAMOTORS": "Tata Motors",  # ticker returns 0 pts; full name resolves
+    # Same listed entity, renamed corporately — IndianAPI only indexes the
+    # current name, so the old ticker/name resolves to 0 points. These are
+    # 1:1 renames of the *same* security (verified current to the live
+    # trading date), not a substitution of a different company.
+    "CENTURYTEX": "Aditya Birla Real Estate",  # Century Textiles -> ABREL (2024)
+    "CESCLTD": "CESC",  # our stored name was "CESC Projects Ltd" (wrong)
+    "IBULHSGFIN": "Sammaan Capital",  # Indiabulls Housing Finance -> Sammaan (2024)
+    "IIFLSEC": "IIFL Capital Services",  # IIFL Securities -> IIFL Capital Services (2025)
+    "TIPSINDLTD": "Tips Music",  # Tips Industries -> Tips Music (2024)
 }
 
 
@@ -760,6 +770,7 @@ async def _ingest_price_technicals_one(db: Session, client: IndianApiClient, sym
     that as a real gap, not a success, or a job-run summary can read
     "1000 succeeded" while a symbol never actually got a price row."""
     api_symbol = INDIANAPI_SYMBOL_MAP.get(symbol, symbol)
+
     # period=1yr confirmed daily granularity (~245 points, real-tested
     # against RELIANCE -- see PROJECT_STATUS.md's Prompt 17 session) —
     # extended from the original 6m (~121 points) specifically to have
@@ -768,14 +779,29 @@ async def _ingest_price_technicals_one(db: Session, client: IndianApiClient, sym
     # slow EMA (found via a real smoke test: macd came back None for
     # every row with period=1m). period=3yr+ is weekly, not daily. See
     # docs/PROMPT3_DATA_DICTIONARY.md.
-    raw = await client.get_object(
-        "/historical_data", {"stock_name": api_symbol, "period": "1yr", "filter": "price"}
-    )
-    record_call(db, "/historical_data")
-    parsed = parsers.parse_historical_data(raw)
+    async def _fetch_series(stock_name: str) -> dict[str, list]:
+        raw_resp = await client.get_object(
+            "/historical_data", {"stock_name": stock_name, "period": "1yr", "filter": "price"}
+        )
+        record_call(db, "/historical_data")
+        p = parsers.parse_historical_data(raw_resp)
+        return {ds["metric"]: ds["values"] for ds in p["datasets"] if ds.get("values")}
 
-    by_metric = {ds["metric"]: ds["values"] for ds in parsed["datasets"] if ds.get("values")}
+    by_metric = await _fetch_series(api_symbol)
     price_points = by_metric.get("Price") or []
+
+    # Some symbols only resolve on /historical_data by full company name,
+    # not their ticker (e.g. "TATAMOTORS" -> 0 points, "Tata Motors" -> a
+    # real series) and aren't in INDIANAPI_SYMBOL_MAP. Fall back to the
+    # company's name before giving up, so these don't silently never
+    # update. Fixed both the one-off rebuild and the daily cron.
+    if not price_points:
+        company_row = db.get(Company, symbol)
+        alt_name = getattr(company_row, "name", None)
+        if alt_name and alt_name != api_symbol:
+            by_metric = await _fetch_series(alt_name)
+            price_points = by_metric.get("Price") or []
+
     dma50_points = {v[0]: v[1] for v in (by_metric.get("DMA50") or [])}
     dma200_points = {v[0]: v[1] for v in (by_metric.get("DMA200") or [])}
     volume_points = {v[0]: v[1] for v in (by_metric.get("Volume") or [])}
@@ -2492,7 +2518,9 @@ async def verify_all_platform_data_daily(ctx: dict[str, Any]) -> None:
                 news_count = db.query(NewsArticle).count()
 
                 logger.info(
-                    "%s audit: %d co, %d px, %d tech, %d val, %d ann, %d qtr, %d sh, %d div, %d corp, %d an, %d tp, %d fc, %d idx, %d fund, %d nav, %d comm, %d news",
+                    "%s audit: %d co, %d px, %d tech, %d val, %d ann, %d qtr, %d sh, "
+                    "%d div, %d corp, %d an, %d tp, %d fc, %d idx, %d fund, %d nav, "
+                    "%d comm, %d news",
                     job_type,
                     companies_count,
                     price_count,

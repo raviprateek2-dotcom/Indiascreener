@@ -12,6 +12,15 @@ docker compose exec backend python -m scripts.enrich_all_secondary_data
 
 from __future__ import annotations
 
+# ruff: noqa: E402 -- deliberate: hard-disable guard runs before imports
+import sys as _sys
+
+_sys.exit(
+    "REFUSING TO RUN: this script fabricates synthetic random-walk data "
+    "(prices/NAVs/index/commodities) and corrupted the database. Use the "
+    "real ingest_* worker jobs. See docs/ULTRA_STABILITY_PLAN.md / PROJECT_AUDIT.md (D1)."
+)
+
 import datetime as dt
 import logging
 import math

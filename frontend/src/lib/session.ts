@@ -391,6 +391,40 @@ export function fetchScreenerPresets(): Promise<ScreenerPreset[]> {
   return request("screener/presets", { schema: z.array(schemas.screenerPresetSchema) });
 }
 
+// --- Backtesting (Prompt 22) -------------------------------------------------
+export interface BacktestResult {
+  window?: { start: string; end: string; capped: boolean };
+  params?: { lookback: string; rebalance: string; notional: number };
+  summary: {
+    cagr_pct: number | null;
+    max_drawdown_pct: number | null;
+    sharpe: number | null;
+    total_return_pct: number | null;
+    win_rate_pct: number | null;
+  };
+  nav_curve: { date: string; nav: number }[];
+  holdings?: { date: string; matches: number; symbols: string[] }[];
+  benchmark: null;
+  notes?: string[];
+  disclosures: string[];
+}
+
+export function fetchBacktestPresets(): Promise<{
+  presets: { label: string; cached: boolean; result: BacktestResult }[];
+}> {
+  return request("backtest/presets");
+}
+
+export function runBacktest(payload: {
+  query_json: Record<string, unknown>;
+  lookback: string;
+  rebalance: string;
+  notional?: number;
+  label?: string;
+}): Promise<{ label: string | null; cached: boolean; result: BacktestResult }> {
+  return request("backtest/run", { method: "POST", body: payload });
+}
+
 export function fetchDiscoverFeed(
   sort: "popularity" | "recency" = "popularity",
   limit = 20,

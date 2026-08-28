@@ -142,6 +142,9 @@ export function Footer() {
             <h3 className="text-label uppercase text-text-primary font-bold tracking-wider text-xs">
               Analytics
             </h3>
+            <Link href="/backtest" className="text-text-secondary hover:text-text-primary transition-colors">
+              Strategy Backtesting
+            </Link>
             <Link href="/learn/dupont-analysis-5-stage" className="text-text-secondary hover:text-text-primary transition-colors">
               5-Stage DuPont ROE
             </Link>

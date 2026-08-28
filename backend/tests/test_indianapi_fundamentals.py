@@ -75,6 +75,27 @@ def test_parse_stock_financials_opm_pct_none_when_operating_income_missing() -> 
     assert r["opm_pct"] is None
 
 
+def test_parse_stock_financials_nulls_ratios_from_near_zero_denominator() -> None:
+    # Near-zero revenue makes opm_pct/net_margin explode past the
+    # NUMERIC(9,4) column bound (max magnitude < 10^5). Such artifacts must be
+    # nulled, not stored/overflowed (regression: ACL/ALGOQUANT/ASIANHOTNR
+    # backfill failed with a psycopg NumericValueOutOfRange before this).
+    period = _period("Annual", "2026-03-31")
+    period["stockFinancialMap"]["INC"] = [
+        _fin_item("Revenue", "0.01"),
+        _fin_item("TotalRevenue", "0.01"),
+        _fin_item("NetIncome", "80775.00"),
+        _fin_item("DilutedNormalizedEPS", "59.76"),
+        _fin_item("OperatingIncome", "121342.00"),
+    ]
+    r = parse_stock_financials({"financials": [period]})[0]
+    # raw margins would be ~1.2e9% and ~8e8% -> nulled
+    assert r["opm_pct"] is None
+    assert r["net_margin"] is None
+    # a real, in-bound ratio is still stored
+    assert r["debt_to_equity"] is not None
+
+
 def test_parse_stock_financials_skips_unknown_period_types() -> None:
     raw = {
         "financials": [{"Type": "SomethingElse", "EndDate": "2026-03-31", "stockFinancialMap": {}}]

@@ -470,6 +470,38 @@ def _fin_map(raw_period: dict) -> dict[str, float]:
     return out
 
 
+# Derived-ratio fields stored in NUMERIC(9,4) columns on fundamentals.annual /
+# quarterly (max magnitude < 10^5). Values beyond this are near-zero-denominator
+# artifacts and are nulled before return; see the sanitize loop below.
+_RATIO_FIELDS_9_4 = frozenset(
+    {
+        "asset_turnover",
+        "cash_conversion_cycle",
+        "current_ratio",
+        "debt_to_equity",
+        "ebitda_margin",
+        "equity_multiplier",
+        "fcf_capex_intensity",
+        "fixed_asset_turnover",
+        "gross_margin",
+        "interest_coverage",
+        "inventory_days",
+        "net_debt_to_ebitda",
+        "net_margin",
+        "ocf_to_net_profit",
+        "opm_pct",
+        "payable_days",
+        "quick_ratio",
+        "receivable_days",
+        "roa",
+        "roce",
+        "roe",
+        "roic",
+        "working_capital_days",
+    }
+)
+
+
 def parse_stock_financials(raw: dict) -> list[dict]:
     """One entry per period (Annual and Interim/quarterly both present in
     the same /stock response) with the raw figures needed plus a few
@@ -672,61 +704,69 @@ def parse_stock_financials(raw: dict) -> list[dict]:
             else None
         )
 
-        results.append(
-            {
-                "period_type": period_type,
-                "end_date": end_date,
-                "revenue": revenue,
-                "net_profit": net_profit,
-                "eps": eps,
-                "roe": roe,
-                "roce": roce,
-                "debt_to_equity": debt_to_equity,
-                "net_margin": net_margin,
-                "asset_turnover": asset_turnover,
-                "equity_multiplier": equity_multiplier,
-                "operating_profit": operating_income,
-                "opm_pct": opm_pct,
-                "gross_profit": gross_profit,
-                "cost_of_revenue": cost_of_revenue,
-                "depreciation_amortization": depreciation_amortization,
-                "interest_expense": interest_expense,
-                "income_tax_expense": income_tax_expense,
-                "income_before_tax": income_before_tax,
-                "total_assets": total_assets,
-                "total_equity": total_equity,
-                "total_debt": total_debt,
-                "cash": cash,
-                "total_current_assets": total_current_assets,
-                "total_current_liabilities": total_current_liabilities,
-                "total_inventory": total_inventory,
-                "accounts_receivable": accounts_receivable,
-                "accounts_payable": accounts_payable,
-                "net_ppe": net_ppe,
-                "operating_cash_flow": operating_cash_flow,
-                "capital_expenditures": capital_expenditures,
-                "shares_outstanding": shares_outstanding,
-                "retained_earnings": retained_earnings,
-                "total_liabilities": total_liabilities,
-                "ebitda": ebitda,
-                "fcf": fcf,
-                "gross_margin": gross_margin,
-                "ebitda_margin": ebitda_margin,
-                "current_ratio": current_ratio,
-                "quick_ratio": quick_ratio,
-                "inventory_days": inventory_days,
-                "receivable_days": receivable_days,
-                "payable_days": payable_days,
-                "cash_conversion_cycle": cash_conversion_cycle,
-                "fixed_asset_turnover": fixed_asset_turnover,
-                "interest_coverage": interest_coverage,
-                "net_debt_to_ebitda": net_debt_to_ebitda,
-                "roa": roa,
-                "roic": roic,
-                "ocf_to_net_profit": ocf_to_net_profit,
-                "fcf_capex_intensity": fcf_capex_intensity,
-            }
-        )
+        _row = {
+            "period_type": period_type,
+            "end_date": end_date,
+            "revenue": revenue,
+            "net_profit": net_profit,
+            "eps": eps,
+            "roe": roe,
+            "roce": roce,
+            "debt_to_equity": debt_to_equity,
+            "net_margin": net_margin,
+            "asset_turnover": asset_turnover,
+            "equity_multiplier": equity_multiplier,
+            "operating_profit": operating_income,
+            "opm_pct": opm_pct,
+            "gross_profit": gross_profit,
+            "cost_of_revenue": cost_of_revenue,
+            "depreciation_amortization": depreciation_amortization,
+            "interest_expense": interest_expense,
+            "income_tax_expense": income_tax_expense,
+            "income_before_tax": income_before_tax,
+            "total_assets": total_assets,
+            "total_equity": total_equity,
+            "total_debt": total_debt,
+            "cash": cash,
+            "total_current_assets": total_current_assets,
+            "total_current_liabilities": total_current_liabilities,
+            "total_inventory": total_inventory,
+            "accounts_receivable": accounts_receivable,
+            "accounts_payable": accounts_payable,
+            "net_ppe": net_ppe,
+            "operating_cash_flow": operating_cash_flow,
+            "capital_expenditures": capital_expenditures,
+            "shares_outstanding": shares_outstanding,
+            "retained_earnings": retained_earnings,
+            "total_liabilities": total_liabilities,
+            "ebitda": ebitda,
+            "fcf": fcf,
+            "gross_margin": gross_margin,
+            "ebitda_margin": ebitda_margin,
+            "current_ratio": current_ratio,
+            "quick_ratio": quick_ratio,
+            "inventory_days": inventory_days,
+            "receivable_days": receivable_days,
+            "payable_days": payable_days,
+            "cash_conversion_cycle": cash_conversion_cycle,
+            "fixed_asset_turnover": fixed_asset_turnover,
+            "interest_coverage": interest_coverage,
+            "net_debt_to_ebitda": net_debt_to_ebitda,
+            "roa": roa,
+            "roic": roic,
+            "ocf_to_net_profit": ocf_to_net_profit,
+            "fcf_capex_intensity": fcf_capex_intensity,
+        }
+        # Derived ratios live in NUMERIC(9,4) columns (max magnitude < 10^5).
+        # A near-zero denominator can blow a ratio up to a meaningless value
+        # (e.g. net_debt_to_ebitda of -152525) that also overflows the column.
+        # Any ratio beyond +/-9999 is an artifact, not a real figure -- null it
+        # rather than fabricate/overflow. Same principle as opm_pct above.
+        for _k in _RATIO_FIELDS_9_4:
+            _v = _row.get(_k)
+            if _v is not None and abs(_v) >= 9999:
+                _row[_k] = None
+        results.append(_row)
     return results
 
 

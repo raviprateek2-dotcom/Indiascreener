@@ -140,8 +140,16 @@ def classify_quarterly(latest_quarter: str | None, source_unavailable: bool, tod
 # --------------------------------------------------------------------------- #
 def _source_unavailable_map(db: Session) -> dict[str, set[str]]:
     """symbol -> set of verticals recorded source_unavailable in the flags
-    table. Price gaps use field='no_price_data' with a 'source_unavailable'
-    issue prefix (see scripts/flag_price_source_unavailable.py)."""
+    table. Price gaps use field='no_price_data'; fundamentals gaps use
+    field='no_annual'/'no_quarterly'/'no_shareholding' -- all with a
+    'source_unavailable' issue prefix (see the flag_*/backfill scripts)."""
+    field_to_vertical = {
+        "no_price_data": "price",
+        "price": "price",
+        "no_annual": "annual",
+        "no_quarterly": "quarterly",
+        "no_shareholding": "shareholding",
+    }
     out: dict[str, set[str]] = {}
     rows = db.execute(
         text(
@@ -150,7 +158,7 @@ def _source_unavailable_map(db: Session) -> dict[str, set[str]]:
         )
     ).fetchall()
     for r in rows:
-        vertical = "price" if r.field in ("no_price_data", "price") else r.field
+        vertical = field_to_vertical.get(r.field, r.field)
         out.setdefault(r.symbol, set()).add(vertical)
         if vertical == "price":
             out[r.symbol].add("technicals")  # no prices -> no technicals either

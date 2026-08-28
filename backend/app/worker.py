@@ -116,6 +116,10 @@ INDIANAPI_SYMBOL_MAP: dict[str, str] = {
     "IBULHSGFIN": "Sammaan Capital",  # Indiabulls Housing Finance -> Sammaan (2024)
     "IIFLSEC": "IIFL Capital Services",  # IIFL Securities -> IIFL Capital Services (2025)
     "TIPSINDLTD": "Tips Music",  # Tips Industries -> Tips Music (2024)
+    # /stock (fundamentals) only resolves this by full name; the name returns
+    # the identical price series as the ticker (74.06 == 74.06), so it is the
+    # same security and safe to map for every endpoint.
+    "EQUITASBNK": "Equitas Small Finance Bank",
 }
 
 

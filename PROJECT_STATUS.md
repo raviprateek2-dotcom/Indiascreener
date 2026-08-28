@@ -9402,3 +9402,21 @@ render for configured providers.
 env vars in `.env.example`, redirect URI
 `<FRONTEND_BASE_URL>/api/backend/auth/oauth/<provider>/callback`. Full e2e needs
 real credentials on the real https domain.
+
+### Multi-cycle billing + price edits (commit 4f7d740)
+The pricing page advertised 4 tiers but only monthly was wired. Now all four
+work:
+- Recurring (monthly / semi_annual / annual): `create_subscription(account,
+  cycle)` selects the plan by cycle; `RAZORPAY_PLAN_ID` + two new plan-id env
+  vars (seed script prints each).
+- Lifetime: a one-time Razorpay **Order** (`create_lifetime_order`, amount fixed
+  server-side at ₹11,000) + `/subscription/verify-lifetime` which verifies the
+  signed payment and grants non-expiring Pro (tier=pro, expires_at=None).
+- `/subscription/checkout` now takes `{cycle}` and returns mode
+  subscription|order; frontend handles both. Proxy allowlists verify-lifetime.
+- **Price edits:** Lifetime 6999 → 11000; Monthly shows ~~₹500~~ ₹299 ("Launch
+  offer — 40% off"). Verified in browser. 6 tests.
+
+Still needs (you): seed the semi-annual/annual plans with the LIVE Razorpay
+keys (`scripts/seed_razorpay_plan.py`) and set the three plan-id env vars; the
+lifetime order needs no plan. Full payment testing needs live keys.

@@ -9261,3 +9261,47 @@ computed. 36 new tests, all green. Integrity invariants ALL CLEAN.
   own series ends weeks back — source-side, correctly flagged.
 - Optional: real weekly history to ~2005 for true 10-yr charts.
 - Optional: AdminUniverseHealthPanel drill-down UI for the new matrix.
+
+---
+
+## 2026-08-28 (late) — Analyst tier-2 fix + end-to-end worker audit
+
+### Analyst job failure — fixed (commit 85f6f42)
+`ingest_analyst_weekly_tier2` reported 951 "failures" and the daily job ~180.
+Root cause: a stock with no analyst coverage returns a JSON *list* from
+`/stock_target_price` and `/stock_forecasts`; `get_target_price`/`get_forecast`
+routed through `get_object`, which hard-raised `UnexpectedShapeError` on any
+list → every uncovered small/mid cap was counted as a per-symbol FAILURE,
+flipping the run to status=failed. Fix: those helpers now return `None` for a
+list/error response (legitimate "no coverage"); real transport/circuit errors
+still raise. Extracted the duplicated Tier1/Tier2 per-symbol logic into one
+`_ingest_analyst_one` returning ok/no_coverage/failed. Verified live.
+
+### Worker audit — verdict against the 4 requirements
+1. **Scheduled ingest of all data:** YES. 17 crons cover every vertical
+   (market-wide 4×/day; stock/price/technicals/index daily; bhavcopy OHLC
+   nightly; corp-actions/annual-ratios/fund-details weekly; MFs/commodities/
+   analyst daily; tier-2 analyst weekly).
+2. **Frontend update:** YES. `refresh_snapshot_cache` runs after each of the 3
+   core ingests (stock, price/technicals, bhavcopy) AND the daily verify, so
+   the screener snapshot is rebuilt same-day; verify also pings Next.js ISR
+   revalidation. Frontend fetch is dynamic (no stale ISR).
+3. **Verification after ingest:** YES (+ Step 4-6 additions). `verify_all_
+   platform_data_daily` audits 18 verticals, runs the completeness matrix +
+   integrity invariants + data-health alerting; `sweep_stale_job_runs`
+   recovers stuck jobs hourly. Self-healing = HTTP retry (3×) + circuit
+   breaker + idempotent daily re-run. GAP: no per-symbol dead-letter/retry
+   ledger (a failed symbol waits for the next scheduled run).
+4. **Derived calculations updated:** YES. Technicals computed in the price
+   ingest; forensic (Piotroski/Altman/Beneish) + DuPont computed FRESH in
+   `build_snapshot` (after each ingest) and `get_full_forensic_dossier` (per
+   detail page) — never served cached-stale.
+
+### Removed dead code (commit 39b6ce3)
+`recompute_forensic_scores_batch` computed all 998 forensic scores weekly and
+DISCARDED them (no forensic table exists; scores compute fresh everywhere).
+Pure wasted DB load + misleading success signal. Removed. 18→17 jobs.
+
+### Open recommendation
+Per-symbol failure ledger + bounded retry/dead-letter surfaced in admin (the
+one unmet piece of plan Step 6) — a real feature, not yet built.

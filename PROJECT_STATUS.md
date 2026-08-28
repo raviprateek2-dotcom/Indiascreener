@@ -9145,3 +9145,65 @@ reversible), `/docs` gating (verified 404 in prod / 200 in dev),
 ### Remaining (external / live only)
 Live Razorpay checkout, `/health` proxy-layer routing, a live pentest, and
 reconciling the two drifted client schemas — see `KNOWN_LIMITATIONS.md`.
+
+---
+
+## 2026-08-28 (evening) — Data ultra-stability: real price rebuild (Steps 1–2)
+
+Executed the single implementation plan (`docs/ULTRA_STABILITY_PLAN.md`)
+Steps 1–2. Committed `dd3cddd`, pushed to `main`.
+
+### The P0 defect (confirmed with real numbers)
+`market_data.price_history` was ~84% **synthetic** — a Gaussian random-walk
+seeded by symbol hash, produced by `scripts/backfill_250_complete.py`. Every
+company's history started on a uniform `2017-01-20`; stored closes were off
+from IndianAPI's authoritative price by up to ~50× (e.g. KOTAKBANK stored
+₹2692 vs real ₹417). Two more generators fabricated MF NAVs, index history
+and commodities.
+
+### What was done
+- **Rebuilt real prices for the whole universe** via
+  `scripts/rebuild_real_prices.py` (delete-then-real-ingest per symbol
+  through the tested `_ingest_price_technicals_one` worker fn, source =
+  IndianAPI `/historical_data`).
+- **Worker name-fallback**: `_ingest_price_technicals_one` now falls back to
+  the company's full name when the ticker returns 0 points (fixes the daily
+  cron too). Added `INDIANAPI_SYMBOL_MAP` entries for TATAMOTORS + 5
+  same-entity corporate renames (Century Textiles→Aditya Birla Real Estate,
+  CESC, Indiabulls Housing→Sammaan Capital, IIFL Securities→IIFL Capital
+  Services, Tips Industries→Tips Music).
+- **11 unresolvable symbols flagged** `source_unavailable` in
+  `ops.data_quality_flags` (`scripts/flag_price_source_unavailable.py`) with
+  source-confirmed reasons — never substituted with a different company's
+  series (rejected Gujarat State Petronet≠Gujarat Gas, IDFC First Bank≠IDFC).
+- **Disabled all 3 synthetic-data generators** with a hard `sys.exit` guard.
+- Rebuilt the Redis screener snapshot cache (998 stocks).
+
+### Verified (live DB, 2026-08-28)
+- 987/998 companies hold real ~1yr daily series (2025-08-28 … 2026-08-28).
+- **0** synthetic pre-2020 rows remain; the 11 zero-row symbols == the 11
+  flagged source_unavailable (no silent gaps).
+- Spot-check DB latest close vs live IndianAPI: 10/10 correct (CESC 148.96,
+  TCS 2334, RELIANCE 1282, KOTAKBANK 424.05, DOMS 2205.5, TATAMOTORS 466.05…).
+- Pre-commit ruff + ruff-format pass.
+
+### New defect surfaced (for Step 1 proper)
+`core.companies.listing_date` is partly corrupt: 172 of the 551 "populated"
+rows share a single bogus placeholder `2025-09-02` (on decades-old firms —
+ACC, 3M India, Ambuja). Genuine coverage is ~379/998, not 551; ~619 need a
+real backfill from IndianAPI's company overview. This is the real scope of
+plan Step 1. **Note:** the synthetic-price purge already eliminated the
+*pre-listing fabricated price* class entirely (all price data is now real
+~1yr, so nothing can predate a listing), so Step 1 is now a completeness/
+data-quality task, no longer a correctness prerequisite.
+
+### Honest history scope (advice)
+IndianAPI `/historical_data` gives real **daily ~1yr** and real **weekly
+back to ~2005** (period=max, ~1118 pts). So a truthful "10-year" chart is
+supportable via the weekly series as a follow-up — but only real, sourced
+points; no synthetic infill.
+
+### Open / next
+- Step 1: real `listing_date` backfill for ~619 (null the bogus 2025-09-02
+  batch first), then Step 3 (computed freshness, kill hardcoded TARGET_DATE),
+  Step 4 (per-company completeness matrix), Step 5 (24 missing-fundamentals).

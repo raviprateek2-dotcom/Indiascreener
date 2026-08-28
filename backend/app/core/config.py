@@ -92,6 +92,20 @@ class Settings(BaseSettings):
     razorpay_webhook_secret: str | None = None
     razorpay_plan_id: str | None = None
 
+    # --- Social login (Google + Apple OAuth/OIDC) ---
+    # All optional: when a provider's settings are unset, its buttons are not
+    # offered and its /auth/oauth/<provider>/* routes return 404. See
+    # app/services/oauth.py. The redirect URI registered with each provider is
+    # <FRONTEND_BASE_URL>/api/backend/auth/oauth/<provider>/callback.
+    google_oauth_client_id: str | None = None
+    google_oauth_client_secret: str | None = None
+    # Apple uses a Services ID as the client_id and a client secret that is a
+    # short-lived ES256 JWT signed with the .p8 key (generated at call time).
+    apple_oauth_client_id: str | None = None  # the Services ID, e.g. in.thescreener.web
+    apple_oauth_team_id: str | None = None
+    apple_oauth_key_id: str | None = None
+    apple_oauth_private_key: str | None = None  # contents of the AuthKey_*.p8 file
+
     # --- Prompt 9: error monitoring (Sentry) ---
     # Left unset in dev on purpose, same reasoning as resend_api_key:
     # app/core/monitoring.py::init_sentry falls back to a logged warning

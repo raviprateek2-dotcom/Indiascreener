@@ -1,0 +1,999 @@
+symbol,name,sector,price,technicals,annual,quarterly,shareholding,corporate_actions,fully_ok
+20MICRONS,20 Microns Limited,Chemical Manufacturing,ok,ok,ok,ok,ok,12,True
+21STCENMGM,21st Century Management Services Limited,Investment Services,ok,ok,ok,source_unavailable,ok,6,False
+360ONE,360 ONE WAM Ltd.,Investment Services,ok,ok,ok,ok,ok,19,True
+3BBLACKBIO,3B Blackbio Dx Limited,Chemical Manufacturing,ok,ok,ok,ok,ok,14,True
+3MINDIA,3M India Ltd.,Chemical Manufacturing,ok,ok,ok,ok,ok,8,True
+3PLAND,3P Land Holdings Limited,Rental & Leasing,ok,ok,ok,ok,ok,2,True
+5PAISA,5Paisa Capital Limited,Investment Services,ok,ok,ok,ok,ok,2,True
+63MOONS,63 moons technologies limited,Software & Programming,ok,ok,ok,ok,ok,48,True
+A2ZINFRA,A2Z Infra Engineering Limited,Construction Services,ok,ok,ok,ok,ok,1,True
+AAATECH,AAA Technologies Limited,Computer Services,ok,ok,ok,ok,ok,6,True
+AADHARHFC,Aadhar Housing Finance Ltd.,Consumer Financial Services,ok,ok,ok,ok,ok,0,True
+AAKASH,Aakash Exploration Services Limited,Oil Well Services & Equipment,ok,ok,ok,ok,ok,2,True
+AAREYDRUGS,Aarey Drugs & Pharmaceuticals Limited,Biotechnology & Drugs,ok,ok,ok,ok,ok,3,True
+AARON,Aaron Industries Limited,Misc. Capital Goods,ok,ok,ok,ok,ok,9,True
+AARTIDRUGS,Aarti Drugs Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,34,True
+AARTIIND,Aarti Industries Ltd.,Materials,ok,ok,ok,ok,ok,45,True
+AARTIPHARM,Aarti Pharmalabs Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,6,True
+AARVI,Aarvi Encon Limited,Business Services,ok,ok,ok,ok,ok,9,True
+AASTHA,Aastha Spintex Limited,Apparel/Accessories,ok,ok,ok,ok,ok,0,True
+AAVAS,Aavas Financiers Ltd.,Financials,ok,ok,ok,ok,ok,0,True
+ABANSENT,Abans Enterprises Limited,Investment Services,ok,ok,ok,ok,ok,7,True
+ABB,ABB India Ltd.,Industrials,ok,ok,ok,ok,ok,27,True
+ABBOTINDIA,Abbott India Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,30,True
+ABCAPITAL,Aditya Birla Capital Ltd.,Financials,ok,ok,ok,ok,ok,0,True
+ABCOTS,A B Cotspin India Limited,Apparel/Accessories,ok,ok,ok,ok,ok,0,True
+ABDL,Allied Blenders and Distillers Ltd.,Beverages (Alcoholic),ok,ok,ok,ok,ok,2,True
+ABFRL,Aditya Birla Fashion and Retail Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,2,True
+ABINFRA,A B Infrabuild Limited,Construction Services,ok,ok,ok,ok,ok,5,True
+ABLBL,Aditya Birla Lifestyle Brands Ltd.,Retail (Apparel),ok,ok,ok,ok,ok,1,True
+ABMKNO,ABM Knowledgeware Limited,Software & Programming,ok,ok,ok,ok,ok,22,True
+ABREL,Aditya Birla Real Estate Ltd.,Paper & Paper Products,ok,ok,ok,ok,ok,19,True
+ABSLAMC,Aditya Birla Sun Life AMC Ltd.,Investment Services,ok,ok,ok,ok,ok,7,True
+ACC,ACC Ltd.,Materials,ok,ok,ok,ok,ok,33,True
+ACCELYA,Accelya Solutions India Limited,Software & Programming,ok,ok,ok,ok,ok,34,True
+ACE,Action Construction Equipment Ltd.,Constr. & Agric. Machinery,ok,ok,ok,ok,ok,23,True
+ACEINTEG,Ace Integrated Solutions Limited,Business Services,ok,ok,ok,ok,ok,1,True
+ACGL,Automobile Corporation of Goa Limited,Auto & Truck Manufacturers,ok,ok,ok,ok,ok,34,True
+ACI,Archean Chemical Industries Ltd.,Chemical Manufacturing,ok,ok,ok,ok,ok,6,True
+ACL,Andhra Cements Limited,Construction - Raw Materials,ok,ok,ok,ok,ok,0,True
+ACMESOLAR,ACME Solar Holdings Ltd.,Electric Utilities,ok,ok,source_unavailable,source_unavailable,ok,2,False
+ACSTECH,ACS Technologies Limited,Apparel/Accessories,ok,ok,ok,ok,ok,0,True
+ACUTAAS,Acutaas Chemicals Ltd.,Chemical Manufacturing,ok,ok,ok,ok,ok,4,True
+ADANIENSOL,Adani Energy Solutions Ltd.,Utilities,ok,ok,ok,ok,ok,0,True
+ADANIENT,Adani Enterprises Ltd.,Metals & Mining,ok,ok,ok,ok,ok,25,True
+ADANIGREEN,Adani Green Energy Ltd.,Utilities,ok,ok,ok,ok,ok,0,True
+ADANIPORTS,Adani Ports and Special Economic Zone Ltd.,Industrials,ok,ok,ok,ok,ok,25,True
+ADANIPOWER,Adani Power Ltd.,Utilities,ok,ok,ok,ok,ok,1,True
+ADDIND,Addi Industries Limited,Textiles - Non Apparel,ok,ok,ok,ok,ok,2,True
+ADFFOODS,ADF Foods Limited,Food Processing,ok,ok,ok,ok,ok,25,True
+ADL,Archidply Decor Limited,Constr. - Supplies & Fixtures,ok,ok,ok,ok,ok,0,True
+ADOR,Ador Welding Limited,Constr. & Agric. Machinery,ok,ok,ok,ok,ok,21,True
+ADROITINFO,Adroit Infotech Limited,Software & Programming,ok,ok,ok,ok,ok,2,True
+ADSL,Allied Digital Services Limited,Software & Programming,ok,ok,ok,ok,ok,12,True
+ADVAIT,Advait Energy Transitions Limited,Misc. Capital Goods,ok,ok,ok,ok,ok,6,True
+ADVANCE,Advance Agrolife Limited,Chemical Manufacturing,ok,ok,ok,ok,ok,0,True
+ADVANIHOTR,Advani Hotels & Resorts (India) Limited,Hotels & Motels,ok,ok,ok,ok,ok,32,True
+ADVENTHTL,Advent Hotels International Limited,Hotels & Motels,ok,ok,ok,stale,ok,0,False
+ADVENZYMES,Advanced Enzyme Tech Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,16,True
+ADVIKCA,Advik Capital Limited,Consumer Financial Services,ok,ok,ok,stale,ok,4,False
+AEGISLOG,Aegis Logistics Ltd.,Energy,ok,ok,ok,ok,ok,48,True
+AEGISVOPAK,Aegis Vopak Terminals Ltd.,Misc. Transportation,ok,ok,ok,ok,ok,1,True
+AEPL,Artemis Electricals and Projects Limited,Semiconductors,ok,ok,ok,ok,ok,2,True
+AEQUS,Aequs Ltd.,Aerospace & Defense,ok,ok,ok,ok,ok,0,True
+AEROENTER,Aeroflex Enterprises Limited,Personal & Household Prods.,ok,ok,ok,ok,ok,12,True
+AEROFLEX,Aeroflex Industries Limited,Constr. - Supplies & Fixtures,ok,ok,ok,ok,ok,3,True
+AERONEU,Aeroflex Neu Limited,Chemicals - Plastics & Rubber,ok,ok,ok,ok,ok,1,True
+AEROPLANE,Amir Chand Jagdish Kumar (Exports) Limited,Crops,ok,ok,ok,ok,ok,0,True
+AETHER,Aether Industries Ltd.,Chemical Manufacturing,ok,ok,ok,ok,ok,0,True
+AFCONS,Afcons Infrastructure Ltd.,Construction Services,ok,ok,ok,ok,ok,1,True
+AFFLE,Affle 3i Ltd.,Information Technology,ok,ok,ok,ok,ok,1,True
+AFIL,Akme Fintrade (India) Limited,Consumer Financial Services,ok,ok,ok,ok,ok,1,True
+AFSL,Abans Financial Services Limited,Investment Services,ok,ok,ok,ok,ok,0,True
+AGARIND,Agarwal Industrial Corporation Limited,Chemical Manufacturing,ok,ok,ok,ok,ok,17,True
+AGARWALEYE,Dr. Agarwal's Health Care Ltd.,,ok,ok,source_unavailable,source_unavailable,source_unavailable,0,False
+AGI,AGI Greenpac Limited,Containers & Packaging,ok,ok,ok,ok,ok,23,True
+AGIIL,Agi Infra Limited,Construction Services,ok,ok,ok,ok,ok,9,True
+AGL,Allcargo Global Limited,,ok,ok,source_unavailable,source_unavailable,ok,0,False
+AGRITECH,Agri-Tech (India) Limited,Chemical Manufacturing,ok,ok,ok,ok,ok,0,True
+AGROPHOS,Agro Phos India Limited,Chemical Manufacturing,ok,ok,ok,ok,ok,5,True
+AHCL,Anlon Healthcare Limited,Biotechnology & Drugs,ok,ok,ok,ok,ok,2,True
+AHLADA,Ahlada Engineers Limited,Constr. - Supplies & Fixtures,ok,ok,ok,ok,ok,8,True
+AHLEAST,Asian Hotels (East) Limited,Hotels & Motels,ok,ok,ok,ok,ok,15,True
+AHLUCONT,Ahluwalia Contracts (India) Ltd.,Construction Services,ok,ok,ok,ok,ok,15,True
+AIAENG,AIA Engineering Ltd.,Misc. Capital Goods,ok,ok,ok,ok,ok,27,True
+AIIL,Authum Investment & Infrastructure Ltd.,Investment Services,ok,ok,ok,ok,ok,4,True
+AIRAN,Airan Limited,Computer Services,ok,ok,ok,ok,ok,2,True
+AIROLAM,Airo Lam limited,Constr. - Supplies & Fixtures,ok,ok,ok,ok,ok,0,True
+AJANTPHARM,Ajanta Pharmaceuticals Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,28,True
+AJAXENGG,Ajax Engineering Limited,Constr. & Agric. Machinery,ok,ok,ok,ok,ok,0,True
+AJMERA,Ajmera Realty & Infra India Limited,Construction Services,ok,ok,ok,ok,ok,23,True
+AJOONI,Ajooni Biotech Limited,Food Processing,ok,ok,ok,ok,ok,4,True
+AKASH,Akash Infra-Projects Limited,Construction Services,ok,ok,ok,ok,ok,4,True
+AKCAPIT,AK Capital Services Limited,Investment Services,ok,ok,ok,ok,ok,32,True
+AKG,Akg Exim Limited,Food Processing,ok,ok,ok,ok,ok,2,True
+AKI,AKI India Limited,Consumer Financial Services,ok,ok,ok,ok,ok,2,True
+AKSHAR,Akshar Spintex Limited,Apparel/Accessories,ok,ok,ok,ok,ok,4,True
+AKUMS,Akums Drugs and Pharmaceuticals Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,2,True
+ALANKIT,Alankit Limited,Computer Services,ok,ok,ok,ok,ok,15,True
+ALBERTDAVD,Albert David Limited,Biotechnology & Drugs,ok,ok,ok,ok,ok,23,True
+ALEMBICLTD,Alembic Limited,Biotechnology & Drugs,ok,ok,ok,ok,ok,22,True
+ALFREDHE,Alfred Herbert India Limited,Misc. Capital Goods,ok,ok,ok,ok,ok,23,True
+ALGOQUANT,Algoquant Fintech Limited,Investment Services,ok,ok,ok,ok,ok,4,True
+ALICON,Alicon Castalloy Limited,Auto & Truck Parts,ok,ok,ok,ok,ok,27,True
+ALIVUS,Alivus Life Sciences Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,6,True
+ALKEM,Alkem Laboratories Ltd.,Healthcare,ok,ok,ok,ok,ok,22,True
+ALKYLAMINE,Alkyl Amines Chemicals Ltd.,Chemical Manufacturing,ok,ok,ok,ok,ok,25,True
+ALLCARGO,Allcargo Logistics Ltd,Industrials,ok,ok,ok,ok,ok,32,True
+ALLDIGI,Alldigi Tech Limited,Computer Services,ok,ok,ok,ok,ok,12,True
+ALLTIME,All Time Plastics Limited,Fabricated Plastic & Rubber,ok,ok,ok,ok,ok,0,True
+ALMONDZ,Almondz Global Securities Limited,Investment Services,ok,ok,ok,ok,ok,7,True
+ALOKINDS,Alok Industries Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,10,True
+ALPA,Alpa Laboratories Limited,Biotechnology & Drugs,ok,ok,ok,ok,ok,0,True
+ALPINETEX,Alpine Texworld Limited,,ok,ok,ok,ok,ok,0,True
+ALUFLUOR,Alufluoride Limited,Chemical Manufacturing,ok,ok,ok,ok,ok,8,True
+AMAGI,Amagi Media Labs Limited,Software & Programming,ok,ok,ok,ok,ok,0,True
+AMAL,Amal Limited,Chemical Manufacturing,ok,ok,ok,ok,ok,3,True
+AMARJOTHI,Amarjothi Spinning Mills Limited,Textiles - Non Apparel,ok,ok,ok,ok,ok,21,True
+AMBER,Amber Enterprises India Ltd.,Industrials,ok,ok,ok,ok,ok,2,True
+AMBICAAGAR,Ambica Agarbathies & Aroma industries Limited,Personal & Household Prods.,ok,ok,ok,ok,ok,0,True
+AMBIKCO,Ambika Cotton Mills Limited,Textiles - Non Apparel,ok,ok,ok,ok,ok,24,True
+AMBUJACEM,Ambuja Cements Ltd.,Materials,ok,ok,ok,ok,ok,35,True
+AMDIND,AMD Industries Limited,Containers & Packaging,ok,ok,ok,ok,ok,11,True
+AMJLAND,Amj Land Holdings Limited,Real Estate Operations,ok,ok,ok,ok,ok,23,True
+AMNPLST,Amines & Plasticizers Limited,Chemical Manufacturing,ok,ok,ok,ok,ok,19,True
+AMRUTANJAN,Amrutanjan Health Care Limited,Biotechnology & Drugs,ok,ok,ok,ok,ok,55,True
+ANANDRATHI,Anand Rathi Wealth Ltd.,Financials,ok,ok,ok,ok,ok,12,True
+ANANTRAJ,Anant Raj Ltd.,Construction Services,ok,ok,ok,ok,ok,21,True
+ANDHRAPAP,ANDHRA PAPER LIMITED,Paper & Paper Products,ok,ok,ok,ok,ok,14,True
+ANDHRSUGAR,The Andhra Sugars Limited,Chemical Manufacturing,ok,ok,ok,ok,ok,24,True
+ANDREWYU,Andrew Yule & Company Limited,Crops,ok,ok,ok,ok,ok,6,True
+ANGELONE,Angel One Ltd.,Financials,ok,ok,ok,ok,ok,22,True
+ANIKINDS,Anik Industries Limited,Food Processing,ok,ok,ok,ok,ok,5,True
+ANMOL,Anmol India Limited,Coal,ok,ok,ok,ok,ok,1,True
+ANNAPURNA,Annapurna Swadisht Limited,Food Processing,ok,ok,ok,ok,ok,0,True
+ANSALBU,Ansal Buildwell Limited,Construction Services,ok,ok,ok,ok,ok,16,True
+ANTELOPUS,Antelopus Selan Energy Limited,Oil & Gas Operations,ok,ok,ok,ok,ok,17,True
+ANTGRAPHIC,Antarctica Limited,Containers & Packaging,ok,ok,ok,stale,stale,1,False
+ANTHEM,Anthem Biosciences Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,1,True
+ANUHPHR,Anuh Pharma Limited,Biotechnology & Drugs,ok,ok,ok,ok,ok,31,True
+ANUP,The Anup Engineering Ltd.,Chemical Manufacturing,ok,ok,ok,ok,ok,10,True
+ANURAS,Anupam Rasayan India Ltd.,Materials,ok,ok,ok,ok,ok,9,True
+APARINDS,Apar Industries Ltd.,Industrials,ok,ok,ok,ok,ok,26,True
+APCL,Anjani Portland Cement Limited,Construction - Raw Materials,ok,ok,ok,ok,ok,17,True
+APCOTEXIND,Apcotex Industries Limited,Chemicals - Plastics & Rubber,ok,ok,ok,ok,ok,29,True
+APEX,Apex Frozen Foods Limited,Fish/Livestock,ok,ok,ok,ok,ok,9,True
+APLAPOLLO,APL Apollo Tubes Ltd.,Metals & Mining,ok,ok,ok,ok,ok,22,True
+APLLTD,Alembic Pharmaceuticals Ltd.,Healthcare,ok,ok,ok,ok,ok,17,True
+APOLLO,Apollo Micro Systems Ltd.,Healthcare Facilities,ok,ok,ok,ok,ok,7,True
+APOLLOHOSP,Apollo Hospitals Enterprise Ltd.,Healthcare,ok,ok,ok,ok,ok,30,True
+APOLLOPIPE,Apollo Pipes Limited,Fabricated Plastic & Rubber,ok,ok,ok,ok,ok,7,True
+APOLLOTYRE,Apollo Tyres Ltd.,Tires,ok,ok,ok,ok,ok,24,True
+APOLSINHOT,Apollo Sindoori Hotels Limited,Hotels & Motels,ok,ok,ok,ok,ok,14,True
+APOORVA,Apoorva Leasing Finance and Investment Company Limited,Investment Services,ok,ok,ok,ok,ok,0,True
+APTUS,Aptus Value Housing Finance India Ltd.,Financials,ok,ok,ok,ok,ok,8,True
+AQYLON,Aqylon Nexus Limited,Broadcasting & Cable TV,ok,ok,ok,ok,ok,14,True
+ARCHIDPLY,Archidply Industries Limited,Constr. - Supplies & Fixtures,ok,ok,ok,ok,ok,2,True
+ARCHIES,Archies Limited,Retail (Specialty),ok,ok,ok,ok,ok,8,True
+ARCL,ARCL Organics Limited,Chemical Manufacturing,ok,ok,ok,ok,ok,0,True
+ARDEE,Ardee Industries Limited,,ok,ok,ok,source_unavailable,ok,0,False
+ARE&M,Amara Raja Energy & Mobility Ltd.,Electronic Instr. & Controls,ok,ok,ok,ok,ok,18,True
+ARENTERP,Rajdarshan Industries Limited,Rental & Leasing,ok,ok,ok,ok,ok,0,True
+ARFIN,Arfin India Limited,Metal Mining,ok,ok,ok,ok,ok,9,True
+ARIES,Aries Agro Limited,Chemical Manufacturing,ok,ok,ok,ok,ok,20,True
+ARIHANT,Arihant Foundations & Housing Limited,Real Estate Operations,ok,ok,ok,ok,ok,7,True
+ARIHANTCAP,Arihant Capital Markets Limited,Investment Services,ok,ok,ok,ok,ok,26,True
+ARIHANTSUP,Arihant Superstructures Limited,Construction Services,ok,ok,ok,ok,ok,19,True
+ARIS,Arisinfra Solutions Limited,Software & Programming,ok,ok,source_unavailable,source_unavailable,ok,0,False
+ARKADE,Arkade Developers Limited,Construction Services,ok,ok,ok,ok,ok,1,True
+ARMANFIN,Arman Financial Services Limited,Consumer Financial Services,ok,ok,ok,ok,ok,11,True
+AROGRANITE,Aro Granite Industries Limited,Construction - Raw Materials,ok,ok,ok,ok,ok,16,True
+ARSSBL,Anand Rathi Share and Stock Brokers Limited,Investment Services,ok,ok,ok,ok,ok,1,True
+ARTEMISMED,Artemis Medicare Services Limited,Healthcare Facilities,ok,ok,ok,ok,ok,5,True
+ARTNIRMAN,Art Nirman Limited,Real Estate Operations,ok,ok,ok,ok,ok,0,True
+ARVEE,Arvee Laboratories (India) Limited,Chemical Manufacturing,ok,ok,ok,ok,ok,1,True
+ARVIND,Arvind Ltd.,Textiles - Non Apparel,ok,ok,ok,ok,ok,16,True
+ARVINDFASN,Arvind Fashions Ltd.,Retail (Apparel),ok,ok,ok,ok,ok,6,True
+ARVSMART,Arvind SmartSpaces Limited,Construction Services,ok,ok,ok,ok,ok,7,True
+ARYAMAN,Aryaman Financial Services Limited,Investment Services,ok,ok,ok,ok,ok,0,True
+ASAHIINDIA,Asahi India Glass Ltd.,Auto & Truck Parts,ok,ok,ok,ok,ok,15,True
+ASAL,Automotive Stampings and Assemblies Limited,Beverages (Alcoholic),ok,ok,ok,ok,ok,8,True
+ASALCBR,Associated Alcohols & Breweries Ltd.,Beverages (Alcoholic),ok,ok,ok,ok,ok,16,True
+ASHAPURMIN,Ashapura Minechem Ltd.,Metal Mining,ok,ok,ok,ok,ok,8,True
+ASHIANA,Ashiana Housing Limited,Construction Services,ok,ok,ok,ok,ok,26,True
+ASHIMASYN,Ashima Limited,Textiles - Non Apparel,ok,ok,ok,ok,ok,2,True
+ASHOKA,Ashoka Buildcon Ltd.,Construction Services,ok,ok,ok,ok,ok,14,True
+ASHOKAMET,Ashoka Metcast Limited,Misc. Fabricated Products,ok,ok,ok,ok,ok,0,True
+ASHOKLEY,Ashok Leyland Ltd.,Automobile,ok,ok,ok,ok,ok,25,True
+ASIANENE,Asian Energy Services Limited,Oil Well Services & Equipment,ok,ok,ok,ok,ok,1,True
+ASIANHOTNR,Asian Hotels (North) Limited,Hotels & Motels,ok,ok,ok,ok,ok,11,True
+ASIANPAINT,Asian Paints Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,48,True
+ASIANTILES,Asian Granito India Limited,Constr. - Supplies & Fixtures,ok,ok,ok,ok,ok,15,True
+ASIANTNE,Asian Tea & Exports Limited,Food Processing,ok,ok,ok,ok,ok,1,True
+ASKAUTOLTD,ASK Automotive Ltd.,Auto & Truck Parts,ok,ok,ok,ok,ok,3,True
+ASPINWALL,Aspinwall and Company Limited,Food Processing,ok,ok,ok,ok,ok,11,True
+ASSAMENT,Assam Entrade Limited,Misc. Financial Services,stale,stale,ok,ok,ok,0,False
+ASTAR,Asian Star Company Limited,Jewelry & Silverware,ok,ok,ok,ok,ok,0,True
+ASTEC,Astec LifeSciences Limited,Chemical Manufacturing,ok,ok,ok,ok,ok,15,True
+ASTERDM,Aster DM Quality Care Ltd.,Healthcare,ok,ok,ok,ok,ok,5,True
+ASTRAL,Astral Ltd.,Industrials,ok,ok,ok,ok,ok,45,True
+ASTRAMICRO,Astra Microwave Products Ltd.,Industrials,ok,ok,ok,ok,ok,23,True
+ASTRAZEN,AstraZeneca Pharma India Limited,Biotechnology & Drugs,ok,ok,source_unavailable,source_unavailable,ok,17,False
+ATALREAL,Atal Realtech Limited,Construction Services,ok,ok,ok,ok,ok,3,True
+ATAM,Atam Valves Limited,Misc. Fabricated Products,ok,ok,ok,ok,ok,5,True
+ATGL,Adani Total Gas Ltd.,Utilities,ok,ok,ok,ok,ok,8,True
+ATHERENERG,Ather Energy Ltd.,Recreational Products,ok,ok,ok,ok,ok,0,True
+ATL,Allcargo Terminals Limited,Electronic Instr. & Controls,ok,ok,ok,ok,ok,2,True
+ATLANTAA,ATLANTAA LIMITED,Construction Services,ok,ok,ok,ok,ok,11,True
+ATLANTAELE,Atlanta Electricals Ltd.,Electronic Instr. & Controls,ok,ok,ok,ok,ok,0,True
+ATLASCYCLE,Atlas Cycles (Haryana) Limited,Recreational Products,ok,ok,ok,ok,ok,9,True
+ATUL,Atul Ltd.,Materials,ok,ok,ok,ok,ok,24,True
+ATULAUTO,Atul Auto Limited,Auto & Truck Manufacturers,ok,ok,ok,ok,ok,26,True
+AUBANK,AU Small Finance Bank Ltd.,Financials,ok,ok,ok,ok,ok,8,True
+AURIONPRO,Aurionpro Solution Ltd.,Software & Programming,ok,ok,ok,ok,ok,23,True
+AUROPHARMA,Aurobindo Pharma Ltd.,Healthcare,ok,ok,ok,ok,ok,42,True
+AURUM,Aurum PropTech Limited,Software & Programming,ok,ok,ok,ok,ok,5,True
+AURUS,AURUS GEM CORPORATION LIMITED,Conglomerates,ok,ok,ok,ok,ok,6,True
+AUSOMENT,Ausom Enterprise Limited,Investment Services,ok,ok,ok,ok,ok,5,True
+AUSTENG,Austin Engineering Company  Limited,Misc. Fabricated Products,ok,ok,ok,ok,ok,12,True
+AUTOAXLES,Automotive Axles Limited,Auto & Truck Parts,ok,ok,ok,ok,ok,25,True
+AVADHSUGAR,Avadh Sugar & Energy Limited,Food Processing,ok,ok,ok,ok,ok,11,True
+AVALON,Avalon Technologies Ltd.,Electronic Instr. & Controls,ok,ok,ok,ok,ok,0,True
+AVANCE,Avance Technologies Limited,Software & Programming,ok,ok,ok,ok,ok,5,True
+AVANTEL,Avantel Limited,Communications Equipment,ok,ok,ok,ok,ok,27,True
+AVANTIFEED,Avanti Feeds Ltd.,Consumer Staples,ok,ok,ok,ok,ok,24,True
+AVL,Aditya Vision Ltd.,Retail (Specialty),ok,ok,ok,ok,ok,10,True
+AVONMORE,Avonmore Capital & Management Services Limited,Investment Services,ok,ok,ok,ok,ok,4,True
+AVROIND,AVRO INDIA LIMITED,Furniture & Fixtures,ok,ok,ok,ok,ok,2,True
+AVTNPL,AVT Natural Products Limited,Food Processing,ok,ok,ok,ok,ok,42,True
+AWFIS,Awfis Space Solutions Ltd.,Real Estate Operations,ok,ok,ok,ok,ok,0,True
+AWHCL,Antony Waste Handling Cell Limited,Trucking,ok,ok,ok,ok,ok,1,True
+AWL,AWL Agri Business Ltd.,Food Processing,ok,ok,ok,ok,ok,1,True
+AXISBANK,Axis Bank Ltd.,Financials,ok,ok,ok,ok,ok,20,True
+AXISCADES,AXISCADES Technologies Ltd.,Business Services,ok,ok,ok,ok,ok,0,True
+AXITA,Axita Cotton Limited,Crops,ok,ok,ok,ok,ok,9,True
+AXTEL,Axtel Industries Limited,Misc. Capital Goods,ok,ok,ok,ok,ok,12,True
+AYE,Aye Finance Limited,Consumer Financial Services,ok,ok,ok,ok,ok,0,True
+AYMSYNTEX,AYM Syntex Limited,Apparel/Accessories,ok,ok,ok,ok,ok,0,True
+AZAD,Azad Engineering Ltd.,Misc. Capital Goods,ok,ok,ok,ok,ok,0,True
+AZADIND,Azad India Mobility Limited,Iron & Steel,ok,ok,ok,ok,ok,0,True
+BAGFILMS,B.A.G Films and Media Limited,Broadcasting & Cable TV,ok,ok,ok,ok,ok,3,True
+BAIDFIN,Baid Finserv Limited,Consumer Financial Services,ok,ok,ok,ok,ok,16,True
+BAJAJ-AUTO,Bajaj Auto Ltd.,Automobile,ok,ok,ok,ok,ok,31,True
+BAJAJCON,Bajaj Consumer Care Ltd,Consumer Staples,ok,ok,ok,ok,ok,18,True
+BAJAJELEC,Bajaj Electricals Ltd,Electronic Instr. & Controls,ok,ok,ok,ok,ok,23,True
+BAJAJFINSV,Bajaj Finserv Ltd.,Financials,ok,ok,ok,ok,ok,23,True
+BAJAJHCARE,Bajaj Healthcare Limited,Biotechnology & Drugs,ok,ok,ok,ok,ok,11,True
+BAJAJHFL,Bajaj Housing Finance Ltd.,Consumer Financial Services,ok,ok,ok,ok,ok,0,True
+BAJAJHIND,Bajaj Hindusthan Sugar Limited,Food Processing,ok,ok,ok,ok,ok,8,True
+BAJAJHLDNG,Bajaj Holdings & Investment Ltd.,Misc. Financial Services,ok,ok,ok,ok,ok,29,True
+BAJAJINDEF,Indef Manufacturing Limited,Misc. Capital Goods,ok,ok,ok,ok,ok,2,True
+BAJAJST,Bajaj Steel Industries Limited,Constr. & Agric. Machinery,ok,ok,ok,ok,ok,74,True
+BAJEL,Bajel Projects Limited,Electric Utilities,ok,ok,ok,ok,ok,74,True
+BAJFINANCE,Bajaj Finance Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+BALAJEE,Shree Tirupati Balajee Agro Trading Company Limited,Textiles - Non Apparel,ok,ok,source_unavailable,source_unavailable,ok,74,False
+BALAJITELE,Balaji Telefilms Limited,Motion Pictures,ok,ok,ok,ok,ok,74,True
+BALAMINES,Balaji Amines Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+BALAXI,BALAXI PHARMACEUTICALS LIMITED,Major Drugs,ok,ok,ok,ok,ok,74,True
+BALKRISHNA,Balkrishna Paper Mills Limited,Tires,ok,ok,ok,ok,ok,74,True
+BALKRISIND,Balkrishna Industries Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+BALMLAWRIE,Balmer Lawrie & Company Limited,Misc. Fabricated Products,ok,ok,ok,ok,ok,74,True
+BALPHARMA,Bal Pharma Limited,Biotechnology & Drugs,ok,ok,ok,ok,ok,74,True
+BALRAMCHIN,Balrampur Chini Mills Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+BALUFORGE,Balu Forge Industries Ltd.,Auto & Truck Manufacturers,ok,ok,ok,ok,ok,74,True
+BANARBEADS,Banaras Beads Limited,Textiles - Non Apparel,ok,ok,ok,ok,ok,74,True
+BANARISUG,Bannari Amman Sugars Limited,Food Processing,ok,ok,ok,ok,ok,74,True
+BANCOINDIA,Banco Products (India) Ltd.,Auto & Truck Parts,ok,ok,ok,ok,ok,74,True
+BANDHANBNK,Bandhan Bank Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+BANG,Bang Overseas Limited,Apparel/Accessories,ok,ok,ok,ok,ok,74,True
+BANKA,Banka BioLoo Limited,Business Services,ok,ok,ok,ok,ok,74,True
+BANKBARODA,Bank of Baroda,Financials,ok,ok,ok,ok,ok,74,True
+BANKINDIA,Bank of India,Financials,ok,ok,ok,ok,ok,74,True
+BANSALWIRE,Bansal Wire Industries Limited,Constr. - Supplies & Fixtures,ok,ok,ok,ok,ok,74,True
+BANSWRAS,Banswara Syntex Limited,Apparel/Accessories,ok,ok,ok,ok,ok,74,True
+BASF,BASF India Limited,Chemical Manufacturing,ok,ok,ok,ok,ok,74,True
+BATAINDIA,Bata India Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+BATLIBOI,Batliboi Limited,Misc. Capital Goods,ok,ok,ok,ok,ok,74,True
+BAYERCROP,Bayer Cropscience Ltd.,Chemical Manufacturing,ok,ok,ok,ok,ok,74,True
+BBL,Bharat Bijlee Limited,Electronic Instr. & Controls,ok,ok,ok,ok,ok,74,True
+BBOX,Black Box Ltd.,Computer Networks,ok,ok,ok,ok,ok,74,True
+BBTC,Bombay Burmah Trading Corporation Ltd.,Food Processing,ok,ok,source_unavailable,source_unavailable,ok,74,False
+BBTCL,B&B Triplewall Containers Limited,Containers & Packaging,ok,ok,ok,ok,ok,74,True
+BCG,Brightcom Group Limited,Business Services,ok,ok,ok,ok,ok,74,True
+BCLIND,Bcl Industries Limited,Food Processing,ok,ok,ok,ok,ok,74,True
+BDL,Bharat Dynamics Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+BECTORFOOD,Mrs. Bectors Food Specialities Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+BEL,Bharat Electronics Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+BELRISE,Belrise Industries Ltd.,Auto & Truck Parts,ok,ok,ok,ok,ok,74,True
+BEML,BEML Ltd.,Constr. & Agric. Machinery,ok,ok,ok,ok,ok,74,True
+BERGEPAINT,Berger Paints India Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+BHARATFORG,Bharat Forge Ltd.,Misc. Fabricated Products,ok,ok,ok,ok,ok,74,True
+BHARTIARTL,Bharti Airtel Ltd.,Telecommunication,ok,ok,ok,ok,ok,74,True
+BHARTIHEXA,Bharti Hexacom Ltd.,Communications Services,ok,ok,ok,ok,ok,74,True
+BHEL,Bharat Heavy Electricals Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+BIKAJI,Bikaji Foods International Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+BIOCON,Biocon Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+BIRLACORPN,Birla Corporation Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+BLACKBUCK,Blackbuck Ltd.,Software & Programming,ok,ok,source_unavailable,source_unavailable,ok,74,False
+BLS,BLS International Services Ltd.,Business Services,ok,ok,ok,ok,ok,74,True
+BLUEDART,Blue Dart Express Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+BLUEJET,Blue Jet Healthcare Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,74,True
+BLUESTARCO,Blue Star Ltd.,Misc. Capital Goods,ok,ok,ok,ok,ok,74,True
+BLUESTONE,BlueStone Jewellery and Lifestyle Ltd.,Jewelry & Silverware,ok,ok,ok,ok,ok,74,True
+BORORENEW,Borosil Renewables Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+BOSCHLTD,Bosch Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+BPCL,Bharat Petroleum Corporation Ltd.,Energy,ok,ok,ok,ok,ok,74,True
+BRIGADE,Brigade Enterprises Ltd.,Real Estate,ok,ok,ok,ok,ok,74,True
+BRITANNIA,Britannia Industries Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+BSE,BSE Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+BSOFT,Birlasoft Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+CAMPUS,Campus Activewear Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+CAMS,Computer Age Management Services Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+CANBK,Canara Bank,Financials,ok,ok,ok,ok,ok,74,True
+CANFINHOME,Can Fin Homes Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+CANHLIFE,Canara HSBC Life Insurance Company Ltd.,Insurance (Life),ok,ok,ok,ok,ok,74,True
+CAPILLARY,Capillary Technologies India Ltd.,Software & Programming,ok,ok,ok,ok,ok,74,True
+CAPLIPOINT,Caplin Point Laboratories Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,74,True
+CARBORUNIV,Carborundum Universal Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+CARTRADE,Cartrade Tech Ltd.,Business Services,ok,ok,source_unavailable,source_unavailable,ok,74,False
+CASTROLIND,Castrol India Ltd.,Energy,ok,ok,ok,ok,ok,74,True
+CCAVENUE,AvenuesAI Ltd.,,ok,ok,source_unavailable,source_unavailable,source_unavailable,74,False
+CCL,CCL Products (I) Ltd.,Food Processing,ok,ok,ok,ok,ok,74,True
+CDSL,Central Depository Services (India) Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+CEATLTD,Ceat Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+CELLO,Cello World Ltd.,Fabricated Plastic & Rubber,ok,ok,ok,ok,ok,74,True
+CEMPRO,Cemindia Projects Ltd.,Construction Services,ok,ok,ok,ok,ok,74,True
+CENTRALBK,Central Bank of India,Financials,ok,ok,ok,ok,ok,74,True
+CENTURYPLY,Century Plyboards (India) Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+CENTURYTEX,Century Textiles & Industries Ltd,Real Estate,ok,ok,ok,ok,ok,74,True
+CERA,Cera Sanitaryware Ltd,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+CESC,CESC Ltd.,Utilities,ok,ok,ok,ok,ok,74,True
+CESCLTD,CESC Projects Ltd,Utilities,ok,ok,ok,ok,ok,74,True
+CGCL,Capri Global Capital Ltd.,Consumer Financial Services,ok,ok,ok,ok,ok,74,True
+CGPOWER,CG Power and Industrial Solutions Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+CHALET,Chalet Hotels Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+CHAMBLFERT,Chambal Fertilizers & Chemicals Ltd.,Chemical Manufacturing,ok,ok,source_unavailable,source_unavailable,ok,74,False
+CHENNPETRO,Chennai Petroleum Corporation Ltd.,Energy,ok,ok,ok,ok,ok,74,True
+CHOICEIN,Choice International Ltd.,Investment Services,ok,ok,ok,ok,ok,74,True
+CHOLAFIN,Cholamandalam Investment and Finance Company Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+CHOLAHLDNG,Cholamandalam Financial Holdings Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+CIEINDIA,CIE Automotive India Ltd.,Misc. Fabricated Products,ok,ok,ok,ok,ok,74,True
+CIGNITITEC,Cigniti Technologies Ltd,Information Technology,stale,stale,ok,ok,ok,74,False
+CIPLA,Cipla Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+CLEAN,Clean Science and Technology Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+CMSINFO,CMS Info Systems Ltd.,Computer Services,ok,ok,ok,ok,ok,74,True
+COALINDIA,Coal India Ltd.,Energy,ok,ok,ok,ok,ok,74,True
+COCHINSHIP,Cochin Shipyard Ltd.,Water Transportation,ok,ok,ok,ok,ok,74,True
+COFORGE,Coforge Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+COHANCE,Cohance Lifesciences Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,74,True
+COLPAL,Colgate Palmolive (India) Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+CONCOR,Container Corporation of India Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+CONCORDBIO,Concord Biotech Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,74,True
+COROMANDEL,Coromandel International Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+CORONA,CORONA Remedies Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,74,True
+CPPLUS,Aditya Infotech Ltd.,Security Systems & Services,ok,ok,ok,ok,ok,74,True
+CRAFTSMAN,Craftsman Automation Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+CRAMC,Canara Robeco Asset Management Company Ltd.,Investment Services,ok,ok,ok,ok,ok,74,True
+CREDITACC,CreditAccess Grameen Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+CRISIL,CRISIL Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+CRIZAC,Crizac Ltd.,Business Services,ok,ok,ok,ok,ok,74,True
+CROMPTON,Crompton Greaves Consumer Electricals Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+CSBBANK,CSB Bank Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+CUB,City Union Bank Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+CUMMINSIND,Cummins India Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+CUPID,Cupid Ltd.,Personal & Household Prods.,ok,ok,ok,ok,ok,74,True
+CYIENT,Cyient Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+CYIENTDLM,Cyient DLM Ltd,Industrials,ok,ok,ok,ok,ok,74,True
+DABUR,Dabur India Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+DALBHARAT,Dalmia Bharat Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+DATAMATICS,Datamatics Global Services Ltd.,Software & Programming,ok,ok,ok,ok,ok,74,True
+DATAPATTNS,Data Patterns (India) Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+DBL,Dilip Buildcon Ltd.,Construction Services,ok,ok,ok,ok,ok,74,True
+DBREALTY,VALOR ESTATE Ltd.,Construction Services,ok,ok,ok,ok,ok,74,True
+DCBBANK,DCB Bank Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+DCMSHRIRAM,DCM Shriram Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+DEEPAKFERT,Deepak Fertilisers & Petrochemicals Corp. Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+DEEPAKNTR,Deepak Nitrite Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+DELHIVERY,Delhivery Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+DEVYANI,Devyani International Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+DIACABS,Diamond Power Infrastructure Ltd.,Electronic Instr. & Controls,ok,ok,ok,ok,ok,74,True
+DIVISLAB,Divi's Laboratories Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+DIXON,Dixon Technologies (India) Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+DLF,DLF Ltd.,Real Estate,ok,ok,ok,ok,ok,74,True
+DMART,Avenue Supermarts Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+DOMS,DOMS Industries Ltd.,Office Supplies,ok,ok,source_unavailable,source_unavailable,ok,74,False
+DRREDDY,Dr. Reddy's Laboratories Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+DYNAMATECH,Dynamatic Technologies Ltd.,Misc. Capital Goods,ok,ok,ok,ok,ok,74,True
+ECLERX,eClerx Services Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+EDELWEISS,Edelweiss Financial Services Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+EICHERMOT,Eicher Motors Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+EIDPARRY,E.I.D. Parry (India) Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+EIEL,Enviro Infra Engineers Ltd.,Water Utilities,ok,ok,ok,ok,ok,74,True
+EIHOTEL,EIH Ltd.,Hotels & Motels,ok,ok,ok,ok,ok,74,True
+ELECON,Elecon Engineering Co. Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+ELECTCAST,Electrosteel Castings Ltd.,Constr. - Supplies & Fixtures,ok,ok,ok,ok,ok,74,True
+ELGIEQUIP,Elgi Equipments Ltd.,Misc. Capital Goods,ok,ok,ok,ok,ok,74,True
+ELLEN,Ellenbarrie Industrial Gases Ltd.,Chemical Manufacturing,ok,ok,ok,ok,ok,74,True
+EMAMILTD,Emami Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+EMBDL,Embassy Developments Ltd.,Construction Services,ok,ok,ok,ok,ok,74,True
+EMCURE,Emcure Pharmaceuticals Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,74,True
+EMIL,Electronics Mart India Ltd.,Appliance & Tool,ok,ok,ok,ok,ok,74,True
+EMMVEE,Emmvee Photovoltaic Power Ltd.,Semiconductors,ok,ok,ok,ok,ok,74,True
+ENDURANCE,Endurance Technologies Ltd.,Auto & Truck Parts,ok,ok,ok,ok,ok,74,True
+ENGINERSIN,Engineers India Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+ENRIN,Siemens Energy India Ltd.,Electric Utilities,ok,ok,ok,ok,ok,74,True
+ENTERO,Entero Healthcare Solutions Ltd.,Software & Programming,ok,ok,ok,ok,ok,74,True
+EPL,EPL Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+EQUITASBNK,Equitas Small Finance Bank Ltd.,,ok,ok,source_unavailable,source_unavailable,source_unavailable,74,False
+ERIS,Eris Lifesciences Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+ESCORTS,Escorts Kubota Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+ETERNAL,Eternal Ltd.,Computer Services,ok,ok,ok,ok,ok,74,True
+ETHOSLTD,Ethos Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+EUREKAFORB,Eureka Forbes Ltd.,Misc. Capital Goods,ok,ok,ok,ok,ok,74,True
+EXIDEIND,Exide Industries Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+FACT,Fertilisers and Chemicals Travancore Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+FDC,FDC Ltd,Healthcare,ok,ok,ok,ok,ok,74,True
+FEDERALBNK,Federal Bank Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+FEDFINA,Fedbank Financial Services Ltd.,Consumer Financial Services,ok,ok,ok,ok,ok,74,True
+FIEMIND,Fiem Industries Ltd,Electronic Instr. & Controls,ok,ok,ok,ok,ok,74,True
+FINCABLES,Finolex Cables Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+FINEORG,Fine Organic Industries Ltd,Materials,ok,ok,ok,ok,ok,74,True
+FINPIPE,Finolex Industries Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+FIRSTCRY,Brainbees Solutions Ltd.,Retail (Apparel),ok,ok,ok,ok,ok,74,True
+FIVESTAR,Five-Star Business Finance Ltd.,Consumer Financial Services,ok,ok,ok,ok,ok,74,True
+FLUOROCHEM,Gujarat Fluorochemicals Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+FORCEMOT,Force Motors Ltd.,Auto & Truck Manufacturers,ok,ok,ok,ok,ok,74,True
+FORTIS,Fortis Healthcare Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+FSL,Firstsource Solutions Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+GABRIEL,Gabriel India Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+GAEL,Gujarat Ambuja Exports Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+GAIL,GAIL (India) Ltd.,Utilities,ok,ok,ok,ok,ok,74,True
+GALLANTT,Gallantt Ispat Ltd.,Iron & Steel,ok,ok,ok,ok,ok,74,True
+GENUSPOWER,Genus Power Infrastructures Ltd,Industrials,ok,ok,ok,ok,ok,74,True
+GESHIP,Great Eastern Shipping Co. Ltd.,Water Transportation,ok,ok,ok,ok,ok,74,True
+GHCL,GHCL Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+GICRE,General Insurance Corporation of India,Financials,ok,ok,ok,ok,ok,74,True
+GILLETTE,Gillette India Ltd.,Personal & Household Prods.,ok,ok,ok,ok,ok,74,True
+GLAND,Gland Pharma Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+GLAXO,Glaxosmithkline Pharmaceuticals Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,74,True
+GLENMARK,Glenmark Pharmaceuticals Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+GMDCLTD,Gujarat Mineral Development Corporation Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+GMMPFAUDLR,GMM Pfaudler Ltd.,Misc. Capital Goods,ok,ok,source_unavailable,source_unavailable,ok,74,False
+GMRAIRPORT,GMR Airports Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+GMRP&UI,GMR Power and Urban Infra Ltd.,Electric Utilities,ok,ok,ok,ok,ok,74,True
+GNFC,Gujarat Narmada Valley Fertilizers and Chemicals Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+GODFRYPHLP,Godfrey Phillips India Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+GODIGIT,Go Digit General Insurance Ltd.,Insurance (Prop. & Casualty),ok,ok,ok,ok,ok,74,True
+GODREJAGRO,Godrej Agrovet Ltd.,Food Processing,ok,ok,ok,ok,ok,74,True
+GODREJCP,Godrej Consumer Products Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+GODREJIND,Godrej Industries Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+GODREJPROP,Godrej Properties Ltd.,Real Estate,ok,ok,ok,ok,ok,74,True
+GOKEX,Gokaldas Exports Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+GOKULAGRO,Gokul Agro Resources Ltd.,Food Processing,ok,ok,ok,ok,ok,74,True
+GPIL,Godawari Power & Ispat Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+GPPL,Gujarat Pipavav Port Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+GRANULES,Granules India Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+GRAPHITE,Graphite India Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+GRASIM,Grasim Industries Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+GRAVITA,Gravita India Ltd.,Metal Mining,ok,ok,ok,ok,ok,74,True
+GREAVESCOT,Greaves Cotton Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+GRINDWELL,Grindwell Norton Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+GROWW,Billionbrains Garage Ventures Ltd.,Software & Programming,ok,ok,ok,ok,ok,74,True
+GRSE,Garden Reach Shipbuilders & Engineers Ltd.,Water Transportation,ok,ok,ok,ok,ok,74,True
+GRWRHITECH,Garware Hi-Tech Films Ltd.,Fabricated Plastic & Rubber,ok,ok,ok,ok,ok,74,True
+GSFC,Gujarat State Fertilizers & Chemicals Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+GSPL,Gujarat State Petronet Ltd,Utilities,stale,stale,ok,ok,ok,74,False
+GUJGASLTD,Gujarat Gas Ltd,Utilities,source_unavailable,source_unavailable,ok,ok,ok,74,False
+GULFOILLUB,Gulf Oil Lubricants India Ltd,Energy,ok,ok,ok,ok,ok,74,True
+GULFPETRO,GP Petroleums Ltd,Energy,ok,ok,ok,ok,ok,74,True
+GVT&D,GE Vernova T&D India Ltd.,Electronic Instr. & Controls,ok,ok,ok,ok,ok,74,True
+HAL,Hindustan Aeronautics Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+HAPPSTMNDS,Happiest Minds Technologies Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+HAVELLS,Havells India Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+HBLENGINE,HBL Engineering Ltd.,Electronic Instr. & Controls,ok,ok,ok,ok,ok,74,True
+HCC,Hindustan Construction Co. Ltd.,Construction Services,ok,ok,ok,ok,ok,74,True
+HCG,Healthcare Global Enterprises Ltd.,Healthcare Facilities,ok,ok,source_unavailable,source_unavailable,ok,74,False
+HCLTECH,HCL Technologies Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+HDBFS,HDB Financial Services Ltd.,Consumer Financial Services,ok,ok,ok,ok,ok,74,True
+HDFCAMC,HDFC Asset Management Company Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+HDFCBANK,HDFC Bank Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+HDFCLIFE,HDFC Life Insurance Company Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+HEG,H.E.G. Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+HEMIPROP,Hemisphere Properties India Ltd.,Real Estate Operations,ok,ok,ok,ok,ok,74,True
+HERITGFOOD,Heritage Foods Ltd.,Fish/Livestock,ok,ok,ok,ok,ok,74,True
+HEROMOTOCO,Hero MotoCorp Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+HEXT,Hexaware Technologies Ltd.,Software & Programming,ok,ok,ok,ok,ok,74,True
+HFCL,HFCL Ltd.,Communications Equipment,ok,ok,ok,ok,ok,74,True
+HGINFRA,H.G. Infra Engineering Ltd.,Construction Services,ok,ok,ok,ok,ok,74,True
+HINDALCO,Hindalco Industries Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+HINDCOPPER,Hindustan Copper Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+HINDPETRO,Hindustan Petroleum Corporation Ltd.,Energy,ok,ok,ok,ok,ok,74,True
+HINDUNILVR,Hindustan Unilever Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+HINDZINC,Hindustan Zinc Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+HOMEFIRST,Home First Finance Company India Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+HONASA,Honasa Consumer Ltd.,Retail (Specialty),ok,ok,ok,ok,ok,74,True
+HONAUT,Honeywell Automation India Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+HSCL,Himadri Speciality Chemical Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+HUDCO,Housing & Urban Development Corporation Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+HYUNDAI,Hyundai Motor India Ltd.,Auto & Truck Manufacturers,ok,ok,ok,ok,ok,74,True
+IBREALEST,Indiabulls Real Estate Ltd,Real Estate,source_unavailable,source_unavailable,ok,ok,ok,74,False
+IBULHSGFIN,Sammmaan Capital Ltd (Indiabulls),Financials,ok,ok,ok,ok,ok,74,True
+ICICIAMC,ICICI Prudential Asset Management Company Ltd.,Investment Services,ok,ok,ok,ok,ok,74,True
+ICICIBANK,ICICI Bank Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+ICICIGI,ICICI Lombard General Insurance Company Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+ICICIPRULI,ICICI Prudential Life Insurance Company Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+ICIL,Indo Count Industries Ltd.,Apparel/Accessories,ok,ok,ok,ok,ok,74,True
+IDBI,IDBI Bank Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+IDEA,Vodafone Idea Ltd.,Telecommunication,ok,ok,ok,ok,ok,74,True
+IDFC,IDFC Ltd,Financials,source_unavailable,source_unavailable,ok,ok,ok,74,False
+IDFCFIRSTB,IDFC First Bank Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+IEX,Indian Energy Exchange Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+IFBIND,IFB Industries Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+IFCI,IFCI Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+IGIL,International Gemological Institute Ltd.,Business Services,ok,ok,ok,ok,ok,74,True
+IGL,Indraprastha Gas Ltd.,Utilities,ok,ok,ok,ok,ok,74,True
+IIFL,IIFL Finance Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+IIFLCAPS,IIFL Capital Services Ltd.,Investment Services,ok,ok,ok,ok,ok,74,True
+IIFLSEC,IIFL Securities Ltd,Financials,ok,ok,ok,ok,ok,74,True
+IKS,Inventurus Knowledge Solutions Ltd.,Software & Programming,ok,ok,ok,ok,ok,74,True
+IMFA,Indian Metals & Ferro Alloys Ltd.,Iron & Steel,ok,ok,ok,ok,ok,74,True
+INDGN,Indegene Ltd.,Business Services,ok,ok,ok,ok,ok,74,True
+INDHOTEL,Indian Hotels Co. Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+INDIACEM,India Cements Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+INDIAGLYCO,India Glycols Ltd.,Chemical Manufacturing,ok,ok,ok,ok,ok,74,True
+INDIAMART,Indiamart Intermesh Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+INDIANB,Indian Bank,Financials,ok,ok,ok,ok,ok,74,True
+INDIASHLTR,India Shelter Finance Corporation Ltd.,Consumer Financial Services,ok,ok,ok,ok,ok,74,True
+INDIGO,InterGlobe Aviation Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+INDIGOPNTS,Indigo Paints Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+INDOCO,Indoco Remedies Ltd,Healthcare,ok,ok,ok,ok,ok,74,True
+INDUSINDBK,IndusInd Bank Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+INDUSTOWER,Indus Towers Ltd.,Telecommunication,ok,ok,ok,ok,ok,74,True
+INFY,Infosys Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+INOXGREEN,Inox Green Energy Services Ltd.,Construction Services,ok,ok,ok,ok,ok,74,True
+INOXINDIA,INOX India Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+INOXWIND,Inox Wind Ltd.,Misc. Capital Goods,ok,ok,ok,ok,ok,74,True
+INTELLECT,Intellect Design Arena Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+IOB,Indian Overseas Bank,Financials,ok,ok,ok,ok,ok,74,True
+IOC,Indian Oil Corporation Ltd.,Energy,ok,ok,ok,ok,ok,74,True
+IONEXCHANG,Ion Exchange (India) Ltd.,Water Utilities,ok,ok,source_unavailable,source_unavailable,ok,74,False
+IONINCLUD,Ion Exchange (India) Ltd,Industrials,ok,ok,ok,ok,ok,74,True
+IPCALAB,Ipca Laboratories Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+IRB,IRB Infrastructure Developers Ltd.,Misc. Transportation,ok,ok,ok,ok,source_unavailable,74,False
+IRCON,IRCON International Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+IRCTC,Indian Railway Catering And Tourism Corporation Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+IREDA,Indian Renewable Energy Development Agency Ltd.,Electric Utilities,ok,ok,ok,ok,ok,74,True
+IRFC,Indian Railway Finance Corporation Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+ITC,ITC Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+ITCHOTELS,ITC Hotels Ltd.,Hotels & Motels,ok,ok,ok,ok,ok,74,True
+ITDC,India Tourism Development Corporation Ltd,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+ITI,ITI Ltd.,Telecommunication,ok,ok,ok,ok,ok,74,True
+IXIGO,Le Travenues Technology Ltd.,Personal Services,ok,ok,ok,ok,ok,74,True
+J&KBANK,Jammu & Kashmir Bank Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+JAIBALAJI,JAI BALAJI INDUSTRIES Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+JAINREC,Jain Resource Recycling Ltd.,Misc. Fabricated Products,ok,ok,ok,ok,ok,74,True
+JAMNAAUTO,Jamna Auto Industries Ltd.,Misc. Fabricated Products,ok,ok,ok,ok,ok,74,True
+JAYNECOIND,Jayaswal Neco Industries Ltd.,Iron & Steel,ok,ok,ok,ok,ok,74,True
+JBCHEPHARM,J.B. Chemicals & Pharmaceuticals Ltd,Healthcare,stale,stale,ok,ok,ok,74,False
+JBMA,JBM Auto Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+JCHAC,Johnson Controls-Hitachi Air Conditioning India Ltd,Consumer Discretionary,source_unavailable,source_unavailable,ok,ok,ok,74,False
+JINDALPOLY,Jindal Poly Films Ltd,Industrials,ok,ok,ok,ok,ok,74,True
+JINDALSAW,Jindal Saw Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+JINDALSTEL,Jindal Steel Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+JIOFIN,Jio Financial Services Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+JKCEMENT,J.K. Cement Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+JKLAKSHMI,JK Lakshmi Cement Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+JKPAPER,JK Paper Ltd.,Paper & Paper Products,ok,ok,ok,ok,ok,74,True
+JKTYRE,JK Tyre & Industries Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+JLHL,Jupiter Life Line Hospitals Ltd.,Healthcare Facilities,ok,ok,ok,ok,ok,74,True
+JMFINANCIL,JM Financial Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+JPPOWER,Jaiprakash Power Ventures Ltd.,Utilities,ok,ok,ok,ok,ok,74,True
+JSFB,Jana Small Finance Bank Ltd.,Regional Banks,ok,ok,ok,ok,ok,74,True
+JSL,Jindal Stainless Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+JSLL,Jeena Sikho Lifecare Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,74,True
+JSWCEMENT,JSW Cement Ltd.,Construction - Raw Materials,ok,ok,ok,ok,ok,74,True
+JSWDULUX,JSW Dulux Ltd.,Chemical Manufacturing,ok,ok,ok,ok,ok,74,True
+JSWENERGY,JSW Energy Ltd.,Utilities,ok,ok,ok,ok,ok,74,True
+JSWINFRA,JSW Infrastructure Ltd.,Misc. Transportation,ok,ok,ok,ok,ok,74,True
+JSWSTEEL,JSW Steel Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+JUBLFOOD,Jubilant Foodworks Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+JUBLINGREA,Jubilant Ingrevia Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+JUBLPHARMA,Jubilant Pharmova Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+JUSTDIAL,Justdial Ltd.,Communication Services,ok,ok,ok,ok,ok,74,True
+JWL,Jupiter Wagons Ltd.,Auto & Truck Manufacturers,ok,ok,ok,ok,ok,74,True
+JYOTHYLAB,Jyothy Labs Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+JYOTICNC,Jyoti CNC Automation Ltd.,Misc. Fabricated Products,ok,ok,ok,ok,ok,74,True
+KAJARIACER,Kajaria Ceramics Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+KALYANIFRG,Kalyani Forge Ltd,Automobile,ok,ok,ok,ok,ok,74,True
+KALYANKJIL,Kalyan Jewellers India Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+KANSAINER,Kansai Nerolac Paints Ltd.,Chemical Manufacturing,ok,ok,ok,ok,ok,74,True
+KARURVYSYA,Karur Vysya Bank Ltd.,Regional Banks,ok,ok,ok,ok,ok,74,True
+KAYNES,Kaynes Technology India Ltd.,Electronic Instr. & Controls,ok,ok,ok,ok,ok,74,True
+KEC,Kec International Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+KEI,KEI Industries Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+KFINTECH,Kfin Technologies Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+KIMS,Krishna Institute of Medical Sciences Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+KIRLOSBROS,Kirloskar Brothers Ltd.,Misc. Capital Goods,ok,ok,ok,ok,ok,74,True
+KIRLOSENG,Kirloskar Oil Eng Ltd.,Auto & Truck Parts,ok,ok,ok,ok,ok,74,True
+KIRLPNU,Kirloskar Pneumatic Company Ltd.,Misc. Capital Goods,ok,ok,ok,ok,ok,74,True
+KITEX,Kitex Garments Ltd.,Apparel/Accessories,ok,ok,ok,ok,ok,74,True
+KNRCON,KNR Constructions Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+KOTAKBANK,Kotak Mahindra Bank Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+KPIGREEN,KPI Green Energy Ltd.,Electric Utilities,ok,ok,ok,ok,ok,74,True
+KPIL,Kalpataru Projects International Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+KPITTECH,KPIT Technologies Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+KPRMILL,K.P.R. Mill Ltd.,Apparel/Accessories,ok,ok,ok,ok,ok,74,True
+KRBL,KRBL Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+KRN,KRN HEAT EXCHANGER AND REFRIGERATION Ltd.,Misc. Capital Goods,ok,ok,ok,ok,ok,74,True
+KSB,KSB Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+KSCL,Kaveri Seed Company Ltd.,Crops,ok,ok,ok,ok,ok,74,True
+KTKBANK,Karnataka Bank Ltd.,Regional Banks,ok,ok,ok,ok,ok,74,True
+L&TFH,L&T Finance Holdings Ltd,Financials,ok,ok,ok,ok,ok,74,True
+LALPATHLAB,Dr. Lal Path Labs Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+LATENTVIEW,Latent View Analytics Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+LAURUSLABS,Laurus Labs Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+LEMONTREE,Lemon Tree Hotels Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+LENSKART,Lenskart Solutions Ltd.,Medical Equipment & Supplies,ok,ok,ok,ok,ok,74,True
+LGEINDIA,LG Electronics India Ltd.,Appliance & Tool,ok,ok,ok,ok,ok,74,True
+LICHSGFIN,LIC Housing Finance Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+LICI,Life Insurance Corporation of India,Financials,ok,ok,ok,ok,ok,74,True
+LINDEINDIA,Linde India Ltd.,Chemical Manufacturing,ok,ok,ok,ok,ok,74,True
+LLOYDSENGG,Lloyds Engineering Works Ltd.,Iron & Steel,ok,ok,ok,ok,ok,74,True
+LLOYDSENT,Lloyds Enterprises Ltd.,Investment Services,ok,ok,ok,ok,ok,74,True
+LLOYDSME,Lloyds Metals And Energy Ltd.,Iron & Steel,ok,ok,ok,ok,ok,74,True
+LODHA,Lodha Developers Ltd.,Real Estate,ok,ok,ok,ok,ok,74,True
+LOTUSDEV,SRI LOTUS DEVELOPERS AND REALTY Ltd.,Rental & Leasing,ok,ok,ok,ok,ok,74,True
+LT,Larsen & Toubro Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+LTF,L&T Finance Ltd.,Consumer Financial Services,ok,ok,ok,ok,ok,74,True
+LTFOODS,LT Foods Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+LTIM,LTIMindtree Ltd,Information Technology,ok,ok,ok,ok,ok,74,True
+LTM,LTM Ltd.,Software & Programming,ok,ok,ok,ok,ok,74,True
+LTTS,L&T Technology Services Ltd.,Construction Services,ok,ok,ok,ok,ok,74,True
+LUMAXTECH,Lumax Auto Technologies Ltd.,Auto & Truck Parts,ok,ok,ok,ok,ok,74,True
+LUPIN,Lupin Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+LUXIND,Lux Industries Ltd,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+LXCHEM,Laxmi Organic Industries Ltd.,Chemical Manufacturing,ok,ok,ok,ok,ok,74,True
+M&M,Mahindra & Mahindra Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+M&MFIN,Mahindra & Mahindra Financial Services Ltd.,Containers & Packaging,ok,ok,ok,ok,ok,74,True
+MAHABANK,Bank of Maharashtra,Financials,ok,ok,ok,ok,ok,74,True
+MAHLIFE,Mahindra Lifespace Developers Ltd,Real Estate,ok,ok,ok,ok,ok,74,True
+MAHLOG,Mahindra Logistics Ltd,Industrials,ok,ok,ok,ok,ok,74,True
+MAHSCOOTER,Maharashtra Scooters Ltd.,Misc. Capital Goods,ok,ok,ok,ok,ok,74,True
+MAHSEAMLES,Maharashtra Seamless Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+MANAPPURAM,Manappuram Finance Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+MANKIND,Mankind Pharma Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+MANORAMA,Manorama Industries Ltd.,Food Processing,ok,ok,ok,ok,ok,74,True
+MANYAVAR,Vedant Fashions Ltd.,Retail (Apparel),ok,ok,ok,ok,ok,74,True
+MAPMYINDIA,C.E. Info Systems Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+MARICO,Marico Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+MARKSANS,Marksans Pharma Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+MARUTI,Maruti Suzuki India Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+MASTEK,Mastek Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+MATRIMONY,Matrimony.com Ltd,Communication Services,ok,ok,ok,ok,ok,74,True
+MAXHEALTH,Max Healthcare Institute Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+MAZDOCK,Mazagoan Dock Shipbuilders Ltd.,Water Transportation,ok,ok,ok,ok,ok,74,True
+MCX,Multi Commodity Exchange of India Ltd.,Investment Services,ok,ok,ok,ok,ok,74,True
+MEDANTA,Global Health Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+MEDPLUS,Medplus Health Services Ltd.,Retail (Drugs),ok,ok,ok,ok,ok,74,True
+MEESHO,Meesho Ltd.,Software & Programming,ok,ok,ok,ok,ok,74,True
+METROBRAND,Metro Brands Ltd,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+METROPOLIS,Metropolis Healthcare Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+MFSL,Max Financial Services Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+MGL,Mahanagar Gas Ltd.,Natural Gas Utilities,ok,ok,ok,ok,ok,74,True
+MIDHANI,Mishra Dhatu Nigam Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+MINDACORP,Minda Corporation Ltd.,Auto & Truck Parts,ok,ok,ok,ok,ok,74,True
+MMTC,MMTC Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+MOIL,MOIL Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+MOREPENLAB,Morepen Laboratories Ltd,Healthcare,ok,ok,ok,ok,ok,74,True
+MOTHERSON,Samvardhana Motherson International Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+MOTILALOFS,Motilal Oswal Financial Services Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+MPHASIS,MphasiS Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+MRF,MRF Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+MRPL,Mangalore Refinery & Petrochemicals Ltd.,Energy,ok,ok,ok,ok,ok,74,True
+MSTCLTD,MSTC Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+MSUMI,Motherson Sumi Wiring India Ltd.,Auto & Truck Parts,ok,ok,ok,ok,ok,74,True
+MTARTECH,MTAR Technologies Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+MUTHOOTFIN,Muthoot Finance Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+NAM-INDIA,Nippon Life India Asset Management Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+NATCOPHARM,NATCO Pharma Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,74,True
+NATIONALUM,National Aluminium Co. Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+NAUKRI,Info Edge (India) Ltd.,Communication Services,ok,ok,ok,ok,ok,74,True
+NAVA,Nava Ltd.,Electric Utilities,ok,ok,ok,ok,ok,74,True
+NAVINFLUOR,Navin Fluorine International Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+NAZARA,Nazara Technologies Ltd.,Communication Services,ok,ok,ok,ok,ok,74,True
+NBCC,NBCC (India) Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+NCC,NCC Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+NEOGEN,NEOGEN CHEMICALS LTD.,Chemical Manufacturing,ok,ok,ok,ok,ok,74,True
+NESCO,NESCO Ltd.,Real Estate,ok,ok,ok,ok,ok,74,True
+NESTLEIND,Nestle India Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+NETWEB,Netweb Technologies India Ltd.,Computer Services,ok,ok,ok,ok,ok,74,True
+NETWORK18,Network18 Media & Investments Ltd.,Communication Services,ok,ok,ok,ok,ok,74,True
+NEULANDLAB,Neuland Laboratories Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+NEWGEN,Newgen Software Technologies Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+NFL,National Fertilizers Ltd.,Chemical Manufacturing,ok,ok,ok,ok,ok,74,True
+NH,Narayana Hrudayalaya Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+NHPC,NHPC Ltd.,Utilities,ok,ok,ok,ok,ok,74,True
+NIACL,The New India Assurance Company Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+NILKAMAL,Nilkamal Ltd,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+NIVABUPA,Niva Bupa Health Insurance Company Ltd.,Insurance (Accident & Health),ok,ok,ok,ok,ok,74,True
+NLCINDIA,NLC India Ltd.,Energy,ok,ok,ok,ok,ok,74,True
+NMDC,NMDC Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+NOCIL,NOCIL Ltd,Materials,ok,ok,ok,ok,ok,74,True
+NSLNISP,NMDC Steel Ltd.,Metal Mining,ok,ok,ok,ok,ok,74,True
+NTPC,NTPC Ltd.,Utilities,ok,ok,ok,ok,ok,74,True
+NTPCGREEN,NTPC Green Energy Ltd.,Utilities,ok,ok,ok,ok,ok,74,True
+NUVAMA,Nuvama Wealth Management Ltd.,Investment Services,ok,ok,ok,ok,ok,74,True
+NUVOCO,Nuvoco Vistas Corporation Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+NYKAA,FSN E-Commerce Ventures Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+OBEROIRLTY,Oberoi Realty Ltd.,Real Estate,ok,ok,ok,ok,ok,74,True
+OFSS,Oracle Financial Services Software Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+OIL,Oil India Ltd.,Energy,ok,ok,ok,ok,ok,74,True
+OLAELEC,Ola Electric Mobility Ltd.,Recreational Products,ok,ok,ok,ok,ok,74,True
+OLECTRA,Olectra Greentech Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+ONESOURCE,Onesource Specialty Pharma Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,74,True
+ONGC,Oil & Natural Gas Corporation Ltd.,Energy,ok,ok,ok,ok,ok,74,True
+OPTIEMUS,Optiemus Infracom Ltd.,Retail (Technology),ok,ok,ok,ok,ok,74,True
+ORIENTCEM,Orient Cement Ltd.,Construction - Raw Materials,ok,ok,ok,ok,ok,74,True
+ORKLAINDIA,Orkla India Ltd.,Food Processing,ok,ok,ok,ok,ok,74,True
+OSWALPUMPS,Oswal Pumps Ltd.,Misc. Capital Goods,ok,ok,ok,ok,ok,74,True
+PAGEIND,Page Industries Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+PARADEEP,Paradeep Phosphates Ltd.,Chemical Manufacturing,ok,ok,ok,ok,ok,74,True
+PARAS,Paras Defence and Space Technologies Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+PARKHOSPS,Park Medi World Ltd.,Healthcare Facilities,ok,ok,ok,ok,ok,74,True
+PATANJALI,Patanjali Foods Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+PAYTM,One 97 Communications Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+PCBL,PCBL Chemical Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+PCJEWELLER,PC Jeweller Ltd.,Jewelry & Silverware,ok,ok,ok,ok,ok,74,True
+PERSISTENT,Persistent Systems Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+PETRONET,Petronet LNG Ltd.,Energy,ok,ok,ok,ok,ok,74,True
+PFC,Power Finance Corporation Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+PFIZER,Pfizer Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+PFOCUS,Prime Focus Ltd.,Motion Pictures,ok,ok,ok,ok,ok,74,True
+PGEL,PG Electroplast Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+PGIL,Pearl Global Industries Ltd.,Apparel/Accessories,ok,ok,ok,ok,ok,74,True
+PHOENIXLTD,Phoenix Mills Ltd.,Real Estate,ok,ok,ok,ok,ok,74,True
+PICCADIL,Piccadily Agro Industries Ltd.,Food Processing,ok,ok,ok,ok,ok,74,True
+PIDILITIND,Pidilite Industries Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+PIIND,PI Industries Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+PINELABS,Pine Labs Ltd.,Consumer Financial Services,ok,ok,ok,ok,ok,74,True
+PIRAMALFIN,Piramal Finance Ltd.,Consumer Financial Services,ok,ok,ok,ok,ok,74,True
+PNB,Punjab National Bank,Financials,ok,ok,ok,ok,ok,74,True
+PNBGILTS,PNB Gilts Ltd,Financials,ok,ok,ok,ok,ok,74,True
+PNBHOUSING,PNB Housing Finance Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+PNCINFRA,PNC Infratech Ltd.,Construction Services,ok,ok,ok,ok,ok,74,True
+PNGJL,P N Gadgil Jewellers Ltd.,Retail (Specialty),ok,ok,ok,ok,ok,74,True
+POLICYBZR,PB Fintech Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+POLYCAB,Polycab India Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+POLYMED,Poly Medicure Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+POONAWALLA,Poonawalla Fincorp Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+POWERGRID,Power Grid Corporation of India Ltd.,Utilities,ok,ok,ok,ok,ok,74,True
+POWERINDIA,Hitachi Energy India Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+POWERMECH,Power Mech Projects Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+PPLPHARMA,Piramal Pharma Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+PRAJIND,Praj Industries Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+PREMIERENE,Premier Energies Ltd.,Semiconductors,ok,ok,ok,ok,ok,74,True
+PRESTIGE,Prestige Estates Projects Ltd.,Real Estate,ok,ok,ok,ok,ok,74,True
+PRICOLLTD,Pricol Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+PRINCEPIPE,Prince Pipes and Fittings Ltd,Industrials,ok,ok,ok,ok,ok,74,True
+PRIVISCL,Privi Speciality Chemicals Ltd.,Chemical Manufacturing,ok,ok,ok,ok,ok,74,True
+PRSMJOHNSN,Prism Johnson Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+PRUDENT,Prudent Corporate Advisory Services Ltd.,Investment Services,ok,ok,ok,ok,ok,74,True
+PTC,PTC India Ltd.,Iron & Steel,ok,ok,ok,ok,ok,74,True
+PTCIL,PTC Industries Ltd.,Iron & Steel,ok,ok,ok,ok,ok,74,True
+PURVA,Puravankara Ltd.,Construction Services,ok,ok,ok,ok,ok,74,True
+PVRINOX,PVR INOX Ltd.,Communication Services,ok,ok,ok,ok,ok,74,True
+PWL,Physicswallah Ltd.,Schools,ok,ok,ok,ok,ok,74,True
+QPOWER,QUALITY POWER ELECTRICAL EQUIPMENTS Ltd.,Electronic Instr. & Controls,ok,ok,ok,ok,ok,74,True
+QUESS,Quess Corp Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+RADICO,Radico Khaitan Ltd,Consumer Staples,ok,ok,ok,ok,ok,74,True
+RAILTEL,Railtel Corporation Of India Ltd.,Communications Services,ok,ok,ok,ok,ok,74,True
+RAIN,Rain Industries Ltd,Materials,ok,ok,ok,ok,ok,74,True
+RAINBOW,Rainbow Childrens Medicare Ltd.,,ok,ok,source_unavailable,source_unavailable,source_unavailable,74,False
+RAJESHEXPO,Rajesh Exports Ltd,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+RALLIS,Rallis India Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+RAMCOCEM,The Ramco Cements Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+RATEGAIN,Rategain Travel Technologies Ltd.,Software & Programming,ok,ok,ok,ok,ok,74,True
+RATNAMANI,Ratnamani Metals & Tubes Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+RAYMOND,Raymond Ltd,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+RAYMONDLSL,Raymond Lifestyle Ltd.,Retail (Apparel),ok,ok,ok,ok,ok,74,True
+RBA,Restaurant Brands Asia Ltd.,Restaurants,ok,ok,ok,ok,ok,74,True
+RBLBANK,RBL Bank Ltd.,Regional Banks,ok,ok,ok,ok,ok,74,True
+RCF,Rashtriya Chemicals & Fertilizers Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+RECLTD,REC Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+REDINGTON,Redington Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+REDTAPE,Redtape Ltd.,Retail (Apparel),ok,ok,ok,ok,ok,74,True
+REFEX,Refex Industries Ltd.,Chemical Manufacturing,ok,ok,ok,ok,ok,74,True
+RELAXO,Relaxo Footwears Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+RELIANCE,Reliance Industries Ltd.,Energy,ok,ok,ok,ok,ok,74,True
+RELIGARE,Religare Enterprises Ltd.,Investment Services,ok,ok,ok,ok,ok,74,True
+RENUKA,Shree Renuka Sugars Ltd.,Food Processing,ok,ok,ok,ok,ok,74,True
+RHIM,RHI MAGNESITA INDIA LTD.,Constr. - Supplies & Fixtures,ok,ok,ok,ok,ok,74,True
+RITES,RITES Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+RKFORGE,Ramkrishna Forgings Ltd.,Misc. Fabricated Products,ok,ok,ok,ok,ok,74,True
+ROLEXRINGS,Rolex Rings Ltd,Automobile,ok,ok,ok,ok,ok,74,True
+ROSSARI,Rossari Biotech Ltd,Materials,ok,ok,ok,ok,ok,74,True
+ROUTE,Route Mobile Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+RPOWER,Reliance Power Ltd.,Utilities,ok,ok,ok,ok,ok,74,True
+RRKABEL,R R Kabel Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+RTNINDIA,RattanIndia Enterprises Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+RTNPOWER,RattanIndia Power Ltd.,Electric Utilities,ok,ok,ok,ok,ok,74,True
+RUBICON,Rubicon Research Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,74,True
+RVNL,Rail Vikas Nigam Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+SAATVIKGL,Saatvik Green Energy Ltd.,Semiconductors,ok,ok,ok,ok,ok,74,True
+SAFARI,Safari Industries (India) Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+SAGCEM,Sagar Cements Ltd,Materials,ok,ok,ok,ok,ok,74,True
+SAGILITY,Sagility Ltd.,Business Services,ok,ok,ok,ok,ok,74,True
+SAIL,Steel Authority of India Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+SAILIFE,Sai Life Sciences Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,74,True
+SAMHI,Samhi Hotels Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+SAMMAANCAP,Sammaan Capital Ltd.,Consumer Financial Services,ok,ok,ok,ok,ok,74,True
+SANDUMA,Sandur Manganese & Iron Ores Ltd.,Metal Mining,ok,ok,ok,ok,ok,74,True
+SANOFICONR,Sanofi Consumer Healthcare India Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,74,True
+SANSERA,Sansera Engineering Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+SAPPHIRE,Sapphire Foods India Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+SARDAEN,Sarda Energy and Minerals Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+SAREGAMA,Saregama India Ltd,Communication Services,ok,ok,ok,ok,ok,74,True
+SBFC,SBFC Finance Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+SBICARD,SBI Cards and Payment Services Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+SBILIFE,SBI Life Insurance Company Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+SBIN,State Bank of India,Financials,ok,ok,ok,ok,ok,74,True
+SCHAEFFLER,Schaeffler India Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+SCHNEIDER,Schneider Electric Infrastructure Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+SCI,Shipping Corporation of India Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+SENCO,Senco Gold Ltd.,Jewelry & Silverware,ok,ok,ok,ok,ok,74,True
+SEQUENT,Sequent Scientific Ltd,Healthcare,source_unavailable,source_unavailable,ok,ok,ok,74,False
+SFL,Sheela Foam Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+SHAILY,Shaily Engineering Plastics Ltd.,Chemicals - Plastics & Rubber,ok,ok,ok,ok,ok,74,True
+SHAKTIPUMP,Shakti Pumps (India) Ltd.,Misc. Capital Goods,ok,ok,ok,ok,ok,74,True
+SHARDACROP,Sharda Cropchem Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+SHAREINDIA,Share India Securities Ltd.,Investment Services,ok,ok,ok,ok,ok,74,True
+SHILPAMED,Shilpa Medicare Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,74,True
+SHOPERSTOP,Shoppers Stop Ltd,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+SHREECEM,Shree Cement Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+SHRIPISTON,SPR Auto Technologies Ltd.,Auto & Truck Parts,ok,ok,ok,ok,ok,74,True
+SHRIRAMFIN,Shriram Finance Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+SHRIRAMPPS,Shriram Properties Ltd,Real Estate,ok,ok,ok,ok,ok,74,True
+SHYAMMETL,Shyam Metalics and Energy Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+SIEMENS,Siemens Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+SIGNATURE,Signatureglobal (India) Ltd.,Construction Services,ok,ok,ok,ok,ok,74,True
+SJVN,SJVN Ltd.,Utilities,ok,ok,ok,ok,ok,74,True
+SKFINDIA,SKF India Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+SKFINDUS,SKF India (Industrial) Ltd.,Misc. Fabricated Products,ok,ok,ok,ok,ok,74,True
+SKIPPER,Skipper Ltd.,Misc. Fabricated Products,ok,ok,ok,ok,ok,74,True
+SKYGOLD,SKY GOLD AND DIAMONDS Ltd.,Misc. Fabricated Products,ok,ok,ok,ok,ok,74,True
+SMARTWORKS,Smartworks Coworking Spaces Ltd.,Real Estate Operations,ok,ok,ok,ok,ok,74,True
+SMLMAH,SML Mahindra Ltd.,Auto & Truck Manufacturers,ok,ok,ok,ok,ok,74,True
+SOBHA,Sobha Ltd.,Real Estate,ok,ok,ok,ok,ok,74,True
+SOLARA,Solara Active Pharma Sciences Ltd,Healthcare,ok,ok,ok,ok,ok,74,True
+SOLARINDS,Solar Industries India Ltd.,Chemical Manufacturing,ok,ok,ok,ok,ok,74,True
+SONACOMS,Sona BLW Precision Forgings Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+SONATSOFTW,Sonata Software Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+SOUTHBANK,South Indian Bank Ltd.,Regional Banks,ok,ok,ok,ok,ok,74,True
+SPARC,Sun Pharma Advanced Research Company Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+SPLPETRO,Supreme Petrochem Ltd.,Chemicals - Plastics & Rubber,ok,ok,ok,ok,ok,74,True
+SRF,SRF Ltd.,Chemical Manufacturing,ok,ok,ok,ok,ok,74,True
+STAR,Strides Pharma Science Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+STARCEMENT,Star Cement Ltd.,Construction - Raw Materials,ok,ok,ok,ok,ok,74,True
+STARHEALTH,Star Health and Allied Insurance Company Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+STERTOOLS,Sterling Tools Ltd,Automobile,ok,ok,ok,ok,ok,74,True
+STLTECH,Sterlite Technologies Ltd.,Telecommunication,ok,ok,ok,ok,ok,74,True
+STYL,Seshaasai Technologies Ltd.,Consumer Financial Services,ok,ok,ok,ok,ok,74,True
+STYRENIX,Styrenix Performance Materials Ltd.,Chemicals - Plastics & Rubber,ok,ok,ok,ok,ok,74,True
+SUBROS,Subros Ltd.,Misc. Capital Goods,ok,ok,ok,ok,ok,74,True
+SUDARSCHEM,Sudarshan Chemical Industries Ltd.,Chemical Manufacturing,ok,ok,ok,ok,ok,74,True
+SUDEEPPHRM,Sudeep Pharma Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,74,True
+SUMICHEM,Sumitomo Chemical India Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+SUNDARM,Sundaram-Clayton Ltd,Automobile,ok,ok,ok,ok,ok,74,True
+SUNDARMFIN,Sundaram Finance Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+SUNDRMFAST,Sundram Fasteners Ltd,Automobile,ok,ok,ok,ok,ok,74,True
+SUNFLAG,Sunflag Iron & Steel Company Ltd,Metals & Mining,ok,ok,ok,ok,ok,74,True
+SUNPHARMA,Sun Pharmaceutical Industries Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+SUNTECK,Sunteck Realty Ltd.,Construction Services,ok,ok,ok,ok,ok,74,True
+SUNTV,Sun TV Network Ltd.,Communication Services,ok,ok,ok,ok,ok,74,True
+SUPRAJIT,Suprajit Engineering Ltd,Automobile,ok,ok,ok,ok,ok,74,True
+SUPREMEIND,Supreme Industries Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+SUPRIYA,Supriya Lifescience Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,74,True
+SURYAROSNI,Surya Roshni Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+SUVENPHAR,Suven Pharmaceuticals Ltd,Healthcare,source_unavailable,source_unavailable,ok,ok,ok,74,False
+SUZLON,Suzlon Energy Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+SWANCORP,Swan Corp Ltd.,Construction Services,ok,ok,ok,ok,ok,74,True
+SWANENERGY,Swan Energy Ltd,Energy,source_unavailable,source_unavailable,ok,ok,ok,74,False
+SWIGGY,Swiggy Ltd.,Business Services,ok,ok,ok,ok,ok,74,True
+SWSOLAR,Sterling and Wilson Renewable Energy Ltd.,Construction Services,ok,ok,ok,ok,ok,74,True
+SYNGENE,Syngene International Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+SYRMA,Syrma SGS Technology Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+TANLA,Tanla Platforms Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+TARC,TARC Ltd.,Construction Services,ok,ok,ok,ok,ok,74,True
+TARIL,Transformers And Rectifiers (India) Ltd.,Electronic Instr. & Controls,ok,ok,ok,ok,ok,74,True
+TASTYBITE,Tasty Bite Eatables Ltd,Consumer Staples,ok,ok,ok,ok,ok,74,True
+TATACAP,Tata Capital Ltd.,Consumer Financial Services,ok,ok,ok,ok,ok,74,True
+TATACHEM,Tata Chemicals Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+TATACOMM,Tata Communications Ltd.,Telecommunication,ok,ok,ok,ok,ok,74,True
+TATACONSUM,Tata Consumer Products Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+TATAELXSI,Tata Elxsi Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+TATAINVEST,Tata Investment Corporation Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+TATAMOTORS,Tata Motors Ltd,Automobile,ok,ok,ok,ok,ok,74,True
+TATAPOWER,Tata Power Co. Ltd.,Electric Utilities,ok,ok,ok,ok,ok,74,True
+TATASTEEL,Tata Steel Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+TATATECH,Tata Technologies Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+TBOTEK,TBO Tek Ltd.,Personal Services,ok,ok,source_unavailable,source_unavailable,ok,74,False
+TCI,Transport Corporation of India Ltd,Industrials,ok,ok,ok,ok,ok,74,True
+TCIEXP,TCI Express Ltd,Industrials,ok,ok,ok,ok,ok,74,True
+TCS,Tata Consultancy Services Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+TDPOWERSYS,TD Power Systems Ltd.,Misc. Capital Goods,ok,ok,ok,ok,ok,74,True
+TECHM,Tech Mahindra Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+TECHNOE,Techno Electric & Engineering Company Ltd.,Construction Services,ok,ok,source_unavailable,source_unavailable,ok,74,False
+TEGA,Tega Industries Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+TEJASNET,Tejas Networks Ltd.,Telecommunication,ok,ok,ok,ok,ok,74,True
+TENNIND,Tenneco Clean Air India Ltd.,Auto & Truck Parts,ok,ok,ok,ok,ok,74,True
+TEXRAIL,Texmaco Rail & Eng. Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+THANGAMAYL,Thangamayil Jewellery Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+THELEELA,Leela Palaces Hotels & Resorts Ltd.,Hotels & Motels,ok,ok,ok,ok,ok,74,True
+THERMAX,Thermax Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+THOMASCOOK,Thomas Cook (India) Ltd.,Personal Services,ok,ok,ok,ok,ok,74,True
+THYROCARE,Thyrocare Technologies Ltd.,Healthcare Facilities,ok,ok,ok,ok,ok,74,True
+TI,Tilaknagar Industries Ltd.,,ok,ok,source_unavailable,source_unavailable,source_unavailable,74,False
+TIINDIA,Tube Investments of India Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+TIMETECHNO,Time Technoplast Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+TIMKEN,Timken India Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+TIPSINDLTD,Tips Industries Ltd,Communication Services,ok,ok,ok,ok,ok,74,True
+TIPSMUSIC,Tips Music Ltd.,Motion Pictures,ok,ok,ok,ok,ok,74,True
+TITAGARH,Titagarh Rail Systems Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+TITAN,Titan Company Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+TMB,Tamilnad Mercantile Bank Ltd.,Regional Banks,ok,ok,ok,ok,ok,74,True
+TMCV,Tata Motors Ltd.,Auto & Truck Manufacturers,ok,ok,ok,ok,ok,74,True
+TMPV,Tata Motors Passenger Vehicles Ltd.,Auto & Truck Manufacturers,ok,ok,ok,ok,ok,74,True
+TORNTPHARM,Torrent Pharmaceuticals Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+TORNTPOWER,Torrent Power Ltd.,Utilities,ok,ok,ok,ok,ok,74,True
+TRANSRAILL,Transrail Lighting Ltd.,Construction Services,ok,ok,ok,ok,ok,74,True
+TRAVELFOOD,Travel Food Services Ltd.,Restaurants,ok,ok,ok,ok,ok,74,True
+TRENT,Trent Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+TRIDENT,Trident Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+TRITURBINE,Triveni Turbine Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+TRIVENI,Triveni Engineering & Industries Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+TSFINV,TSF Investments Ltd.,Investment Services,ok,ok,ok,ok,ok,74,True
+TTKPRESTIG,TTK Prestige Ltd,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+TTML,Tata Teleservices (Maharashtra) Ltd.,Communications Services,ok,ok,ok,ok,ok,74,True
+TV18BRDCST,TV18 Broadcast Ltd,Communication Services,source_unavailable,source_unavailable,ok,ok,ok,74,False
+TVSMOTOR,TVS Motor Company Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+TVSSCS,TVS Supply Chain Solutions Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+UBL,United Breweries Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+UCOBANK,UCO Bank,Financials,ok,ok,ok,ok,ok,74,True
+UJJIVANSFB,Ujjivan Small Finance Bank Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+ULTRACEMCO,UltraTech Cement Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+UNICHEMLAB,Unichem Laboratories Ltd,Healthcare,ok,ok,ok,ok,ok,74,True
+UNIONBANK,Union Bank of India,Financials,ok,ok,ok,ok,ok,74,True
+UNITDSPR,United Spirits Ltd.,Beverages (Alcoholic),ok,ok,ok,ok,ok,74,True
+UNOMINDA,UNO Minda Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+UPL,UPL Ltd.,Materials,ok,ok,ok,ok,ok,74,True
+URBANCO,Urban Company Ltd.,Business Services,ok,ok,ok,ok,ok,74,True
+USHAMART,Usha Martin Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+UTIAMC,UTI Asset Management Company Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+UTISX,UTI Private Placement Ltd,Financials,source_unavailable,source_unavailable,ok,ok,ok,74,False
+UTLSOLAR,Fujiyama Power Systems Ltd.,Electronic Instr. & Controls,ok,ok,ok,ok,ok,74,True
+V2RETAIL,V2 Retail Ltd.,Retail (Apparel),ok,ok,ok,ok,ok,74,True
+VAIBHAVGBL,Vaibhav Global Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+VAKRANGEE,Vakrangee Ltd,Technology,ok,ok,ok,ok,ok,74,True
+VARROC,Varroc Engineering Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+VBL,Varun Beverages Ltd.,Consumer Staples,ok,ok,ok,ok,ok,74,True
+VEDL,Vedanta Ltd.,Metal Mining,ok,ok,ok,ok,ok,74,True
+VENKEYS,Venky's (India) Ltd,Consumer Staples,ok,ok,ok,ok,ok,74,True
+VESUVIUS,Vesuvius India Ltd,Industrials,ok,ok,ok,ok,ok,74,True
+VGUARD,V-Guard Industries Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+VIJAYA,Vijaya Diagnostic Centre Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+VIKRAMSOLR,Vikram Solar Ltd.,Semiconductors,ok,ok,ok,ok,ok,74,True
+VIPIND,V.I.P. Industries Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+VIYASH,Viyash Scientific Ltd.,Biotechnology & Drugs,ok,ok,ok,ok,ok,74,True
+VMART,V-Mart Retail Ltd.,Retail (Department & Discount),ok,ok,ok,ok,ok,74,True
+VMARTS,V-Mart Retail Ltd,Consumer Discretionary,source_unavailable,source_unavailable,ok,ok,ok,74,False
+VMM,Vishal Mega Mart Ltd.,Retail (Department & Discount),ok,ok,ok,ok,ok,74,True
+VOLTAMP,Voltamp Transformers Ltd,Industrials,ok,ok,ok,ok,ok,74,True
+VOLTAS,Voltas Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+VRLLOG,VRL Logistics Ltd,Industrials,ok,ok,ok,ok,ok,74,True
+VTL,Vardhman Textiles Ltd.,Apparel/Accessories,ok,ok,ok,ok,ok,74,True
+WAAREEENER,Waaree Energies Ltd.,Semiconductors,ok,ok,ok,ok,ok,74,True
+WAAREERTL,Waaree Renewable Technologies Ltd.,Electric Utilities,ok,ok,ok,ok,ok,74,True
+WABAG,Va Tech Wabag Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+WAKEFIT,Wakefit Innovations Ltd.,Furniture & Fixtures,ok,ok,ok,ok,ok,74,True
+WEBELSOLAR,Websol Energy System Ltd.,Semiconductors,ok,ok,ok,ok,ok,74,True
+WELCORP,Welspun Corp Ltd.,Metals & Mining,ok,ok,ok,ok,ok,74,True
+WELENT,Welspun Enterprises Ltd.,Industrials,ok,ok,ok,ok,ok,74,True
+WELSPUNLIV,Welspun Living Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+WESTLIFE,Westlife Foodworld Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+WEWORK,WeWork India Management Ltd.,Real Estate Operations,ok,ok,ok,ok,ok,74,True
+WHIRLPOOL,Whirlpool of India Ltd.,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+WIPRO,Wipro Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+WOCKPHARMA,Wockhardt Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+WONDERLA,Wonderla Holidays Ltd,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+YATHARTH,Yatharth Hospital & Trauma Care Services Ltd.,Healthcare Facilities,ok,ok,source_unavailable,source_unavailable,ok,74,False
+YESBANK,Yes Bank Ltd.,Financials,ok,ok,ok,ok,ok,74,True
+ZAGGLE,Zaggle Prepaid Ocean Services Ltd.,Consumer Financial Services,ok,ok,ok,ok,ok,74,True
+ZEEL,Zee Entertainment Enterprises Ltd.,Broadcasting & Cable TV,ok,ok,ok,ok,ok,74,True
+ZENSARTECH,Zensar Technolgies Ltd.,Information Technology,ok,ok,ok,ok,ok,74,True
+ZENTEC,Zen Technologies Ltd.,Misc. Capital Goods,ok,ok,ok,ok,ok,74,True
+ZFCVINDIA,ZF Commercial Vehicle Control Systems India Ltd.,Automobile,ok,ok,ok,ok,ok,74,True
+ZOMATO,Zomato Ltd,Consumer Discretionary,ok,ok,ok,ok,ok,74,True
+ZYDUSEWELL,"Zydus Wellness Ltd (Sugar Free, Complan)",Consumer Staples,source_unavailable,source_unavailable,ok,ok,ok,74,False
+ZYDUSLIFE,Zydus Lifesciences Ltd.,Healthcare,ok,ok,ok,ok,ok,74,True
+ZYDUSWELL,Zydus Wellness Ltd.,Food Processing,ok,ok,ok,ok,ok,74,True

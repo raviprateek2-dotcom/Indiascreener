@@ -37,6 +37,12 @@ const ALLOWED: Rule[] = [
   { pattern: /^auth\/me$/, methods: ["GET"] },
   { pattern: /^auth\/verify-email$/, methods: ["GET"] },
   { pattern: /^auth\/resend-verification$/, methods: ["POST"] },
+  // Social login — full-page OAuth redirect flow (Google GET callback, Apple
+  // form_post POST callback). These return 302s, so the proxy must forward the
+  // Location header (see below).
+  { pattern: /^auth\/oauth\/providers$/, methods: ["GET"] },
+  { pattern: /^auth\/oauth\/(google|apple)\/start$/, methods: ["GET"] },
+  { pattern: /^auth\/oauth\/(google|apple)\/callback$/, methods: ["GET", "POST"] },
   { pattern: /^auth\/password-reset\/request$/, methods: ["POST"] },
   { pattern: /^auth\/password-reset\/confirm$/, methods: ["POST"] },
   { pattern: /^watchlist$/, methods: ["GET", "POST"] },
@@ -293,6 +299,12 @@ async function proxy(
   // arriving as "backend".
   const disposition = upstream.headers.get("content-disposition");
   if (disposition) headers.set("content-disposition", disposition);
+  // Forwarded so the OAuth full-page redirect flow works: the backend's
+  // /auth/oauth/* routes return 302s (to the provider, then back to the app),
+  // and fetch(redirect:"manual") captures them without a Location the browser
+  // can follow unless we carry it through here.
+  const location = upstream.headers.get("location");
+  if (location) headers.set("location", location);
 
   const response = new NextResponse(body.byteLength > 0 ? body : null, {
     status: upstream.status,

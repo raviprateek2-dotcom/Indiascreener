@@ -37,13 +37,25 @@ from app.db.base import Base
 
 class Account(Base):
     __tablename__ = "accounts"
-    __table_args__ = {"schema": "users"}
+    __table_args__ = (
+        UniqueConstraint("oauth_provider", "oauth_subject", name="uq_account_oauth_identity"),
+        {"schema": "users"},
+    )
 
     id: Mapped[uuid_module.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid_module.uuid4
     )
     email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True)
-    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    # Nullable: OAuth-only accounts (Google / Apple sign-in) never set a
+    # password. A password login for such an account is rejected in the login
+    # route (verify_password against a null hash fails), and these users reset
+    # a password if they ever want one. See app/services/oauth.py.
+    password_hash: Mapped[str | None] = mapped_column(String(255))
+    # Social sign-in identity. provider is "google"/"apple"; subject is the
+    # provider's stable, opaque user id (the OIDC `sub`). Unique together so
+    # one provider identity maps to exactly one account.
+    oauth_provider: Mapped[str | None] = mapped_column(String(16))
+    oauth_subject: Mapped[str | None] = mapped_column(String(255))
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False)

@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { AuthForm } from "@/components/AuthForm";
 import { Disclaimer } from "@/components/Disclaimer";
+import { SocialLoginButtons } from "@/components/SocialLoginButtons";
 
 export const metadata: Metadata = {
   title: "Create Account",
@@ -23,6 +24,8 @@ export default function SignupPage() {
       </div>
 
       <AuthForm mode="signup" />
+
+      <SocialLoginButtons />
 
       <p className="border-t border-border pt-5 text-body text-text-secondary">
         Already have an account?{" "}

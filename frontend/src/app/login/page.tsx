@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { AuthForm } from "@/components/AuthForm";
+import { SocialLoginButtons } from "@/components/SocialLoginButtons";
 
 export const metadata: Metadata = {
   title: "Sign In",
@@ -18,6 +19,8 @@ export default function LoginPage() {
       </h1>
 
       <AuthForm mode="login" />
+
+      <SocialLoginButtons />
 
       <div className="flex flex-col gap-2 border-t border-border pt-5 text-body text-text-secondary">
         <p>

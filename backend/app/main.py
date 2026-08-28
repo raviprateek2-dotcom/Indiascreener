@@ -40,6 +40,7 @@ from app.api.routers import (  # noqa: E402
     logos,
     market,
     notifications,
+    oauth,
     portfolio,
     push,
     screener,
@@ -89,6 +90,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(oauth.router)
 app.include_router(account.router)
 app.include_router(watchlist.router)
 app.include_router(alerts.router)

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { MarketSaying } from "./MarketSaying";
 import { TheScreenerLogo } from "./TheScreenerLogo";
 
 export function Footer() {
@@ -212,8 +213,13 @@ export function Footer() {
           </div>
         </div>
 
+        {/* A quiet market aphorism — a little wisdom on every page. */}
+        <div className="mt-12 flex justify-center border-t border-border/60 pt-8">
+          <MarketSaying variant="centered" />
+        </div>
+
         {/* Bottom Bar: Copyright & Heritage */}
-        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-border/60 pt-8 sm:flex-row sm:items-center">
+        <div className="mt-8 flex flex-col items-start justify-between gap-4 border-t border-border/60 pt-8 sm:flex-row sm:items-center">
           <div className="flex flex-col gap-1.5">
             <p className="text-sm font-bold text-text-primary tracking-tight">
               Built with precision by Indian investors, for Indian investors ❤️ Made in India, for India 🇮🇳

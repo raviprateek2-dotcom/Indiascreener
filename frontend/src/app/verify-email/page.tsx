@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { BrandLoader } from "@/components/BrandLoader";
 import { VerifyEmailPanel } from "@/components/VerifyEmailPanel";
 
 export const metadata: Metadata = {
@@ -15,9 +16,7 @@ export default function VerifyEmailPage() {
         Verify your email
       </h1>
       {/* Required: the panel reads the token with useSearchParams. */}
-      <Suspense
-        fallback={<p className="text-body text-text-secondary">Checking your link…</p>}
-      >
+      <Suspense fallback={<BrandLoader label="Checking your link" />}>
         <VerifyEmailPanel />
       </Suspense>
     </main>

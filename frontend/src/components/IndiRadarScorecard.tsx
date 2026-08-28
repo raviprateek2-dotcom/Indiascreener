@@ -210,9 +210,8 @@ export function IndiRadarScorecard({
         <div className="lg:col-span-6 flex flex-col items-center justify-center relative py-2">
           <svg
             width="100%"
-            height="auto"
             viewBox={`0 0 ${size} ${size}`}
-            className="overflow-visible select-none max-w-[420px]"
+            className="overflow-visible select-none max-w-[420px] h-auto"
           >
             <defs>
               <radialGradient id="radarFillGradient" cx="50%" cy="50%" r="50%">

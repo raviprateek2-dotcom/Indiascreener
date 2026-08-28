@@ -200,6 +200,12 @@ export function Footer() {
             <Link href="/privacy" className="text-text-secondary hover:text-text-primary transition-colors">
               Privacy Policy
             </Link>
+            <Link href="/refund" className="text-text-secondary hover:text-text-primary transition-colors">
+              Refund &amp; Cancellation
+            </Link>
+            <Link href="/contact" className="text-text-secondary hover:text-text-primary transition-colors">
+              Contact
+            </Link>
             <Link href="/about#faq-heading" className="text-text-secondary hover:text-text-primary transition-colors">
               SEBI FAQ &amp; Disclaimer
             </Link>

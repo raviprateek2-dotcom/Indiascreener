@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Disclaimer } from "@/components/Disclaimer";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy · TheScreener",
+  title: "Privacy Policy",
   description:
     "Privacy policy and data protection practices for TheScreener. We respect your privacy and collect minimal data.",
 };

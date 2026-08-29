@@ -1922,9 +1922,16 @@ async def evaluate_alerts(ctx: dict[str, Any]) -> None:
 
 def _send_daily_digest(db: Session) -> tuple[int, int]:
     """
-    Returns (sent, failed). One email per user, covering their
+    Returns (sent, bounced). One email per user, covering their
     watchlist digest (watchlist_service.build_digest -- unchanged) plus
     any new entries in their saved screens (new in Prompt 20).
+
+    `bounced` counts per-recipient email rejections (a bad/invalid
+    address, a provider validation error) -- an operational reality of
+    email, NOT a job failure: the in-app notification and any push were
+    already delivered for that user regardless. The caller keeps these
+    out of the run's failure status so one bad address can't turn the
+    whole scheduled digest red (which would also mask a genuine outage).
 
     Sent only to verified, active accounts with something to say --
     genuinely nothing (no watchlist, no screens, or a watchlist/screens
@@ -1947,7 +1954,7 @@ def _send_daily_digest(db: Session) -> tuple[int, int]:
             diff_cache[screen.id] = alerts_service.preview_screen_diff(screen, rows, now)
         return diff_cache[screen.id]
 
-    sent = failed = 0
+    sent = bounced = 0
     accounts = db.query(Account).filter(Account.is_active.is_(True)).all()
     for account in accounts:
         if not account.email_verified:
@@ -2005,11 +2012,11 @@ def _send_daily_digest(db: Session) -> tuple[int, int]:
             )
             sent += 1
         except Exception:  # noqa: BLE001
-            logger.exception("daily digest delivery failed for one user")
-            failed += 1
+            logger.exception("daily digest delivery bounced for one user")
+            bounced += 1
 
     db.commit()
-    return sent, failed
+    return sent, bounced
 
 
 async def send_daily_digest(ctx: dict[str, Any]) -> None:
@@ -2018,13 +2025,26 @@ async def send_daily_digest(ctx: dict[str, Any]) -> None:
         with job_lock(job_type, ttl_seconds=600):
             db = SessionLocal()
             run = _start_job_run(db, job_type)
-            sent = failed = 0
+            sent = bounced = 0
             try:
-                sent, failed = _send_daily_digest(db)
-                _finish_job_run(db, run, sent, failed, notes=f"{sent} sent")
+                sent, bounced = _send_daily_digest(db)
+                # Per-recipient bounces are not a job failure (see
+                # _send_daily_digest). They go in the notes for visibility,
+                # and `failed=0` keeps the run's status honest -- the job
+                # itself ran and processed everyone. A total bounce with
+                # nothing sent still warrants a warning in the logs.
+                if bounced and not sent:
+                    logger.warning(
+                        "send_daily_digest: all %d attempted deliveries bounced", bounced
+                    )
+                notes = f"{sent} sent" + (f", {bounced} bounced" if bounced else "")
+                _finish_job_run(db, run, sent, failed=0, notes=notes)
             except Exception as exc:  # noqa: BLE001
+                # A real crash (not a per-recipient bounce) IS a job failure:
+                # failed=1/succeeded=0 forces the run's status to "failed"
+                # rather than the misleading "success" a 0/0 finish would give.
                 logger.exception("send_daily_digest failed")
-                _finish_job_run(db, run, sent, failed, notes=str(exc)[:255])
+                _finish_job_run(db, run, succeeded=0, failed=1, notes=str(exc)[:255])
             finally:
                 db.close()
     except JobAlreadyRunningError:

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Disclaimer } from "@/components/Disclaimer";
+import { FounderNote } from "@/components/about/FounderNote";
 
 export const metadata: Metadata = {
   title: "About the Project · TheScreener",
   description:
-    "Why TheScreener was built: creating an uncompromising, high-speed, zero-clutter financial screening platform for Indian equity markets.",
+    "Why TheScreener was built, and the founder who built it — an uncompromising, high-speed, zero-clutter financial screening platform for Indian equity markets, engineered solo with discipline and rigor.",
 };
 
 export default function AboutPage() {
@@ -103,6 +104,8 @@ export default function AboutPage() {
             </li>
           </ul>
         </section>
+
+        <FounderNote />
 
         <section aria-labelledby="methodology-heading" className="flex flex-col gap-6">
           <h2 id="methodology-heading" className="font-display text-section-heading text-text-primary">

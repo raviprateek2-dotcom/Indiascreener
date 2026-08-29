@@ -1894,10 +1894,21 @@ async def evaluate_alerts(ctx: dict[str, Any]) -> None:
             fired = skipped = 0
             try:
                 fired, skipped = _evaluate_alerts(db)
-                _finish_job_run(db, run, fired, skipped, notes=f"{fired} fired")
+                # `skipped` counts anomalous alerts deliberately passed over
+                # (an orphaned screen ref, an unparseable stored condition) --
+                # NOT alerts that simply didn't fire, and NOT failures. It
+                # must not drive the run's failure status (a quiet day with
+                # one skipped orphan and no fires is a healthy run), so it
+                # goes in the notes with failed=0. Per-recipient email
+                # bounces are already swallowed in _evaluate_alerts and never
+                # reach here.
+                notes = f"{fired} fired" + (f", {skipped} skipped" if skipped else "")
+                _finish_job_run(db, run, fired, failed=0, notes=notes)
             except Exception as exc:  # noqa: BLE001
+                # A real crash IS a failure: force status "failed" rather
+                # than the misleading "success" a 0/0 finish would record.
                 logger.exception("evaluate_alerts failed")
-                _finish_job_run(db, run, fired, skipped, notes=str(exc)[:255])
+                _finish_job_run(db, run, succeeded=0, failed=1, notes=str(exc)[:255])
             finally:
                 db.close()
     except JobAlreadyRunningError:

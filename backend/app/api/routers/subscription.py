@@ -7,11 +7,14 @@ get_current_user (httpOnly cookie auth).
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db, verify_csrf
+from app.models.payments import SubscriptionHistory
 from app.models.users import Account
 from app.services.razorpay import (
     CYCLE_PLANS,
@@ -166,8 +169,26 @@ def verify_lifetime(
     ):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Payment could not be verified")
 
+    old_tier = user.subscription_tier
     user.subscription_tier = "pro"
     user.subscription_expires_at = None  # lifetime -> never expires (see effective_tier)
+    # Record the purchase so revenue reporting can tell a *paid* lifetime
+    # member apart from an admin-comped "pro forever" account (both look
+    # identical on the accounts row: pro + no expiry). action="lifetime".
+    db.add(
+        SubscriptionHistory(
+            user_id=user.id,
+            action="lifetime",
+            old_tier=old_tier,
+            new_tier="pro",
+            razorpay_subscription_id=None,
+            metadata_json={
+                "razorpay_order_id": body.razorpay_order_id,
+                "razorpay_payment_id": body.razorpay_payment_id,
+            },
+            created_at=datetime.now(UTC),
+        )
+    )
     db.commit()
     return MessageResponse(message="Lifetime Pro activated — welcome, Founding Member!")
 

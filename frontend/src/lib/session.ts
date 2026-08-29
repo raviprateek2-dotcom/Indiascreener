@@ -753,12 +753,38 @@ export function fetchPortfolioAnalytics(): Promise<PortfolioAnalyticsResponse> {
 
 // --- admin subscription management (Prompt 21) ------------------------------
 
+export type SignupsTrendPoint = { week_start: string; count: number };
+
 export type SubscriptionMetrics = {
+  // account mix (snapshot)
   total_accounts: number;
   free: number;
-  pro: number;
   trial_active: number;
+  pro: number;
+  pro_recurring: number;
+  pro_lifetime: number;
+  pro_comp: number;
+  // revenue
+  monthly_price_inr: number;
   mrr_inr: number;
+  arr_inr: number;
+  lifetime_price_inr: number;
+  lifetime_revenue_inr: number;
+  mrr_basis: string;
+  // trial conversion
+  trials_started: number;
+  trials_converted: number;
+  trial_conversion_rate: number;
+  // churn (trailing window)
+  churn_window_days: number;
+  cancellations_recent: number;
+  churn_base: number;
+  churn_rate: number;
+  // growth
+  new_signups_7d: number;
+  new_signups_30d: number;
+  signups_trend: SignupsTrendPoint[];
+  // ops
   kill_switch: boolean;
 };
 

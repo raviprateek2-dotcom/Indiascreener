@@ -2297,7 +2297,11 @@ async def ingest_analyst_daily(ctx: dict) -> None:
                 _finish_job_run(db, run, succeeded, failed, notes=notes[:255])
             except Exception as exc:  # noqa: BLE001
                 logger.exception("%s failed", job_type)
-                _finish_job_run(db, run, 0, 0, notes=str(exc)[:255])
+                # A crash IS a failure: succeeded=0/failed=1 forces status
+                # "failed" rather than the misleading "success" a 0/0 finish
+                # records (_finish_job_run: "failed if failed and not
+                # succeeded"). Otherwise a crashed ingest/verify shows green.
+                _finish_job_run(db, run, succeeded=0, failed=1, notes=str(exc)[:255])
 
             finally:
                 db.close()
@@ -2418,7 +2422,11 @@ async def ingest_analyst_weekly_tier2(ctx: dict) -> None:
                 _finish_job_run(db, run, succeeded, failed, notes=notes[:255])
             except Exception as exc:  # noqa: BLE001
                 logger.exception("%s failed", job_type)
-                _finish_job_run(db, run, 0, 0, notes=str(exc)[:255])
+                # A crash IS a failure: succeeded=0/failed=1 forces status
+                # "failed" rather than the misleading "success" a 0/0 finish
+                # records (_finish_job_run: "failed if failed and not
+                # succeeded"). Otherwise a crashed ingest/verify shows green.
+                _finish_job_run(db, run, succeeded=0, failed=1, notes=str(exc)[:255])
 
             finally:
                 db.close()
@@ -2579,7 +2587,11 @@ async def verify_all_platform_data_daily(ctx: dict[str, Any]) -> None:
                 _finish_job_run(db, run, companies_count, 0, notes=notes[:255])
             except Exception as exc:  # noqa: BLE001
                 logger.exception("%s failed", job_type)
-                _finish_job_run(db, run, 0, 0, notes=str(exc)[:255])
+                # A crash IS a failure: succeeded=0/failed=1 forces status
+                # "failed" rather than the misleading "success" a 0/0 finish
+                # records (_finish_job_run: "failed if failed and not
+                # succeeded"). Otherwise a crashed ingest/verify shows green.
+                _finish_job_run(db, run, succeeded=0, failed=1, notes=str(exc)[:255])
             finally:
                 db.close()
     except JobAlreadyRunningError:
@@ -2663,7 +2675,11 @@ async def retry_failed_ingests(ctx: dict[str, Any]) -> None:
                 _finish_job_run(db, run, recovered, still_failing, notes=notes[:255])
             except Exception as exc:  # noqa: BLE001
                 logger.exception("%s failed", job_type)
-                _finish_job_run(db, run, 0, 0, notes=str(exc)[:255])
+                # A crash IS a failure: succeeded=0/failed=1 forces status
+                # "failed" rather than the misleading "success" a 0/0 finish
+                # records (_finish_job_run: "failed if failed and not
+                # succeeded"). Otherwise a crashed ingest/verify shows green.
+                _finish_job_run(db, run, succeeded=0, failed=1, notes=str(exc)[:255])
             finally:
                 db.close()
     except JobAlreadyRunningError:

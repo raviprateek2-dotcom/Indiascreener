@@ -45,6 +45,8 @@ class CreateAlertRequest(BaseModel):
     condition: dict
     notify_email: bool = False
     notify_push: bool = False
+    notify_telegram: bool = False
+    notify_whatsapp: bool = False
 
 
 @router.get("")
@@ -71,6 +73,8 @@ def create_alert(
             symbol=body.symbol,
             notify_email=body.notify_email,
             notify_push=body.notify_push,
+            notify_telegram=body.notify_telegram,
+            notify_whatsapp=body.notify_whatsapp,
             account=user,
         )
     except alerts_service.InvalidConditionError as exc:

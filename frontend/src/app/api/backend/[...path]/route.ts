@@ -64,6 +64,10 @@ const ALLOWED: Rule[] = [
   // response needs no special-casing here.
   { pattern: /^account\/export$/, methods: ["POST"] },
   { pattern: /^account\/deletion$/, methods: ["POST"] },
+  // Prompt 20 remainder -- link/unlink Telegram & WhatsApp for alert
+  // delivery. get_current_user-gated + self-scoped server-side; this only
+  // controls reachability.
+  { pattern: /^account\/messaging-channels$/, methods: ["GET", "PUT"] },
   // Company detail, fetched with cookies from the client specifically so
   // a signed-in visitor's key-metrics customisation (18c) can be applied
   // without it ever touching the server-rendered, cookie-less, cached

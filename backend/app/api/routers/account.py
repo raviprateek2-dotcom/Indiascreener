@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db, require_tier, verify_csrf
 from app.models.users import Account, AccountDeletionRequest, DataExportRequest
-from app.services import deletion, export
+from app.services import deletion, export, messaging
 from app.services.company_detail import DEFAULT_KEY_METRICS
 from app.services.handle import HandleTakenError, InvalidHandleError, set_handle
 from app.services.key_metrics import InvalidKeyMetricsError, resolve_key_metrics, set_key_metrics
@@ -25,6 +25,15 @@ class KeyMetricsUpdate(BaseModel):
 
 class HandleUpdate(BaseModel):
     handle: str | None
+
+
+class MessagingChannelsUpdate(BaseModel):
+    # Each field is tri-state: omitted -> leave unchanged; None/"" -> unlink;
+    # a value -> link (validated by app/services/messaging.py).
+    telegram_chat_id: str | None = None
+    whatsapp_phone: str | None = None
+    clear_telegram: bool = False
+    clear_whatsapp: bool = False
 
 
 @router.get("/key-metrics")
@@ -95,6 +104,55 @@ def update_handle(
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     db.commit()
     return {"handle": handle}
+
+
+def _messaging_channels_state(user: Account) -> dict:
+    """Linked state + whether each channel is actually deliverable
+    server-side. `configured` reflects the deployment's credentials (a
+    linked account still can't receive anything until the channel is
+    configured); WhatsApp is a paid channel that ships unconfigured."""
+    return {
+        "telegram": {
+            "linked": user.telegram_chat_id is not None,
+            "configured": messaging.telegram_is_configured(),
+        },
+        "whatsapp": {
+            "linked": user.whatsapp_phone is not None,
+            "configured": messaging.whatsapp_is_configured(),
+        },
+    }
+
+
+@router.get("/messaging-channels")
+def get_messaging_channels(user: Account = Depends(get_current_user)) -> dict:
+    """Prompt 20 remainder — which alert messaging channels this account
+    has linked, and whether the platform can currently deliver to them."""
+    return _messaging_channels_state(user)
+
+
+@router.put("/messaging-channels", dependencies=[Depends(verify_csrf)])
+def update_messaging_channels(
+    body: MessagingChannelsUpdate,
+    db: Session = Depends(get_db),
+    user: Account = Depends(get_current_user),
+) -> dict:
+    """Link or unlink Telegram / WhatsApp for alert delivery. Per-user and
+    self-scoped: only ever mutates the caller's own account (Rule 7)."""
+    try:
+        if body.clear_telegram:
+            user.telegram_chat_id = None
+        elif body.telegram_chat_id:
+            user.telegram_chat_id = messaging.normalize_telegram_chat_id(body.telegram_chat_id)
+
+        if body.clear_whatsapp:
+            user.whatsapp_phone = None
+        elif body.whatsapp_phone:
+            user.whatsapp_phone = messaging.normalize_whatsapp_phone(body.whatsapp_phone)
+    except messaging.InvalidChannelTarget as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+
+    db.commit()
+    return _messaging_channels_state(user)
 
 
 @router.post("/export", dependencies=[Depends(verify_csrf)])

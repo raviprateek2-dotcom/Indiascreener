@@ -24,6 +24,7 @@ import { useCallback, useState, type FormEvent } from "react";
 
 import { AlertsList } from "@/components/AlertsList";
 import { Disclaimer } from "@/components/Disclaimer";
+import { MessagingChannelsCard } from "@/components/MessagingChannelsCard";
 import { PushSubscriptionToggle } from "@/components/PushSubscriptionToggle";
 import { RuleBuilder, ruleToCondition, type Rule } from "@/components/RuleBuilder";
 import { useSession } from "@/components/SessionProvider";
@@ -98,6 +99,8 @@ export default function AlertsPage() {
   const [thresholdPct, setThresholdPct] = useState("2");
   const [notifyEmail, setNotifyEmail] = useState(false);
   const [notifyPush, setNotifyPush] = useState(false);
+  const [notifyTelegram, setNotifyTelegram] = useState(false);
+  const [notifyWhatsapp, setNotifyWhatsapp] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -168,6 +171,8 @@ export default function AlertsPage() {
         condition: condition as Record<string, unknown>,
         notify_email: notifyEmail,
         notify_push: notifyPush,
+        notify_telegram: notifyTelegram,
+        notify_whatsapp: notifyWhatsapp,
       });
       setSymbol("");
       setRule({ ...rule, value: "", value2: "" });
@@ -523,6 +528,30 @@ export default function AlertsPage() {
                   toggle above turned on first).
                 </span>
               </label>
+              <label className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={notifyTelegram}
+                  onChange={(e) => setNotifyTelegram(e.target.checked)}
+                  className="mt-1"
+                />
+                <span className="text-body text-text-secondary">
+                  Also send to Telegram. Link your Telegram below first, or this
+                  channel stays silent.
+                </span>
+              </label>
+              <label className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={notifyWhatsapp}
+                  onChange={(e) => setNotifyWhatsapp(e.target.checked)}
+                  className="mt-1"
+                />
+                <span className="text-body text-text-secondary">
+                  Also send to WhatsApp. Link your number below first; delivery
+                  activates once we switch the channel on.
+                </span>
+              </label>
             </div>
 
             <button
@@ -535,6 +564,8 @@ export default function AlertsPage() {
           </form>
         )}
       </section>
+
+      <MessagingChannelsCard />
 
       <section className="flex flex-col gap-4" aria-labelledby="your-alerts">
         <h2 id="your-alerts" className="font-display text-card-heading text-text-primary">

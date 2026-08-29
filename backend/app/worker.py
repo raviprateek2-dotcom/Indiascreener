@@ -78,6 +78,7 @@ from app.models.ops import JobRun
 from app.models.users import Account, Alert, PushSubscription, Screen
 from app.services import alerts as alerts_service
 from app.services import email as email_service
+from app.services import messaging as messaging_service
 from app.services import notifications as notifications_service
 from app.services import push as push_service
 from app.services import watchlist as watchlist_service
@@ -1684,6 +1685,15 @@ def _notify_channels(
             push_service.send_push(
                 db, subscription, title="Alert triggered", body=text, link="/alerts"
             )
+
+    # Messaging channels — each requires both the per-alert opt-in AND the
+    # account to have linked a destination; messaging_service itself is a
+    # logged no-op when the channel isn't configured server-side.
+    if alert.notify_telegram and account.telegram_chat_id:
+        messaging_service.send_telegram(account.telegram_chat_id, f"🔔 {text}")
+
+    if alert.notify_whatsapp and account.whatsapp_phone:
+        messaging_service.send_whatsapp(account.whatsapp_phone, f"🔔 {text}")
 
 
 def _evaluate_symbol_scoped_alerts(

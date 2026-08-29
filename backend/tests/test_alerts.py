@@ -480,6 +480,37 @@ def test_screener_trigger_accepts_a_public_screen_owned_by_someone_else(db: Sess
     assert created["symbol"] is None
 
 
+def test_create_alert_persists_messaging_channel_toggles(db: Session) -> None:
+    _company(db)
+    user = _account(db, "zq-messaging-toggles@example.com")
+
+    created = alerts_service.create_alert(
+        db,
+        user.id,
+        {"type": "metric", "metric": "close", "operator": "lt", "value": 100},
+        symbol=SYM,
+        notify_telegram=True,
+        notify_whatsapp=True,
+    )
+
+    assert created["notify_telegram"] is True
+    assert created["notify_whatsapp"] is True
+    # And they round-trip through list_alerts.
+    listed = alerts_service.list_alerts(db, user.id)
+    assert listed[0]["notify_telegram"] is True
+    assert listed[0]["notify_whatsapp"] is True
+
+    # Default off when not requested.
+    other = alerts_service.create_alert(
+        db,
+        user.id,
+        {"type": "metric", "metric": "close", "operator": "gt", "value": 5},
+        symbol=SYM,
+    )
+    assert other["notify_telegram"] is False
+    assert other["notify_whatsapp"] is False
+
+
 # --------------------------------------------------------------------------
 # Edge triggering -- the difference between an alert and daily spam
 # --------------------------------------------------------------------------

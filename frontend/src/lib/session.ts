@@ -285,8 +285,35 @@ export function createAlert(input: {
   condition: Record<string, unknown>;
   notify_email: boolean;
   notify_push?: boolean;
+  notify_telegram?: boolean;
+  notify_whatsapp?: boolean;
 }): Promise<{ alert: Alert; disclaimer: string }> {
   return request("alerts", { method: "POST", body: input });
+}
+
+// --- messaging alert channels (Telegram / WhatsApp) ---------------------
+
+export type MessagingChannelState = {
+  linked: boolean;
+  configured: boolean;
+};
+
+export type MessagingChannels = {
+  telegram: MessagingChannelState;
+  whatsapp: MessagingChannelState;
+};
+
+export function fetchMessagingChannels(): Promise<MessagingChannels> {
+  return request("account/messaging-channels");
+}
+
+export function updateMessagingChannels(input: {
+  telegram_chat_id?: string;
+  whatsapp_phone?: string;
+  clear_telegram?: boolean;
+  clear_whatsapp?: boolean;
+}): Promise<MessagingChannels> {
+  return request("account/messaging-channels", { method: "PUT", body: input });
 }
 
 export function deleteAlert(alertId: string): Promise<void> {

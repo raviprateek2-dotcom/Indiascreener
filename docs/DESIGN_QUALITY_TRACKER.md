@@ -1,0 +1,101 @@
+# Design-Quality Tracker
+
+Single source of truth for the campaign in `docs/DESIGN_QUALITY_PLAN.md`.
+One row per route. Status legend: ⬜ not started · 🔍 triaged · 🔧 in progress ·
+✅ done (per the plan's Definition of Done) · ➖ n/a.
+
+Per-concern columns:
+- **Cmp** = compliance (disclaimer present where required, no fabricated data)
+- **Sta** = states (loading / empty≠unavailable / error / stale)
+- **A11y** = keyboard + focus + contrast + reduced-motion
+- **Rsp** = responsive at 375 / 768 / 1440
+- **Tok** = design-token hygiene (no drift; stable `useThemeColors`)
+- **Slop** = anti-slop (hero/eyebrow/layout-variety/copy — marketing only)
+- **CWV** = Core Web Vitals within budget (Tier-1, measured in CI)
+
+## Tier 1 — first impression & revenue
+| Route | Cmp | Sta | A11y | Rsp | Tok | Slop | CWV | Status |
+|---|---|---|---|---|---|---|---|---|
+| `/` | ✅ disclaimer+eyebrow verified | ✅ cold-cache fixed | ⬜ | ⬜ | ⬜ | ✅ | ⬜ | 🔍 |
+| `/stocks/[slug]` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| `/screener` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ⬜ | ⬜ |
+| `/pricing` | ⬜ | ➖ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `/login` | ➖ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `/signup` | ➖ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+
+## Tier 2 — core product surfaces
+| Route | Cmp | Sta | A11y | Rsp | Tok | Slop | CWV | Status |
+|---|---|---|---|---|---|---|---|---|
+| `/compare` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/portfolio` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/watchlist` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/alerts` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/backtest` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/funds` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/funds/[id]` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/funds/overlap` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/market` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/commodities` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/scanners` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/discover` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/my-screens` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+
+## Tier 3 — supporting / editorial / funnel / legal
+| Route | Cmp | Sta | A11y | Rsp | Tok | Slop | CWV | Status |
+|---|---|---|---|---|---|---|---|---|
+| `/about` | ✅ founder section verified | ➖ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | 🔍 |
+| `/learn` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| `/learn/[slug]` | ⬜ | ⬜ | ⬜ | ⬜ | ✅ sanitize verified | ⬜ | ⬜ | 🔍 |
+| `/calculator` | ➖ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ⬜ |
+| `/calculators/sip` | ➖ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ⬜ |
+| `/contact` | ➖ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ⬜ |
+| `/account` | ➖ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/billing` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/verify-email` | ➖ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/forgot-password` | ➖ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/reset-password` | ➖ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/terms` | ➖ | ➖ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/privacy` | ➖ | ➖ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/refund` | ➖ | ➖ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+
+## Tier 4 — internal / long-tail
+| Route | Cmp | Sta | A11y | Rsp | Tok | Slop | CWV | Status |
+|---|---|---|---|---|---|---|---|---|
+| `/admin` | ➖ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/market/super-investors/[slug]` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/not-found` | ➖ | ➖ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+
+---
+
+## Inventory 0.5 — async surfaces (states worklist for Phase 2)
+Each must have all four states (loading / empty≠unavailable / error / stale).
+
+| Component / route | loading | empty | error | stale |
+|---|---|---|---|---|
+| `app/screener/page.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
+| `app/portfolio/page.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
+| `app/watchlist/page.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
+| `app/alerts/page.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
+| `app/discover/page.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
+| `app/my-screens/page.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
+| `app/admin/page.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
+| `components/home/LandingScreenerPreview.tsx` | ✅ | ✅ | ✅ | ✅ |
+| `components/ScreenerLiveDemo.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
+| `components/backtest/BacktestStudio.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
+| `components/TechnicalScannersPanel.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
+| `components/CompanyActions.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
+| `components/KeyMetricsHeader.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
+
+## Inventory 0.6 — hardcoded-hex triage (Phase 5)
+The token system is clean; only 7 files carry literal hex, and most are legitimate
+(a token/brand mark literally cannot be a runtime CSS var). Only "drift" rows are work.
+
+| File | Verdict |
+|---|---|
+| `app/global-error.tsx` | **Legit** — renders outside the CSS pipeline by design; inline token values, kept in sync by hand. |
+| `app/layout.tsx` | **Legit** — pre-hydration theme-init inline script. |
+| `app/stocks/[slug]/opengraph-image.tsx` | **Legit** — OG image generation needs literal colors (no CSS vars at edge render). |
+| `components/SocialLoginButtons.tsx` | **Legit** — Google brand "G" colors are brand-fixed, must not theme-shift. |
+| `components/TheScreenerMark.tsx` | **Review** — logo mark; confirm it uses tokens where it can. |
+| `components/PriceChart.tsx` | **Review** — canvas needs JS color strings; should source via `useThemeColors`, not literals. |
+| `components/IndiRadarScorecard.tsx` | **Review** — confirm SVG fills use `useThemeColors`/tokens, not literals. |

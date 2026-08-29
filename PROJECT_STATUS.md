@@ -9515,3 +9515,48 @@ Commit 7f66d24.
 when funded, WHATSAPP_ACCESS_TOKEN + WHATSAPP_PHONE_NUMBER_ID. A Telegram
 /start webhook to auto-capture chat_id is a small follow-up (users paste
 chat_id manually for now).
+
+---
+
+## Session handoff — 2026-08-30: pre-deploy audit + design-quality campaign
+
+**Pre-deployment gatekeeper audit** (`PRE_DEPLOYMENT_BASELINE.md`). Verdict:
+🟡 ~82, no P0/P1 blockers. Key correction: the "P0 build fails" was a
+methodology error — building in the dev container (NODE_ENV=development, a
+documented trap). The real `NODE_ENV=production` build passes (31/31 pages).
+Fixed 2 stale razorpay tests (full suite now 821 passed). Fixed the landing
+cold-cache empty state, a lint warning, and added a dev-build guard
+(`frontend/scripts/check-build-env.mjs`). Bundle measured: 3.0 MB JS, top
+chunk 457 KB = Next runtime 293 KB + Sentry ~161 KB.
+
+**New skill:** `.claude/skills/frontend-design-review/SKILL.md` — anti-slop
+design-review adapted (MIT) from github.com/Leonxlnx/taste-skill, corrected
+for this repo (no fabricated data, keep tokens/fonts, data-surface scope,
+disclaimers, CWV-via-prod-build). Invoke on any UI work.
+
+**Design-quality campaign** (`docs/DESIGN_QUALITY_PLAN.md` +
+`docs/DESIGN_QUALITY_TRACKER.md`):
+- ✅ **Phase 0 (rails):** CI bundle-budget gate (`check-bundle-budget.mjs`,
+  wired into ci.yml, verified); new `.github/workflows/quality.yml` — route
+  axe a11y (verified 10/10 pass locally) + Playwright visual regression +
+  Lighthouse CWV (`.lighthouserc.json`); `playwright.quality.config.ts` +
+  `e2e/quality/{a11y,visual}.spec.ts` + `routes.ts`. Lighthouse via
+  treosh action (not @lhci/cli — it dragged in 7 high-sev vulns).
+- ✅ **Phase 1 (compliance):** swept all 35 routes. One gap fixed —
+  `/my-screens` disclaimer. Everything else already compliant (analyst/
+  projection disclaimers present; no fabricated data; `—` for missing).
+
+**OPEN / next session:**
+1. **Manual (only you can do):** seed visual baselines — run the Quality Gate
+   workflow with `update_snapshots=true`, download the `visual-baselines`
+   artifact, commit under `frontend/e2e/quality/`, then remove
+   `continue-on-error` from the visual step to make it blocking.
+2. **Next phase: Phase 2 — states coverage** (loading / empty≠unavailable /
+   error / stale) across the 13 async surfaces (see tracker's Inventory 0.5),
+   Tier 1–2. Then Phase 3 (a11y) / 4 (responsive) / 5 (tokens) / 6 (marketing
+   polish) / 7 (perf) per the plan.
+3. **Env note:** host and dev-container `node_modules` are separate volumes —
+   a `docker compose exec frontend npm install` must be mirrored with a host
+   `npm install` (in frontend/) or the pre-commit tsc/eslint hooks break.
+4. **CWV numbers** still need a real Lighthouse run — happens in CI (quality.yml)
+   or staging; can't be measured from the dev container.

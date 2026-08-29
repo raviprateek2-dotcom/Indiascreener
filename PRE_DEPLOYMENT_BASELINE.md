@@ -72,18 +72,24 @@
 - `test_razorpay.py::test_checkout_fails_gracefully_without_razorpay_config` — **not** CSRF/env as first suspected. Root cause: two *intentional* new gates on checkout (email-verification 403, then lifetime-Pro 409) that the stale test's `pro_client` tripped before reaching the razorpay-503 path. ✅ **Fixed** — rewritten to use a fresh **verified free** user; passes.
 - `test_indianapi_parsers.py::…decodes_entities…` **ERROR** — `redis … No address associated with hostname` → confirmed **flaky/environmental** (passes in isolation; full-suite re-run for the record).
 
-### 🟡 P2 — FIX SOON
+### 🟡 P2 — RESOLVED / TRIAGED
 
-- **P2-1 · Flagship landing table shows "No records found" on a cold snapshot cache.** On first load right after a restart/deploy (snapshot cache cold), the backend momentarily returns `total_matched:0` and `LandingScreenerPreview` renders the definitive **"No records found"** empty state. Once warm it correctly shows 200 matches (verified: `sort_by=roe` → 200/200/200 across 3 runs). Conflating *not-ready* with *no-matches* on the most important page damages trust. → distinguish transient/unavailable from genuinely-empty.
-- **P2-2 · Build emits many React "unique key prop" warnings** on `<head>`/`<meta>` during static generation → metadata array rendering needs keys. Noise now; can hide real issues.
-- **P2-3 · Learn page renders `dangerouslySetInnerHTML={{__html: article.html}}`** where `article.html = render_markdown_safe(content_markdown)`. Name implies sanitization — **confirm `render_markdown_safe` strips scripts/handlers** before trusting.
-- **P2-4 · Error-boundary coverage:** only **3 `error.tsx`** for 35 routes. Verify failure isolation so a broken widget can't blank a whole surface. (Sentry is wired, which helps observability.)
-- **P2-5 · Build warns "non-standard NODE_ENV"** — production build ran with a non-standard `NODE_ENV`; verify the real prod pipeline sets `NODE_ENV=production`.
+- **P2-1 · Flagship landing table showed "No records found" on a cold snapshot cache.** ✅ **Fixed** — `LandingScreenerPreview` now distinguishes *not-ready* from *no-matches* using the `snapshot_refreshed_at` signal (null ⇒ cache cold ⇒ "Live figures are updating — check back in a moment"; a real timestamp with 0 rows ⇒ the genuine empty state). +2 tests.
+- **P2-2 · React "unique key prop" warnings** on `<head>`/`<meta>` during static generation. **Triaged as Next 16 framework noise** — the metadata is all standard Metadata-API usage (no app-level array to key); the build still succeeds. Justified, not chased (patching would mean patching Next internals).
+- **P2-3 · Learn-page `dangerouslySetInnerHTML`.** ✅ **Verified SAFE** — `render_markdown_safe` (`backend/app/services/sanitize.py`) is `bleach.clean` with a strict tag/attribute/protocol allow-list + `strip=True`: `<script>`, event handlers, and `javascript:` URIs are all removed. No change needed.
+- **P2-4 · Error-boundary coverage.** ✅ **Withdrawn — was adequate.** There *is* a root `app/error.tsx`, which in the App Router cascades to catch errors from every route segment without its own boundary, plus `global-error.tsx` (root-layout failures) and a route-specific `stocks/[slug]/error.tsx`. The "3 for 35" count ignored Next's cascading model.
+- **P2-5 · "non-standard NODE_ENV" warning** — this was the tell for the withdrawn P0 (dev-container build). The real pipeline sets `NODE_ENV=production` (Dockerfile line 21). Now guarded — see P3-2.
 
-### 🟢 P3 — POLISH
-- **P3-1** · Unused `vi` import (eslint warning) in `AdminUniverseHealthPanel.test.tsx`.
-- **P3-2** · `npm run build` in the dev container fails (the false-P0 trap). Already documented in `global-error.tsx` and handled by the prod Dockerfile — but a guard (e.g. the dev container's `build` script erroring with a "use the Dockerfile" hint, or a `NODE_ENV` check) would stop the next person losing an hour to it.
+### 🟢 P3 — RESOLVED
+- **P3-1** · Unused `vi` import (eslint warning) in `AdminUniverseHealthPanel.test.tsx`. ✅ **Fixed** — removed; `eslint .` now 0 warnings.
+- **P3-2** · `npm run build` in the dev container fails (the false-P0 trap). ✅ **Fixed** — added a `prebuild` guard (`frontend/scripts/check-build-env.mjs`) that refuses to build with `NODE_ENV=development` and points to the Dockerfile. Verified: blocks in the dev container (exit 1, clear message), passes under `NODE_ENV=production` (exit 0). The prod Dockerfile sets production before build, so it's unaffected.
 - Dev cold-compile of `/` took ~27s (dev-only artifact; not a prod metric).
+
+### 📊 Bundle measurement (from the real `NODE_ENV=production` build)
+- **Total client JS: 3.0 MB uncompressed** (~0.9–1.1 MB gzip) across 85 chunks · **CSS: 92 KB** (Tailwind well-purged).
+- Shared baseline every page pays: framework + main + React + polyfills ≈ **720 KB** uncompressed.
+- **Largest single chunk: `7149-*.js` at 457 KB** — the top optimization target. Contents are minified beyond signature ID; attribute it with an `ANALYZE=true` (`npm run analyze`) treemap build.
+- **Still not measured:** true Core Web Vitals (LCP/INP/CLS/TTFB) need Lighthouse against a running production server (`next start` / staging) — not fabricated here.
 
 ---
 

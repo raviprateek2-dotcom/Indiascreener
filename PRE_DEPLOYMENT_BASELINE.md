@@ -85,11 +85,16 @@
 - **P3-2** · `npm run build` in the dev container fails (the false-P0 trap). ✅ **Fixed** — added a `prebuild` guard (`frontend/scripts/check-build-env.mjs`) that refuses to build with `NODE_ENV=development` and points to the Dockerfile. Verified: blocks in the dev container (exit 1, clear message), passes under `NODE_ENV=production` (exit 0). The prod Dockerfile sets production before build, so it's unaffected.
 - Dev cold-compile of `/` took ~27s (dev-only artifact; not a prod metric).
 
-### 📊 Bundle measurement (from the real `NODE_ENV=production` build)
+### 📊 Bundle measurement (from the real `NODE_ENV=production` build + analyzer)
 - **Total client JS: 3.0 MB uncompressed** (~0.9–1.1 MB gzip) across 85 chunks · **CSS: 92 KB** (Tailwind well-purged).
 - Shared baseline every page pays: framework + main + React + polyfills ≈ **720 KB** uncompressed.
-- **Largest single chunk: `7149-*.js` at 457 KB** — the top optimization target. Contents are minified beyond signature ID; attribute it with an `ANALYZE=true` (`npm run analyze`) treemap build.
-- **Still not measured:** true Core Web Vitals (LCP/INP/CLS/TTFB) need Lighthouse against a running production server (`next start` / staging) — not fabricated here.
+- **Largest chunk `7149-*.js` (457 KB) — attributed via `npm run analyze` treemap:**
+  - **`next` client runtime: 293 KB** — unavoidable framework baseline.
+  - **Sentry SDK: ~161 KB** (`@sentry/browser` 54 + `@sentry/nextjs` 53 + `@sentry/core` 50 + utils) — the single biggest **optional** cost, loaded on every page.
+  - No accidental bloat: no stray moment/lodash/date libs; **Recharts is correctly code-split into route chunks** (the `optimizePackageImports` config is working), not the shared bundle.
+  - Heaviest route chunk: `stocks/[slug]` at 139 KB — reasonable for the richest page.
+- **Optimization opportunity (flagged, not applied — it changes monitoring):** Sentry's ~161 KB includes Session Replay + Performance integrations enabled by default in `instrumentation-client.ts`. If Replay isn't used, disabling it trims ~40–50 KB off every page. A product/monitoring decision, not a silent change.
+- **Core Web Vitals NOT measured:** Lighthouse + Chrome are confirmed absent from the frontend (node) container, and only the dev port is published — a real prod-server CWV run isn't possible in this local env. **Must be run in CI/staging with Lighthouse.** Not fabricated here.
 
 ---
 

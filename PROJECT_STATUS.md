@@ -9483,3 +9483,35 @@ free — pre-launch, so revenue figures are correctly ₹0). Commit `17c47ff`.
 
 **Phase 2 remaining:** WhatsApp/Telegram alerts (Prompt 20 remainder,
 gated on unit economics).
+
+---
+
+## Session — 2026-08-29 (cont.): About founder story + messaging alert channels
+
+**About page — founder section.** Added "The Person Behind the Terminal"
+to /about: Ravi Prateek's journey (a solo build forged through failure;
+discipline over motivation, evidence over opinion, excellence as the
+floor), tier-one education pills (Manufacturing Eng — NSIT; Generative AI
+— IIT Roorkee; MBA — UWA), Dedication/Discipline/Excellence values, and a
+LinkedIn/X/GitHub/Instagram/Email social row. Social hrefs live in one
+FOUNDER_SOCIALS array; email is live, the other four are dimmed
+non-interactive placeholders until real URLs are supplied. Commit 142c362.
+**OPEN:** need Ravi's actual LinkedIn/X/GitHub/Instagram profile URLs to
+finish the four placeholder links.
+
+**Telegram + WhatsApp alert delivery (Prompt 20 remainder).** Both channels
+built, gated on config like push/Razorpay (logged no-op until credentials
+exist). Telegram is free (Bot API); WhatsApp (Meta Cloud API) is paid and
+ships inert until funded. app/services/messaging.py (send_telegram/
+send_whatsapp + validators); Alert.notify_telegram/notify_whatsapp toggles
++ Account.telegram_chat_id/whatsapp_phone (migration b3c4d5e6f7a8, applied);
+worker _notify_channels fans out; GET/PUT /account/messaging-channels to
+link/unlink; frontend MessagingChannelsCard + alert-form toggles + AlertsList
+chips. Verified: 8 messaging/toggle backend tests + 3 card frontend tests +
+113-test regression green; ruff/tsc/eslint clean; endpoint 401 unauth.
+Commit 7f66d24.
+
+**To go live on messaging:** set TELEGRAM_BOT_TOKEN (from @BotFather) and,
+when funded, WHATSAPP_ACCESS_TOKEN + WHATSAPP_PHONE_NUMBER_ID. A Telegram
+/start webhook to auto-capture chat_id is a small follow-up (users paste
+chat_id manually for now).

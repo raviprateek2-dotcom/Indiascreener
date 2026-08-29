@@ -19,6 +19,7 @@ import Link from "next/link";
 import { useCallback, useState, type FormEvent } from "react";
 
 import { useSession } from "@/components/SessionProvider";
+import { Disclaimer } from "@/components/Disclaimer";
 import { formatDate } from "@/lib/format";
 import { ApiError, fetchMyScreens, updateScreenVisibility } from "@/lib/session";
 import type { MyScreen } from "@/lib/types";
@@ -276,6 +277,8 @@ export default function MyScreensPage() {
           ))}
         </ul>
       )}
+
+      <Disclaimer />
     </main>
   );
 }

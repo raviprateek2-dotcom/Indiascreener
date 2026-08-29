@@ -4,6 +4,22 @@ Single source of truth for the campaign in `docs/DESIGN_QUALITY_PLAN.md`.
 One row per route. Status legend: ⬜ not started · 🔍 triaged · 🔧 in progress ·
 ✅ done (per the plan's Definition of Done) · ➖ n/a.
 
+## Phase 1 — Compliance & data integrity: ✅ COMPLETE (2026-08-29)
+Swept all 35 routes. **Strong posture — one real gap found and fixed:**
+- **Disclaimers:** every screening/signal/analyst/projection surface renders
+  `<Disclaimer />` (or a tailored variant). The one gap — `/my-screens` (lists
+  the user's saved screening strategies) had none — is **fixed**. Auth/legal/
+  account pages correctly carry none. Analyst-estimate disclaimers verified
+  present on `AnalystConsensus`, `TargetPriceSection`, `ForecastsTable`,
+  `PastPerformanceRating`; projection disclaimers on `SipCalculator`/
+  `DcfCalculator`.
+- **No fabricated data:** scan for `SAMPLE_`/`MOCK_`/hardcoded stock-row arrays
+  is **clean** (the old landing mock was already removed). Marketing "1,000+"
+  figures are real product claims. Missing values render `—` (verified in
+  `ForecastsTable`, `lib/format.ts`).
+- **Auth tokens:** httpOnly cookies only, never localStorage (verified in the
+  pre-deploy audit).
+
 Per-concern columns:
 - **Cmp** = compliance (disclaimer present where required, no fabricated data)
 - **Sta** = states (loading / empty≠unavailable / error / stale)
@@ -38,7 +54,7 @@ Per-concern columns:
 | `/commodities` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
 | `/scanners` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
 | `/discover` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
-| `/my-screens` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | ⬜ |
+| `/my-screens` | ✅ disclaimer added | ⬜ | ⬜ | ⬜ | ⬜ | ➖ | ➖ | 🔧 |
 
 ## Tier 3 — supporting / editorial / funnel / legal
 | Route | Cmp | Sta | A11y | Rsp | Tok | Slop | CWV | Status |

@@ -9454,3 +9454,32 @@ Verified live: Low-Debt +6.8% CAGR / -21.5% DD / 0.48 Sharpe / 75% win; High-ROE
 
 **Phase 2 remaining:** Revenue-ops dashboards (Prompt 23, partial) and
 WhatsApp/Telegram alerts (Prompt 20 remainder, gated on unit economics).
+
+---
+
+## Session — 2026-08-29: Revenue-ops dashboard (Prompt 23)
+
+**Built.** Admin can now read the business without a SQL query.
+- New `backend/app/services/revenue_metrics.py` → `compute_revenue_metrics(db)`
+  derives, from `users.accounts` + `payments.subscription_history`:
+  MRR/ARR (recurring Pro only — lifetime & admin comps excluded, fixing the
+  old naive `pro_count * 299` overstatement), paid-lifetime vs admin-comp
+  split, trial→paid conversion, trailing-30d churn (each with its own
+  denominator in the payload), and an 8-week gap-free signups trend.
+- `verify_lifetime` now records an `action="lifetime"` history row, so a
+  paid Founding Member is countable apart from an admin "pro forever" comp
+  (both otherwise look identical on the accounts row).
+- Price constants centralised in `razorpay.py` (`MONTHLY_PRICE_INR=299`,
+  `LIFETIME_PRICE_INR=11000`); `/admin/subscription-metrics` delegates to
+  the service (backward-compatible keys kept).
+- `AdminSubscriptionPanel` rewritten: recurring-revenue / lifetime /
+  account-mix sections + a dependency-free signups sparkline.
+
+**Verified.** 6 backend (`test_revenue_metrics.py`) + 3 panel + 12
+admin-page tests green; existing admin/subscription (39) green; ruff, tsc,
+eslint clean. Endpoint returns 401 unauthenticated; live payload confirmed
+against the real 29-account dev DB (29 signups across the 8-week trend, all
+free — pre-launch, so revenue figures are correctly ₹0). Commit `17c47ff`.
+
+**Phase 2 remaining:** WhatsApp/Telegram alerts (Prompt 20 remainder,
+gated on unit economics).

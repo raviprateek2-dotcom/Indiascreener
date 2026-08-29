@@ -105,6 +105,14 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+      # Design-quality Phase 0.4: fail a PR that balloons the client bundle.
+      # Runs against the .next produced by the Build step above; the budget
+      # lives in the script and is raised deliberately (reviewably) when growth
+      # is justified.
+      - name: Bundle budget
+        working-directory: frontend
+        run: node scripts/check-bundle-budget.mjs
+
       - name: Upload coverage (patch/diff coverage enforced via codecov.yml)
         uses: codecov/codecov-action@v5
         with:

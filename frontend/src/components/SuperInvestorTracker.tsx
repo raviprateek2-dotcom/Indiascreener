@@ -105,7 +105,7 @@ export function SuperInvestorTracker({ data }: SuperInvestorTrackerProps) {
               <p className="text-xs text-text-secondary leading-relaxed">{activeInvestor.bio}</p>
             </div>
 
-            <div className="flex items-center gap-4 shrink-0 border-t md:border-t-0 md:border-l border-border/60 pt-3 md:pt-0 md:pl-4">
+            <div className="flex flex-wrap items-center gap-4 border-t md:border-t-0 md:border-l border-border/60 pt-3 md:pt-0 md:pl-4">
               <div className="flex flex-col">
                 <span className="text-[10px] font-semibold text-text-secondary uppercase tracking-wider">
                   Public Net Worth
@@ -124,7 +124,7 @@ export function SuperInvestorTracker({ data }: SuperInvestorTrackerProps) {
               </div>
               <Link
                 href={`/market/super-investors/${activeInvestor.slug}`}
-                className="ml-2 rounded-lg bg-accent px-3 py-1.5 text-xs font-bold text-white transition-opacity hover:opacity-90 whitespace-nowrap shadow-sm"
+                className="rounded-lg bg-accent px-3 py-1.5 text-xs font-bold text-accent-contrast transition-opacity hover:opacity-90 whitespace-nowrap shadow-sm"
               >
                 Deep-Dive Portfolio →
               </Link>

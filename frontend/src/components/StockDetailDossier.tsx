@@ -312,8 +312,10 @@ function StickyStockDossierNavbar({
           </span>
         </div>
 
-        {/* Right: Quick Action Controls */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Right: Quick Action Controls. flex-wrap (not shrink-0) so on a
+            narrow viewport the export buttons wrap within the available width
+            instead of forcing horizontal body overflow. */}
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={handleCopySummary}

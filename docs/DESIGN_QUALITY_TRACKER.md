@@ -83,6 +83,31 @@ Per-concern columns:
 
 ---
 
+## Phase 3 — Accessibility: ✅ STRONG + gap closed (2026-08-30)
+Route gate passes 10/10 (Tier-1); globals.css has a comprehensive
+prefers-reduced-motion reset; the component axe suite covers the hard
+components. Closed the one real gap: added an axe test for the `DataTable`
+primitive (semantic table / `th scope` / sortable-header buttons / sr-only
+caption verified clean). Data-surface route-level axe via the dev server is
+too slow/flaky (huge DOM) — component-level is the right tool.
+
+## Phase 4 — Responsive: ✅ 3 REAL BUGS FIXED (2026-08-30)
+Measured body-level horizontal overflow at 375px across all data-heavy
+public routes (`document.scrollWidth > clientWidth`). Fixed 3 genuine
+overflow bugs on high-traffic pages, each verified live (overflow → 0):
+- **`/` (home): 131px** — hero container `max-w-6xl mx-auto` sized to the
+  one-line headline instead of the viewport → added `w-full` so the headline
+  wraps. (`LandingPage.tsx`)
+- **`/stocks/[slug]`: 104px** — the export action row (`Copy Summary /
+  Excel / Factsheet`) was `shrink-0` and wouldn't compress → `flex-wrap`.
+  (`StockDetailDossier.tsx`)
+- **`/market`: 6px** — the super-investor stats+CTA row was `shrink-0` with a
+  redundant `ml-2` → `flex-wrap`, dropped `ml-2`, and fixed a hardcoded
+  `text-white` → `text-accent-contrast` token. (`SuperInvestorTracker.tsx`)
+- Verified clean (0 overflow): `/screener`, `/compare`, `/funds`,
+  `/commodities`. Wide tables consistently use `scroll-momentum-x` /
+  `overflow-x-auto` containers — no body overflow.
+
 ## Phase 2 — States coverage: ✅ VERIFIED STRONG (2026-08-30)
 Audited all 13 async surfaces. Coverage is already excellent — no new changes
 warranted (the one real gap, the landing cold-cache empty state, was fixed in

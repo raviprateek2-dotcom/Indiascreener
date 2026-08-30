@@ -5,12 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/check-build-env.mjs",
     "build": "next build --webpack",
     "analyze": "cross-env ANALYZE=true next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "bundle:check": "node scripts/check-bundle-budget.mjs",
+    "test:quality": "playwright test --config playwright.quality.config.ts",
+    "test:quality:update": "playwright test --config playwright.quality.config.ts --update-snapshots"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.7.1",
@@ -26,6 +30,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
     "@next/bundle-analyzer": "^16.3.1",
     "@playwright/test": "^1.62.1",
     "@testing-library/jest-dom": "6.6.3",

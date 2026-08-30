@@ -868,6 +868,8 @@ export type Alert = {
   condition: Record<string, unknown>;
   notify_email: boolean;
   notify_push: boolean;
+  notify_telegram: boolean;
+  notify_whatsapp: boolean;
   last_triggered_at: string | null;
 };
 

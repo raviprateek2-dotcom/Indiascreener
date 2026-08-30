@@ -105,4 +105,25 @@ describe("LandingScreenerPreview", () => {
     render(<LandingScreenerPreview />);
     await screen.findByText(/last refreshed/i);
   });
+
+  it("shows 'updating' (not 'no records') when the snapshot cache is cold", async () => {
+    // Cold cache right after a restart: 0 rows AND a null refresh timestamp.
+    mocks.runScreen.mockResolvedValue(
+      runResult({ results: [], total_matched: 0, returned: 0, snapshot_refreshed_at: null }),
+    );
+    render(<LandingScreenerPreview />);
+    expect(await screen.findByText(/figures are updating/i)).toBeInTheDocument();
+    expect(screen.queryByText(/no records found/i)).not.toBeInTheDocument();
+  });
+
+  it("shows the genuine empty state when a warm snapshot truly matches nothing", async () => {
+    // 0 rows but a REAL refresh timestamp -> the filter genuinely matched
+    // nothing, so the table's own empty state is correct here.
+    mocks.runScreen.mockResolvedValue(
+      runResult({ results: [], total_matched: 0, returned: 0, snapshot_refreshed_at: "2026-08-28T06:00:00Z" }),
+    );
+    render(<LandingScreenerPreview />);
+    expect(await screen.findByText(/no records found/i)).toBeInTheDocument();
+    expect(screen.queryByText(/figures are updating/i)).not.toBeInTheDocument();
+  });
 });

@@ -707,6 +707,8 @@ export const alertSchema = z.object({
     condition: z.record(z.string(), z.unknown()),
     notify_email: z.boolean(),
     notify_push: z.boolean(),
+    notify_telegram: z.boolean(),
+    notify_whatsapp: z.boolean(),
     last_triggered_at: z.string().nullable()
 });
 

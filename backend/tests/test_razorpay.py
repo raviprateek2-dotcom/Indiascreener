@@ -185,15 +185,36 @@ class TestSubscriptionEndpoints:
         assert resp.status_code in (401, 403)
 
     def test_checkout_fails_gracefully_without_razorpay_config(
-        self, pro_client: TestClient
+        self, client: TestClient, db: Session
     ) -> None:
         from app.core.cookies import CSRF_HEADER
+        from app.models.users import Account
 
-        csrf_val = pro_client.cookies.get("csrf_token", "test-csrf")
-        pro_client.headers.update({CSRF_HEADER: csrf_val})
+        # A user eligible to actually subscribe: signed in, email verified
+        # (checkout hard-gates on a confirmed inbox), and NOT already
+        # non-expiring Pro (which checkout 409s as "you already have lifetime
+        # Pro"). A fresh free account with a verified email is exactly that,
+        # so the request reaches the razorpay-unconfigured path this test
+        # exercises instead of tripping an earlier guard.
+        resp = client.post(
+            "/auth/signup",
+            json={
+                "email": "checkout-503@example.com",
+                "password": "correct-horse-battery-staple",
+                "consent_given": True,
+                "consent_version": "v1",
+            },
+        )
+        assert resp.status_code == 201, resp.text
+        account = db.query(Account).filter(Account.email == "checkout-503@example.com").one()
+        account.email_verified = True
+        db.commit()
+
+        csrf_val = client.cookies.get("csrf_token", "test-csrf")
+        client.headers.update({CSRF_HEADER: csrf_val})
 
         with patch("app.api.routers.subscription.create_subscription", return_value=None):
-            resp = pro_client.post("/subscription/checkout")
+            resp = client.post("/subscription/checkout")
         assert resp.status_code == 503
 
     def test_cancel_requires_auth(self, client: TestClient) -> None:

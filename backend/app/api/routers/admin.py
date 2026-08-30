@@ -17,12 +17,11 @@ details.
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import redis as redis_lib
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -425,36 +424,14 @@ def admin_subscription_metrics(
     db: Session = Depends(get_db),
     _admin: Account = Depends(get_current_admin),
 ) -> dict:
-    total = db.query(func.count(Account.id)).scalar() or 0
-    pro_count = (
-        db.query(func.count(Account.id)).filter(Account.subscription_tier == "pro").scalar() or 0
-    )
-    trial_cutoff = datetime.now(UTC) - timedelta(days=14)
-    trial_count = (
-        db.query(func.count(Account.id))
-        .filter(
-            Account.subscription_tier == "free",
-            Account.trial_used_at.isnot(None),
-            Account.trial_used_at > trial_cutoff,
-        )
-        .scalar()
-        or 0
-    )
-    free_count = total - pro_count - trial_count
+    """Revenue-ops snapshot: account mix, MRR/ARR, trial→paid conversion,
+    trailing-30d churn, and the signups trend — everything the founder
+    needs to read the business without running a SQL query (Prompt 23).
+    Backward-compatible with the earlier naive shape (total_accounts/free/
+    pro/trial_active/mrr_inr/kill_switch)."""
+    from app.services.revenue_metrics import compute_revenue_metrics
 
-    mrr = pro_count * 299
-
-    r = redis_lib.from_url(settings.redis_url)
-    kill_switch_on = r.get("payments:kill_switch") == b"1"
-
-    return {
-        "total_accounts": total,
-        "free": free_count,
-        "pro": pro_count,
-        "trial_active": trial_count,
-        "mrr_inr": mrr,
-        "kill_switch": kill_switch_on,
-    }
+    return compute_revenue_metrics(db)
 
 
 @router.get("/universe-health")

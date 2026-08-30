@@ -116,6 +116,15 @@ export function LandingScreenerPreview() {
   // field renders as empty rather than crashing, it just isn't type-checked.
   const rows = (rowsResource.data?.results ?? []) as unknown as PreviewRow[];
 
+  // Distinguish "the snapshot isn't warm yet" from "this filter genuinely
+  // matched nothing". Right after a deploy/restart the screener's snapshot
+  // cache is cold and returns 0 rows with a null refresh timestamp; showing
+  // the table's definitive "No records found" there is misleading on the
+  // flagship page. A real zero-match result carries a real refresh time.
+  const dataNotReady =
+    !!rowsResource.data && rows.length === 0 && !rowsResource.data.snapshot_refreshed_at;
+  const showFallback = !!rowsResource.error || dataNotReady;
+
   return (
     <Card variant="elevated" padding="none" className="overflow-hidden shadow-lg border-border/80">
       <div className="p-4 sm:p-5 border-b border-border/60 bg-surface/90 flex flex-wrap items-center justify-between gap-3">
@@ -139,9 +148,11 @@ export function LandingScreenerPreview() {
         </Link>
       </div>
 
-      {rowsResource.error ? (
+      {showFallback ? (
         <p className="px-4 py-3 text-xs text-text-secondary">
-          Live figures couldn&apos;t be loaded right now.
+          {rowsResource.error
+            ? "Live figures couldn't be loaded right now."
+            : "Live figures are updating — check back in a moment."}
         </p>
       ) : (
         <>

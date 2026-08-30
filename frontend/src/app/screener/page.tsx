@@ -396,6 +396,43 @@ export default function ScreenerPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run only on initial mount to load shared query
   }, []);
 
+  // Deep-link a built-in preset via ?preset=<slug> (e.g. the footer's curated
+  // screens). Mirrors the ?share= loader above but sources the query from the
+  // real preset list, so the link can never drift from the preset definition.
+  useEffect(() => {
+    const slug = new URLSearchParams(window.location.search).get("preset");
+    if (!slug) return;
+    let cancelled = false;
+    void fetchScreenerPresets()
+      .then((list) => {
+        const preset = list.find((p) => p.slug === slug);
+        if (cancelled) return;
+        if (!preset) {
+          setError("That preset couldn't be found.");
+          return;
+        }
+        setRanQuery(preset.query);
+        setRules(queryToRules(preset.query));
+        return runScreen({
+          query: preset.query,
+          sort_by: sortBy,
+          sort_dir: sortDir,
+          limit: pageSize,
+          offset: (page - 1) * pageSize,
+        });
+      })
+      .then((ran) => {
+        if (!cancelled && ran) setResult(ran);
+      })
+      .catch(() => {
+        if (!cancelled) setError("That preset couldn't be loaded.");
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run only on initial mount to load the preset query
+  }, []);
+
   const rulesSection = (
     <section aria-labelledby="rules-heading" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">

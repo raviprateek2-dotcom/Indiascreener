@@ -176,6 +176,8 @@ export function AlertsList({
                   {[
                     alert.notify_email ? "Email" : null,
                     alert.notify_push ? "Push" : null,
+                    alert.notify_telegram ? "Telegram" : null,
+                    alert.notify_whatsapp ? "WhatsApp" : null,
                     "In-app",
                   ]
                     .filter(Boolean)

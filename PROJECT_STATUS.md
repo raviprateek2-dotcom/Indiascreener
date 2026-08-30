@@ -9454,3 +9454,137 @@ Verified live: Low-Debt +6.8% CAGR / -21.5% DD / 0.48 Sharpe / 75% win; High-ROE
 
 **Phase 2 remaining:** Revenue-ops dashboards (Prompt 23, partial) and
 WhatsApp/Telegram alerts (Prompt 20 remainder, gated on unit economics).
+
+---
+
+## Session — 2026-08-29: Revenue-ops dashboard (Prompt 23)
+
+**Built.** Admin can now read the business without a SQL query.
+- New `backend/app/services/revenue_metrics.py` → `compute_revenue_metrics(db)`
+  derives, from `users.accounts` + `payments.subscription_history`:
+  MRR/ARR (recurring Pro only — lifetime & admin comps excluded, fixing the
+  old naive `pro_count * 299` overstatement), paid-lifetime vs admin-comp
+  split, trial→paid conversion, trailing-30d churn (each with its own
+  denominator in the payload), and an 8-week gap-free signups trend.
+- `verify_lifetime` now records an `action="lifetime"` history row, so a
+  paid Founding Member is countable apart from an admin "pro forever" comp
+  (both otherwise look identical on the accounts row).
+- Price constants centralised in `razorpay.py` (`MONTHLY_PRICE_INR=299`,
+  `LIFETIME_PRICE_INR=11000`); `/admin/subscription-metrics` delegates to
+  the service (backward-compatible keys kept).
+- `AdminSubscriptionPanel` rewritten: recurring-revenue / lifetime /
+  account-mix sections + a dependency-free signups sparkline.
+
+**Verified.** 6 backend (`test_revenue_metrics.py`) + 3 panel + 12
+admin-page tests green; existing admin/subscription (39) green; ruff, tsc,
+eslint clean. Endpoint returns 401 unauthenticated; live payload confirmed
+against the real 29-account dev DB (29 signups across the 8-week trend, all
+free — pre-launch, so revenue figures are correctly ₹0). Commit `17c47ff`.
+
+**Phase 2 remaining:** WhatsApp/Telegram alerts (Prompt 20 remainder,
+gated on unit economics).
+
+---
+
+## Session — 2026-08-29 (cont.): About founder story + messaging alert channels
+
+**About page — founder section.** Added "The Person Behind the Terminal"
+to /about: Ravi Prateek's journey (a solo build forged through failure;
+discipline over motivation, evidence over opinion, excellence as the
+floor), tier-one education pills (Manufacturing Eng — NSIT; Generative AI
+— IIT Roorkee; MBA — UWA), Dedication/Discipline/Excellence values, and a
+LinkedIn/X/GitHub/Instagram/Email social row. Social hrefs live in one
+FOUNDER_SOCIALS array; email is live, the other four are dimmed
+non-interactive placeholders until real URLs are supplied. Commit 142c362.
+**OPEN:** need Ravi's actual LinkedIn/X/GitHub/Instagram profile URLs to
+finish the four placeholder links.
+
+**Telegram + WhatsApp alert delivery (Prompt 20 remainder).** Both channels
+built, gated on config like push/Razorpay (logged no-op until credentials
+exist). Telegram is free (Bot API); WhatsApp (Meta Cloud API) is paid and
+ships inert until funded. app/services/messaging.py (send_telegram/
+send_whatsapp + validators); Alert.notify_telegram/notify_whatsapp toggles
++ Account.telegram_chat_id/whatsapp_phone (migration b3c4d5e6f7a8, applied);
+worker _notify_channels fans out; GET/PUT /account/messaging-channels to
+link/unlink; frontend MessagingChannelsCard + alert-form toggles + AlertsList
+chips. Verified: 8 messaging/toggle backend tests + 3 card frontend tests +
+113-test regression green; ruff/tsc/eslint clean; endpoint 401 unauth.
+Commit 7f66d24.
+
+**To go live on messaging:** set TELEGRAM_BOT_TOKEN (from @BotFather) and,
+when funded, WHATSAPP_ACCESS_TOKEN + WHATSAPP_PHONE_NUMBER_ID. A Telegram
+/start webhook to auto-capture chat_id is a small follow-up (users paste
+chat_id manually for now).
+
+---
+
+## Session handoff — 2026-08-30: pre-deploy audit + design-quality campaign
+
+**Pre-deployment gatekeeper audit** (`PRE_DEPLOYMENT_BASELINE.md`). Verdict:
+🟡 ~82, no P0/P1 blockers. Key correction: the "P0 build fails" was a
+methodology error — building in the dev container (NODE_ENV=development, a
+documented trap). The real `NODE_ENV=production` build passes (31/31 pages).
+Fixed 2 stale razorpay tests (full suite now 821 passed). Fixed the landing
+cold-cache empty state, a lint warning, and added a dev-build guard
+(`frontend/scripts/check-build-env.mjs`). Bundle measured: 3.0 MB JS, top
+chunk 457 KB = Next runtime 293 KB + Sentry ~161 KB.
+
+**New skill:** `.claude/skills/frontend-design-review/SKILL.md` — anti-slop
+design-review adapted (MIT) from github.com/Leonxlnx/taste-skill, corrected
+for this repo (no fabricated data, keep tokens/fonts, data-surface scope,
+disclaimers, CWV-via-prod-build). Invoke on any UI work.
+
+**Design-quality campaign** (`docs/DESIGN_QUALITY_PLAN.md` +
+`docs/DESIGN_QUALITY_TRACKER.md`):
+- ✅ **Phase 0 (rails):** CI bundle-budget gate (`check-bundle-budget.mjs`,
+  wired into ci.yml, verified); new `.github/workflows/quality.yml` — route
+  axe a11y (verified 10/10 pass locally) + Playwright visual regression +
+  Lighthouse CWV (`.lighthouserc.json`); `playwright.quality.config.ts` +
+  `e2e/quality/{a11y,visual}.spec.ts` + `routes.ts`. Lighthouse via
+  treosh action (not @lhci/cli — it dragged in 7 high-sev vulns).
+- ✅ **Phase 1 (compliance):** swept all 35 routes. One gap fixed —
+  `/my-screens` disclaimer. Everything else already compliant (analyst/
+  projection disclaimers present; no fabricated data; `—` for missing).
+
+**OPEN / next session:**
+1. **Manual (only you can do):** seed visual baselines — run the Quality Gate
+   workflow with `update_snapshots=true`, download the `visual-baselines`
+   artifact, commit under `frontend/e2e/quality/`, then remove
+   `continue-on-error` from the visual step to make it blocking.
+2. **Next phase: Phase 2 — states coverage** (loading / empty≠unavailable /
+   error / stale) across the 13 async surfaces (see tracker's Inventory 0.5),
+   Tier 1–2. Then Phase 3 (a11y) / 4 (responsive) / 5 (tokens) / 6 (marketing
+   polish) / 7 (perf) per the plan.
+3. **Env note:** host and dev-container `node_modules` are separate volumes —
+   a `docker compose exec frontend npm install` must be mirrored with a host
+   `npm install` (in frontend/) or the pre-commit tsc/eslint hooks break.
+4. **CWV numbers** still need a real Lighthouse run — happens in CI (quality.yml)
+   or staging; can't be measured from the dev container.
+
+---
+
+## Design-quality campaign — COMPLETE (2026-08-30)
+
+All 8 phases done (see `docs/DESIGN_QUALITY_TRACKER.md`). The product is
+already well-built — most phases confirmed strong; the real wins were the CI
+rails and Phase 4's responsive bugs.
+
+- **Phase 0 rails:** CI bundle budget (ci.yml) + quality.yml (route axe /
+  visual-regression / Lighthouse CWV) + dev-build guard + trackers.
+- **Phase 1 compliance:** swept 35 routes; fixed `/my-screens` disclaimer;
+  no fabricated data anywhere.
+- **Phase 2 states:** verified strong (screener has premium binding-constraint
+  empty state; every surface covered). No changes needed.
+- **Phase 3 a11y:** route gate 10/10, comprehensive reduced-motion; added a
+  `DataTable` axe test (the one gap).
+- **Phase 4 responsive:** fixed **3 real mobile body-overflow bugs** —
+  home 131px (`w-full`), stock dossier 104px (`flex-wrap`), market 6px
+  (`flex-wrap` + token). Verified live at 375px.
+- **Phases 5–7:** design tokens clean (0 arbitrary-hex), 0 AI-cliché copy,
+  Sentry already optimally trimmed.
+
+**OPEN:**
+1. Seed visual baselines once via the Quality Gate workflow
+   (`update_snapshots=true`) — only Ravi can trigger GitHub Actions.
+2. Product decision: keep Sentry (161 KB) or lighter tracker.
+3. Real CWV numbers land on the next CI run of quality.yml.

@@ -88,6 +88,15 @@ class Account(Base):
     razorpay_customer_id: Mapped[str | None] = mapped_column(String(64))
     razorpay_subscription_id: Mapped[str | None] = mapped_column(String(64))
 
+    # Prompt 20 remainder -- linked messaging destinations for alert
+    # delivery. Telegram chat_id is the numeric id the bot learns when the
+    # user starts a chat with it; whatsapp_phone is an E.164 number. NULL
+    # means the channel isn't linked, so an alert with notify_telegram/
+    # notify_whatsapp set still can't be delivered there (belt-and-braces
+    # with the per-alert toggle).
+    telegram_chat_id: Mapped[str | None] = mapped_column(String(32))
+    whatsapp_phone: Mapped[str | None] = mapped_column(String(20))
+
 
 class RefreshToken(Base):
     __tablename__ = "refresh_tokens"
@@ -181,6 +190,14 @@ class Alert(Base):
     # zero-setup, can't create the kind of unwanted noise an
     # unrequested email/push could) -- see alerts.py::should_notify.
     notify_push: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Prompt 20 remainder -- messaging channels. Same "off by default,
+    # user opts in" shape as notify_email/notify_push, and each also
+    # requires the account to have linked the channel (telegram_chat_id /
+    # whatsapp_phone on the Account) and the channel to be configured
+    # server-side (see app/services/messaging.py). WhatsApp is a paid
+    # channel and stays inert until funded.
+    notify_telegram: Mapped[bool] = mapped_column(Boolean, default=False)
+    notify_whatsapp: Mapped[bool] = mapped_column(Boolean, default=False)
     # What this alert last evaluated to, so the job can fire on the
     # *transition* into being met rather than on every run -- a condition
     # like "close < 1000" stays true for days, and re-notifying daily

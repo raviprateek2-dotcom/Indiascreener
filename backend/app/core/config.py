@@ -138,6 +138,20 @@ class Settings(BaseSettings):
     # service operator has somewhere to reach the sender about abuse.
     vapid_subject: str = "mailto:support@indiscreener.local"
 
+    # --- Prompt 20 remainder: messaging alert channels ---
+    # Telegram is FREE: create a bot via @BotFather, paste its token here.
+    # WhatsApp (Meta Cloud API) is PAID per-conversation and stays inert
+    # until the unit economics justify funding it. Both follow the same
+    # "optional in dev, logged no-op when unset" posture as VAPID/Razorpay
+    # (see app/services/messaging.py) — never called from a live request
+    # path, only from the alert-evaluation worker (CLAUDE.md rule 5).
+    telegram_bot_token: str | None = None
+    whatsapp_access_token: str | None = None
+    whatsapp_phone_number_id: str | None = None
+    # Meta Graph API base; pinned to a version so a silent server-side bump
+    # can't change behaviour. Overridable via env for a newer version.
+    whatsapp_api_base_url: str = "https://graph.facebook.com/v21.0"
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"

@@ -480,6 +480,37 @@ def test_screener_trigger_accepts_a_public_screen_owned_by_someone_else(db: Sess
     assert created["symbol"] is None
 
 
+def test_create_alert_persists_messaging_channel_toggles(db: Session) -> None:
+    _company(db)
+    user = _account(db, "zq-messaging-toggles@example.com")
+
+    created = alerts_service.create_alert(
+        db,
+        user.id,
+        {"type": "metric", "metric": "close", "operator": "lt", "value": 100},
+        symbol=SYM,
+        notify_telegram=True,
+        notify_whatsapp=True,
+    )
+
+    assert created["notify_telegram"] is True
+    assert created["notify_whatsapp"] is True
+    # And they round-trip through list_alerts.
+    listed = alerts_service.list_alerts(db, user.id)
+    assert listed[0]["notify_telegram"] is True
+    assert listed[0]["notify_whatsapp"] is True
+
+    # Default off when not requested.
+    other = alerts_service.create_alert(
+        db,
+        user.id,
+        {"type": "metric", "metric": "close", "operator": "gt", "value": 5},
+        symbol=SYM,
+    )
+    assert other["notify_telegram"] is False
+    assert other["notify_whatsapp"] is False
+
+
 # --------------------------------------------------------------------------
 # Edge triggering -- the difference between an alert and daily spam
 # --------------------------------------------------------------------------
@@ -952,6 +983,44 @@ def test_daily_digest_reports_screen_changes(db: Session, monkeypatch) -> None:
     mine = [c for c in sent if c["to"] == "zq-digest-e2e@example.com"]
     assert len(mine) == 1
     assert mine[0]["screen_changes"] == [{"screen_name": screen.name, "new_symbols": ["ZQDIGEST2"]}]
+
+
+def test_daily_digest_counts_email_bounce_without_raising(db: Session, monkeypatch) -> None:
+    """A per-recipient email rejection must be caught and counted as a
+    `bounced`, not propagated -- one bad address can't crash the run or
+    stop the other users' digests. See _send_daily_digest's docstring."""
+    from app import worker
+
+    _company(db, "ZQBOUNCE1")
+    account = _account(db, "zq-digest-bounce@example.com")
+    _screen(db, account.id)
+
+    # Baseline run so the screen has a remembered membership.
+    monkeypatch.setattr(
+        worker, "get_cached_snapshot", lambda _db: ([{"symbol": "ZQBOUNCE1", "close": 1.0}], None)
+    )
+    worker._send_daily_digest(db)
+
+    # A new symbol enters the screen, and every email now bounces.
+    _company(db, "ZQBOUNCE2")
+    monkeypatch.setattr(
+        worker,
+        "get_cached_snapshot",
+        lambda _db: (
+            [{"symbol": "ZQBOUNCE1", "close": 1.0}, {"symbol": "ZQBOUNCE2", "close": 2.0}],
+            None,
+        ),
+    )
+
+    def _raise(**_kwargs):
+        raise RuntimeError("Invalid `to` field")
+
+    monkeypatch.setattr(worker.email_service, "send_daily_digest_email", _raise)
+
+    # Does not raise; the bounce is counted.
+    sent, bounced = worker._send_daily_digest(db)
+    assert bounced >= 1
+    assert sent == 0
 
 
 def test_daily_digest_skips_unverified_and_inactive_accounts(db: Session, monkeypatch) -> None:

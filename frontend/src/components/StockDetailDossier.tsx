@@ -312,8 +312,10 @@ function StickyStockDossierNavbar({
           </span>
         </div>
 
-        {/* Right: Quick Action Controls */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Right: Quick Action Controls. flex-wrap (not shrink-0) so on a
+            narrow viewport the export buttons wrap within the available width
+            instead of forcing horizontal body overflow. */}
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={handleCopySummary}
@@ -500,7 +502,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
               💡 New to intrinsic valuation models? Learn how Discounted Cash Flow and Terminal Growth rates work.
             </span>
             <Link
-              href="/learn/discounted-cash-flow-valuation"
+              href="/learn/dcf-valuation-and-intrinsic-value"
               className="font-bold text-accent hover:underline shrink-0 ml-2"
             >
               Read DCF Academy Guide →
@@ -565,7 +567,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
               🛡️ Learn how Piotroski F-Score (9 criteria) and Altman Z-Score detect earnings manipulation and bankruptcy risk.
             </span>
             <Link
-              href="/learn/piotroski-f-score"
+              href="/learn/forensic-accounting-beneish-piotroski-altman"
               className="font-bold text-accent hover:underline shrink-0 ml-2"
             >
               Read Forensic Guide →
@@ -601,7 +603,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
               📈 Explore the 3-Stage DuPont Formula: Net Margin × Asset Turnover × Leverage Multiplier.
             </span>
             <Link
-              href="/learn/dupont-analysis-guide"
+              href="/learn/dupont-analysis-5-stage"
               className="font-bold text-accent hover:underline shrink-0 ml-2"
             >
               Read DuPont Guide →
@@ -621,7 +623,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
               🏛️ How to interpret Institutional Accumulation: tracking FII &amp; DII shifts before quarterly breakouts.
             </span>
             <Link
-              href="/learn/smart-money-institutional-tracking"
+              href="/learn/shareholding-patterns-and-pledging"
               className="font-bold text-accent hover:underline shrink-0 ml-2"
             >
               Read Smart Money Guide →

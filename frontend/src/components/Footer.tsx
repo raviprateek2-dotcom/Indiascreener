@@ -157,11 +157,11 @@ export function Footer() {
             <Link href="/stocks/infy#forensics" className="text-text-secondary hover:text-text-primary transition-colors">
               Piotroski &amp; Altman Z
             </Link>
-            <Link href="/screener?sector=Technology" className="text-text-secondary hover:text-text-primary transition-colors">
-              IT Sector Analysis
+            <Link href="/market" className="text-text-secondary hover:text-text-primary transition-colors">
+              Sector Rotation &amp; Alpha
             </Link>
-            <Link href="/screener?sector=Banking" className="text-text-secondary hover:text-text-primary transition-colors">
-              Banking &amp; NBFCs
+            <Link href="/market" className="text-text-secondary hover:text-text-primary transition-colors">
+              FII / DII Flows &amp; Breadth
             </Link>
           </div>
 
@@ -170,16 +170,16 @@ export function Footer() {
             <h3 className="text-label uppercase text-text-primary font-bold tracking-wider text-xs">
               Curated Screens
             </h3>
-            <Link href="/screener?share=top-dividend" className="text-text-secondary hover:text-text-primary transition-colors">
+            <Link href="/screener?preset=dividend-champions" className="text-text-secondary hover:text-text-primary transition-colors">
               High Dividend Yield
             </Link>
-            <Link href="/screener?share=debt-free-midcaps" className="text-text-secondary hover:text-text-primary transition-colors">
+            <Link href="/screener?preset=low-debt" className="text-text-secondary hover:text-text-primary transition-colors">
               Zero-Debt Midcaps
             </Link>
-            <Link href="/screener?share=high-roce" className="text-text-secondary hover:text-text-primary transition-colors">
+            <Link href="/screener?preset=quality-compounders" className="text-text-secondary hover:text-text-primary transition-colors">
               High ROCE Compounders
             </Link>
-            <Link href="/screener?share=graham-value" className="text-text-secondary hover:text-text-primary transition-colors">
+            <Link href="/screener?preset=deep-value-graham" className="text-text-secondary hover:text-text-primary transition-colors">
               Graham Deep Value
             </Link>
             <Link href="/discover" className="text-text-secondary hover:text-text-primary transition-colors">
@@ -210,8 +210,8 @@ export function Footer() {
             <Link href="/contact" className="text-text-secondary hover:text-text-primary transition-colors">
               Contact
             </Link>
-            <Link href="/about#faq-heading" className="text-text-secondary hover:text-text-primary transition-colors">
-              SEBI FAQ &amp; Disclaimer
+            <Link href="/about#methodology-heading" className="text-text-secondary hover:text-text-primary transition-colors">
+              Methodology &amp; Disclaimer
             </Link>
           </div>
         </div>

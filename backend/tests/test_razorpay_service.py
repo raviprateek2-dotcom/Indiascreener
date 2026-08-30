@@ -100,7 +100,10 @@ def test_create_subscription_success() -> None:
                             "total_count": 120,
                             "quantity": 1,
                             "customer_id": "cust_999",
-                            "notes": {"email": "pro@example.com"},
+                            # `cycle` is carried in notes so the webhook handler
+                            # knows which billing cycle activated (multi-cycle
+                            # billing); default cycle is monthly.
+                            "notes": {"email": "pro@example.com", "cycle": "monthly"},
                         }
                     )
 

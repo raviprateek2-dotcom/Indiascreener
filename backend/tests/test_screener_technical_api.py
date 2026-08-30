@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import datetime as dt
 
+import pytest
 import redis as redis_lib
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.api.routers import technical_screener
 from app.core.config import settings
 from app.models.core import Company, IndexMembership
 from app.models.market_data import PriceHistory, TechnicalIndicators
@@ -101,15 +103,36 @@ def test_run_bullish_engulfing_finds_seeded_company(pro_client: TestClient, db: 
         _flush_snapshot_cache()
 
 
-def test_list_scanners_returns_all(client: TestClient) -> None:
+def test_list_scanners_always_lists_the_working_scanners(client: TestClient) -> None:
     response = client.get("/screener/technical/scanners")
     assert response.status_code == 200
-    scanners = response.json()
-    assert len(scanners) >= 11
-    slugs = {s["slug"] for s in scanners}
+    slugs = {s["slug"] for s in response.json()}
     assert "golden-cross" in slugs
     assert "rsi-oversold" in slugs
     assert "near-52wk-high" in slugs
+    assert "volume-spike" in slugs
+
+
+def test_list_scanners_hides_candlestick_without_ohlc(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # No prior-day OHLC available -> the whole candlestick category is gated
+    # out (its predicates could only return 0). See _candlestick_data_available.
+    monkeypatch.setattr(technical_screener, "_candlestick_data_available", lambda _db: False)
+    scanners = client.get("/screener/technical/scanners").json()
+    slugs = {s["slug"] for s in scanners}
+    assert "doji" not in slugs
+    assert "bullish-engulfing" not in slugs
+    assert all(s["category"] != "candlestick" for s in scanners)
+
+
+def test_list_scanners_shows_candlestick_when_ohlc_available(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # OHLC is populated (Bhavcopy has run on consecutive days) -> candlestick
+    # scanners self-heal back into the list.
+    monkeypatch.setattr(technical_screener, "_candlestick_data_available", lambda _db: True)
+    slugs = {s["slug"] for s in client.get("/screener/technical/scanners").json()}
     assert "doji" in slugs
     assert "bullish-engulfing" in slugs
     assert "hammer" in slugs

@@ -92,7 +92,7 @@ export function LandingPage({
   ];
 
   return (
-    <div className="flex flex-col gap-16 py-6 sm:py-10 max-w-6xl mx-auto px-4">
+    <div className="flex w-full flex-col gap-16 py-6 sm:py-10 max-w-6xl mx-auto px-4">
       {/* 5D Glowing Quirky Typewriter Hero Section */}
       <section className="flex flex-col items-center text-center gap-6 max-w-3xl mx-auto animate-fade-in">
         <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-surface-muted/90 border border-accent/40 text-xs font-semibold text-text-primary shadow-xs backdrop-blur-md">

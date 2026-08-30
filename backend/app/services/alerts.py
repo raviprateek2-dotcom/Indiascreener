@@ -810,6 +810,8 @@ def list_alerts(db: Session, user_id: uuid_module.UUID) -> list[dict]:
             "condition": alert.condition_json,
             "notify_email": alert.notify_email,
             "notify_push": alert.notify_push,
+            "notify_telegram": alert.notify_telegram,
+            "notify_whatsapp": alert.notify_whatsapp,
             "last_triggered_at": (
                 alert.last_triggered_at.isoformat() if alert.last_triggered_at else None
             ),
@@ -862,6 +864,8 @@ def create_alert(
     symbol: str | None = None,
     notify_email: bool = False,
     notify_push: bool = False,
+    notify_telegram: bool = False,
+    notify_whatsapp: bool = False,
     account: Account | None = None,
 ) -> dict:
     """
@@ -919,6 +923,8 @@ def create_alert(
         condition_json=raw_condition,
         notify_email=notify_email,
         notify_push=notify_push,
+        notify_telegram=notify_telegram,
+        notify_whatsapp=notify_whatsapp,
     )
     db.add(alert)
     db.commit()
@@ -929,6 +935,8 @@ def create_alert(
         "condition": alert.condition_json,
         "notify_email": alert.notify_email,
         "notify_push": alert.notify_push,
+        "notify_telegram": alert.notify_telegram,
+        "notify_whatsapp": alert.notify_whatsapp,
         "last_triggered_at": None,
     }
 

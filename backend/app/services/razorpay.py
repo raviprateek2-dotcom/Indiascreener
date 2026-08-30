@@ -58,6 +58,13 @@ CYCLE_PLANS: dict[str, tuple[str, int]] = {
 # NEVER taken from the client. In paise.
 LIFETIME_PRICE_PAISE = 1_100_000  # ₹11,000
 
+# Headline recurring price (monthly), in rupees. The authoritative amount a
+# monthly subscriber is billed lives in the Razorpay plan, but revenue
+# reporting needs a rupee figure without a Razorpay round-trip, so it is
+# mirrored here as the single source of truth for MRR maths.
+MONTHLY_PRICE_INR = 299
+LIFETIME_PRICE_INR = LIFETIME_PRICE_PAISE // 100  # ₹11,000
+
 
 def create_subscription(account: Any, cycle: str = "monthly") -> dict | None:
     """Create a Razorpay subscription for the given billing cycle.

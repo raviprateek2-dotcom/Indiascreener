@@ -37,6 +37,7 @@ import { Delta } from "@/components/Delta";
 import { MarketHeatmap } from "@/components/MarketHeatmap";
 import { MarketPulse } from "@/components/MarketPulse";
 import { NewsBriefing } from "@/components/NewsBriefing";
+import { DataTable } from "@/components/DataTable";
 import { Observations } from "@/components/Observations";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { PeerComparison } from "@/components/PeerComparison";
@@ -227,6 +228,34 @@ describe("accessibility (axe) — Prompt 19.9", () => {
         peers={[makePeer()]}
         industry="Information Technology"
         percentiles={[makePeerPercentile()]}
+      />,
+    );
+    expect(await axe(container, AXE_OPTIONS)).toHaveNoViolations();
+  });
+
+  // DataTable is the core table primitive behind the screener, compare,
+  // funds, and most product surfaces — locking its a11y (semantic
+  // <table>/<th scope>/sortable-header buttons/sr-only caption) here
+  // guards every data page that inherits it against a regression.
+  it("DataTable (semantic table, sortable headers, sr-only caption)", async () => {
+    const columns = [
+      { key: "symbol", header: "Symbol" },
+      { key: "roe", header: "ROE", align: "right" as const, sortable: true },
+      { key: "pe", header: "P/E", align: "right" as const },
+    ];
+    const data = [
+      { symbol: "TCS", roe: 45.2, pe: 28.1 },
+      { symbol: "INFY", roe: 31.0, pe: 24.5 },
+    ];
+    const { container } = render(
+      <DataTable
+        columns={columns}
+        data={data}
+        caption="Sample screening results"
+        keyExtractor={(r) => r.symbol}
+        onSort={() => {}}
+        sortColumn="roe"
+        sortDirection="desc"
       />,
     );
     expect(await axe(container, AXE_OPTIONS)).toHaveNoViolations();

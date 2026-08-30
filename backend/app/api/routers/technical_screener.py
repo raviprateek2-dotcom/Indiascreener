@@ -57,22 +57,38 @@ class ScannerRunResponse(BaseModel):
     disclaimer: str
 
 
-# Candlestick scanners are hidden from the UI: their predicates read per-day
-# open/high/low, which the snapshot never carries (the Bhavcopy OHLC ingest has
-# never populated market_data.price_history.open — see technical_scanners.py's
-# own note), so they can only ever return 0 matches. Exposing a scanner that
-# always finds nothing is worse than not offering it. Re-enable by clearing
-# this set once OHLC is actually populated (verify: a non-null max(open) in
-# price_history) — the predicates themselves are correct and need no change.
-_HIDDEN_SCANNER_CATEGORIES = frozenset({"candlestick"})
+# Candlestick scanners read per-day open/high/low (and the 2-day patterns —
+# engulfing, harami — read the prior day's OHLC too). The pipeline is correct:
+# the Bhavcopy OHLC ingest fills price_history.open/high/low and the snapshot
+# carries them as open/prev_open. But if that ingest hasn't run on consecutive
+# days, those fields are null and the predicates can only return 0. So rather
+# than a static hide, gate the whole candlestick category on the data actually
+# being present — self-healing: the scanners appear once OHLC lands and hide if
+# it goes stale, so a user is never offered a scanner that can only find nothing.
+_CANDLESTICK_CATEGORY = "candlestick"
+
+
+def _candlestick_data_available(db: Session) -> bool:
+    """True when the cached snapshot carries prior-day OHLC on a meaningful
+    fraction of rows — enough for both the single-day and 2-day candlestick
+    predicates to work. `prev_open` implies `open` is populated too, so this
+    one check covers the whole category."""
+    rows, _ = get_cached_snapshot(db)
+    if not rows:
+        return False
+    with_prev_ohlc = sum(1 for r in rows if r.get("prev_open") is not None)
+    # A handful of incidental values shouldn't flip the gate on; require a
+    # quarter of the universe (or at least 50 rows) to carry prior-day OHLC.
+    return with_prev_ohlc >= max(50, len(rows) // 4)
 
 
 @router.get("/scanners", response_model=list[ScannerPublic])
-def list_scanners() -> list[ScannerPublic]:
+def list_scanners(db: Session = Depends(get_db)) -> list[ScannerPublic]:
+    include_candlestick = _candlestick_data_available(db)
     return [
         ScannerPublic(slug=s.slug, name=s.name, description=s.description, category=s.category)
         for s in SCANNERS
-        if s.category not in _HIDDEN_SCANNER_CATEGORIES
+        if include_candlestick or s.category != _CANDLESTICK_CATEGORY
     ]
 
 

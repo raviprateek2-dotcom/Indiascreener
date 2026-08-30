@@ -83,24 +83,36 @@ Per-concern columns:
 
 ---
 
-## Inventory 0.5 — async surfaces (states worklist for Phase 2)
-Each must have all four states (loading / empty≠unavailable / error / stale).
+## Phase 2 — States coverage: ✅ VERIFIED STRONG (2026-08-30)
+Audited all 13 async surfaces. Coverage is already excellent — no new changes
+warranted (the one real gap, the landing cold-cache empty state, was fixed in
+P2-1 earlier). Notable: the **screener** has a premium empty state (shows the
+binding constraint + a value that would match — `empty_state_hint`), `/discover`
+a composed "be the first" empty, admin delegates loading/error to per-panel
+props. `KeyMetricsHeader` needs no loading state (renders SSR `initialKeyMetrics`
+immediately); `BacktestChart` handles empty ("Not enough data to chart").
+Decision: NOT adding cold-cache handling to the screener — it would
+over-engineer a rare, self-healing edge on an already-premium component
+(`StaleDataBanner` deliberately stays silent on a null timestamp — tested).
+
+## Inventory 0.5 — async surfaces (Phase 2 verification)
+loading / empty≠unavailable / error / stale (➖ = not applicable to this surface).
 
 | Component / route | loading | empty | error | stale |
 |---|---|---|---|---|
-| `app/screener/page.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
-| `app/portfolio/page.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
-| `app/watchlist/page.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
-| `app/alerts/page.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
-| `app/discover/page.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
-| `app/my-screens/page.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
-| `app/admin/page.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
+| `app/screener/page.tsx` | ✅ | ✅ premium | ✅ | ✅ |
+| `app/portfolio/page.tsx` | ✅ | ✅ | ✅ | ➖ |
+| `app/watchlist/page.tsx` | ✅ | ✅ | ✅ | ✅ |
+| `app/alerts/page.tsx` | ✅ | ✅ | ✅ | ➖ |
+| `app/discover/page.tsx` | ✅ | ✅ | ✅ | ➖ |
+| `app/my-screens/page.tsx` | ✅ | ✅ | ✅ | ➖ |
+| `app/admin/page.tsx` | ✅ per-panel | ✅ per-panel | ✅ per-panel | ➖ |
 | `components/home/LandingScreenerPreview.tsx` | ✅ | ✅ | ✅ | ✅ |
-| `components/ScreenerLiveDemo.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
-| `components/backtest/BacktestStudio.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
-| `components/TechnicalScannersPanel.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
-| `components/CompanyActions.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
-| `components/KeyMetricsHeader.tsx` | ⬜ | ⬜ | ⬜ | ⬜ |
+| `components/ScreenerLiveDemo.tsx` | ✅ | ✅ | ✅ | ➖ |
+| `components/backtest/BacktestStudio.tsx` | ✅ | ✅ chart-empty | ✅ | ➖ |
+| `components/TechnicalScannersPanel.tsx` | ✅ | ✅ | ✅ | ➖ |
+| `components/CompanyActions.tsx` | ✅ | ✅ | ✅ | ➖ |
+| `components/KeyMetricsHeader.tsx` | ➖ SSR fallback | ➖ | ✅ | ➖ |
 
 ## Inventory 0.6 — hardcoded-hex triage (Phase 5)
 The token system is clean; only 7 files carry literal hex, and most are legitimate

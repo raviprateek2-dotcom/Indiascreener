@@ -131,9 +131,13 @@ overflow bugs on high-traffic pages, each verified live (overflow → 0):
 - **`/market`: 6px** — the super-investor stats+CTA row was `shrink-0` with a
   redundant `ml-2` → `flex-wrap`, dropped `ml-2`, and fixed a hardcoded
   `text-white` → `text-accent-contrast` token. (`SuperInvestorTracker.tsx`)
-- Verified clean (0 overflow): `/screener`, `/compare`, `/funds`,
-  `/commodities`. Wide tables consistently use `scroll-momentum-x` /
-  `overflow-x-auto` containers — no body overflow.
+- Verified clean at 375px (0 overflow) — 16 routes swept: `/screener`,
+  `/compare`, `/funds`, `/funds/overlap`, `/commodities`, `/pricing`,
+  `/backtest`, `/scanners`, `/discover`, `/calculators/sip`,
+  `/learn/[slug]`, `/about`, `/portfolio`, plus the 3 fixed above. Wide
+  tables consistently use `scroll-momentum-x` / `overflow-x-auto` containers.
+  The extended sweep found no bugs beyond the 3 fixed — responsive
+  foundation is solid.
 
 ## Phase 2 — States coverage: ✅ VERIFIED STRONG (2026-08-30)
 Audited all 13 async surfaces. Coverage is already excellent — no new changes

@@ -57,11 +57,22 @@ class ScannerRunResponse(BaseModel):
     disclaimer: str
 
 
+# Candlestick scanners are hidden from the UI: their predicates read per-day
+# open/high/low, which the snapshot never carries (the Bhavcopy OHLC ingest has
+# never populated market_data.price_history.open — see technical_scanners.py's
+# own note), so they can only ever return 0 matches. Exposing a scanner that
+# always finds nothing is worse than not offering it. Re-enable by clearing
+# this set once OHLC is actually populated (verify: a non-null max(open) in
+# price_history) — the predicates themselves are correct and need no change.
+_HIDDEN_SCANNER_CATEGORIES = frozenset({"candlestick"})
+
+
 @router.get("/scanners", response_model=list[ScannerPublic])
 def list_scanners() -> list[ScannerPublic]:
     return [
         ScannerPublic(slug=s.slug, name=s.name, description=s.description, category=s.category)
         for s in SCANNERS
+        if s.category not in _HIDDEN_SCANNER_CATEGORIES
     ]
 
 

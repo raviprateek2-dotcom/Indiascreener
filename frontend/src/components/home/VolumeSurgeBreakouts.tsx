@@ -69,7 +69,7 @@ export function VolumeSurgeBreakouts({ items = DEFAULT_VOLUME_SURGES }: VolumeSu
           </span>
         </div>
         <Link
-          href="/screener?preset=volume_surge"
+          href="/screener?preset=52w-breakout-with-volume"
           className="text-xs font-medium text-accent hover:underline press-scale"
         >
           View all volume breakouts →

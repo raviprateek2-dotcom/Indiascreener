@@ -105,14 +105,19 @@ def test_list_scanners_returns_all(client: TestClient) -> None:
     response = client.get("/screener/technical/scanners")
     assert response.status_code == 200
     scanners = response.json()
-    assert len(scanners) >= 11
     slugs = {s["slug"] for s in scanners}
+    # The working technical scanners are exposed.
     assert "golden-cross" in slugs
     assert "rsi-oversold" in slugs
     assert "near-52wk-high" in slugs
-    assert "doji" in slugs
-    assert "bullish-engulfing" in slugs
-    assert "hammer" in slugs
+    assert "volume-spike" in slugs
+    # Candlestick scanners are hidden until the OHLC pipeline actually
+    # populates open/high/low — their predicates can only return 0 otherwise.
+    # See technical_screener._HIDDEN_SCANNER_CATEGORIES.
+    assert "doji" not in slugs
+    assert "bullish-engulfing" not in slugs
+    assert "hammer" not in slugs
+    assert all(s["category"] != "candlestick" for s in scanners)
 
 
 def test_run_unknown_scanner_returns_404(client: TestClient) -> None:

@@ -83,6 +83,33 @@ Per-concern columns:
 
 ---
 
+## Phase 5 — Design system / tokens: ✅ VERIFIED CLEAN (2026-08-30)
+**Zero** arbitrary-hex color classes (`bg-[#…]` etc.). `PriceChart` sources
+colors via `tokenColor()`; `IndiRadarScorecard` uses CSS-var-with-fallback;
+`TheScreenerMark` is a brand logo (fixed colors, correctly not theme-shifting).
+Only 3 arbitrary radii and 44 arbitrary-px spacings — intentional micro-
+adjustments, not drift (the skill warns against consolidating intentional
+values). The one real token fix (`text-white` → `text-accent-contrast`) was
+done in Phase 4. No changes needed.
+
+## Phase 6 — Marketing anti-slop: ✅ VERIFIED CLEAN (2026-08-30)
+Eyebrows disciplined (landing 1/8, about 0/5, pricing 1) — all under the
+ceil(sections/3) cap. **Zero** AI-cliché copy ("Elevate/Seamless/Unleash/
+Next-Gen/Game-changer/Delve/tapestry…") across marketing + content surfaces.
+Disclaimers present (Phase 1). No slop to fix.
+
+## Phase 7 — Performance: ✅ ALREADY OPTIMAL (2026-08-30)
+Sentry client is already minimally configured — `tracesSampleRate: 0`, no
+Replay ("not installed"), `sendDefaultPii: false`, debug logging tree-shaken
+(`webpack.treeshake.removeDebugLogging` in next.config). The ~161 KB is the
+irreducible base @sentry/nextjs SDK; `bundleSizeOptimizations.excludeTracing`
+is unsafe here (breaks the `onRouterTransitionStart` nav hook Next requires),
+so the earlier "~40–50 KB trim" is NOT available. Heavy widgets already
+lazy-load (`ClientDynamicComponents`); CWV runs via CI Lighthouse
+(`quality.yml`); bundle budget enforced in `ci.yml`.
+**OPEN (product decision, not a code fix):** keep Sentry error monitoring at
+161 KB, or move to a lighter tracker / remove it. Your call.
+
 ## Phase 3 — Accessibility: ✅ STRONG + gap closed (2026-08-30)
 Route gate passes 10/10 (Tier-1); globals.css has a comprehensive
 prefers-reduced-motion reset; the component axe suite covers the hard

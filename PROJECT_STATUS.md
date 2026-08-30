@@ -9560,3 +9560,31 @@ disclaimers, CWV-via-prod-build). Invoke on any UI work.
    `npm install` (in frontend/) or the pre-commit tsc/eslint hooks break.
 4. **CWV numbers** still need a real Lighthouse run — happens in CI (quality.yml)
    or staging; can't be measured from the dev container.
+
+---
+
+## Design-quality campaign — COMPLETE (2026-08-30)
+
+All 8 phases done (see `docs/DESIGN_QUALITY_TRACKER.md`). The product is
+already well-built — most phases confirmed strong; the real wins were the CI
+rails and Phase 4's responsive bugs.
+
+- **Phase 0 rails:** CI bundle budget (ci.yml) + quality.yml (route axe /
+  visual-regression / Lighthouse CWV) + dev-build guard + trackers.
+- **Phase 1 compliance:** swept 35 routes; fixed `/my-screens` disclaimer;
+  no fabricated data anywhere.
+- **Phase 2 states:** verified strong (screener has premium binding-constraint
+  empty state; every surface covered). No changes needed.
+- **Phase 3 a11y:** route gate 10/10, comprehensive reduced-motion; added a
+  `DataTable` axe test (the one gap).
+- **Phase 4 responsive:** fixed **3 real mobile body-overflow bugs** —
+  home 131px (`w-full`), stock dossier 104px (`flex-wrap`), market 6px
+  (`flex-wrap` + token). Verified live at 375px.
+- **Phases 5–7:** design tokens clean (0 arbitrary-hex), 0 AI-cliché copy,
+  Sentry already optimally trimmed.
+
+**OPEN:**
+1. Seed visual baselines once via the Quality Gate workflow
+   (`update_snapshots=true`) — only Ravi can trigger GitHub Actions.
+2. Product decision: keep Sentry (161 KB) or lighter tracker.
+3. Real CWV numbers land on the next CI run of quality.yml.

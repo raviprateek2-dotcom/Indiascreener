@@ -1615,6 +1615,57 @@ export type BulkBlockDealsResponse = {
   disclaimer: string;
 };
 
+export type InsiderTradeRecord = {
+  id: string;
+  symbol: string;
+  company_name: string;
+  date: string;
+  person_name: string;
+  person_category:
+    | "Promoter"
+    | "Promoter Group"
+    | "Director"
+    | "KMP"
+    | "Designated Person"
+    | "Relative";
+  transaction_type:
+    | "BUY"
+    | "SELL"
+    | "PLEDGE_CREATE"
+    | "PLEDGE_REVOKE"
+    | "PLEDGE_INVOKE"
+    | "ESOP_EXERCISE"
+    | "GIFT"
+    | "OPEN_OFFER";
+  mode_of_acquisition:
+    | "Market Purchase"
+    | "Market Sale"
+    | "Off Market"
+    | "Preferential Offer"
+    | "ESOP"
+    | "Pledge Creation"
+    | "Pledge Revocation";
+  quantity: number;
+  trade_price: number;
+  total_value_lakhs: number;
+  pre_transaction_stake_pct: number;
+  post_transaction_stake_pct: number;
+  net_delta_pct: number;
+  is_high_conviction_signal: boolean;
+  exchange: "NSE" | "BSE";
+};
+
+export type DeliveryVolumePoint = {
+  date: string;
+  traded_quantity: number;
+  delivery_quantity: number;
+  delivery_pct: number;
+  delivery_ma_5d: number;
+  delivery_ma_20d: number;
+  volume_ma_20d: number;
+  is_institutional_accumulation: boolean;
+};
+
 export type SuperInvestorHolding = {
   symbol: string;
   company_name: string;

@@ -40,6 +40,9 @@ import { PriceChart } from "@/components/ClientDynamicComponents";
 import { FinancialsTable } from "@/components/FinancialsTable";
 import { DuPontBreakdown } from "@/components/DuPontBreakdown";
 import { ShareholdingTrend } from "@/components/ShareholdingTrend";
+import { InsiderTradingTracker } from "@/components/InsiderTradingTracker";
+import { DeliveryVolumeOverlay } from "@/components/DeliveryVolumeOverlay";
+import { extractInsiderTrades, computeDeliveryVolumeSeries } from "@/lib/insiderAndDelivery";
 import { ValuationHistory } from "@/components/ValuationHistory";
 
 interface SectionConfig {
@@ -407,6 +410,14 @@ export const StockDetailDossier = memo(function StockDetailDossier({
   analyst?: AnalystSummaryResponse | null;
   forecasts?: ForecastsResponse | null;
 }) {
+  const insiderTrades = useMemo(() => {
+    return extractInsiderTrades(company);
+  }, [company]);
+
+  const deliverySeries = useMemo(() => {
+    return computeDeliveryVolumeSeries(priceSeries?.prices || []);
+  }, [priceSeries?.prices]);
+
   return (
     <div className="w-full flex flex-col gap-6 pt-1">
       {/* Sticky Top Navigation Bar (Isolated Scroll Handler) */}
@@ -621,6 +632,22 @@ export const StockDetailDossier = memo(function StockDetailDossier({
         {/* ============================================================ */}
         <section id="shareholding" className="scroll-mt-20 flex flex-col gap-5 pt-4 border-t border-border/60">
           <ShareholdingTrend shareholding={company.shareholding} />
+
+          {/* Delivery Volume Accumulation Overlay */}
+          <DeliveryVolumeOverlay
+            data={deliverySeries}
+            symbol={company.symbol}
+            companyName={company.name}
+          />
+
+          {/* SEBI SAST & PIT Insider Trading Activity */}
+          {insiderTrades.length > 0 && (
+            <InsiderTradingTracker
+              trades={insiderTrades}
+              symbol={company.symbol}
+              companyName={company.name}
+            />
+          )}
 
           {/* Educational Retention Backlink */}
           <div className="flex items-center justify-between p-3 rounded-xl bg-accent/5 border border-accent/20 text-xs">

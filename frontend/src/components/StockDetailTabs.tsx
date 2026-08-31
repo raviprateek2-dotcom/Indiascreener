@@ -38,6 +38,9 @@ import {
   ShareholdingTrend,
   ValuationHistory,
 } from "@/components/ClientDynamicComponents";
+import { InsiderTradingTracker } from "@/components/InsiderTradingTracker";
+import { DeliveryVolumeOverlay } from "@/components/DeliveryVolumeOverlay";
+import { extractInsiderTrades, computeDeliveryVolumeSeries } from "@/lib/insiderAndDelivery";
 
 export type TabId = "overview" | "valuation" | "analyst" | "forensics" | "financials" | "shareholding" | "corporate" | "news";
 
@@ -262,6 +265,18 @@ export function StockDetailTabs({
           className={activeTab === "shareholding" ? "flex flex-col gap-8 animate-fade-in" : "hidden"}
         >
           <ShareholdingTrend shareholding={company.shareholding} />
+          <DeliveryVolumeOverlay
+            data={computeDeliveryVolumeSeries(priceSeries?.prices || [])}
+            symbol={company.symbol}
+            companyName={company.name}
+          />
+          {extractInsiderTrades(company).length > 0 && (
+            <InsiderTradingTracker
+              trades={extractInsiderTrades(company)}
+              symbol={company.symbol}
+              companyName={company.name}
+            />
+          )}
         </div>
 
         {/* 6. Corporate Actions & Filings Tab */}

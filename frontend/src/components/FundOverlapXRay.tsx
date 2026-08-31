@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { Download } from "lucide-react";
 import { formatPercent } from "@/lib/format";
 import { createStockSlug } from "@/lib/slugify";
 
@@ -197,7 +198,7 @@ export function FundOverlapXRay() {
         <div>
           <div className="flex items-center gap-2">
             <span className="font-display text-base sm:text-lg font-bold text-text-primary" id="fund-overlap-heading">
-              🔬 Mutual Fund Portfolio Overlap &amp; Factor X-Ray
+              Mutual Fund Portfolio Overlap &amp; Factor X-Ray
             </span>
             <span className="rounded-full bg-accent/10 border border-accent/20 px-2.5 py-0.5 text-xs text-accent font-mono font-semibold">
               Holding Overlap Studio
@@ -227,9 +228,10 @@ export function FundOverlapXRay() {
           <button
             type="button"
             onClick={handleExportCsv}
-            className="px-3 py-1.5 rounded-lg border border-border bg-surface text-xs font-semibold text-text-secondary hover:text-text-primary hover:border-text-secondary/40 transition-colors whitespace-nowrap ml-1"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-surface text-xs font-semibold text-text-secondary hover:text-text-primary hover:border-text-secondary/40 transition-colors whitespace-nowrap ml-1"
           >
-            📥 Export CSV
+            <Download className="w-3.5 h-3.5" />
+            Export CSV
           </button>
         </div>
       </div>

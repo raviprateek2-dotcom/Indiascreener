@@ -78,14 +78,14 @@ export function MessagingChannelsCard() {
       <ChannelRow
         name="Telegram"
         state={channels.telegram}
-        notConfiguredNote="Telegram delivery isn’t switched on yet — you can link your account now and it’ll start working once it is."
+        notConfiguredNote="Telegram delivery isn’t switched on yet, but you can link your account now and it will start working once enabled."
         onUnlink={() => save("telegram", { clear_telegram: true })}
         unlinking={saving === "telegram"}
       >
         <p className="text-label text-text-secondary">
           Open Telegram, message your alerts bot, then send it{" "}
           <code className="rounded bg-elevated px-1">/start</code>. It replies with your numeric
-          chat ID — paste it here.
+          chat ID, then paste it here.
         </p>
         <div className="flex flex-wrap gap-2">
           <input
@@ -110,7 +110,7 @@ export function MessagingChannelsCard() {
       <ChannelRow
         name="WhatsApp"
         state={channels.whatsapp}
-        notConfiguredNote="WhatsApp delivery is a paid channel we’re rolling out gradually — link your number now and it’ll activate when we switch it on."
+        notConfiguredNote="WhatsApp delivery is being rolled out gradually; link your number now and it will activate when enabled."
         onUnlink={() => save("whatsapp", { clear_whatsapp: true })}
         unlinking={saving === "whatsapp"}
       >

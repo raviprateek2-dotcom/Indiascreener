@@ -51,7 +51,7 @@ function ComparisonRow({ entry }: { entry: FundCategoryComparisonEntry }) {
         </span>
       </div>
       <p className="text-label text-text-secondary">
-        Beats {entry.percentile.toFixed(0)}% of {entry.peer_count} category peers — median{" "}
+        Beats {entry.percentile.toFixed(0)}% of {entry.peer_count} category peers · category median{" "}
         {formatValue(entry.peer_median)}
       </p>
     </li>
@@ -116,7 +116,7 @@ export default async function FundDetailPage({ params }: PageProps) {
       {fund.category_comparison.length > 0 ? (
         <section className="flex flex-col gap-3 pt-8" aria-labelledby="comparison-heading">
           <h2 id="comparison-heading" className="font-display text-card-heading text-text-primary">
-            Compared to category — {fund.scheme_type}
+            Compared to category: {fund.scheme_type}
           </h2>
           <ul className="flex flex-col">
             {fund.category_comparison.map((entry) => (

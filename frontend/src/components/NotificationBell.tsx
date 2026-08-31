@@ -20,6 +20,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { Bell } from "lucide-react";
 
 import { Popover } from "./Popover";
 import { useSession } from "./SessionProvider";
@@ -114,9 +115,7 @@ export function NotificationBell() {
     <Popover
       trigger={
         <span className="relative inline-flex h-6 w-6 items-center justify-center">
-          <span aria-hidden="true" className="text-body">
-            🔔
-          </span>
+          <Bell className="h-4 w-4 text-text-primary" />
           {unreadCount > 0 ? (
             <span
               role="text"

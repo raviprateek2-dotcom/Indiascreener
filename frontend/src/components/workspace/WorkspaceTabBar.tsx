@@ -1,15 +1,27 @@
 "use client";
 
 import React, { useRef } from "react";
+import {
+  TrendingUp,
+  Coins,
+  SlidersHorizontal,
+  BarChart3,
+  Landmark,
+  Globe,
+  Plus,
+  X,
+  Layers,
+} from "lucide-react";
 import { useWorkspaceTabs, WorkspaceTab } from "./WorkspaceTabsContext";
 
-function getTabIcon(tab: WorkspaceTab) {
-  if (tab.iconType === "stock") return "📈";
-  if (tab.iconType === "commodity") return "🪙";
-  if (tab.iconType === "screen") return "⚡";
-  if (tab.iconType === "compare") return "📊";
-  if (tab.iconType === "fund") return "🏛️";
-  return "🌐";
+function renderTabIcon(tab: WorkspaceTab) {
+  const cls = "w-3 h-3 shrink-0";
+  if (tab.iconType === "stock") return <TrendingUp className={cls} />;
+  if (tab.iconType === "commodity") return <Coins className={cls} />;
+  if (tab.iconType === "screen") return <SlidersHorizontal className={cls} />;
+  if (tab.iconType === "compare") return <BarChart3 className={cls} />;
+  if (tab.iconType === "fund") return <Landmark className={cls} />;
+  return <Globe className={cls} />;
 }
 
 export function WorkspaceTabBar() {
@@ -79,7 +91,7 @@ export function WorkspaceTabBar() {
                   <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-accent via-series-2 to-series-4 rounded-t-sm" />
                 )}
 
-                <span className="text-xs shrink-0">{getTabIcon(tab)}</span>
+                <span className="shrink-0 flex items-center">{renderTabIcon(tab)}</span>
 
                 <span className="truncate max-w-[120px] font-mono">
                   {tab.title}
@@ -100,14 +112,14 @@ export function WorkspaceTabBar() {
                       e.stopPropagation();
                       closeTab(tab.id);
                     }}
-                    className={`ml-1 flex items-center justify-center h-4 w-4 rounded-full text-[11px] leading-none transition-colors ${
+                    className={`ml-1 flex items-center justify-center h-4 w-4 rounded-full transition-colors ${
                       isActive
                         ? "text-text-secondary hover:bg-elevated hover:text-text-primary"
                         : "opacity-0 group-hover:opacity-100 text-text-secondary hover:bg-surface hover:text-text-primary"
                     }`}
                     title="Close Tab (Middle-click)"
                   >
-                    ×
+                    <X className="w-2.5 h-2.5" />
                   </button>
                 )}
               </div>
@@ -118,10 +130,10 @@ export function WorkspaceTabBar() {
           <button
             type="button"
             onClick={handleOpenSearch}
-            className="flex items-center justify-center h-6 w-6 rounded-md border border-border/60 bg-surface/60 hover:bg-elevated text-text-secondary hover:text-text-primary text-xs transition-colors shrink-0"
+            className="flex items-center justify-center h-6 w-6 rounded-md border border-border/60 bg-surface/60 hover:bg-elevated text-text-secondary hover:text-text-primary transition-colors shrink-0"
             title="Open Stock or Page in New Tab (⌘K)"
           >
-            +
+            <Plus className="w-3 h-3" />
           </button>
         </div>
 
@@ -150,10 +162,10 @@ export function WorkspaceTabBar() {
           <button
             type="button"
             onClick={toggleTabMode}
-            className="text-[10px] px-1.5 py-0.5 rounded text-text-secondary hover:text-text-primary transition-colors"
+            className="text-[10px] p-1 rounded text-text-secondary hover:text-text-primary hover:bg-surface transition-colors"
             title="Toggle Tab Bar"
           >
-            📑
+            <Layers className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>

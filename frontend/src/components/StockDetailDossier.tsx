@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState, useMemo, useCallback, memo } from "react";
 import Link from "next/link";
+import { Copy, Check, Calculator, Target, Search, BarChart3, TrendingUp, Landmark, Newspaper } from "lucide-react";
 import type {
   CompanyDetail,
   PriceSeries,
@@ -319,10 +320,14 @@ function StickyStockDossierNavbar({
           <button
             type="button"
             onClick={handleCopySummary}
-            className="inline-flex items-center gap-1 rounded border border-border bg-surface px-2.5 py-1 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors press-scale"
+            className="inline-flex items-center gap-1.5 rounded border border-border bg-surface px-2.5 py-1 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors press-scale"
             title="Copy Stock Research Summary to Clipboard"
           >
-            <span>{copied ? "✓" : "📋"}</span>
+            {copied ? (
+              <Check className="w-3.5 h-3.5 text-gain-strong" />
+            ) : (
+              <Copy className="w-3.5 h-3.5 text-text-secondary" />
+            )}
             <span>{copied ? "Copied!" : "Copy Summary"}</span>
           </button>
           <ExportExcelButton symbol={company.symbol} />
@@ -419,7 +424,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
         <section id="overview" className="scroll-mt-20 flex flex-col gap-5">
           <div className="flex items-center justify-between border-b border-border/70 pb-2">
             <div className="flex items-center gap-2">
-              <span className="text-base">📌</span>
+              <TrendingUp className="w-5 h-5 text-accent" />
               <h2 className="font-display text-lg sm:text-xl font-bold text-text-primary">
                 Overview &amp; Live Price Chart
               </h2>
@@ -476,7 +481,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
         <section id="valuation" className="scroll-mt-20 flex flex-col gap-5 pt-4 border-t border-border/60">
           <div className="flex items-center justify-between border-b border-border/70 pb-2">
             <div className="flex items-center gap-2">
-              <span className="text-base">💎</span>
+              <Calculator className="w-5 h-5 text-accent" />
               <h2 className="font-display text-lg sm:text-xl font-bold text-text-primary">
                 Intrinsic Valuation Models &amp; DCF Sensitivity
               </h2>
@@ -499,7 +504,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
           {/* Educational Retention Backlink */}
           <div className="flex items-center justify-between p-3 rounded-xl bg-accent/5 border border-accent/20 text-xs">
             <span className="text-text-secondary">
-              💡 New to intrinsic valuation models? Learn how Discounted Cash Flow and Terminal Growth rates work.
+              New to intrinsic valuation models? Learn how Discounted Cash Flow and Terminal Growth rates work.
             </span>
             <Link
               href="/learn/dcf-valuation-and-intrinsic-value"
@@ -524,7 +529,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
         <section id="analyst" className="scroll-mt-20 flex flex-col gap-5 pt-4 border-t border-border/60">
           <div className="flex items-center justify-between border-b border-border/70 pb-2">
             <div className="flex items-center gap-2">
-              <span className="text-base">🎯</span>
+              <Target className="w-5 h-5 text-accent" />
               <h2 className="font-display text-lg sm:text-xl font-bold text-text-primary">
                 Analyst Consensus, Price Targets &amp; Forecasts
               </h2>
@@ -548,7 +553,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
         <section id="forensics" className="scroll-mt-20 flex flex-col gap-5 pt-4 border-t border-border/60">
           <div className="flex items-center justify-between border-b border-border/70 pb-2">
             <div className="flex items-center gap-2">
-              <span className="text-base">🔍</span>
+              <Search className="w-5 h-5 text-accent" />
               <h2 className="font-display text-lg sm:text-xl font-bold text-text-primary">
                 Forensic Accounting Audit &amp; Solvency Risk
               </h2>
@@ -564,7 +569,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
           {/* Educational Retention Backlink */}
           <div className="flex items-center justify-between p-3 rounded-xl bg-accent/5 border border-accent/20 text-xs">
             <span className="text-text-secondary">
-              🛡️ Learn how Piotroski F-Score (9 criteria) and Altman Z-Score detect earnings manipulation and bankruptcy risk.
+              Learn how Piotroski F-Score (9 criteria) and Altman Z-Score detect earnings manipulation and bankruptcy risk.
             </span>
             <Link
               href="/learn/forensic-accounting-beneish-piotroski-altman"
@@ -581,7 +586,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
         <section id="financials" className="scroll-mt-20 flex flex-col gap-5 pt-4 border-t border-border/60">
           <div className="flex items-center justify-between border-b border-border/70 pb-2">
             <div className="flex items-center gap-2">
-              <span className="text-base">📊</span>
+              <BarChart3 className="w-5 h-5 text-accent" />
               <h2 className="font-display text-lg sm:text-xl font-bold text-text-primary">
                 10-Year Financial Statements &amp; DuPont ROE
               </h2>
@@ -600,7 +605,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
           {/* Educational Retention Backlink */}
           <div className="flex items-center justify-between p-3 rounded-xl bg-accent/5 border border-accent/20 text-xs">
             <span className="text-text-secondary">
-              📈 Explore the 3-Stage DuPont Formula: Net Margin × Asset Turnover × Leverage Multiplier.
+              Explore the 3-Stage DuPont Formula: Net Margin × Asset Turnover × Leverage Multiplier.
             </span>
             <Link
               href="/learn/dupont-analysis-5-stage"
@@ -620,7 +625,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
           {/* Educational Retention Backlink */}
           <div className="flex items-center justify-between p-3 rounded-xl bg-accent/5 border border-accent/20 text-xs">
             <span className="text-text-secondary">
-              🏛️ How to interpret Institutional Accumulation: tracking FII &amp; DII shifts before quarterly breakouts.
+              How to interpret Institutional Accumulation: tracking FII &amp; DII shifts before quarterly breakouts.
             </span>
             <Link
               href="/learn/shareholding-patterns-and-pledging"
@@ -637,7 +642,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
         <section id="corporate" className="scroll-mt-20 flex flex-col gap-5 pt-4 border-t border-border/60">
           <div className="flex items-center justify-between border-b border-border/70 pb-2">
             <div className="flex items-center gap-2">
-              <span className="text-base">📅</span>
+              <Landmark className="w-5 h-5 text-accent" />
               <h2 className="font-display text-lg sm:text-xl font-bold text-text-primary">
                 Corporate Actions, Dividends &amp; Capital Changes
               </h2>
@@ -668,7 +673,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
         <section id="news" className="scroll-mt-20 flex flex-col gap-5 pt-4 border-t border-border/60">
           <div className="flex items-center justify-between border-b border-border/70 pb-2">
             <div className="flex items-center gap-2">
-              <span className="text-base">📰</span>
+              <Newspaper className="w-5 h-5 text-accent" />
               <h2 className="font-display text-lg sm:text-xl font-bold text-text-primary">
                 Regulatory Filings &amp; Market Intelligence
               </h2>

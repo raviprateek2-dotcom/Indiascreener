@@ -25,7 +25,7 @@ export function NavChart({ history }: { history: NavPoint[] }) {
   if (history.length < 2) {
     return (
       <p className="text-body text-text-secondary">
-        Not enough NAV history yet to chart — {history.length === 1 ? "1 real day" : "no data"}{" "}
+        Not enough NAV history yet to chart: {history.length === 1 ? "1 real day" : "no data"}{" "}
         recorded so far. More accumulates daily as ingestion runs.
       </p>
     );
@@ -51,7 +51,7 @@ export function NavChart({ history }: { history: NavPoint[] }) {
       {sparse ? (
         <p className="pb-2 text-label text-text-secondary">
           Only {history.length} real day{history.length === 1 ? "" : "s"} of NAV history so
-          far — this fills in as daily ingestion runs, not a fixed chart window.
+          far; this fills in as daily ingestion runs, not a fixed chart window.
         </p>
       ) : null}
       <svg

@@ -222,7 +222,7 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
                       : "text-text-secondary hover:text-text-primary"
                   }`}
                 >
-                  🌊 Wall Street Cash Flow &amp; FCF Cascade
+                  Cash Flow &amp; FCF Cascade
                 </button>
                 <button
                   type="button"
@@ -233,7 +233,7 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
                       : "text-text-secondary hover:text-text-primary"
                   }`}
                 >
-                  📊 Revenue Margin Waterfall
+                  Revenue Margin Waterfall
                 </button>
                 <button
                   type="button"

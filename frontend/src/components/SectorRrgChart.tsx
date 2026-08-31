@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { Target } from "lucide-react";
 import type { SectorItem } from "@/lib/types";
 
 interface SectorRrgChartProps {
@@ -289,7 +290,7 @@ export function SectorRrgChart({ sectors }: SectorRrgChartProps) {
             </div>
           ) : (
             <div className="p-4 rounded-xl border border-dashed border-border bg-surface-muted/30 flex flex-col items-center justify-center text-center gap-2 min-h-[180px]">
-              <span className="text-2xl">🎯</span>
+              <Target className="w-8 h-8 text-text-secondary" />
               <p className="text-xs text-text-secondary font-medium">
                 Hover over any sector dot in the graph to inspect its relative strength, momentum trajectory, and constituent leaders.
               </p>

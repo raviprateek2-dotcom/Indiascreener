@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import { GitCompare } from "lucide-react";
 
 import { EM_DASH, formatIndianCurrencyScaled, formatMetricValue, formatRatio } from "@/lib/format";
 import { createStockSlug } from "@/lib/slugify";
@@ -122,7 +123,7 @@ export function PeerComparison({
               href={compareHref}
               className="inline-flex items-center gap-1.5 rounded-lg border border-accent/40 bg-accent/10 px-3 py-1 text-xs font-bold text-accent hover:bg-accent hover:text-accent-contrast transition-all press-scale"
             >
-              <span>⚡</span>
+              <GitCompare className="w-3.5 h-3.5" />
               <span>Compare Peers in Studio</span>
             </Link>
           )}

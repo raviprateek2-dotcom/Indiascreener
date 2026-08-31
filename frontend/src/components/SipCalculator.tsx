@@ -9,6 +9,7 @@
  */
 
 import { useId, useMemo, useState } from "react";
+import { Download } from "lucide-react";
 import { Disclaimer } from "./Disclaimer";
 import { SipGrowthChart } from "./SipGrowthChart";
 import { formatIndianCurrencyScaled } from "@/lib/format";
@@ -79,7 +80,7 @@ function ModeToggle({ value, onChange }: { value: Mode; onChange: (m: Mode) => v
   const options: { key: Mode; label: string }[] = [
     { key: "sip", label: "SIP (monthly)" },
     { key: "lumpsum", label: "Lumpsum (one-time)" },
-    { key: "target", label: "🎯 Target Wealth Goal" },
+    { key: "target", label: "Target Wealth Goal" },
   ];
   return (
     <div role="tablist" aria-label="Investment mode" className="flex flex-wrap gap-1.5 p-1 rounded-xl bg-surface-muted/30 border border-border/60">
@@ -317,7 +318,7 @@ export function SipCalculator() {
       <div className="p-4 rounded-xl border border-border/70 bg-surface-muted/20 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
           <span className="text-xs font-bold text-text-primary flex items-center gap-1.5">
-            🏛️ FY26 Indian Capital Gains Tax Impact (Sec 112A)
+            FY26 Indian Capital Gains Tax Impact (Sec 112A)
           </span>
           <span className="text-xs text-text-secondary">
             Estimated 12.5% LTCG on equity gains above ₹1.25 Lakh exemption: <strong>{formatIndianCurrencyScaled(estimatedLtcgTax)}</strong>
@@ -346,9 +347,10 @@ export function SipCalculator() {
           <button
             type="button"
             onClick={handleExportCsv}
-            className="px-3 py-1.5 rounded-lg border border-border bg-surface text-xs font-semibold text-text-secondary hover:text-text-primary hover:border-text-secondary/40 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-surface text-xs font-semibold text-text-secondary hover:text-text-primary hover:border-text-secondary/40 transition-colors whitespace-nowrap"
           >
-            📥 Export Schedule CSV
+            <Download className="w-3.5 h-3.5" />
+            Export Schedule CSV
           </button>
         </div>
 

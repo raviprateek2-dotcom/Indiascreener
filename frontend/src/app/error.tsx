@@ -27,7 +27,7 @@ export default function GlobalError({ reset }: { error: Error; reset: () => void
       </h1>
       <p className="text-body text-text-secondary">
         Something went wrong fetching this page&apos;s data. The rest of the
-        site is unaffected — try again, or head back home.
+        site is unaffected; please try again, or head back home.
       </p>
       <div className="flex justify-center gap-3 pt-2">
         <button

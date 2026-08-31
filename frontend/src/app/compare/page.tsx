@@ -7,6 +7,7 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Layers } from "lucide-react";
 
 import { PageHeader } from "@/components/PageHeader";
 import { CompareCompanyPicker } from "@/components/CompareCompanyPicker";
@@ -103,7 +104,7 @@ export default async function ComparePage({ searchParams }: PageProps) {
                     href={`/compare?symbols=${encodeURIComponent(pair.symbols)}`}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-surface text-xs font-semibold text-text-primary hover:bg-elevated hover:border-accent/40 transition-colors press-scale"
                   >
-                    <span>⚡</span>
+                    <Layers className="w-3.5 h-3.5 text-accent" />
                     <span>{pair.label}</span>
                   </Link>
                 ))}

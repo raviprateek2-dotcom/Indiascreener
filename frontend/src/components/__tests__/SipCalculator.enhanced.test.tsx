@@ -36,7 +36,7 @@ describe("SipCalculator Enhanced Component", () => {
     const targetModeBtn = screen.getByRole("tab", { name: /Target Wealth Goal/i });
     fireEvent.click(targetModeBtn);
 
-    expect(screen.getByText("Target Wealth Goal")).toBeInTheDocument();
+    expect(screen.getAllByText("Target Wealth Goal").length).toBeGreaterThan(0);
     expect(screen.getByText(/Required Monthly Contribution:/i)).toBeInTheDocument();
   });
 

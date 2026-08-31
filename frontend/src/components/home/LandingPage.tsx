@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { ShieldCheck, Microscope, TrendingUp } from "lucide-react";
 import { LandingScreenerPreview } from "./LandingScreenerPreview";
 import { Card } from "../Card";
 import { Disclaimer } from "../Disclaimer";
@@ -104,7 +105,7 @@ export function LandingPage({
           <span className="text-text-secondary text-[11px] hidden sm:inline">Institutional Precision for Indian Equities</span>
         </div>
 
-        <h1 className="font-display text-3xl sm:text-5xl font-extrabold text-text-primary tracking-tight leading-tight">
+        <h1 className="font-display text-2xl sm:text-4xl md:text-5xl font-extrabold text-text-primary tracking-tight leading-tight whitespace-nowrap">
           Financial intelligence for{" "}
           <span className="inline-block text-accent underline decoration-accent/40 underline-offset-8 font-extrabold min-w-[130px] text-left sm:text-center">
             {displayedText}
@@ -113,7 +114,7 @@ export function LandingPage({
         </h1>
 
         <p className="text-sm sm:text-base text-text-secondary max-w-2xl leading-relaxed">
-          Because relying on Telegram tips is not an investment strategy 📉❌. Get institutional forensic screening, 10-year audited financials, and zero broker noise.
+          Because relying on Telegram tips is not an investment strategy. Get institutional forensic screening, 10-year audited financials, and zero broker noise.
         </p>
 
         {/* Quick Pulse Stat Badges */}
@@ -179,7 +180,7 @@ export function LandingPage({
       {/* Live Interactive Demo — no signup required */}
       <section className="flex flex-col gap-4">
         <h2 className="font-display text-lg sm:text-xl font-bold text-text-primary">
-          Run a Real Filter — No Signup Required
+          Run a Real Filter · No Signup Required
         </h2>
         <ScreenerLiveDemo />
       </section>
@@ -190,7 +191,7 @@ export function LandingPage({
       <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Card variant="default" padding="lg" className="flex flex-col gap-3">
           <div className="w-10 h-10 rounded-lg bg-gain/10 text-gain flex items-center justify-center font-bold text-lg">
-            🛡️
+            <ShieldCheck className="w-5 h-5" />
           </div>
           <h3 className="font-display text-lg font-bold text-text-primary">
             Zero Sponsored Tips
@@ -204,7 +205,7 @@ export function LandingPage({
 
         <Card variant="default" padding="lg" className="flex flex-col gap-3">
           <div className="w-10 h-10 rounded-lg bg-accent/10 text-accent flex items-center justify-center font-bold text-lg">
-            🔬
+            <Microscope className="w-5 h-5" />
           </div>
           <h3 className="font-display text-lg font-bold text-text-primary">
             Institutional Forensic Audits
@@ -218,7 +219,7 @@ export function LandingPage({
 
         <Card variant="default" padding="lg" className="flex flex-col gap-3">
           <div className="w-10 h-10 rounded-lg bg-info/10 text-info flex items-center justify-center font-bold text-lg">
-            ⚡
+            <TrendingUp className="w-5 h-5" />
           </div>
           <h3 className="font-display text-lg font-bold text-text-primary">
             Sector Rotation Intelligence
@@ -307,7 +308,7 @@ export function LandingPage({
         </h2>
         <p className="text-xs sm:text-sm text-text-secondary max-w-md">
           Screen 1,000+ NSE and BSE companies with the same fundamental, forensic, and
-          DuPont tools used throughout this page — free to start.
+          DuPont tools used throughout this page, free to start.
         </p>
         <Link
           href="/signup"

@@ -23,7 +23,7 @@ export default function ContactPage() {
         <section className="flex flex-col gap-3">
           <h2 className="font-display text-section-heading text-text-primary">Email</h2>
           <p>
-            For anything — support, billing, feedback, or a bug — write to{" "}
+            For support, billing, feedback, or bug reports, write to{" "}
             <a href="mailto:support@thescreener.in" className="text-text-primary underline decoration-accent underline-offset-4">
               support@thescreener.in
             </a>
@@ -46,7 +46,7 @@ export default function ContactPage() {
           <h2 className="font-display text-section-heading text-text-primary">Data corrections</h2>
           <p>
             All figures are aggregated from public exchange filings and market data. If a number looks wrong for a
-            company, tell us the ticker and what you expected — we verify against source and correct genuine errors.
+            company, tell us the ticker and what you expected; we verify against source and correct genuine errors.
             Note that this is informational data, not investment advice.
           </p>
         </section>

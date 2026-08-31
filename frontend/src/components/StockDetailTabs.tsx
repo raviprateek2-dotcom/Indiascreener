@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { FileSpreadsheet } from "lucide-react";
 import type {
   CompanyDetail,
   PriceSeries,
@@ -149,7 +150,8 @@ export function StockDetailTabs({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-surface text-text-primary text-xs font-semibold hover:bg-elevated transition-all"
             title="Download 10-Year Financial Statements and DCF valuation model in Excel (.xlsx)"
           >
-            <span>📊</span> 10Y Excel Model (.xlsx)
+            <FileSpreadsheet className="w-3.5 h-3.5 text-accent" />
+            <span>10Y Excel Model (.xlsx)</span>
           </a>
           <FactsheetModal company={company} forensics={forensics} valuation={valuationModels} />
         </div>

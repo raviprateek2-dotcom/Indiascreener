@@ -80,7 +80,7 @@ export function FactorBubbleMatrix({ data }: FactorBubbleMatrixProps) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/40 pb-3">
         <div className="flex items-center gap-2">
           <span className="font-display text-base font-semibold text-text-primary">
-            🎯 2D Factor Bubble Matrix Visualizer
+            2D Factor Bubble Matrix Visualizer
           </span>
           <span className="rounded bg-accent/10 px-2 py-0.5 text-xs text-accent font-mono">
             {validPoints.length} plotted

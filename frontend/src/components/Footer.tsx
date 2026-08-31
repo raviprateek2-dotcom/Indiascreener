@@ -98,7 +98,7 @@ export function Footer() {
           <div className="flex flex-col gap-4 sm:col-span-2">
             <TheScreenerLogo size="lg" />
             <p className="text-body text-text-secondary leading-relaxed text-xs sm:text-sm max-w-sm">
-              The next-generation financial terminal for Indian equity markets. 10-year financials, 5-stage DuPont ROE decomposition, forensic accounting, and intrinsic DCF models — engineered with zero broker noise.
+              The next-generation financial terminal for Indian equity markets. 10-year financials, 5-stage DuPont ROE decomposition, forensic accounting, and intrinsic DCF models, engineered with zero broker noise.
             </p>
             <div className="flex items-center gap-3 pt-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gain/10 text-gain-strong text-xs font-semibold border border-gain/20">

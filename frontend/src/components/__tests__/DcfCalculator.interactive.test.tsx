@@ -65,14 +65,14 @@ describe("DcfCalculator Interactive", () => {
     const data = makeMockValuationData();
     render(<DcfCalculator initialData={data} symbol="RELIANCE" />);
 
-    const conservativeBtn = screen.getByText(/🛡️ Conservative/i);
+    const conservativeBtn = screen.getByText(/Conservative/i);
     fireEvent.click(conservativeBtn);
 
     // WACC should become 13.0% and Growth should become 8.0%
     expect(screen.getAllByText("13.0%").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("8.0%").length).toBeGreaterThanOrEqual(1);
 
-    const aggressiveBtn = screen.getByText(/🚀 Aggressive/i);
+    const aggressiveBtn = screen.getByText(/Aggressive/i);
     fireEvent.click(aggressiveBtn);
 
     // WACC should become 10.5% and Growth should become 18.0%
@@ -118,7 +118,7 @@ describe("DcfCalculator Interactive", () => {
 
     render(<DcfCalculator initialData={data} symbol="RELIANCE" />);
 
-    const copyBtn = screen.getByText(/📋 Copy Valuation Summary/i);
+    const copyBtn = screen.getByText(/Copy Valuation Summary/i);
     fireEvent.click(copyBtn);
 
     expect(writeTextMock).toHaveBeenCalled();

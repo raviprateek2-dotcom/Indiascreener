@@ -1,6 +1,7 @@
 "use client";
 
 import React, { memo } from "react";
+import { Zap } from "lucide-react";
 import type {
   CompanyDetail,
   CompanyForensicsResponse,
@@ -121,8 +122,8 @@ export const ExecutiveVerdictCard = memo(function ExecutiveVerdictCard({
       {/* Subtle institutional top highlight banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border/80">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent text-base select-none">
-            ⚡
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent select-none">
+            <Zap className="w-4 h-4" />
           </span>
           <div>
             <div className="flex items-center gap-2">

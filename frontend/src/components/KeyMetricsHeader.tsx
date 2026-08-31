@@ -230,7 +230,7 @@ export function KeyMetricsHeader({
               href="/pricing"
               className="text-label text-accent hover:underline underline-offset-4"
             >
-              Pro — Customize
+              Pro: Customize
             </Link>
           )
         ) : null}

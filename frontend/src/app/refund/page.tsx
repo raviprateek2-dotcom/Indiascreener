@@ -40,8 +40,8 @@ export default function RefundPolicyPage() {
             <a href="mailto:support@thescreener.in" className="text-text-primary underline decoration-accent underline-offset-4">
               support@thescreener.in
             </a>
-            . Cancellation stops all future renewals. Your Pro access remains active until the end of the billing
-            period you have already paid for — you are never charged again after you cancel.
+             Cancellation stops all future renewals. Your Pro access remains active until the end of the billing
+            period you have already paid for; you are never charged again after you cancel.
           </p>
         </section>
 
@@ -86,7 +86,7 @@ export default function RefundPolicyPage() {
         <section className="flex flex-col gap-3">
           <h2 className="font-display text-section-heading text-text-primary">5. Payment disputes</h2>
           <p>
-            If something looks wrong with a charge, please contact us before raising a bank chargeback — a quick
+            If something looks wrong with a charge, please contact us before raising a bank chargeback; a quick
             email almost always resolves it faster, and lets us correct any error at our end directly.
           </p>
         </section>

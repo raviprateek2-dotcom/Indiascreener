@@ -62,19 +62,19 @@ export function MarketsHero() {
             href="/screener"
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-border bg-surface hover:bg-elevated text-text-secondary hover:text-text-primary transition-colors"
           >
-            <span>⚡ Screener</span>
+            <span>Screener</span>
           </Link>
           <Link
             href="/compare"
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-border bg-surface hover:bg-elevated text-text-secondary hover:text-text-primary transition-colors"
           >
-            <span>📊 Compare</span>
+            <span>Compare</span>
           </Link>
           <Link
             href="/commodities"
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-border bg-surface hover:bg-elevated text-text-secondary hover:text-text-primary transition-colors"
           >
-            <span>🪙 Commodities</span>
+            <span>Commodities</span>
           </Link>
         </div>
       </div>
@@ -82,7 +82,7 @@ export function MarketsHero() {
       {/* Main Attention-Grabbing Hero & Typewriter Area */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="max-w-2xl">
-          <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl text-text-primary leading-tight font-extrabold tracking-tight">
+          <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl text-text-primary leading-tight font-extrabold tracking-tight whitespace-nowrap">
             Financial intelligence for{" "}
             <span className="inline-block text-accent underline decoration-accent/40 underline-offset-4 font-extrabold min-w-[130px]">
               {displayedText}
@@ -90,7 +90,7 @@ export function MarketsHero() {
             <span className="typewriter-cursor" aria-hidden="true" />
           </h1>
           <p className="mt-3 text-sm text-text-secondary leading-relaxed">
-            Because relying on Telegram tips is not an investment strategy 📉❌. Get institutional forensic screening, 10-year audited financials, and zero broker noise.
+            Because relying on Telegram tips is not an investment strategy. Get institutional forensic screening, 10-year audited financials, and zero broker noise.
           </p>
 
           {/* Quick Pulse Stat Badges */}

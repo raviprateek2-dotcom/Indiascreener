@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { Copy, Check } from "lucide-react";
 import type { ValuationModelsResponse } from "@/lib/types";
 import { Disclaimer } from "./Disclaimer";
 import { formatCurrency } from "@/lib/format";
@@ -117,7 +118,17 @@ Peter Lynch Fair Value: ₹${(grahamLynch?.peter_lynch_fair_value ?? 0).toFixed(
           onClick={handleCopySummary}
           className="rounded-lg border border-border bg-elevated px-3 py-1.5 text-xs font-mono font-medium text-text-primary hover:bg-surface-muted transition-colors press-scale flex items-center gap-1.5 select-none"
         >
-          <span>{copied ? "✓ Copied Note" : "📋 Copy Valuation Summary"}</span>
+          {copied ? (
+            <>
+              <Check className="w-3.5 h-3.5 text-gain-strong" />
+              <span>Copied Note</span>
+            </>
+          ) : (
+            <>
+              <Copy className="w-3.5 h-3.5 text-text-secondary" />
+              <span>Copy Valuation Summary</span>
+            </>
+          )}
         </button>
       </div>
 
@@ -227,13 +238,20 @@ Peter Lynch Fair Value: ₹${(grahamLynch?.peter_lynch_fair_value ?? 0).toFixed(
         </div>
       </div>
 
-      {/* Scenario Presets & Interactive Sliders */}
-      <div className="flex flex-col gap-4 p-4 sm:p-5 rounded-xl border border-border bg-elevated/20">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-3">
-          <span className="text-xs font-bold uppercase tracking-wider text-text-primary">
-            Valuation Scenario Presets
-          </span>
-          <div className="flex flex-wrap gap-2">
+      {/* Interactive Scenario Sliders */}
+      <div className="rounded-xl border border-border bg-surface p-5 flex flex-col gap-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/40 pb-3">
+          <div>
+            <h3 className="font-display text-sm font-bold text-text-primary uppercase tracking-wider">
+              Scenario Calibration &amp; Sensitivity Levers
+            </h3>
+            <p className="text-xs text-text-secondary">
+              Tune Discount Rate (WACC), 5-Year Growth, and Terminal Value to model bear, base, and bull cases.
+            </p>
+          </div>
+
+          {/* Quick Preset Buttons */}
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
@@ -243,7 +261,7 @@ Peter Lynch Fair Value: ₹${(grahamLynch?.peter_lynch_fair_value ?? 0).toFixed(
               }}
               className="rounded-lg border border-border bg-surface px-3 py-1 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors press-scale"
             >
-              🛡️ Conservative (8% g, 13% WACC)
+              Conservative (8% g, 13% WACC)
             </button>
             <button
               type="button"
@@ -254,7 +272,7 @@ Peter Lynch Fair Value: ₹${(grahamLynch?.peter_lynch_fair_value ?? 0).toFixed(
               }}
               className="rounded-lg border border-accent/40 bg-accent/10 px-3 py-1 text-xs font-medium text-accent hover:bg-accent/20 transition-colors press-scale"
             >
-              🎯 Base Case (12% g, 11.5% WACC)
+              Base Case (12% g, 11.5% WACC)
             </button>
             <button
               type="button"
@@ -265,7 +283,7 @@ Peter Lynch Fair Value: ₹${(grahamLynch?.peter_lynch_fair_value ?? 0).toFixed(
               }}
               className="rounded-lg border border-border bg-surface px-3 py-1 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors press-scale"
             >
-              🚀 Aggressive (18% g, 10.5% WACC)
+              Aggressive (18% g, 10.5% WACC)
             </button>
           </div>
         </div>

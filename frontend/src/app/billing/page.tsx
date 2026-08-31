@@ -190,7 +190,7 @@ export default function BillingPage() {
             </h2>
             {isTrialActive && (
               <p className="text-sm text-accent font-medium mt-0.5">
-                Trial active — {trialDaysLeft} day{trialDaysLeft !== 1 ? "s" : ""} remaining
+                Trial active · {trialDaysLeft} day{trialDaysLeft !== 1 ? "s" : ""} remaining
               </p>
             )}
             {!isPro && rawTier === "free" && (

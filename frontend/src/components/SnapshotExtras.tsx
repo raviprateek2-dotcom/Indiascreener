@@ -93,7 +93,7 @@ export function SnapshotExtrasSection({ extras }: { extras: SnapshotExtras }) {
         <div className="rounded-xl border border-border bg-surface p-4 flex flex-col justify-between gap-3 shadow-xs">
           <div className="flex items-center justify-between border-b border-border/60 pb-2">
             <span className="text-xs font-bold uppercase tracking-wide text-text-primary">
-              💎 Valuation Multiples
+              Valuation Multiples
             </span>
             <span className="text-[10px] text-text-secondary">Cash Flow &amp; Yield</span>
           </div>
@@ -129,7 +129,7 @@ export function SnapshotExtrasSection({ extras }: { extras: SnapshotExtras }) {
         <div className="rounded-xl border border-border bg-surface p-4 flex flex-col justify-between gap-3 shadow-xs">
           <div className="flex items-center justify-between border-b border-border/60 pb-2">
             <span className="text-xs font-bold uppercase tracking-wide text-text-primary">
-              🛡️ Solvency &amp; Safety
+              Solvency &amp; Safety
             </span>
             <span className="text-[10px] text-text-secondary">Piotroski &amp; Altman</span>
           </div>
@@ -155,7 +155,7 @@ export function SnapshotExtrasSection({ extras }: { extras: SnapshotExtras }) {
         <div className="rounded-xl border border-border bg-surface p-4 flex flex-col justify-between gap-3 shadow-xs">
           <div className="flex items-center justify-between border-b border-border/60 pb-2">
             <span className="text-xs font-bold uppercase tracking-wide text-text-primary">
-              🏛️ 1Y Flow &amp; Margin Shifts
+              1Y Flow &amp; Margin Shifts
             </span>
             <span className="text-[10px] text-text-secondary">Trailing 12M</span>
           </div>
@@ -184,7 +184,7 @@ export function SnapshotExtrasSection({ extras }: { extras: SnapshotExtras }) {
       <div className="rounded-xl border border-border bg-surface p-4 sm:p-5 flex flex-col gap-3 shadow-xs">
         <div className="flex items-center justify-between border-b border-border/60 pb-2">
           <h3 className="text-xs font-bold uppercase tracking-wide text-text-primary">
-            📈 Compounded Annual Growth Rate (CAGR Matrix)
+            Compounded Annual Growth Rate (CAGR Matrix)
           </h3>
           <span className="text-[11px] text-text-secondary">Historical Fundamental Trajectory</span>
         </div>

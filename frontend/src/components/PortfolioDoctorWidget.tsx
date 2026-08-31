@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { Download, AlertTriangle, CheckCircle2, AlertCircle } from "lucide-react";
 import type { PortfolioDoctorResponse } from "@/lib/types";
 import { fetchPortfolioDoctor } from "@/lib/api";
 import { createStockSlug } from "@/lib/slugify";
@@ -129,9 +130,10 @@ export function PortfolioDoctorWidget({ initialData }: PortfolioDoctorWidgetProp
           <button
             type="button"
             onClick={handleExportCsv}
-            className="px-3 py-1.5 rounded-lg border border-border bg-surface text-xs font-semibold text-text-secondary hover:text-text-primary hover:border-text-secondary/40 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-surface text-xs font-semibold text-text-secondary hover:text-text-primary hover:border-text-secondary/40 transition-colors whitespace-nowrap"
           >
-            📥 Export Report
+            <Download className="w-3.5 h-3.5" />
+            <span>Export Report</span>
           </button>
 
           <div className="flex flex-col text-right">
@@ -219,11 +221,26 @@ export function PortfolioDoctorWidget({ initialData }: PortfolioDoctorWidgetProp
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span
-                      className={`text-xs font-bold ${
+                      className={`inline-flex items-center gap-1 text-xs font-bold ${
                         isCritical ? "text-loss" : isPass ? "text-gain" : "text-accent"
                       }`}
                     >
-                      {isCritical ? "⚠️ Critical Risk" : isPass ? "✓ Clean Pass" : "⚡ Warning"}
+                      {isCritical ? (
+                        <>
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                          <span>Critical Risk</span>
+                        </>
+                      ) : isPass ? (
+                        <>
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Clean Pass</span>
+                        </>
+                      ) : (
+                        <>
+                          <AlertCircle className="w-3.5 h-3.5" />
+                          <span>Warning</span>
+                        </>
+                      )}
                     </span>
                     <span className="text-xs font-bold text-text-primary">{flag.title}</span>
                   </div>

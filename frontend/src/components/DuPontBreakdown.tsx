@@ -1,6 +1,7 @@
 "use client";
 
 import { memo } from "react";
+import { Microscope } from "lucide-react";
 import { formatPercent, formatRatio } from "@/lib/format";
 import type { DuPont } from "@/lib/types";
 
@@ -90,7 +91,7 @@ function DuPontBreakdownComponent({ dupont }: { dupont: DuPont | null }) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-lg">🔬</span>
+            <Microscope className="w-5 h-5 text-accent" />
             <h2
               id="dupont-heading"
               className="font-display text-section-heading text-text-primary"

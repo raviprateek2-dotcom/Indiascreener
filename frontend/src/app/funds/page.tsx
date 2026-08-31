@@ -199,7 +199,7 @@ export default async function FundsPage({ searchParams }: PageProps) {
       ) : (
         <section className="pt-8" aria-labelledby="top-heading">
           <h2 id="top-heading" className="text-label uppercase text-text-secondary">
-            Top performers — 1Y return
+            Top performers: 1Y return
           </h2>
           {topPerformers.status === "fulfilled" && topPerformers.value ? (
             topPerformers.value.results.length === 0 ? (

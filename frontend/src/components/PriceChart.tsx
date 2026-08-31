@@ -18,6 +18,7 @@
  */
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Camera, Download, TrendingUp, BarChart2, FileText } from "lucide-react";
 import {
   AreaSeries,
   CandlestickSeries,
@@ -716,27 +717,27 @@ function PriceChartComponent({
               type="button"
               onClick={() => setChartType("candles")}
               aria-label="Candlestick mode"
-              className={`rounded px-2 py-1 text-xs transition-colors ${
+              className={`inline-flex items-center justify-center rounded px-2 py-1 text-xs transition-colors ${
                 chartType === "candles"
                   ? "bg-elevated text-text-primary font-medium shadow-xs"
                   : "text-text-secondary hover:text-text-primary"
               }`}
               title="Candlestick Chart"
             >
-              🕯️
+              <BarChart2 className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
               onClick={() => setChartType("area")}
               aria-label="Area mode"
-              className={`rounded px-2 py-1 text-xs transition-colors ${
+              className={`inline-flex items-center justify-center rounded px-2 py-1 text-xs transition-colors ${
                 chartType === "area"
                   ? "bg-elevated text-text-primary font-medium shadow-xs"
                   : "text-text-secondary hover:text-text-primary"
               }`}
               title="Area Line Chart"
             >
-              📈
+              <TrendingUp className="w-3.5 h-3.5" />
             </button>
           </div>
 
@@ -929,7 +930,8 @@ function PriceChartComponent({
                 className="inline-flex items-center gap-1.5 rounded border border-border bg-surface px-2.5 py-1 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors press-scale"
                 title="Download High-Res PNG Chart Image"
               >
-                <span>📸</span> Snapshot
+                <Camera className="w-3.5 h-3.5" />
+                <span>Snapshot</span>
               </button>
               <button
                 type="button"
@@ -937,7 +939,8 @@ function PriceChartComponent({
                 className="inline-flex items-center gap-1.5 rounded border border-border bg-surface px-2.5 py-1 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors press-scale"
                 title={`Download ${range.toUpperCase()} OHLCV & Technicals (.csv)`}
               >
-                <span>📥</span> CSV ({range.toUpperCase()})
+                <Download className="w-3.5 h-3.5" />
+                <span>CSV ({range.toUpperCase()})</span>
               </button>
               <a
                 href={`/api/backend/companies/${encodeURIComponent(symbol)}/prices/export?range=max`}
@@ -945,7 +948,8 @@ function PriceChartComponent({
                 className="inline-flex items-center gap-1.5 rounded border border-border bg-surface px-2.5 py-1 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors press-scale"
                 title="Download Full 10-Year Historical Daily OHLCV (.csv)"
               >
-                <span>📊</span> 10Y History
+                <FileText className="w-3.5 h-3.5" />
+                <span>10Y History</span>
               </a>
             </div>
           </div>

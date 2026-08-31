@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { BarChart2 } from "lucide-react";
 import { formatPercent } from "@/lib/format";
 import { PastPerformanceRating } from "./PastPerformanceRating";
 import type { FundSummary } from "@/lib/types";
@@ -226,7 +227,7 @@ export function FundCompareWidget({ initialFunds = [] }: FundCompareWidgetProps)
 
       {!loading && !error && activeComparedData.length === 0 && (
         <div className="p-6 rounded-xl border border-dashed border-border bg-surface-muted/30 text-center flex flex-col items-center justify-center gap-2">
-          <span className="text-2xl">📊</span>
+          <BarChart2 className="w-8 h-8 text-text-secondary" />
           <p className="text-xs text-text-secondary">
             Select mutual funds to compare returns, risk ratings, and peer performance.
           </p>

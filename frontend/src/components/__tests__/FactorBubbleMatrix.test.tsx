@@ -28,7 +28,7 @@ describe("FactorBubbleMatrix Component", () => {
 
   it("renders scatter matrix with bubbles and axes", () => {
     render(<FactorBubbleMatrix data={samplePoints} />);
-    expect(screen.getByText("🎯 2D Factor Bubble Matrix Visualizer")).toBeInTheDocument();
+    expect(screen.getByText("2D Factor Bubble Matrix Visualizer")).toBeInTheDocument();
     expect(screen.getByText(/2 plotted/i)).toBeInTheDocument();
     expect(screen.getByText("★ BEST VALUE & HIGH ROCE QUADRANT")).toBeInTheDocument();
     expect(screen.getByText("TCS")).toBeInTheDocument();

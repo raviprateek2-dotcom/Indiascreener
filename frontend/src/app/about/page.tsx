@@ -22,7 +22,7 @@ export default function AboutPage() {
         <p className="text-body text-text-secondary leading-relaxed text-lg">
           TheScreener was born from a fundamental frustration with modern retail investing tools:
           bloated interfaces, algorithmic noise, hidden assumptions, and slow, ad-ridden platforms.
-          We set out to build the antithesis — an uncompromising, high-speed terminal for Indian equities.
+          We set out to build the antithesis: an uncompromising, high-speed terminal for Indian equities.
         </p>
       </header>
 
@@ -112,8 +112,8 @@ export default function AboutPage() {
             How We Calculate the Forensic Scores
           </h2>
           <p className="text-body text-text-secondary leading-relaxed">
-            These are published, externally defined academic models — not proprietary
-            scoring we invented — computed directly from each company&apos;s reported
+            These are published, externally defined academic models (not proprietary
+            scoring we invented), computed directly from each company&apos;s reported
             financials.
           </p>
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
@@ -121,7 +121,7 @@ export default function AboutPage() {
               <h3 className="font-display text-card-heading text-text-primary">Piotroski F-Score</h3>
               <p className="text-body text-text-secondary">
                 A 0–9 checklist (Piotroski, 2000) across profitability, leverage/liquidity,
-                and operating efficiency — one point per criterion met. 7 or higher is
+                and operating efficiency, with one point per criterion met. 7 or higher is
                 considered fundamentally strong; 3 or lower, weak.
               </p>
             </div>

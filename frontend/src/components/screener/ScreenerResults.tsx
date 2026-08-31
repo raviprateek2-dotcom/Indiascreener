@@ -3,7 +3,8 @@
 import Link from "next/link";
 
 import { Button } from "@/components/Button";
-import { FactorBubbleMatrix, type BubblePoint } from "@/components/FactorBubbleMatrix";
+import { FactorBubbleMatrix } from "@/components/ClientDynamicComponents";
+import type { BubblePoint } from "@/components/FactorBubbleMatrix";
 import { MetricLabel } from "@/components/MetricLabel";
 import { createStockSlug } from "@/lib/slugify";
 import type { ScreenerRunResult } from "@/lib/types";

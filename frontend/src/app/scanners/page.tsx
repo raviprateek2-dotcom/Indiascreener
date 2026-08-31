@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { TechnicalScannersPanel } from "@/components/TechnicalScannersPanel";
+import { TechnicalScannersPanel } from "@/components/ClientDynamicComponents";
 import { Disclaimer } from "@/components/Disclaimer";
 
 export const metadata: Metadata = {

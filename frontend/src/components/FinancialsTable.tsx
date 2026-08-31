@@ -15,6 +15,7 @@ import type { AnnualPeriod, Financials } from "@/lib/types";
 import { CompoundedGrowth } from "./financials/CompoundedGrowth";
 import { FinancialsCardView } from "./financials/FinancialsCardView";
 import { FinancialsPeriodTable } from "./financials/FinancialsPeriodTable";
+import { QuarterlyInflectionCard } from "./financials/QuarterlyInflectionCard";
 import { RevenueWaterfall } from "./financials/RevenueWaterfall";
 import { CashFlowWaterfall } from "./financials/CashFlowWaterfall";
 import {
@@ -323,25 +324,28 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
             <EmptyState basis="annual" />
           )
         ) : financials.quarterly.length > 0 ? (
-          layout === "table" ? (
-            <FinancialsPeriodTable
-              rows={QUARTERLY_ROWS}
-              periods={financials.quarterly}
-              periodLabel={(p) => p.quarter}
-              periodSubLabel={(p) => (p.reported_date ? formatDate(p.reported_date) : null)}
-              caption="Quarterly financial results"
-              periodsBack={PERIODS_PER_YEAR.quarterly}
-              isCommonSize={isCommonSize}
-            />
-          ) : (
-            <FinancialsCardView
-              rows={QUARTERLY_ROWS}
-              periods={financials.quarterly}
-              periodLabel={(p) => p.quarter}
-              periodSubLabel={(p) => (p.reported_date ? formatDate(p.reported_date) : null)}
-              periodsBack={PERIODS_PER_YEAR.quarterly}
-            />
-          )
+          <>
+            <QuarterlyInflectionCard quarterly={financials.quarterly} />
+            {layout === "table" ? (
+              <FinancialsPeriodTable
+                rows={QUARTERLY_ROWS}
+                periods={financials.quarterly}
+                periodLabel={(p) => p.quarter}
+                periodSubLabel={(p) => (p.reported_date ? formatDate(p.reported_date) : null)}
+                caption="Quarterly financial results"
+                periodsBack={PERIODS_PER_YEAR.quarterly}
+                isCommonSize={isCommonSize}
+              />
+            ) : (
+              <FinancialsCardView
+                rows={QUARTERLY_ROWS}
+                periods={financials.quarterly}
+                periodLabel={(p) => p.quarter}
+                periodSubLabel={(p) => (p.reported_date ? formatDate(p.reported_date) : null)}
+                periodsBack={PERIODS_PER_YEAR.quarterly}
+              />
+            )}
+          </>
         ) : (
           <EmptyState basis="quarterly" />
         )}

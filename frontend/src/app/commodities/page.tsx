@@ -12,7 +12,7 @@
 import type { Metadata } from "next";
 
 import { Disclaimer } from "@/components/Disclaimer";
-import { CommoditiesStudio } from "@/components/CommoditiesStudio";
+import { CommoditiesStudio } from "@/components/ClientDynamicComponents";
 import { CommodityEquityMatrix } from "@/components/CommodityEquityMatrix";
 import { fetchCommodities } from "@/lib/api";
 import type { CommodityQuote } from "@/lib/types";

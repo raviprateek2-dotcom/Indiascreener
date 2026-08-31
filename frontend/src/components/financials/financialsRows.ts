@@ -4,6 +4,7 @@
  */
 
 import {
+  EM_DASH,
   formatIndianCurrencyScaled,
   formatPercent,
   formatRatio,
@@ -96,6 +97,22 @@ export const QUARTERLY_ROWS: Row<QuarterlyPeriod>[] = [
     render: (p) => formatIndianCurrencyScaled(p.net_profit),
     rawValue: (p) => p.net_profit,
     highlightYoy: true,
+  },
+  {
+    label: "Net margin",
+    metric: "net_margin",
+    render: (p) => {
+      if (p.net_profit !== null && p.revenue !== null && p.revenue > 0) {
+        return formatPercent((p.net_profit / p.revenue) * 100);
+      }
+      return EM_DASH;
+    },
+    rawValue: (p) => {
+      if (p.net_profit !== null && p.revenue !== null && p.revenue > 0) {
+        return (p.net_profit / p.revenue) * 100;
+      }
+      return null;
+    },
   },
   {
     label: "EPS",

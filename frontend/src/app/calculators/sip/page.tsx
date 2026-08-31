@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SipCalculator } from "@/components/SipCalculator";
+import { SipCalculator } from "@/components/ClientDynamicComponents";
 
 export const metadata: Metadata = {
   title: "Step-Up SIP & Wealth Compounder Calculator | TheScreener",

@@ -40,8 +40,7 @@ import { ConcentrationAdvisor } from "@/components/portfolio/ConcentrationAdviso
 import { MonteCarloChart } from "@/components/portfolio/MonteCarloChart";
 import { DividendCalendarWidget } from "@/components/portfolio/DividendCalendarWidget";
 import { ConcentrationRadar } from "@/components/portfolio/ConcentrationRadar";
-import { PortfolioDoctorWidget } from "@/components/PortfolioDoctorWidget";
-import { TaxLossHarvestingWidget } from "@/components/TaxLossHarvestingWidget";
+import { PortfolioDoctorWidget, TaxLossHarvestingWidget } from "@/components/ClientDynamicComponents";
 import { formatCurrency, formatDate, formatPercent } from "@/lib/format";
 import {
   deleteTransaction,

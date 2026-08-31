@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FundOverlapXRay } from "@/components/FundOverlapXRay";
+import { FundOverlapXRay } from "@/components/ClientDynamicComponents";
 import { Disclaimer } from "@/components/Disclaimer";
 
 export const metadata: Metadata = {

@@ -12,9 +12,11 @@ import { Layers } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { CompareCompanyPicker } from "@/components/CompareCompanyPicker";
 import { CompareTable } from "@/components/CompareTable";
-import { CompareRebasedChart } from "@/components/CompareRebasedChart";
-import { CompareRadarChart } from "@/components/CompareRadarChart";
-import { CompareValuationSpread } from "@/components/CompareValuationSpread";
+import {
+  CompareRadarChart,
+  CompareRebasedChart,
+  CompareValuationSpread,
+} from "@/components/ClientDynamicComponents";
 import { EmptyState } from "@/components/EmptyState";
 import { Disclaimer } from "@/components/Disclaimer";
 import {

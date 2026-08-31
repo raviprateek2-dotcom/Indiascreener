@@ -42,8 +42,8 @@ Set for production, beyond the generated secrets above:
 ```ini
 ENVIRONMENT=production
 INDIANAPI_KEY=...                       # from indianapi.in (paid)
-FRONTEND_BASE_URL=https://thescreener.in
-ALLOWED_ORIGINS=["https://thescreener.in"]
+FRONTEND_BASE_URL=https://www.thescreener.in
+ALLOWED_ORIGINS=["https://www.thescreener.in","https://thescreener.in"]
 RESEND_API_KEY=...                      # from resend.com
 SENTRY_DSN=...                          # backend, from sentry.io
 NEXT_PUBLIC_SENTRY_DSN=...              # frontend (public by design)

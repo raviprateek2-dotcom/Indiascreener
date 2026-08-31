@@ -9588,3 +9588,63 @@ rails and Phase 4's responsive bugs.
    (`update_snapshots=true`) — only Ravi can trigger GitHub Actions.
 2. Product decision: keep Sentry (161 KB) or lighter tracker.
 3. Real CWV numbers land on the next CI run of quality.yml.
+
+---
+
+## 2026-08-31 — Railway live deploy: full data re-ingest + valuation-cache fix (verified)
+
+**Context:** IndianAPI (data source) subscription ends tonight, so a full
+A-to-Z fresh data capture was run before cutoff, and the whole stack was
+brought up live on **Railway** (project `optimistic-alignment`, env
+`production`). Frontend `welcoming-education-production-4e55.up.railway.app`,
+backend `indiscreener-production.up.railway.app`, plus worker + Postgres +
+Redis — all five services Online.
+
+**Built / done:**
+- **Fresh full ingest (2026-08-31):** 998 companies; 975 valuation rows
+  (810 with P/E, 975 market cap), 242,807 price + 242,807 technical rows,
+  11,792 FY26 annual fundamentals, 5,140 analyst consensus, 54,989
+  stock_forecasts, 3,490 target_price, 16,034 corporate_actions, 5,166
+  dividends, 40,016 index_history, 72,986 fund NAVs.
+- **Local→Railway data migration** via public TCP proxy: essentials
+  data-only dump + `valuation_latest.csv` (COPY 975), identity sequences
+  reset. (Trial Postgres OOM'd on the full 2.5M-row valuation_history, so
+  only the latest-per-symbol valuation was loaded — the snapshot only needs
+  latest, so no functional gap.)
+
+**Bug found & fixed — screener/stock P/E showed "—" universe-wide:**
+- Symptom: `pe>0` and `market_cap>0` each returned **0** matches on the live
+  screener; stock KEY METRICS headers showed "—". Yet each stock's Valuation
+  tab showed real figures.
+- Root cause: the `screener:snapshot` Redis cache (12h TTL) was rebuilt a few
+  minutes **before** the `valuation_history` COPY finished, so it captured
+  empty valuation. The Valuation tab reads `ValuationHistory` directly (a
+  different path) so it masked the stale snapshot.
+- Fix: flush + rebuild the snapshot after the COPY. Evidence (backend
+  Console): `deleted 1 / rows 998 with_pe 810 with_mc 975 / cached 998`.
+  Live API `pe>0` then returned **810** (RELIANCE 21.48, HDFCBANK 14.43,
+  SBIN 11.44, ICICIBANK 19.29, TCS 16.53…), `market_cap>0` = 975.
+- Stock-page KEY METRICS header lagged (baked into Next.js route cache);
+  **redeployed the frontend** to clear it — verified TCS header now shows
+  `MARKET CAP 8,43,810.37 ₹ cr · P/E 16.53 x · P/B 7.59 x`.
+
+**Also:** defused a stray staged Railway change that would have deleted the
+**orphaned** `postgres-volume` (the live DB uses `postgres-volume-GyQu`) — hit
+"Keep Volume", data never at risk.
+
+**Deploy gotchas captured (Railway):** `$PORT` not shell-expanded in Custom
+Start Command (hardcode 8000); healthcheck needs `--host 0.0.0.0` (IPv4);
+Builder must be explicitly Dockerfile + Root Directory set; deleting+recreating
+a service breaks `${{Service.VAR}}` refs in consumers (re-type name-based refs
+then **redeploy**). Full detail in `docs/RAILWAY_DEPLOY.md` + agent memory.
+
+**OPEN:**
+1. Remove Postgres public TCP proxy (`thomas.proxy.rlwy.net:43597`) for
+   security — safe now, all public-proxy loads are done.
+2. Worker `DATABASE_URL` still has a broken UUID ref from the Postgres
+   recreate → background cron jobs can't connect until re-pointed + redeployed.
+3. Delete the orphaned `postgres-volume` to free space (kept for now).
+4. Railway trial credit (~$4.9) needs a paid plan to persist.
+5. Code/platform overhaul ("Z" half of "A-to-Z") — scope still to define
+   (a drafted landing-page rework plan exists at
+   `~/.claude/plans/enchanted-juggling-anchor.md`).

@@ -1,12 +1,14 @@
 # Opportunity Backlog: Indiscreener
 
-## Strategic Roadmap & Prioritized Transformation Phases
+## Strategic Roadmap & Prioritized Transformation Sprints
 
-| Priority | Phase / Opportunity | User Job & Value Proposition | Strategic Impact |
+| Priority | Sprint / Horizon | User Job & Value Proposition | Strategic Impact |
 | :---: | :--- | :--- | :--- |
-| **P1** | **Phase 8 (Cycle 27): Historical Dividend Yield & Corporate Actions Impact Matrix** | Track historical dividend payout ratios, ex-date countdown calendar, and split/bonus adjusted price rebase studio on stock detail. | Enhances dividend income & total-return investor retention. |
-| **P1** | **Phase 9 (Cycle 28): Institutional Shareholding Waterfall & FII/DII Flow Tracker** | Quarter-over-quarter FII / DII / Promoter stake change waterfall, pledge encumbrance breakdown, and top institutional holders list. | Deepens governance scrutiny and institutional flow tracking. |
-| **P2** | **Phase 10 (Cycle 29): Advanced Multi-Timeframe Technical Scanner Studio** | Multi-timeframe technical indicator filters (RSI Divergence, EMA Golden Cross, MACD Surge, Bollinger Squeeze) with live stock screen results. | Caters to hybrid techno-fundamental researchers. |
-| **P2** | **Phase 11 (Cycle 30): Live Market Breadth & Sectoral Rotation Heatmap** | Advance/Decline ratio gauge, 52W High/Low breadth, F&O Ban list, and sectoral alpha rotation speedometer. | Provides daily macro pulse for market timing & asset allocation. |
-| **P2** | **Phase 12 (Cycle 31): Mutual Fund Overlap & Factor Risk X-Ray** | Multi-fund portfolio overlap % calculator (e.g. Parag Parikh Flexi Cap vs Quant Small Cap) with common holding concentration analysis. | Solves portfolio diversification cannibalization for mutual fund investors. |
-| **P3** | **Phase 13 (Cycle 32): Wealth Compounder & Step-Up SIP Scenario Planner** | Goal-based wealth compounding simulator with inflation adjustment and Indian LTCG ₹1.25L tax exemption modeling. | Increases long-term retail user activation & financial literacy. |
+| **P1** | **Sprint 1: Quarterly P&L Grid (12Q QoQ/YoY) & Dynamic Code-Splitting** | Quarterly financial trend tracking (Revenue, OPM %, PAT) with sequential QoQ and YoY deltas, paired with Next.js dynamic code splitting for sub-95KB initial mobile bundles. | Core fundamental analysis depth + instant mobile load times. |
+| **P1** | **Sprint 2: Exchange Filings & Concall/Annual Report PDF Vault** | Automated source document vault with 1-click preview of Annual Reports (5Y), Investor Presentations (8Q), Earnings Concall Transcripts, and Board Announcements. | Bridges quantitative numbers directly to source regulatory disclosures. |
+| **P1** | **Sprint 3: Insider Trading (SAST/PIT Feed) & Delivery Volume % Overlays** | Track promoter open-market share purchases/creeping acquisitions and 5D/20D Delivery Volume % institutional accumulation overlays on TradingView charts. | Surfaces high-conviction smart-money institutional accumulation. |
+| **P2** | **Sprint 4: 1-Click CAMS/CDSL CAS PDF Auto-Importer** | Client-side encrypted Consolidated Account Statement (CAS) PDF parser instantly importing multi-broker equity and mutual fund portfolios in 2 seconds. | Removes manual entry friction; activates Portfolio Doctor & Tax-Loss Harvesting. |
+| **P2** | **Sprint 5: Programmatic SEO (JSON-LD) & Public Shareable Screener URLs** | Dynamic landing pages (`/stocks/[slug]/pe-ratio`, `/screens/[slug]`) with Google rich snippet schemas and OpenGraph social cards for viral Twitter/WhatsApp sharing. | Primary driver of organic search traffic and viral distribution loops. |
+| **P2** | **Sprint 6: 5-Year Peer DuPont Matrix & 1-Click 4-Page Institutional PDF Teardown** | 5-stage ROE driver comparison against top 4 industry peers over 5 years, plus publication-quality 4-page PDF research teardown generator. | Institutional moat & high-converting Pro subscription incentive. |
+| **P3** | **Sprint 7: Multi-Condition Telegram/WhatsApp Alerts & Sunday Market Prep Digest** | Multi-metric combined triggers (fundamental + technical + corporate) sent to mobile apps, plus automated Sunday weekly watchlist & portfolio health digest. | Multiplies 30-day user retention and daily active engagement. |
+| **P3** | **Sprint 8: Full Universe Scale (2,200+ Equities) & Vectorized NumPy Screener** | 100% active NSE/BSE equity coverage with tiered background workers and sub-5ms in-memory vectorized boolean query evaluation. | Full market universe coverage with institutional microsecond speed. |

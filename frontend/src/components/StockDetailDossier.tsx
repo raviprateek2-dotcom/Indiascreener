@@ -16,7 +16,7 @@ import { formatCurrency } from "@/lib/format";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { Delta } from "@/components/Delta";
 
-import { Announcements } from "@/components/Announcements";
+import { CorporateDocumentVault } from "@/components/CorporateDocumentVault";
 import { CorporateActionsTimeline } from "@/components/CorporateActionsTimeline";
 import { DividendHistory } from "@/components/DividendHistory";
 import { NewsFeed } from "@/components/NewsFeed";
@@ -683,8 +683,12 @@ export const StockDetailDossier = memo(function StockDetailDossier({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <Announcements records={company.announcements} />
+          <div className="flex flex-col gap-6">
+            <CorporateDocumentVault
+              records={company.announcements}
+              companyName={company.name}
+              symbol={company.symbol}
+            />
             <NewsFeed news={company.news} />
           </div>
         </section>

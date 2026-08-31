@@ -13,7 +13,7 @@ import type {
   SegmentalRevenueResponse,
 } from "@/lib/types";
 
-import { Announcements } from "@/components/Announcements";
+import { CorporateDocumentVault } from "@/components/CorporateDocumentVault";
 import { CorporateActionsTimeline } from "@/components/CorporateActionsTimeline";
 import { DividendHistory } from "@/components/DividendHistory";
 import { NewsFeed } from "@/components/NewsFeed";
@@ -273,7 +273,11 @@ export function StockDetailTabs({
           className={activeTab === "corporate" ? "flex flex-col gap-8 animate-fade-in" : "hidden"}
         >
           <DividendHistory records={company.dividend_history} />
-          <Announcements records={company.announcements} />
+          <CorporateDocumentVault
+            records={company.announcements}
+            companyName={company.name}
+            symbol={company.symbol}
+          />
           <CorporateActionsTimeline actions={company.corporate_actions} />
         </div>
 

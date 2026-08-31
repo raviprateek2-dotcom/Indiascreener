@@ -78,7 +78,7 @@ describe("DcfCalculator Component", () => {
   it("applies scenario presets and renders the sensitivity matrix heatmap", () => {
     render(<DcfCalculator initialData={mockValuation} symbol="INFY" />);
 
-    expect(screen.getByText(/Valuation Scenario Presets/i)).toBeInTheDocument();
+    expect(screen.getByText(/Scenario Calibration/i)).toBeInTheDocument();
     expect(screen.getByText(/Conservative/i)).toBeInTheDocument();
     expect(screen.getByText(/Aggressive/i)).toBeInTheDocument();
 

@@ -24,6 +24,7 @@ import { ScreenerPresets } from "@/components/screener/ScreenerPresets";
 import { ScreenerResults } from "@/components/screener/ScreenerResults";
 import { ScreenerToolbar } from "@/components/screener/ScreenerToolbar";
 import { ScreenerUniverseStats } from "@/components/ScreenerUniverseStats";
+import { GuestSavePromptModal, useGuestSavePrompt } from "@/components/GuestSavePromptModal";
 import { trackScreenRun, trackScreenExport, trackScreenShare } from "@/lib/analytics";
 import { formatIndianCurrencyScaled, formatRatio } from "@/lib/format";
 import {
@@ -36,9 +37,11 @@ import {
   runScreen,
   shareScreen,
 } from "@/lib/session";
+import { saveGuestScreenerRules, loadGuestScreenerRules } from "@/lib/guestSandbox";
 import type { ScreenerRunResult } from "@/lib/types";
 import { useAsyncResource } from "@/lib/useAsyncResource";
 import { useIsMobile } from "@/lib/useIsMobile";
+
 
 const ALL_AVAILABLE_COLUMNS = [
   { key: "market_cap", label: "Mkt cap", format: formatIndianCurrencyScaled },
@@ -102,7 +105,7 @@ function isRepresentableInVisualBuilder(query: Record<string, unknown>): boolean
 }
 
 export default function ScreenerPage() {
-  const { status: sessionStatus } = useSession();
+  const { status: sessionStatus, refresh: refreshSession } = useSession();
   const [activeTab, setActiveTab] = useState<"fundamental" | "technical">("fundamental");
   const loadMetrics = useCallback(() => fetchScreenerMetrics(), []);
   const loadPresets = useCallback(() => fetchScreenerPresets(), []);
@@ -122,6 +125,9 @@ export default function ScreenerPage() {
   const [shareDescription, setShareDescription] = useState("");
   const [makePublic, setMakePublic] = useState(false);
   const [sharing, setSharing] = useState(false);
+
+  // Guest sandbox prompt hook
+  const guestPrompt = useGuestSavePrompt();
 
   const [sortBy, setSortBy] = useState<string | null>("market_cap");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
@@ -156,7 +162,18 @@ export default function ScreenerPage() {
         setDensity(savedDensity);
       }
     } catch {}
+    // Restore guest screener rules (for unauthenticated visitors returning mid-session)
+    try {
+      const guestState = loadGuestScreenerRules();
+      if (guestState && guestState.rules.length > 0) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time guest sandbox hydration on mount
+        setRules(guestState.rules);
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time guest sandbox hydration on mount
+        setLogic(guestState.logic);
+      }
+    } catch {}
   }, []);
+
 
   const handleDensityChange = (d: "compact" | "comfortable") => {
     setDensity(d);
@@ -350,6 +367,19 @@ export default function ScreenerPage() {
   async function handleShareSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!ranQuery || !shareName.trim()) return;
+
+    // Guest intercept: save rules to localStorage and open auth modal
+    if (sessionStatus === "signed-out") {
+      saveGuestScreenerRules(rules, logic);
+      setShareFormOpen(false);
+      guestPrompt.open({
+        type: "share",
+        screenName: shareName.trim(),
+        query: ranQuery,
+      });
+      return;
+    }
+
     setSharing(true);
     try {
       const shared = await shareScreen({
@@ -367,6 +397,7 @@ export default function ScreenerPage() {
     }
     setSharing(false);
   }
+
 
   useEffect(() => {
     const slug = new URLSearchParams(window.location.search).get("share");
@@ -844,6 +875,15 @@ export default function ScreenerPage() {
       )}
 
       <Disclaimer />
+
+      {/* Guest Sandbox: save prompt modal — appears when an unauthenticated visitor tries to share/save */}
+      <GuestSavePromptModal
+        isOpen={guestPrompt.isOpen}
+        onClose={guestPrompt.close}
+        intent={guestPrompt.intent}
+        onAuthSuccess={() => { void refreshSession(); }}
+      />
     </main>
   );
 }
+

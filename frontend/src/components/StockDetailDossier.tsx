@@ -48,7 +48,9 @@ import { DeliveryVolumeOverlay } from "@/components/DeliveryVolumeOverlay";
 import { extractInsiderTrades, computeDeliveryVolumeSeries } from "@/lib/insiderAndDelivery";
 import { AnalystRevisionDrift } from "@/components/AnalystRevisionDrift";
 import { DerivativesMacroContext } from "@/components/DerivativesMacroContext";
+import SubIndustryLeaderboard from "@/components/SubIndustryLeaderboard";
 import { ValuationHistory } from "@/components/ValuationHistory";
+
 
 interface SectionConfig {
   id: string;
@@ -730,12 +732,41 @@ export const StockDetailDossier = memo(function StockDetailDossier({
         {/* SECTION 8: SECTOR PEER COMPARISON MATRIX                     */}
         {/* ============================================================ */}
         <section id="peers" className="scroll-mt-20 flex flex-col gap-5 pt-4 border-t border-border/60">
+          <div className="flex items-center justify-between border-b border-border/70 pb-2">
+            <div className="flex items-center gap-2">
+              <TrendingUp className="w-5 h-5 text-accent" />
+              <h2 className="font-display text-lg sm:text-xl font-bold text-text-primary">
+                Sub-Industry Leaderboard &amp; Peer Comparison
+              </h2>
+            </div>
+            <span className="rounded-md bg-accent/10 px-2 py-0.5 text-[11px] font-bold text-accent uppercase font-mono">
+              8 / 9
+            </span>
+          </div>
+
+          {/* 3-Tier Sub-Industry Leaderboard */}
+          <SubIndustryLeaderboard
+            symbol={company.symbol}
+            companyName={company.name}
+            peers={(company.peers ?? []).map((p) => ({
+              symbol: p.symbol ?? "",
+              companyName: p.name ?? p.symbol ?? "",
+              roce: p.roce ?? null,
+              revenueCagr3y: p.revenue_cagr_3y ?? null,
+              opm: p.opm ?? null,
+              pe: p.pe ?? null,
+              marketCap: p.market_cap ?? null,
+            }))}
+          />
+
+          {/* Existing broad sector peer matrix */}
           <PeerComparison
             peers={company.peers}
             industry={company.industry}
             percentiles={company.peer_percentiles}
           />
         </section>
+
 
         {/* ============================================================ */}
         {/* SECTION 9: EXCHANGE FILINGS & LIVE NEWS                      */}

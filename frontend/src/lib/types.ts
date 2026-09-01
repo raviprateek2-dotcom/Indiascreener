@@ -202,6 +202,10 @@ export type Peer = {
   market_cap: number | null;
   pe: number | null;
   ptb: number | null;
+  /** Optional extended metrics for the Sub-Industry Leaderboard */
+  roce?: number | null;
+  opm?: number | null;
+  revenue_cagr_3y?: number | null;
 };
 
 /**

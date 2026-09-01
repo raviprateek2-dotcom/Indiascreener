@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState, useMemo, useCallback, memo } from "react";
 import Link from "next/link";
-import { Copy, Check, Calculator, Target, Search, BarChart3, TrendingUp, Landmark, Newspaper } from "lucide-react";
+import { Copy, Check, Calculator, Target, Search, BarChart3, TrendingUp, Landmark, Newspaper, Bell } from "lucide-react";
 import type {
   CompanyDetail,
   PriceSeries,
@@ -30,6 +30,7 @@ import { DcfCalculator } from "@/components/DcfCalculator";
 import { ValuationBandsChart } from "@/components/ValuationBandsChart";
 import { FactsheetModal } from "@/components/FactsheetModal";
 import { ResearchReportModal } from "@/components/ResearchReportModal";
+import { CompoundAlertModal } from "@/components/CompoundAlertModal";
 import { ExportExcelButton } from "@/components/ExportExcelButton";
 import { ExecutiveVerdictCard } from "@/components/ExecutiveVerdictCard";
 import { AnalystConsensus } from "@/components/AnalystConsensus";
@@ -171,6 +172,7 @@ function StickyStockDossierNavbar({
   const tabNavRef = useRef<HTMLDivElement | null>(null);
   const tabRefs = useRef<{ [key: string]: HTMLButtonElement | null }>({});
   const [copied, setCopied] = useState(false);
+  const [isAlertModalOpen, setIsAlertModalOpen] = useState(false);
 
   const scrollToSection = useCallback((id: string) => {
     setActiveSection(id);
@@ -347,6 +349,20 @@ function StickyStockDossierNavbar({
             valuation={valuationModels}
             analyst={analyst}
             forecasts={forecasts}
+          />
+          <button
+            type="button"
+            onClick={() => setIsAlertModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded border border-border bg-surface px-2.5 py-1 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors press-scale"
+            title="Create Multi-Condition Smart Alert"
+          >
+            <Bell className="w-3.5 h-3.5 text-accent" />
+            <span>Smart Alert</span>
+          </button>
+          <CompoundAlertModal
+            company={company}
+            isOpen={isAlertModalOpen}
+            onClose={() => setIsAlertModalOpen(false)}
           />
         </div>
       </div>

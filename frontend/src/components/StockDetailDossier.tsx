@@ -29,6 +29,7 @@ import { FinancialHealthSummary } from "@/components/FinancialHealthSummary";
 import { DcfCalculator } from "@/components/DcfCalculator";
 import { ValuationBandsChart } from "@/components/ValuationBandsChart";
 import { FactsheetModal } from "@/components/FactsheetModal";
+import { ResearchReportModal } from "@/components/ResearchReportModal";
 import { ExportExcelButton } from "@/components/ExportExcelButton";
 import { ExecutiveVerdictCard } from "@/components/ExecutiveVerdictCard";
 import { AnalystConsensus } from "@/components/AnalystConsensus";
@@ -39,6 +40,7 @@ import { DynamicScrollHUD } from "@/components/DynamicScrollHUD";
 import { PriceChart } from "@/components/ClientDynamicComponents";
 import { FinancialsTable } from "@/components/FinancialsTable";
 import { DuPontBreakdown } from "@/components/DuPontBreakdown";
+import { PeerDuPontMatrix } from "@/components/PeerDuPontMatrix";
 import { ShareholdingTrend } from "@/components/ShareholdingTrend";
 import { InsiderTradingTracker } from "@/components/InsiderTradingTracker";
 import { DeliveryVolumeOverlay } from "@/components/DeliveryVolumeOverlay";
@@ -156,10 +158,14 @@ function StickyStockDossierNavbar({
   company,
   forensics,
   valuationModels,
+  analyst,
+  forecasts,
 }: {
   company: CompanyDetail;
   forensics?: CompanyForensicsResponse | null;
   valuationModels?: ValuationModelsResponse | null;
+  analyst?: AnalystSummaryResponse | null;
+  forecasts?: ForecastsResponse | null;
 }) {
   const [activeSection, setActiveSection] = useState<string>("overview");
   const tabNavRef = useRef<HTMLDivElement | null>(null);
@@ -335,6 +341,13 @@ function StickyStockDossierNavbar({
           </button>
           <ExportExcelButton symbol={company.symbol} />
           <FactsheetModal company={company} forensics={forensics} valuation={valuationModels} />
+          <ResearchReportModal
+            company={company}
+            forensics={forensics}
+            valuation={valuationModels}
+            analyst={analyst}
+            forecasts={forecasts}
+          />
         </div>
       </div>
 
@@ -425,6 +438,8 @@ export const StockDetailDossier = memo(function StockDetailDossier({
         company={company}
         forensics={forensics}
         valuationModels={valuationModels}
+        analyst={analyst}
+        forecasts={forecasts}
       />
 
       {/* 9 Full-Width Continuous Sections */}
@@ -612,6 +627,9 @@ export const StockDetailDossier = memo(function StockDetailDossier({
 
           {/* 3-Stage & 5-Stage DuPont ROE Decomposition */}
           <DuPontBreakdown dupont={company.dupont} />
+
+          {/* 5-Year Peer DuPont Matrix Benchmark */}
+          <PeerDuPontMatrix company={company} />
 
           {/* Educational Retention Backlink */}
           <div className="flex items-center justify-between p-3 rounded-xl bg-accent/5 border border-accent/20 text-xs">

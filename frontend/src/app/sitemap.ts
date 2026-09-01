@@ -5,7 +5,7 @@ import { createStockSlug } from "@/lib/slugify";
 export const revalidate = 3600; // Re-generate sitemap every hour
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = "https://thescreener.com";
+  const baseUrl = "https://www.thescreener.in";
 
   // Static core routes
   const routes: MetadataRoute.Sitemap = [
@@ -89,15 +89,65 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
-  // Dynamic stock routes
+  // Curated Public Screen Presets
+  const curatedScreens = [
+    "debt-free-compounders",
+    "piotroski-9-gems",
+    "magic-formula-india",
+    "fii-accumulating-midcaps",
+    "dividend-aristocrats-india",
+  ];
+
+  for (const screenSlug of curatedScreens) {
+    routes.push({
+      url: `${baseUrl}/screens/${screenSlug}`,
+      lastModified: new Date(),
+      changeFrequency: "daily",
+      priority: 0.85,
+    });
+  }
+
+  // Dynamic stock routes & programmatic SEO sub-routes
   try {
     const heatmap = await fetchHeatmap();
     for (const tile of heatmap.tiles) {
+      const slug = createStockSlug(tile.symbol, tile.name);
+      
+      // Main Stock Dossier
       routes.push({
-        url: `${baseUrl}/stocks/${createStockSlug(tile.symbol, tile.name)}`,
+        url: `${baseUrl}/stocks/${slug}`,
         lastModified: new Date(),
         changeFrequency: "daily",
         priority: 0.8,
+      });
+
+      // Programmatic Sub-Routes
+      routes.push({
+        url: `${baseUrl}/stocks/${slug}/pe-ratio`,
+        lastModified: new Date(),
+        changeFrequency: "daily",
+        priority: 0.75,
+      });
+
+      routes.push({
+        url: `${baseUrl}/stocks/${slug}/dupont-analysis`,
+        lastModified: new Date(),
+        changeFrequency: "weekly",
+        priority: 0.75,
+      });
+
+      routes.push({
+        url: `${baseUrl}/stocks/${slug}/shareholding-pattern`,
+        lastModified: new Date(),
+        changeFrequency: "weekly",
+        priority: 0.75,
+      });
+
+      routes.push({
+        url: `${baseUrl}/stocks/${slug}/balance-sheet`,
+        lastModified: new Date(),
+        changeFrequency: "weekly",
+        priority: 0.75,
       });
     }
   } catch (error) {

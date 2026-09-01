@@ -46,6 +46,8 @@ import { ShareholdingTrend } from "@/components/ShareholdingTrend";
 import { InsiderTradingTracker } from "@/components/InsiderTradingTracker";
 import { DeliveryVolumeOverlay } from "@/components/DeliveryVolumeOverlay";
 import { extractInsiderTrades, computeDeliveryVolumeSeries } from "@/lib/insiderAndDelivery";
+import { AnalystRevisionDrift } from "@/components/AnalystRevisionDrift";
+import { DerivativesMacroContext } from "@/components/DerivativesMacroContext";
 import { ValuationHistory } from "@/components/ValuationHistory";
 
 interface SectionConfig {
@@ -587,6 +589,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
           </div>
           <TargetPriceSection targetPrice={analyst?.target_price} cmp={company.snapshot?.cmp} />
           <ForecastsTable forecastsData={forecasts} />
+          <AnalystRevisionDrift symbol={company.symbol} companyName={company.name} />
         </section>
 
         {/* ============================================================ */}
@@ -682,6 +685,12 @@ export const StockDetailDossier = memo(function StockDetailDossier({
               companyName={company.name}
             />
           )}
+
+          {/* F&O Open Interest & Institutional Derivatives Sentiment */}
+          <DerivativesMacroContext
+            symbol={company.symbol}
+            companyName={company.name}
+          />
 
           {/* Educational Retention Backlink */}
           <div className="flex items-center justify-between p-3 rounded-xl bg-accent/5 border border-accent/20 text-xs">

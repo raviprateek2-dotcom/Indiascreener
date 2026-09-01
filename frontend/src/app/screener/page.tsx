@@ -23,6 +23,7 @@ import { TechnicalScannersPanel } from "@/components/TechnicalScannersPanel";
 import { ScreenerPresets } from "@/components/screener/ScreenerPresets";
 import { ScreenerResults } from "@/components/screener/ScreenerResults";
 import { ScreenerToolbar } from "@/components/screener/ScreenerToolbar";
+import { ScreenerUniverseStats } from "@/components/ScreenerUniverseStats";
 import { trackScreenRun, trackScreenExport, trackScreenShare } from "@/lib/analytics";
 import { formatIndianCurrencyScaled, formatRatio } from "@/lib/format";
 import {
@@ -657,6 +658,11 @@ export default function ScreenerPage() {
         <TechnicalScannersPanel />
       ) : (
         <>
+          <ScreenerUniverseStats
+            totalMatches={result?.total_matched}
+            activeFilterCount={rules.length}
+          />
+
           {presets.data && presets.data.length > 0 && (
             <ScreenerPresets
               presets={presets.data}

@@ -19,6 +19,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
 import { importTransactionsCsv, recordTransaction } from "@/lib/session";
+import { CasAutoImporterModal } from "@/components/portfolio/CasAutoImporterModal";
+import { Sparkles, UploadCloud } from "lucide-react";
 
 const transactionSchema = z.object({
   symbol: z.string().min(1, "Enter a symbol").transform(val => val.trim().toUpperCase()),
@@ -57,6 +59,7 @@ export function RecordTransactionForm({ onRecorded }: { onRecorded: () => void }
   const [importErrors, setImportErrors] = useState<string[]>([]);
   const [importing, setImporting] = useState(false);
   const [importedCount, setImportedCount] = useState<number | null>(null);
+  const [isCasModalOpen, setIsCasModalOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function onSubmit(data: TransactionFormData) {
@@ -221,43 +224,82 @@ export function RecordTransactionForm({ onRecorded }: { onRecorded: () => void }
         </div>
       </form>
 
-      <div className="flex flex-col gap-2 border-t border-border pt-4">
-        <label htmlFor="txn-csv" className="text-label uppercase text-text-secondary">
-          Or import a CSV
-        </label>
-        <input
-          ref={fileInputRef}
-          id="txn-csv"
-          type="file"
-          accept=".csv,text/csv"
-          onChange={handleFileChange}
-          disabled={importing}
-          className="text-body text-text-primary file:mr-3 file:rounded-md file:border file:border-border file:bg-surface file:px-3 file:py-1.5 file:text-body file:text-text-primary"
-        />
-        <p className="text-label text-text-secondary">
-          Columns: {CSV_COLUMNS_HINT}. All rows must be valid or nothing is
-          imported.
-        </p>
-        {importing ? <p className="text-body text-text-secondary">Importing…</p> : null}
-        {importedCount !== null ? (
-          <p className="text-body text-gain">
-            Imported {importedCount} transaction{importedCount === 1 ? "" : "s"}.
-          </p>
-        ) : null}
-        {importErrors.length > 0 ? (
-          <div
-            role="alert"
-            className="rounded-md border-l-4 border-loss bg-surface px-4 py-3 text-body text-text-primary"
-          >
-            <p className="mb-1">Nothing was imported. Fix these and try again:</p>
-            <ul className="list-disc pl-5">
-              {importErrors.map((error, index) => (
-                <li key={index}>{error}</li>
-              ))}
-            </ul>
+      <div className="flex flex-col gap-3 border-t border-border pt-4">
+        {/* 1-Click CAS Auto-Importer Trigger */}
+        <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-accent/30 bg-accent/5">
+          <div>
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-accent" />
+              <span className="text-xs font-bold text-text-primary">
+                1-Click CAMS / CDSL / Broker CAS Auto-Importer
+              </span>
+              <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-gain/15 text-gain-strong border border-gain/30">
+                100% In-Memory Privacy
+              </span>
+            </div>
+            <p className="text-[11px] text-text-secondary mt-0.5">
+              Auto-detect and parse mutual fund folios, demat equity statements, and tradebooks with zero cloud upload.
+            </p>
           </div>
-        ) : null}
+
+          <button
+            type="button"
+            onClick={() => setIsCasModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-accent text-accent-contrast text-xs font-bold shadow-xs hover:opacity-90 transition-opacity press-scale"
+          >
+            <UploadCloud className="w-3.5 h-3.5" /> Launch CAS Importer
+          </button>
+        </div>
+
+        {/* Fallback Manual CSV Upload */}
+        <div className="flex flex-col gap-2 pt-2">
+          <label htmlFor="txn-csv" className="text-label uppercase text-text-secondary">
+            Or upload a custom CSV ledger
+          </label>
+          <input
+            ref={fileInputRef}
+            id="txn-csv"
+            type="file"
+            accept=".csv,text/csv"
+            onChange={handleFileChange}
+            disabled={importing}
+            className="text-body text-text-primary file:mr-3 file:rounded-md file:border file:border-border file:bg-surface file:px-3 file:py-1.5 file:text-body file:text-text-primary"
+          />
+          <p className="text-label text-text-secondary">
+            Columns: {CSV_COLUMNS_HINT}. All rows must be valid or nothing is
+            imported.
+          </p>
+          {importing ? <p className="text-body text-text-secondary">Importing…</p> : null}
+          {importedCount !== null ? (
+            <p className="text-body text-gain">
+              Imported {importedCount} transaction{importedCount === 1 ? "" : "s"}.
+            </p>
+          ) : null}
+          {importErrors.length > 0 ? (
+            <div
+              role="alert"
+              className="rounded-md border-l-4 border-loss bg-surface px-4 py-3 text-body text-text-primary"
+            >
+              <p className="mb-1">Nothing was imported. Fix these and try again:</p>
+              <ul className="list-disc pl-5">
+                {importErrors.map((error, index) => (
+                  <li key={index}>{error}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
       </div>
+
+      {/* CAS Auto-Importer Modal */}
+      <CasAutoImporterModal
+        isOpen={isCasModalOpen}
+        onClose={() => setIsCasModalOpen(false)}
+        onImportComplete={() => {
+          setIsCasModalOpen(false);
+          onRecorded();
+        }}
+      />
     </div>
   );
 }

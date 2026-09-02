@@ -1,6 +1,6 @@
 import React, { forwardRef } from "react";
 
-export type CardVariant = "default" | "elevated" | "interactive" | "flush";
+export type CardVariant = "default" | "elevated" | "interactive" | "metric" | "flush";
 export type CardPadding = "none" | "sm" | "md" | "lg";
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -21,6 +21,8 @@ const variantMap: Record<CardVariant, string> = {
   elevated: "bg-elevated border border-border/80 rounded-lg shadow-sm",
   interactive:
     "bg-surface border border-border rounded-lg shadow-xs transition-all duration-200 hover:border-accent hover:shadow-md hover:-translate-y-0.5 cursor-pointer",
+  metric:
+    "bg-surface border border-border/80 rounded-lg shadow-xs transition-colors hover:border-text-secondary/50",
   flush: "bg-transparent border-0 rounded-none shadow-none",
 };
 

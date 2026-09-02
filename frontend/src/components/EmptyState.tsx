@@ -21,6 +21,8 @@ function isActionObject(action: unknown): action is EmptyStateAction {
   return typeof action === "object" && action !== null && "label" in action;
 }
 
+import { Button, getButtonClassNames } from "./Button";
+
 export function EmptyState({
   icon,
   heading,
@@ -48,6 +50,7 @@ export function EmptyState({
             strokeWidth="1.5"
             strokeLinecap="round"
             strokeLinejoin="round"
+            aria-hidden="true"
           >
             <circle cx="12" cy="12" r="10" />
             <path d="m15 9-6 6" />
@@ -72,18 +75,18 @@ export function EmptyState({
               action.href ? (
                 <Link
                   href={action.href}
-                  className="inline-flex items-center justify-center px-4 py-2 rounded-md bg-accent text-accent-contrast text-sm font-semibold shadow-xs hover:opacity-90 transition-opacity press-scale"
+                  className={getButtonClassNames("primary", "md")}
                 >
                   {action.label}
                 </Link>
               ) : (
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="md"
                   onClick={action.onClick}
-                  className="inline-flex items-center justify-center px-4 py-2 rounded-md bg-accent text-accent-contrast text-sm font-semibold shadow-xs hover:opacity-90 transition-opacity press-scale"
                 >
                   {action.label}
-                </button>
+                </Button>
               )
             ) : (
               action
@@ -93,18 +96,18 @@ export function EmptyState({
             (secondaryAction.href ? (
               <Link
                 href={secondaryAction.href}
-                className="inline-flex items-center justify-center px-4 py-2 rounded-md border border-border bg-surface text-text-primary text-sm font-medium hover:bg-elevated transition-colors press-scale"
+                className={getButtonClassNames("secondary", "md")}
               >
                 {secondaryAction.label}
               </Link>
             ) : (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="md"
                 onClick={secondaryAction.onClick}
-                className="inline-flex items-center justify-center px-4 py-2 rounded-md border border-border bg-surface text-text-primary text-sm font-medium hover:bg-elevated transition-colors press-scale"
               >
                 {secondaryAction.label}
-              </button>
+              </Button>
             ))}
         </div>
       )}

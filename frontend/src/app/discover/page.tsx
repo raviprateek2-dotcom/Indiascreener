@@ -44,7 +44,7 @@ export default function DiscoverPage() {
               className={[
                 "rounded px-3 py-1 text-label uppercase transition-colors",
                 sort === option.value
-                  ? "bg-accent text-[color:theme(colors.base)]"
+                  ? "bg-accent text-accent-contrast font-bold"
                   : "text-text-secondary hover:text-text-primary",
               ].join(" ")}
             >

@@ -85,7 +85,7 @@ export function CompareTable({ compare }: { compare: CustomCompare }) {
               <tr className="border-b border-border">
                 <th
                   scope="col"
-                  className="py-2 pr-6 text-left text-label uppercase text-text-secondary"
+                  className="py-2 pr-6 text-left text-label uppercase text-text-secondary sticky left-0 z-20 bg-surface border-r border-border/40 shadow-[2px_0_4px_-1px_rgba(0,0,0,0.1)]"
                 >
                   Metric
                 </th>
@@ -106,15 +106,11 @@ export function CompareTable({ compare }: { compare: CustomCompare }) {
             </thead>
             <tbody>
               {ROWS.map((metric) => (
-                <tr key={metric.label} className="border-b border-border/40">
+                <tr key={metric.label} className="border-b border-border/40 hover:bg-elevated/30 transition-colors">
                   <th
                     scope="row"
-                    // Pinned explicitly -- see FinancialsTable.tsx's
-                    // identical comment: without this, the cell's
-                    // accessible name would absorb <MetricLabel>'s info
-                    // button aria-label too.
                     aria-label={metric.label}
-                    className="py-2.5 pr-6 text-left font-normal text-text-secondary"
+                    className="py-2.5 pr-6 text-left font-normal text-text-secondary sticky left-0 z-10 bg-surface border-r border-border/40 shadow-[2px_0_4px_-1px_rgba(0,0,0,0.1)]"
                   >
                     {metric.metric ? (
                       <MetricLabel metric={metric.metric} label={metric.label} />

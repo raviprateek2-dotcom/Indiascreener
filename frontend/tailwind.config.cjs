@@ -70,6 +70,7 @@ module.exports = {
 
         "text-primary": token("--color-text-primary"),
         "text-secondary": token("--color-text-secondary"),
+        "text-muted": token("--color-text-muted"),
 
         accent: {
           DEFAULT: token("--color-accent"),
@@ -179,8 +180,30 @@ module.exports = {
         22: "5.5rem",
         30: "7.5rem",
       },
+      maxWidth: {
+        reading: "42rem",
+        research: "72rem",
+        wide: "90rem",
+      },
+      borderRadius: {
+        card: "var(--radius-card)",
+        button: "var(--radius-button)",
+        input: "var(--radius-input)",
+        modal: "var(--radius-modal)",
+      },
       transitionDuration: {
         DEFAULT: "150ms",
+        fast: "100ms",
+        normal: "200ms",
+        slow: "350ms",
+      },
+      transitionTimingFunction: {
+        DEFAULT: "var(--ease-out)",
+        spring: "var(--ease-spring)",
+        subtle: "var(--ease-subtle)",
+        out: "var(--ease-out)",
+        in: "var(--ease-in)",
+        "in-out": "var(--ease-in-out)",
       },
     },
     // Full override (not `extend`), deliberately: Tailwind's `fontSize`

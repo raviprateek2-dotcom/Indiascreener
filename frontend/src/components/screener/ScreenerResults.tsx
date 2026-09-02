@@ -49,40 +49,42 @@ export function ScreenerResults({
 }) {
   if (result.results.length === 0) {
     return (
-      <p className="rounded-md border border-border bg-surface px-4 py-6 text-body text-text-secondary">
-        {result.empty_state_hint ? (
-          <>
-            No company matches those rules.{" "}
-            <strong className="text-text-primary">
-              {result.empty_state_hint.binding_display_name}
-            </strong>{" "}
-            is the most restrictive rule here
-            {result.empty_state_hint.suggested_value !== undefined ? (
-              <>
-                {" "}
-                &mdash; loosening it to around{" "}
-                <strong className="text-text-primary">
-                  {result.empty_state_hint.suggested_value}
-                </strong>{" "}
-                would match {result.empty_state_hint.would_match} compan
-                {result.empty_state_hint.would_match === 1 ? "y" : "ies"}.
-              </>
-            ) : (
-              <>
-                {" "}
-                &mdash; removing it alone would match{" "}
-                {result.empty_state_hint.would_match} compan
-                {result.empty_state_hint.would_match === 1 ? "y" : "ies"}.
-              </>
-            )}
-          </>
-        ) : (
-          <>
-            No company matches those rules. Try loosening one of them &mdash;
-            this is a list of 1,000 companies, so narrow rules often match none.
-          </>
-        )}
-      </p>
+      <div className="rounded-xl border border-border bg-surface p-6 text-body text-text-secondary shadow-xs">
+        <p>
+          {result.empty_state_hint ? (
+            <>
+              No company matches those rules.{" "}
+              <strong className="text-text-primary font-semibold">
+                {result.empty_state_hint.binding_display_name}
+              </strong>{" "}
+              is the most restrictive rule here
+              {result.empty_state_hint.suggested_value !== undefined ? (
+                <>
+                  {" "}
+                  &mdash; loosening it to around{" "}
+                  <strong className="text-text-primary font-semibold">
+                    {result.empty_state_hint.suggested_value}
+                  </strong>{" "}
+                  would match {result.empty_state_hint.would_match} compan
+                  {result.empty_state_hint.would_match === 1 ? "y" : "ies"}.
+                </>
+              ) : (
+                <>
+                  {" "}
+                  &mdash; removing it alone would match{" "}
+                  {result.empty_state_hint.would_match} compan
+                  {result.empty_state_hint.would_match === 1 ? "y" : "ies"}.
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              No company matches those rules. Try loosening one of them &mdash;
+              this is a list of 1,000 companies, so narrow rules often match none.
+            </>
+          )}
+        </p>
+      </div>
     );
   }
 

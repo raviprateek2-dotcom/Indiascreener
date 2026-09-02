@@ -26,6 +26,7 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 
+import { getButtonClassNames } from "@/components/Button";
 import { CapitalGainsPanel, currentFinancialYear } from "@/components/CapitalGainsPanel";
 import { Disclaimer } from "@/components/Disclaimer";
 import { PortfolioDeltas } from "@/components/PortfolioDeltas";
@@ -124,16 +125,16 @@ export default function PortfolioPage() {
           annualized return, and a realized capital gains report by
           financial year.
         </p>
-        <div className="flex gap-3">
+        <div className="flex gap-3 pt-2">
           <Link
             href="/login"
-            className="rounded-md bg-accent px-4 py-2 text-body font-medium text-[color:theme(colors.base)] transition-opacity hover:opacity-90"
+            className={getButtonClassNames("primary", "md")}
           >
             Sign in
           </Link>
           <Link
             href="/signup"
-            className="rounded-md border border-border px-4 py-2 text-body text-text-primary transition-colors hover:bg-elevated"
+            className={getButtonClassNames("secondary", "md")}
           >
             Create an account
           </Link>

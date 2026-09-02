@@ -95,3 +95,24 @@ export function trackScreenShare(): void {
 export function trackScreenExport(format: string): void {
   track("screen_export", { format });
 }
+
+/** User viewed a stock detail page. */
+export function trackStockView(symbol: string): void {
+  track("stock_view", { symbol });
+}
+
+/** User added a peer comparison stock. */
+export function trackCompareAdd(symbol: string): void {
+  track("compare_add", { symbol });
+}
+
+/** User saw or interacted with a Pro upgrade prompt / gate. */
+export function trackProGateImpression(params: { feature: string; action?: "view" | "upgrade_click" | "dismiss" }): void {
+  track("pro_gate_impression", { feature: params.feature, action: params.action || "view" });
+}
+
+/** User launched a specific analytical tool (DCF, DuPont, Backtest, etc.). */
+export function trackFeatureUsed(featureName: string): void {
+  track("feature_used", { feature: featureName });
+}
+

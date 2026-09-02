@@ -206,7 +206,7 @@ function UpgradeBadge() {
   return (
     <Link
       href="/pricing"
-      className="rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-black transition-colors hover:bg-accent/90 whitespace-nowrap"
+      className="rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-accent-contrast transition-colors hover:bg-accent/90 whitespace-nowrap"
     >
       Upgrade
     </Link>
@@ -248,6 +248,7 @@ export function SiteHeader() {
   useEffect(() => {
     const heroSearchEl = document.getElementById("hero-search-container");
     if (!heroSearchEl) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- initial visibility fallback when hero absent
       setHeaderSearchVisible(true);
       return;
     }

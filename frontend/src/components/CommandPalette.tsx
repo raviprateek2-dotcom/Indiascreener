@@ -22,6 +22,7 @@ import { CompanyLogo } from "./CompanyLogo";
 import { useSession } from "./SessionProvider";
 import { useTheme } from "./ThemeProvider";
 import { useWorkspaceTabs } from "./workspace/WorkspaceTabsContext";
+import { useKeyboardShortcuts } from "./ui/KeyboardShortcutProvider";
 import { fetchCompanyList, fetchDiscoverFeed, fetchScreenerPresets } from "@/lib/session";
 import type { CompanyRosterItem, DiscoverScreen, ScreenerPreset } from "@/lib/types";
 
@@ -103,6 +104,7 @@ export function CommandPalette() {
   const { status } = useSession();
   const { setPreference } = useTheme();
   const { openTab } = useWorkspaceTabs();
+  const { openHelp } = useKeyboardShortcuts();
 
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -163,7 +165,7 @@ export function CommandPalette() {
       document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("open-command-palette", onCustomOpen);
     };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- global keyboard shortcuts listener mounted once
 
   function go(
     href: string,
@@ -511,6 +513,19 @@ export function CommandPalette() {
                 className="cursor-pointer rounded-md px-3 py-2 text-body text-text-primary aria-selected:bg-elevated"
               >
                 Match system theme
+              </Command.Item>
+              <Command.Item
+                value="action keyboard shortcuts help cheat sheet"
+                onSelect={() => {
+                  setOpen(false);
+                  openHelp();
+                }}
+                className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-body text-text-primary aria-selected:bg-elevated"
+              >
+                <span className="font-medium">Keyboard shortcuts cheat sheet</span>
+                <kbd className="inline-flex items-center rounded border border-border/80 bg-elevated px-1.5 py-0.5 font-mono text-[11px] font-semibold text-text-secondary">
+                  ?
+                </kbd>
               </Command.Item>
             </Command.Group>
           </Command.List>

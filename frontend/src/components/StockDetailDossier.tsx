@@ -793,6 +793,82 @@ export const StockDetailDossier = memo(function StockDetailDossier({
             <NewsFeed news={company.news} />
           </div>
         </section>
+
+        {/* ============================================================ */}
+        {/* RESEARCH CONTINUATION & NEXT ACTIONS                         */}
+        {/* ============================================================ */}
+        <section className="mt-8 pt-6 border-t border-border/70 flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] uppercase font-mono tracking-wider text-accent font-bold">
+              Next Steps · Continuous Research Flow
+            </span>
+            <h3 className="font-display text-lg font-bold text-text-primary">
+              Where to Investigate Next for {company.name}
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <Link
+              href={`/compare?symbols=${encodeURIComponent(company.symbol)}`}
+              className="p-4 rounded-xl border border-border/80 bg-surface hover:border-accent hover:bg-elevated transition-all flex flex-col justify-between gap-2 press-scale group"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-text-primary group-hover:text-accent transition-colors">
+                  Peer Comparison Studio
+                </span>
+                <span className="text-xs text-text-secondary group-hover:translate-x-0.5 transition-transform">→</span>
+              </div>
+              <p className="text-[11px] text-text-secondary">
+                Benchmark valuation, margins, and ROCE against {company.sector || "industry"} peers.
+              </p>
+            </Link>
+
+            <Link
+              href="/screener?preset=quality-compounders"
+              className="p-4 rounded-xl border border-border/80 bg-surface hover:border-accent hover:bg-elevated transition-all flex flex-col justify-between gap-2 press-scale group"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-text-primary group-hover:text-accent transition-colors">
+                  Quality Screener
+                </span>
+                <span className="text-xs text-text-secondary group-hover:translate-x-0.5 transition-transform">→</span>
+              </div>
+              <p className="text-[11px] text-text-secondary">
+                Filter Indian equities with ROCE &gt; 20% and high capital efficiency.
+              </p>
+            </Link>
+
+            <Link
+              href={`/alerts?symbol=${encodeURIComponent(company.symbol)}`}
+              className="p-4 rounded-xl border border-border/80 bg-surface hover:border-accent hover:bg-elevated transition-all flex flex-col justify-between gap-2 press-scale group"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-text-primary group-hover:text-accent transition-colors">
+                  Set Multi-Factor Alert
+                </span>
+                <span className="text-xs text-text-secondary group-hover:translate-x-0.5 transition-transform">→</span>
+              </div>
+              <p className="text-[11px] text-text-secondary">
+                Get notified on price targets, RSI extremes, or quarterly result announcements.
+              </p>
+            </Link>
+
+            <Link
+              href="/learn/dupont-analysis-5-stage"
+              className="p-4 rounded-xl border border-border/80 bg-surface hover:border-accent hover:bg-elevated transition-all flex flex-col justify-between gap-2 press-scale group"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-text-primary group-hover:text-accent transition-colors">
+                  DuPont ROE Masterclass
+                </span>
+                <span className="text-xs text-text-secondary group-hover:translate-x-0.5 transition-transform">→</span>
+              </div>
+              <p className="text-[11px] text-text-secondary">
+                Deconstruct operational leverage vs financial debt multiplier in Indian markets.
+              </p>
+            </Link>
+          </div>
+        </section>
       </div>
 
       {/* Floating Dynamic Scroll Reading HUD */}

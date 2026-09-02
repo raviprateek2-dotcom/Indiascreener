@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useWorkspaceTabs } from "./workspace/WorkspaceTabsContext";
 
 const TRENDING_STOCKS = [
@@ -28,14 +27,11 @@ export function HeroSearch({
   size?: "md" | "lg";
   showChips?: boolean;
 } = {}) {
-  const router = useRouter();
   const { openTab } = useWorkspaceTabs();
   const containerRef = useRef<HTMLDivElement>(null);
-  const [isMac, setIsMac] = useState(false);
-
-  useEffect(() => {
-    setIsMac(typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform));
-  }, []);
+  const [isMac] = useState(() => {
+    return typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
+  });
 
   const handleOpenSearch = (initialQuery?: string) => {
     document.dispatchEvent(

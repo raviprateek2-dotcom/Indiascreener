@@ -1,4 +1,5 @@
 'use client';
+/* eslint-disable react-hooks/set-state-in-effect */
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { LogIn, UserPlus, X, Sparkles, CheckCircle2 } from 'lucide-react';
@@ -41,7 +42,7 @@ interface Props {
 
 // ─── Mini Rule Badge ──────────────────────────────────────────────────────
 
-function RuleBadge({ rule }: { rule: GuestScreenerRule }) {
+function _RuleBadge({ rule }: { rule: GuestScreenerRule }) {
   const opLabel: Record<string, string> = {
     lt: '<', lte: '≤', gt: '>', gte: '≥', eq: '=', between: 'between',
   };

@@ -18,7 +18,6 @@
 import React, { useCallback } from "react";
 import Link from "next/link";
 import { DataTable, ColumnDef } from "../DataTable";
-import { Badge } from "../Badge";
 import { Card } from "../Card";
 import { CompanyLogo } from "../CompanyLogo";
 import { StaleDataBanner } from "../StaleDataBanner";

@@ -20,10 +20,13 @@ import {
   fetchMarketCorporateActions,
 } from "@/lib/api";
 
+import { PageHeader } from "@/components/PageHeader";
+import { DataFreshness } from "@/components/ui/DataFreshness";
+
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Sectors — Market Overview",
+  title: "Markets & Sector Rotation Intelligence — TheScreener",
   description:
     "10-sector performance matrix, alpha vs Nifty 500, FII/DII flow tracking, bulk/block deals, corporate action calendar, and technical breakout signals.",
 };
@@ -41,15 +44,13 @@ export default async function MarketDashboardPage() {
   ]);
 
   return (
-    <main id="main-content" className="mx-auto max-w-7xl px-6 py-10 lg:px-8 lg:py-14 flex flex-col gap-8">
-      <div>
-        <h1 className="font-display text-section-heading text-text-primary">
-          Markets & Sector Rotation Intelligence
-        </h1>
-        <p className="text-body text-text-secondary mt-1">
-          Real-time macro command center: Sectoral momentum, excess alpha over Nifty 500, FII/DII flow dynamics, institutional bulk/block transactions, corporate actions calendar, ace investor portfolios, and quantitative breakout scans.
-        </p>
-      </div>
+    <main id="main-content" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-10 flex flex-col gap-8">
+      <PageHeader
+        title="Markets & Sector Rotation Intelligence"
+        subtitle="Real-time macro command center: Sectoral momentum, excess alpha over Nifty 500, FII/DII flow dynamics, institutional bulk/block transactions, corporate actions calendar, ace investor portfolios, and quantitative breakout scans."
+        breadcrumbs={[{ label: "Markets" }]}
+        badge={<DataFreshness isLive source="NSE/BSE" />}
+      />
 
       {indices && (
         <IndexBenchmarkBar

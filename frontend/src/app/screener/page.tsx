@@ -166,9 +166,7 @@ export default function ScreenerPage() {
     try {
       const guestState = loadGuestScreenerRules();
       if (guestState && guestState.rules.length > 0) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time guest sandbox hydration on mount
         setRules(guestState.rules);
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time guest sandbox hydration on mount
         setLogic(guestState.logic);
       }
     } catch {}

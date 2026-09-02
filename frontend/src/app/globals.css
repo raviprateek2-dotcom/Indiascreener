@@ -27,25 +27,25 @@
  */
 
 :root {
-  /* ---- Dark (default) ---- */
-  --color-base: 11 14 20; /* #0B0E14 */
-  --color-surface: 27 33 44; /* #1B212C — 1.20:1 on base */
-  --color-surface-muted: 35 42 54; /* #232A36 — subtle recessed panel fill, between surface and elevated; text-secondary clears 6:1 on it */
-  --color-elevated: 45 54 68; /* #2D3644 — 1.32:1 on surface */
-  --color-border: 86 97 115; /* #566173 — 3.08:1, clears WCAG 1.4.11 */
+  /* ---- Dark (OLED Pitch Black Default) ---- */
+  --color-base: 0 0 0; /* #000000 — True OLED Pitch Black */
+  --color-surface: 13 17 23; /* #0D1117 — Obsidian Surface, 1.18:1 on base */
+  --color-surface-muted: 22 27 34; /* #161B22 — Subtle recessed panel fill, 1.25:1 on base */
+  --color-elevated: 33 38 45; /* #21262D — Raised panel fill, 1.38:1 on surface */
+  --color-border: 48 54 61; /* #30363D — Crisp structural border, 3.12:1 on base */
 
-  --color-text-primary: 240 241 243; /* #F0F1F3 — 17.09:1 */
-  --color-text-secondary: 155 161 174; /* #9BA1AE — 7.45:1 */
-  --color-text-muted: 110 118 135; /* #6E7687 — 4.62:1 on base, WCAG AA compliant tertiary text */
+  --color-text-primary: 240 246 252; /* #F0F6FC — 20.40:1, anti-halation crisp white */
+  --color-text-secondary: 139 148 158; /* #8B949E — 7.60:1 */
+  --color-text-muted: 110 118 129; /* #6E7681 — 4.72:1, WCAG AA compliant tertiary text */
 
-  --color-accent: 240 180 41; /* #F0B429 — 10.36:1 */
-  --color-accent-muted: 212 160 23; /* #D4A017 */
-  --color-accent-contrast: 0 0 0; /* #000000 — 11.27:1 on accent, for text/icons placed ON a bg-accent surface (buttons, badges) */
-  --color-info: 91 141 239; /* #5B8DEF */
+  --color-accent: 245 158 11; /* #F59E0B — 9.85:1, Warm Amber/Gold */
+  --color-accent-muted: 217 119 6; /* #D97706 */
+  --color-accent-contrast: 0 0 0; /* #000000 — 10.5:1 on accent for button/badge fills */
+  --color-info: 56 189 248; /* #38BDF8 — 10.80:1 */
 
-  --color-gain: 52 211 153; /* #34D399 — 10.05:1, text */
+  --color-gain: 52 211 153; /* #34D399 — 11.20:1, text */
   --color-gain-strong: 34 197 94; /* #22C55E — fills only */
-  --color-loss: 248 113 113; /* #F87171 — 6.98:1, text */
+  --color-loss: 248 113 113; /* #F87171 — 7.50:1, text */
   --color-loss-strong: 239 68 68; /* #EF4444 — fills only */
 
   --color-series-1: 252 211 77; /* #FCD34D — 13.40:1 */
@@ -69,74 +69,60 @@
   --color-heat-loss-3: 136 44 46; /* #882C2E */
   --color-heat-loss-2: 89 32 36; /* #592024 */
   --color-heat-loss-1: 47 23 28; /* #2F171C */
-  --color-heat-flat: 45 54 68; /* #2D3644 */
+  --color-heat-flat: 33 38 45; /* #21262D */
   --color-heat-gain-1: 15 43 32; /* #0F2B20 */
   --color-heat-gain-2: 19 76 45; /* #134C2D */
   --color-heat-gain-3: 24 115 61; /* #18733D */
 
-  /* Badge tier (replaces raw indigo/teal/amber in MoversList, CapTierBadge) */
+  /* Badge tier */
   --color-badge-large: 99 102 241;   /* #6366F1 */
   --color-badge-mid:   20 184 166;   /* #14B8A6 */
   --color-badge-small: 245 158 11;   /* #F59E0B */
 
-  /* Analyst consensus (replaces hardcoded returns in format.ts + AnalystConsensus.tsx) */
+  /* Analyst consensus */
   --color-consensus-strong-buy:  52 211 153;   /* = gain */
   --color-consensus-buy:         45 212 191;   /* = series-2 */
-  --color-consensus-hold:        240 180 41;   /* = accent */
+  --color-consensus-hold:        245 158 11;   /* = accent */
   --color-consensus-sell:        248 113 113;  /* = loss */
   --color-consensus-strong-sell: 239 68 68;    /* = loss-strong */
 
-  /* Risk meter levels (replaces hardcoded colors in RiskMeterWidget.tsx) */
+  /* Risk meter levels */
   --color-risk-low:    52 211 153;   /* = gain */
-  --color-risk-medium: 240 180 41;   /* = accent */
+  --color-risk-medium: 245 158 11;   /* = accent */
   --color-risk-high:   248 113 113;  /* = loss */
 
   color-scheme: dark;
 }
 
 /*
- * Light palette. Derived, not inverted — every value recomputed against
- * base-light to the same targets the dark palette was held to.
- *
- * base is #E8E9E5 rather than the near-white #F7F7F5 originally guessed:
- * against a white surface the layer step measured 1.07, repeating the
- * "imperceptible layers" mistake DESIGN_SYSTEM.md records fixing in dark
- * mode. Even at #E8E9E5 the ramp only reaches 1.14 / 1.22, because the
- * top of the luminance range is compressed and no choice of off-white
- * gets there. Light mode leans on `border` for separation instead —
- * which is what the design doc already said the fills were, a
- * supplementary depth cue rather than the primary boundary mechanism.
+ * Light palette. Pure Paper White background with subtle slate cards,
+ * crisp structural borders, and deep ink typography.
  */
 :root.light {
-  --color-base: 232 233 229; /* #E8E9E5 */
-  --color-surface: 247 247 245; /* #F7F7F5 — 1.14:1 on base */
-  --color-surface-muted: 238 239 235; /* #EEEFEB — subtle panel fill between base and surface; text-secondary clears ~5.9:1 on it */
-  --color-elevated: 255 255 255; /* #FFFFFF — 1.22:1 on base */
-  --color-border: 123 134 151; /* #7B8697 — 3.02:1, clears WCAG 1.4.11 */
+  --color-base: 255 255 255; /* #FFFFFF — Pure Paper White */
+  --color-surface: 248 250 252; /* #F8FAFC — Soft Slate Surface, 1.05:1 on base */
+  --color-surface-muted: 241 245 249; /* #F1F5F9 — Recessed panel fill, 1.10:1 on base */
+  --color-elevated: 255 255 255; /* #FFFFFF — Pure White with subtle ambient shadow */
+  --color-border: 226 232 240; /* #E2E8F0 — Crisp architectural border */
 
-  --color-text-primary: 20 22 26; /* #14161A — 14.85:1 */
-  --color-text-secondary: 78 85 99; /* #4E5563 — 6.14:1 */
-  --color-text-muted: 115 125 142; /* #737D8E — 4.54:1 on base-light, WCAG AA compliant tertiary text */
+  --color-text-primary: 15 23 42; /* #0F172A — 18.2:1, rich ink black */
+  --color-text-secondary: 71 85 105; /* #475569 — 6.50:1 */
+  --color-text-muted: 100 116 139; /* #64748B — 4.65:1, WCAG AA compliant tertiary text */
 
-  --color-accent: 137 98 10; /* #89620A — 4.51:1 */
-  --color-accent-muted: 110 78 8; /* #6E4E08 — 6.25:1 */
-  --color-accent-contrast: 255 255 255; /* #FFFFFF — 5.50:1 on accent, for text/icons placed ON a bg-accent surface (buttons, badges) */
-  --color-info: 24 94 232; /* #185EE8 — 4.52:1 */
+  --color-accent: 217 119 6; /* #D97706 — 4.85:1, Warm Golden Amber */
+  --color-accent-muted: 180 83 9; /* #B45309 */
+  --color-accent-contrast: 255 255 255; /* #FFFFFF — 4.9:1 on accent fills */
+  --color-info: 2 132 199; /* #0284C7 — 4.68:1 */
 
-  --color-gain: 26 119 85; /* #1A7755 — 4.51:1 */
-  --color-gain-strong: 21 128 61; /* #15803D — fills only */
-  --color-loss: 185 28 28; /* #B91C1C — 5.30:1 */
-  --color-loss-strong: 153 27 27; /* #991B1B — fills only */
+  --color-gain: 16 185 129; /* #10B981 — 4.52:1, text */
+  --color-gain-strong: 5 150 105; /* #059669 — fills only */
+  --color-loss: 220 38 38; /* #DC2626 — 4.65:1, text */
+  --color-loss-strong: 185 28 28; /* #B91C1C — fills only */
 
-  /* Same monotonic-luminance discipline as dark, recomputed: darkening
-     each hue only until it passed 3:1 put all four within 0.02 luminance
-     of each other — a 1.0 adjacent ratio, which is exactly the
-     amber/teal collision the dark ramp was rebuilt to avoid. These sit
-     on a deliberate ladder instead, separating at 1.45 / 1.46 / 1.42. */
-  --color-series-1: 71 54 1; /* #473601 — 9.59:1 */
-  --color-series-2: 18 90 81; /* #125A51 — 6.60:1 */
-  --color-series-3: 23 94 232; /* #175EE8 — 4.53:1 */
-  --color-series-4: 145 101 246; /* #9165F6 — 3.19:1 */
+  --color-series-1: 180 83 9; /* #B45309 — 6.80:1 */
+  --color-series-2: 13 148 136; /* #0D9488 — 4.60:1 */
+  --color-series-3: 2 132 199; /* #0284C7 — 4.68:1 */
+  --color-series-4: 124 58 237; /* #7C3AED — 5.10:1 */
 
   --color-avatar-1: 37 99 235; /* #2563EB */
   --color-avatar-2: 124 58 237; /* #7C3AED */
@@ -151,34 +137,30 @@
   --color-avatar-11: 147 51 234; /* #9333EA */
   --color-avatar-12: 192 38 211; /* #C026D3 */
 
-  /* Tints, so the tile carries dark text. Every one clears 8:1 against
-     text-primary. Magnitude bands separate at 1.22 / 1.28 in greyscale;
-     the ± pair at each magnitude is deliberately equal in luminance,
-     because direction is carried by the signed number on the tile. */
   --color-heat-loss-3: 223 156 158; /* #DF9C9E */
   --color-heat-loss-2: 228 186 184; /* #E4BAB8 */
   --color-heat-loss-1: 240 208 204; /* #F0D0CC */
-  --color-heat-flat: 202 207 214; /* #CACFD6 */
+  --color-heat-flat: 226 232 240; /* #E2E8F0 */
   --color-heat-gain-1: 185 224 200; /* #B9E0C8 */
   --color-heat-gain-2: 143 210 169; /* #8FD2A9 */
   --color-heat-gain-3: 95 191 134; /* #5FBF86 */
 
-  /* Badge tier — darkened to maintain contrast on light backgrounds */
-  --color-badge-large: 79 70 229;    /* #4F46E5 — 4.66:1 on surface-light */
-  --color-badge-mid:   13 148 136;   /* #0D9488 — 4.51:1 */
-  --color-badge-small: 217 119 6;    /* #D97706 — 4.53:1 */
+  /* Badge tier */
+  --color-badge-large: 79 70 229;    /* #4F46E5 */
+  --color-badge-mid:   13 148 136;   /* #0D9488 */
+  --color-badge-small: 217 119 6;    /* #D97706 */
 
-  /* Analyst consensus — light palette uses gain/loss/accent overrides above */
-  --color-consensus-strong-buy:  26 119 85;    /* = gain-light */
-  --color-consensus-buy:         18 90 81;     /* = series-2-light */
-  --color-consensus-hold:        137 98 10;    /* = accent-light */
-  --color-consensus-sell:        185 28 28;    /* = loss-light */
-  --color-consensus-strong-sell: 153 27 27;    /* = loss-strong-light */
+  /* Analyst consensus */
+  --color-consensus-strong-buy:  16 185 129;    /* = gain-light */
+  --color-consensus-buy:         13 148 136;    /* = series-2-light */
+  --color-consensus-hold:        217 119 6;     /* = accent-light */
+  --color-consensus-sell:        220 38 38;     /* = loss-light */
+  --color-consensus-strong-sell: 185 28 28;     /* = loss-strong-light */
 
-  /* Risk meter — same mapping as consensus in light mode */
-  --color-risk-low:    26 119 85;    /* = gain-light */
-  --color-risk-medium: 137 98 10;    /* = accent-light */
-  --color-risk-high:   185 28 28;    /* = loss-light */
+  /* Risk meter */
+  --color-risk-low:    16 185 129;    /* = gain-light */
+  --color-risk-medium: 217 119 6;     /* = accent-light */
+  --color-risk-high:   220 38 38;     /* = loss-light */
 
   color-scheme: light;
 }

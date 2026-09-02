@@ -160,7 +160,7 @@ export function ScreenerResults({
               return (
                 <tr
                   key={symbolStr}
-                  className="border-b border-border/40 last:border-b-0 hover:bg-base/30 transition-colors"
+                  className="border-b border-border/40 last:border-b-0 even:bg-surface-muted/30 hover:bg-surface-elevated/70 transition-colors"
                 >
                   <th
                     scope="row"

@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { KeyboardShortcutHelp } from "./KeyboardShortcutHelp";
+import { useTheme } from "../ThemeProvider";
 
 interface KeyboardShortcutContextType {
   openHelp: () => void;
@@ -23,6 +24,7 @@ export function useKeyboardShortcuts() {
 export function KeyboardShortcutProvider({ children }: { children: React.ReactNode }) {
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [gPending, setGPending] = useState(false);
+  const { preference, setPreference } = useTheme();
   const router = useRouter();
 
   const openHelp = useCallback(() => setIsHelpOpen(true), []);
@@ -41,6 +43,13 @@ export function KeyboardShortcutProvider({ children }: { children: React.ReactNo
         activeEl?.getAttribute("contenteditable") === "true";
 
       if (isInput) return;
+
+      // Handle Shift + T to toggle theme
+      if ((e.key === "T" || e.key === "t") && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        setPreference(preference === "dark" ? "light" : "dark");
+        return;
+      }
 
       // Handle '?' to open help modal
       if (e.key === "?" && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -104,7 +113,7 @@ export function KeyboardShortcutProvider({ children }: { children: React.ReactNo
       window.removeEventListener("keydown", handleKeyDown);
       if (gTimeout) clearTimeout(gTimeout);
     };
-  }, [gPending, isHelpOpen, router]);
+  }, [gPending, isHelpOpen, preference, router, setPreference]);
 
   return (
     <KeyboardShortcutContext.Provider value={{ openHelp, closeHelp, isHelpOpen }}>

@@ -106,7 +106,7 @@ export function CompareTable({ compare }: { compare: CustomCompare }) {
             </thead>
             <tbody>
               {ROWS.map((metric) => (
-                <tr key={metric.label} className="border-b border-border/40 hover:bg-elevated/30 transition-colors">
+                <tr key={metric.label} className="border-b border-border/40 even:bg-surface-muted/30 hover:bg-surface-elevated/70 transition-colors">
                   <th
                     scope="row"
                     aria-label={metric.label}

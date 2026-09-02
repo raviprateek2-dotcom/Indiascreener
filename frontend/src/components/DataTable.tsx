@@ -47,7 +47,7 @@ export function DataTable<T extends object>({
   emptyState,
   caption,
   variant: _variant = "default",
-  zebraStripe = false,
+  zebraStripe = true,
   onRowClick,
   loading = false,
   className = "",
@@ -188,11 +188,11 @@ export function DataTable<T extends object>({
                     key={key}
                     onClick={() => onRowClick?.(row)}
                     className={`group transition-colors ${
-                      zebraStripe && !isEven ? "bg-elevated/20" : ""
+                      zebraStripe && !isEven ? "bg-surface-muted/30" : ""
                     } ${
                       onRowClick
-                        ? "cursor-pointer hover:bg-elevated/50 active:bg-elevated/70"
-                        : "hover:bg-elevated/30"
+                        ? "cursor-pointer hover:bg-surface-elevated/70 active:bg-surface-elevated/90"
+                        : "hover:bg-surface-elevated/50"
                     }`}
                   >
                     {columns.map((col, colIdx) => {

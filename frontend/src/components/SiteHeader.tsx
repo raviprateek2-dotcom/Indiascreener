@@ -314,7 +314,7 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="border-b border-border bg-surface sticky top-0 z-30">
+    <header className="border-b border-border/80 bg-base/85 backdrop-blur-lg sticky top-0 z-30 transition-colors shadow-2xs">
       <div className="mx-auto flex max-w-7xl items-center gap-x-4 px-4 py-2.5 lg:px-6">
         <TheScreenerLogo size="md" />
 

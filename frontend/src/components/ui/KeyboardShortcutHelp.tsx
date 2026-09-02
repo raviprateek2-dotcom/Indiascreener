@@ -13,6 +13,7 @@ const SHORTCUT_GROUPS = [
     title: "Global & Search",
     items: [
       { key: "⌘K / Ctrl+K", desc: "Open global command center & search" },
+      { key: "Shift + T", desc: "Toggle theme (Dark / Light / System)" },
       { key: "?", desc: "Toggle this keyboard shortcuts cheat sheet" },
       { key: "Esc", desc: "Close active modal, drawer, or search palette" },
     ],

@@ -59,7 +59,29 @@ class Settings(BaseSettings):
     # --- Prompt 2: CORS ---
     # Explicit allow-list only — never widen to "*". Extend this, don't
     # replace it, as real deployed frontend origins are added in Prompt 9.
-    allowed_origins: list[str] = ["http://localhost:3000"]
+    # Annotated as list[str] | str to prevent pydantic-settings JSONDecodeError on comma-separated env values.
+    allowed_origins: list[str] | str = ["http://localhost:3000"]
+
+    @field_validator("allowed_origins", mode="before")
+    @classmethod
+    def assemble_allowed_origins(cls, v: object) -> list[str]:
+        if isinstance(v, str):
+            s = v.strip()
+            if not s:
+                return ["http://localhost:3000"]
+            if s.startswith("[") and s.endswith("]"):
+                try:
+                    import json
+
+                    parsed = json.loads(s)
+                    if isinstance(parsed, list):
+                        return [str(item).strip() for item in parsed if item]
+                except Exception:
+                    pass
+            return [origin.strip() for origin in s.split(",") if origin.strip()]
+        elif isinstance(v, (list, tuple, set)):
+            return [str(item).strip() for item in v if item]
+        return ["http://localhost:3000"]
 
     # --- Prompt 2: rate limiting (auth endpoints specifically) ---
     rate_limit_login: str = "5/minute"

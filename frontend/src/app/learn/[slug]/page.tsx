@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     openGraph: {
       title: `${article.title} · TheScreener Academy`,
       description: `Comprehensive educational guide on ${article.title.toLowerCase()}.`,
-      url: `https://thescreener.com/learn/${slug}`,
+      url: `https://www.thescreener.in/learn/${slug}`,
       type: "article",
     },
   };

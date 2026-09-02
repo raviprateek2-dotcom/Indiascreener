@@ -225,7 +225,7 @@ function StickyStockDossierNavbar({
     const text = `📊 ${company.symbol} (${company.name})
 💰 CMP: ${cmp} | MCap: ${mcap}
 📈 P/E: ${pe} | ROE: ${roe} | Piotroski: ${piotroski}
-🔗 Researched on TheScreener: https://thescreener.com/stocks/${company.symbol.toLowerCase()}`;
+🔗 Researched on TheScreener: https://www.thescreener.in/stocks/${company.symbol.toLowerCase()}`;
 
     navigator.clipboard.writeText(text).then(() => {
       setCopied(true);

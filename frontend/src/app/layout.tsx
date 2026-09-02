@@ -38,7 +38,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://thescreener.com"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://www.thescreener.in"),
   title: {
     default: "TheScreener — Financial Intelligence for Indian Markets",
     template: "%s · TheScreener",
@@ -70,7 +70,7 @@ export const metadata: Metadata = {
     title: "TheScreener — Financial Intelligence for Indian Markets",
     description:
       "Fundamental and technical stock screening, financial statements, and valuation analytics for 1,000 Indian listed companies.",
-    url: "https://thescreener.com",
+    url: process.env.NEXT_PUBLIC_APP_URL || "https://www.thescreener.in",
     siteName: "TheScreener",
     locale: "en_IN",
     type: "website",

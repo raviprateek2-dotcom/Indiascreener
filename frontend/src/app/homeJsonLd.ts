@@ -8,11 +8,13 @@
  */
 
 export function getHomeJsonLd() {
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://www.thescreener.in";
+
   const organizationLd = {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: "TheScreener",
-    url: "https://thescreener.com",
+    url: baseUrl,
     description:
       "Fundamental and technical stock screening, financial statements, and valuation analytics for 1,000 Indian listed companies.",
   };
@@ -21,7 +23,7 @@ export function getHomeJsonLd() {
     "@context": "https://schema.org",
     "@type": "WebApplication",
     name: "TheScreener",
-    url: "https://thescreener.com",
+    url: baseUrl,
     applicationCategory: "FinanceApplication",
     operatingSystem: "Web",
   };

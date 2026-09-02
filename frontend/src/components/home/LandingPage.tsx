@@ -95,17 +95,8 @@ export function LandingPage({
 
   return (
     <div className="flex w-full flex-col gap-16 py-6 sm:py-10 max-w-6xl mx-auto px-4">
-      {/* 5D Glowing Quirky Typewriter Hero Section */}
-      <section className="flex flex-col items-center text-center gap-6 max-w-3xl mx-auto animate-fade-in">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-surface-muted/90 border border-accent/40 text-xs font-semibold text-text-primary shadow-xs backdrop-blur-md">
-          <span className="h-2 w-2 rounded-full bg-accent animate-pulse" />
-          <span className="bg-gradient-to-r from-accent via-series-2 to-series-4 bg-clip-text text-transparent uppercase tracking-wider font-extrabold">
-            TheScreener 2.0 Terminal
-          </span>
-          <span className="text-text-secondary">·</span>
-          <span className="text-text-secondary text-[11px] hidden sm:inline">Institutional Precision for Indian Equities</span>
-        </div>
-
+      {/* Hero Section */}
+      <section className="flex flex-col items-center text-center gap-6 max-w-3xl mx-auto animate-fade-in pt-2">
         <h1 className="font-display text-2xl sm:text-4xl md:text-5xl font-extrabold text-text-primary tracking-tight leading-tight whitespace-nowrap">
           Financial intelligence for{" "}
           <span className="inline-block text-accent underline decoration-accent/40 underline-offset-8 font-extrabold min-w-[130px] text-left sm:text-center">
@@ -117,26 +108,6 @@ export function LandingPage({
         {/* Big Hero Search Bar */}
         <div className="w-full my-1">
           <HeroSearch size="lg" showChips={true} />
-        </div>
-
-        {/* Quick Pulse Stat Badges */}
-        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-[11px] font-medium text-text-secondary">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-surface border border-border/80">
-            <span className="h-1.5 w-1.5 rounded-full bg-gain-strong" />
-            1,000+ Active Stocks
-          </span>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-surface border border-border/80">
-            <span className="h-1.5 w-1.5 rounded-full bg-info" />
-            10Y Audited Financials
-          </span>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-surface border border-border/80">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-            42 Forensic Quality Checks
-          </span>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-surface border border-border/80">
-            <span className="h-1.5 w-1.5 rounded-full bg-series-4" />
-            100% Ad-Free Terminal
-          </span>
         </div>
 
         {/* Action Buttons */}

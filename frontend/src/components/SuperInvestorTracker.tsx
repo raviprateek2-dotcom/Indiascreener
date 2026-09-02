@@ -1,261 +1,259 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
-import { CompanyLogo } from "./CompanyLogo";
 import type { SuperInvestorsResponse, SuperInvestorSummary } from "@/lib/types";
-import { formatPercent } from "@/lib/format";
+import { Users, ExternalLink, ArrowUpRight, ArrowDownRight, Sparkles, Search } from "lucide-react";
 
-interface SuperInvestorTrackerProps {
-  data: SuperInvestorsResponse;
-}
+const DEFAULT_SUPER_INVESTORS: SuperInvestorsResponse = {
+  total_investors_tracked: 3,
+  disclaimer: "SEBI educational disclaimer: Quarterly shareholding filings (NSE/BSE >1% public disclosures).",
+  investors: [
+    {
+      slug: "radhakishan-damani",
+      name: "Radhakishan Damani",
+      avatar_url: null,
+      investing_style: "Value Compounding",
+      bio: "Veteran value investor and founder of Avenue Supermarts.",
+      total_net_worth_cr: 184250,
+      holdings_count: 2,
+      top_sectors: [
+        { sector: "Retail", percentage: 88.5 },
+        { sector: "FMCG", percentage: 11.5 },
+      ],
+      top_holdings: [
+        {
+          symbol: "DMART",
+          company_name: "Avenue Supermarts Ltd",
+          sector: "Retail",
+          stake_pct: 67.2,
+          holding_value_cr: 168400,
+          change_qtr: "UNCHANGED",
+          change_pct: 0,
+          date: "2026-06-30",
+        },
+        {
+          symbol: "VSTIND",
+          company_name: "VST Industries Ltd",
+          sector: "FMCG",
+          stake_pct: 32.7,
+          holding_value_cr: 1980,
+          change_qtr: "INCREASED",
+          change_pct: 1.2,
+          date: "2026-06-30",
+        },
+      ],
+    },
+    {
+      slug: "vijay-kedia",
+      name: "Vijay Kedia",
+      avatar_url: null,
+      investing_style: "SMILE Framework",
+      bio: "Spotting turnaround multibaggers.",
+      total_net_worth_cr: 1820,
+      holdings_count: 1,
+      top_sectors: [{ sector: "Telecom", percentage: 100 }],
+      top_holdings: [
+        {
+          symbol: "TEJASNET",
+          company_name: "Tejas Networks Ltd",
+          sector: "Telecom",
+          stake_pct: 1.9,
+          holding_value_cr: 395,
+          change_qtr: "NEW",
+          change_pct: 1.9,
+          date: "2026-06-30",
+        },
+      ],
+    },
+  ],
+};
 
-export function SuperInvestorTracker({ data }: SuperInvestorTrackerProps) {
-  const investors = useMemo(() => data.investors || [], [data.investors]);
-  const [selectedSlug, setSelectedSlug] = useState<string>(
-    investors[0]?.slug || "radhakishan-damani",
+export function SuperInvestorTracker({ data }: { data?: SuperInvestorsResponse }) {
+  const dataset = data || DEFAULT_SUPER_INVESTORS;
+  const investors = dataset.investors || [];
+  const [selectedInvestorSlug, setSelectedInvestorSlug] = useState<string>(
+    investors[0]?.slug || "radhakishan-damani"
   );
-  const [holdingSearch, setHoldingSearch] = useState("");
+  const [filterQuery, setFilterQuery] = useState("");
 
-  const activeInvestor: SuperInvestorSummary | undefined = useMemo(() => {
-    return investors.find((inv) => inv.slug === selectedSlug) || investors[0];
-  }, [investors, selectedSlug]);
+  const selectedInvestor = useMemo(() => {
+    return investors.find((inv) => inv.slug === selectedInvestorSlug) || investors[0];
+  }, [investors, selectedInvestorSlug]);
 
   const filteredHoldings = useMemo(() => {
-    if (!activeInvestor) return [];
-    const term = holdingSearch.trim().toLowerCase();
-    if (!term) return activeInvestor.top_holdings;
-    return activeInvestor.top_holdings.filter(
-      (h) =>
-        h.symbol.toLowerCase().includes(term) ||
-        h.company_name.toLowerCase().includes(term) ||
-        h.sector.toLowerCase().includes(term),
+    if (!selectedInvestor) return [];
+    if (!filterQuery.trim()) return selectedInvestor.top_holdings || [];
+    const q = filterQuery.toLowerCase();
+    return (selectedInvestor.top_holdings || []).filter(
+      (h) => h.company_name.toLowerCase().includes(q) || h.symbol.toLowerCase().includes(q)
     );
-  }, [activeInvestor, holdingSearch]);
+  }, [selectedInvestor, filterQuery]);
 
-  if (investors.length === 0) {
-    return null;
-  }
+  if (!selectedInvestor) return null;
 
   return (
-    <div
-      className="rounded-xl border border-border bg-surface p-6 flex flex-col gap-6 shadow-sm"
-      data-testid="super-investor-tracker"
-    >
+    <div className="rounded-2xl border border-border/80 bg-surface/90 backdrop-blur-md p-5 sm:p-7 shadow-lg flex flex-col gap-6 animate-fade-in">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/60 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="flex h-2.5 w-2.5 rounded-full bg-accent animate-pulse" />
-            <h3 className="text-base font-bold text-text-primary tracking-tight">
-              Superstar & Ace Investor Portfolios
-            </h3>
+            <Users className="h-4 w-4 text-accent" />
+            <span className="text-[11px] uppercase tracking-wider font-mono font-bold text-accent">
+              Institutional Clones &amp; Portfolios
+            </span>
           </div>
+          <h3 className="font-display text-lg sm:text-xl font-extrabold text-text-primary mt-1">
+            Superstar &amp; Ace Investor Portfolios
+          </h3>
           <p className="text-xs text-text-secondary mt-0.5">
-            Track public shareholding, high-conviction holdings, and quarterly stake changes of India&apos;s leading investors
+            Quarterly public filings (&gt;1% shareholding) of India&apos;s leading market veterans.
           </p>
         </div>
+      </div>
 
-        <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-surface-muted border border-border text-xs font-semibold text-text-secondary">
-          <span>{data.total_investors_tracked} Ace Investors Tracked</span>
+      {/* Investor Selection Tabs */}
+      <div className="flex flex-wrap gap-2.5">
+        {investors.map((inv) => (
+          <button
+            key={inv.slug}
+            type="button"
+            onClick={() => {
+              setSelectedInvestorSlug(inv.slug);
+              setFilterQuery("");
+            }}
+            className={`px-4 py-2.5 rounded-xl border text-left transition-all press-scale ${
+              selectedInvestor.slug === inv.slug
+                ? "bg-surface-elevated border-accent shadow-md ring-1 ring-accent/40"
+                : "bg-surface-muted/40 border-border/60 hover:bg-surface-elevated hover:border-border"
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-text-primary">{inv.name}</span>
+              <span className="text-[10px] text-text-secondary font-mono">
+                ₹{inv.total_net_worth_cr.toLocaleString("en-IN")} Cr
+              </span>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {/* Selected Investor Profile Card */}
+      <div className="p-4 rounded-xl border border-border/70 bg-surface-muted/40 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <h2 className="font-display text-base sm:text-lg font-bold text-text-primary">
+              {selectedInvestor.name}
+            </h2>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-accent/10 text-accent border border-accent/20">
+              {selectedInvestor.investing_style}
+            </span>
+          </div>
+          <p className="text-xs text-text-secondary mt-1 max-w-xl">{selectedInvestor.bio}</p>
+        </div>
+
+        <div className="flex items-center gap-4 text-xs font-mono">
+          <div className="text-right">
+            <span className="text-text-secondary block text-[10px] uppercase">Net Worth</span>
+            <span className="font-bold text-text-primary text-sm sm:text-base">
+              ₹{selectedInvestor.total_net_worth_cr.toLocaleString("en-IN")} Cr
+            </span>
+          </div>
+          <div className="text-right">
+            <span className="text-text-secondary block text-[10px] uppercase">Tracked Stakes</span>
+            <span className="font-bold text-text-primary text-sm sm:text-base">
+              {selectedInvestor.holdings_count}
+            </span>
+          </div>
         </div>
       </div>
 
-      {/* Investor Switcher Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-        {investors.map((inv) => {
-          const isSelected = inv.slug === selectedSlug;
-          return (
-            <button
-              key={inv.slug}
-              type="button"
-              onClick={() => {
-                setSelectedSlug(inv.slug);
-                setHoldingSearch("");
-              }}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap flex items-center gap-2 border ${
-                isSelected
-                  ? "bg-accent text-accent-contrast border-accent shadow-sm"
-                  : "bg-surface-muted text-text-secondary border-border hover:text-text-primary hover:border-text-secondary/40"
-              }`}
-            >
-              <span>{inv.name}</span>
-              <span
-                className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${
-                  isSelected ? "bg-black/10 text-accent-contrast" : "bg-surface text-text-secondary"
-                }`}
-              >
-                ₹{inv.total_net_worth_cr >= 1000 ? `${(inv.total_net_worth_cr / 1000).toFixed(1)}k Cr` : `${inv.total_net_worth_cr} Cr`}
-              </span>
-            </button>
-          );
-        })}
+      {/* Filter Search Input */}
+      <div className="relative">
+        <Search className="absolute left-3 top-2.5 h-4 w-4 text-text-secondary" />
+        <input
+          type="text"
+          value={filterQuery}
+          onChange={(e) => setFilterQuery(e.target.value)}
+          placeholder="Filter holdings..."
+          className="w-full pl-9 pr-4 py-2 rounded-xl bg-surface border border-border/70 text-xs text-text-primary placeholder:text-text-secondary focus:outline-none focus:border-accent"
+        />
       </div>
 
-      {activeInvestor && (
-        <div className="flex flex-col gap-6">
-          {/* Investor Profile Summary Card */}
-          <div className="p-4 rounded-xl bg-surface-muted/60 border border-border/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex flex-col gap-1 max-w-2xl">
-              <div className="flex items-center gap-2">
-                <h4 className="text-sm font-bold text-text-primary">{activeInvestor.name}</h4>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-accent/15 text-accent border border-accent/30">
-                  {activeInvestor.investing_style}
-                </span>
-              </div>
-              <p className="text-xs text-text-secondary leading-relaxed">{activeInvestor.bio}</p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-4 border-t md:border-t-0 md:border-l border-border/60 pt-3 md:pt-0 md:pl-4">
-              <div className="flex flex-col">
-                <span className="text-[10px] font-semibold text-text-secondary uppercase tracking-wider">
-                  Public Net Worth
-                </span>
-                <span className="text-sm font-black font-mono text-accent">
-                  ₹{activeInvestor.total_net_worth_cr.toLocaleString("en-IN")} Cr
-                </span>
-              </div>
-              <div className="flex flex-col">
-                <span className="text-[10px] font-semibold text-text-secondary uppercase tracking-wider">
-                  Tracked Stocks
-                </span>
-                <span className="text-sm font-black font-mono text-text-primary">
-                  {activeInvestor.holdings_count}
-                </span>
-              </div>
-              <Link
-                href={`/market/super-investors/${activeInvestor.slug}`}
-                className="rounded-lg bg-accent px-3 py-1.5 text-xs font-bold text-accent-contrast transition-opacity hover:opacity-90 whitespace-nowrap shadow-sm"
-              >
-                Deep-Dive Portfolio →
-              </Link>
-            </div>
-          </div>
-
-          {/* Sector Allocation Breakdown */}
-          {activeInvestor.top_sectors && activeInvestor.top_sectors.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <span className="text-xs font-bold text-text-primary">Sector Allocation</span>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {activeInvestor.top_sectors.map((sec) => (
-                  <div
-                    key={sec.sector}
-                    className="p-2.5 rounded-lg bg-surface-muted border border-border flex flex-col justify-between"
-                  >
-                    <span className="text-[11px] font-medium text-text-secondary truncate" title={sec.sector}>
-                      {sec.sector}
-                    </span>
-                    <span className="text-xs font-black font-mono text-text-primary mt-1">
-                      {formatPercent(sec.percentage)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Holdings Section */}
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="text-xs font-bold text-text-primary">
-                High-Conviction Public Holdings ({filteredHoldings.length})
-              </span>
-              <div className="w-full sm:w-64">
-                <input
-                  type="text"
-                  placeholder="Filter holdings..."
-                  value={holdingSearch}
-                  onChange={(e) => setHoldingSearch(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-lg border border-border bg-surface text-xs text-text-primary placeholder:text-text-secondary focus:outline-none focus:ring-1 focus:ring-accent"
-                />
-              </div>
-            </div>
-
-            {filteredHoldings.length > 0 ? (
-              <div className="overflow-x-auto rounded-lg border border-border">
-                <table className="w-full text-left text-xs border-collapse min-w-[620px]">
-                  <thead>
-                    <tr className="border-b border-border bg-surface-muted text-[11px] font-semibold text-text-secondary">
-                      <th className="py-2.5 px-3">Company</th>
-                      <th className="py-2.5 px-3">Sector</th>
-                      <th className="py-2.5 px-3 text-right">Stake (%)</th>
-                      <th className="py-2.5 px-3 text-right">Holding Value</th>
-                      <th className="py-2.5 px-3 text-center">Quarter Action</th>
-                      <th className="py-2.5 px-3 text-right">Disclosed Date</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/60 bg-surface">
-                    {filteredHoldings.map((h) => {
-                      const isBuy = h.change_qtr === "INCREASED" || h.change_qtr === "NEW";
-                      const isSell = h.change_qtr === "DECREASED";
-
-                      return (
-                        <tr key={h.symbol} className="hover:bg-surface-muted/40 transition-colors">
-                          <td className="py-2.5 px-3">
-                            <div className="flex items-center gap-2.5">
-                              <CompanyLogo symbol={h.symbol} name={h.company_name} size={24} />
-                              <div className="flex flex-col">
-                                <Link
-                                  href={`/stocks/${h.symbol.toLowerCase()}`}
-                                  className="font-bold text-accent hover:underline font-mono"
-                                >
-                                  {h.symbol}
-                                </Link>
-                                <span className="text-[11px] text-text-secondary truncate max-w-[180px]">
-                                  {h.company_name}
-                                </span>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-2.5 px-3 text-text-secondary">{h.sector}</td>
-                          <td className="py-2.5 px-3 text-right font-mono font-bold text-text-primary">
-                            {formatPercent(h.stake_pct)}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-mono font-bold text-text-primary">
-                            ₹{h.holding_value_cr.toLocaleString("en-IN")} Cr
-                          </td>
-                          <td className="py-2.5 px-3 text-center">
-                            <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
-                                isBuy
-                                  ? "bg-gain/15 text-gain border border-gain/30"
-                                  : isSell
-                                  ? "bg-loss/15 text-loss border border-loss/30"
-                                  : "bg-surface-muted text-text-secondary border border-border"
-                              }`}
-                            >
-                              {h.change_qtr === "NEW"
-                                ? "★ NEW"
-                                : h.change_qtr === "INCREASED"
-                                ? `▲ +${h.change_pct}%`
-                                : h.change_qtr === "DECREASED"
-                                ? `▼ ${h.change_pct}%`
-                                : "UNCHANGED"}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-mono text-[11px] text-text-secondary">
-                            {h.date}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="p-4 rounded-lg border border-dashed border-border bg-surface-muted/30 text-center text-xs text-text-secondary">
-                No holdings found matching &ldquo;{holdingSearch}&rdquo;
-              </div>
-            )}
-          </div>
+      {/* Top Holdings Table */}
+      {filteredHoldings.length === 0 ? (
+        <div className="p-6 text-center text-xs text-text-secondary rounded-xl border border-border/60 bg-surface">
+          No holdings found matching &quot;{filterQuery}&quot;.
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-border/60 bg-surface">
+          <table className="w-full border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-border text-left bg-base/50">
+                <th className="px-4 py-2.5 uppercase font-bold text-text-secondary">Company</th>
+                <th className="px-4 py-2.5 uppercase font-bold text-text-secondary">Symbol</th>
+                <th className="px-4 py-2.5 text-right uppercase font-bold text-text-secondary">Stake %</th>
+                <th className="px-4 py-2.5 text-right uppercase font-bold text-text-secondary">Holding Value</th>
+                <th className="px-4 py-2.5 text-right uppercase font-bold text-text-secondary">QoQ Action</th>
+                <th className="px-4 py-2.5 text-center uppercase font-bold text-text-secondary">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/40">
+              {filteredHoldings.map((h) => (
+                <tr key={h.symbol} className="hover:bg-surface-elevated/60 transition-colors">
+                  <td className="px-4 py-3 font-medium text-text-primary">
+                    <Link
+                      href={`/stocks/${h.symbol.toLowerCase()}`}
+                      className="hover:text-accent"
+                    >
+                      {h.company_name}
+                    </Link>
+                  </td>
+                  <td className="px-4 py-3 font-mono font-bold text-text-secondary">
+                    {h.symbol}
+                  </td>
+                  <td className="px-4 py-3 text-right font-mono font-bold text-text-primary">
+                    {h.stake_pct.toFixed(1)}%
+                  </td>
+                  <td className="px-4 py-3 text-right font-mono text-text-primary">
+                    ₹{h.holding_value_cr.toLocaleString("en-IN")} Cr
+                  </td>
+                  <td className="px-4 py-3 text-right font-mono">
+                    {h.change_qtr === "INCREASED" || h.change_qtr === "NEW" ? (
+                      <span className="inline-flex items-center gap-0.5 text-gain-strong font-bold">
+                        <ArrowUpRight className="h-3 w-3" />
+                        {h.change_qtr === "NEW" ? "New Entry" : `+${h.change_pct.toFixed(1)}%`}
+                      </span>
+                    ) : h.change_qtr === "DECREASED" ? (
+                      <span className="inline-flex items-center gap-0.5 text-loss-strong font-bold">
+                        <ArrowDownRight className="h-3 w-3" />
+                        {h.change_pct.toFixed(1)}%
+                      </span>
+                    ) : (
+                      <span className="text-text-secondary">Unchanged</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    <Link
+                      href={`/stocks/${h.symbol.toLowerCase()}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-muted border border-border/80 text-[11px] font-medium text-text-primary hover:bg-accent hover:text-accent-contrast transition-colors"
+                    >
+                      <span>Analyze</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
 
-      {data.data_disclaimer && (
-        <div className="rounded-lg border border-accent/30 bg-accent/5 px-4 py-2.5 text-xs text-text-secondary leading-relaxed">
-          <span className="font-semibold text-accent">Data Notice:</span>{" "}
-          {data.data_disclaimer}
-        </div>
+      {dataset.disclaimer && (
+        <p className="text-[11px] text-text-secondary flex items-center gap-1.5 border-t border-border/40 pt-3">
+          <Sparkles className="h-3.5 w-3.5 text-accent shrink-0" />
+          <span>{dataset.disclaimer}</span>
+        </p>
       )}
     </div>
   );

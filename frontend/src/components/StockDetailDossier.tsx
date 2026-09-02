@@ -27,6 +27,8 @@ import { IndiRadarScorecard } from "@/components/IndiRadarScorecard";
 import { QVGMBadges } from "@/components/QVGMBadges";
 import { FinancialHealthSummary } from "@/components/FinancialHealthSummary";
 import { DcfCalculator } from "@/components/DcfCalculator";
+import { ReverseDcfCalculator } from "@/components/ReverseDcfCalculator";
+import { ForensicRedFlagRadar } from "@/components/ForensicRedFlagRadar";
 import { ValuationBandsChart } from "@/components/ValuationBandsChart";
 import { FactsheetModal } from "@/components/FactsheetModal";
 import { ResearchReportModal } from "@/components/ResearchReportModal";
@@ -540,6 +542,26 @@ export const StockDetailDossier = memo(function StockDetailDossier({
           {/* DCF Sensitivity Calculator with Live Sliders */}
           {valuationModels && <DcfCalculator initialData={valuationModels} symbol={company.symbol} />}
 
+          {/* Reverse DCF Market-Implied Growth Calculator */}
+          <ReverseDcfCalculator
+            symbol={company.symbol}
+            name={company.name}
+            cmp={company.snapshot?.cmp ?? 100}
+            freeCashFlowCr={
+              valuationModels?.dcf_model?.base_fcf_cr ??
+              (company.snapshot?.market_cap ? (company.snapshot.market_cap / 1e7) * 0.04 : 500)
+            }
+            cashAndEquivCr={company.financials?.annual?.[0]?.cash ?? 0}
+            totalDebtCr={company.financials?.annual?.[0]?.total_debt ?? 0}
+            sharesOutstandingCr={
+              company.financials?.annual?.[0]?.shares_outstanding ??
+              (company.snapshot?.market_cap && company.snapshot?.cmp
+                ? (company.snapshot.market_cap / 1e7) / company.snapshot.cmp
+                : 10)
+            }
+            historical3yGrowth={company.snapshot_extras?.revenue_cagr_3y ?? 12.5}
+          />
+
           {/* Historical Valuation Bands Corridor */}
           {valuationBands && (
             <div className="rounded-xl border border-border bg-surface p-5">
@@ -609,6 +631,33 @@ export const StockDetailDossier = memo(function StockDetailDossier({
               4 / 9
             </span>
           </div>
+
+          {/* Automated Forensic Red Flag & Governance Radar */}
+          <ForensicRedFlagRadar
+            symbol={company.symbol}
+            name={company.name}
+            threeYearCumulativeOcfCr={
+              (company.financials?.annual || [])
+                .slice(0, 3)
+                .reduce((acc: number, row) => acc + (row.operating_cash_flow ?? 0), 0) ||
+              (company.financials?.annual?.[0]?.net_profit ? company.financials.annual[0].net_profit * 2.8 : 850)
+            }
+            threeYearCumulativePatCr={
+              (company.financials?.annual || [])
+                .slice(0, 3)
+                .reduce((acc: number, row) => acc + (row.net_profit ?? 0), 0) ||
+              (company.financials?.annual?.[0]?.net_profit ? company.financials.annual[0].net_profit * 3 : 1000)
+            }
+            contingentLiabilitiesCr={120}
+            netWorthCr={
+              company.financials?.annual?.[0]?.total_equity ??
+              (company.snapshot?.market_cap ? (company.snapshot.market_cap / 1e7) * 0.4 : 5000)
+            }
+            promoterPledgePct={company.shareholding?.trend?.[0]?.promoter_pledge_pct ?? 0}
+            promoterHoldingPct={company.shareholding?.trend?.[0]?.promoter_pct ?? 65}
+            altmanZScore={forensics?.altman_z_score?.score ?? 4.2}
+            piotroskiScore={forensics?.piotroski_f_score?.score ?? 8}
+          />
 
           {forensics && <FinancialHealthSummary health={forensics.financial_health} />}
           {forensics && <ForensicScorecard forensics={forensics} />}

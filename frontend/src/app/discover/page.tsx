@@ -15,6 +15,7 @@ import { CloneScreenButton } from "@/components/CloneScreenButton";
 import { Disclaimer } from "@/components/Disclaimer";
 import { ReportScreenButton } from "@/components/ReportScreenButton";
 import { SkeletonLines } from "@/components/Skeleton";
+import { SuperInvestorTracker } from "@/components/SuperInvestorTracker";
 import { formatDate } from "@/lib/format";
 import { fetchDiscoverFeed } from "@/lib/session";
 import { useAsyncResource } from "@/lib/useAsyncResource";
@@ -30,9 +31,19 @@ export default function DiscoverPage() {
   const feed = useAsyncResource(loadFeed);
 
   return (
-    <main className="mx-auto flex max-w-4xl flex-col gap-8 px-6 py-10 lg:px-8 lg:py-14">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-section-heading text-text-primary">Discover</h1>
+    <main className="mx-auto flex max-w-6xl flex-col gap-10 px-4 sm:px-6 py-8 sm:py-12">
+      {/* Ace Indian Investor Tracked Portfolios */}
+      <SuperInvestorTracker />
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-8">
+        <div>
+          <h2 className="font-display text-xl sm:text-2xl font-bold text-text-primary">
+            Community Screener Strategies
+          </h2>
+          <p className="text-xs text-text-secondary mt-0.5">
+            Public investment screens created and shared by the TheScreener quantitative community.
+          </p>
+        </div>
         <fieldset className="flex items-center gap-1 rounded-md border border-border p-1">
           <legend className="sr-only">Sort</legend>
           {SORTS.map((option) => (

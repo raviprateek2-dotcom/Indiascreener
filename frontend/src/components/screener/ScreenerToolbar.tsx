@@ -22,6 +22,7 @@ export function ScreenerToolbar({
   onColumnPickerToggle,
   onToggleColumn,
   onResetColumns,
+  onApplyPresetColumns,
   onExport,
   onShareOpen,
   running,
@@ -40,6 +41,7 @@ export function ScreenerToolbar({
   onColumnPickerToggle: () => void;
   onToggleColumn: (key: string) => void;
   onResetColumns: () => void;
+  onApplyPresetColumns?: (keys: string[]) => void;
   onExport: (format: "csv" | "xlsx") => void;
   onShareOpen: () => void;
   running: boolean;
@@ -157,6 +159,28 @@ export function ScreenerToolbar({
                 Reset Default
               </button>
             </div>
+
+            {/* Column Presets */}
+            {onApplyPresetColumns && (
+              <div className="flex flex-wrap gap-1 border-b border-border/50 pb-2">
+                <span className="text-[10px] text-text-secondary uppercase font-bold w-full">Quick Presets:</span>
+                {[
+                  { label: "Overview", keys: ["market_cap", "close", "pe", "roe", "debt_to_equity"] },
+                  { label: "Valuation", keys: ["market_cap", "close", "pe", "ptb", "dividend_yield", "target_upside_pct"] },
+                  { label: "Quality", keys: ["close", "roce", "roe", "sales_growth_3y", "profit_growth_3y", "debt_to_equity"] },
+                  { label: "Forensics", keys: ["close", "promoter_holding", "pledged_pct", "fii_pct", "dii_pct", "debt_to_equity"] },
+                ].map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    onClick={() => onApplyPresetColumns(p.keys)}
+                    className="px-2 py-0.5 rounded bg-surface-muted hover:bg-accent hover:text-accent-contrast text-[10px] font-medium transition-colors"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="flex flex-col gap-1.5 max-h-60 overflow-y-auto no-scrollbar py-1">
               {allColumns.map((col) => (
                 <label

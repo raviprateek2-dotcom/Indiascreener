@@ -765,6 +765,12 @@ export default function ScreenerPage() {
                       localStorage.removeItem("indiscreener_screener_cols");
                     } catch {}
                   }}
+                  onApplyPresetColumns={(keys) => {
+                    setSelectedColumnKeys(keys);
+                    try {
+                      localStorage.setItem("indiscreener_screener_cols", JSON.stringify(keys));
+                    } catch {}
+                  }}
                   onExport={handleExport}
                   onShareOpen={() => setShareFormOpen(true)}
                   running={running}

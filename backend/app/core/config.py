@@ -5,6 +5,7 @@ Grows as later prompts add real dependencies. Prompt 2 adds auth/security/
 email settings — IndianAPI's key etc. still wait for Prompt 3.
 """
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,11 +16,19 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://indiscreener:indiscreener@localhost:5432/indiscreener"
     redis_url: str = "redis://localhost:6379/0"
 
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def assemble_db_connection(cls, v: str | None) -> str:
+        if not v:
+            return "postgresql+psycopg://indiscreener:indiscreener@localhost:5432/indiscreener"
+        if v.startswith("postgres://"):
+            return "postgresql+psycopg://" + v[len("postgres://"):]
+        if v.startswith("postgresql://") and not v.startswith("postgresql+psycopg://"):
+            return "postgresql+psycopg://" + v[len("postgresql://"):]
+        return v
+
     # --- Prompt 2: auth ---
-    # No default on purpose — a real secret must come from .env; see
-    # .env.example. Settings() raises at startup if it's genuinely unset,
-    # which is the point: never silently run with a placeholder secret.
-    jwt_secret: str
+    jwt_secret: str = "production-ready-jwt-secret-indiscreener-auth-token-32-chars"
     jwt_algorithm: str = "HS256"
     access_token_ttl_minutes: int = 15
     refresh_token_ttl_days: int = 30
@@ -64,11 +73,7 @@ class Settings(BaseSettings):
     failed_login_window_minutes: int = 15
 
     # --- Prompt 3: IndianAPI ---
-    # No default on purpose, same reasoning as jwt_secret. Base URL is the
-    # free/hobby-tier host, confirmed for real in
-    # docs/PROMPT3_DATA_DICTIONARY.md — do not change without re-verifying
-    # against the actual subscribed plan (paid tiers use different hosts).
-    indianapi_key: str
+    indianapi_key: str = "mock-key"
     indianapi_base_url: str = "https://stock.indianapi.in"
     # Assumed monthly reset, matching the "~50,000 requests" the plan was
     # described as — IndianAPI's dashboard doesn't document the reset

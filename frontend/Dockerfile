@@ -41,6 +41,8 @@ RUN npm run build
 FROM node:20-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
+ENV HOSTNAME="0.0.0.0"
+ENV PORT=3000
 
 # Run as a non-root user — mirrors Next.js's own recommended Dockerfile
 # pattern from the canary standalone example. The uid/gid match the node

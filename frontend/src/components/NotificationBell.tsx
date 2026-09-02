@@ -22,6 +22,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Bell } from "lucide-react";
 
+import { CompanyLogo } from "./CompanyLogo";
 import { Popover } from "./Popover";
 import { useSession } from "./SessionProvider";
 import { formatRelativeAge } from "@/lib/format";
@@ -152,22 +153,30 @@ export function NotificationBell() {
         <ul className="flex max-h-80 flex-col gap-1 overflow-y-auto">
           {notifications.map((n) => {
             const unread = !n.read_at;
+            const symbolFromLink = n.link && n.link.startsWith("/stocks/")
+              ? n.link.split("/")[2]?.split("-")[0]?.toUpperCase()
+              : null;
             const rowClassName = [
               "block w-full rounded-md px-2 py-1.5 text-left transition-colors hover:bg-elevated",
               unread ? "bg-elevated/60" : "",
             ].join(" ");
             const content = (
-              <div className="flex flex-col gap-0.5">
-                <span className="flex items-center gap-1.5">
-                  <span className="text-body font-medium text-text-primary">{n.title}</span>
-                  <span className="rounded border border-border px-1 py-0.5 text-[0.6rem] uppercase text-text-secondary">
-                    {n.kind}
+              <div className="flex items-start gap-2.5">
+                {symbolFromLink && (
+                  <CompanyLogo symbol={symbolFromLink} size={20} className="mt-0.5" />
+                )}
+                <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+                  <span className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-body font-medium text-text-primary">{n.title}</span>
+                    <span className="rounded border border-border px-1 py-0.5 text-[0.6rem] uppercase text-text-secondary">
+                      {n.kind}
+                    </span>
                   </span>
-                </span>
-                <span className="text-label text-text-secondary">{n.body}</span>
-                <span className="text-label text-text-secondary">
-                  {formatRelativeAge(n.created_at)}
-                </span>
+                  <span className="text-label text-text-secondary">{n.body}</span>
+                  <span className="text-label text-text-secondary">
+                    {formatRelativeAge(n.created_at)}
+                  </span>
+                </div>
               </div>
             );
             return (

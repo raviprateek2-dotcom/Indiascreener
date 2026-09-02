@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
+import { CompanyLogo } from "./CompanyLogo";
 import {
   TrendingUp,
   TrendingDown,
@@ -314,16 +315,21 @@ export function InsiderTradingTracker({
                     {/* Company (if multi-company) */}
                     {!symbol && (
                       <td className="py-3 px-3">
-                        <Link
-                          href={`/stocks/${createStockSlug(t.symbol)}`}
-                          className="font-bold text-text-primary hover:text-accent flex items-center gap-1 group"
-                        >
-                          <span>{t.symbol}</span>
-                          <ArrowUpRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
-                        </Link>
-                        <span className="text-[10px] text-text-secondary block truncate max-w-[140px]">
-                          {t.company_name}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <CompanyLogo symbol={t.symbol} name={t.company_name} size={22} />
+                          <div className="flex flex-col">
+                            <Link
+                              href={`/stocks/${createStockSlug(t.symbol)}`}
+                              className="font-bold text-text-primary hover:text-accent flex items-center gap-1 group"
+                            >
+                              <span>{t.symbol}</span>
+                              <ArrowUpRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+                            </Link>
+                            <span className="text-[10px] text-text-secondary block truncate max-w-[140px]">
+                              {t.company_name}
+                            </span>
+                          </div>
+                        </div>
                       </td>
                     )}
 

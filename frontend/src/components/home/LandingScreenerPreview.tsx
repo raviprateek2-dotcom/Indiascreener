@@ -20,6 +20,7 @@ import Link from "next/link";
 import { DataTable, ColumnDef } from "../DataTable";
 import { Badge } from "../Badge";
 import { Card } from "../Card";
+import { CompanyLogo } from "../CompanyLogo";
 import { StaleDataBanner } from "../StaleDataBanner";
 import { fetchScreenerPresets, runScreen } from "@/lib/session";
 import { useAsyncResource } from "@/lib/useAsyncResource";
@@ -66,10 +67,8 @@ export function LandingScreenerPreview() {
       key: "symbol",
       header: "Company",
       render: (_, row) => (
-        <div className="flex items-center gap-2">
-          <Badge variant="large-cap" size="sm">
-            L
-          </Badge>
+        <div className="flex items-center gap-2.5">
+          <CompanyLogo symbol={row.symbol} name={row.name} size={28} ariaHidden />
           <div className="flex flex-col">
             <span className="font-semibold text-text-primary">{row.symbol}</span>
             <span className="text-xs text-text-secondary truncate max-w-[160px] sm:max-w-xs">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Download } from "lucide-react";
 
+import { CompanyLogo } from "@/components/CompanyLogo";
 import { SkeletonLines } from "@/components/Skeleton";
 import { useSubscription } from "@/lib/subscription";
 import { formatPercent, formatRatio } from "@/lib/format";
@@ -401,14 +402,17 @@ export function TechnicalScannersPanel() {
                       <td className="py-3.5 px-4">
                         <Link
                           href={`/stocks/${createStockSlug(symbol, name)}`}
-                          className="group flex flex-col"
+                          className="group flex items-center gap-2.5"
                         >
-                          <span className="font-bold text-text-primary group-hover:text-accent transition-colors">
-                            {name}
-                          </span>
-                          <span className="font-mono text-[11px] text-text-secondary">
-                            {symbol}
-                          </span>
+                          <CompanyLogo symbol={symbol} name={name} size={26} />
+                          <div className="flex flex-col">
+                            <span className="font-bold text-text-primary group-hover:text-accent transition-colors">
+                              {name}
+                            </span>
+                            <span className="font-mono text-[11px] text-text-secondary">
+                              {symbol}
+                            </span>
+                          </div>
                         </Link>
                       </td>
                       <td className="py-3.5 px-4 text-xs text-text-secondary">

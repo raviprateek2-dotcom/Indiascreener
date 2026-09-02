@@ -15,6 +15,7 @@ import { useState } from "react";
 import { Delta } from "./Delta";
 import { Card } from "./Card";
 import { Badge } from "./Badge";
+import { CompanyLogo } from "./CompanyLogo";
 import { formatCurrency } from "@/lib/format";
 import { createStockSlug } from "@/lib/slugify";
 import type { Mover } from "@/lib/types";
@@ -37,7 +38,8 @@ function CapTierBadge({ capTier }: { capTier?: string }) {
 function MoverRow({ mover }: { mover: Mover }) {
   return (
     <li className="flex items-center justify-between gap-3 py-2.5 px-2.5 rounded-lg transition-colors hover:bg-elevated/40 group">
-      <div className="flex items-center gap-2 min-w-0 flex-1">
+      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+        <CompanyLogo symbol={mover.symbol} name={mover.name} size={24} />
         <CapTierBadge capTier={mover.cap_tier} />
         <Link
           href={`/stocks/${createStockSlug(mover.symbol, mover.name)}`}

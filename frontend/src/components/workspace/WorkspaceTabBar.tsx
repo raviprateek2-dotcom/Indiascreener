@@ -12,10 +12,14 @@ import {
   X,
   Layers,
 } from "lucide-react";
+import { CompanyLogo } from "../CompanyLogo";
 import { useWorkspaceTabs, WorkspaceTab } from "./WorkspaceTabsContext";
 
 function renderTabIcon(tab: WorkspaceTab) {
   const cls = "w-3 h-3 shrink-0";
+  if (tab.iconType === "stock" && (tab.symbol || tab.title)) {
+    return <CompanyLogo symbol={tab.symbol || tab.title} name={tab.subtitle || tab.title} size={16} />;
+  }
   if (tab.iconType === "stock") return <TrendingUp className={cls} />;
   if (tab.iconType === "commodity") return <Coins className={cls} />;
   if (tab.iconType === "screen") return <SlidersHorizontal className={cls} />;

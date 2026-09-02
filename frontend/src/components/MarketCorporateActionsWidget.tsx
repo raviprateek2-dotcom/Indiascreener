@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import React, { useMemo, useState } from "react";
+import { CompanyLogo } from "./CompanyLogo";
 import type { MarketCorporateActionsResponse } from "@/lib/types";
 
 interface MarketCorporateActionsWidgetProps {
@@ -173,14 +174,17 @@ export function MarketCorporateActionsWidget({ data }: MarketCorporateActionsWid
                     <td className="py-3 px-4">
                       <Link
                         href={`/stocks/${encodeURIComponent(item.symbol.toLowerCase())}`}
-                        className="group flex flex-col"
+                        className="group flex items-center gap-2.5"
                       >
-                        <span className="font-bold text-text-primary group-hover:text-accent transition-colors">
-                          {item.company_name}
-                        </span>
-                        <span className="font-mono text-[11px] text-text-secondary">
-                          {item.symbol}
-                        </span>
+                        <CompanyLogo symbol={item.symbol} name={item.company_name} size={24} />
+                        <div className="flex flex-col">
+                          <span className="font-bold text-text-primary group-hover:text-accent transition-colors">
+                            {item.company_name}
+                          </span>
+                          <span className="font-mono text-[11px] text-text-secondary">
+                            {item.symbol}
+                          </span>
+                        </div>
                       </Link>
                     </td>
                     <td className="py-3 px-4 text-xs text-text-secondary">

@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { Button } from "@/components/Button";
+import { CompanyLogo } from "@/components/CompanyLogo";
 import { FactorBubbleMatrix } from "@/components/ClientDynamicComponents";
 import type { BubblePoint } from "@/components/FactorBubbleMatrix";
 import { MetricLabel } from "@/components/MetricLabel";
@@ -165,9 +166,10 @@ export function ScreenerResults({
                   >
                     <Link
                       href={`/stocks/${createStockSlug(symbolStr, nameStr)}`}
-                      className="text-text-primary font-medium underline decoration-border underline-offset-4 hover:decoration-accent hover:text-accent transition-colors"
+                      className="inline-flex items-center gap-2.5 text-text-primary font-medium underline decoration-border underline-offset-4 hover:decoration-accent hover:text-accent transition-colors group"
                     >
-                      {nameStr}
+                      <CompanyLogo symbol={symbolStr} name={nameStr} size={22} ariaHidden />
+                      <span className="truncate max-w-[200px] sm:max-w-xs">{nameStr}</span>
                     </Link>
                   </th>
                   {activeColumns.map((column) => {

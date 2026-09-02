@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { CompanyLogo } from './CompanyLogo';
 import { getSubIndustryForSymbol, TAXONOMY } from '@/lib/subIndustryTaxonomy';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -277,11 +278,14 @@ export default function SubIndustryLeaderboard({
                   </td>
                   {/* Company */}
                   <td className="py-2.5 pr-4">
-                    <div className="flex flex-col">
-                      <span className={`text-sm ${isFocal ? 'text-accent' : 'text-text-primary'}`}>
-                        {peer.companyName}
-                      </span>
-                      <span className="text-caption text-text-secondary">{peer.symbol}</span>
+                    <div className="flex items-center gap-2.5">
+                      <CompanyLogo symbol={peer.symbol} name={peer.companyName} size={24} />
+                      <div className="flex flex-col">
+                        <span className={`text-sm ${isFocal ? 'text-accent' : 'text-text-primary'}`}>
+                          {peer.companyName}
+                        </span>
+                        <span className="text-caption text-text-secondary">{peer.symbol}</span>
+                      </div>
                     </div>
                   </td>
                   {/* Metric columns */}

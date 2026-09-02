@@ -9,6 +9,7 @@ import Link from "next/link";
 import { Delta } from "./Delta";
 import { MetricLabel } from "./MetricLabel";
 import { Card } from "./Card";
+import { CompanyLogo } from "./CompanyLogo";
 import {
   formatCurrency,
   formatIndianCurrencyScaled,
@@ -78,16 +79,21 @@ export function WatchlistTable({
                   className="transition-colors hover:bg-elevated/30 group"
                 >
                   <th scope="row" className="py-3 px-4 text-left font-normal">
-                    <Link
-                      href={`/stocks/${item.symbol}`}
-                      className="text-body font-medium text-text-primary underline decoration-border underline-offset-4 transition-colors hover:decoration-accent outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm"
-                    >
-                      {item.name ?? item.symbol}
-                    </Link>
-                    <span className="block text-label uppercase text-text-secondary">
-                      {item.symbol}
-                      {item.sector ? ` · ${item.sector}` : ""}
-                    </span>
+                    <div className="flex items-center gap-3">
+                      <CompanyLogo symbol={item.symbol} name={item.name ?? item.symbol} size={28} />
+                      <div className="flex flex-col min-w-0">
+                        <Link
+                          href={`/stocks/${item.symbol}`}
+                          className="text-body font-medium text-text-primary underline decoration-border underline-offset-4 transition-colors hover:decoration-accent outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm truncate"
+                        >
+                          {item.name ?? item.symbol}
+                        </Link>
+                        <span className="block text-label uppercase text-text-secondary truncate">
+                          {item.symbol}
+                          {item.sector ? ` · ${item.sector}` : ""}
+                        </span>
+                      </div>
+                    </div>
                   </th>
 
                   <td className="py-3 px-4">

@@ -6,6 +6,7 @@ import { GitCompare } from "lucide-react";
 
 import { EM_DASH, formatIndianCurrencyScaled, formatMetricValue, formatRatio } from "@/lib/format";
 import { createStockSlug } from "@/lib/slugify";
+import { CompanyLogo } from "./CompanyLogo";
 import { useWorkspaceTabs } from "./workspace/WorkspaceTabsContext";
 import type { Peer, PeerPercentile } from "@/lib/types";
 
@@ -177,7 +178,8 @@ export function PeerComparison({
                 {sortedPeers.map((peer) => (
                   <tr key={peer.symbol} className="hover:bg-base/30 transition-colors">
                     <th scope="row" className="py-2.5 px-4 text-left font-normal">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <CompanyLogo symbol={peer.symbol} name={peer.name} size={22} />
                         <Link
                           href={`/stocks/${createStockSlug(peer.symbol, peer.name)}`}
                           onClick={(e) => {

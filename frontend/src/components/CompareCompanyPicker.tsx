@@ -9,6 +9,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { CompanyLogo } from "./CompanyLogo";
 import { fetchCompanyList } from "@/lib/session";
 import type { CompanyRosterItem } from "@/lib/types";
 
@@ -110,14 +111,15 @@ export function CompareCompanyPicker({
           {currentSymbols.map((symbol) => (
             <span
               key={symbol}
-              className="inline-flex items-center gap-1.5 rounded-md bg-elevated border border-border px-3 py-1 text-body font-medium text-text-primary shadow-sm"
+              className="inline-flex items-center gap-2 rounded-lg bg-elevated border border-border px-2.5 py-1 text-body font-medium text-text-primary shadow-xs"
             >
+              <CompanyLogo symbol={symbol} size={20} />
               <span>{symbol}</span>
               <button
                 type="button"
                 onClick={() => removeSymbol(symbol)}
                 aria-label={`Remove ${symbol} from comparison`}
-                className="text-text-secondary hover:text-loss transition-colors rounded p-0.5"
+                className="text-text-secondary hover:text-loss transition-colors rounded p-0.5 ml-0.5"
               >
                 ✕
               </button>
@@ -158,9 +160,12 @@ export function CompareCompanyPicker({
                   onClick={() => addSymbol(c.symbol)}
                   className="flex items-center justify-between px-3.5 py-2 text-body hover:bg-elevated cursor-pointer transition-colors"
                 >
-                  <div className="flex flex-col">
-                    <span className="font-medium text-text-primary">{c.symbol}</span>
-                    <span className="text-label text-text-secondary">{c.name}</span>
+                  <div className="flex items-center gap-2.5">
+                    <CompanyLogo symbol={c.symbol} name={c.name} size={22} />
+                    <div className="flex flex-col">
+                      <span className="font-medium text-text-primary">{c.symbol}</span>
+                      <span className="text-label text-text-secondary truncate max-w-[200px] sm:max-w-xs">{c.name}</span>
+                    </div>
                   </div>
                   {c.industry ? (
                     <span className="text-label text-text-secondary hidden sm:inline">

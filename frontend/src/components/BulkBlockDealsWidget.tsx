@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
+import { CompanyLogo } from "./CompanyLogo";
 import type { BulkBlockDealsResponse } from "@/lib/types";
 import { createStockSlug } from "@/lib/slugify";
 import { formatCurrency } from "@/lib/format";
@@ -199,12 +200,15 @@ export function BulkBlockDealsWidget({ data }: BulkBlockDealsWidgetProps) {
                   <td className="py-2.5 px-3">
                     <Link
                       href={`/stocks/${createStockSlug(deal.symbol, deal.company_name)}`}
-                      className="font-bold text-text-primary hover:text-accent hover:underline flex items-baseline gap-1.5"
+                      className="font-bold text-text-primary hover:text-accent hover:underline flex items-center gap-2"
                     >
-                      <span>{deal.symbol}</span>
-                      <span className="text-[11px] font-normal text-text-secondary truncate max-w-[140px]">
-                        {deal.company_name}
-                      </span>
+                      <CompanyLogo symbol={deal.symbol} name={deal.company_name} size={22} />
+                      <div className="flex flex-col">
+                        <span>{deal.symbol}</span>
+                        <span className="text-[11px] font-normal text-text-secondary truncate max-w-[140px]">
+                          {deal.company_name}
+                        </span>
+                      </div>
                     </Link>
                   </td>
                   <td className="py-2.5 px-3 whitespace-nowrap">

@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
+import { CompanyLogo } from "./CompanyLogo";
 import type { SuperInvestorsResponse, SuperInvestorSummary } from "@/lib/types";
 import { formatPercent } from "@/lib/format";
 
@@ -191,16 +192,19 @@ export function SuperInvestorTracker({ data }: SuperInvestorTrackerProps) {
                       return (
                         <tr key={h.symbol} className="hover:bg-surface-muted/40 transition-colors">
                           <td className="py-2.5 px-3">
-                            <div className="flex flex-col">
-                              <Link
-                                href={`/stocks/${h.symbol.toLowerCase()}`}
-                                className="font-bold text-accent hover:underline font-mono"
-                              >
-                                {h.symbol}
-                              </Link>
-                              <span className="text-[11px] text-text-secondary truncate max-w-[180px]">
-                                {h.company_name}
-                              </span>
+                            <div className="flex items-center gap-2.5">
+                              <CompanyLogo symbol={h.symbol} name={h.company_name} size={24} />
+                              <div className="flex flex-col">
+                                <Link
+                                  href={`/stocks/${h.symbol.toLowerCase()}`}
+                                  className="font-bold text-accent hover:underline font-mono"
+                                >
+                                  {h.symbol}
+                                </Link>
+                                <span className="text-[11px] text-text-secondary truncate max-w-[180px]">
+                                  {h.company_name}
+                                </span>
+                              </div>
                             </div>
                           </td>
                           <td className="py-2.5 px-3 text-text-secondary">{h.sector}</td>

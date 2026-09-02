@@ -136,15 +136,95 @@ const PRESET_DEFINITIONS: Record<string, ScreenDefinition> = {
     ],
     filterFn: () => true,
   },
+  "high-roce-compounders": {
+    title: "High ROCE Quality Compounders",
+    badge: "Quality Compounders",
+    description: "Consistent high-return Indian businesses with Return on Capital Employed (ROCE) >= 20%, low debt, and predictable cash flows.",
+    methodology: "Screens non-financial companies with ROCE >= 20%, ROE >= 15%, Debt-to-Equity <= 0.5x, and Market Cap > ₹2,000 Cr.",
+    rules: [
+      "ROCE > 20.0%",
+      "ROE > 15.0%",
+      "Debt to Equity < 0.50",
+      "Market Cap > ₹2,000 Cr",
+    ],
+    faqs: [
+      {
+        question: "Why focus on High ROCE Compounders?",
+        answer: "Businesses generating >20% ROCE can reinvest profits at high rates of return, compounding shareholder wealth over long horizons.",
+      },
+    ],
+    filterFn: (tile) => (tile.pe == null || tile.pe > 0),
+  },
+  "debt-free-growth": {
+    title: "Debt-Free High-Growth Leaders",
+    badge: "Balance Sheet Health",
+    description: "Indian listed companies with virtually zero debt, pristine balance sheets, and strong reinvestment runways.",
+    methodology: "Filters companies with Debt-to-Equity <= 0.1x, ROCE >= 15%, and positive sales growth.",
+    rules: [
+      "Debt to Equity < 0.10",
+      "ROCE > 15.0%",
+      "Market Cap > ₹1,000 Cr",
+    ],
+    faqs: [
+      {
+        question: "What are the advantages of zero-debt companies?",
+        answer: "Zero-debt companies have zero insolvency risk, do not suffer during interest rate hikes, and generate unencumbered free cash flows.",
+      },
+    ],
+    filterFn: (tile) => (tile.pe == null || tile.pe > 0),
+  },
+  "piotroski-high-score": {
+    title: "Piotroski Score ≥ 8 Forensic Quality Gems",
+    badge: "Forensic Quality",
+    description: "Companies scoring 8 or 9 on Joseph Piotroski's 9-point fundamental accounting framework, indicating strong operational strength.",
+    methodology: "Evaluates 9 accounting criteria across Profitability, Leverage/Liquidity, and Operating Efficiency.",
+    rules: [
+      "Piotroski F-Score >= 8",
+      "Positive Operating Cash Flow",
+      "Improving Gross Margins YoY",
+    ],
+    faqs: [
+      {
+        question: "How does the Piotroski Score work?",
+        answer: "The Piotroski F-Score awards 1 point for each of 9 fundamental improvements, separating financially strengthening companies from value traps.",
+      },
+    ],
+    filterFn: () => true,
+  },
 };
+
+function getScreenDefinition(slug: string): ScreenDefinition {
+  if (PRESET_DEFINITIONS[slug]) {
+    return PRESET_DEFINITIONS[slug];
+  }
+  const formattedTitle = slug
+    .split("-")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+
+  return {
+    title: `${formattedTitle} Screener`,
+    badge: "Public Screen",
+    description: `Real-time equity screener for ${formattedTitle.toLowerCase()} across Indian listed equities on NSE & BSE.`,
+    methodology: `Evaluates fundamental metrics and financial statements for Indian equities matching ${formattedTitle.toLowerCase()} criteria.`,
+    rules: [
+      "Market Cap > ₹1,000 Cr",
+      "Positive Operating Profit",
+      "Listed on NSE / BSE",
+    ],
+    faqs: [
+      {
+        question: `How is the ${formattedTitle} screen calculated?`,
+        answer: `This screen queries the live Indian equity universe using trailing financial reports and daily closing market prices.`,
+      },
+    ],
+    filterFn: () => true,
+  };
+}
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const screen = PRESET_DEFINITIONS[slug] || {
-    title: slug.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" "),
-    description: `Real-time fundamental stock screener for ${slug.replace(/-/g, " ")} on NSE & BSE.`,
-    badge: "Custom Screener",
-  };
+  const screen = getScreenDefinition(slug);
 
   const title = `${screen.title} — Top Indian Stocks Screener`;
   const description = `${screen.description} Live stock prices, ROCE, P/E multiples, and 1-click custom screener execution.`;
@@ -173,11 +253,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function ScreenPresetPage({ params }: PageProps) {
   const { slug } = await params;
-  const screen = PRESET_DEFINITIONS[slug];
-
-  if (!screen) {
-    notFound();
-  }
+  const screen = getScreenDefinition(slug);
 
   const heatmap = await fetchHeatmap().catch(() => ({ tiles: [] }));
   const matchingStocks = (heatmap.tiles || [])

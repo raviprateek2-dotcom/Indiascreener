@@ -14,7 +14,9 @@ export const STABLE_ROUTES: { path: string; name: string }[] = [
   { path: "/contact", name: "contact" },
   { path: "/calculator", name: "calculator" },
   { path: "/calculators/sip", name: "calculators-sip" },
+  { path: "/digest/weekly-prep", name: "digest-weekly-prep" },
   { path: "/terms", name: "terms" },
   { path: "/privacy", name: "privacy" },
   { path: "/refund", name: "refund" },
 ];
+

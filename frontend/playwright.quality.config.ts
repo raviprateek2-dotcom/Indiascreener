@@ -32,6 +32,8 @@ export default defineConfig({
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
     { name: "mobile", use: { ...devices["Pixel 7"], viewport: { width: 375, height: 812 } } },
+    { name: "tablet", use: { ...devices["iPad Pro 11"], viewport: { width: 768, height: 1024 } } },
+    { name: "ultrawide", use: { ...devices["Desktop Chrome"], viewport: { width: 1920, height: 1080 } } },
   ],
   webServer: {
     command: `npm run start -- -p ${PORT}`,

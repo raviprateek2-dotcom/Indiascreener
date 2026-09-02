@@ -242,6 +242,27 @@ export function SiteHeader() {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [drawerOpen]);
 
+  const [headerSearchVisible, setHeaderSearchVisible] = useState(true);
+
+  // Scroll-spy: show header search trigger when hero search scrolls out of view
+  useEffect(() => {
+    const heroSearchEl = document.getElementById("hero-search-container");
+    if (!heroSearchEl) {
+      setHeaderSearchVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setHeaderSearchVisible(!entry.isIntersecting);
+      },
+      { threshold: 0.1 }
+    );
+
+    observer.observe(heroSearchEl);
+    return () => observer.disconnect();
+  }, [pathname]);
+
   // Lock body scroll when drawer is open
   useEffect(() => {
     if (drawerOpen) {
@@ -315,7 +336,16 @@ export function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
-          <CommandPalette />
+          <div
+            className={[
+              "transition-all duration-200",
+              headerSearchVisible
+                ? "opacity-100 scale-100 pointer-events-auto"
+                : "opacity-0 scale-95 pointer-events-none w-0 overflow-hidden sm:w-auto sm:overflow-visible",
+            ].join(" ")}
+          >
+            <CommandPalette />
+          </div>
           <NotificationBell />
           <span className="hidden sm:contents">
             <ThemeToggle />

@@ -80,21 +80,20 @@ export function MarketsHero() {
       </div>
 
       {/* Main Attention-Grabbing Hero & Typewriter Area */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div className="max-w-2xl">
-          <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl text-text-primary leading-tight font-extrabold tracking-tight whitespace-nowrap">
-            Financial intelligence for{" "}
-            <span className="inline-block text-accent underline decoration-accent/40 underline-offset-4 font-extrabold min-w-[130px]">
-              {displayedText}
-            </span>
-            <span className="typewriter-cursor" aria-hidden="true" />
-          </h1>
-          <p className="mt-3 text-sm text-text-secondary leading-relaxed">
-            Because relying on Telegram tips is not an investment strategy. Get institutional forensic screening, 10-year audited financials, and zero broker noise.
-          </p>
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl text-text-primary leading-tight font-extrabold tracking-tight whitespace-nowrap">
+              Financial intelligence for{" "}
+              <span className="inline-block text-accent underline decoration-accent/40 underline-offset-4 font-extrabold min-w-[130px]">
+                {displayedText}
+              </span>
+              <span className="typewriter-cursor" aria-hidden="true" />
+            </h1>
+          </div>
 
           {/* Quick Pulse Stat Badges */}
-          <div className="mt-4 flex flex-wrap items-center gap-2 sm:gap-3 text-[11px] font-medium text-text-secondary">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-text-secondary">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface border border-border/80">
               <span className="h-1.5 w-1.5 rounded-full bg-gain-strong" />
               1,000+ Active Stocks
@@ -105,24 +104,18 @@ export function MarketsHero() {
             </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface border border-border/80">
               <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-              42 Forensic Quality Checks
+              42 Forensic Checks
             </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface border border-border/80">
               <span className="h-1.5 w-1.5 rounded-full bg-series-4" />
-              100% Ad-Free Terminal
+              100% Ad-Free
             </span>
           </div>
         </div>
 
-        {/* Global Hero Search Container */}
-        <div className="w-full lg:w-80 shrink-0 flex flex-col gap-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
-            Instant Equity &amp; Sector Search
-          </span>
-          <HeroSearch />
-          <span className="text-[10px] text-text-secondary/70">
-            Press <kbd className="font-mono px-1 py-0.5 rounded bg-surface border border-border text-[9px]">⌘K</kbd> or <kbd className="font-mono px-1 py-0.5 rounded bg-surface border border-border text-[9px]">/</kbd> anywhere to search
-          </span>
+        {/* Global Big Hero Search Container */}
+        <div className="w-full">
+          <HeroSearch size="lg" showChips={true} />
         </div>
       </div>
     </header>

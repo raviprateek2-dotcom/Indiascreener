@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ShieldCheck, Microscope, TrendingUp } from "lucide-react";
+import { HeroSearch } from "../HeroSearch";
 import { LandingScreenerPreview } from "./LandingScreenerPreview";
 import { Card } from "../Card";
 import { Disclaimer } from "../Disclaimer";
@@ -113,9 +114,10 @@ export function LandingPage({
           <span className="typewriter-cursor" aria-hidden="true" />
         </h1>
 
-        <p className="text-sm sm:text-base text-text-secondary max-w-2xl leading-relaxed">
-          Because relying on Telegram tips is not an investment strategy. Get institutional forensic screening, 10-year audited financials, and zero broker noise.
-        </p>
+        {/* Big Hero Search Bar */}
+        <div className="w-full my-1">
+          <HeroSearch size="lg" showChips={true} />
+        </div>
 
         {/* Quick Pulse Stat Badges */}
         <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-[11px] font-medium text-text-secondary">

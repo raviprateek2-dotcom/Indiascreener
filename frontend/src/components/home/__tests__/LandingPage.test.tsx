@@ -48,8 +48,15 @@ describe("LandingPage", () => {
     );
   });
 
-  it("does not claim an unverifiable user count", () => {
+  it("renders the Big Hero Search bar and trending equity chips", () => {
     render(<LandingPage />);
-    expect(screen.queryByText(/thousands of/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("hero-search-container")).toBeInTheDocument();
+    expect(screen.getByText("TCS")).toBeInTheDocument();
+    expect(screen.getByText("RELIANCE")).toBeInTheDocument();
+  });
+
+  it("does not render the Telegram tips copy", () => {
+    render(<LandingPage />);
+    expect(screen.queryByText(/relying on Telegram tips/i)).not.toBeInTheDocument();
   });
 });

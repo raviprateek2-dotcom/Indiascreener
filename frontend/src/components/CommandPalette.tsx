@@ -141,10 +141,21 @@ export function CommandPalette() {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setOpen((prev) => !prev);
+      } else if (
+        event.key === "/" &&
+        !["INPUT", "TEXTAREA", "SELECT"].includes((event.target as HTMLElement)?.tagName) &&
+        !(event.target as HTMLElement)?.isContentEditable
+      ) {
+        event.preventDefault();
+        openPalette();
       }
     }
-    function onCustomOpen() {
-      setOpen(true);
+    function onCustomOpen(e?: Event) {
+      const customEvent = e as CustomEvent<{ query?: string }>;
+      if (customEvent?.detail?.query) {
+        setQuery(customEvent.detail.query);
+      }
+      openPalette();
     }
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("open-command-palette", onCustomOpen);

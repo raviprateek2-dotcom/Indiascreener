@@ -50,10 +50,13 @@ export function OfflineBanner() {
   return (
     <div
       role="alert"
-      className="border-b border-loss bg-surface px-6 py-2 text-center text-body text-text-primary lg:px-8"
+      className="fixed top-20 right-4 sm:top-20 sm:right-6 z-50 max-w-md rounded-xl border border-loss/40 bg-surface/95 backdrop-blur-md shadow-2xl px-4 py-2.5 text-xs text-text-primary flex items-center gap-2.5 animate-fade-in"
     >
-      You&apos;re offline. Showing the last data this device loaded — it
-      won&apos;t update until your connection comes back.
+      <span className="h-2 w-2 rounded-full bg-loss animate-pulse shrink-0" />
+      <span>
+        You&apos;re offline. Showing the last data this device loaded — it
+        won&apos;t update until your connection comes back.
+      </span>
     </div>
   );
 }

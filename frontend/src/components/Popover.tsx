@@ -159,7 +159,7 @@ export function Popover({
               ref={panelRef}
               id={panelId}
               style={{ position: "fixed", top: coords.top, left: coords.left, width: PANEL_WIDTH }}
-              className="z-50 rounded-md border border-border bg-elevated p-3 text-body text-text-primary shadow-lg"
+              className="z-50 rounded-2xl border border-border/80 bg-surface/95 backdrop-blur-md p-4 text-xs text-text-primary shadow-2xl animate-fade-in"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">{children}</div>

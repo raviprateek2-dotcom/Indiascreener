@@ -53,40 +53,42 @@ export function EmailVerificationBanner() {
   return (
     <div
       role="status"
-      className="border-b border-accent/25 bg-accent/10 text-text-primary"
+      className="fixed bottom-20 right-4 sm:bottom-6 sm:right-6 z-40 max-w-md rounded-2xl border border-border/80 bg-surface/95 backdrop-blur-md shadow-2xl p-3.5 animate-fade-in"
     >
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-6 py-2.5 text-sm lg:px-8">
-        <Mail className="h-4 w-4 text-accent shrink-0" />
-        <p className="min-w-0 flex-1 text-text-secondary">
+      <div className="flex items-center gap-3">
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent shrink-0">
+          <Mail className="h-4 w-4" />
+        </div>
+        <div className="min-w-0 flex-1 text-xs">
           {state === "sent" ? (
-            <span className="text-text-primary">
+            <p className="text-text-primary font-medium">
               Verification email sent, check your inbox (and spam).
-            </span>
+            </p>
           ) : state === "error" ? (
-            <span className="text-loss-strong">
+            <p className="text-loss-strong font-medium">
               Couldn&rsquo;t send right now. Please try again in a minute.
-            </span>
+            </p>
           ) : (
-            <>
-              Verify your email to secure your account and unlock Pro checkout.
-            </>
+            <p className="text-text-secondary">
+              Verify your email to secure your account and unlock Pro.
+            </p>
           )}
-        </p>
+        </div>
         {state !== "sent" ? (
           <button
             type="button"
             onClick={resend}
             disabled={state === "sending"}
-            className="shrink-0 rounded-md border border-accent/40 px-3 py-1 font-medium text-accent transition-colors hover:bg-accent/15 disabled:opacity-60"
+            className="shrink-0 text-xs font-semibold px-2.5 py-1 rounded-lg bg-accent/10 border border-accent/30 text-accent hover:bg-accent hover:text-accent-contrast transition-colors disabled:opacity-60 press-scale"
           >
-            {state === "sending" ? "Sending…" : "Resend link"}
+            {state === "sending" ? "Sending…" : "Resend"}
           </button>
         ) : null}
         <button
           type="button"
           onClick={dismiss}
           aria-label="Dismiss"
-          className="shrink-0 rounded-md px-2 py-1 text-text-secondary/70 transition-colors hover:text-text-primary"
+          className="shrink-0 rounded-lg p-1 text-text-secondary/70 hover:text-text-primary hover:bg-surface-elevated transition-colors text-xs"
         >
           ✕
         </button>

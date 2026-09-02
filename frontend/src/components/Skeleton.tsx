@@ -12,7 +12,7 @@ export function Skeleton({ className = "h-4 w-full" }: SkeletonProps) {
     <span
       role="presentation"
       aria-hidden="true"
-      className={`block animate-pulse rounded bg-elevated ${className}`}
+      className={`block animate-pulse rounded-md bg-surface-muted/60 ${className}`}
     />
   );
 }

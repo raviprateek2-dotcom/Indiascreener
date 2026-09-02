@@ -323,6 +323,28 @@ html {
   scroll-padding-top: 5rem;
 }
 
+/* 4px Distraction-Free Micro-Scrollbars */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--color-border) / 0.5);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--color-text-secondary) / 0.6);
+}
+
+/* Firefox scrollbar styling */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--color-border) / 0.5) transparent;
+}
+
 /* BUILD_PLAN Prompt 8: "purposeful [motion] only". This is also a real
    WCAG 2.3.3 (Animation from Interactions) concern, not just a style
    preference -- users who set prefers-reduced-motion get essentially

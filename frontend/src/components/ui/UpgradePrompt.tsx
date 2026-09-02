@@ -50,7 +50,7 @@ export function UpgradePrompt({
     <div
       role="region"
       aria-label="Pro upgrade recommendation"
-      className={`rounded-xl border border-accent/30 bg-accent/5 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-fade-in ${className}`.trim()}
+      className={`rounded-2xl border border-border/80 bg-surface/90 backdrop-blur-md p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-fade-in shadow-sm ${className}`.trim()}
     >
       <div className="flex items-start gap-3 min-w-0">
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/20 text-accent font-bold text-xs">

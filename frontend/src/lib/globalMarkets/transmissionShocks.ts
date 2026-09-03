@@ -1,0 +1,117 @@
+import { IndiaTransmissionShock } from "../globalMarketsTypes";
+
+export const INDIA_TRANSMISSION_SHOCKS: IndiaTransmissionShock[] = [
+  {
+    id: "brent_crude_surge",
+    title: "Brent Crude Surges +$20/bbl ($75 -> $95)",
+    globalTrigger: "OPEC+ supply cuts combined with Middle East geopolitical escalation.",
+    transmissionMechanism: "India imports ~87% of crude oil needs. A $20/bbl surge expands CAD by ~$28B and increases OMC marketing losses.",
+    elasticityMetric: "+$10/bbl Brent = -35 bps on India GDP, +45 bps on CPI, -40 bps on Corporate EBITDA",
+    sentimentForIndia: "BEARISH",
+    beneficiarySectors: ["Upstream Oil & Gas", "Domestic Energy Exploration"],
+    beneficiaryStocks: [
+      { symbol: "ONGC", name: "Oil and Natural Gas Corp", rationale: "Net upstream realizations jump ~$15-18/bbl after windfall taxes." },
+      { symbol: "OIL", name: "Oil India Ltd", rationale: "Higher crude & gas realization drives substantial EBITDA expansion." },
+    ],
+    vulnerableSectors: ["Oil Marketing Companies", "Aviation", "Paints & Coatings"],
+    vulnerableStocks: [
+      { symbol: "BPCL", name: "Bharat Petroleum Corp", rationale: "Marketing margin compression on auto fuels." },
+      { symbol: "INDIGO", name: "InterGlobe Aviation", rationale: "Aviation Turbine Fuel (ATF) constitutes ~40% of operating costs." },
+      { symbol: "ASIANPAINT", name: "Asian Paints Ltd", rationale: "Crude derivatives constitute >50% of raw material costs." },
+    ],
+    historicalCaseStudy: "During the 2022 crude spike ($120/bbl), Paint & OMC stocks derated 15-22% while upstream ONGC rallied +34%.",
+  },
+  {
+    id: "us_10y_yield_spike",
+    title: "US 10Y Yield Surges +75bps (4.25% -> 5.00%)",
+    globalTrigger: "Sticky US services inflation and massive US Treasury fiscal debt issuance.",
+    transmissionMechanism: "Compresses the sovereign risk premium spread over Indian G-Secs, accelerating FII capital repatriation to US debt.",
+    elasticityMetric: "+50 bps US 10Y Yield = ~$3.5B FII debt & equity outflows from Indian large-caps",
+    sentimentForIndia: "BEARISH",
+    beneficiarySectors: ["IT Exporters", "USD Earners"],
+    beneficiaryStocks: [
+      { symbol: "TCS", name: "Tata Consultancy Services", rationale: "USD appreciation gain offsets global enterprise tech budget delays." },
+      { symbol: "INFY", name: "Infosys Ltd", rationale: "USD/INR depreciation provides ~35 bps EBIT margin expansion per 1% INR move." },
+    ],
+    vulnerableSectors: ["High-FII Ownership Banks", "Rate-Sensitive NBFCs"],
+    vulnerableStocks: [
+      { symbol: "HDFCBANK", name: "HDFC Bank Ltd", rationale: "High foreign institutional ownership (54%) causes index selling pressure." },
+      { symbol: "BAJFINANCE", name: "Bajaj Finance Ltd", rationale: "Elevated wholesale borrowing costs compress net interest margins." },
+    ],
+    historicalCaseStudy: "In Q3 2023 when US 10Y tested 5.0%, FIIs sold $4.8B in Indian equities, causing a 6% pullback in Nifty Bank.",
+  },
+  {
+    id: "china_massive_stimulus",
+    title: "China Injects $500B Fiscal & Property Stimulus",
+    globalTrigger: "PBOC and Politburo coordinated monetary easing and debt recapitalization.",
+    transmissionMechanism: "Spurs global base metal demand while causing tactical FII capital rotation out of high-valuation Indian large-caps.",
+    elasticityMetric: "+10% China CSI300 Rally = Tactical ~1-2% FII underweight rebalancing from EM peers",
+    sentimentForIndia: "NEUTRAL",
+    beneficiarySectors: ["Metals & Mining", "Industrial Commodities"],
+    beneficiaryStocks: [
+      { symbol: "TATASTEEL", name: "Tata Steel Ltd", rationale: "Global steel benchmark recovery reduces Chinese export dumping into India." },
+      { symbol: "HINDALCO", name: "Hindalco Industries", rationale: "LME aluminum and copper price rally expands Novelis EBITDA spreads." },
+    ],
+    vulnerableSectors: ["High-PE Indian Domestic Consumption"],
+    vulnerableStocks: [
+      { symbol: "DMART", name: "Avenue Supermarts Ltd", rationale: "Tactical fund outflows from consumer multiples above 70x." },
+    ],
+    historicalCaseStudy: "September 2024 China stimulus package prompted $3.2B FII selling in India over two weeks while Hang Seng surged +20%.",
+  },
+  {
+    id: "fed_rate_cuts_cycle",
+    title: "US Fed Cuts Rates by 100bps in Easing Cycle",
+    globalTrigger: "US disinflation reaching 2% target corridor with labor market normalization.",
+    transmissionMechanism: "Expands US-India interest rate differentials, weakens DXY, and triggers broad liquidity inflows into Emerging Markets.",
+    elasticityMetric: "-100 bps Fed Cut = +$8-12B foreign portfolio inflows into Indian capital markets over 6 months",
+    sentimentForIndia: "BULLISH",
+    beneficiarySectors: ["Private Banks", "Infrastructure / Capital Goods", "Automotive"],
+    beneficiaryStocks: [
+      { symbol: "HDFCBANK", name: "HDFC Bank Ltd", rationale: "Primary recipient of passive ETF and active institutional EM inflows." },
+      { symbol: "RELIANCE", name: "Reliance Industries", rationale: "Global cost of capital reductions favor capital-intensive expansion." },
+      { symbol: "LT", name: "Larsen & Toubro", rationale: "Accelerated corporate capex as debt financing rates ease." },
+    ],
+    vulnerableSectors: ["Defensive Cash / High-Yield PSUs"],
+    vulnerableStocks: [
+      { symbol: "COALINDIA", name: "Coal India Ltd", rationale: "Capital rotates aggressively into high-beta growth equities." },
+    ],
+    historicalCaseStudy: "During the 2019-2020 Fed easing cycle, Nifty gained +18% in the 6 months following initial rate cuts.",
+  },
+  {
+    id: "red_sea_shipping_blockade",
+    title: "Red Sea / Bab el-Mandeb Shipping Stoppage",
+    globalTrigger: "Houthi drone attacks forcing container ships around Cape of Good Hope.",
+    transmissionMechanism: "Adds 10-14 days sailing time and +50% container freight costs on Asia-to-Europe trade lanes.",
+    elasticityMetric: "+50% Ocean Freight = -80 bps operating margin for export-dependent Indian manufacturing",
+    sentimentForIndia: "BEARISH",
+    beneficiarySectors: ["Global Shipping Lines", "Air Freight Forwarders"],
+    beneficiaryStocks: [
+      { symbol: "GEEKAY", name: "Shipping Corp of India", rationale: "Spot tanker and dry bulk charter rates rise sharply." },
+    ],
+    vulnerableSectors: ["Textile Exporters", "Specialty Chemicals", "Basmati Rice"],
+    vulnerableStocks: [
+      { symbol: "GOKEX", name: "Gokaldas Exports Ltd", rationale: "Higher European freight costs and delayed shipment lead times." },
+      { symbol: "AARTIIND", name: "Aarti Industries Ltd", rationale: "Margin compression on CIF specialty chemical export contracts." },
+    ],
+    historicalCaseStudy: "The 2024 Red Sea crisis elevated Shanghai-to-Rotterdam freight rates from $1,400 to $5,800/FEU.",
+  },
+  {
+    id: "gold_surges_to_record",
+    title: "Gold Surges to $3,200/oz on De-Dollarization",
+    globalTrigger: "Central bank sovereign reserve diversification and BRICS payment clearing settlement.",
+    transmissionMechanism: "Expands Indian jewelry store inventory collateral value and drives record loan growth for gold financing NBFCs.",
+    elasticityMetric: "+10% Gold Price = +14% collateral value expansion for Indian gold loan books",
+    sentimentForIndia: "BULLISH",
+    beneficiarySectors: ["Gold Loan NBFCs", "Organized Jewelry Retailers"],
+    beneficiaryStocks: [
+      { symbol: "MUTHOOTFIN", name: "Muthoot Finance Ltd", rationale: "Loan-to-value headroom expands dramatically, allowing risk-free book growth." },
+      { symbol: "MANAPPURAM", name: "Manappuram Finance", rationale: "Zero auction defaults and strong NIM expansion." },
+      { symbol: "TITAN", name: "Titan Company Ltd", rationale: "Inventory markup gains and market share gains over unorganized jewelers." },
+    ],
+    vulnerableSectors: ["Gold Refining & Pure Export"],
+    vulnerableStocks: [
+      { symbol: "RAJESHEXPO", name: "Rajesh Exports Ltd", rationale: "Massive working capital requirement inflation." },
+    ],
+    historicalCaseStudy: "Gold rally from $1,800 to $2,700 in 2023-2024 propelled Muthoot Finance shares to fresh all-time highs (+85%).",
+  },
+];

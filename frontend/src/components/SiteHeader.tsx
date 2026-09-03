@@ -26,6 +26,7 @@ import { useSubscription } from "@/lib/subscription";
 
 const PRIMARY_LINKS = [
   { href: "/", label: "Markets" },
+  { href: "/global", label: "Global" },
   { href: "/screener", label: "Screener" },
   { href: "/discover", label: "Community" },
   { href: "/market", label: "Sectors" },

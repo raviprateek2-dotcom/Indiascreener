@@ -58,6 +58,9 @@ import { SupplyChainExposureMatrix } from "@/components/SupplyChainExposureMatri
 import { OptionChainStudio } from "@/components/OptionChainStudio";
 import { GovernanceAuditRadar } from "@/components/GovernanceAuditRadar";
 import { PrintableResearchDossier } from "@/components/PrintableResearchDossier";
+import { SegmentalRevenueMatrix } from "@/components/SegmentalRevenueMatrix";
+import { DividendSustainabilityAnalyzer } from "@/components/DividendSustainabilityAnalyzer";
+import { ConCallSentimentRadar } from "@/components/ConCallSentimentRadar";
 
 
 interface SectionConfig {
@@ -713,6 +716,9 @@ export const StockDetailDossier = memo(function StockDetailDossier({
           {/* Income Statement, Balance Sheet, Cash Flows */}
           <FinancialsTable financials={company.financials} />
 
+          {/* Business Segment & Geographic Revenue Decomposition */}
+          <SegmentalRevenueMatrix />
+
           {/* Quarterly Results & Con-Call Audio Intelligence */}
           <EarningsSeasonCommandCenter />
 
@@ -741,6 +747,9 @@ export const StockDetailDossier = memo(function StockDetailDossier({
         {/* ============================================================ */}
         <section id="shareholding" className="scroll-mt-20 flex flex-col gap-5 pt-4 border-t border-border/60">
           <ShareholdingTrend shareholding={company.shareholding} />
+
+          {/* Dividend Sustainability & Cash Flow Coverage */}
+          <DividendSustainabilityAnalyzer />
 
           {/* Delivery Volume Accumulation Overlay */}
           <DeliveryVolumeOverlay
@@ -859,6 +868,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
           </div>
 
           <div className="flex flex-col gap-6">
+            <ConCallSentimentRadar />
             <CorporateDocumentVault
               records={company.announcements}
               companyName={company.name}

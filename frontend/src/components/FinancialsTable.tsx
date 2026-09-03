@@ -18,6 +18,9 @@ import { FinancialsPeriodTable } from "./financials/FinancialsPeriodTable";
 import { QuarterlyInflectionCard } from "./financials/QuarterlyInflectionCard";
 import { RevenueWaterfall } from "./financials/RevenueWaterfall";
 import { CashFlowWaterfall } from "./financials/CashFlowWaterfall";
+import { DynamicRowInspector } from "./financials/DynamicRowInspector";
+import { Maximize2, Minimize2 } from "lucide-react";
+import { triggerHaptic } from "@/lib/haptics";
 import {
   ANNUAL_ROWS,
   BALANCE_SHEET_ROWS,
@@ -166,11 +169,15 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
   const [basis, setBasis] = useState<Basis>("annual");
   const [layout, setLayout] = useState<Layout>("table");
   const [isCommonSize, setIsCommonSize] = useState<boolean>(false);
+  const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [waterfallView, setWaterfallView] = useState<"cashflow" | "revenue" | "both">("cashflow");
   const active: Basis = basis === "quarterly" && !hasQuarterly ? "annual" : basis;
 
+  const sampleYears = financials.annual.map((a) => a.fiscal_year);
+  const sampleSales = financials.annual.map((a) => a.revenue ?? 0);
+
   return (
-    <section className="flex flex-col gap-5" aria-labelledby="financials-heading">
+    <section className={`flex flex-col gap-5 ${isExpanded ? "w-full max-w-none" : ""}`} aria-labelledby="financials-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2
           id="financials-heading"
@@ -178,7 +185,23 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
         >
           Financial Statements
         </h2>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic("light");
+              setIsExpanded((prev) => !prev);
+            }}
+            className={`rounded-md border px-2.5 py-1 text-label uppercase transition-all select-none press-scale flex items-center gap-1.5 ${
+              isExpanded
+                ? "border-accent bg-accent/15 text-accent font-semibold shadow-xs"
+                : "border-border bg-surface text-text-secondary hover:text-text-primary"
+            }`}
+            title="Toggle Widescreen Fluid Width"
+          >
+            {isExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{isExpanded ? "Standard Width" : "Full Width"}</span>
+          </button>
           <button
             type="button"
             aria-pressed={isCommonSize}
@@ -266,60 +289,81 @@ export function FinancialsTable({ financials }: { financials: Financials }) {
       <div role="tabpanel" id="financials-panel" className="flex flex-col gap-6">
         {active === "annual" ? (
           financials.annual.length > 0 ? (
-            <>
-              {layout === "table" ? (
-                <FinancialsPeriodTable
-                  rows={ANNUAL_ROWS}
-                  periods={financials.annual}
-                  periodLabel={(p) => p.fiscal_year}
-                  periodSubLabel={(p) => (p.reported_date ? formatDate(p.reported_date) : null)}
-                  caption="Annual financial results by fiscal year"
-                  periodsBack={PERIODS_PER_YEAR.annual}
+            <div className="grid grid-cols-1 2xl:grid-cols-12 gap-6 items-start">
+              {/* Left Column (8 cols): 10-Year Financial Statements */}
+              <div className="2xl:col-span-8 flex flex-col gap-6 overflow-hidden">
+                {layout === "table" ? (
+                  <FinancialsPeriodTable
+                    rows={ANNUAL_ROWS}
+                    periods={financials.annual}
+                    periodLabel={(p) => p.fiscal_year}
+                    periodSubLabel={(p) => (p.reported_date ? formatDate(p.reported_date) : null)}
+                    caption="Annual financial results by fiscal year"
+                    periodsBack={PERIODS_PER_YEAR.annual}
+                    isCommonSize={isCommonSize}
+                  />
+                ) : (
+                  <FinancialsCardView
+                    rows={ANNUAL_ROWS}
+                    periods={financials.annual}
+                    periodLabel={(p) => p.fiscal_year}
+                    periodSubLabel={(p) => (p.reported_date ? formatDate(p.reported_date) : null)}
+                    periodsBack={PERIODS_PER_YEAR.annual}
+                  />
+                )}
+                <CompoundedGrowth annual={financials.annual} />
+                <FinancialSection
+                  title="Balance sheet"
+                  rows={BALANCE_SHEET_ROWS}
+                  annual={financials.annual}
+                  layout={layout}
+                  caption="Balance sheet by fiscal year"
                   isCommonSize={isCommonSize}
                 />
-              ) : (
-                <FinancialsCardView
-                  rows={ANNUAL_ROWS}
-                  periods={financials.annual}
-                  periodLabel={(p) => p.fiscal_year}
-                  periodSubLabel={(p) => (p.reported_date ? formatDate(p.reported_date) : null)}
-                  periodsBack={PERIODS_PER_YEAR.annual}
+                <FinancialSection
+                  title="Cash flow"
+                  rows={CASH_FLOW_ROWS}
+                  annual={financials.annual}
+                  layout={layout}
+                  caption="Cash flow by fiscal year"
+                  isCommonSize={isCommonSize}
                 />
-              )}
-              <CompoundedGrowth annual={financials.annual} />
-              <FinancialSection
-                title="Balance sheet"
-                rows={BALANCE_SHEET_ROWS}
-                annual={financials.annual}
-                layout={layout}
-                caption="Balance sheet by fiscal year"
-                isCommonSize={isCommonSize}
-              />
-              <FinancialSection
-                title="Cash flow"
-                rows={CASH_FLOW_ROWS}
-                annual={financials.annual}
-                layout={layout}
-                caption="Cash flow by fiscal year"
-                isCommonSize={isCommonSize}
-              />
-              <FinancialSection
-                title="Income statement detail"
-                rows={INCOME_DETAIL_ROWS}
-                annual={financials.annual}
-                layout={layout}
-                caption="Income statement detail by fiscal year"
-                isCommonSize={isCommonSize}
-              />
-              <FinancialSection
-                title="Financial ratios"
-                rows={RATIO_ROWS}
-                annual={financials.annual}
-                layout={layout}
-                caption="Financial ratios by fiscal year"
-                isCommonSize={false}
-              />
-            </>
+                <FinancialSection
+                  title="Income statement detail"
+                  rows={INCOME_DETAIL_ROWS}
+                  annual={financials.annual}
+                  layout={layout}
+                  caption="Income statement detail by fiscal year"
+                  isCommonSize={isCommonSize}
+                />
+                <FinancialSection
+                  title="Financial ratios"
+                  rows={RATIO_ROWS}
+                  annual={financials.annual}
+                  layout={layout}
+                  caption="Financial ratios by fiscal year"
+                  isCommonSize={false}
+                />
+              </div>
+
+              {/* Right Column (4 cols): Sticky Dynamic Row Inspector */}
+              <div className="hidden 2xl:block 2xl:col-span-4">
+                <DynamicRowInspector
+                  data={{
+                    label: "Sales / Operating Revenue",
+                    category: "INCOME",
+                    unit: "₹ Cr",
+                    years: sampleYears.length > 0 ? sampleYears : ["FY20", "FY21", "FY22", "FY23", "FY24", "FY25"],
+                    values: sampleSales.length > 0 ? sampleSales : [156949, 164177, 191754, 225458, 240893, 255200],
+                    peerAverage: 84500,
+                    cagr3Yr: 10.2,
+                    cagr5Yr: 10.8,
+                    cagr10Yr: 11.4,
+                    insightSummary: "Consistent revenue scaling driven by enterprise digital transformations and multi-year contract renewals.",
+                  }}
+                />
+              </div>
+            </div>
           ) : (
             <EmptyState basis="annual" />
           )

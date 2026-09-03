@@ -4,6 +4,8 @@ import { SectorRrgChart } from "@/components/SectorRrgChart";
 import { InstitutionalFlowWidget } from "@/components/InstitutionalFlowWidget";
 import { BulkBlockDealsWidget } from "@/components/BulkBlockDealsWidget";
 import { SuperInvestorTracker } from "@/components/SuperInvestorTracker";
+import { IpoCommandCenter } from "@/components/IpoCommandCenter";
+import { IndexRebalanceRadar } from "@/components/IndexRebalanceRadar";
 import { TechnicalSignalsDeck } from "@/components/TechnicalSignalsDeck";
 import { MarketCorporateActionsWidget } from "@/components/MarketCorporateActionsWidget";
 import { IndexBenchmarkBar } from "@/components/IndexBenchmarkBar";
@@ -70,6 +72,12 @@ export default async function MarketDashboardPage() {
       {deals && <BulkBlockDealsWidget data={deals} />}
 
       {superInvestors && <SuperInvestorTracker data={superInvestors} />}
+
+      {/* Primary Market & IPO Intelligence */}
+      <IpoCommandCenter />
+
+      {/* Index Rebalancing Arbitrage & Fund Flows */}
+      <IndexRebalanceRadar />
 
       <div className="grid grid-cols-1 gap-8">
         {flows && <InstitutionalFlowWidget data={flows} />}

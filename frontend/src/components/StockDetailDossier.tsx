@@ -53,6 +53,9 @@ import { DerivativesMacroContext } from "@/components/DerivativesMacroContext";
 import SubIndustryLeaderboard from "@/components/SubIndustryLeaderboard";
 import { ValuationHistory } from "@/components/ValuationHistory";
 import { StickyMobileTicker } from "@/components/StickyMobileTicker";
+import { EarningsSeasonCommandCenter } from "@/components/EarningsSeasonCommandCenter";
+import { SupplyChainExposureMatrix } from "@/components/SupplyChainExposureMatrix";
+import { OptionChainStudio } from "@/components/OptionChainStudio";
 
 
 interface SectionConfig {
@@ -705,6 +708,9 @@ export const StockDetailDossier = memo(function StockDetailDossier({
           {/* Income Statement, Balance Sheet, Cash Flows */}
           <FinancialsTable financials={company.financials} />
 
+          {/* Quarterly Results & Con-Call Audio Intelligence */}
+          <EarningsSeasonCommandCenter />
+
           {/* 3-Stage & 5-Stage DuPont ROE Decomposition */}
           <DuPontBreakdown dupont={company.dupont} />
 
@@ -748,6 +754,7 @@ export const StockDetailDossier = memo(function StockDetailDossier({
           )}
 
           {/* F&O Open Interest & Institutional Derivatives Sentiment */}
+          <OptionChainStudio />
           <DerivativesMacroContext
             symbol={company.symbol}
             companyName={company.name}
@@ -802,6 +809,9 @@ export const StockDetailDossier = memo(function StockDetailDossier({
               8 / 9
             </span>
           </div>
+
+          {/* Supply Chain, Customer Concentration & Macro Sensitivity */}
+          <SupplyChainExposureMatrix />
 
           {/* 3-Tier Sub-Industry Leaderboard */}
           <SubIndustryLeaderboard

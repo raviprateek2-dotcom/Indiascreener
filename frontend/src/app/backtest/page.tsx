@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { BacktestStudio } from "@/components/backtest/BacktestStudio";
+import { CustomFormulaEvaluator } from "@/components/CustomFormulaEvaluator";
 import { Disclaimer } from "@/components/Disclaimer";
 
 export const metadata: Metadata = {
@@ -24,6 +25,9 @@ export default function BacktestPage() {
       </header>
 
       <BacktestStudio />
+
+      {/* Point-in-Time Formula Expression DSL */}
+      <CustomFormulaEvaluator />
 
       <Disclaimer />
     </main>

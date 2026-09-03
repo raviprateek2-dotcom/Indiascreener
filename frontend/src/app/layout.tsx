@@ -3,6 +3,7 @@ import Script from "next/script";
 import { Fraunces, Inter } from "next/font/google";
 import "./globals.css";
 
+import { Suspense } from "react";
 import { EmailVerificationBanner } from "@/components/EmailVerificationBanner";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
@@ -14,6 +15,7 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { UmamiScript } from "@/components/UmamiScript";
 import { WebVitals } from "@/components/WebVitals";
 import { RouteAnnouncer } from "@/components/RouteAnnouncer";
+import { RouteProgressBeam } from "@/components/ui/RouteProgressBeam";
 import { themeInitScript } from "@/lib/theme";
 
 import { Toaster } from "@/components/Toaster";
@@ -126,6 +128,9 @@ export default function RootLayout({
         >
           Skip to content
         </a>
+        <Suspense fallback={null}>
+          <RouteProgressBeam />
+        </Suspense>
         <RouteAnnouncer />
         <ThemeProvider>
           <SessionProvider>

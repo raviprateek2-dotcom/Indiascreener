@@ -108,7 +108,7 @@ export function ScreenerResults({
             <tr className="border-b border-border text-left bg-base/50">
               <th
                 scope="col"
-                className={`${thPadding} uppercase text-text-secondary`}
+                className={`${thPadding} uppercase text-text-secondary sticky left-0 bg-surface z-10 shadow-[1px_0_0_0_rgb(var(--color-border))]`}
               >
                 Company
               </th>
@@ -164,14 +164,14 @@ export function ScreenerResults({
                 >
                   <th
                     scope="row"
-                    className={`${tdPadding} text-left font-normal`}
+                    className={`${tdPadding} text-left font-normal sticky left-0 bg-surface z-10 shadow-[1px_0_0_0_rgb(var(--color-border))]`}
                   >
                     <Link
                       href={`/stocks/${createStockSlug(symbolStr, nameStr)}`}
                       className="inline-flex items-center gap-2.5 text-text-primary font-medium underline decoration-border underline-offset-4 hover:decoration-accent hover:text-accent transition-colors group"
                     >
                       <CompanyLogo symbol={symbolStr} name={nameStr} size={22} ariaHidden />
-                      <span className="truncate max-w-[200px] sm:max-w-xs">{nameStr}</span>
+                      <span className="truncate max-w-[140px] sm:max-w-xs">{nameStr}</span>
                     </Link>
                   </th>
                   {activeColumns.map((column) => {

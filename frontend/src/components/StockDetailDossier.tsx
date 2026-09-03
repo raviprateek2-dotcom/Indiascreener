@@ -52,6 +52,7 @@ import { AnalystRevisionDrift } from "@/components/AnalystRevisionDrift";
 import { DerivativesMacroContext } from "@/components/DerivativesMacroContext";
 import SubIndustryLeaderboard from "@/components/SubIndustryLeaderboard";
 import { ValuationHistory } from "@/components/ValuationHistory";
+import { StickyMobileTicker } from "@/components/StickyMobileTicker";
 
 
 interface SectionConfig {
@@ -455,6 +456,15 @@ export const StockDetailDossier = memo(function StockDetailDossier({
 
   return (
     <div className="w-full flex flex-col gap-6 pt-1">
+      {/* Mobile Sticky Morphing Ticker Pill (Appears on scroll for compact live tracking) */}
+      <StickyMobileTicker
+        symbol={company.symbol}
+        companyName={company.name}
+        currentPrice={company.snapshot.cmp}
+        changePercent={company.snapshot.day_change_pct ?? 0}
+        fairValue={valuationModels?.dcf_model?.fair_value_per_share}
+      />
+
       {/* Sticky Top Navigation Bar (Isolated Scroll Handler) */}
       <StickyStockDossierNavbar
         company={company}

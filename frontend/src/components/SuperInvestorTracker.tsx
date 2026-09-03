@@ -1,8 +1,8 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
-import type { SuperInvestorsResponse, SuperInvestorSummary } from "@/lib/types";
+import type { SuperInvestorsResponse } from "@/lib/types";
 import { Users, ExternalLink, ArrowUpRight, ArrowDownRight, Sparkles, Search } from "lucide-react";
 
 const DEFAULT_SUPER_INVESTORS: SuperInvestorsResponse = {
@@ -70,8 +70,9 @@ const DEFAULT_SUPER_INVESTORS: SuperInvestorsResponse = {
 };
 
 export function SuperInvestorTracker({ data }: { data?: SuperInvestorsResponse }) {
-  const dataset = data || DEFAULT_SUPER_INVESTORS;
-  const investors = dataset.investors || [];
+  const dataset = useMemo(() => data || DEFAULT_SUPER_INVESTORS, [data]);
+  const investors = useMemo(() => dataset.investors || [], [dataset]);
+
   const [selectedInvestorSlug, setSelectedInvestorSlug] = useState<string>(
     investors[0]?.slug || "radhakishan-damani"
   );

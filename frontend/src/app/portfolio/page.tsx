@@ -39,6 +39,7 @@ import { PortfolioRiskMatrix } from "@/components/portfolio/PortfolioRiskMatrix"
 import { PortfolioAlphaChart } from "@/components/portfolio/PortfolioAlphaChart";
 import { ConcentrationAdvisor } from "@/components/portfolio/ConcentrationAdvisor";
 import { MonteCarloChart } from "@/components/portfolio/MonteCarloChart";
+import { MonteCarloCrashSimulator } from "@/components/portfolio/MonteCarloCrashSimulator";
 import { DividendCalendarWidget } from "@/components/portfolio/DividendCalendarWidget";
 import { ConcentrationRadar } from "@/components/portfolio/ConcentrationRadar";
 import { PortfolioDoctorWidget, TaxLossHarvestingWidget } from "@/components/ClientDynamicComponents";
@@ -259,6 +260,11 @@ export default function PortfolioPage() {
               concentration={analytics.data.concentration}
             />
           )}
+
+          {/* 10,000-Iteration Monte Carlo Crash Stress-Testing Engine */}
+          <MonteCarloCrashSimulator
+            portfolioValue={analytics.data.total_market_value || 1500000}
+          />
 
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
             {analytics.data.monte_carlo && (

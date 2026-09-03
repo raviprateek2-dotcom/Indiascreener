@@ -56,6 +56,8 @@ import { StickyMobileTicker } from "@/components/StickyMobileTicker";
 import { EarningsSeasonCommandCenter } from "@/components/EarningsSeasonCommandCenter";
 import { SupplyChainExposureMatrix } from "@/components/SupplyChainExposureMatrix";
 import { OptionChainStudio } from "@/components/OptionChainStudio";
+import { GovernanceAuditRadar } from "@/components/GovernanceAuditRadar";
+import { PrintableResearchDossier } from "@/components/PrintableResearchDossier";
 
 
 interface SectionConfig {
@@ -675,6 +677,9 @@ export const StockDetailDossier = memo(function StockDetailDossier({
           {forensics && <FinancialHealthSummary health={forensics.financial_health} />}
           {forensics && <ForensicScorecard forensics={forensics} />}
 
+          {/* Extended Corporate Governance & Remuneration Audit */}
+          <GovernanceAuditRadar />
+
           {/* Educational Retention Backlink */}
           <div className="flex items-center justify-between p-3 rounded-xl bg-accent/5 border border-accent/20 text-xs">
             <span className="text-text-secondary">
@@ -860,6 +865,11 @@ export const StockDetailDossier = memo(function StockDetailDossier({
               symbol={company.symbol}
             />
             <NewsFeed news={company.news} />
+            <PrintableResearchDossier
+              symbol={company.symbol}
+              name={company.name}
+              cmp={company.snapshot?.cmp ?? 3920}
+            />
           </div>
         </section>
 

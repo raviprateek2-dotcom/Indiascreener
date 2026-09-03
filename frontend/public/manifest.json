@@ -1,11 +1,12 @@
-{
-  "name": "IndiScreener",
-  "short_name": "IndiScreener",
-  "description": "Fundamental and technical stock screening for Nifty 250 Indian listed companies.",
+﻿{
+  "name": "TheScreener — Financial Intelligence",
+  "short_name": "TheScreener",
+  "description": "Institutional-grade fundamental and technical stock screening, valuation models, and forensic analytics for Indian listed companies.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#0d1117",
-  "theme_color": "#c9a44a",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "orientation": "any",
   "icons": [
     {
@@ -25,8 +26,14 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "/icons/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
     }
   ],
-  "categories": ["finance", "business"],
+  "categories": ["finance", "business", "productivity"],
   "lang": "en"
 }

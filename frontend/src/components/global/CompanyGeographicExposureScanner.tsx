@@ -33,7 +33,7 @@ export const CompanyGeographicExposureScanner: React.FC = () => {
             Domestic Listed Equities Geographic Exposure Matrix
           </h2>
           <p className="text-sm text-surface-text-secondary mt-1">
-            Screener tracking Indian corporate revenues by geography (US, Europe, Middle East, Asia) and raw material import dependencies.
+            Screener tracking Indian corporate revenues by geography (US, Europe, Middle East, Asia) with proportional visual revenue mix bars.
           </p>
         </div>
 
@@ -93,11 +93,11 @@ export const CompanyGeographicExposureScanner: React.FC = () => {
               <th className="py-3 px-4">Company Symbol</th>
               <th className="py-3 px-4">Sector</th>
               <th className="py-3 px-3 text-right">Market Cap (₹ Cr)</th>
+              <th className="py-3 px-4 min-w-[200px]">Visual Geographic Revenue Mix</th>
               <th className="py-3 px-3 text-right">Domestic %</th>
               <th className="py-3 px-3 text-right">US Rev %</th>
               <th className="py-3 px-3 text-right">Europe Rev %</th>
-              <th className="py-3 px-3 text-right">Middle East %</th>
-              <th className="py-3 px-3 text-right">Import Intensity %</th>
+              <th className="py-3 px-3 text-right">Import %</th>
               <th className="py-3 px-4">FX / Global Sensitivity</th>
             </tr>
           </thead>
@@ -116,6 +116,31 @@ export const CompanyGeographicExposureScanner: React.FC = () => {
                   <td className="py-3 px-3 text-right font-semibold text-surface-text-primary">
                     ₹{(stock.marketCapInrCr / 1000).toFixed(0)}k Cr
                   </td>
+                  {/* Proportional Stacked Revenue Bar */}
+                  <td className="py-3 px-4">
+                    <div className="h-3 w-full rounded-full bg-surface-bg-subtle overflow-hidden flex border border-surface-border/60">
+                      <div
+                        style={{ width: `${stock.domesticRevenuePct}%` }}
+                        className="h-full bg-surface-border"
+                        title={`India: ${stock.domesticRevenuePct}%`}
+                      />
+                      <div
+                        style={{ width: `${stock.usRevenuePct}%` }}
+                        className="h-full bg-accent"
+                        title={`US: ${stock.usRevenuePct}%`}
+                      />
+                      <div
+                        style={{ width: `${stock.europeRevenuePct}%` }}
+                        className="h-full bg-brand-primary"
+                        title={`Europe: ${stock.europeRevenuePct}%`}
+                      />
+                      <div
+                        style={{ width: `${stock.middleEastRevenuePct}%` }}
+                        className="h-full bg-warning"
+                        title={`Middle East: ${stock.middleEastRevenuePct}%`}
+                      />
+                    </div>
+                  </td>
                   <td className="py-3 px-3 text-right font-medium text-surface-text-secondary">
                     {stock.domesticRevenuePct.toFixed(1)}%
                   </td>
@@ -124,9 +149,6 @@ export const CompanyGeographicExposureScanner: React.FC = () => {
                   </td>
                   <td className="py-3 px-3 text-right font-bold text-accent">
                     {stock.europeRevenuePct > 0 ? `${stock.europeRevenuePct.toFixed(1)}%` : "-"}
-                  </td>
-                  <td className="py-3 px-3 text-right font-medium text-surface-text-secondary">
-                    {stock.middleEastRevenuePct > 0 ? `${stock.middleEastRevenuePct.toFixed(1)}%` : "-"}
                   </td>
                   <td className="py-3 px-3 text-right font-bold text-warning">
                     {stock.importRawMaterialIntensityPct.toFixed(1)}%

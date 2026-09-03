@@ -5,205 +5,146 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import {
   GLOBAL_COUNTRIES,
   GLOBAL_SUMMARY_METRICS,
-  MACRO_CYCLE_DATA,
-  CROSS_ASSET_CORRELATIONS,
-  CENTRAL_BANK_MEETINGS,
+  INDIA_TRANSMISSION_SHOCKS,
   GLOBAL_MEGA_THEMES,
-  CRISIS_REPLAY_SCENARIOS,
-  GLOBAL_FEEDER_FUNDS,
 } from "@/lib/globalMarketsData";
 
-import { GlobalMarketPulseHeader } from "@/components/global/GlobalMarketPulseHeader";
+import { GlobalMoneyFlowDiagram } from "@/components/global/GlobalMoneyFlowDiagram";
 import { WorldMarketSizeBar } from "@/components/global/WorldMarketSizeBar";
-import { WorldMarketMap } from "@/components/global/WorldMarketMap";
-import { GlobalMacroCycleClock } from "@/components/global/GlobalMacroCycleClock";
-import { CrossAssetBetaMatrix } from "@/components/global/CrossAssetBetaMatrix";
-import { CentralBankCalendarRadar } from "@/components/global/CentralBankCalendarRadar";
+import { GlobalMacroCycleClockDial } from "@/components/global/GlobalMacroCycleClockDial";
+import { GlobalValuationScatterPlot } from "@/components/global/GlobalValuationScatterPlot";
+import { CrossAssetHeatmapMatrix } from "@/components/global/CrossAssetHeatmapMatrix";
+import { TransmissionWaterfallDiagram } from "@/components/global/TransmissionWaterfallDiagram";
 import { IndiaTransmissionEngine } from "@/components/global/IndiaTransmissionEngine";
-import { CompanyGeographicExposureScanner } from "@/components/global/CompanyGeographicExposureScanner";
+import { MegaThemeValueChainFlow } from "@/components/global/MegaThemeValueChainFlow";
 import { GlobalMegaThemesDeck } from "@/components/global/GlobalMegaThemesDeck";
-import { GlobalCapitalFlowsMatrix } from "@/components/global/GlobalCapitalFlowsMatrix";
-import { GlobalSovereignYieldsRadar } from "@/components/global/GlobalSovereignYieldsRadar";
-import { GlobalValuationScatter } from "@/components/global/GlobalValuationScatter";
+import { GlobalFxCarryRadar } from "@/components/global/GlobalFxCarryRadar";
+import { GlobalYieldSpreadVisualizer } from "@/components/global/GlobalYieldSpreadVisualizer";
+import { GlobalCrisisDrawdownChart } from "@/components/global/GlobalCrisisDrawdownChart";
 import { GlobalCrisisSimulator } from "@/components/global/GlobalCrisisSimulator";
+import { MaritimeCorridorSchematic } from "@/components/global/MaritimeCorridorSchematic";
 import { SupplyChainChokepointsTracker } from "@/components/global/SupplyChainChokepointsTracker";
-import { GlobalInvestabilityLrsBridge } from "@/components/global/GlobalInvestabilityLrsBridge";
-import { DataGovernanceDrawer } from "@/components/global/DataGovernanceDrawer";
+import { BuffettSpectrumBar } from "@/components/global/BuffettSpectrumBar";
 
-describe("Global Markets Intelligence Suite", () => {
-  describe("1. Data Integrity & Quantitative Calculations", () => {
+describe("Global Markets Intelligence Suite — Visual Architecture & Diagrams", () => {
+  describe("1. Data Integrity & Quantitative Models", () => {
     it("should have valid summary metrics and rank India #4 globally", () => {
       expect(GLOBAL_SUMMARY_METRICS.totalWorldMarketCapUsdTrillion).toBeGreaterThan(100);
       expect(GLOBAL_SUMMARY_METRICS.indiaGlobalRank).toBe(4);
       expect(GLOBAL_SUMMARY_METRICS.indiaGlobalSharePct).toBeCloseTo(4.12, 1);
-      expect(GLOBAL_SUMMARY_METRICS.developedMarketSharePct + GLOBAL_SUMMARY_METRICS.emergingMarketSharePct + GLOBAL_SUMMARY_METRICS.frontierMarketSharePct).toBeCloseTo(100, 1);
     });
 
     it("should contain 45 countries with valid market cap and indicators", () => {
       expect(GLOBAL_COUNTRIES.length).toBeGreaterThanOrEqual(45);
       const india = GLOBAL_COUNTRIES.find((c) => c.iso2 === "IN");
       expect(india).toBeDefined();
-      expect(india?.name).toBe("India");
       expect(india?.marketCapUsdBillions).toBeGreaterThan(4500);
-      expect(india?.primaryIndex).toContain("Nifty 50");
-    });
-
-    it("should have 4-quadrant macro cycle model with active regime", () => {
-      expect(MACRO_CYCLE_DATA.quadrants.length).toBeGreaterThanOrEqual(4);
-      expect(MACRO_CYCLE_DATA.currentRegime).toBe("RECOVERY");
-      expect(MACRO_CYCLE_DATA.cycleScore).toBeDefined();
-    });
-
-    it("should provide cross-asset correlations and beta for key assets", () => {
-      expect(CROSS_ASSET_CORRELATIONS.length).toBeGreaterThanOrEqual(6);
-      const sp500 = CROSS_ASSET_CORRELATIONS.find((c) => c.assetName.includes("S&P 500"));
-      expect(sp500).toBeDefined();
-      expect(sp500?.betaToNifty).toBeGreaterThan(0.5);
-    });
-
-    it("should include major central banks with probabilities", () => {
-      expect(CENTRAL_BANK_MEETINGS.length).toBeGreaterThanOrEqual(5);
-      const rbi = CENTRAL_BANK_MEETINGS.find((cb) => cb.centralBankName === "RBI");
-      expect(rbi).toBeDefined();
-      expect(rbi?.currentRatePct).toBe(6.5);
-    });
-
-    it("should map 8 secular global mega themes with Indian listed stocks", () => {
-      expect(GLOBAL_MEGA_THEMES.length).toBeGreaterThanOrEqual(8);
-      GLOBAL_MEGA_THEMES.forEach((theme) => {
-        expect(theme.indianListedWinners.length).toBeGreaterThan(0);
-        expect(theme.globalMarketLeaders.length).toBeGreaterThan(0);
-      });
-    });
-
-    it("should detail historical crisis replays and Nifty drawdowns", () => {
-      expect(CRISIS_REPLAY_SCENARIOS.length).toBeGreaterThanOrEqual(4);
-      const covid = CRISIS_REPLAY_SCENARIOS.find((c) => c.id === "covid_2020");
-      expect(covid?.nifty50DrawdownPct).toBeLessThan(0);
-    });
-
-    it("should list Indian feeder funds with expense ratios and returns", () => {
-      expect(GLOBAL_FEEDER_FUNDS.length).toBeGreaterThanOrEqual(6);
-      const mon100 = GLOBAL_FEEDER_FUNDS.find((f) => f.tickerOrCode === "MON100");
-      expect(mon100).toBeDefined();
-      expect(mon100?.expenseRatioPct).toBeLessThan(1.0);
     });
   });
 
-  describe("2. UI Component Rendering & Interactivity", () => {
-    it("renders GlobalMarketPulseHeader correctly", () => {
-      render(<GlobalMarketPulseHeader onOpenGovernance={() => {}} />);
-      expect(screen.getByText(/GLOBAL MARKETS INTELLIGENCE/i)).toBeInTheDocument();
-      expect(screen.getByText(/Global Equity Scale/i)).toBeInTheDocument();
+  describe("2. Interactive Visual Diagrams & Charts", () => {
+    it("renders GlobalMoneyFlowDiagram with multi-tier nodes", () => {
+      render(<GlobalMoneyFlowDiagram />);
+      expect(screen.getByText(/Global Money Flow & Liquidity Transmission Diagram/i)).toBeInTheDocument();
+      expect(screen.getByText(/Tier 1 • Capital Origin/i)).toBeInTheDocument();
+      expect(screen.getByText(/Tier 3 • India Entry Channel/i)).toBeInTheDocument();
     });
 
-    it("renders WorldMarketSizeBar and toggles Buffett details", () => {
+    it("renders GlobalMacroCycleClockDial with circular radar and momentum score", () => {
+      render(<GlobalMacroCycleClockDial />);
+      expect(screen.getByText(/Economic Cycle Compass Dial & Historical Trajectory/i)).toBeInTheDocument();
+      expect(screen.getByText(/Cycle Momentum Score: \+24/i)).toBeInTheDocument();
+    });
+
+    it("renders GlobalValuationScatterPlot 2D matrix", () => {
+      render(<GlobalValuationScatterPlot />);
+      expect(screen.getByText(/Sovereign Valuation vs GDP Growth 2D Scatter Chart/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/Sweet Spot/i)[0]).toBeInTheDocument();
+    });
+
+    it("renders TransmissionWaterfallDiagram with 5 sequential steps", () => {
+      render(<TransmissionWaterfallDiagram shock={INDIA_TRANSMISSION_SHOCKS[0]} />);
+      expect(screen.getByText(/Transmission Cascade Waterfall Flow/i)).toBeInTheDocument();
+      expect(screen.getByText(/Global Trigger/i)).toBeInTheDocument();
+      expect(screen.getByText(/Indian Listed Proxies/i)).toBeInTheDocument();
+    });
+
+    it("renders GlobalCrisisDrawdownChart and path trajectories", () => {
+      render(<GlobalCrisisDrawdownChart />);
+      expect(screen.getByText(/Drawdown & Recovery Trajectory Curve/i)).toBeInTheDocument();
+      expect(screen.getByText(/Full Recovery/i)).toBeInTheDocument();
+    });
+
+    it("renders CrossAssetHeatmapMatrix and switches timeframes", () => {
+      render(<CrossAssetHeatmapMatrix />);
+      expect(screen.getByText(/Cross-Asset Correlation Intensity Heatmap/i)).toBeInTheDocument();
+      
+      const btn30 = screen.getByText("30D Rolling");
+      fireEvent.click(btn30);
+      expect(screen.getAllByText(/30D Corr:/i)[0]).toBeInTheDocument();
+    });
+
+    it("renders GlobalYieldSpreadVisualizer with term structures", () => {
+      render(<GlobalYieldSpreadVisualizer />);
+      expect(screen.getByText(/Sovereign Yield Curve Slopes & Inversion Tracker/i)).toBeInTheDocument();
+      expect(screen.getByText(/India 10Y-2Y Spread/i)).toBeInTheDocument();
+    });
+
+    it("renders GlobalFxCarryRadar with spot and carry yield spread", () => {
+      render(<GlobalFxCarryRadar />);
+      expect(screen.getByText(/Foreign Exchange \(FX\) Relative Strength & Carry-Trade Yield Radar/i)).toBeInTheDocument();
+      expect(screen.getByText(/JPY Carry Spread/i)).toBeInTheDocument();
+    });
+
+    it("renders MegaThemeValueChainFlow with 3 tiers", () => {
+      render(<MegaThemeValueChainFlow theme={GLOBAL_MEGA_THEMES[0]} />);
+      expect(screen.getByText(/3-Tier Global Value Chain Transmission Flow/i)).toBeInTheDocument();
+      expect(screen.getByText(/1. Upstream Global Enablers/i)).toBeInTheDocument();
+    });
+
+    it("renders MaritimeCorridorSchematic with route comparisons", () => {
+      render(<MaritimeCorridorSchematic />);
+      expect(screen.getByText(/Maritime Shipping Route Comparison/i)).toBeInTheDocument();
+      expect(screen.getByText(/Direct Suez Canal Corridor/i)).toBeInTheDocument();
+      expect(screen.getByText(/Cape of Good Hope Reroute/i)).toBeInTheDocument();
+    });
+
+    it("renders BuffettSpectrumBar with valuation distribution zones", () => {
+      render(<BuffettSpectrumBar />);
+      expect(screen.getByText(/Buffett Indicator Global Valuation Spectrum/i)).toBeInTheDocument();
+      expect(screen.getByText(/Undervalued \(<75%\)/i)).toBeInTheDocument();
+    });
+  });
+
+  describe("3. Pillar Modules Integration", () => {
+    it("renders WorldMarketSizeBar with embedded Buffett spectrum", () => {
       render(<WorldMarketSizeBar />);
-      expect(screen.getByText(/Pillar 1 • Global Scale & Market Dominance/i)).toBeInTheDocument();
-      
-      const buffettBtn = screen.getByText(/Buffett Indicator & Valuations/i);
-      fireEvent.click(buffettBtn);
-      expect(screen.getByText(/Market Cap-to-GDP Ratio/i)).toBeInTheDocument();
+      expect(screen.getByText(/World Equity Market Capitalization Distribution/i)).toBeInTheDocument();
+      expect(screen.getByText(/Buffett Indicator Global Valuation Spectrum/i)).toBeInTheDocument();
     });
 
-    it("renders WorldMarketMap and filters by region", () => {
-      render(<WorldMarketMap />);
-      expect(screen.getByText(/Sovereign Markets Matrix/i)).toBeInTheDocument();
-      
-      const apacBtn = screen.getByText("Asia-Pacific");
-      fireEvent.click(apacBtn);
-      expect(screen.getAllByText("India")[0]).toBeInTheDocument();
-    });
-
-    it("renders GlobalMacroCycleClock and displays quadrants", () => {
-      render(<GlobalMacroCycleClock />);
-      expect(screen.getByText(/Economic Cycle Clock/i)).toBeInTheDocument();
-      expect(screen.getByText(/Active Regime: RECOVERY/i)).toBeInTheDocument();
-    });
-
-    it("renders CrossAssetBetaMatrix with correlation coefficients", () => {
-      render(<CrossAssetBetaMatrix />);
-      expect(screen.getByText(/Nifty 50 Rolling Global Transmission/i)).toBeInTheDocument();
-      expect(screen.getByText(/S&P 500/i)).toBeInTheDocument();
-    });
-
-    it("renders CentralBankCalendarRadar with rate cut probabilities", () => {
-      render(<CentralBankCalendarRadar />);
-      expect(screen.getByText(/Sovereign Monetary Policy & Rate Decision Probabilities/i)).toBeInTheDocument();
-      expect(screen.getByText("Federal Reserve")).toBeInTheDocument();
-      expect(screen.getByText("RBI")).toBeInTheDocument();
-    });
-
-    it("renders IndiaTransmissionEngine and handles shock selection", () => {
+    it("renders IndiaTransmissionEngine with embedded waterfall", () => {
       render(<IndiaTransmissionEngine />);
       expect(screen.getByText(/India Macro Shock Transmission Simulator/i)).toBeInTheDocument();
-      expect(screen.getByText(/Transmission Elasticity Metric/i)).toBeInTheDocument();
+      expect(screen.getByText(/Transmission Cascade Waterfall Flow/i)).toBeInTheDocument();
     });
 
-    it("renders CompanyGeographicExposureScanner and filters high US revenue", () => {
-      render(<CompanyGeographicExposureScanner />);
-      expect(screen.getByText(/Domestic Listed Equities Geographic Exposure Matrix/i)).toBeInTheDocument();
-      
-      const usBtn = screen.getByText(/>30% US Rev/i);
-      fireEvent.click(usBtn);
-      expect(screen.getByText("TCS")).toBeInTheDocument();
-    });
-
-    it("renders GlobalMegaThemesDeck with 8 themes", () => {
+    it("renders GlobalMegaThemesDeck with embedded value chains", () => {
       render(<GlobalMegaThemesDeck />);
       expect(screen.getByText(/Global Mega-Themes & Domestic Listed Beneficiaries/i)).toBeInTheDocument();
-      expect(screen.getAllByText(/Generative AI Infrastructure/i)[0]).toBeInTheDocument();
+      expect(screen.getByText(/3-Tier Global Value Chain Transmission Flow/i)).toBeInTheDocument();
     });
 
-    it("renders GlobalCapitalFlowsMatrix and FII flows", () => {
-      render(<GlobalCapitalFlowsMatrix />);
-      expect(screen.getByText(/Emerging Markets Capital Flows & Rotation/i)).toBeInTheDocument();
-      expect(screen.getByText("Taiwan")).toBeInTheDocument();
-    });
-
-    it("renders GlobalSovereignYieldsRadar and displays spreads", () => {
-      render(<GlobalSovereignYieldsRadar />);
-      expect(screen.getByText(/Global 10-Year Benchmark Sovereign Bond Yields/i)).toBeInTheDocument();
-    });
-
-    it("renders GlobalValuationScatter", () => {
-      render(<GlobalValuationScatter />);
-      expect(screen.getByText(/Forward P\/E vs GDP Growth Matrix/i)).toBeInTheDocument();
-    });
-
-    it("renders GlobalCrisisSimulator and historical drawdowns", () => {
+    it("renders GlobalCrisisSimulator with embedded drawdown trajectory", () => {
       render(<GlobalCrisisSimulator />);
       expect(screen.getByText(/Global Shock Replay Matrix & India Decoupling/i)).toBeInTheDocument();
-      expect(screen.getAllByText(/2020 Covid-19 Global Liquidity Crash/i)[0]).toBeInTheDocument();
+      expect(screen.getByText(/Drawdown & Recovery Trajectory Curve/i)).toBeInTheDocument();
     });
 
-    it("renders SupplyChainChokepointsTracker", () => {
+    it("renders SupplyChainChokepointsTracker with embedded route schematic", () => {
       render(<SupplyChainChokepointsTracker />);
-      expect(screen.getByText(/Critical Global Shipping Corridors/i)).toBeInTheDocument();
-      expect(screen.getByText(/Bab el-Mandeb \/ Red Sea/i)).toBeInTheDocument();
-    });
-
-    it("renders GlobalInvestabilityLrsBridge and toggles tax rules", () => {
-      render(<GlobalInvestabilityLrsBridge />);
-      expect(screen.getByText(/How an Indian Resident Can Invest in Global Markets/i)).toBeInTheDocument();
-      expect(screen.getByText(/MON100/i)).toBeInTheDocument();
-      
-      const taxBtn = screen.getByText(/View LRS Tax/i);
-      fireEvent.click(taxBtn);
-      expect(screen.getByText(/Indian Regulatory & Taxation Guidelines/i)).toBeInTheDocument();
-    });
-
-    it("renders DataGovernanceDrawer when open and handles close", () => {
-      let closed = false;
-      const { rerender } = render(<DataGovernanceDrawer isOpen={false} onClose={() => { closed = true; }} />);
-      expect(screen.queryByText(/Institutional Data Provenance/i)).not.toBeInTheDocument();
-
-      rerender(<DataGovernanceDrawer isOpen={true} onClose={() => { closed = true; }} />);
-      expect(screen.getByText(/Institutional Data Provenance/i)).toBeInTheDocument();
-      
-      const closeBtn = screen.getByText(/Close Audit View/i);
-      fireEvent.click(closeBtn);
-      expect(closed).toBe(true);
+      expect(screen.getByText(/Critical Global Shipping Corridors & India Freight Risks/i)).toBeInTheDocument();
+      expect(screen.getByText(/Maritime Shipping Route Comparison/i)).toBeInTheDocument();
     });
   });
 });

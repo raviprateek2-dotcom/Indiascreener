@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { GLOBAL_SUMMARY_METRICS, GLOBAL_COUNTRIES } from "@/lib/globalMarketsData";
 import { BarChart3, HelpCircle } from "lucide-react";
+import { BuffettSpectrumBar } from "./BuffettSpectrumBar";
 
 export const WorldMarketSizeBar: React.FC = () => {
   const [showBuffettDetails, setShowBuffettDetails] = useState(false);
@@ -119,6 +120,9 @@ export const WorldMarketSizeBar: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Embedded Buffett Spectrum Bar */}
+      <BuffettSpectrumBar />
 
       {/* Buffett Indicator Interactive Panel */}
       {showBuffettDetails && (

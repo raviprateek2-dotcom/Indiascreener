@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { INDIA_TRANSMISSION_SHOCKS } from "@/lib/globalMarketsData";
 import { Zap, TrendingUp, TrendingDown } from "lucide-react";
+import { TransmissionWaterfallDiagram } from "./TransmissionWaterfallDiagram";
 
 export const IndiaTransmissionEngine: React.FC = () => {
   const [selectedShockId, setSelectedShockId] = useState<string>(INDIA_TRANSMISSION_SHOCKS[0]?.id || "brent_crude_surge");
@@ -62,6 +63,9 @@ export const IndiaTransmissionEngine: React.FC = () => {
               <strong>Macroeconomic Transmission Mechanism:</strong> {activeShock.transmissionMechanism}
             </p>
           </div>
+
+          {/* Sequential Waterfall Diagram */}
+          <TransmissionWaterfallDiagram shock={activeShock} />
 
           <div className="rounded-xl border border-surface-border bg-surface-bg-card p-4 space-y-1">
             <div className="text-[10px] text-surface-text-muted uppercase font-bold">Transmission Elasticity Metric</div>

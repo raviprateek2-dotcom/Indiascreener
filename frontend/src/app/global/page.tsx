@@ -2,8 +2,10 @@
 
 import React, { useState } from "react";
 import { GlobalMarketPulseHeader } from "@/components/global/GlobalMarketPulseHeader";
+import { GlobalMoneyFlowDiagram } from "@/components/global/GlobalMoneyFlowDiagram";
 import { WorldMarketSizeBar } from "@/components/global/WorldMarketSizeBar";
 import { WorldMarketMap } from "@/components/global/WorldMarketMap";
+import { GlobalValuationScatterPlot } from "@/components/global/GlobalValuationScatterPlot";
 import { GlobalMacroCycleClock } from "@/components/global/GlobalMacroCycleClock";
 import { CrossAssetBetaMatrix } from "@/components/global/CrossAssetBetaMatrix";
 import { CentralBankCalendarRadar } from "@/components/global/CentralBankCalendarRadar";
@@ -20,7 +22,7 @@ import { DataGovernanceDrawer } from "@/components/global/DataGovernanceDrawer";
 
 export default function GlobalMarketsPage() {
   const [isGovernanceOpen, setIsGovernanceOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"all" | "macro" | "transmission" | "equities" | "risks">("all");
+  const [activeTab, setActiveTab] = useState<"all" | "flows" | "macro" | "transmission" | "equities" | "risks">("all");
 
   return (
     <div className="min-h-screen bg-surface-bg-base text-surface-text-primary pb-24">
@@ -42,7 +44,17 @@ export default function GlobalMarketsPage() {
                 : "bg-surface-bg-card border border-surface-border text-surface-text-secondary hover:text-surface-text-primary"
             }`}
           >
-            Full Intelligence Suite (All 15 Pillars)
+            Full Intelligence Terminal
+          </button>
+          <button
+            onClick={() => setActiveTab("flows")}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
+              activeTab === "flows"
+                ? "bg-brand-primary text-white"
+                : "bg-surface-bg-card border border-surface-border text-surface-text-secondary hover:text-surface-text-primary"
+            }`}
+          >
+            Money Flow & Capital Scale
           </button>
           <button
             onClick={() => setActiveTab("macro")}
@@ -52,7 +64,7 @@ export default function GlobalMarketsPage() {
                 : "bg-surface-bg-card border border-surface-border text-surface-text-secondary hover:text-surface-text-primary"
             }`}
           >
-            Macro Clock & Central Banks
+            Macro Radar & Central Banks
           </button>
           <button
             onClick={() => setActiveTab("transmission")}
@@ -62,7 +74,7 @@ export default function GlobalMarketsPage() {
                 : "bg-surface-bg-card border border-surface-border text-surface-text-secondary hover:text-surface-text-primary"
             }`}
           >
-            India Transmission & Shocks
+            India Shocks & Cross-Asset Beta
           </button>
           <button
             onClick={() => setActiveTab("equities")}
@@ -72,7 +84,7 @@ export default function GlobalMarketsPage() {
                 : "bg-surface-bg-card border border-surface-border text-surface-text-secondary hover:text-surface-text-primary"
             }`}
           >
-            Foreign Screener & Mega-Themes
+            Screener & 2D Valuations
           </button>
           <button
             onClick={() => setActiveTab("risks")}
@@ -86,27 +98,37 @@ export default function GlobalMarketsPage() {
           </button>
         </div>
 
-        {/* Dynamic Section Rendering */}
+        {/* 1. Master Money Flow & Capital Scale */}
+        {(activeTab === "all" || activeTab === "flows") && (
+          <>
+            <GlobalMoneyFlowDiagram />
+            <WorldMarketSizeBar />
+          </>
+        )}
+
+        {/* 2. Macro Compass & Sovereign Matrix */}
         {(activeTab === "all" || activeTab === "macro") && (
           <>
-            <WorldMarketSizeBar />
-            <WorldMarketMap />
             <GlobalMacroCycleClock />
             <CentralBankCalendarRadar />
+            <WorldMarketMap />
             <GlobalSovereignYieldsRadar />
           </>
         )}
 
+        {/* 3. India Shock Transmission & Cross-Asset Beta */}
         {(activeTab === "all" || activeTab === "transmission") && (
           <>
-            <CrossAssetBetaMatrix />
             <IndiaTransmissionEngine />
+            <CrossAssetBetaMatrix />
             <GlobalCapitalFlowsMatrix />
           </>
         )}
 
+        {/* 4. Equities, 2D Scatter Matrix & Mega-Themes */}
         {(activeTab === "all" || activeTab === "equities") && (
           <>
+            <GlobalValuationScatterPlot />
             <CompanyGeographicExposureScanner />
             <GlobalMegaThemesDeck />
             <GlobalValuationScatter />
@@ -114,6 +136,7 @@ export default function GlobalMarketsPage() {
           </>
         )}
 
+        {/* 5. Crisis Replays & Maritime Corridors */}
         {(activeTab === "all" || activeTab === "risks") && (
           <>
             <GlobalCrisisSimulator />

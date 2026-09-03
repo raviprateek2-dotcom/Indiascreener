@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { GLOBAL_MEGA_THEMES } from "@/lib/globalMarketsData";
 import { Sparkles, Globe } from "lucide-react";
+import { MegaThemeValueChainFlow } from "./MegaThemeValueChainFlow";
 
 export const GlobalMegaThemesDeck: React.FC = () => {
   const [selectedThemeId, setSelectedThemeId] = useState<string>(GLOBAL_MEGA_THEMES[0]?.id || "genai_infrastructure");
@@ -76,6 +77,9 @@ export const GlobalMegaThemesDeck: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {/* 3-Tier Value Chain Flowchart */}
+          <MegaThemeValueChainFlow theme={activeTheme} />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="rounded-xl border border-surface-border bg-surface-bg-card p-4 space-y-3">

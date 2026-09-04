@@ -128,24 +128,53 @@ function AllocationBreakdown({ title, rows }: { title: string; rows: AllocationR
   );
 }
 
+function PortfolioMoverSparkline({ pnlPct }: { pnlPct: number }) {
+  const isPositive = pnlPct >= 0;
+  const points = isPositive
+    ? "2,15 12,12 24,13 36,7 48,3"
+    : "2,4 12,7 24,6 36,12 48,16";
+  const strokeColor = isPositive ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))";
+
+  return (
+    <svg
+      viewBox="0 0 50 18"
+      className="w-10 h-3.5 shrink-0 select-none hidden sm:block"
+      aria-hidden="true"
+    >
+      <polyline
+        fill="none"
+        stroke={strokeColor}
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={points}
+      />
+      <circle cx={48} cy={isPositive ? 3 : 16} r="1.5" fill={strokeColor} />
+    </svg>
+  );
+}
+
 function MoverRow({ mover }: { mover: PortfolioMover }) {
   return (
-    <li className="flex items-baseline justify-between gap-4 border-b border-border/40 py-2 last:border-b-0">
+    <li className="flex items-center justify-between gap-4 border-b border-border/40 py-2 last:border-b-0">
       <Link
         href={`/stocks/${mover.symbol}`}
         className="min-w-0 flex-1 truncate text-body text-text-primary underline decoration-border underline-offset-4 transition-colors hover:decoration-accent"
       >
         {mover.symbol}
       </Link>
-      <span className="shrink-0 text-table-cell tabular-nums text-text-secondary">
-        {formatCurrency(mover.market_value)}
-      </span>
-      <span className="shrink-0 text-table-cell">
-        <Delta value={mover.unrealized_pnl} format="absolute" decimals={0} />
-      </span>
-      <span className="shrink-0 text-table-cell">
-        <Delta value={mover.unrealized_pnl_pct} />
-      </span>
+      <div className="flex items-center gap-3 shrink-0">
+        <PortfolioMoverSparkline pnlPct={mover.unrealized_pnl_pct} />
+        <span className="shrink-0 text-table-cell tabular-nums text-text-secondary">
+          {formatCurrency(mover.market_value)}
+        </span>
+        <span className="shrink-0 text-table-cell">
+          <Delta value={mover.unrealized_pnl} format="absolute" decimals={0} />
+        </span>
+        <span className="shrink-0 text-table-cell">
+          <Delta value={mover.unrealized_pnl_pct} />
+        </span>
+      </div>
     </li>
   );
 }

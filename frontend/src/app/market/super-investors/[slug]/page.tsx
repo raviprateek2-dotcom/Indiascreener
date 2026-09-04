@@ -26,6 +26,102 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
+const SECTOR_SERIES_TOKENS = [
+  "var(--color-series-1)",
+  "var(--color-series-2)",
+  "var(--color-series-3)",
+  "var(--color-series-4)",
+  "var(--color-accent)",
+  "var(--color-gain)",
+  "var(--color-warning)",
+] as const;
+
+function SectorDonutChart({ sectors }: { sectors: { sector: string; percentage: number }[] }) {
+  const radius = 40;
+  const circumference = 2 * Math.PI * radius; // ~251.327
+
+  const slices = sectors.reduce<
+    {
+      sec: { sector: string; percentage: number };
+      strokeDash: number;
+      offset: number;
+      color: string;
+      runningTotal: number;
+    }[]
+  >((acc, sec, idx) => {
+    const priorTotal = acc.length > 0 ? acc[acc.length - 1].runningTotal : 0;
+    const strokeDash = (sec.percentage / 100) * circumference;
+    acc.push({
+      sec,
+      strokeDash,
+      offset: -priorTotal,
+      color: SECTOR_SERIES_TOKENS[idx % SECTOR_SERIES_TOKENS.length],
+      runningTotal: priorTotal + strokeDash,
+    });
+    return acc;
+  }, []);
+
+  const topSector = sectors[0];
+
+  return (
+    <div className="flex flex-col md:flex-row items-center gap-6 p-4 rounded-xl border border-border/80 bg-surface-muted/20 select-none">
+      <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
+        <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
+          <circle
+            cx="50"
+            cy="50"
+            r={radius}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="12"
+            className="text-surface-muted"
+          />
+          {slices.map((slice) => (
+            <circle
+              key={slice.sec.sector}
+              cx="50"
+              cy="50"
+              r={radius}
+              fill="none"
+              stroke={slice.color}
+              strokeWidth="12"
+              strokeDasharray={`${slice.strokeDash} ${circumference}`}
+              strokeDashoffset={slice.offset}
+              strokeLinecap="butt"
+              className="transition-all duration-500"
+            />
+          ))}
+        </svg>
+        <div className="absolute flex flex-col items-center justify-center text-center p-2 pointer-events-none">
+          <span className="font-mono text-xs font-bold text-text-primary leading-none">
+            {topSector ? `${Math.round(topSector.percentage)}%` : "100%"}
+          </span>
+          <span className="text-[9px] text-text-secondary truncate max-w-[64px] mt-0.5">
+            {topSector ? topSector.sector : "All"}
+          </span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-2.5 w-full text-xs">
+        {slices.map((slice) => (
+          <div key={slice.sec.sector} className="flex items-center gap-2 p-1.5 rounded-md bg-surface border border-border/60">
+            <span
+              className="w-2.5 h-2.5 rounded-full shrink-0"
+              style={{ backgroundColor: slice.color }}
+            />
+            <span className="text-text-secondary truncate text-[11px]">
+              {slice.sec.sector}
+            </span>
+            <span className="font-mono font-bold text-text-primary ml-auto text-[11px]">
+              {formatPercent(slice.sec.percentage)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default async function SuperInvestorDetailPage({ params }: PageProps) {
   const { slug } = await params;
   const data = await fetchSuperInvestorDetail(slug);
@@ -93,10 +189,19 @@ export default async function SuperInvestorDetailPage({ params }: PageProps) {
 
       {/* Sector Allocation Breakdown */}
       {sectors.length > 0 && (
-        <section aria-labelledby="sector-allocation-heading" className="rounded-xl border border-border bg-surface p-6 flex flex-col gap-4">
-          <h2 id="sector-allocation-heading" className="font-display text-card-heading text-text-primary">
-            Sector Weightings & Portfolio Concentration
-          </h2>
+        <section aria-labelledby="sector-allocation-heading" className="rounded-xl border border-border bg-surface p-6 flex flex-col gap-5">
+          <div className="flex items-center justify-between">
+            <h2 id="sector-allocation-heading" className="font-display text-card-heading text-text-primary">
+              Sector Weightings &amp; Portfolio Concentration
+            </h2>
+            <span className="text-xs font-semibold text-text-secondary font-mono">
+              {sectors.length} Key Sectors
+            </span>
+          </div>
+
+          {/* Visual SVG Sector Donut Chart */}
+          <SectorDonutChart sectors={sectors} />
+
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
             {sectors.map((sec) => (
               <div

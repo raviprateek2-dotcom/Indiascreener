@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Activity } from "lucide-react";
 import { triggerHaptic } from "@/lib/haptics";
 
@@ -60,6 +60,93 @@ export const SAMPLE_OPTION_CHAIN: OptionChainData = {
     { strike: 4050, call_oi_lakh: 15.2, call_change_oi_lakh: 2.8, call_ltp: 7.5, call_iv: 15.2, put_oi_lakh: 2.1, put_change_oi_lakh: -0.2, put_ltp: 185.0, put_iv: 17.1 },
   ],
 };
+
+function OptionOIDistributionChart({
+  strikes,
+  underlyingPrice,
+  maxPainStrike,
+}: {
+  strikes: OptionStrikeRow[];
+  underlyingPrice: number;
+  maxPainStrike: number;
+}) {
+  const maxOI = useMemo(() => {
+    return Math.max(...strikes.map((s) => Math.max(s.call_oi_lakh, s.put_oi_lakh)), 1);
+  }, [strikes]);
+
+  return (
+    <div className="rounded-xl border border-border/80 bg-surface-elevated/40 p-4 flex flex-col gap-3 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2.5">
+        <div className="flex items-center gap-2">
+          <span className="flex h-2 w-2 rounded-full bg-accent" />
+          <span className="text-xs font-bold text-text-primary uppercase tracking-wider">
+            Open Interest Distribution (Resistance vs Support)
+          </span>
+        </div>
+        <div className="flex items-center gap-3 text-xs font-mono">
+          <span className="flex items-center gap-1.5 text-loss">
+            <span className="w-2.5 h-2.5 rounded-xs bg-loss/80" /> Call OI (Resistance)
+          </span>
+          <span className="flex items-center gap-1.5 text-gain">
+            <span className="w-2.5 h-2.5 rounded-xs bg-gain/80" /> Put OI (Support)
+          </span>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2 pt-1">
+        {strikes.map((s) => {
+          const callWidth = Math.max(2, (s.call_oi_lakh / maxOI) * 100);
+          const putWidth = Math.max(2, (s.put_oi_lakh / maxOI) * 100);
+          const isATM = Math.abs(s.strike - underlyingPrice) < 30;
+          const isMaxPain = s.strike === maxPainStrike;
+
+          return (
+            <div key={s.strike} className="flex items-center gap-2 text-xs">
+              {/* Call OI Bar (extends to left) */}
+              <div className="flex-1 flex items-center justify-end gap-1.5">
+                <span className="font-mono text-[11px] text-text-muted tabular-nums hidden sm:inline">
+                  {s.call_oi_lakh.toFixed(1)}L
+                </span>
+                <div className="w-full max-w-[160px] bg-surface-muted h-3 rounded-l-full overflow-hidden flex justify-end">
+                  <div
+                    style={{ width: `${callWidth}%` }}
+                    className="h-full bg-loss/80 rounded-l-full transition-all duration-300"
+                  />
+                </div>
+              </div>
+
+              {/* Center Strike Badge */}
+              <div
+                className={`w-20 text-center font-mono font-bold py-0.5 rounded text-[11px] border shrink-0 ${
+                  isATM
+                    ? "bg-accent/15 text-accent border-accent/40 shadow-xs"
+                    : isMaxPain
+                      ? "bg-warning/15 text-warning border-warning/40"
+                      : "bg-surface text-text-primary border-border"
+                }`}
+              >
+                ₹{s.strike}
+              </div>
+
+              {/* Put OI Bar (extends to right) */}
+              <div className="flex-1 flex items-center justify-start gap-1.5">
+                <div className="w-full max-w-[160px] bg-surface-muted h-3 rounded-r-full overflow-hidden flex justify-start">
+                  <div
+                    style={{ width: `${putWidth}%` }}
+                    className="h-full bg-gain/80 rounded-r-full transition-all duration-300"
+                  />
+                </div>
+                <span className="font-mono text-[11px] text-text-muted tabular-nums hidden sm:inline">
+                  {s.put_oi_lakh.toFixed(1)}L
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export function OptionChainStudio({ data = SAMPLE_OPTION_CHAIN }: { data?: OptionChainData }) {
   const [activeTab, setActiveTab] = useState<"CHAIN" | "PARTICIPANTS">("CHAIN");
@@ -143,8 +230,16 @@ export function OptionChainStudio({ data = SAMPLE_OPTION_CHAIN }: { data?: Optio
       </div>
 
       {activeTab === "CHAIN" ? (
-        /* Option Chain Matrix Table */
-        <div className="scroll-momentum-x rounded-lg border border-border bg-base overflow-hidden">
+        <div className="flex flex-col gap-4">
+          {/* Visual Open Interest Distribution Bar Chart */}
+          <OptionOIDistributionChart
+            strikes={data.strikes}
+            underlyingPrice={data.underlying_price}
+            maxPainStrike={data.max_pain_strike}
+          />
+
+          {/* Option Chain Matrix Table */}
+          <div className="scroll-momentum-x rounded-lg border border-border bg-base overflow-hidden">
           <table className="w-full border-collapse text-xs tabular-nums">
             <thead>
               <tr className="border-b border-border/80 bg-surface-muted/60 text-center select-none">
@@ -218,6 +313,7 @@ export function OptionChainStudio({ data = SAMPLE_OPTION_CHAIN }: { data?: Optio
             </tbody>
           </table>
         </div>
+      </div>
       ) : (
         /* Participant-Wise Net Contracts Panel */
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

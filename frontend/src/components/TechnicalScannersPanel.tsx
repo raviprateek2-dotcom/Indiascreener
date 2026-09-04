@@ -307,6 +307,56 @@ export function TechnicalScannersPanel() {
           </div>
         </div>
 
+        {/* Matched Stocks Sector Distribution Ribbon */}
+        {displayedResults.length > 0 && (
+          <div className="rounded-lg border border-border/80 bg-surface-muted/30 p-3.5 flex flex-col gap-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-text-primary uppercase tracking-wider text-[11px]">
+                Sector Dispersion ({displayedResults.length} Matches)
+              </span>
+              <span className="text-[11px] text-text-secondary font-mono">
+                Top Sector: {
+                  (() => {
+                    const sectorCounts: Record<string, number> = {};
+                    displayedResults.forEach((r) => {
+                      const s = String(r.sector || "Other");
+                      sectorCounts[s] = (sectorCounts[s] || 0) + 1;
+                    });
+                    const top = Object.entries(sectorCounts).sort((a, b) => b[1] - a[1])[0];
+                    return top ? `${top[0]} (${top[1]})` : "—";
+                  })()
+                }
+              </span>
+            </div>
+            {/* Visual Sector Multi-Segment Bar */}
+            <div className="h-2 w-full rounded-full bg-surface-muted overflow-hidden flex">
+              {(() => {
+                const sectorCounts: Record<string, number> = {};
+                displayedResults.forEach((r) => {
+                  const s = String(r.sector || "Other");
+                  sectorCounts[s] = (sectorCounts[s] || 0) + 1;
+                });
+                const total = displayedResults.length;
+                const colors = [
+                  "bg-accent",
+                  "bg-gain",
+                  "bg-warning",
+                  "bg-[color:var(--color-text-secondary)]",
+                  "bg-loss",
+                ];
+                return Object.entries(sectorCounts).map(([sec, cnt], idx) => (
+                  <div
+                    key={sec}
+                    style={{ width: `${(cnt / total) * 100}%` }}
+                    className={`h-full ${colors[idx % colors.length]}`}
+                    title={`${sec}: ${cnt} stocks (${Math.round((cnt / total) * 100)}%)`}
+                  />
+                ));
+              })()}
+            </div>
+          </div>
+        )}
+
         {/* Scan Results Table */}
         {running ? (
           <div className="py-12 flex flex-col items-center justify-center gap-3">
@@ -431,13 +481,49 @@ export function TechnicalScannersPanel() {
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-right font-mono text-xs text-text-primary">
-                        {rsi14 !== null ? formatRatio(rsi14, 1) : "—"}
+                        {rsi14 !== null ? (
+                          <div className="inline-flex flex-col items-end gap-1">
+                            <span className={rsi14 <= 30 ? "text-gain font-bold" : rsi14 >= 70 ? "text-loss font-bold" : "text-text-primary"}>
+                              {formatRatio(rsi14, 1)}
+                            </span>
+                            <div className="w-12 h-1 rounded-full bg-surface-muted overflow-hidden relative">
+                              <div
+                                style={{ width: `${Math.min(100, Math.max(0, rsi14))}%` }}
+                                className={`h-full rounded-full ${rsi14 <= 30 ? "bg-gain" : rsi14 >= 70 ? "bg-loss" : "bg-accent"}`}
+                              />
+                            </div>
+                          </div>
+                        ) : (
+                          "—"
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-right font-mono text-xs text-text-secondary">
-                        {sma50 !== null ? `₹${formatRatio(sma50, 1)}` : "—"}
+                        {sma50 !== null ? (
+                          <div className="inline-flex flex-col items-end">
+                            <span className="text-text-primary font-medium">₹{formatRatio(sma50, 1)}</span>
+                            {close !== null && (
+                              <span className={`text-[10px] ${close >= sma50 ? "text-gain" : "text-loss"}`}>
+                                {close >= sma50 ? `+${formatPercent(((close - sma50) / sma50) * 100)}` : formatPercent(((close - sma50) / sma50) * 100)}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          "—"
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-right font-mono text-xs text-text-secondary">
-                        {sma200 !== null ? `₹${formatRatio(sma200, 1)}` : "—"}
+                        {sma200 !== null ? (
+                          <div className="inline-flex flex-col items-end">
+                            <span className="text-text-primary font-medium">₹{formatRatio(sma200, 1)}</span>
+                            {close !== null && (
+                              <span className={`text-[10px] ${close >= sma200 ? "text-gain" : "text-loss"}`}>
+                                {close >= sma200 ? `+${formatPercent(((close - sma200) / sma200) * 100)}` : formatPercent(((close - sma200) / sma200) * 100)}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          "—"
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-right font-mono text-xs text-text-secondary">
                         {volume !== null ? volume.toLocaleString("en-IN") : "—"}

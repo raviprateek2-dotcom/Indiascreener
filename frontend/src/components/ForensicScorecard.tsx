@@ -8,6 +8,172 @@ interface ForensicScorecardProps {
   forensics: CompanyForensicsResponse;
 }
 
+function PiotroskiWaferGrid({ score, max = 9 }: { score: number | null; max?: number }) {
+  const currentScore = score ?? 0;
+  return (
+    <div className="flex flex-col gap-1.5 mt-1" aria-hidden="true">
+      <div className="grid grid-cols-9 gap-1">
+        {Array.from({ length: max }, (_, i) => {
+          const isAchieved = i < currentScore;
+          return (
+            <div
+              key={i}
+              className={`h-2.5 rounded-xs transition-all ${
+                isAchieved
+                  ? "bg-gain shadow-[0_0_8px_rgba(var(--color-gain),0.4)]"
+                  : "bg-surface-muted/80 border border-border/60"
+              }`}
+              title={`Factor ${i + 1}: ${isAchieved ? "Passed (+1)" : "Unmet (0)"}`}
+            />
+          );
+        })}
+      </div>
+      <div className="flex justify-between text-[10px] font-mono text-text-muted">
+        <span>0 (Weak)</span>
+        <span>5 (Neutral)</span>
+        <span>9 (Pristine)</span>
+      </div>
+    </div>
+  );
+}
+
+function AltmanArcGauge({ score }: { score: number | null }) {
+  if (score === null || isNaN(score)) return null;
+
+  // Clamp score between 0 and 6 for visual arc presentation
+  const clampedScore = Math.max(0, Math.min(6, score));
+  // Arc angle from -90 deg (left, 0) to +90 deg (right, 6)
+  const angleDeg = -90 + (clampedScore / 6) * 180;
+  const angleRad = (angleDeg * Math.PI) / 180;
+
+  // Needle coordinates on r=32, cx=50, cy=44
+  const needleX = 50 + 30 * Math.sin(angleRad);
+  const needleY = 44 - 30 * Math.cos(angleRad);
+
+  return (
+    <div className="flex flex-col items-center select-none pt-1" aria-hidden="true">
+      <svg viewBox="0 0 100 50" className="w-28 h-14 overflow-visible">
+        <defs>
+          <linearGradient id="altmanArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="rgb(var(--color-loss))" />
+            <stop offset="25%" stopColor="rgb(var(--color-loss))" />
+            <stop offset="45%" stopColor="rgb(var(--color-warning))" />
+            <stop offset="70%" stopColor="rgb(var(--color-gain))" />
+            <stop offset="100%" stopColor="rgb(var(--color-gain))" />
+          </linearGradient>
+        </defs>
+
+        {/* Outer track arc */}
+        <path
+          d="M 12 44 A 38 38 0 0 1 88 44"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="7"
+          strokeLinecap="round"
+          className="text-surface-muted"
+        />
+
+        {/* Color zone arc */}
+        <path
+          d="M 12 44 A 38 38 0 0 1 88 44"
+          fill="none"
+          stroke="url(#altmanArcGrad)"
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeDasharray="120"
+          strokeDashoffset="0"
+          opacity="0.85"
+        />
+
+        {/* Pivot Center */}
+        <circle cx="50" cy="44" r="3.5" className="fill-text-primary" />
+
+        {/* Needle pointer */}
+        <line
+          x1="50"
+          y1="44"
+          x2={needleX}
+          y2={needleY}
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          className="text-text-primary drop-shadow-sm"
+        />
+        <circle cx={needleX} cy={needleY} r="2" className="fill-accent" />
+      </svg>
+      <div className="flex justify-between w-full max-w-[120px] text-[9px] font-mono text-text-muted mt-0.5">
+        <span className="text-loss">Distress &lt;1.1</span>
+        <span className="text-warning">Grey</span>
+        <span className="text-gain">Safe &gt;2.6</span>
+      </div>
+    </div>
+  );
+}
+
+function BeneishDistanceMeter({ score }: { score: number | null }) {
+  if (score === null || isNaN(score)) return null;
+
+  // Track ranges from -4.0 (safest) to 0.0 (extreme manipulation risk)
+  // Threshold is at -1.78
+  const clamped = Math.max(-4.0, Math.min(0.0, score));
+  const posPct = ((clamped - (-4.0)) / (0.0 - (-4.0))) * 100;
+  const thresholdPct = ((-1.78 - (-4.0)) / 4.0) * 100; // ~55.5%
+
+  const isSafe = score <= -1.78;
+  const distance = Math.abs(score - (-1.78));
+
+  return (
+    <div className="flex flex-col gap-1.5 pt-1" aria-hidden="true">
+      <div className="relative h-2.5 w-full rounded-full bg-surface-muted overflow-hidden flex border border-border/70">
+        {/* Safe zone gradient */}
+        <div
+          style={{ width: `${thresholdPct}%` }}
+          className="h-full bg-gain/30 border-r border-loss/80"
+          title="Safe Non-Manipulation Zone (M < -1.78)"
+        />
+        {/* Flagged zone */}
+        <div
+          style={{ width: `${100 - thresholdPct}%` }}
+          className="h-full bg-loss/30"
+          title="Flagged Manipulation Zone (M > -1.78)"
+        />
+      </div>
+
+      {/* Marker & Label */}
+      <div className="relative h-4 w-full">
+        {/* Threshold Redline notch */}
+        <div
+          className="absolute top-0 flex flex-col items-center pointer-events-none"
+          style={{ left: `${thresholdPct}%` }}
+        >
+          <div className="h-3 w-0.5 bg-loss/80" />
+          <span className="text-[8px] font-mono text-loss -mt-0.5">Threshold -1.78</span>
+        </div>
+
+        {/* Current Score Pin */}
+        <div
+          className="absolute top-0 -ml-1 flex flex-col items-center pointer-events-none transition-all"
+          style={{ left: `${Math.min(96, Math.max(4, posPct))}%` }}
+        >
+          <div
+            className={`w-2.5 h-2.5 rounded-full border border-surface shadow-xs ${
+              isSafe ? "bg-gain shadow-[0_0_6px_rgba(var(--color-gain),0.6)]" : "bg-loss"
+            }`}
+          />
+        </div>
+      </div>
+
+      <div className="flex justify-between text-[9px] font-mono text-text-muted mt-1">
+        <span className="text-gain">Clean Accruals (-4.0)</span>
+        <span className={isSafe ? "text-gain font-semibold" : "text-loss font-semibold"}>
+          {isSafe ? `${distance.toFixed(2)} pts safe buffer` : `${distance.toFixed(2)} pts above redline`}
+        </span>
+        <span className="text-loss">Redline (0.0)</span>
+      </div>
+    </div>
+  );
+}
+
 export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
   const [showCriteria, setShowCriteria] = useState(false);
   const [showBeneishIndices, setShowBeneishIndices] = useState(false);
@@ -50,7 +216,7 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div>
           <h3 className="font-display text-lg font-bold text-text-primary">
-            Forensic Accounting & Health Audit
+            Forensic Accounting &amp; Health Audit
           </h3>
           <p className="text-xs text-text-secondary mt-0.5">
             {is_financial
@@ -86,6 +252,8 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
               }}
             />
           </div>
+          {/* Piotroski 9-Tile Wafer Grid */}
+          <PiotroskiWaferGrid score={pScore} max={piotroski_f_score.max_score} />
         </div>
 
         {/* 2. Altman Z-Score */}
@@ -104,6 +272,8 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
           <p className="text-xs text-text-secondary leading-normal m-0">
             {altman_z_score.description}
           </p>
+          {/* Altman Z Arc Gauge */}
+          <AltmanArcGauge score={altman_z_score.score} />
         </div>
 
         {/* 3. Beneish M-Score */}
@@ -122,6 +292,8 @@ export function ForensicScorecard({ forensics }: ForensicScorecardProps) {
           <p className="text-xs text-text-secondary leading-normal m-0">
             {beneish_m_score.description}
           </p>
+          {/* Beneish M Distance Meter */}
+          <BeneishDistanceMeter score={beneish_m_score.score} />
         </div>
       </div>
 

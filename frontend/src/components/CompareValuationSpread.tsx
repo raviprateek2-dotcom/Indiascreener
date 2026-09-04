@@ -127,10 +127,17 @@ export function CompareValuationSpread({ companies }: CompareValuationSpreadProp
               </div>
 
               {/* Visual Relative Height Bar */}
-              <div className="h-16 w-full bg-surface-muted/40 rounded-lg p-1.5 flex flex-col justify-end">
+              <div className="h-16 w-full bg-surface-muted/40 rounded-lg p-1.5 flex flex-col justify-end relative overflow-hidden">
+                {medianVal !== null && (
+                  <div
+                    style={{ bottom: `${typeof medianVal === "number" && maxVal > 0 ? (medianVal / maxVal) * 100 : 50}%` }}
+                    className="absolute left-0 right-0 border-b border-dashed border-text-secondary/40 pointer-events-none z-10"
+                    title={`Peer Median: ${formatValue(medianVal)}`}
+                  />
+                )}
                 <div
                   style={{ height: `${heightPct}%` }}
-                  className="w-full bg-accent/80 rounded transition-all duration-300"
+                  className="w-full bg-accent/80 rounded transition-all duration-300 shadow-[0_0_8px_rgba(var(--color-accent),0.25)]"
                 />
               </div>
 

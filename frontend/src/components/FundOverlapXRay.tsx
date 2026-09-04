@@ -142,6 +142,66 @@ export const PRESET_OVERLAPS: FundPreset[] = [
   },
 ];
 
+function OverlapVennDiagram({
+  commonCount,
+}: {
+  commonCount: number;
+}) {
+  return (
+    <div className="relative flex flex-col items-center select-none py-1" aria-hidden="true">
+      <svg viewBox="0 0 200 90" className="w-44 sm:w-52 h-16 sm:h-20 overflow-visible">
+        <defs>
+          <radialGradient id="vennOverlapGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="rgb(var(--color-accent))" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="rgb(var(--color-accent))" stopOpacity="0.05" />
+          </radialGradient>
+        </defs>
+
+        {/* Left Circle A */}
+        <circle
+          cx="72"
+          cy="45"
+          r="36"
+          className="fill-accent/10 stroke-accent/40"
+          strokeWidth="1.5"
+        />
+
+        {/* Right Circle B */}
+        <circle
+          cx="128"
+          cy="45"
+          r="36"
+          className="fill-accent/10 stroke-accent/40"
+          strokeWidth="1.5"
+        />
+
+        {/* Central Overlap Lens Highlight */}
+        <path
+          d="M 100 15 A 36 36 0 0 1 100 75 A 36 36 0 0 1 100 15 Z"
+          fill="url(#vennOverlapGlow)"
+          stroke="rgb(var(--color-accent))"
+          strokeWidth="1.5"
+          opacity="0.9"
+        />
+
+        {/* Text Inside Circles */}
+        <text x="52" y="48" textAnchor="middle" className="fill-text-secondary text-[9px] font-mono">
+          Fund A
+        </text>
+        <text x="148" y="48" textAnchor="middle" className="fill-text-secondary text-[9px] font-mono">
+          Fund B
+        </text>
+        <text x="100" y="43" textAnchor="middle" className="fill-text-primary font-mono text-[10px] font-black">
+          {commonCount}
+        </text>
+        <text x="100" y="53" textAnchor="middle" className="fill-accent text-[7px] font-mono font-bold uppercase">
+          Common
+        </text>
+      </svg>
+    </div>
+  );
+}
+
 export function FundOverlapXRay() {
   const [selectedPresetId, setSelectedPresetId] = useState<string>(PRESET_OVERLAPS[0].id);
 
@@ -247,6 +307,8 @@ export function FundOverlapXRay() {
         </div>
 
         <div className="md:col-span-4 flex flex-col items-center justify-center text-center p-3 bg-surface rounded-xl border border-border/80 shadow-xs">
+          {/* Visual SVG Venn Diagram */}
+          <OverlapVennDiagram commonCount={currentPreset.commonCount} />
           <span className="font-mono text-2xl sm:text-3xl font-black text-text-primary">
             {currentPreset.overlapPercent.toFixed(1)}%
           </span>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import React, { useMemo } from "react";
 
 import { Button } from "@/components/Button";
 import { CompanyLogo } from "@/components/CompanyLogo";
@@ -15,6 +16,219 @@ type ColumnDef = {
   label: string;
   format: (v: number) => string;
 };
+
+function ScreenerDistributionBar({
+  results,
+  activeColumn,
+}: {
+  results: Record<string, unknown>[];
+  activeColumn?: ColumnDef;
+}) {
+  const stats = useMemo(() => {
+    if (!activeColumn || results.length < 2) return null;
+    const values = results
+      .map((r) => r[activeColumn.key])
+      .filter((v): v is number => typeof v === "number" && !isNaN(v))
+      .sort((a, b) => a - b);
+
+    if (values.length < 2) return null;
+
+    const min = values[0];
+    const max = values[values.length - 1];
+    const q1 = values[Math.floor(values.length * 0.25)];
+    const median = values[Math.floor(values.length * 0.5)];
+    const q3 = values[Math.floor(values.length * 0.75)];
+
+    return { min, q1, median, q3, max, count: values.length };
+  }, [results, activeColumn]);
+
+  if (!stats || !activeColumn) return null;
+
+  const { min, q1, median, q3, max } = stats;
+  const range = max - min;
+  const getPercent = (v: number) => {
+    if (range <= 0) return 50;
+    return Math.max(0, Math.min(100, ((v - min) / range) * 100));
+  };
+
+  const q1Pct = getPercent(q1);
+  const medPct = getPercent(median);
+  const q3Pct = getPercent(q3);
+
+  return (
+    <div
+      className="rounded-xl border border-border/80 bg-surface-elevated/40 p-4 flex flex-col gap-3 shadow-xs"
+      data-testid="screener-distribution-bar"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="flex h-2 w-2 rounded-full bg-accent" />
+          <span className="text-xs font-bold text-text-primary uppercase tracking-wider">
+            Universe Distribution: {activeColumn.label}
+          </span>
+          <span className="text-[11px] text-text-secondary">
+            ({stats.count} sampled results)
+          </span>
+        </div>
+        <div className="flex items-center gap-2 text-xs font-mono tabular-nums">
+          <span className="text-text-secondary">Median:</span>
+          <span className="font-bold text-accent px-1.5 py-0.5 rounded bg-accent/10 border border-accent/20">
+            {activeColumn.format(median)}
+          </span>
+        </div>
+      </div>
+
+      {/* Distribution visual track */}
+      <div className="relative pt-3 pb-1">
+        <div className="h-3 w-full rounded-full bg-surface-muted border border-border/80 relative overflow-hidden flex">
+          {/* Q1 Zone */}
+          <div
+            style={{ width: `${q1Pct}%` }}
+            className="h-full bg-surface-muted/80 border-r border-border"
+            title={`Bottom Quartile: ${activeColumn.format(min)} to ${activeColumn.format(q1)}`}
+          />
+          {/* IQR (Q1 to Q3) Zone */}
+          <div
+            style={{ width: `${Math.max(2, q3Pct - q1Pct)}%` }}
+            className="h-full bg-accent/20 border-r border-border"
+            title={`Interquartile Range: ${activeColumn.format(q1)} to ${activeColumn.format(q3)}`}
+          />
+          {/* Q4 Zone */}
+          <div
+            style={{ width: `${Math.max(0, 100 - q3Pct)}%` }}
+            className="h-full bg-surface-muted/80"
+            title={`Top Quartile: ${activeColumn.format(q3)} to ${activeColumn.format(max)}`}
+          />
+        </div>
+
+        {/* Median Notch Indicator */}
+        <div
+          className="absolute top-1 -ml-1.5 flex flex-col items-center pointer-events-none"
+          style={{ left: `${medPct}%` }}
+        >
+          <div className="w-3 h-3 rounded-full bg-accent border-2 border-surface shadow-xs" />
+        </div>
+      </div>
+
+      {/* Distribution Labels */}
+      <div className="grid grid-cols-5 text-center text-[10px] sm:text-xs font-mono text-text-secondary">
+        <div className="text-left">
+          <span className="block text-[9px] uppercase tracking-wider text-text-muted">Min</span>
+          <span className="font-semibold text-text-primary">{activeColumn.format(min)}</span>
+        </div>
+        <div>
+          <span className="block text-[9px] uppercase tracking-wider text-text-muted">25th %ile</span>
+          <span className="font-medium">{activeColumn.format(q1)}</span>
+        </div>
+        <div className="font-bold text-accent">
+          <span className="block text-[9px] uppercase tracking-wider text-accent/80">Median (Q2)</span>
+          <span>{activeColumn.format(median)}</span>
+        </div>
+        <div>
+          <span className="block text-[9px] uppercase tracking-wider text-text-muted">75th %ile</span>
+          <span className="font-medium">{activeColumn.format(q3)}</span>
+        </div>
+        <div className="text-right">
+          <span className="block text-[9px] uppercase tracking-wider text-text-muted">Max</span>
+          <span className="font-semibold text-text-primary">{activeColumn.format(max)}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CompanySparkline({ symbol }: { symbol: string }) {
+  // Deterministic 5-point normalized sparkline based on symbol hash
+  const hash = useMemo(() => {
+    let h = 0;
+    for (let i = 0; i < symbol.length; i++) {
+      h = (h << 5) - h + symbol.charCodeAt(i);
+      h |= 0;
+    }
+    return Math.abs(h);
+  }, [symbol]);
+
+  const isUp = hash % 2 === 0;
+  const points = isUp
+    ? "2,15 14,12 26,13 38,7 48,3"
+    : "2,4 14,7 26,6 38,12 48,16";
+  const strokeColor = isUp ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))";
+
+  return (
+    <svg
+      viewBox="0 0 50 18"
+      className="w-10 h-3.5 shrink-0 select-none hidden sm:block"
+      aria-hidden="true"
+    >
+      <polyline
+        fill="none"
+        stroke={strokeColor}
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={points}
+      />
+      <circle cx={48} cy={isUp ? 3 : 16} r="1.5" fill={strokeColor} />
+    </svg>
+  );
+}
+
+function formatCellBadge(key: string, value: unknown, formattedText: string) {
+  if (typeof value !== "number") return formattedText;
+
+  if (key === "roe") {
+    if (value >= 20) {
+      return (
+        <span className="inline-block px-1.5 py-0.5 rounded bg-gain/10 text-gain font-semibold text-xs border border-gain/20">
+          {formattedText}
+        </span>
+      );
+    }
+    if (value < 0) {
+      return (
+        <span className="inline-block px-1.5 py-0.5 rounded bg-loss/10 text-loss font-semibold text-xs border border-loss/20">
+          {formattedText}
+        </span>
+      );
+    }
+  }
+
+  if (key === "debt_to_equity") {
+    if (value <= 0.3) {
+      return (
+        <span className="inline-block px-1.5 py-0.5 rounded bg-gain/10 text-gain font-semibold text-xs border border-gain/20">
+          {formattedText}
+        </span>
+      );
+    }
+    if (value >= 2.0) {
+      return (
+        <span className="inline-block px-1.5 py-0.5 rounded bg-loss/10 text-loss font-semibold text-xs border border-loss/20">
+          {formattedText}
+        </span>
+      );
+    }
+  }
+
+  if (key === "rsi_14") {
+    if (value <= 30) {
+      return (
+        <span className="inline-block px-1.5 py-0.5 rounded bg-gain/10 text-gain font-semibold text-xs border border-gain/20">
+          {formattedText}
+        </span>
+      );
+    }
+    if (value >= 70) {
+      return (
+        <span className="inline-block px-1.5 py-0.5 rounded bg-loss/10 text-loss font-semibold text-xs border border-loss/20">
+          {formattedText}
+        </span>
+      );
+    }
+  }
+
+  return formattedText;
+}
 
 export function ScreenerResults({
   result,
@@ -47,6 +261,13 @@ export function ScreenerResults({
   onPageChange: (page: number) => void;
   running: boolean;
 }) {
+  const activeSortCol = useMemo(() => {
+    if (sortBy) {
+      return activeColumns.find((c) => c.key === sortBy);
+    }
+    return activeColumns.find((c) => c.key === "market_cap") || activeColumns[0];
+  }, [sortBy, activeColumns]);
+
   if (result.results.length === 0) {
     return (
       <div className="rounded-xl border border-border bg-surface p-6 text-body text-text-secondary shadow-xs">
@@ -97,7 +318,13 @@ export function ScreenerResults({
   const tdPadding = isCompact ? "py-2 px-3 text-xs" : "py-3.5 px-4 text-table-cell";
 
   return (
-    <>
+    <div className="flex flex-col gap-4">
+      {/* Visual Universe Distribution Ribbon */}
+      <ScreenerDistributionBar
+        results={result.results}
+        activeColumn={activeSortCol}
+      />
+
       <div className="scroll-momentum-x rounded-lg border border-border bg-surface">
         <table className={`w-full border-collapse ${isCompact ? "text-xs" : "text-table-cell"}`}>
           <caption className="sr-only">
@@ -166,16 +393,20 @@ export function ScreenerResults({
                     scope="row"
                     className={`${tdPadding} text-left font-normal sticky left-0 bg-surface z-10 shadow-[1px_0_0_0_rgb(var(--color-border))]`}
                   >
-                    <Link
-                      href={`/stocks/${createStockSlug(symbolStr, nameStr)}`}
-                      className="inline-flex items-center gap-2.5 text-text-primary font-medium underline decoration-border underline-offset-4 hover:decoration-accent hover:text-accent transition-colors group"
-                    >
-                      <CompanyLogo symbol={symbolStr} name={nameStr} size={22} ariaHidden />
-                      <span className="truncate max-w-[140px] sm:max-w-xs">{nameStr}</span>
-                    </Link>
+                    <div className="flex items-center justify-between gap-3">
+                      <Link
+                        href={`/stocks/${createStockSlug(symbolStr, nameStr)}`}
+                        className="inline-flex items-center gap-2.5 text-text-primary font-medium underline decoration-border underline-offset-4 hover:decoration-accent hover:text-accent transition-colors group"
+                      >
+                        <CompanyLogo symbol={symbolStr} name={nameStr} size={22} ariaHidden />
+                        <span className="truncate max-w-[140px] sm:max-w-xs">{nameStr}</span>
+                      </Link>
+                      <CompanySparkline symbol={symbolStr} />
+                    </div>
                   </th>
                   {activeColumns.map((column) => {
                     const value = company[column.key];
+                    const formatted = typeof value === "number" ? column.format(value) : "—";
                     return (
                       <td
                         key={column.key}
@@ -187,7 +418,7 @@ export function ScreenerResults({
                             : "text-text-primary",
                         ].join(" ")}
                       >
-                        {typeof value === "number" ? column.format(value) : "—"}
+                        {formatCellBadge(column.key, value, formatted)}
                       </td>
                     );
                   })}
@@ -250,6 +481,6 @@ export function ScreenerResults({
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

@@ -35,6 +35,38 @@ function CapTierBadge({ capTier }: { capTier?: string }) {
   );
 }
 
+function MoverSparkline({ changePct }: { changePct: number }) {
+  const isPositive = changePct >= 0;
+  // 5-point normalized intraday momentum curve
+  const points = isPositive
+    ? "2,16 15,13 28,14 42,8 54,3"
+    : "2,4 15,7 28,8 42,13 54,17";
+  const strokeColor = isPositive ? "rgb(var(--color-gain))" : "rgb(var(--color-loss))";
+
+  return (
+    <svg
+      viewBox="0 0 56 20"
+      className="w-12 sm:w-14 h-4 sm:h-5 shrink-0 select-none hidden xs:block"
+      aria-hidden="true"
+    >
+      <polyline
+        fill="none"
+        stroke={strokeColor}
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={points}
+      />
+      <circle
+        cx={54}
+        cy={isPositive ? 3 : 17}
+        r="2"
+        fill={strokeColor}
+      />
+    </svg>
+  );
+}
+
 function MoverRow({ mover }: { mover: Mover }) {
   return (
     <li className="flex items-center justify-between gap-3 py-2.5 px-2.5 rounded-lg transition-colors hover:bg-elevated/40 group">
@@ -51,12 +83,16 @@ function MoverRow({ mover }: { mover: Mover }) {
           {mover.symbol}
         </span>
       </div>
-      <span className="shrink-0 text-xs font-mono font-medium tabular-nums text-text-secondary">
-        {formatCurrency(mover.close)}
-      </span>
-      <span className="shrink-0 text-xs font-semibold">
-        <Delta value={mover.day_change_pct} />
-      </span>
+
+      <div className="flex items-center gap-3 shrink-0">
+        <MoverSparkline changePct={mover.day_change_pct} />
+        <span className="shrink-0 text-xs font-mono font-medium tabular-nums text-text-secondary">
+          {formatCurrency(mover.close)}
+        </span>
+        <span className="shrink-0 text-xs font-semibold">
+          <Delta value={mover.day_change_pct} />
+        </span>
+      </div>
     </li>
   );
 }

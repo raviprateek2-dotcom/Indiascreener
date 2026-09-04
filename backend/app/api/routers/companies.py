@@ -25,8 +25,10 @@ from app.services import (
     factor_rankings,
     financial_health,
     forensic_scores,
+    investment_snapshot,
     price_series,
     valuation_models,
+    what_changed,
 )
 
 router = APIRouter(prefix="/companies", tags=["companies"])
@@ -174,6 +176,35 @@ def get_company_forensics(
         "financial_health": health,
         "disclaimer": SCREENING_DISCLAIMER,
     }
+
+
+@router.get("/{symbol}/what-changed")
+def get_company_what_changed(
+    symbol: str,
+    db: Session = Depends(get_db),
+) -> dict:
+    """
+    Surfaces the 3-5 most material financial shifts between consecutive fiscal
+    reporting periods (T0 vs T1) and deterministic explanations of why they matter.
+    """
+    result = what_changed.compute_what_changed(db, symbol.upper())
+    result["disclaimer"] = SCREENING_DISCLAIMER
+    return result
+
+
+@router.get("/{symbol}/snapshot-scores")
+def get_company_snapshot_scores(
+    symbol: str,
+    db: Session = Depends(get_db),
+) -> dict:
+    """
+    Computes the 7 canonical institutional investment score dimensions,
+    sector peer percentiles, 3Y historical score trajectory, and evidence audit trails.
+    """
+    result = investment_snapshot.compute_investment_snapshot(db, symbol.upper())
+    if "error" in result:
+        raise HTTPException(status_code=404, detail=result["error"])
+    return result
 
 
 @router.get("/{symbol}/valuation-models")

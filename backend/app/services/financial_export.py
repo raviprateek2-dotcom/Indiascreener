@@ -23,6 +23,7 @@ from app.models.fundamentals import Annual
 from app.models.market_data import PriceHistory, ValuationHistory
 from app.services.annual_utils import dedup_annual_rows
 from app.services.forensic_scores import get_full_forensic_dossier
+from app.services.investment_snapshot import compute_investment_snapshot
 from app.services.valuation_models import (
     compute_dcf_model,
     compute_graham_and_peter_lynch,
@@ -52,6 +53,7 @@ def export_company_financial_model(db: Session, symbol: str) -> io.BytesIO:
     annual_rows = dedup_annual_rows(raw_annual_rows)
 
     forensics = get_full_forensic_dossier(db, symbol.upper())
+    snapshot_res = compute_investment_snapshot(db, symbol.upper())
     dcf = compute_dcf_model(db, symbol.upper())
     rdcf = compute_reverse_dcf(db, symbol.upper())
     graham = compute_graham_and_peter_lynch(db, symbol.upper())
@@ -180,6 +182,70 @@ def export_company_financial_model(db: Session, symbol: str) -> io.BytesIO:
             f"{pl_disc:.1f}% Margin",
         ),
     ]
+
+    if snapshot_res and snapshot_res.get("has_sufficient_data"):
+        scores = snapshot_res.get("scores", {})
+        fq = scores.get("financial_quality", {})
+        bq = scores.get("business_quality", {})
+        fr = scores.get("forensic_risk", {})
+        bs = scores.get("balance_sheet", {})
+        ca = scores.get("capital_allocation", {})
+        mom = scores.get("momentum", {})
+        pctiles = snapshot_res.get("percentiles", {})
+        traj = snapshot_res.get("trajectory", {}).get("financial_quality", {})
+
+        summary_rows.extend(
+            [
+                (
+                    "Financial Quality (0-10)",
+                    f"{fq.get('score', 'N/A')}/10",
+                    "Piotroski + CFO/PAT + ROCE",
+                    fq.get("verdict", "N/A"),
+                ),
+                (
+                    "Business Quality & Moat",
+                    f"{bq.get('score', 'N/A')}/10",
+                    "Multi-Year ROCE Persistence",
+                    bq.get("verdict", "N/A"),
+                ),
+                (
+                    "Forensic Risk Level",
+                    f"{fr.get('score', 'N/A')}/10",
+                    "Altman Z + Beneish M + Pledge",
+                    fr.get("verdict", "N/A"),
+                ),
+                (
+                    "Balance Sheet Health",
+                    f"{bs.get('score', 'N/A')}/10",
+                    "D/E + Interest Coverage + Solvency",
+                    bs.get("verdict", "N/A"),
+                ),
+                (
+                    "Capital Allocation Discipline",
+                    f"{ca.get('score', 'N/A')}/10",
+                    "ROCE vs WACC Economic Spread",
+                    ca.get("verdict", "N/A"),
+                ),
+                (
+                    "Fundamental Momentum",
+                    f"{mom.get('score', 'N/A')}/10",
+                    "Earnings Trajectory Acceleration",
+                    mom.get("verdict", "N/A"),
+                ),
+                (
+                    "Sector Universe Context",
+                    pctiles.get("summary", "Industry Benchmarked"),
+                    pctiles.get("peer_group", "Market Peers"),
+                    "Relative Percentile",
+                ),
+                (
+                    "3-Year Quality Trajectory",
+                    traj.get("direction", "STABLE"),
+                    f"Delta: {traj.get('delta', 0.0):+.1f} pts",
+                    "Direction of Travel",
+                ),
+            ]
+        )
 
     for row_idx, r in enumerate(summary_rows, 6):
         for col_idx, val in enumerate(r, 1):

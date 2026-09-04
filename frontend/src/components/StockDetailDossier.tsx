@@ -11,6 +11,8 @@ import type {
   ValuationBandsResponse,
   AnalystSummaryResponse,
   ForecastsResponse,
+  WhatChangedResponse,
+  InvestmentSnapshotResponse,
 } from "@/lib/types";
 import { formatCurrency } from "@/lib/format";
 import { CompanyLogo } from "@/components/CompanyLogo";
@@ -61,6 +63,9 @@ import { PrintableResearchDossier } from "@/components/PrintableResearchDossier"
 import { SegmentalRevenueMatrix } from "@/components/SegmentalRevenueMatrix";
 import { DividendSustainabilityAnalyzer } from "@/components/DividendSustainabilityAnalyzer";
 import { ConCallSentimentRadar } from "@/components/ConCallSentimentRadar";
+import { WhatChangedCard } from "@/components/WhatChangedCard";
+import { OSLifecycleBar } from "@/components/OSLifecycleBar";
+import { InvestmentThesisJournal } from "@/components/InvestmentThesisJournal";
 
 
 interface SectionConfig {
@@ -445,6 +450,8 @@ export const StockDetailDossier = memo(function StockDetailDossier({
   valuationBands,
   analyst,
   forecasts,
+  whatChanged,
+  snapshotScores,
 }: {
   company: CompanyDetail;
   priceSeries: PriceSeries | null;
@@ -453,6 +460,8 @@ export const StockDetailDossier = memo(function StockDetailDossier({
   valuationBands?: ValuationBandsResponse | null;
   analyst?: AnalystSummaryResponse | null;
   forecasts?: ForecastsResponse | null;
+  whatChanged?: WhatChangedResponse | null;
+  snapshotScores?: InvestmentSnapshotResponse | null;
 }) {
   const insiderTrades = useMemo(() => {
     return extractInsiderTrades(company);
@@ -472,6 +481,9 @@ export const StockDetailDossier = memo(function StockDetailDossier({
         changePercent={company.snapshot.day_change_pct ?? 0}
         fairValue={valuationModels?.dcf_model?.fair_value_per_share}
       />
+
+      {/* Investment Intelligence OS Decision Lifecycle Bar */}
+      <OSLifecycleBar />
 
       {/* Sticky Top Navigation Bar (Isolated Scroll Handler) */}
       <StickyStockDossierNavbar
@@ -506,7 +518,22 @@ export const StockDetailDossier = memo(function StockDetailDossier({
             forensics={forensics}
             valuationModels={valuationModels}
             valuationBands={valuationBands}
+            snapshotScores={snapshotScores}
           />
+
+          {/* Priority P0: What Changed? Period Delta Engine */}
+          <div id="what-changed">
+            <WhatChangedCard data={whatChanged ?? null} symbol={company.symbol} />
+          </div>
+
+          {/* Priority P1: Structured Investment Thesis & Invalidation Radar */}
+          <div id="thesis-journal">
+            <InvestmentThesisJournal
+              company={company}
+              forensics={forensics}
+              symbol={company.symbol}
+            />
+          </div>
 
           {/* Interactive Price Chart with Lightweight-Charts Canvas */}
           <div className="rounded-xl border border-border bg-surface p-3 sm:p-5 shadow-sm">

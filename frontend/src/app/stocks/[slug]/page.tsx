@@ -24,8 +24,10 @@ import {
   fetchCompanyDetail,
   fetchCompanyForecasts,
   fetchCompanyForensics,
+  fetchCompanySnapshotScores,
   fetchCompanyValuationBands,
   fetchCompanyValuationModels,
+  fetchCompanyWhatChanged,
   fetchPriceSeries,
 } from "@/lib/api";
 import { parseSymbolFromSlug } from "@/lib/slugify";
@@ -80,7 +82,7 @@ export default async function CompanyDetailPage({ params }: PageProps) {
   // structured segment revenue/EBIT/growth data (only prose segment names in the company overview
   // text), so that service's numbers are fabricated. Unwired pending a real data source; see
   // CHANGE_LEDGER.md Cycle 6.
-  const [company, priceSeries, forensics, valuationModels, valuationBands, analyst, forecasts] = await Promise.all([
+  const [company, priceSeries, forensics, valuationModels, valuationBands, analyst, forecasts, whatChanged, snapshotScores] = await Promise.all([
     fetchCompanyDetail(symbol),
     fetchPriceSeries(symbol, "1y").catch(() => null),
     fetchCompanyForensics(symbol).catch(() => null),
@@ -88,6 +90,8 @@ export default async function CompanyDetailPage({ params }: PageProps) {
     fetchCompanyValuationBands(symbol).catch(() => null),
     fetchCompanyAnalyst(symbol).catch(() => null),
     fetchCompanyForecasts(symbol).catch(() => null),
+    fetchCompanyWhatChanged(symbol).catch(() => null),
+    fetchCompanySnapshotScores(symbol).catch(() => null),
   ]);
 
   if (!company) {
@@ -172,6 +176,8 @@ export default async function CompanyDetailPage({ params }: PageProps) {
         valuationBands={valuationBands}
         analyst={analyst}
         forecasts={forecasts}
+        whatChanged={whatChanged}
+        snapshotScores={snapshotScores}
       />
 
       <div className="mt-6">

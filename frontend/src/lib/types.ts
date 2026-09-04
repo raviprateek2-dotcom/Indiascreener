@@ -1993,5 +1993,100 @@ export type ForecastsResponse = {
   forecasts: StockForecastGroup[];
 };
 
+export type MaterialChange = {
+  id: string;
+  severity: number;
+  impact: "POSITIVE" | "WARNING" | "NEGATIVE" | "NEUTRAL";
+  title: string;
+  metric_shift: string;
+  why_it_matters: string;
+  t0_label?: string;
+  t1_label?: string;
+  t0_value?: string;
+  t1_value?: string;
+};
 
+export type WhatChangedResponse = {
+  symbol: string;
+  has_sufficient_data: boolean;
+  reason?: string;
+  as_of_period: string | null;
+  previous_period: string | null;
+  overall_trajectory: "IMPROVING" | "DETERIORATING" | "STABLE" | "NEUTRAL";
+  total_shifts_detected: number;
+  material_changes: MaterialChange[];
+  disclaimer?: string;
+};
+
+export type EvidenceVariable = {
+  name: string;
+  value: string;
+  benchmark?: string;
+};
+
+export type EvidencePayload = {
+  conclusion: string;
+  methodology: string;
+  formula: string;
+  variables: EvidenceVariable[];
+  period: string;
+  source: string;
+  document_vault_ref?: string;
+};
+
+export type ScoreDimension = {
+  score: number;
+  verdict: string;
+  evidence: EvidencePayload;
+};
+
+export type SnapshotScores = {
+  period: string;
+  reporting_period: string;
+  financial_quality: ScoreDimension;
+  business_quality: ScoreDimension;
+  forensic_risk: ScoreDimension;
+  valuation: ScoreDimension;
+  balance_sheet: ScoreDimension;
+  capital_allocation: ScoreDimension;
+  momentum: ScoreDimension;
+};
+
+export type ScoreTrajectory = {
+  direction: "IMPROVING" | "DETERIORATING" | "STABLE";
+  delta: number;
+};
+
+export type PeerPercentiles = {
+  quality_percentile?: number;
+  peer_count?: number;
+  peer_group?: string;
+  summary?: string;
+};
+
+export type ScoreHistoryPoint = {
+  period?: string;
+  financial_quality?: number | null;
+  business_quality?: number | null;
+  balance_sheet?: number | null;
+  capital_allocation?: number | null;
+};
+
+export type InvestmentSnapshotResponse = {
+  symbol: string;
+  name: string;
+  sector?: string | null;
+  industry?: string | null;
+  is_financial: boolean;
+  has_sufficient_data: boolean;
+  reason?: string;
+  overall_synthesis?: string;
+  synthesis_tone?: "POSITIVE" | "WARNING" | "NEUTRAL";
+  scores?: SnapshotScores;
+  trajectory?: Record<string, ScoreTrajectory>;
+  history?: ScoreHistoryPoint[];
+  percentiles?: PeerPercentiles;
+  disclaimer?: string;
+  computed_at?: string;
+};
 

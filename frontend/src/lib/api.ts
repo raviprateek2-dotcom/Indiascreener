@@ -357,6 +357,29 @@ export async function fetchCompanyForecasts(
   return (await res.json()) as types.ForecastsResponse;
 }
 
+export async function fetchCompanyWhatChanged(
+  symbol: string,
+): Promise<types.WhatChangedResponse | null> {
+  const res = await fetch(`${apiBaseUrl()}/companies/${encodeURIComponent(symbol.toUpperCase())}/what-changed`, {
+    next: { revalidate: 300 },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`What-changed fetch failed for ${symbol}: ${res.status}`);
+  return (await res.json()) as types.WhatChangedResponse;
+}
+
+export async function fetchCompanySnapshotScores(
+  symbol: string,
+): Promise<types.InvestmentSnapshotResponse | null> {
+  const res = await fetch(`${apiBaseUrl()}/companies/${encodeURIComponent(symbol.toUpperCase())}/snapshot-scores`, {
+    next: { revalidate: 300 },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Snapshot scores fetch failed for ${symbol}: ${res.status}`);
+  return (await res.json()) as types.InvestmentSnapshotResponse;
+}
+
+
 export async function fetchBulkBlockDeals(limit = 50): Promise<types.BulkBlockDealsResponse> {
   const res = await fetch(`${apiBaseUrl()}/market/deals?limit=${limit}`, {
     next: { revalidate: 120 },

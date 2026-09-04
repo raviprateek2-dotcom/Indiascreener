@@ -72,6 +72,17 @@ module.exports = {
         "text-secondary": token("--color-text-secondary"),
         "text-muted": token("--color-text-muted"),
 
+        // Global intelligence & dossier dark-mode surface token aliases
+        "surface-bg-card": token("--color-surface"),
+        "surface-bg-subtle": token("--color-surface-muted"),
+        "surface-bg-base": token("--color-base"),
+        "surface-border": token("--color-border"),
+        "surface-text-primary": token("--color-text-primary"),
+        "surface-text-secondary": token("--color-text-secondary"),
+        "surface-text-muted": token("--color-text-muted"),
+        "brand-primary": token("--color-accent"),
+        "brand-primary-contrast": token("--color-accent-contrast"),
+
         accent: {
           DEFAULT: token("--color-accent"),
           muted: token("--color-accent-muted"),

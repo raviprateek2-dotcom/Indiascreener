@@ -66,11 +66,15 @@ export const WorldMarketSizeBar: React.FC = () => {
                 style={{ width: `${widthPct}%` }}
                 className={`h-full relative group transition-all cursor-pointer flex items-center justify-center text-[10px] font-bold text-white overflow-hidden border-r border-surface-border/40 ${
                   isIndia
-                    ? "bg-brand-primary"
+                    ? "bg-brand-primary text-black"
                     : isUS
+                    ? "bg-info"
+                    : c.iso2 === "CN"
+                    ? "bg-loss"
+                    : c.iso2 === "JP"
                     ? "bg-accent"
                     : c.classification === "DEVELOPED"
-                    ? "bg-surface-border"
+                    ? "bg-surface-elevated"
                     : "bg-gain"
                 }`}
                 title={`${c.name}: $${(c.marketCapUsdBillions / 1000).toFixed(2)}T (${widthPct.toFixed(1)}%)`}
@@ -99,15 +103,15 @@ export const WorldMarketSizeBar: React.FC = () => {
         {/* Legend */}
         <div className="flex flex-wrap items-center gap-4 text-xs text-surface-text-secondary pt-1">
           <div className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-accent" />
+            <span className="h-2.5 w-2.5 rounded-full bg-info" />
             <span>United States ($51.5T • 43.5%)</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-surface-border" />
+            <span className="h-2.5 w-2.5 rounded-full bg-loss" />
             <span>China ($10.4T • 8.8%)</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-surface-border" />
+            <span className="h-2.5 w-2.5 rounded-full bg-accent" />
             <span>Japan ($6.4T • 5.4%)</span>
           </div>
           <div className="flex items-center gap-1.5">

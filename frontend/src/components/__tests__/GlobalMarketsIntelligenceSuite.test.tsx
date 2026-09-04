@@ -26,6 +26,9 @@ import { MaritimeCorridorSchematic } from "@/components/global/MaritimeCorridorS
 import { SupplyChainChokepointsTracker } from "@/components/global/SupplyChainChokepointsTracker";
 import { BuffettSpectrumBar } from "@/components/global/BuffettSpectrumBar";
 
+import { GlobalIndicesTickerBar } from "@/components/global/GlobalIndicesTickerBar";
+import { WorldMarketMap } from "@/components/global/WorldMarketMap";
+
 describe("Global Markets Intelligence Suite — Visual Architecture & Diagrams", () => {
   describe("1. Data Integrity & Quantitative Models", () => {
     it("should have valid summary metrics and rank India #4 globally", () => {
@@ -43,6 +46,20 @@ describe("Global Markets Intelligence Suite — Visual Architecture & Diagrams",
   });
 
   describe("2. Interactive Visual Diagrams & Charts", () => {
+    it("renders GlobalIndicesTickerBar with world assets and sparklines", () => {
+      render(<GlobalIndicesTickerBar />);
+      expect(screen.getByTestId("global-indices-ticker-bar")).toBeInTheDocument();
+      expect(screen.getByText(/GIFT Nifty/i)).toBeInTheDocument();
+      expect(screen.getByText(/S&P 500/i)).toBeInTheDocument();
+    });
+
+    it("renders WorldMarketMap with interactive SVG map projection", () => {
+      render(<WorldMarketMap />);
+      expect(screen.getByTestId("world-market-map")).toBeInTheDocument();
+      expect(screen.getByText(/Sovereign Markets Matrix & Interactive World Map/i)).toBeInTheDocument();
+      expect(screen.getByText(/Interactive Global Geo Map/i)).toBeInTheDocument();
+    });
+
     it("renders GlobalMoneyFlowDiagram with multi-tier nodes", () => {
       render(<GlobalMoneyFlowDiagram />);
       expect(screen.getByText(/Global Money Flow & Liquidity Transmission Diagram/i)).toBeInTheDocument();

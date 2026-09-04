@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { GlobalIndicesTickerBar } from "@/components/global/GlobalIndicesTickerBar";
 import { GlobalMarketPulseHeader } from "@/components/global/GlobalMarketPulseHeader";
 import { GlobalMoneyFlowDiagram } from "@/components/global/GlobalMoneyFlowDiagram";
 import { WorldMarketSizeBar } from "@/components/global/WorldMarketSizeBar";
@@ -26,6 +27,9 @@ export default function GlobalMarketsPage() {
 
   return (
     <div className="min-h-screen bg-surface-bg-base text-surface-text-primary pb-24">
+      {/* Sticky Global Pulse Ticker Tape */}
+      <GlobalIndicesTickerBar />
+
       {/* Top Header */}
       <GlobalMarketPulseHeader onOpenGovernance={() => setIsGovernanceOpen(true)} />
 

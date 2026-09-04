@@ -121,12 +121,12 @@ export const CompanyGeographicExposureScanner: React.FC = () => {
                     <div className="h-3 w-full rounded-full bg-surface-bg-subtle overflow-hidden flex border border-surface-border/60">
                       <div
                         style={{ width: `${stock.domesticRevenuePct}%` }}
-                        className="h-full bg-surface-border"
+                        className="h-full bg-gain"
                         title={`India: ${stock.domesticRevenuePct}%`}
                       />
                       <div
                         style={{ width: `${stock.usRevenuePct}%` }}
-                        className="h-full bg-accent"
+                        className="h-full bg-info"
                         title={`US: ${stock.usRevenuePct}%`}
                       />
                       <div

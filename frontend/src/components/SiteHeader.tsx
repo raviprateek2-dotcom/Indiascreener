@@ -20,7 +20,6 @@ import { CommandPalette } from "./CommandPalette";
 import { NotificationBell } from "./NotificationBell";
 import { useSession } from "./SessionProvider";
 import { TheScreenerLogo } from "./TheScreenerLogo";
-import { ThemeToggle } from "./ThemeToggle";
 import { logout as logoutRequest } from "@/lib/session";
 import { useSubscription } from "@/lib/subscription";
 
@@ -349,9 +348,6 @@ export function SiteHeader() {
             <CommandPalette />
           </div>
           <NotificationBell />
-          <span className="hidden sm:contents">
-            <ThemeToggle />
-          </span>
 
           {/* Desktop auth controls */}
           <span className="hidden lg:contents">
@@ -443,10 +439,6 @@ export function SiteHeader() {
                   />
                 ))}
               </nav>
-            </div>
-
-            <div className="mt-6 border-t border-border pt-4 sm:hidden">
-              <ThemeToggle />
             </div>
 
             <div className="mt-4 border-t border-border pt-6 sm:mt-8">

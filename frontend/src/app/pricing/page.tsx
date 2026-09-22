@@ -41,7 +41,7 @@ const PLANS: PricingPlan[] = [
     originalPrice: 500,
     periodLabel: "/month",
     subtext: "Billed monthly. Cancel anytime.",
-    savingsPill: "Launch offer — 40% off",
+    savingsPill: "Launch offer · 40% off",
     features: [
       "Full 1,000+ Indian stock screener",
       "All 14+ real-time technical scanners",
@@ -96,13 +96,13 @@ const PLANS: PricingPlan[] = [
 
 const LIFETIME_TIER = {
   name: "Founding Member (Lifetime)",
-  badge: "👑 5D Holographic Exclusive",
+  badge: "Founding Member · Lifetime Terminal Access",
   price: 11000,
   subtext: "One-time payment forever. No renewals. Ever.",
   features: [
     "Permanent Lifetime Access to all Pro features",
     "All future platform updates & modules included at ₹0",
-    "Exclusive 5D Holographic Glowing Founding Member Badge",
+    "Exclusive Founding Member Terminal Access & Verified Badge",
     "Private direct Discord & WhatsApp analyst lounge",
     "Early access to Beta features (AI Research Copilot)",
     "Priority server compute & instant query execution",

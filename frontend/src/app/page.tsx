@@ -26,7 +26,7 @@ import { getHomeJsonLd } from "./homeJsonLd";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "TheScreener — Financial Intelligence for Indian Markets",
+  title: "TheScreener: Financial Intelligence for Indian Markets",
   description:
     "Screen 1,000+ Indian listed companies with deep financial forensics, 10-year financials, and zero broker noise.",
 };

@@ -33,9 +33,6 @@ vi.mock("../CommandPalette", () => ({
 vi.mock("../NotificationBell", () => ({
   NotificationBell: () => <div data-testid="notification-bell" />,
 }));
-vi.mock("../ThemeToggle", () => ({
-  ThemeToggle: () => <div data-testid="theme-toggle" />,
-}));
 
 const REGULAR_USER = {
   id: "u1",

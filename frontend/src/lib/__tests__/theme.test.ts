@@ -65,17 +65,17 @@ describe("themeInitScript", () => {
 
   it.each([
     [null, true, "light"],
-    [null, false, "dark"],
+    [null, false, "light"],
     ["dark", true, "dark"],
     ["light", false, "light"],
   ])("resolves correctly: stored=%s systemLight=%s -> %s", (stored: string | null, systemLight: boolean, expected: string) => {
     expect(runInDom(stored, systemLight)).toEqual([expected]);
-    expect(resolveTheme(isThemePreference(stored) ? stored : "system", systemLight)).toBe(
+    expect(resolveTheme(isThemePreference(stored) ? stored : "light", systemLight)).toBe(
       expected,
     );
   });
 
-  it("falls back to dark if localStorage throws", () => {
+  it("falls back to light if localStorage throws", () => {
     const fakeWindow = {
       localStorage: {
         getItem: () => {
@@ -89,6 +89,6 @@ describe("themeInitScript", () => {
       documentElement: { classList: { add: (name: string) => classes.push(name) } },
     };
     new Function("window", "document", themeInitScript)(fakeWindow, fakeDocument);
-    expect(classes).toEqual(["dark"]);
+    expect(classes).toEqual(["light"]);
   });
 });

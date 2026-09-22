@@ -41,11 +41,11 @@ export function applyTheme(resolved: ResolvedTheme): void {
 export function readStoredPreference(): ThemePreference {
   try {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-    return isThemePreference(stored) ? stored : "system";
+    return isThemePreference(stored) ? stored : "light";
   } catch {
     // Storage can throw in private modes and with cookies blocked. A
     // theme preference is not worth breaking a page over.
-    return "system";
+    return "light";
   }
 }
 
@@ -119,7 +119,7 @@ export function subscribeToStoredPreference(listener: () => void): () => void {
 export const getStoredPreferenceSnapshot = readStoredPreference;
 
 export function getServerPreferenceSnapshot(): ThemePreference {
-  return "system";
+  return "light";
 }
 
 export function subscribeToSystemPreference(listener: () => void): () => void {
@@ -132,9 +132,9 @@ export function getSystemPreferenceSnapshot(): boolean {
   return window.matchMedia(LIGHT_QUERY).matches;
 }
 
-/** Dark is the app default, so a server render assumes it too. */
+/** Light is the app default, so a server render assumes it too. */
 export function getServerSystemPreferenceSnapshot(): boolean {
-  return false;
+  return true;
 }
 
 /**
@@ -162,7 +162,7 @@ export function tokenColor(name: string): string {
 /**
  * Runs before first paint, inlined in the document head.
  *
- * Without it the page renders dark, React hydrates, and a light-mode
+ * Without it the page renders light, React hydrates, and a dark-mode
  * reader gets a full-screen flash of the wrong theme on every navigation
  * — the reason this is a blocking inline script rather than an effect.
  *
@@ -176,12 +176,11 @@ export const themeInitScript = `
 (function () {
   try {
     var stored = window.localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});
-    var pref = stored === "light" || stored === "dark" || stored === "system" ? stored : "system";
-    var light = pref === "light" ||
-      (pref === "system" && window.matchMedia("(prefers-color-scheme: light)").matches);
+    var pref = stored === "light" || stored === "dark" || stored === "system" ? stored : "light";
+    var light = pref === "dark" ? false : (pref === "system" ? window.matchMedia("(prefers-color-scheme: light)").matches : true);
     document.documentElement.classList.add(light ? "light" : "dark");
   } catch (e) {
-    document.documentElement.classList.add("dark");
+    document.documentElement.classList.add("light");
   }
 })();
 `.trim();

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MarketSaying } from "./MarketSaying";
 import { TheScreenerLogo } from "./TheScreenerLogo";
+import { ThemeToggle } from "./ThemeToggle";
 
 export function Footer() {
   const currentYear = new Date().getFullYear();
@@ -231,10 +232,13 @@ export function Footer() {
               &copy; {currentYear} TheScreener. Not affiliated with any brokerage or SEBI-registered advisory entity. Data and quantitative simulations are provided strictly for educational and informational purposes.
             </p>
           </div>
-          <div className="flex items-center gap-3 shrink-0 text-xs font-mono text-text-secondary">
-            <span>Powered by NSE/BSE Open Data</span>
-            <span>•</span>
-            <span className="text-accent font-bold">Terminal 2.0</span>
+          <div className="flex flex-wrap items-center gap-4 shrink-0 text-xs font-mono text-text-secondary">
+            <ThemeToggle />
+            <div className="flex items-center gap-2">
+              <span>Powered by NSE/BSE Open Data</span>
+              <span>•</span>
+              <span className="text-accent font-bold">Terminal 2.0</span>
+            </div>
           </div>
         </div>
       </div>

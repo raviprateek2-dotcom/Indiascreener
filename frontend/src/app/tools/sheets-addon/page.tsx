@@ -1,9 +1,9 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
 import { ExcelAddinGenerator } from "@/components/tools/ExcelAddinGenerator";
 import { Disclaimer } from "@/components/Disclaimer";
 
 export const metadata: Metadata = {
-  title: "Excel & Google Sheets Live Add-In — TheScreener",
+  title: "Excel & Google Sheets Live Add-In · TheScreener",
   description:
     "Stream live Indian market fundamentals, 10-year financial metrics, and forensic health scores directly into Excel and Google Sheets models.",
 };

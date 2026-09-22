@@ -20,7 +20,6 @@ import { createStockSlug } from "@/lib/slugify";
 
 import { CompanyLogo } from "./CompanyLogo";
 import { useSession } from "./SessionProvider";
-import { useTheme } from "./ThemeProvider";
 import { useWorkspaceTabs } from "./workspace/WorkspaceTabsContext";
 import { useKeyboardShortcuts } from "./ui/KeyboardShortcutProvider";
 import { fetchCompanyList, fetchDiscoverFeed, fetchScreenerPresets } from "@/lib/session";
@@ -102,7 +101,6 @@ const SUPER_INVESTORS = [
 
 export function CommandPalette() {
   const { status } = useSession();
-  const { setPreference } = useTheme();
   const { openTab } = useWorkspaceTabs();
   const { openHelp } = useKeyboardShortcuts();
 
@@ -484,36 +482,6 @@ export function CommandPalette() {
               heading="Actions"
               className="px-2 py-1.5 text-label uppercase text-text-secondary [&_[cmdk-group-heading]]:px-1 [&_[cmdk-group-heading]]:pb-1"
             >
-              <Command.Item
-                value="action theme light"
-                onSelect={() => {
-                  setPreference("light");
-                  setOpen(false);
-                }}
-                className="cursor-pointer rounded-md px-3 py-2 text-body text-text-primary aria-selected:bg-elevated"
-              >
-                Switch to light theme
-              </Command.Item>
-              <Command.Item
-                value="action theme dark"
-                onSelect={() => {
-                  setPreference("dark");
-                  setOpen(false);
-                }}
-                className="cursor-pointer rounded-md px-3 py-2 text-body text-text-primary aria-selected:bg-elevated"
-              >
-                Switch to dark theme
-              </Command.Item>
-              <Command.Item
-                value="action theme system"
-                onSelect={() => {
-                  setPreference("system");
-                  setOpen(false);
-                }}
-                className="cursor-pointer rounded-md px-3 py-2 text-body text-text-primary aria-selected:bg-elevated"
-              >
-                Match system theme
-              </Command.Item>
               <Command.Item
                 value="action keyboard shortcuts help cheat sheet"
                 onSelect={() => {

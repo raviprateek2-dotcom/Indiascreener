@@ -26,79 +26,9 @@
  * degraded state.
  */
 
-:root {
-  /* ---- Dark (OLED Pitch Black Default) ---- */
-  --color-base: 0 0 0; /* #000000 — True OLED Pitch Black */
-  --color-surface: 13 17 23; /* #0D1117 — Obsidian Surface, 1.18:1 on base */
-  --color-surface-muted: 22 27 34; /* #161B22 — Subtle recessed panel fill, 1.25:1 on base */
-  --color-elevated: 33 38 45; /* #21262D — Raised panel fill, 1.38:1 on surface */
-  --color-border: 48 54 61; /* #30363D — Crisp structural border, 3.12:1 on base */
-
-  --color-text-primary: 240 246 252; /* #F0F6FC — 20.40:1, anti-halation crisp white */
-  --color-text-secondary: 139 148 158; /* #8B949E — 7.60:1 */
-  --color-text-muted: 110 118 129; /* #6E7681 — 4.72:1, WCAG AA compliant tertiary text */
-
-  --color-accent: 245 158 11; /* #F59E0B — 9.85:1, Warm Amber/Gold */
-  --color-accent-muted: 217 119 6; /* #D97706 */
-  --color-accent-contrast: 0 0 0; /* #000000 — 10.5:1 on accent for button/badge fills */
-  --color-info: 56 189 248; /* #38BDF8 — 10.80:1 */
-
-  --color-gain: 52 211 153; /* #34D399 — 11.20:1, text */
-  --color-gain-strong: 34 197 94; /* #22C55E — fills only */
-  --color-loss: 248 113 113; /* #F87171 — 7.50:1, text */
-  --color-loss-strong: 239 68 68; /* #EF4444 — fills only */
-
-  --color-series-1: 252 211 77; /* #FCD34D — 13.40:1 */
-  --color-series-2: 45 212 191; /* #2DD4BF — 10.38:1 */
-  --color-series-3: 91 141 239; /* #5B8DEF — 5.98:1 */
-  --color-series-4: 139 92 246; /* #8B5CF6 — 4.56:1 */
-
-  --color-avatar-1: 37 99 235; /* #2563EB */
-  --color-avatar-2: 124 58 237; /* #7C3AED */
-  --color-avatar-3: 219 39 119; /* #DB2777 */
-  --color-avatar-4: 220 38 38; /* #DC2626 */
-  --color-avatar-5: 234 88 12; /* #EA580C */
-  --color-avatar-6: 217 119 6; /* #D97706 */
-  --color-avatar-7: 101 163 13; /* #65A30D */
-  --color-avatar-8: 13 148 136; /* #0D9488 */
-  --color-avatar-9: 8 145 178; /* #0891B2 */
-  --color-avatar-10: 79 70 229; /* #4F46E5 */
-  --color-avatar-11: 147 51 234; /* #9333EA */
-  --color-avatar-12: 192 38 211; /* #C026D3 */
-
-  --color-heat-loss-3: 136 44 46; /* #882C2E */
-  --color-heat-loss-2: 89 32 36; /* #592024 */
-  --color-heat-loss-1: 47 23 28; /* #2F171C */
-  --color-heat-flat: 33 38 45; /* #21262D */
-  --color-heat-gain-1: 15 43 32; /* #0F2B20 */
-  --color-heat-gain-2: 19 76 45; /* #134C2D */
-  --color-heat-gain-3: 24 115 61; /* #18733D */
-
-  /* Badge tier */
-  --color-badge-large: 99 102 241;   /* #6366F1 */
-  --color-badge-mid:   20 184 166;   /* #14B8A6 */
-  --color-badge-small: 245 158 11;   /* #F59E0B */
-
-  /* Analyst consensus */
-  --color-consensus-strong-buy:  52 211 153;   /* = gain */
-  --color-consensus-buy:         45 212 191;   /* = series-2 */
-  --color-consensus-hold:        245 158 11;   /* = accent */
-  --color-consensus-sell:        248 113 113;  /* = loss */
-  --color-consensus-strong-sell: 239 68 68;    /* = loss-strong */
-
-  /* Risk meter levels */
-  --color-risk-low:    52 211 153;   /* = gain */
-  --color-risk-medium: 245 158 11;   /* = accent */
-  --color-risk-high:   248 113 113;  /* = loss */
-
-  color-scheme: dark;
-}
-
-/*
- * Light palette. Pure Paper White background with subtle slate cards,
- * crisp structural borders, and deep ink typography.
- */
+:root,
 :root.light {
+  /* ---- Light (Pure Paper White Default) ---- */
   --color-base: 255 255 255; /* #FFFFFF — Pure Paper White */
   --color-surface: 248 250 252; /* #F8FAFC — Soft Slate Surface, 1.05:1 on base */
   --color-surface-muted: 241 245 249; /* #F1F5F9 — Recessed panel fill, 1.10:1 on base */
@@ -163,6 +93,77 @@
   --color-risk-high:   220 38 38;     /* = loss-light */
 
   color-scheme: light;
+}
+
+/*
+ * Dark palette. Pitch black background with subtle obsidian cards.
+ */
+:root.dark {
+  /* ---- Dark (OLED Pitch Black Palette) ---- */
+  --color-base: 0 0 0; /* #000000 — True OLED Pitch Black */
+  --color-surface: 13 17 23; /* #0D1117 — Obsidian Surface, 1.18:1 on base */
+  --color-surface-muted: 22 27 34; /* #161B22 — Subtle recessed panel fill, 1.25:1 on base */
+  --color-elevated: 33 38 45; /* #21262D — Raised panel fill, 1.38:1 on surface */
+  --color-border: 48 54 61; /* #30363D — Crisp structural border, 3.12:1 on base */
+
+  --color-text-primary: 240 246 252; /* #F0F6FC — 20.40:1, anti-halation crisp white */
+  --color-text-secondary: 139 148 158; /* #8B949E — 7.60:1 */
+  --color-text-muted: 110 118 129; /* #6E7681 — 4.72:1, WCAG AA compliant tertiary text */
+
+  --color-accent: 245 158 11; /* #F59E0B — 9.85:1, Warm Amber/Gold */
+  --color-accent-muted: 217 119 6; /* #D97706 */
+  --color-accent-contrast: 0 0 0; /* #000000 — 10.5:1 on accent for button/badge fills */
+  --color-info: 56 189 248; /* #38BDF8 — 10.80:1 */
+
+  --color-gain: 52 211 153; /* #34D399 — 11.20:1, text */
+  --color-gain-strong: 34 197 94; /* #22C55E — fills only */
+  --color-loss: 248 113 113; /* #F87171 — 7.50:1, text */
+  --color-loss-strong: 239 68 68; /* #EF4444 — fills only */
+
+  --color-series-1: 252 211 77; /* #FCD34D — 13.40:1 */
+  --color-series-2: 45 212 191; /* #2DD4BF — 10.38:1 */
+  --color-series-3: 91 141 239; /* #5B8DEF — 5.98:1 */
+  --color-series-4: 139 92 246; /* #8B5CF6 — 4.56:1 */
+
+  --color-avatar-1: 37 99 235; /* #2563EB */
+  --color-avatar-2: 124 58 237; /* #7C3AED */
+  --color-avatar-3: 219 39 119; /* #DB2777 */
+  --color-avatar-4: 220 38 38; /* #DC2626 */
+  --color-avatar-5: 234 88 12; /* #EA580C */
+  --color-avatar-6: 217 119 6; /* #D97706 */
+  --color-avatar-7: 101 163 13; /* #65A30D */
+  --color-avatar-8: 13 148 136; /* #0D9488 */
+  --color-avatar-9: 8 145 178; /* #0891B2 */
+  --color-avatar-10: 79 70 229; /* #4F46E5 */
+  --color-avatar-11: 147 51 234; /* #9333EA */
+  --color-avatar-12: 192 38 211; /* #C026D3 */
+
+  --color-heat-loss-3: 136 44 46; /* #882C2E */
+  --color-heat-loss-2: 89 32 36; /* #592024 */
+  --color-heat-loss-1: 47 23 28; /* #2F171C */
+  --color-heat-flat: 33 38 45; /* #21262D */
+  --color-heat-gain-1: 15 43 32; /* #0F2B20 */
+  --color-heat-gain-2: 19 76 45; /* #134C2D */
+  --color-heat-gain-3: 24 115 61; /* #18733D */
+
+  /* Badge tier */
+  --color-badge-large: 99 102 241;   /* #6366F1 */
+  --color-badge-mid:   20 184 166;   /* #14B8A6 */
+  --color-badge-small: 245 158 11;   /* #F59E0B */
+
+  /* Analyst consensus */
+  --color-consensus-strong-buy:  52 211 153;   /* = gain */
+  --color-consensus-buy:         45 212 191;   /* = series-2 */
+  --color-consensus-hold:        245 158 11;   /* = accent */
+  --color-consensus-sell:        248 113 113;  /* = loss */
+  --color-consensus-strong-sell: 239 68 68;    /* = loss-strong */
+
+  /* Risk meter levels */
+  --color-risk-low:    52 211 153;   /* = gain */
+  --color-risk-medium: 245 158 11;   /* = accent */
+  --color-risk-high:   248 113 113;  /* = loss */
+
+  color-scheme: dark;
 }
 
 :root {

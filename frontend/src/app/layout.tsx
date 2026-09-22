@@ -108,7 +108,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${fraunces.variable} ${inter.variable}`}
+      className={`${fraunces.variable} ${inter.variable} light`}
       data-scroll-behavior="smooth"
       suppressHydrationWarning
     >
@@ -117,9 +117,7 @@ export default function RootLayout({
         <UmamiScript />
         <link rel="apple-touch-icon" href="/icons/icon-192.png" />
         {/* eslint-disable-next-line no-restricted-syntax */}
-        <meta name="theme-color" content="#89620A" media="(prefers-color-scheme: light)" />
-        {/* eslint-disable-next-line no-restricted-syntax */}
-        <meta name="theme-color" content="#F0B429" media="(prefers-color-scheme: dark)" />
+        <meta name="theme-color" content="#FFFFFF" />
       </head>
       <body className="min-h-screen flex flex-col bg-base text-text-primary font-sans antialiased" suppressHydrationWarning>
         <a

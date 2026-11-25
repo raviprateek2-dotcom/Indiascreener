@@ -1048,10 +1048,10 @@ function renderHistoricalRatiosTable(tableId, historicalRatios) {
   ];
 
   ratioDefs.forEach((rd) => {
-    html += `<tr><td><strong>${rd.label}</strong></td>`;
+    html += `<tr><td><strong>${escapeHtml(rd.label)}</strong></td>`;
     historicalRatios.forEach((h) => {
       const val = h[rd.key];
-      const display = val !== null && val !== undefined ? `${val}${rd.unit}` : '-';
+      const display = val !== null && val !== undefined ? `${escapeHtml(val)}${rd.unit}` : '<span class="null-cell">—</span>';
       html += `<td>${display}</td>`;
     });
     html += '</tr>';
@@ -1084,10 +1084,13 @@ function renderShareholdingTable(shareholding) {
   ];
 
   rows.forEach((r) => {
-    html += `<tr><td>${r.label}</td>`;
+    html += `<tr><td>${escapeHtml(r.label)}</td>`;
     shareholding.forEach((s) => {
       const val = s[r.key];
-      const display = r.noDec ? formatNumber(val) : `${parseFloat(val).toFixed(2)}%`;
+      let display = '<span class="null-cell">—</span>';
+      if (val !== null && val !== undefined) {
+        display = r.noDec ? formatNumber(val) : `${parseFloat(val).toFixed(2)}%`;
+      }
       html += `<td>${display}</td>`;
     });
     html += '</tr>';

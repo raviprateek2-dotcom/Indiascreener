@@ -122,9 +122,12 @@ screenerRouter.get('/categories', async (_req: Request, res: Response) => {
   return res.json({ categories, allScreens });
 });
 
-// 4. User Saved Screens
+// 4. User Saved Screens (requires authentication)
 screenerRouter.get('/saved', async (req: Request, res: Response) => {
-  const userId = req.user?.id || 1; // Default to test investor if not logged in
+  const userId = req.user?.id;
+  if (!userId) {
+    return res.status(401).json({ error: 'Authentication required to view saved screens.' });
+  }
   const result = await pool.query(
     `SELECT id, name, description, formula, columns, alerts_enabled, created_at
      FROM saved_screens
@@ -136,7 +139,10 @@ screenerRouter.get('/saved', async (req: Request, res: Response) => {
 });
 
 screenerRouter.post('/saved', async (req: Request, res: Response) => {
-  const userId = req.user?.id || 1;
+  const userId = req.user?.id;
+  if (!userId) {
+    return res.status(401).json({ error: 'Authentication required to save screens.' });
+  }
   const { name, description, formula, columns = [], alertsEnabled = false } = req.body;
 
   if (!name || !formula) {

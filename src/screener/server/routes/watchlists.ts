@@ -5,38 +5,64 @@ import { logAuditEvent } from '../middleware.js';
 
 export const watchlistsRouter = Router();
 
-// Get user watchlists with companies
+// Get user watchlists with companies (single JOIN query, requires auth)
 watchlistsRouter.get('/', async (req: Request, res: Response) => {
-  const userId = req.user?.id || 1;
+  const userId = req.user?.id;
+  if (!userId) {
+    return res.status(401).json({ error: 'Authentication required to access watchlists.' });
+  }
 
-  const wlRes = await pool.query(
-    `SELECT id, name, created_at FROM watchlists WHERE user_id = $1 ORDER BY id ASC`,
+  const joinedRes = await pool.query(
+    `SELECT
+       w.id AS watchlist_id, w.name AS watchlist_name, w.created_at AS watchlist_created_at,
+       wi.id AS item_id, wi.notes, wi.added_at,
+       c.id AS company_id, c.symbol, c.name, c.current_price, c.market_cap,
+       mv.pe_ratio, mv.roce, mv.roe
+     FROM watchlists w
+     LEFT JOIN watchlist_items wi ON wi.watchlist_id = w.id
+     LEFT JOIN companies c ON c.id = wi.company_id
+     LEFT JOIN mv_company_ttm_ratios mv ON mv.company_id = c.id
+     WHERE w.user_id = $1
+     ORDER BY w.id ASC, wi.added_at DESC NULLS LAST`,
     [userId]
   );
 
-  const watchlists = [];
-  for (const wl of wlRes.rows) {
-    const itemsRes = await pool.query(
-      `SELECT wi.id, wi.notes, wi.added_at, c.id AS company_id, c.symbol, c.name, c.current_price, c.market_cap, mv.pe_ratio, mv.roce, mv.roe
-       FROM watchlist_items wi
-       JOIN companies c ON c.id = wi.company_id
-       LEFT JOIN mv_company_ttm_ratios mv ON mv.company_id = c.id
-       WHERE wi.watchlist_id = $1
-       ORDER BY wi.added_at DESC`,
-      [wl.id]
-    );
-    watchlists.push({
-      ...wl,
-      items: itemsRes.rows,
-    });
+  const wlMap = new Map<number, { id: number; name: string; created_at: string; items: Record<string, unknown>[] }>();
+  for (const row of joinedRes.rows) {
+    if (!wlMap.has(row.watchlist_id)) {
+      wlMap.set(row.watchlist_id, {
+        id: row.watchlist_id,
+        name: row.watchlist_name,
+        created_at: row.watchlist_created_at,
+        items: [],
+      });
+    }
+    if (row.company_id) {
+      wlMap.get(row.watchlist_id)!.items.push({
+        id: row.item_id,
+        notes: row.notes,
+        added_at: row.added_at,
+        company_id: row.company_id,
+        symbol: row.symbol,
+        name: row.name,
+        current_price: row.current_price,
+        market_cap: row.market_cap,
+        pe_ratio: row.pe_ratio,
+        roce: row.roce,
+        roe: row.roe,
+      });
+    }
   }
 
-  return res.json(watchlists);
+  return res.json(Array.from(wlMap.values()));
 });
 
-// Add stock to watchlist
+// Add stock to watchlist (requires auth)
 watchlistsRouter.post('/items', async (req: Request, res: Response) => {
-  const userId = req.user?.id || 1;
+  const userId = req.user?.id;
+  if (!userId) {
+    return res.status(401).json({ error: 'Authentication required to modify watchlists.' });
+  }
   const { watchlistId, companySymbol, notes } = req.body;
 
   if (!companySymbol) {

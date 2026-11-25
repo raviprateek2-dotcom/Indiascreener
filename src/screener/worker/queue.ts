@@ -20,8 +20,50 @@ export class PersistentJobQueue {
   private queue: Job[] = [];
   private dlq: Job[] = [];
   private isProcessing = false;
+  private tableReady = false;
 
   constructor() {}
+
+  private async ensureJobsTable(): Promise<void> {
+    if (this.tableReady) return;
+    try {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS background_jobs (
+          id VARCHAR(100) PRIMARY KEY,
+          type VARCHAR(50) NOT NULL,
+          payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+          attempts INT NOT NULL DEFAULT 0,
+          max_attempts INT NOT NULL DEFAULT 3,
+          status VARCHAR(20) NOT NULL,
+          error TEXT,
+          created_at BIGINT NOT NULL,
+          updated_at BIGINT NOT NULL
+        );
+      `);
+      this.tableReady = true;
+    } catch {
+      // Non-fatal fallback to in-memory tracking when DB is offline
+    }
+  }
+
+  private async persistJob(job: Job): Promise<void> {
+    try {
+      await this.ensureJobsTable();
+      await pool.query(
+        `INSERT INTO background_jobs (id, type, payload, attempts, max_attempts, status, error, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         ON CONFLICT (id) DO UPDATE SET
+           payload = EXCLUDED.payload,
+           attempts = EXCLUDED.attempts,
+           status = EXCLUDED.status,
+           error = EXCLUDED.error,
+           updated_at = EXCLUDED.updated_at`,
+        [job.id, job.type, JSON.stringify(job.data || {}), job.attempts, job.maxAttempts, job.status, job.error || null, job.createdAt, job.updatedAt]
+      );
+    } catch {
+      // Non-fatal fallback
+    }
+  }
 
   enqueue<T>(type: Job['type'], data: T, maxAttempts = 3): Job<T> {
     const job: Job<T> = {
@@ -35,6 +77,7 @@ export class PersistentJobQueue {
       updatedAt: Date.now(),
     };
     this.queue.push(job);
+    void this.persistJob(job);
     this.processNext();
     return job;
   }
@@ -65,22 +108,27 @@ export class PersistentJobQueue {
     pendingJob.status = 'PROCESSING';
     pendingJob.attempts++;
     pendingJob.updatedAt = Date.now();
+    await this.persistJob(pendingJob);
 
     try {
       await this.executeJob(pendingJob);
       pendingJob.status = 'COMPLETED';
       pendingJob.updatedAt = Date.now();
-    } catch (err: any) {
-      console.error(`[Worker Job ${pendingJob.id} failed]:`, err.message);
-      pendingJob.error = err.message;
+      await this.persistJob(pendingJob);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`[Worker Job ${pendingJob.id} failed]:`, msg);
+      pendingJob.error = msg;
       pendingJob.updatedAt = Date.now();
 
       if (pendingJob.attempts < pendingJob.maxAttempts) {
         pendingJob.status = 'PENDING'; // Will retry with backoff
+        await this.persistJob(pendingJob);
       } else {
         pendingJob.status = 'DLQ';
         this.dlq.push(pendingJob);
         this.queue = this.queue.filter((j) => j.id !== pendingJob.id);
+        await this.persistJob(pendingJob);
         console.warn(`[Worker DLQ Alert]: Job ${pendingJob.id} moved to Dead-Letter Queue.`);
       }
     } finally {

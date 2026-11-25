@@ -11,7 +11,10 @@ export const dpdpRouter = Router();
  * watchlists, saved screens, alerts, and activity history.
  */
 dpdpRouter.get('/export-data', async (req: Request, res: Response) => {
-  const userId = req.user?.id || 1;
+  const userId = req.user?.id;
+  if (!userId) {
+    return res.status(401).json({ error: 'Authentication required to export personal data.' });
+  }
 
   const [userRes, watchlistsRes, screensRes, alertsRes, auditRes] = await Promise.all([
     pool.query(`SELECT id, email, tier, full_name, created_at FROM users WHERE id = $1`, [userId]),

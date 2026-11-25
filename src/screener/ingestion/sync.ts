@@ -6,46 +6,98 @@ import { getActiveMarketDataAdapter, type MarketTick } from './marketAdapter.js'
 
 export type { MarketTick };
 
-export async function runIngestionSync(ticks?: MarketTick[]): Promise<{ updatedCount: number; adapter: string }> {
-  const adapter = getActiveMarketDataAdapter();
-  console.log(`[Ingestion Sync]: Initiating sync via adapter '${adapter.name}'...`);
+const DEFAULT_BATCH_SIZE = 500;
 
-  const companiesRes = await pool.query<{ id: number; symbol: string; current_price: string; high_52w: string; low_52w: string }>(
-    `SELECT id, symbol, current_price, high_52w, low_52w FROM companies LIMIT 100`
+interface CompanySyncRow {
+  id: number;
+  symbol: string;
+  current_price: string;
+  high_52w: string;
+  low_52w: string;
+}
+
+export async function runIngestionSync(
+  ticks?: MarketTick[],
+  options: { batchSize?: number } = {}
+): Promise<{ updatedCount: number; adapter: string }> {
+  const adapter = getActiveMarketDataAdapter();
+  const batchSize = Math.max(1, options.batchSize ?? DEFAULT_BATCH_SIZE);
+  console.log(`[Ingestion Sync]: Initiating batched sync via adapter '${adapter.name}'...`);
+
+  const companiesRes = await pool.query<CompanySyncRow>(
+    `SELECT id, symbol, current_price, high_52w, low_52w FROM companies ORDER BY id ASC`
   );
-  const resolvedTicks = ticks ?? (await adapter.fetchDailyTicks(companiesRes.rows.map((r) => r.symbol)));
-  const tickMap = new Map(resolvedTicks.map((t) => [t.symbol.toUpperCase(), t]));
+  const allCompanies = companiesRes.rows;
   let updatedCount = 0;
 
-  for (const c of companiesRes.rows) {
-    const curPrice = parseFloat(c.current_price);
-    const tick = tickMap.get(c.symbol.toUpperCase());
-    const deltaPercent = tick ? tick.priceDeltaPercent : 0;
-    const newPrice = Math.round(curPrice * (1 + deltaPercent / 100) * 100) / 100;
-    const newHigh = Math.max(parseFloat(c.high_52w), newPrice);
-    const newLow = Math.min(parseFloat(c.low_52w), newPrice);
+  for (let i = 0; i < allCompanies.length; i += batchSize) {
+    const batch = allCompanies.slice(i, i + batchSize);
+    const resolvedTicks = ticks ?? (await adapter.fetchDailyTicks(batch.map((r) => r.symbol)));
+    const tickMap = new Map(resolvedTicks.map((t) => [t.symbol.toUpperCase(), t]));
+
+    const ids: number[] = [];
+    const newPrices: number[] = [];
+    const newHighs: number[] = [];
+    const newLows: number[] = [];
+    const tradeDates: string[] = [];
+    const openPrices: number[] = [];
+    const volumes: number[] = [];
+    const delVolumes: number[] = [];
+    const delPercents: number[] = [];
+
+    for (const c of batch) {
+      const curPrice = parseFloat(c.current_price);
+      const tick = tickMap.get(c.symbol.toUpperCase());
+      const deltaPercent = tick ? tick.priceDeltaPercent : 0;
+      const newPrice = Math.round(curPrice * (1 + deltaPercent / 100) * 100) / 100;
+      const newHigh = Math.max(parseFloat(c.high_52w), newPrice);
+      const newLow = Math.min(parseFloat(c.low_52w), newPrice);
+      const today = tick?.tradeDate || new Date().toISOString().split('T')[0]!;
+      const volume = tick ? tick.volume : 1500000;
+      const delPercent = tick ? tick.deliveryPercent : 50;
+      const delVol = Math.round(volume * (delPercent / 100));
+
+      ids.push(c.id);
+      openPrices.push(curPrice);
+      newPrices.push(newPrice);
+      newHighs.push(newHigh);
+      newLows.push(newLow);
+      tradeDates.push(today);
+      volumes.push(volume);
+      delVolumes.push(delVol);
+      delPercents.push(delPercent);
+    }
 
     await pool.query(
-      `UPDATE companies
-       SET current_price = $1, high_52w = $2, low_52w = $3, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $4`,
-      [newPrice, newHigh, newLow, c.id]
+      `UPDATE companies AS c
+       SET current_price = u.current_price,
+           high_52w = u.high_52w,
+           low_52w = u.low_52w,
+           updated_at = CURRENT_TIMESTAMP
+       FROM UNNEST($1::int[], $2::numeric[], $3::numeric[], $4::numeric[])
+         AS u(id, current_price, high_52w, low_52w)
+       WHERE c.id = u.id`,
+      [ids, newPrices, newHighs, newLows]
     );
 
-    const today = tick?.tradeDate || new Date().toISOString().split('T')[0];
-    const volume = tick ? tick.volume : 1500000;
-    const delPercent = tick ? tick.deliveryPercent : 50;
-    const delVol = Math.round(volume * (delPercent / 100));
+    const candleHighs = openPrices.map((open, idx) => Math.max(open, newPrices[idx]!));
+    const candleLows = openPrices.map((open, idx) => Math.min(open, newPrices[idx]!));
 
     await pool.query(
       `INSERT INTO price_history (company_id, date, open, high, low, close, volume, delivery_volume, delivery_percentage)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-       ON CONFLICT (company_id, date) DO UPDATE SET close = EXCLUDED.close, volume = EXCLUDED.volume`,
-      [c.id, today, curPrice, Math.max(curPrice, newPrice), Math.min(curPrice, newPrice), newPrice, volume, delVol, delPercent]
+       SELECT * FROM UNNEST($1::int[], $2::date[], $3::numeric[], $4::numeric[], $5::numeric[], $6::numeric[], $7::bigint[], $8::bigint[], $9::numeric[])
+       ON CONFLICT (company_id, date) DO UPDATE SET
+         close = EXCLUDED.close,
+         high = EXCLUDED.high,
+         low = EXCLUDED.low,
+         volume = EXCLUDED.volume,
+         delivery_volume = EXCLUDED.delivery_volume,
+         delivery_percentage = EXCLUDED.delivery_percentage`,
+      [ids, tradeDates, openPrices, candleHighs, candleLows, newPrices, volumes, delVolumes, delPercents]
     );
 
-    await cache.invalidateCompany(c.symbol);
-    updatedCount++;
+    await Promise.all(batch.map((c) => cache.invalidateCompany(c.symbol)));
+    updatedCount += batch.length;
   }
 
   console.log('[Ingestion Sync]: Refreshing mv_company_ttm_ratios materialized view...');

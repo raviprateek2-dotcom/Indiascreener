@@ -1,0 +1,11 @@
+.git
+node_modules
+dist
+.cache
+skills
+bridge
+native
+third_party
+tests
+*.log
+.env

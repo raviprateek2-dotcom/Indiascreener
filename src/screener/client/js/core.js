@@ -177,8 +177,13 @@ function handleHashRoute() {
     return;
   }
 
-  if (route === 'companies' && params.has('letter')) {
-    currentDirLetter = params.get('letter');
+  if (route === 'companies') {
+    currentDirLetter = params.get('letter') || 'all';
+    const dirInput = document.getElementById('dirSearchInput');
+    if (dirInput) dirInput.value = params.get('q') || '';
+    document.querySelectorAll('.dir-alpha-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-letter') === currentDirLetter);
+    });
     currentDirPage = 1;
   }
 
@@ -194,7 +199,14 @@ function navigateTo(routeId, params = {}, updateHash = true) {
       window.location.hash = `company/${params.symbol}`;
       return;
     }
-    window.location.hash = targetRoute;
+    const qs = new URLSearchParams();
+    Object.entries(params || {}).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && String(v).trim() !== '') {
+        qs.set(k, String(v).trim());
+      }
+    });
+    const suffix = qs.toString();
+    window.location.hash = suffix ? `${targetRoute}?${suffix}` : targetRoute;
     return;
   }
 
@@ -273,9 +285,55 @@ function escapeHtml(str) {
 function setupSearch() {
   const input = document.getElementById('searchInput');
   const dropdown = document.getElementById('searchResults');
+  const heroInput = document.getElementById('homeHeroSearch');
   let debounceTimeout = null;
 
+  if (heroInput) {
+    heroInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (typeof executeHeroSearch === 'function') executeHeroSearch();
+      }
+    });
+  }
+
   if (!input || !dropdown) return;
+
+  async function submitHeaderSearch(query) {
+    if (!query) return;
+    dropdown.classList.add('hidden');
+    try {
+      const res = await fetch(`/api/v1/companies/search?q=${encodeURIComponent(query)}`);
+      const results = await res.json();
+      if (Array.isArray(results) && results.length > 0) {
+        const upper = query.toUpperCase();
+        const exact = results.find((r) => String(r.symbol).toUpperCase() === upper);
+        if (exact || results.length === 1) {
+          const target = exact || results[0];
+          input.value = '';
+          navigateTo('company', { symbol: target.symbol });
+          return;
+        }
+      }
+    } catch (e) {
+      console.error('Search submit error', e);
+    }
+    navigateTo('companies', { q: query });
+  }
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      clearTimeout(debounceTimeout);
+      submitHeaderSearch(input.value.trim());
+    }
+  });
+
+  input.addEventListener('focus', () => {
+    if (input.value.trim() && dropdown.children.length > 0) {
+      dropdown.classList.remove('hidden');
+    }
+  });
 
   input.addEventListener('input', () => {
     clearTimeout(debounceTimeout);
@@ -291,7 +349,7 @@ function setupSearch() {
         const results = await res.json();
         dropdown.innerHTML = '';
 
-        if (results.length === 0) {
+        if (!Array.isArray(results) || results.length === 0) {
           dropdown.innerHTML = '<div class="search-item">No companies found</div>';
         } else {
           results.forEach((item) => {
@@ -299,10 +357,10 @@ function setupSearch() {
             div.className = 'search-item';
             div.innerHTML = `
               <div>
-                <span class="search-item-symbol">${item.symbol}</span>
-                <span class="search-item-name">${item.name}</span>
+                <span class="search-item-symbol">${escapeHtml(item.symbol)}</span>
+                <span class="search-item-name">${escapeHtml(item.name)}</span>
               </div>
-              <div class="search-item-price">₹${item.current_price}</div>
+              <div class="search-item-price">₹${escapeHtml(item.current_price)}</div>
             `;
             div.onclick = () => {
               dropdown.classList.add('hidden');

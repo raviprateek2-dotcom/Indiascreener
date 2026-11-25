@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rhea Screener | Indian Equity Fundamental Analysis & Institutional Terminal</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body class="theme-dark">
+  <!-- Global Navigation Header -->
+  <header class="navbar">
+    <div class="nav-container">
+      <div class="brand" onclick="navigateTo('home')">
+        <span class="brand-logo">📈</span>
+        <span class="brand-name">RHEA <span>SCREENER</span></span>
+        <span class="badge-tag">NSE / BSE</span>
+      </div>
+
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Search across 4,200+ Indian companies by name or symbol (e.g. TCS, RELIANCE, INFY, TATAMOTORS, HDFCBANK)... [Press '/']" autocomplete="off" />
+        <div id="searchResults" class="search-dropdown hidden"></div>
+      </div>
+
+      <nav class="nav-links">
+        <a href="#home" id="navHome" onclick="navigateTo('home')">Home</a>
+        <a href="#companies" id="navCompanies" onclick="navigateTo('companies')">All Companies</a>
+        <a href="#company" id="navCompany" onclick="navigateTo('company')">Stock Detail</a>
+        <a href="#screens" id="navScreens" onclick="navigateTo('screens')">Screens</a>
+        <a href="#sectors" id="navSectors" onclick="navigateTo('sectors')">Sectors</a>
+        <a href="#super-investors" id="navSuperInvestors" onclick="navigateTo('super-investors')">Super Investors</a>
+        <a href="#bulk-deals" id="navBulkDeals" onclick="navigateTo('bulk-deals')">Bulk Deals</a>
+        <a href="#watchlists" id="navWatchlists" onclick="navigateTo('watchlists')">Watchlist</a>
+        <a href="#feed" id="navFeed" onclick="navigateTo('feed')">Filings</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Dark/Light Mode (Hotkey: 't')">☀️</button>
+        <div class="auth-pill" onclick="openDpdpModal()" title="Manage Account & DPDP Privacy Rights">
+          <span class="user-badge" id="userTierBadge">TIER: PREMIUM PRO</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Market Indices Ticker Bar -->
+  <div class="market-ticker-bar" id="marketTickerBar">
+    <div class="ticker-container" id="tickerItems">
+      <div class="ticker-item"><span class="ticker-name">NIFTY 50</span> <span class="ticker-val">24,180.80</span> <span class="ticker-up">+124.50 (+0.52%)</span></div>
+      <div class="ticker-item"><span class="ticker-name">SENSEX</span> <span class="ticker-val">79,802.79</span> <span class="ticker-up">+445.20 (+0.56%)</span></div>
+      <div class="ticker-item"><span class="ticker-name">NIFTY BANK</span> <span class="ticker-val">51,980.40</span> <span class="ticker-up">+310.15 (+0.60%)</span></div>
+      <div class="ticker-item"><span class="ticker-name">NIFTY IT</span> <span class="ticker-val">42,650.10</span> <span class="ticker-down">-115.40 (-0.27%)</span></div>
+      <div class="ticker-item"><span class="ticker-name">BSE MIDCAP</span> <span class="ticker-val">46,120.90</span> <span class="ticker-up">+280.30 (+0.61%)</span></div>
+      <div class="ticker-item"><span class="ticker-name">NIFTY AUTO</span> <span class="ticker-val">23,450.60</span> <span class="ticker-up">+195.80 (+0.84%)</span></div>
+      <div class="ticker-item"><span class="ticker-name">MARKET BREADTH</span> <span class="ticker-breadth">2,450 Adv / 1,720 Dec</span></div>
+    </div>
+  </div>
+
+  <!-- Sticky Company Sub-Header (Snaps on scroll) -->
+  <div id="stickyCompanyBar" class="sticky-company-bar hidden">
+    <div class="sticky-container">
+      <div class="sticky-left">
+        <span class="sticky-name" id="stickyCompName">Tata Consultancy Services Ltd</span>
+        <span class="badge-tag" id="stickyCompSymbol">TCS</span>
+        <span class="sticky-price" id="stickyCompPrice">₹ 4,120.50</span>
+      </div>
+      <div class="sticky-nav-anchors">
+        <a href="javascript:void(0)" onclick="scrollToElement('compHeader')">Overview</a>
+        <a href="javascript:void(0)" onclick="scrollToElement('compCharts')">Charts</a>
+        <a href="javascript:void(0)" onclick="scrollToElement('compKpis')">Sector KPIs</a>
+        <a href="javascript:void(0)" onclick="scrollToElement('compDcf')">Reverse DCF</a>
+        <a href="javascript:void(0)" onclick="scrollToElement('compForensics')">Forensics</a>
+        <a href="javascript:void(0)" onclick="scrollToElement('compPeers')">Peers</a>
+        <a href="javascript:void(0)" onclick="scrollToElement('compPnl')">P&L</a>
+        <a href="javascript:void(0)" onclick="scrollToElement('compBalanceSheet')">Balance Sheet</a>
+        <a href="javascript:void(0)" onclick="scrollToElement('compRatios')">10Y Ratios</a>
+        <a href="javascript:void(0)" onclick="scrollToElement('compShareholding')">Shareholding</a>
+      </div>
+      <div class="sticky-right">
+        <button class="btn btn-outline btn-sm" onclick="addToWatchlist()">+ Watchlist</button>
+        <button class="btn btn-primary btn-sm" onclick="exportCompanyData()">📥 Excel Model</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SEBI Regulatory Compliance Banner -->
+  <div class="sebi-banner">
+    <div class="container">
+      <strong>SEBI Compliance Notice:</strong> Algorithmic financial research workstation for informational and educational purposes only. Does not constitute investment advice or stock recommendations under SEBI (Research Analysts) Regulations, 2014.
+    </div>
+  </div>
+
+  <main class="main-container">
+    <!-- ========================================== -->
+    <!-- VIEW 0: HOME PAGE (MARKET OVERVIEW & HUB) -->
+    <!-- ========================================== -->
+    <section id="viewHome" class="tab-view active">
+      <div class="home-hero">
+        <div class="hero-badge">THE NEXT-GEN INDIAN EQUITY TERMINAL</div>
+        <h1>Stock analysis and screening platform for serious Indian investors</h1>
+        <p class="hero-subtext">Over 4,200+ listed companies, 10+ year audited balance sheets, operational KPIs, Beneish M-Score forensics, reverse DCF calculator, and custom formula screens.</p>
+        
+        <div class="hero-search-wrapper">
+          <input type="text" id="homeHeroSearch" placeholder="Search 4,200+ companies (e.g. Reliance, TCS, HDFC Bank, Bharti Airtel, Trent, Titan, DMart)..." autocomplete="off" />
+          <button class="btn btn-primary hero-search-btn" onclick="executeHeroSearch()">Search Terminal</button>
+        </div>
+
+        <!-- Quick A-Z Alphabet Navigator -->
+        <div class="alphabet-nav">
+          <span class="alpha-label">Browse by alphabet:</span>
+          <div class="alpha-pills" id="homeAlphabetPills">
+            <!-- Dynamically populated A-Z -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Market Stats Overview -->
+      <div class="market-summary-cards" id="homeMarketSummary">
+        <div class="summary-card">
+          <div class="card-num" id="statTrackedCompanies">4,250</div>
+          <div class="card-label">Tracked Listed Equities (NSE/BSE)</div>
+        </div>
+        <div class="summary-card">
+          <div class="card-num" id="statMarketCap">₹ 395.2 L Cr</div>
+          <div class="card-label">Total Indian Market Capitalization</div>
+        </div>
+        <div class="summary-card">
+          <div class="card-num" id="statAvgPE">24.8</div>
+          <div class="card-label">Market Median P/E Multiple</div>
+        </div>
+        <div class="summary-card">
+          <div class="card-num" id="statAvgROCE">18.5%</div>
+          <div class="card-label">Average Capital Return (ROCE)</div>
+        </div>
+      </div>
+
+      <!-- Trending Screens Section -->
+      <div class="card home-section-card">
+        <div class="section-title-row">
+          <h3>Featured Stock Screens of the Day</h3>
+          <a href="#screens" class="view-all-link" onclick="navigateTo('screens')">View all screens →</a>
+        </div>
+        <div class="home-screens-grid" id="homeFeaturedScreens">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Top Market Capitalization Leaders Table -->
+      <div class="card home-section-card">
+        <div class="section-title-row">
+          <h3>Market Capitalization Heavyweights (Nifty 50 & BSE Bluechips)</h3>
+          <a href="#companies" class="view-all-link" onclick="navigateTo('companies')">Browse all 4,200+ companies →</a>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table" id="homeTopCompaniesTable">
+            <thead>
+              <tr>
+                <th>Company</th>
+                <th>Sector</th>
+                <th>Price ₹</th>
+                <th>P/E</th>
+                <th>Market Cap ₹ Cr</th>
+                <th>ROCE %</th>
+                <th>ROE %</th>
+                <th>Debt/Eq</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="homeTopCompaniesBody">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Latest Announcements Teaser -->
+      <div class="card home-section-card">
+        <div class="section-title-row">
+          <h3>Latest Exchange Filings & Concall Transcripts</h3>
+          <a href="#feed" class="view-all-link" onclick="navigateTo('feed')">View live filings feed →</a>
+        </div>
+        <div class="home-feed-preview" id="homeFeedPreview">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 1: BROWSE ALL COMPANIES DIRECTORY (4,200+) -->
+    <!-- ========================================== -->
+    <section id="viewCompanies" class="tab-view">
+      <div class="card">
+        <div class="section-title-row">
+          <div>
+            <h2>National Indian Equities Directory</h2>
+            <p class="subtitle">Filter across 4,200+ actively traded companies on the National Stock Exchange (NSE) & Bombay Stock Exchange (BSE).</p>
+          </div>
+          <div class="directory-actions">
+            <span class="count-badge" id="directoryTotalCount">4,250 Companies</span>
+          </div>
+        </div>
+
+        <!-- Filter Controls Bar -->
+        <div class="directory-filters-bar">
+          <div class="filter-group">
+            <input type="text" id="dirSearchInput" placeholder="Filter symbol or company..." class="filter-input" />
+          </div>
+
+          <div class="filter-group">
+            <label for="dirSectorSelect">Sector:</label>
+            <select id="dirSectorSelect" class="filter-select">
+              <option value="all">All Sectors</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label for="dirCapTierSelect">Market Cap:</label>
+            <select id="dirCapTierSelect" class="filter-select">
+              <option value="all">All Market Caps</option>
+              <option value="large">Large Cap (> ₹20,000 Cr)</option>
+              <option value="mid">Mid Cap (₹5,000 - ₹20,000 Cr)</option>
+              <option value="small">Small Cap (₹500 - ₹5,000 Cr)</option>
+              <option value="micro">Micro & Nano Cap (< ₹500 Cr)</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label for="dirSortSelect">Sort By:</label>
+            <select id="dirSortSelect" class="filter-select">
+              <option value="market_cap:DESC">Market Cap (High to Low)</option>
+              <option value="current_price:DESC">Current Price (High to Low)</option>
+              <option value="pe_ratio:ASC">P/E Ratio (Lowest First)</option>
+              <option value="roce:DESC">ROCE % (Highest First)</option>
+              <option value="roe:DESC">ROE % (Highest First)</option>
+              <option value="sales_growth_5yr:DESC">5Y Sales Growth %</option>
+              <option value="name:ASC">Company Name (A-Z)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Alphabet Filter Bar -->
+        <div class="alphabet-filter-bar" id="dirAlphabetBar">
+          <button class="alpha-btn active" data-letter="all">ALL</button>
+          <!-- A-Z buttons inserted by JS -->
+        </div>
+
+        <!-- Directory Table -->
+        <div class="table-responsive">
+          <table class="data-table" id="directoryTable">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Company</th>
+                <th>Sector</th>
+                <th>Price ₹</th>
+                <th>P/E</th>
+                <th>Market Cap ₹ Cr</th>
+                <th>ROCE %</th>
+                <th>ROE %</th>
+                <th>Debt/Eq</th>
+                <th>5Y Sales %</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="directoryTableBody">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination Bar -->
+        <div class="pagination-bar" id="directoryPagination">
+          <button class="btn btn-outline btn-sm" id="btnPrevPage" onclick="changeDirPage(-1)">← Previous</button>
+          <span class="page-info" id="dirPageInfo">Page 1 of 850</span>
+          <button class="btn btn-outline btn-sm" id="btnNextPage" onclick="changeDirPage(1)">Next →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 2: STOCK DETAIL PAGE (DEEP FINANCIAL WORKSTATION) -->
+    <!-- ========================================== -->
+    <section id="viewCompany" class="tab-view">
+      <!-- Company Header Section -->
+      <div class="company-header-card" id="compHeader">
+        <div class="company-title-row">
+          <div>
+            <h1 id="compName">Tata Consultancy Services Ltd</h1>
+            <div class="company-sub-meta">
+              <span id="compSector" class="meta-pill">Information Technology</span>
+              <span id="compIndustry" class="meta-pill">IT Services & Consulting</span>
+              <span class="meta-link"><a id="compWebsite" href="#" target="_blank">Website ↗</a></span>
+              <span class="meta-isin">ISIN: <span id="compIsin">INE467B01029</span></span>
+              <span class="meta-isin">BSE: <span id="compBse">532540</span> | NSE: <span id="compNse">TCS</span></span>
+            </div>
+          </div>
+          <div class="company-actions">
+            <div class="reporting-toggle">
+              <button id="btnConsolidated" class="toggle-btn active" onclick="setReporting('consolidated')" title="Hotkey: 'c'">Consolidated</button>
+              <button id="btnStandalone" class="toggle-btn" onclick="setReporting('standalone')" title="Hotkey: 'c'">Standalone</button>
+            </div>
+            <button class="btn btn-outline" onclick="addToWatchlist()">+ Add to Watchlist</button>
+            <button class="btn btn-primary" onclick="exportCompanyData()">📥 Export 5-Tab Financial Model (.xlsx)</button>
+            <button class="btn btn-outline" onclick="exportCompanyCsv()">📄 CSV</button>
+          </div>
+        </div>
+
+        <!-- Top Ratios Grid -->
+        <div class="ratios-grid">
+          <div class="ratio-cell">
+            <span class="ratio-label">Market Cap</span>
+            <span class="ratio-value" id="rMarketCap">₹ 14,90,800 Cr</span>
+          </div>
+          <div class="ratio-cell highlight-cell">
+            <span class="ratio-label">Current Price</span>
+            <span class="ratio-value" id="rCurrentPrice">₹ 4,120.50</span>
+          </div>
+          <div class="ratio-cell">
+            <span class="ratio-label">High / Low (52W)</span>
+            <span class="ratio-value" id="rHighLow">₹ 4,585.90 / 3,313.00</span>
+          </div>
+          <div class="ratio-cell">
+            <span class="ratio-label">Stock P/E</span>
+            <span class="ratio-value" id="rPe">31.45</span>
+          </div>
+          <div class="ratio-cell">
+            <span class="ratio-label">Book Value</span>
+            <span class="ratio-value" id="rBookValue">₹ 250.11</span>
+          </div>
+          <div class="ratio-cell">
+            <span class="ratio-label">Dividend Yield</span>
+            <span class="ratio-value" id="rDivYield">1.50 %</span>
+          </div>
+          <div class="ratio-cell positive-cell">
+            <span class="ratio-label">ROCE</span>
+            <span class="ratio-value" id="rRoce">65.47 %</span>
+          </div>
+          <div class="ratio-cell positive-cell">
+            <span class="ratio-label">ROE</span>
+            <span class="ratio-value" id="rRoe">52.52 %</span>
+          </div>
+          <div class="ratio-cell">
+            <span class="ratio-label">Face Value</span>
+            <span class="ratio-value" id="rFaceValue">₹ 1.00</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- About Section -->
+      <div class="card about-card">
+        <h3>About the Enterprise</h3>
+        <p id="compAbout">Tata Consultancy Services is an IT services, consulting and business solutions organization...</p>
+      </div>
+
+      <!-- Interactive Chart Section (50 DMA, 200 DMA, PE Median Bands) -->
+      <div class="card chart-card" id="compCharts">
+        <div class="chart-header">
+          <div class="chart-toggles">
+            <button class="chart-btn active" id="btnChartPrice" onclick="setChartType('price')">Price + 50/200 DMA (Delivery %)</button>
+            <button class="chart-btn" id="btnChartPe" onclick="setChartType('pe')">Historical P/E + Median Bands</button>
+            <button class="chart-btn" id="btnChartSales" onclick="setChartType('sales')">Sales & OPM % Trend</button>
+          </div>
+          <div class="chart-timeframes">
+            <span class="tf-btn">1M</span>
+            <span class="tf-btn">3M</span>
+            <span class="tf-btn active">6M</span>
+            <span class="tf-btn">1Y</span>
+            <span class="tf-btn">3Y</span>
+            <span class="tf-btn">5Y</span>
+            <span class="tf-btn">Max</span>
+          </div>
+        </div>
+        <div class="canvas-container">
+          <canvas id="mainChartCanvas" width="1050" height="360"></canvas>
+        </div>
+        <div class="chart-legend" id="chartLegend">
+          <span class="legend-item"><span class="legend-dot price-dot"></span> Stock Price (₹)</span>
+          <span class="legend-item"><span class="legend-dot dma50-dot"></span> 50 DMA</span>
+          <span class="legend-item"><span class="legend-dot dma200-dot"></span> 200 DMA</span>
+          <span class="legend-item"><span class="legend-dot delivery-dot"></span> Delivery Volume %</span>
+        </div>
+      </div>
+
+      <!-- SECTOR-SPECIFIC OPERATIONAL KPIS WIDGET (Tijori Moat) -->
+      <div class="card kpi-card" id="compKpis">
+        <div class="section-title-row">
+          <h3>Sector-Specific Operational KPIs (<span id="kpiSectorHeader">Industry Metrics</span>)</h3>
+          <span class="table-meta">Non-financial industry operating drivers tracked by institutional analysts</span>
+        </div>
+        <div class="kpi-grid" id="compKpiGrid">
+          <!-- Dynamically populated per company sector (Banks GNPA, Aviation RASK, Telecom ARPU, Retail SSSG) -->
+        </div>
+      </div>
+
+      <!-- INTERACTIVE REVERSE DCF (EXPECTATIONS INVESTING) CALCULATOR -->
+      <div class="card reverse-dcf-card" id="compDcf">
+        <div class="section-title-row">
+          <h3>Reverse DCF Expectations Calculator (What growth is priced in?)</h3>
+          <span class="badge-tag">INSTITUTIONAL VALUATION</span>
+        </div>
+        <div class="dcf-content-grid">
+          <div class="dcf-summary-box">
+            <div class="dcf-stat-label">Market Implied 5-Year FCF CAGR:</div>
+            <div class="dcf-stat-val" id="dcfImpliedGrowth">12.4%</div>
+            <p class="dcf-desc" id="dcfExplanation">At current market price ₹4,120.50, the stock factors in 12.4% annualized earnings/FCF growth for the next 5 years with a 18x exit multiple.</p>
+          </div>
+          <div class="dcf-calculator-controls">
+            <div class="control-row">
+              <label>Your Expected 5Y Growth Rate: <strong id="sliderGrowthVal">15.0%</strong></label>
+              <input type="range" id="sliderGrowth" min="2" max="35" step="0.5" value="15" oninput="updateDcfModel()" />
+            </div>
+            <div class="control-row">
+              <label>Cost of Capital (Discount Rate): <strong id="sliderDiscountVal">12.0%</strong></label>
+              <input type="range" id="sliderDiscount" min="9" max="18" step="0.5" value="12" oninput="updateDcfModel()" />
+            </div>
+            <div class="dcf-result-row">
+              <span>Estimated Intrinsic Fair Value: <strong id="dcfFairValue">₹ 4,520.00</strong></span>
+              <span>Margin of Safety: <strong id="dcfMarginSafety" class="positive-pill">+9.7%</strong></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FORENSIC ACCOUNTING SCORECARD (BENEISH M-SCORE & ALTMAN Z) -->
+      <div class="card forensics-card" id="compForensics">
+        <div class="section-title-row">
+          <h3>Forensic Accounting & Red-Flag Audit Scorecard</h3>
+          <span class="table-meta">Earnings manipulation risk, solvency health, and cash flow conversion audit</span>
+        </div>
+        <div class="forensic-grid">
+          <div class="forensic-box">
+            <div class="f-label">Altman Z-Score (Solvency):</div>
+            <div class="f-val safe" id="fAltmanZ">2.85 (Safe Zone)</div>
+            <div class="f-desc">Predicts bankruptcy probability. Score > 2.6 indicates negligible solvency risk.</div>
+          </div>
+          <div class="forensic-box">
+            <div class="f-label">Beneish M-Score (Manipulation):</div>
+            <div class="f-val safe" id="fBeneishM">-2.68 (Low Risk)</div>
+            <div class="f-desc">Detects earnings manipulation. Score < -2.22 suggests low probability of financial tampering.</div>
+          </div>
+          <div class="forensic-box">
+            <div class="f-label">Piotroski F-Score (Strength):</div>
+            <div class="f-val safe" id="fPiotroski">8 / 9 (Strong)</div>
+            <div class="f-desc">Evaluates operational efficiency, liquidity, and profitability momentum.</div>
+          </div>
+          <div class="forensic-box">
+            <div class="f-label">CFO to Net Profit Conversion:</div>
+            <div class="f-val safe" id="fCfoNp">1.12x (Healthy)</div>
+            <div class="f-desc">5-year Cash from Operations exceeds Net Profit, confirming high accounting cash quality.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Automated Pros & Cons (X-Ray Checklist) -->
+      <div class="card pros-cons-grid">
+        <div class="pros-column">
+          <div class="column-title pros-title">PROS (Financial Strengths)</div>
+          <ul id="prosList" class="pros-list">
+            <li>Company is almost debt free.</li>
+            <li>Company has delivered good profit growth over last 5 years.</li>
+            <li>Company has a good return on equity (ROE) track record.</li>
+            <li>Healthy dividend payout.</li>
+          </ul>
+        </div>
+        <div class="cons-column">
+          <div class="column-title cons-title">CONS (Cautions & Red Flags)</div>
+          <ul id="consList" class="cons-list">
+            <li>Stock is trading at elevated multiples to book value.</li>
+            <li>Sales growth reflects large base saturation.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Peer Comparison Table -->
+      <div class="card" id="compPeers">
+        <div class="section-title-row">
+          <h3>Peer Comparison (Sector: <span id="peerSectorName">Information Technology</span>)</h3>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table" id="peerTable">
+            <thead>
+              <tr>
+                <th>Company</th>
+                <th>CMP ₹</th>
+                <th>P/E</th>
+                <th>Mar Cap ₹ Cr</th>
+                <th>Div Yld %</th>
+                <th>ROCE %</th>
+                <th>ROE %</th>
+                <th>OPM %</th>
+                <th>Debt/Eq</th>
+              </tr>
+            </thead>
+            <tbody id="peerTableBody">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 10+ Year Financial Statements: Quarterly Results -->
+      <div class="card">
+        <div class="section-title-row">
+          <h3>Quarterly Results (₹ Cr)</h3>
+          <span class="table-meta">Consolidated figures; unaudited quarterly disclosures</span>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table dense-table" id="quarterlyTable">
+            <!-- Dynamic columns and rows -->
+          </table>
+        </div>
+      </div>
+
+      <!-- 10+ Year Financial Statements: Profit & Loss with Expandable Line Items (+) -->
+      <div class="card" id="compPnl">
+        <div class="section-title-row">
+          <h3>Profit & Loss (Annual 10+ Years - ₹ Cr)</h3>
+          <span class="table-meta">Audited statements. Click (+) on Expenses to reveal raw materials, employee & power cost breakdown</span>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table dense-table" id="pnlTable">
+            <!-- Dynamic columns and rows with expandable sub-schedules -->
+          </table>
+        </div>
+      </div>
+
+      <!-- Compounded Growth Summary Cards -->
+      <div class="card compounded-growth-grid">
+        <div class="growth-box">
+          <h4>Compounded Sales Growth</h4>
+          <div class="growth-row"><span>10 Years:</span> <strong>11.5%</strong></div>
+          <div class="growth-row"><span>5 Years:</span> <strong id="cgSales5">7.97%</strong></div>
+          <div class="growth-row"><span>3 Years:</span> <strong id="cgSales3">13.63%</strong></div>
+          <div class="growth-row"><span>TTM:</span> <strong>6.8%</strong></div>
+        </div>
+        <div class="growth-box">
+          <h4>Compounded Profit Growth</h4>
+          <div class="growth-row"><span>10 Years:</span> <strong>10.2%</strong></div>
+          <div class="growth-row"><span>5 Years:</span> <strong id="cgProfit5">12.3%</strong></div>
+          <div class="growth-row"><span>3 Years:</span> <strong id="cgProfit3">11.0%</strong></div>
+          <div class="growth-row"><span>TTM:</span> <strong>9.4%</strong></div>
+        </div>
+        <div class="growth-box">
+          <h4>Stock Price CAGR</h4>
+          <div class="growth-row"><span>10 Years:</span> <strong>14.5%</strong></div>
+          <div class="growth-row"><span>5 Years:</span> <strong>15.2%</strong></div>
+          <div class="growth-row"><span>3 Years:</span> <strong>10.8%</strong></div>
+          <div class="growth-row"><span>1 Year:</span> <strong>18.4%</strong></div>
+        </div>
+        <div class="growth-box">
+          <h4>Return on Equity</h4>
+          <div class="growth-row"><span>10 Years:</span> <strong>42.0%</strong></div>
+          <div class="growth-row"><span>5 Years:</span> <strong>48.5%</strong></div>
+          <div class="growth-row"><span>3 Years:</span> <strong id="cgRoe3">50.9%</strong></div>
+          <div class="growth-row"><span>Last Year:</span> <strong id="cgRoeLast">52.5%</strong></div>
+        </div>
+      </div>
+
+      <!-- 10+ Year Financial Statements: Balance Sheet with Expandable Line Items (+) -->
+      <div class="card" id="compBalanceSheet">
+        <div class="section-title-row">
+          <h3>Balance Sheet (₹ Cr)</h3>
+          <span class="table-meta">Click (+) on Borrowings or Fixed Assets to view granular breakdown</span>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table dense-table" id="balanceSheetTable">
+            <!-- Dynamic -->
+          </table>
+        </div>
+      </div>
+
+      <!-- 10+ Year Financial Statements: Cash Flow -->
+      <div class="card">
+        <div class="section-title-row">
+          <h3>Cash Flows (₹ Cr)</h3>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table dense-table" id="cashFlowTable">
+            <!-- Dynamic -->
+          </table>
+        </div>
+      </div>
+
+      <!-- 10-YEAR HISTORICAL FINANCIAL RATIOS MATRIX TABLE (Screener.in Signature Matrix) -->
+      <div class="card" id="compRatios">
+        <div class="section-title-row">
+          <h3>Historical Key Financial Ratios (10-Year Matrix)</h3>
+          <span class="table-meta">Debtor days, inventory days, cash conversion cycle, and asset turnover ratios</span>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table dense-table" id="historicalRatiosTable">
+            <!-- Dynamic 10-year ratio matrix -->
+          </table>
+        </div>
+      </div>
+
+      <!-- Shareholding Pattern with Granular Named Institutional Holders (> 1%) -->
+      <div class="card" id="compShareholding">
+        <div class="section-title-row">
+          <h3>Shareholding Pattern & Granular Institutional Holdings (> 1%)</h3>
+          <span class="table-meta">Quarterly trend with exact named FII, DII, and Super-Investor fund disclosures</span>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table dense-table" id="shareholdingTable">
+            <!-- Dynamic -->
+          </table>
+        </div>
+
+        <div class="granular-shareholders-box" id="granularShareholdersBox">
+          <div style="font-size: 12px; font-weight: 700; color: #94a3b8; margin: 16px 0 8px;">Institutional Entities Holding Greater Than 1%:</div>
+          <div class="shareholder-chips" id="shareholderChips">
+            <!-- Populated dynamically (LIC, Vanguard, Norges, SBI Mutual Fund, etc.) -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Documents & Corporate Filings Hub -->
+      <div class="card">
+        <div class="section-title-row">
+          <h3>Documents, Filings & Credit Ratings</h3>
+        </div>
+        <div class="documents-grid" id="documentsGrid">
+          <!-- Dynamic -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 3: SCREENS HUB & CUSTOM QUERY BUILDER -->
+    <!-- ========================================== -->
+    <section id="viewScreens" class="tab-view">
+      <div class="card screener-hero-card">
+        <h2>Custom Formula Stock Screener</h2>
+        <p class="subtitle">Query over 4,200+ listed Indian stocks using spreadsheet-style multi-condition mathematical expressions.</p>
+
+        <!-- Query Builder -->
+        <div class="query-editor-container">
+          <label for="formulaInput">Query Formula (Lexer → Parser → AST → Parameterized SQL Compiler):</label>
+          <textarea id="formulaInput" rows="3" placeholder="e.g. ROCE > 20 AND Debt to equity < 0.5 AND Sales growth 5yrs > 15"></textarea>
+
+          <div class="formula-actions-row">
+            <div class="metric-tags">
+              <span class="tag-label">Insert Metric:</span>
+              <button class="pill-btn" onclick="insertMetric('ROCE > 20')">ROCE > 20</button>
+              <button class="pill-btn" onclick="insertMetric('Debt to equity < 0.5')">Debt/Eq < 0.5</button>
+              <button class="pill-btn" onclick="insertMetric('Sales growth 5yrs > 15')">Sales 5Y > 15%</button>
+              <button class="pill-btn" onclick="insertMetric('Price to Earning < 25')">P/E < 25</button>
+              <button class="pill-btn" onclick="insertMetric('Return on equity > 18')">ROE > 18%</button>
+              <button class="pill-btn" onclick="insertMetric('Dividend yield > 1.5')">Div Yield > 1.5%</button>
+              <button class="pill-btn" onclick="insertMetric('Operating margin > 20')">OPM > 20%</button>
+            </div>
+            <div class="formula-buttons">
+              <button class="btn btn-outline" onclick="saveCurrentScreen()">💾 Save Screen</button>
+              <button class="btn btn-primary" onclick="runFormulaQuery()">▶ RUN QUERY</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="queryStatusAlert" class="status-alert hidden"></div>
+      </div>
+
+      <!-- Pre-built Screen Categorized Library -->
+      <div class="card">
+        <div class="section-title-row">
+          <h3>Popular Value & Growth Screens Directory</h3>
+          <span class="table-meta">Curated screening strategies based on Benjamin Graham, Joel Greenblatt, and Warren Buffett</span>
+        </div>
+        <div class="screen-categories-container" id="screenCategoriesContainer">
+          <!-- Populated dynamically by category -->
+        </div>
+      </div>
+
+      <!-- Screener Results Table -->
+      <div class="card" id="screenerResultsCard">
+        <div class="section-title-row">
+          <h3>Screen Results (<span id="resultCount">0</span> companies found)</h3>
+          <div>
+            <button class="btn btn-outline btn-sm" onclick="exportScreenCsv()">📥 Export Results CSV</button>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table" id="screenerResultsTable">
+            <thead>
+              <tr>
+                <th>Symbol</th>
+                <th>Company Name</th>
+                <th>Price ₹</th>
+                <th>P/E</th>
+                <th>Market Cap ₹ Cr</th>
+                <th>ROCE %</th>
+                <th>ROE %</th>
+                <th>Debt/Eq</th>
+                <th>Sales 5Y %</th>
+                <th>Profit 5Y %</th>
+                <th>Div Yld %</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="screenerResultsBody">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 4: 3-TIER SECTOR & INDUSTRY TREE -->
+    <!-- ========================================== -->
+    <section id="viewSectors" class="tab-view">
+      <div class="card">
+        <div class="section-title-row">
+          <div>
+            <h2>3-Tier Sector & Industry Hierarchy Tree</h2>
+            <p class="subtitle">Macro-Economic Sectors → Industry Sectors → Basic Industry Classifications across the Indian economy.</p>
+          </div>
+          <span class="count-badge" id="sectorsCountBadge">16 Sectors</span>
+        </div>
+
+        <div class="sector-tree-container" id="sectorTreeContainer">
+          <!-- Populated dynamically by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 5: SUPER INVESTORS PORTFOLIO CLONER -->
+    <!-- ========================================== -->
+    <section id="viewSuperInvestors" class="tab-view">
+      <div class="card">
+        <div class="section-title-row">
+          <div>
+            <h2>India Super-Investors Portfolio Cloner</h2>
+            <p class="subtitle">Track the high-conviction portfolios and quarterly stake changes of India's most celebrated investors.</p>
+          </div>
+          <span class="count-badge">SMART MONEY INTELLIGENCE</span>
+        </div>
+
+        <div class="super-investor-grid" id="superInvestorGrid">
+          <!-- Populated dynamically (Radhakishan Damani, Ashish Kacholia, Mukul Agrawal, Vijay Kedia, Dolly Khanna) -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 6: BULK & BLOCK DEALS STREAM (> ₹10 Cr) -->
+    <!-- ========================================== -->
+    <section id="viewBulkDeals" class="tab-view">
+      <div class="card">
+        <div class="section-title-row">
+          <div>
+            <h2>Institutional Bulk & Block Deals Feed</h2>
+            <p class="subtitle">Live tracking of high-value transactions executed on NSE & BSE by marquee mutual funds and sovereign institutions.</p>
+          </div>
+          <span class="count-badge">DEALS > ₹10 CR</span>
+        </div>
+
+        <div class="table-responsive">
+          <table class="data-table" id="bulkDealsTable">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Company</th>
+                <th>Client / Fund Name</th>
+                <th>Type</th>
+                <th>Quantity</th>
+                <th>Trade Price ₹</th>
+                <th>Total Value ₹ Cr</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="bulkDealsTableBody">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 7: WATCHLISTS -->
+    <!-- ========================================== -->
+    <section id="viewWatchlists" class="tab-view">
+      <div class="card">
+        <div class="section-title-row">
+          <h2>My Watchlists</h2>
+          <span class="user-tier-pill">Tier: PREMIUM PRO</span>
+        </div>
+        <div id="watchlistsContainer">
+          <!-- Dynamic -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 8: FILINGS & ANNOUNCEMENTS FEED -->
+    <!-- ========================================== -->
+    <section id="viewFeed" class="tab-view">
+      <div class="card">
+        <div class="section-title-row">
+          <h2>Corporate Announcements & Insider Trades Feed</h2>
+          <span class="table-meta">Real-time SEBI SAST & exchange filings stream across all companies</span>
+        </div>
+        <div class="feed-stream" id="feedStream">
+          <!-- Dynamic -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- DPDP Act Compliance Modal -->
+  <div id="dpdpModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Digital Personal Data Protection Act, 2023 (DPDP)</h3>
+        <button class="close-btn" onclick="closeDpdpModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>In adherence to the Indian DPDP Act (2023), you possess the explicit legal right to review, download, and request the permanent erasure of all personal data, watchlists, queries, and logs associated with your account.</p>
+        <div class="dpdp-actions">
+          <button class="btn btn-outline" onclick="exportPersonalData()">📥 Download My Data (Section 11)</button>
+          <button class="btn btn-danger" onclick="eraseAccount()">⚠️ Permanently Delete My Account (Section 12)</button>
+        </div>
+        <div id="dpdpOutput" class="dpdp-result hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div class="footer-container">
+      <div class="footer-links">
+        <a href="#home" onclick="navigateTo('home')">Home</a>
+        <a href="#companies" onclick="navigateTo('companies')">All Companies (4,200+)</a>
+        <a href="#screens" onclick="navigateTo('screens')">Screens</a>
+        <a href="#sectors" onclick="navigateTo('sectors')">Sectors Hierarchy</a>
+        <a href="#super-investors" onclick="navigateTo('super-investors')">Super Investors</a>
+        <a href="#bulk-deals" onclick="navigateTo('bulk-deals')">Bulk Deals</a>
+        <a href="#feed" onclick="navigateTo('feed')">Announcements</a>
+        <a href="javascript:void(0)" onclick="openDpdpModal()">DPDP Rights</a>
+      </div>
+      <p>© 2026 Rhea Equity Screener Platform. Institutional financial terminal for Indian capital markets.</p>
+      <p class="footer-disclaimer">Non-advisory platform. Historical performance is not indicative of future market returns. SEBI Registration: Non-applicable (Educational Screener). Exact arithmetic powered by Decimal.js and PostgreSQL NUMERIC.</p>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

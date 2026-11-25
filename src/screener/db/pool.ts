@@ -1,0 +1,42 @@
+import pg from 'pg';
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+const connectionString = process.env.DATABASE_URL || 'postgresql://sportify_user:SportifySecurePass2026!@localhost:5432/rhea_screener';
+const statementTimeout = parseInt(process.env.STATEMENT_TIMEOUT_MS || '3000', 10);
+
+export const pool = new pg.Pool({
+  connectionString,
+  max: 20,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 5000,
+  statement_timeout: statementTimeout,
+});
+
+pool.on('error', (err) => {
+  console.error('[PostgreSQL Pool Error]:', err.message);
+});
+
+export async function query<T extends pg.QueryResultRow = any>(text: string, params: any[] = []): Promise<pg.QueryResult<T>> {
+  const start = Date.now();
+  const res = await pool.query<T>(text, params);
+  const duration = Date.now() - start;
+  if (process.env.NODE_ENV === 'development' && duration > 500) {
+    console.warn(`[Slow Query - ${duration}ms]: ${text.substring(0, 100)}`);
+  }
+  return res;
+}
+
+export async function refreshMaterializedView(): Promise<void> {
+  await pool.query('REFRESH MATERIALIZED VIEW CONCURRENTLY mv_company_ttm_ratios');
+}
+
+export async function checkDatabaseHealth(): Promise<boolean> {
+  try {
+    const res = await pool.query('SELECT 1 as alive');
+    return res.rows[0]?.alive === 1;
+  } catch {
+    return false;
+  }
+}

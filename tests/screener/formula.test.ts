@@ -1,0 +1,54 @@
+import { describe, it, expect } from 'vitest';
+import { FormulaLexer } from '../../src/screener/formula/lexer.js';
+import { FormulaParser, MAX_AST_DEPTH } from '../../src/screener/formula/parser.js';
+import { compileFormulaToSQL } from '../../src/screener/formula/compiler.js';
+
+describe('Screener Formula Lexer & Parser', () => {
+  it('tokenizes simple comparison formula', () => {
+    const lexer = new FormulaLexer('ROCE > 20 AND Debt to equity < 0.5');
+    const tokens = lexer.tokenize();
+    expect(tokens.map(t => t.type)).toEqual([
+      'WORD', 'OP_COMP', 'NUMBER',
+      'AND',
+      'WORD', 'WORD', 'WORD',
+      'OP_COMP', 'NUMBER',
+      'EOF'
+    ]);
+  });
+
+  it('parses multi-clause financial expressions with correct AST precedence', () => {
+    const formula = 'ROCE > 20 AND Return on equity > 15 OR Debt to equity < 0.2';
+    const query = compileFormulaToSQL(formula);
+    expect(query.whereClause).toBe('(((COALESCE(roce, 0) > $1) AND (COALESCE(roe, 0) > $2)) OR (COALESCE(debt_to_equity, 0) < $3))');
+    expect(query.params.slice(0, 3)).toEqual([20, 15, 0.2]);
+  });
+
+  it('compiles formulas with parentheses for grouping', () => {
+    const formula = '(ROCE > 20 OR Return on equity > 18) AND Debt to equity < 0.5';
+    const query = compileFormulaToSQL(formula);
+    expect(query.whereClause).toBe('(((COALESCE(roce, 0) > $1) OR (COALESCE(roe, 0) > $2)) AND (COALESCE(debt_to_equity, 0) < $3))');
+    expect(query.params.slice(0, 3)).toEqual([20, 18, 0.5]);
+  });
+
+  it('rejects unknown financial metrics to prevent arbitrary column access', () => {
+    expect(() => {
+      compileFormulaToSQL('UNKNOWN_METRIC > 100');
+    }).toThrow(/Unknown financial metric/);
+  });
+
+  it('rejects SQL injection attempts in formula input', () => {
+    expect(() => {
+      compileFormulaToSQL('ROCE > 20; DROP TABLE companies;--');
+    }).toThrow(/Unexpected character/);
+  });
+
+  it('rejects deeply nested expressions exceeding safety limits', () => {
+    let deepFormula = 'ROCE > 1';
+    for (let i = 0; i < MAX_AST_DEPTH + 2; i++) {
+      deepFormula = `(${deepFormula} AND ROCE > ${i})`;
+    }
+    expect(() => {
+      compileFormulaToSQL(deepFormula);
+    }).toThrow(/exceeded maximum allowed depth/);
+  });
+});

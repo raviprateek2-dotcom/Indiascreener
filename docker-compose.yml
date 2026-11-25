@@ -1,0 +1,55 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: rhea_screener_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sportify_user
+      POSTGRES_PASSWORD: SportifySecurePass2026!
+      POSTGRES_DB: rhea_screener
+    ports:
+      - "5433:5432"
+    volumes:
+      - rhea_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sportify_user -d rhea_screener"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: rhea_screener_redis
+    restart: unless-stopped
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  screener-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rhea_screener_app
+    restart: unless-stopped
+    environment:
+      PORT: 8000
+      NODE_ENV: production
+      DATABASE_URL: postgresql://sportify_user:SportifySecurePass2026!@postgres:5432/rhea_screener
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: super_secret_jwt_screener_key_2026_sebi_compliant
+      STATEMENT_TIMEOUT_MS: 3000
+      SEBI_DISCLAIMER_ENABLED: "true"
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  rhea_pg_data:

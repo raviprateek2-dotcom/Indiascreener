@@ -1,0 +1,86 @@
+import express from 'express';
+import type { Request, Response, NextFunction } from 'express';
+import cors from 'cors';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import {
+  correlationIdMiddleware,
+  sebiComplianceMiddleware,
+  securityHeadersMiddleware,
+  authMiddleware,
+  rateLimiter,
+} from './middleware.js';
+import { companiesRouter } from './routes/companies.js';
+import { screenerRouter } from './routes/screener.js';
+import { watchlistsRouter } from './routes/watchlists.js';
+import { feedRouter } from './routes/feed.js';
+import { exportRouter } from './routes/export.js';
+import { authRouter } from './routes/auth.js';
+import { dpdpRouter } from './routes/dpdp.js';
+import { systemRouter } from './routes/system.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+export function createApp() {
+  const app = express();
+
+  // Basic middleware
+  const allowedOrigins = process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((s) => s.trim()) : true;
+  app.use(cors({ origin: allowedOrigins, credentials: true }));
+  app.use(express.json({ limit: '2mb' }));
+
+  // Custom enterprise middleware
+  app.use(correlationIdMiddleware);
+  app.use(securityHeadersMiddleware);
+  app.use(sebiComplianceMiddleware);
+  app.use(authMiddleware);
+  app.use(rateLimiter(200));
+
+  // Mount Observability Routes
+  app.use('/', systemRouter);
+
+  // Mount API V1 Routes
+  app.use('/api/v1/companies', companiesRouter);
+  app.use('/api/v1/screener', screenerRouter);
+  app.use('/api/v1/watchlists', watchlistsRouter);
+  app.use('/api/v1/feed', feedRouter);
+  app.use('/api/v1/export', exportRouter);
+  app.use('/api/v1/auth', authRouter);
+  app.use('/api/v1/user', dpdpRouter);
+
+  // Static Frontend Client Serving
+  const clientDir = path.join(__dirname, '../client');
+  app.use(express.static(clientDir));
+
+  // SPA Fallback for client-side routing
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.method !== 'GET' || req.path.startsWith('/api') || req.path === '/health' || req.path === '/ready' || req.path === '/metrics') {
+      return next();
+    }
+    const indexPath = path.join(clientDir, 'index.html');
+    return res.sendFile(indexPath);
+  });
+
+  // Global Error Handler
+  app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
+    const correlationId = req.correlationId || 'unknown';
+    console.error(`[Unhandled Error] [${correlationId}]:`, err.message);
+    res.status(err.status || 500).json({
+      error: err.message || 'Internal Server Error',
+      correlationId,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  return app;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const port = parseInt(process.env.PORT || '8000', 10);
+  const app = createApp();
+  app.listen(port, () => {
+    console.log(`[Rhea Screener Server] running on http://localhost:${port}`);
+    console.log(`[SEBI Compliance Header]: Enabled`);
+  });
+}

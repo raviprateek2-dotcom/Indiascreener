@@ -69,5 +69,10 @@ Thumbs.db
 /docs/verification/managed-conformance-manifest.json
 /docs/verification/managed-conformance-ledger.json
 
+# Local environment files (never commit secrets)
+.env
+.env.local
+.env.*.local
+
 # Complete static website output, including generated language editions.
 website/_site/

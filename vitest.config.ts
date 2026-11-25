@@ -128,6 +128,13 @@ const TEST_PROJECTS = [
     isolate: false,
   },
   {
+    name: "screener",
+    include: ["tests/screener/**/*.test.ts"],
+    pool: "threads" as const,
+    maxWorkers: MAX_TEST_WORKERS,
+    isolate: false,
+  },
+  {
     name: "evaluation",
     include: ["tests/evaluation/**/*.test.ts"],
     pool: "threads" as const,

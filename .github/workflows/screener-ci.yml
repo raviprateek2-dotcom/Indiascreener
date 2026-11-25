@@ -1,0 +1,85 @@
+name: Rhea Indian Equity Screener CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test-and-verify:
+    name: Build, Migrate, Test & Dockerize
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: sportify_user
+          POSTGRES_PASSWORD: SportifySecurePass2026!
+          POSTGRES_DB: rhea_screener
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js Toolchain
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: 'npm'
+
+      - name: Install Project Dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Verify TypeScript Types & Strict Contracts
+        run: npx tsc -p tsconfig.json --noEmit
+
+      - name: Apply Database Migrations (DDL & Materialized Views)
+        env:
+          DATABASE_URL: postgresql://sportify_user:SportifySecurePass2026!@localhost:5432/rhea_screener
+          REDIS_URL: redis://localhost:6379
+        run: npm run screener:migrate
+
+      - name: Test Migration Reversibility (Rollback Verification)
+        env:
+          DATABASE_URL: postgresql://sportify_user:SportifySecurePass2026!@localhost:5432/rhea_screener
+          REDIS_URL: redis://localhost:6379
+        run: npm run screener:migrate:down
+
+      - name: Re-apply Migration & Seed Golden Dataset
+        env:
+          DATABASE_URL: postgresql://sportify_user:SportifySecurePass2026!@localhost:5432/rhea_screener
+          REDIS_URL: redis://localhost:6379
+        run: |
+          npm run screener:migrate
+          npm run screener:migrate:v2
+          npm run screener:seed
+          npm run screener:seed:universe
+
+      - name: Run Full Screener Test Suite (Formula AST, Golden Dataset, API, DPDP)
+        env:
+          DATABASE_URL: postgresql://sportify_user:SportifySecurePass2026!@localhost:5432/rhea_screener
+          REDIS_URL: redis://localhost:6379
+          JWT_SECRET: super_secret_jwt_screener_key_2026_sebi_compliant
+        run: npm run screener:test
+
+      - name: Build Production Docker Image
+        run: docker build -t rhea-screener:ci .

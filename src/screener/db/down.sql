@@ -1,0 +1,20 @@
+-- Reversible Down Migration
+DROP MATERIALIZED VIEW IF EXISTS mv_company_ttm_ratios CASCADE;
+DROP TABLE IF EXISTS bulk_block_deals CASCADE;
+DROP TABLE IF EXISTS super_investor_holdings CASCADE;
+DROP TABLE IF EXISTS super_investors CASCADE;
+DROP TABLE IF EXISTS operational_kpis CASCADE;
+DROP TABLE IF EXISTS market_indices CASCADE;
+DROP TABLE IF EXISTS screen_alerts CASCADE;
+DROP TABLE IF EXISTS saved_screens CASCADE;
+DROP TABLE IF EXISTS watchlist_items CASCADE;
+DROP TABLE IF EXISTS watchlists CASCADE;
+DROP TABLE IF EXISTS audit_logs CASCADE;
+DROP TABLE IF EXISTS users CASCADE;
+DROP TABLE IF EXISTS insider_trades CASCADE;
+DROP TABLE IF EXISTS documents_and_filings CASCADE;
+DROP TABLE IF EXISTS price_history CASCADE;
+DROP TABLE IF EXISTS shareholding_patterns CASCADE;
+DROP TABLE IF EXISTS corporate_actions CASCADE;
+DROP TABLE IF EXISTS financial_statements CASCADE;
+DROP TABLE IF EXISTS companies CASCADE;

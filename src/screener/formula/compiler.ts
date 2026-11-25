@@ -1,0 +1,147 @@
+import { FormulaLexer } from './lexer.js';
+import { FormulaParser } from './parser.js';
+import type { ASTNode, ASTVisitor } from './ast.js';
+import {
+  BinaryOpNode,
+  UnaryOpNode,
+  MetricNode,
+  NumberNode,
+  StringNode,
+} from './ast.js';
+import { METRIC_WHITELIST } from './metrics.js';
+
+export interface CompiledQuery {
+  whereClause: string;
+  sql: string;
+  countSql: string;
+  params: any[];
+}
+
+export class ParameterizedSQLCompiler implements ASTVisitor<string> {
+  private params: any[] = [];
+
+  constructor(private paramOffset = 1) {}
+
+  compile(node: ASTNode): { whereClause: string; params: any[] } {
+    this.params = [];
+    const whereClause = node.accept(this);
+    return {
+      whereClause,
+      params: this.params,
+    };
+  }
+
+  visitBinaryOp(node: BinaryOpNode): string {
+    const leftSql = node.left.accept(this);
+    const rightSql = node.right.accept(this);
+
+    let op = node.operator as string;
+    if (op === 'AND' || op === 'OR') {
+      return `(${leftSql} ${op} ${rightSql})`;
+    }
+
+    if (op === '=') {
+      op = '=';
+    } else if (op === '!=') {
+      op = '!=';
+    }
+
+    return `(${leftSql} ${op} ${rightSql})`;
+  }
+
+  visitUnaryOp(node: UnaryOpNode): string {
+    const operandSql = node.operand.accept(this);
+    if (node.operator === 'NOT') {
+      return `(NOT ${operandSql})`;
+    }
+    if (node.operator === '-') {
+      return `(-${operandSql})`;
+    }
+    throw new Error(`Unsupported unary operator '${node.operator}'`);
+  }
+
+  visitMetric(node: MetricNode): string {
+    // Defense-in-depth: Ensure the column name is strictly among whitelisted columns
+    const allowedColumns = new Set(Object.values(METRIC_WHITELIST).map((m) => m.canonicalColumn));
+    if (!allowedColumns.has(node.canonicalColumn)) {
+      throw new Error(`Security validation failure: Unauthorized column '${node.canonicalColumn}'`);
+    }
+
+    // Wrap in COALESCE for numeric comparisons against null
+    if (node.dataType === 'numeric') {
+      return `COALESCE(${node.canonicalColumn}, 0)`;
+    }
+    return node.canonicalColumn;
+  }
+
+  visitNumber(node: NumberNode): string {
+    const paramIdx = this.paramOffset + this.params.length;
+    this.params.push(Number(node.value));
+    return `$${paramIdx}`;
+  }
+
+  visitString(node: StringNode): string {
+    const paramIdx = this.paramOffset + this.params.length;
+    this.params.push(node.value);
+    return `$${paramIdx}`;
+  }
+}
+
+export interface CompileOptions {
+  limit?: number;
+  offset?: number;
+  sortBy?: string;
+  sortOrder?: 'ASC' | 'DESC';
+}
+
+export function compileFormulaToSQL(formula: string, options: CompileOptions = {}): CompiledQuery {
+  const lexer = new FormulaLexer(formula);
+  const tokens = lexer.tokenize();
+  const parser = new FormulaParser(tokens);
+  const ast = parser.parse();
+
+  const compiler = new ParameterizedSQLCompiler(1);
+  const { whereClause, params } = compiler.compile(ast);
+
+  // Validate sort column against whitelist
+  const allowedColumns = new Set(Object.values(METRIC_WHITELIST).map((m) => m.canonicalColumn));
+  allowedColumns.add('market_cap');
+  allowedColumns.add('current_price');
+  allowedColumns.add('name');
+  allowedColumns.add('symbol');
+
+  let sortCol = 'market_cap';
+  if (options.sortBy && allowedColumns.has(options.sortBy.toLowerCase())) {
+    sortCol = options.sortBy.toLowerCase();
+  }
+
+  const sortOrder = options.sortOrder === 'ASC' ? 'ASC' : 'DESC';
+
+  const limitParamIdx = params.length + 1;
+  const offsetParamIdx = params.length + 2;
+
+  const limit = options.limit !== undefined ? Math.min(options.limit, 100) : 50;
+  const offset = options.offset !== undefined ? Math.max(options.offset, 0) : 0;
+
+  const countSql = `SELECT COUNT(*) as total FROM mv_company_ttm_ratios WHERE ${whereClause};`;
+
+  const sql = `
+    SELECT
+      company_id, symbol, name, sector, industry, current_price, market_cap,
+      pe_ratio, price_to_book, book_value, roce, roe, opm_percent,
+      debt_to_equity, total_debt, interest_coverage, sales_growth_3yr,
+      sales_growth_5yr, profit_growth_3yr, profit_growth_5yr, dividend_yield,
+      ev_to_ebitda, peg_ratio, ttm_sales, ttm_net_profit, ttm_eps
+    FROM mv_company_ttm_ratios
+    WHERE ${whereClause}
+    ORDER BY ${sortCol} ${sortOrder} NULLS LAST
+    LIMIT $${limitParamIdx} OFFSET $${offsetParamIdx};
+  `;
+
+  return {
+    whereClause,
+    sql,
+    countSql,
+    params: [...params, limit, offset],
+  };
+}

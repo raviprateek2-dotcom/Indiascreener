@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,12 +9,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 </head>
-<body class="theme-dark">
-  <!-- 1. Global Command Bar (Sticky Top, 44px height) -->
+<body class="theme-light">
+  <!-- 1. Global Command Bar -->
   <header class="navbar">
     <div class="nav-container">
       <div class="brand" onclick="navigateTo('home')">
-        <span class="brand-name">RHEA <span>TERMINAL</span></span>
+        <span class="brand-name">RHEA <span>SCREENER</span></span>
         <span class="badge-tag">NSE/BSE</span>
       </div>
 
@@ -24,23 +24,24 @@
         <div id="searchResults" class="search-dropdown hidden"></div>
       </div>
 
-      <nav class="nav-links">
-        <a href="#home" id="navHome" onclick="navigateTo('home')">Overview</a>
-        <a href="#companies" id="navCompanies" onclick="navigateTo('companies')">Equities</a>
-        <a href="#company" id="navCompany" onclick="navigateTo('company')">Terminal</a>
-        <a href="#screens" id="navScreens" onclick="navigateTo('screens')">Screener</a>
-        <a href="#sectors" id="navSectors" onclick="navigateTo('sectors')">Sectors</a>
-        <a href="#super-investors" id="navSuperInvestors" onclick="navigateTo('super-investors')">Smart Money</a>
-        <a href="#bulk-deals" id="navBulkDeals" onclick="navigateTo('bulk-deals')">Bulk Deals</a>
-        <a href="#watchlists" id="navWatchlists" onclick="navigateTo('watchlists')">Watchlist</a>
-        <a href="#feed" id="navFeed" onclick="navigateTo('feed')">Filings</a>
+      <nav class="nav-links" id="mainNavLinks">
+        <a href="#home" id="navHome" onclick="navigateTo('home'); closeMobileNav()">Overview</a>
+        <a href="#companies" id="navCompanies" onclick="navigateTo('companies'); closeMobileNav()">Equities</a>
+        <a href="#company" id="navCompany" onclick="navigateTo('company'); closeMobileNav()">Stock Detail</a>
+        <a href="#screens" id="navScreens" onclick="navigateTo('screens'); closeMobileNav()">Screener</a>
+        <a href="#sectors" id="navSectors" onclick="navigateTo('sectors'); closeMobileNav()">Sectors</a>
+        <a href="#super-investors" id="navSuperInvestors" onclick="navigateTo('super-investors'); closeMobileNav()">Smart Money</a>
+        <a href="#bulk-deals" id="navBulkDeals" onclick="navigateTo('bulk-deals'); closeMobileNav()">Bulk Deals</a>
+        <a href="#watchlists" id="navWatchlists" onclick="navigateTo('watchlists'); closeMobileNav()">Watchlist</a>
+        <a href="#feed" id="navFeed" onclick="navigateTo('feed'); closeMobileNav()">Filings</a>
       </nav>
 
       <div class="nav-actions">
-        <button class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Dark/Light Mode (Hotkey: 't')">☀️</button>
+        <button class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Light/Dark Mode (Hotkey: 't')">🌙 Dark</button>
         <div class="auth-pill" onclick="openDpdpModal()" title="Manage Account & DPDP Privacy Rights">
           <span class="user-badge" id="userTierBadge">PRO</span>
         </div>
+        <button class="mobile-menu-btn" id="mobileMenuBtn" onclick="toggleMobileNav()" aria-label="Toggle Navigation Menu">☰</button>
       </div>
     </div>
   </header>
@@ -326,7 +327,7 @@
           <div class="company-header-right">
             <div class="live-price-block">
               <span class="live-price mono" id="compHeaderPrice">₹ 4,120.50</span>
-              <span class="live-delta mono positive" id="compHeaderDelta">+0.84%</span>
+              <span class="live-delta mono" id="compHeaderDelta">—</span>
             </div>
             <div class="reporting-toggle">
               <button id="btnConsolidated" class="toggle-btn active" onclick="setReporting('consolidated')" title="Hotkey: 'c'">Consolidated</button>
@@ -468,64 +469,73 @@
           </div>
         </div>
 
-        <!-- Institutional Forensics + Reverse DCF + Sector KPIs Compact Row -->
-        <div class="terminal-intel-grid">
-          <!-- Forensic Accounting Scorecard -->
-          <div class="panel forensics-card" id="compForensics">
-            <div class="section-title-row">
-              <h3>FORENSIC SCORECARD</h3>
-              <span class="table-meta">Solvency &amp; Earnings Quality</span>
+        <!-- Progressive Disclosure Deep-Dive Tabs (Forensics | Reverse DCF | Sector KPIs) -->
+        <div class="panel intel-tabs-panel">
+          <div class="intel-tabs-header">
+            <div class="intel-tab-buttons">
+              <button class="intel-tab-btn active" onclick="switchIntelTab('tabForensics', this)">Forensic Scorecard</button>
+              <button class="intel-tab-btn" onclick="switchIntelTab('tabDcf', this)">Reverse DCF Calculator</button>
+              <button class="intel-tab-btn" onclick="switchIntelTab('tabKpis', this)">Sector Operational KPIs</button>
             </div>
-            <div class="forensic-grid">
-              <div class="forensic-box">
-                <div class="f-label">Altman Z-Score</div>
-                <div class="f-val safe mono" id="fAltmanZ">2.85 (Safe)</div>
-              </div>
-              <div class="forensic-box">
-                <div class="f-label">Beneish M-Score</div>
-                <div class="f-val safe mono" id="fBeneishM">-2.68 (Clean)</div>
-              </div>
-              <div class="forensic-box">
-                <div class="f-label">Piotroski F-Score</div>
-                <div class="f-val safe mono" id="fPiotroski">8 / 9</div>
-              </div>
-              <div class="forensic-box">
-                <div class="f-label">CFO / Net Profit</div>
-                <div class="f-val safe mono" id="fCfoNp">1.12x</div>
+            <span class="table-meta">Progressive institutional diagnostics</span>
+          </div>
+
+          <!-- Tab 1: Forensic Scorecard -->
+          <div class="intel-tab-pane active" id="tabForensics">
+            <div id="compForensics">
+              <div class="forensic-grid">
+                <div class="forensic-box">
+                  <div class="f-label">Altman Z-Score (Solvency)</div>
+                  <div class="f-val safe mono" id="fAltmanZ">2.85 (Safe)</div>
+                </div>
+                <div class="forensic-box">
+                  <div class="f-label">Beneish M-Score (Manipulation)</div>
+                  <div class="f-val safe mono" id="fBeneishM">-2.68 (Clean)</div>
+                </div>
+                <div class="forensic-box">
+                  <div class="f-label">Piotroski F-Score (Strength)</div>
+                  <div class="f-val safe mono" id="fPiotroski">8 / 9</div>
+                </div>
+                <div class="forensic-box">
+                  <div class="f-label">CFO / Net Profit Conversion</div>
+                  <div class="f-val safe mono" id="fCfoNp">1.12x</div>
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- Reverse DCF Calculator -->
-          <div class="panel reverse-dcf-card" id="compDcf">
-            <div class="section-title-row">
-              <h3>REVERSE DCF CALCULATOR</h3>
-              <span class="table-meta">Implied Growth: <strong class="mono" id="dcfImpliedGrowth">12.4% CAGR</strong></span>
-            </div>
-            <p class="dcf-desc" id="dcfExplanation">At CMP ₹4,120.50, market prices in 12.4% 5Y FCF CAGR.</p>
-            <div class="dcf-calculator-controls">
-              <div class="control-row">
-                <label>5Y Growth: <strong class="mono" id="sliderGrowthVal">15.0%</strong></label>
-                <input type="range" id="sliderGrowth" min="2" max="35" step="0.5" value="15" oninput="updateDcfModel()" />
+          <!-- Tab 2: Reverse DCF Calculator -->
+          <div class="intel-tab-pane hidden" id="tabDcf">
+            <div id="compDcf">
+              <div class="dcf-header-inline">
+                <span class="table-meta">Market-Implied Growth: <strong class="mono" id="dcfImpliedGrowth">12.4% CAGR</strong></span>
               </div>
-              <div class="control-row">
-                <label>WACC: <strong class="mono" id="sliderDiscountVal">12.0%</strong></label>
-                <input type="range" id="sliderDiscount" min="9" max="18" step="0.5" value="12" oninput="updateDcfModel()" />
-              </div>
-              <div class="dcf-result-row">
-                <span>Fair Value: <strong class="mono" id="dcfFairValue">₹ 4,520.00</strong></span>
-                <span>MoS: <strong class="mono positive-pill" id="dcfMarginSafety">+9.7%</strong></span>
+              <p class="dcf-desc" id="dcfExplanation">At CMP ₹4,120.50, market prices in 12.4% 5Y FCF CAGR.</p>
+              <div class="dcf-calculator-controls">
+                <div class="control-row">
+                  <label>Expected 5Y Growth: <strong class="mono" id="sliderGrowthVal">15.0%</strong></label>
+                  <input type="range" id="sliderGrowth" min="2" max="35" step="0.5" value="15" oninput="updateDcfModel()" />
+                </div>
+                <div class="control-row">
+                  <label>Cost of Capital (WACC): <strong class="mono" id="sliderDiscountVal">12.0%</strong></label>
+                  <input type="range" id="sliderDiscount" min="9" max="18" step="0.5" value="12" oninput="updateDcfModel()" />
+                </div>
+                <div class="dcf-result-row">
+                  <span>Intrinsic Fair Value: <strong class="mono" id="dcfFairValue">₹ 4,520.00</strong></span>
+                  <span>Margin of Safety: <strong class="mono positive-pill" id="dcfMarginSafety">+9.7%</strong></span>
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- Sector Operational KPIs -->
-          <div class="panel kpi-card" id="compKpis">
-            <div class="section-title-row">
-              <h3>SECTOR KPIS (<span id="kpiSectorHeader">INDUSTRY</span>)</h3>
-              <span class="table-meta">Operating Drivers</span>
+          <!-- Tab 3: Sector Operational KPIs -->
+          <div class="intel-tab-pane hidden" id="tabKpis">
+            <div id="compKpis">
+              <div class="section-title-row" style="border-bottom:none; margin-bottom:8px;">
+                <span class="table-meta">Sector: <strong id="kpiSectorHeader">INDUSTRY</strong> — Non-financial operating drivers</span>
+              </div>
+              <div class="kpi-grid" id="compKpiGrid"></div>
             </div>
-            <div class="kpi-grid" id="compKpiGrid"></div>
           </div>
         </div>
 

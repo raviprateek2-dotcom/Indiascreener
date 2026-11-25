@@ -29,29 +29,58 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ========================================================
-// THEME SWITCHER (DARK / LIGHT TERMINAL MODE)
+// THEME SWITCHER (HIGH-CONTRAST DUAL THEME: LIGHT / DARK)
 // ========================================================
 function setupTheme() {
-  const savedTheme = localStorage.getItem('rhea_theme') || 'theme-dark';
-  document.body.className = savedTheme;
+  const savedTheme = localStorage.getItem('rhea_theme_mode') || 'light';
+  applyTheme(savedTheme);
+}
+
+function applyTheme(mode) {
+  const normalized = mode === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', normalized);
+  document.body.className = normalized === 'dark' ? 'theme-dark' : 'theme-light';
+  localStorage.setItem('rhea_theme_mode', normalized);
   updateThemeButton();
 }
 
 function toggleTheme() {
-  const isDark = document.body.classList.contains('theme-dark');
-  const newTheme = isDark ? 'theme-light' : 'theme-dark';
-  document.body.className = newTheme;
-  localStorage.setItem('rhea_theme', newTheme);
-  updateThemeButton();
+  const current = document.documentElement.getAttribute('data-theme') || 'light';
+  const next = current === 'dark' ? 'light' : 'dark';
+  applyTheme(next);
   if (companyDataCache) drawChart(companyDataCache.priceHistory);
 }
 
 function updateThemeButton() {
   const btn = document.getElementById('themeToggleBtn');
   if (!btn) return;
-  const isDark = document.body.classList.contains('theme-dark');
-  btn.innerText = isDark ? '☀️' : '🌙';
-  btn.title = isDark ? 'Switch to Light Mode (Hotkey: "t")' : 'Switch to Dark Mode (Hotkey: "t")';
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  btn.innerText = isDark ? '☀️ Light' : '🌙 Dark';
+  btn.title = isDark ? 'Switch to Crisp Light Mode (Hotkey: "t")' : 'Switch to Balanced Dark Mode (Hotkey: "t")';
+}
+
+function toggleMobileNav() {
+  const nav = document.getElementById('mainNavLinks');
+  if (nav) nav.classList.toggle('mobile-open');
+}
+
+function closeMobileNav() {
+  const nav = document.getElementById('mainNavLinks');
+  if (nav) nav.classList.remove('mobile-open');
+}
+
+function switchIntelTab(tabId, btnEl) {
+  document.querySelectorAll('.intel-tab-pane').forEach((pane) => {
+    pane.classList.add('hidden');
+    pane.classList.remove('active');
+  });
+  document.querySelectorAll('.intel-tab-btn').forEach((b) => b.classList.remove('active'));
+  const target = document.getElementById(tabId);
+  if (target) {
+    target.classList.remove('hidden');
+    target.classList.add('active');
+  }
+  if (btnEl) btnEl.classList.add('active');
 }
 
 // ========================================================
@@ -604,6 +633,25 @@ function renderCompanyView(data) {
   const hdrPrice = document.getElementById('compHeaderPrice');
   if (hdrPrice) hdrPrice.innerText = `₹ ${formatNumber(company.current_price)}`;
 
+  const hdrDelta = document.getElementById('compHeaderDelta');
+  if (hdrDelta) {
+    if (priceHistory && priceHistory.length >= 2) {
+      const prevClose = parseFloat(priceHistory[priceHistory.length - 2].close);
+      const lastClose = parseFloat(priceHistory[priceHistory.length - 1].close);
+      if (prevClose > 0 && !Number.isNaN(lastClose)) {
+        const pct = ((lastClose - prevClose) / prevClose) * 100;
+        hdrDelta.innerText = `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`;
+        hdrDelta.className = `live-delta mono ${pct >= 0 ? 'positive' : 'negative'}`;
+      } else {
+        hdrDelta.innerText = '—';
+        hdrDelta.className = 'live-delta mono';
+      }
+    } else {
+      hdrDelta.innerText = '—';
+      hdrDelta.className = 'live-delta mono';
+    }
+  }
+
   // Top 12 Ratios (4x3 Matrix with '—' null placeholders)
   document.getElementById('rMarketCap').innerText = company.market_cap ? `₹ ${formatIndianCurrency(company.market_cap)} Cr` : '—';
   document.getElementById('rCurrentPrice').innerText = company.current_price ? `₹ ${formatNumber(company.current_price)}` : '—';
@@ -682,11 +730,17 @@ function renderCompanyView(data) {
     }
   }
 
-  // Pros & Cons
+  // Pros & Cons (capped at 6 scannable bullets each)
   const prosList = document.getElementById('prosList');
   const consList = document.getElementById('consList');
-  prosList.innerHTML = (prosAndCons.pros || []).map((p) => `<li>${p}</li>`).join('');
-  consList.innerHTML = (prosAndCons.cons || []).map((c) => `<li>${c}</li>`).join('');
+  if (prosList) {
+    const pros = (prosAndCons.pros || []).slice(0, 6);
+    prosList.innerHTML = pros.length > 0 ? pros.map((p) => `<li>✓ ${escapeHtml(p)}</li>`).join('') : '<li class="null-cell">No notable automated strengths triggered.</li>';
+  }
+  if (consList) {
+    const cons = (prosAndCons.cons || []).slice(0, 6);
+    consList.innerHTML = cons.length > 0 ? cons.map((c) => `<li>⚠ ${escapeHtml(c)}</li>`).join('') : '<li class="null-cell">No automated red flags detected.</li>';
+  }
 
   // Peer Comparison Table
   document.getElementById('peerSectorName').innerText = company.sector;
@@ -1153,9 +1207,11 @@ function drawChart(rawPriceHistory) {
   }
   canvas.__renderedHistory = priceHistory;
 
-  const isDark = document.body.classList.contains('theme-dark');
-  const gridColor = isDark ? '#1E2638' : '#e2e8f0';
-  const textColor = isDark ? '#94A3B8' : '#64748b';
+  const styles = getComputedStyle(document.documentElement);
+  const gridColor = styles.getPropertyValue('--border').trim() || '#CBD5E1';
+  const textColor = styles.getPropertyValue('--text-muted').trim() || '#475569';
+  const posColor = styles.getPropertyValue('--pos').trim() || '#047857';
+  const accentColor = styles.getPropertyValue('--accent').trim() || '#1D4ED8';
 
   const padding = { top: 30, right: 40, bottom: 40, left: 60 };
   const plotW = width - padding.left - padding.right;
@@ -1182,12 +1238,15 @@ function drawChart(rawPriceHistory) {
     const delRatio = (p.delivery_percentage || 40) / 100;
 
     // Total Volume bar
-    ctx.fillStyle = isDark ? 'rgba(51, 65, 85, 0.4)' : 'rgba(203, 213, 225, 0.4)';
+    const isDarkTheme = document.documentElement.getAttribute('data-theme') === 'dark';
+    ctx.fillStyle = isDarkTheme ? 'rgba(71, 85, 105, 0.45)' : 'rgba(203, 213, 225, 0.65)';
     ctx.fillRect(x, height - padding.bottom - barH, barWidth - 1, barH);
 
     // Delivery Volume bar
-    ctx.fillStyle = 'rgba(34, 197, 94, 0.55)';
+    ctx.fillStyle = posColor || 'rgba(4, 120, 87, 0.55)';
+    ctx.globalAlpha = 0.45;
     ctx.fillRect(x, height - padding.bottom - barH * delRatio, barWidth - 1, barH * delRatio);
+    ctx.globalAlpha = 1.0;
   });
 
   // Mode 1: Price + 50 DMA + 200 DMA

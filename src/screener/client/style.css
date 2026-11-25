@@ -2019,3 +2019,713 @@ body.theme-dark .footer {
 .hidden {
   display: none !important;
 }
+
+/* ============================================================================
+   PART 1-3: INSTITUTIONAL DARK TERMINAL DESIGN SYSTEM (KOYFIN / BLOOMBERG)
+   ============================================================================ */
+body.theme-dark {
+  --bg-main: #0B0E14;
+  --bg-card: #111622;
+  --bg-elevated: #161C2C;
+  --text-main: #F1F5F9;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
+  --border-color: #1E2638;
+  --primary: #3B82F6;
+  --primary-dark: #2563EB;
+  --primary-light: rgba(59, 130, 246, 0.14);
+  --accent-blue: #3B82F6;
+  --pos: #10B981;
+  --neg: #EF4444;
+  --warn: #F59E0B;
+  --danger: #EF4444;
+  --danger-light: rgba(239, 68, 68, 0.14);
+  background-color: #0B0E14;
+  color: #F1F5F9;
+}
+
+/* Strip all heavy box shadows & decorative gradients */
+body.theme-dark .card,
+body.theme-dark .panel,
+body.theme-dark .company-header-strip,
+body.theme-dark .search-dropdown,
+body.theme-dark .btn,
+body.theme-dark .home-hero {
+  box-shadow: none !important;
+  background-image: none !important;
+}
+
+/* Numeric Precision: tabular-nums + JetBrains Mono */
+.mono,
+.ratio-value,
+.ticker-val,
+.sticky-price,
+.live-price,
+.live-delta,
+.data-table td:not(:first-child) {
+  font-family: 'JetBrains Mono', 'Inter', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Global Command Bar (44px) */
+body.theme-dark .navbar {
+  background-color: #0B0E14;
+  border-bottom: 1px solid #1E2638;
+  height: 44px;
+}
+
+.navbar .nav-container {
+  max-width: 1440px;
+  height: 44px;
+  padding: 0 12px;
+  gap: 12px;
+}
+
+.search-box {
+  position: relative;
+  max-width: 340px;
+}
+
+body.theme-dark .search-box input {
+  background-color: #111622;
+  border: 1px solid #1E2638;
+  color: #F1F5F9;
+  padding: 5px 54px 5px 10px;
+  font-size: 12px;
+  border-radius: 4px;
+}
+
+body.theme-dark .search-box input:focus {
+  background-color: #161C2C;
+  border-color: #3B82F6;
+  box-shadow: none;
+}
+
+.kbd-hint {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  color: #64748B;
+  background: #161C2C;
+  border: 1px solid #1E2638;
+  border-radius: 3px;
+  padding: 1px 4px;
+  pointer-events: none;
+}
+
+body.theme-dark .nav-links {
+  gap: 4px;
+}
+
+body.theme-dark .nav-links a {
+  color: #94A3B8;
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+body.theme-dark .nav-links a:hover,
+body.theme-dark .nav-links a.active {
+  color: #F1F5F9;
+  background-color: #161C2C;
+  border-bottom: 2px solid #3B82F6;
+}
+
+body.theme-dark .market-ticker-bar {
+  background-color: #111622;
+  border-bottom: 1px solid #1E2638;
+  padding: 4px 12px;
+  font-size: 11px;
+}
+
+body.theme-dark .sebi-banner {
+  background-color: #111622;
+  border-bottom: 1px solid #1E2638;
+  color: #64748B;
+  font-size: 11px;
+  padding: 4px 12px;
+}
+
+.main-container {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 8px 12px 24px;
+}
+
+/* Institutional Panels (4px/8px/12px density grid) */
+.panel,
+body.theme-dark .card {
+  background-color: #111622;
+  border: 1px solid #1E2638;
+  border-radius: 4px;
+  padding: 12px;
+  margin-bottom: 8px;
+}
+
+.section-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #1E2638;
+}
+
+.section-title-row h3,
+.panel-title {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #F1F5F9;
+}
+
+.table-meta {
+  font-size: 11px;
+  color: #64748B;
+}
+
+/* 2. CompanyHeader Strip */
+.company-header-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.company-title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.company-title-line h1 {
+  font-size: 20px;
+  font-weight: 600;
+  color: #F1F5F9;
+  line-height: 1.2;
+}
+
+.ticker-badge {
+  font-size: 11px;
+  font-family: 'JetBrains Mono', monospace;
+  background: #161C2C;
+  border: 1px solid #1E2638;
+  color: #94A3B8;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+.ticker-badge strong {
+  color: #F1F5F9;
+}
+
+.ticker-badge.muted {
+  color: #64748B;
+}
+
+.company-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #94A3B8;
+  margin-top: 4px;
+}
+
+.crumb-sep { color: #64748B; }
+.crumb-link { color: #3B82F6; text-decoration: none; }
+.crumb-link:hover { text-decoration: underline; }
+
+.company-header-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.live-price-block {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-right: 8px;
+  border-right: 1px solid #1E2638;
+}
+
+.live-price {
+  font-size: 18px;
+  font-weight: 700;
+  color: #F1F5F9;
+}
+
+.live-delta {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.live-delta.positive { color: #10B981; }
+.live-delta.negative { color: #EF4444; }
+
+/* 3. Inline & Sticky Section Nav (36px) */
+.section-anchor-bar,
+body.theme-dark .sticky-company-bar {
+  background-color: #111622;
+  border: 1px solid #1E2638;
+  border-radius: 4px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  margin-bottom: 8px;
+  overflow-x: auto;
+}
+
+body.theme-dark .sticky-company-bar {
+  position: fixed;
+  top: 44px;
+  left: 0;
+  right: 0;
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  z-index: 95;
+  margin-bottom: 0;
+  padding: 0 12px;
+}
+
+.section-anchor-bar a,
+body.theme-dark .sticky-nav-anchors a {
+  font-size: 12px;
+  font-weight: 500;
+  color: #94A3B8;
+  text-decoration: none;
+  padding: 6px 10px;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+
+.section-anchor-bar a:hover,
+.section-anchor-bar a.active,
+body.theme-dark .sticky-nav-anchors a:hover,
+body.theme-dark .sticky-nav-anchors a.active {
+  color: #F1F5F9;
+  background-color: #161C2C;
+  border-bottom-color: #3B82F6;
+}
+
+/* 4. Above-the-Fold Grid: KeyRatiosMatrix (4x3) + InteractiveChart */
+.top-metrics-chart-grid {
+  display: grid;
+  grid-template-columns: 42% 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+  align-items: stretch;
+}
+
+.ratios-panel {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0;
+}
+
+.chart-panel {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0;
+}
+
+.panel-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #1E2638;
+}
+
+.inline-ratio-filter {
+  background: #0B0E14;
+  border: 1px solid #1E2638;
+  color: #F1F5F9;
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  width: 145px;
+  outline: none;
+}
+
+.inline-ratio-filter:focus {
+  border-color: #3B82F6;
+}
+
+.ratios-matrix-4x3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+body.theme-dark .ratio-cell {
+  background: #0B0E14;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: help;
+}
+
+body.theme-dark .ratio-cell:hover {
+  background: #161C2C;
+  border-color: #1E2638;
+}
+
+.ratio-label {
+  font-size: 11px;
+  color: #94A3B8;
+}
+
+.ratio-value {
+  font-size: 13px;
+  font-weight: 600;
+  color: #F1F5F9;
+}
+
+.positive-cell .ratio-value { color: #10B981; }
+
+.about-compact {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #1E2638;
+  font-size: 11px;
+  color: #94A3B8;
+  line-height: 1.4;
+}
+
+.about-label {
+  color: #64748B;
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+/* Interactive Chart & Crosshair Tooltip */
+.chart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+body.theme-dark .chart-btn,
+body.theme-dark .tf-btn {
+  background: #0B0E14;
+  border: 1px solid #1E2638;
+  color: #94A3B8;
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+body.theme-dark .chart-btn.active,
+body.theme-dark .tf-btn.active {
+  background: #161C2C;
+  border-color: #3B82F6;
+  color: #F1F5F9;
+  font-weight: 600;
+}
+
+.chart-tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: #161C2C;
+  border: 1px solid #3B82F6;
+  color: #F1F5F9;
+  padding: 6px 8px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-family: 'JetBrains Mono', monospace;
+  z-index: 20;
+  white-space: nowrap;
+}
+
+.chart-legend {
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+  color: #94A3B8;
+  margin-top: 6px;
+}
+
+/* 5. Pros & Cons Strip */
+.pros-cons-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.pros-column {
+  border-left: 2px solid #10B981;
+  padding-left: 10px;
+}
+
+.cons-column {
+  border-left: 2px solid #EF4444;
+  padding-left: 10px;
+}
+
+.pros-title { color: #10B981; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+.cons-title { color: #EF4444; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+
+.pros-list,
+.cons-list {
+  list-style: none;
+  font-size: 12px;
+  color: #F1F5F9;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sebi-inline-footer {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid #1E2638;
+  font-size: 11px;
+  color: #64748B;
+}
+
+/* Intel 3-col Row (Forensics + Reverse DCF + Sector KPIs) */
+.terminal-intel-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.terminal-intel-grid .panel {
+  margin-bottom: 0;
+}
+
+.forensic-grid,
+.kpi-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+body.theme-dark .forensic-box,
+body.theme-dark .kpi-box {
+  background: #0B0E14;
+  border: 1px solid #1E2638;
+  border-radius: 3px;
+  padding: 6px 8px;
+}
+
+.f-label,
+.kpi-metric-name {
+  font-size: 11px;
+  color: #94A3B8;
+}
+
+.f-val.safe { color: #10B981; font-size: 13px; font-weight: 600; }
+.f-val.warning { color: #F59E0B; font-size: 13px; font-weight: 600; }
+.kpi-metric-val { font-size: 13px; font-weight: 600; color: #F1F5F9; font-family: 'JetBrains Mono', monospace; }
+
+/* 6 & 7. Financial Tables (Right-Aligned, Sticky First Column, TTM Tint) */
+.sticky-table-wrap {
+  overflow-x: auto;
+  position: relative;
+}
+
+body.theme-dark .data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+body.theme-dark .data-table th {
+  background-color: #161C2C;
+  color: #94A3B8;
+  font-weight: 600;
+  padding: 6px 8px;
+  border-bottom: 1px solid #1E2638;
+  text-align: right;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+body.theme-dark .data-table th:first-child {
+  text-align: left;
+}
+
+body.theme-dark .data-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid #1E2638;
+  color: #F1F5F9;
+  text-align: right;
+  white-space: nowrap;
+}
+
+body.theme-dark .data-table td:first-child {
+  text-align: left;
+  color: #94A3B8;
+  font-family: 'Inter', sans-serif;
+}
+
+body.theme-dark .sticky-first-col th:first-child,
+body.theme-dark .sticky-first-col td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background-color: #111622;
+  border-right: 1px solid #1E2638;
+}
+
+body.theme-dark .sticky-first-col th:first-child {
+  background-color: #161C2C;
+  z-index: 4;
+}
+
+body.theme-dark .data-table tr:hover td {
+  background-color: #161C2C;
+}
+
+body.theme-dark .data-table tr.row-bold td {
+  background-color: #161C2C;
+  font-weight: 600;
+  color: #F1F5F9;
+}
+
+body.theme-dark .data-table tfoot tr td {
+  background-color: #161C2C;
+  border-top: 2px solid #3B82F6;
+  font-weight: 600;
+  color: #F1F5F9;
+}
+
+.ttm-col {
+  background-color: #161C2C !important;
+}
+
+.null-cell {
+  color: #64748B !important;
+}
+
+/* 8. Documents 3-Column Compact Feed */
+.documents-3col-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.doc-col-panel {
+  background: #0B0E14;
+  border: 1px solid #1E2638;
+  border-radius: 3px;
+  padding: 8px;
+}
+
+.doc-col-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94A3B8;
+  padding-bottom: 4px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid #1E2638;
+}
+
+.doc-item-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  border-bottom: 1px solid #1E2638;
+  font-size: 12px;
+}
+
+.doc-item-row:last-child { border-bottom: none; }
+.doc-item-row a { color: #F1F5F9; text-decoration: none; }
+.doc-item-row a:hover { color: #3B82F6; }
+.doc-date { font-size: 11px; color: #64748B; font-family: 'JetBrains Mono', monospace; white-space: nowrap; }
+
+/* Skeleton Loader & Error Recovery */
+.skeleton-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skeleton-bar {
+  background: #111622;
+  border: 1px solid #1E2638;
+  border-radius: 4px;
+  animation: pulseOpacity 1.4s ease-in-out infinite;
+}
+
+.sk-h-header { height: 64px; }
+.sk-h-grid { height: 320px; }
+.sk-h-chart { height: 320px; }
+
+@keyframes pulseOpacity {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 0.9; }
+}
+
+.error-recovery-panel {
+  text-align: center;
+  padding: 24px 12px;
+}
+
+.error-recovery-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #EF4444;
+  margin-bottom: 6px;
+}
+
+.error-recovery-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* Responsive Breakpoints (375px Mobile + 1024px Tablet) */
+@media (max-width: 1024px) {
+  .top-metrics-chart-grid,
+  .terminal-intel-grid,
+  .documents-3col-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .navbar .nav-links {
+    display: none;
+  }
+  .ratios-matrix-4x3 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .pros-cons-grid {
+    grid-template-columns: 1fr;
+  }
+  .company-header-strip {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

@@ -2,7 +2,9 @@
 let currentSymbol = 'TCS';
 let currentReporting = 'consolidated';
 let currentChartType = 'price';
+let currentChartTimeframe = '6M';
 let companyDataCache = null;
+let peerSortState = { key: 'market_cap', asc: false };
 
 let currentDirPage = 1;
 let currentDirLimit = 25;
@@ -19,6 +21,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupHashRouting();
   setupKeyboardShortcuts();
   setupStickyHeaderScroll();
+  setupSectionScrollSpy();
   loadMarketIndices();
 
   // Initial Route Dispatch
@@ -56,6 +59,16 @@ function updateThemeButton() {
 // ========================================================
 function setupKeyboardShortcuts() {
   document.addEventListener('keydown', (e) => {
+    // Global Cmd/Ctrl + K command search shortcut
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      const input = document.getElementById('searchInput');
+      if (input) {
+        input.focus();
+        input.select();
+      }
+      return;
+    }
     // Focus search on '/'
     if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
       e.preventDefault();
@@ -75,6 +88,24 @@ function setupKeyboardShortcuts() {
       document.getElementById('searchResults')?.classList.add('hidden');
       closeDpdpModal();
     }
+  });
+}
+
+function setupSectionScrollSpy() {
+  window.addEventListener('scroll', () => {
+    const anchors = document.querySelectorAll('#inlineSectionNav a, #stickySectionNav a');
+    if (anchors.length === 0) return;
+    let activeId = 'compCharts';
+    const sectionIds = ['compCharts', 'compAnalysis', 'compPeers', 'compQuarters', 'compPnl', 'compBalanceSheet', 'compCashFlow', 'compRatios', 'compShareholding', 'compDocuments'];
+    for (const id of sectionIds) {
+      const el = document.getElementById(id);
+      if (el && el.getBoundingClientRect().top <= 140) {
+        activeId = id;
+      }
+    }
+    anchors.forEach((a) => {
+      a.classList.toggle('active', a.getAttribute('data-target') === activeId);
+    });
   });
 }
 
@@ -496,22 +527,51 @@ function changeDirPage(delta) {
 }
 
 // ========================================================
-// 3. STOCK DETAIL PAGE (DEEP FINANCIAL WORKSTATION)
+// 3. STOCK DETAIL PAGE (INSTITUTIONAL TERMINAL)
 // ========================================================
 async function loadCompany(symbol) {
   currentSymbol = symbol;
+  const sk = document.getElementById('companySkeleton');
+  const errBox = document.getElementById('companyErrorState');
+  const shell = document.getElementById('companyContentShell');
+  if (sk) sk.classList.remove('hidden');
+  if (errBox) errBox.classList.add('hidden');
+  if (shell) shell.classList.add('hidden');
+
   try {
-    const res = await fetch(`/api/v1/companies/${symbol}?reporting=${currentReporting}`);
+    const res = await fetch(`/api/v1/companies/${encodeURIComponent(symbol)}?reporting=${currentReporting}`);
     if (!res.ok) {
-      alert(`Company ${symbol} not found in database.`);
+      if (sk) sk.classList.add('hidden');
+      if (errBox) {
+        errBox.classList.remove('hidden');
+        const msg = document.getElementById('companyErrorMsg');
+        if (msg) msg.innerText = `Ticker "${symbol}" was not found or returned HTTP ${res.status}.`;
+      }
       return;
     }
     const data = await res.json();
     companyDataCache = data;
+    if (sk) sk.classList.add('hidden');
+    if (shell) shell.classList.remove('hidden');
     renderCompanyView(data);
   } catch (err) {
     console.error('Failed to load company:', err);
+    if (sk) sk.classList.add('hidden');
+    if (errBox) {
+      errBox.classList.remove('hidden');
+      const msg = document.getElementById('companyErrorMsg');
+      if (msg) msg.innerText = `Network error while loading ${symbol}: ${err.message}`;
+    }
   }
+}
+
+function filterKeyRatios(query) {
+  const q = (query || '').trim().toLowerCase();
+  const cells = document.querySelectorAll('#keyRatiosMatrix .ratio-cell');
+  cells.forEach((cell) => {
+    const keys = (cell.getAttribute('data-ratio') || '').toLowerCase();
+    cell.classList.toggle('hidden', q !== '' && !keys.includes(q));
+  });
 }
 
 function setReporting(type) {
@@ -541,16 +601,26 @@ function renderCompanyView(data) {
   if (stickySymbol) stickySymbol.innerText = company.symbol;
   if (stickyPrice) stickyPrice.innerText = `₹ ${formatNumber(company.current_price)}`;
 
-  // Top Ratios
-  document.getElementById('rMarketCap').innerText = `₹ ${formatIndianCurrency(company.market_cap)} Cr`;
-  document.getElementById('rCurrentPrice').innerText = `₹ ${formatNumber(company.current_price)}`;
-  document.getElementById('rHighLow').innerText = `₹ ${formatNumber(company.high_52w)} / ${formatNumber(company.low_52w)}`;
-  document.getElementById('rPe').innerText = ttmRatios.pe_ratio || '-';
-  document.getElementById('rBookValue').innerText = ttmRatios.book_value ? `₹ ${ttmRatios.book_value}` : '-';
-  document.getElementById('rDivYield').innerText = ttmRatios.dividend_yield ? `${ttmRatios.dividend_yield} %` : '0.00 %';
-  document.getElementById('rRoce').innerText = ttmRatios.roce ? `${ttmRatios.roce} %` : '-';
-  document.getElementById('rRoe').innerText = ttmRatios.roe ? `${ttmRatios.roe} %` : '-';
-  document.getElementById('rFaceValue').innerText = `₹ ${formatNumber(company.face_value)}`;
+  const hdrPrice = document.getElementById('compHeaderPrice');
+  if (hdrPrice) hdrPrice.innerText = `₹ ${formatNumber(company.current_price)}`;
+
+  // Top 12 Ratios (4x3 Matrix with '—' null placeholders)
+  document.getElementById('rMarketCap').innerText = company.market_cap ? `₹ ${formatIndianCurrency(company.market_cap)} Cr` : '—';
+  document.getElementById('rCurrentPrice').innerText = company.current_price ? `₹ ${formatNumber(company.current_price)}` : '—';
+  document.getElementById('rHighLow').innerText = company.high_52w && company.low_52w ? `₹ ${formatNumber(company.high_52w)} / ${formatNumber(company.low_52w)}` : '—';
+  document.getElementById('rPe').innerText = ttmRatios.pe_ratio ?? '—';
+  document.getElementById('rBookValue').innerText = ttmRatios.book_value ? `₹ ${ttmRatios.book_value}` : '—';
+  document.getElementById('rDivYield').innerText = ttmRatios.dividend_yield !== null && ttmRatios.dividend_yield !== undefined ? `${ttmRatios.dividend_yield} %` : '—';
+  document.getElementById('rRoce').innerText = ttmRatios.roce !== null && ttmRatios.roce !== undefined ? `${ttmRatios.roce} %` : '—';
+  document.getElementById('rRoe').innerText = ttmRatios.roe !== null && ttmRatios.roe !== undefined ? `${ttmRatios.roe} %` : '—';
+  document.getElementById('rFaceValue').innerText = company.face_value ? `₹ ${formatNumber(company.face_value)}` : '—';
+  const elDebtEq = document.getElementById('rDebtEq');
+  if (elDebtEq) elDebtEq.innerText = ttmRatios.debt_to_equity ?? '—';
+  const latestSh = shareholding && shareholding.length > 0 ? shareholding[shareholding.length - 1] : null;
+  const elPromoter = document.getElementById('rPromoter');
+  if (elPromoter) elPromoter.innerText = latestSh && latestSh.promoter_holding !== undefined ? `${parseFloat(latestSh.promoter_holding).toFixed(2)} %` : '—';
+  const elPeg = document.getElementById('rPeg');
+  if (elPeg) elPeg.innerText = ttmRatios.peg_ratio ?? '—';
 
   // Operational KPIs Widget (Banks GNPA, Aviation RASK, Telecom ARPU, Retail SSSG)
   const kpiGrid = document.getElementById('compKpiGrid');
@@ -622,13 +692,8 @@ function renderCompanyView(data) {
   document.getElementById('peerSectorName').innerText = company.sector;
   const peerBody = document.getElementById('peerTableBody');
   peerBody.innerHTML = '';
-  // Add current company first
-  const currentPeerRow = createPeerRow(ttmRatios, true);
-  peerBody.appendChild(currentPeerRow);
-
-  peers.forEach((p) => {
-    peerBody.appendChild(createPeerRow(p, false));
-  });
+  // Peer Comparison Table with Pinned Industry Median Row
+  renderPeerComparisonTable(ttmRatios, peers);
 
   // Quarterly Results Table
   renderFinancialTable('quarterlyTable', quarterlyStatements, [
@@ -761,19 +826,88 @@ function updateDcfModel() {
   }
 }
 
+function renderPeerComparisonTable(selfRow, peers) {
+  const peerBody = document.getElementById('peerTableBody');
+  const peerMedianFoot = document.getElementById('peerTableMedian');
+  if (!peerBody) return;
+  peerBody.innerHTML = '';
+
+  const allRows = [
+    { ...selfRow, __isSelf: true },
+    ...(peers || []).map((p) => ({ ...p, __isSelf: false })),
+  ];
+
+  const sorted = [...allRows].sort((a, b) => {
+    const av = a[peerSortState.key];
+    const bv = b[peerSortState.key];
+    if (peerSortState.key === 'name') {
+      return peerSortState.asc
+        ? String(av || '').localeCompare(String(bv || ''))
+        : String(bv || '').localeCompare(String(av || ''));
+    }
+    const an = parseFloat(av);
+    const bn = parseFloat(bv);
+    const aNum = Number.isNaN(an) ? -Infinity : an;
+    const bNum = Number.isNaN(bn) ? -Infinity : bn;
+    return peerSortState.asc ? aNum - bNum : bNum - aNum;
+  });
+
+  sorted.forEach((row) => {
+    peerBody.appendChild(createPeerRow(row, !!row.__isSelf));
+  });
+
+  if (peerMedianFoot && allRows.length > 0) {
+    const medianOf = (field) => {
+      const vals = allRows
+        .map((r) => parseFloat(r[field]))
+        .filter((v) => !Number.isNaN(v))
+        .sort((x, y) => x - y);
+      if (vals.length === 0) return '—';
+      const mid = Math.floor(vals.length / 2);
+      const med = vals.length % 2 !== 0 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2;
+      return med.toFixed(2);
+    };
+    peerMedianFoot.innerHTML = `
+      <tr>
+        <td>Industry Median (${allRows.length} Cos)</td>
+        <td class="mono">${medianOf('current_price')}</td>
+        <td class="mono">${medianOf('pe_ratio')}</td>
+        <td class="mono">${formatIndianCurrency(medianOf('market_cap'))}</td>
+        <td class="mono">${medianOf('dividend_yield')}</td>
+        <td class="mono">${medianOf('roce')}%</td>
+        <td class="mono">${medianOf('roe')}%</td>
+        <td class="mono">${medianOf('opm_percent')}%</td>
+        <td class="mono">${medianOf('debt_to_equity')}</td>
+      </tr>
+    `;
+  }
+}
+
+function sortPeersBy(key) {
+  if (peerSortState.key === key) {
+    peerSortState.asc = !peerSortState.asc;
+  } else {
+    peerSortState.key = key;
+    peerSortState.asc = key === 'name';
+  }
+  if (companyDataCache) {
+    renderPeerComparisonTable(companyDataCache.ttmRatios, companyDataCache.peers);
+  }
+}
+
 function createPeerRow(peer, isSelf) {
   const tr = document.createElement('tr');
-  if (isSelf) tr.style.backgroundColor = 'rgba(34, 197, 94, 0.12)';
+  if (isSelf) tr.style.backgroundColor = 'rgba(59, 130, 246, 0.14)';
   tr.innerHTML = `
-    <td><strong>${peer.name || peer.symbol}</strong> ${isSelf ? ' (This Co)' : ''}</td>
-    <td>${peer.current_price}</td>
-    <td>${peer.pe_ratio || '-'}</td>
-    <td>${formatIndianCurrency(peer.market_cap)}</td>
-    <td>${peer.dividend_yield || '0.00'}</td>
-    <td>${peer.roce ? peer.roce + '%' : '-'}</td>
-    <td>${peer.roe ? peer.roe + '%' : '-'}</td>
-    <td>${peer.opm_percent ? peer.opm_percent + '%' : '-'}</td>
-    <td>${peer.debt_to_equity || '0.00'}</td>
+    <td><strong>${escapeHtml(peer.name || peer.symbol)}</strong> ${isSelf ? '<span class="ticker-badge">THIS CO</span>' : ''}</td>
+    <td class="mono">${peer.current_price ? formatNumber(peer.current_price) : '<span class="null-cell">—</span>'}</td>
+    <td class="mono">${peer.pe_ratio ?? '<span class="null-cell">—</span>'}</td>
+    <td class="mono">${peer.market_cap ? formatIndianCurrency(peer.market_cap) : '<span class="null-cell">—</span>'}</td>
+    <td class="mono">${peer.dividend_yield ?? '<span class="null-cell">—</span>'}</td>
+    <td class="mono">${peer.roce ? peer.roce + '%' : '<span class="null-cell">—</span>'}</td>
+    <td class="mono">${peer.roe ? peer.roe + '%' : '<span class="null-cell">—</span>'}</td>
+    <td class="mono">${peer.opm_percent ? peer.opm_percent + '%' : '<span class="null-cell">—</span>'}</td>
+    <td class="mono">${peer.debt_to_equity ?? '<span class="null-cell">—</span>'}</td>
   `;
   if (!isSelf) {
     tr.style.cursor = 'pointer';
@@ -782,17 +916,18 @@ function createPeerRow(peer, isSelf) {
   return tr;
 }
 
-// Render Matrix Financial Statements with Expandable Drill-Downs
+// Render Matrix Financial Statements with Expandable Drill-Downs & Sticky TTM Highlight
 function renderFinancialTable(tableId, statements, rowDefinitions) {
   const table = document.getElementById(tableId);
   if (!statements || statements.length === 0) {
-    table.innerHTML = '<tr><td>No data reported for this statement.</td></tr>';
+    table.innerHTML = '<tr><td class="null-cell">No data reported for this statement.</td></tr>';
     return;
   }
 
   let html = '<thead><tr><th>Metric (₹ Cr)</th>';
   statements.forEach((s) => {
-    html += `<th>${s.period_name}</th>`;
+    const isTtm = String(s.period_name || '').toUpperCase().includes('TTM');
+    html += `<th class="${isTtm ? 'ttm-col' : ''}">${escapeHtml(s.period_name)}</th>`;
   });
   html += '</tr></thead><tbody>';
 
@@ -800,22 +935,23 @@ function renderFinancialTable(tableId, statements, rowDefinitions) {
     const isExpandable = !!def.isExpandable;
     html += `
       <tr class="${def.bold ? 'row-bold' : ''} ${isExpandable ? 'expandable-row' : ''}" ${isExpandable ? `onclick="toggleSubRows('${tableId}', ${rIdx})"` : ''}>
-        <td>${isExpandable ? '<span style="color:#22c55e; margin-right:4px; font-weight:800; cursor:pointer;">[+]</span> ' : ''}${def.label}</td>
+        <td>${isExpandable ? '<span style="color:#3B82F6; margin-right:4px; font-weight:700; cursor:pointer;">[+]</span> ' : ''}${escapeHtml(def.label)}</td>
     `;
     statements.forEach((s) => {
+      const isTtm = String(s.period_name || '').toUpperCase().includes('TTM');
       const val = s[def.key];
-      const displayVal = val !== null && val !== undefined ? formatIndianCurrency(val) : '-';
-      html += `<td>${displayVal}</td>`;
+      const displayVal = val !== null && val !== undefined ? formatIndianCurrency(val) : '<span class="null-cell">—</span>';
+      html += `<td class="${isTtm ? 'ttm-col' : ''}">${displayVal}</td>`;
     });
     html += '</tr>';
 
     // Sub-Rows
     if (def.subRows) {
       def.subRows.forEach((subDef) => {
-        html += `<tr class="sub-row sub-row-${tableId}-${rIdx} hidden" style="background: rgba(30, 41, 59, 0.4); font-size: 11px; color: #94a3b8;"><td style="padding-left: 24px;">${subDef.label}</td>`;
+        html += `<tr class="sub-row sub-row-${tableId}-${rIdx} hidden" style="background: #0B0E14; font-size: 11px; color: #94A3B8;"><td style="padding-left: 24px;">${escapeHtml(subDef.label)}</td>`;
         statements.forEach((s) => {
           const sVal = s[subDef.key];
-          const display = sVal !== null && sVal !== undefined ? formatIndianCurrency(sVal) : '-';
+          const display = sVal !== null && sVal !== undefined ? formatIndianCurrency(sVal) : '<span class="null-cell">—</span>';
           html += `<td>${display}</td>`;
         });
         html += '</tr>';
@@ -909,26 +1045,50 @@ function renderShareholdingTable(shareholding) {
 
 function renderDocuments(docs) {
   const container = document.getElementById('documentsGrid');
+  if (!container) return;
   if (!docs || docs.length === 0) {
-    container.innerHTML = '<p class="text-muted">No statutory documents uploaded.</p>';
+    container.innerHTML = '<p class="null-cell">No statutory documents uploaded.</p>';
     return;
   }
-  container.innerHTML = docs
-    .map(
-      (d) => `
-    <div class="doc-card">
-      <div>
-        <span class="doc-badge ${d.category}">${d.category.replace('_', ' ')}</span>
-        <a href="${d.url}" target="_blank" class="doc-title">${d.title}</a>
-      </div>
-      <div class="doc-footer">
-        <span>Filing Date: ${d.date}</span>
-        <span>${d.file_size_mb || 2.4} MB 📥</span>
-      </div>
+
+  const col1 = docs.filter((d) => d.category === 'ANNUAL_REPORT');
+  const col2 = docs.filter((d) => d.category === 'INVESTOR_PRESENTATION' || d.category === 'CONCALL_TRANSCRIPT');
+  const col3 = docs.filter((d) => d.category !== 'ANNUAL_REPORT' && d.category !== 'INVESTOR_PRESENTATION' && d.category !== 'CONCALL_TRANSCRIPT');
+
+  const renderCol = (title, items) => `
+    <div class="doc-col-panel">
+      <div class="doc-col-title">${title}</div>
+      ${
+        items.length === 0
+          ? '<div class="null-cell" style="font-size:11px;">—</div>'
+          : items
+              .slice(0, 6)
+              .map(
+                (d) => `
+        <div class="doc-item-row">
+          <a href="${escapeHtml(d.url)}" target="_blank">${escapeHtml(d.title)}</a>
+          <span class="doc-date">${escapeHtml(d.date)}</span>
+        </div>
+      `
+              )
+              .join('')
+      }
     </div>
-  `
-    )
-    .join('');
+  `;
+
+  container.innerHTML =
+    renderCol('Annual Reports', col1) +
+    renderCol('Presentations &amp; Concalls', col2) +
+    renderCol('Announcements &amp; Ratings', col3);
+}
+
+function setChartTimeframe(tf, btnEl) {
+  currentChartTimeframe = tf;
+  document.querySelectorAll('#chartTimeframes .tf-btn').forEach((b) => b.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+  if (companyDataCache) {
+    drawChart(companyDataCache.priceHistory);
+  }
 }
 
 // ========================================================
@@ -944,7 +1104,7 @@ function setChartType(type) {
   }
 }
 
-function drawChart(priceHistory) {
+function drawChart(rawPriceHistory) {
   const canvas = document.getElementById('mainChartCanvas');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
@@ -953,15 +1113,49 @@ function drawChart(priceHistory) {
 
   ctx.clearRect(0, 0, width, height);
 
-  if (!priceHistory || priceHistory.length === 0) {
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillText('No historical price points available', width / 2 - 80, height / 2);
+  if (!rawPriceHistory || rawPriceHistory.length === 0) {
+    ctx.fillStyle = '#64748B';
+    ctx.fillText('No historical price points available', width / 2 - 90, height / 2);
     return;
   }
 
+  const tfLimits = { '1M': 22, '6M': 120, '1Y': 250, '3Y': 750, '5Y': 1250, '10Y': 2500, 'Max': rawPriceHistory.length };
+  const sliceLen = tfLimits[currentChartTimeframe] || rawPriceHistory.length;
+  const priceHistory = rawPriceHistory.slice(-sliceLen);
+
+  // Bind crosshair hover tooltip once
+  if (!canvas.__crosshairBound) {
+    canvas.__crosshairBound = true;
+    const tooltip = document.getElementById('chartCrosshairTooltip');
+    canvas.addEventListener('mousemove', (ev) => {
+      const hist = canvas.__renderedHistory;
+      if (!hist || hist.length === 0 || !tooltip) return;
+      const rect = canvas.getBoundingClientRect();
+      const relX = ((ev.clientX - rect.left) / rect.width) * canvas.width;
+      const padL = 60;
+      const padR = 40;
+      const plotW = canvas.width - padL - padR;
+      const idx = Math.max(0, Math.min(hist.length - 1, Math.floor(((relX - padL) / plotW) * hist.length)));
+      const pt = hist[idx];
+      if (!pt) return;
+      tooltip.classList.remove('hidden');
+      tooltip.style.left = `${Math.min(rect.width - 170, Math.max(8, ev.clientX - rect.left + 12))}px`;
+      tooltip.style.top = `${Math.max(8, ev.clientY - rect.top - 42)}px`;
+      if (currentChartType === 'pe') {
+        tooltip.innerHTML = `${escapeHtml(pt.date)} · P/E: <strong>${pt.pe_ratio ?? '—'}</strong>`;
+      } else {
+        tooltip.innerHTML = `${escapeHtml(pt.date)} · ₹<strong>${formatNumber(pt.close)}</strong> · Del: ${pt.delivery_percentage ?? '—'}%`;
+      }
+    });
+    canvas.addEventListener('mouseleave', () => {
+      document.getElementById('chartCrosshairTooltip')?.classList.add('hidden');
+    });
+  }
+  canvas.__renderedHistory = priceHistory;
+
   const isDark = document.body.classList.contains('theme-dark');
-  const gridColor = isDark ? '#1e293b' : '#e2e8f0';
-  const textColor = isDark ? '#94a3b8' : '#64748b';
+  const gridColor = isDark ? '#1E2638' : '#e2e8f0';
+  const textColor = isDark ? '#94A3B8' : '#64748b';
 
   const padding = { top: 30, right: 40, bottom: 40, left: 60 };
   const plotW = width - padding.left - padding.right;

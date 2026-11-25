@@ -47,6 +47,15 @@ export class PersistentJobQueue {
     return [...this.dlq];
   }
 
+  getStats(): { pending: number; processing: number; completed: number; dlq: number } {
+    return {
+      pending: this.queue.filter((j) => j.status === 'PENDING').length,
+      processing: this.queue.filter((j) => j.status === 'PROCESSING').length,
+      completed: this.queue.filter((j) => j.status === 'COMPLETED').length,
+      dlq: this.dlq.length,
+    };
+  }
+
   private async processNext(): Promise<void> {
     if (this.isProcessing) return;
     const pendingJob = this.queue.find((j) => j.status === 'PENDING');

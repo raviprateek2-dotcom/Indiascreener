@@ -2,6 +2,8 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { checkDatabaseHealth } from '../../db/pool.js';
 import { cache } from '../../cache/redis.js';
+import { getHttpTelemetry } from '../middleware.js';
+import { jobQueue } from '../../worker/queue.js';
 
 export const systemRouter = Router();
 
@@ -39,6 +41,8 @@ systemRouter.get('/ready', async (_req: Request, res: Response) => {
 systemRouter.get('/metrics', (_req: Request, res: Response) => {
   const mem = process.memoryUsage();
   const uptime = process.uptime();
+  const http = getHttpTelemetry();
+  const queue = jobQueue.getStats();
 
   const metrics = `
 # HELP node_process_uptime_seconds Process uptime in seconds.
@@ -56,6 +60,26 @@ node_memory_rss_bytes ${mem.rss}
 # HELP rhea_screener_api_status API Service liveness indicator.
 # TYPE rhea_screener_api_status gauge
 rhea_screener_api_status 1
+
+# HELP rhea_screener_http_requests_total Total HTTP requests processed.
+# TYPE rhea_screener_http_requests_total counter
+rhea_screener_http_requests_total ${http.requestsTotal}
+
+# HELP rhea_screener_http_errors_total Total HTTP 5xx error responses.
+# TYPE rhea_screener_http_errors_total counter
+rhea_screener_http_errors_total ${http.errorsTotal}
+
+# HELP rhea_screener_http_request_duration_ms_sum Cumulative HTTP request duration in ms.
+# TYPE rhea_screener_http_request_duration_ms_sum counter
+rhea_screener_http_request_duration_ms_sum ${http.durationMsSum.toFixed(2)}
+
+# HELP rhea_screener_job_queue_dlq_total Total jobs in Dead-Letter Queue.
+# TYPE rhea_screener_job_queue_dlq_total gauge
+rhea_screener_job_queue_dlq_total ${queue.dlq}
+
+# HELP rhea_screener_job_queue_completed_total Total completed background jobs.
+# TYPE rhea_screener_job_queue_completed_total counter
+rhea_screener_job_queue_completed_total ${queue.completed}
   `.trim();
 
   res.setHeader('Content-Type', 'text/plain; version=0.0.4');

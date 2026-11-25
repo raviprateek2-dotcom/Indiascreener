@@ -40,9 +40,12 @@ describe('Screener API Integration & Compliance Tests', () => {
   it('GET /metrics emits Prometheus gauge metrics', async () => {
     const res = await fetch(`${baseUrl}/metrics`);
     expect(res.status).toBe(200);
+    expect(res.headers.get('x-request-id')).toMatch(/^req_/);
     const text = await res.text();
     expect(text).toContain('node_process_uptime_seconds');
     expect(text).toContain('rhea_screener_api_status 1');
+    expect(text).toContain('rhea_screener_http_requests_total');
+    expect(text).toContain('rhea_screener_job_queue_dlq_total');
   });
 
   it('GET /api/v1/companies/search autocomplete returns matching Indian stocks', async () => {

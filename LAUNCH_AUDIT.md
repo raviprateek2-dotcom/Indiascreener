@@ -23,9 +23,9 @@
 | **Gate 1** | Financial Math & Data Integrity | `P0` | **PASS** | `0 P0`, `0 P1` remaining (`G1-01` resolved in Iteration 2). |
 | **Gate 2** | Security & AST Screener Sandboxing | `P0` | **PASS** | `0 P0`, `0 P1` remaining (`G2-01`, `G2-02`, `G2-03` resolved in Iteration 1). |
 | **Gate 3** | Performance & Query Latency | `P1` | **PASS** | `0 P0`, `0 P1` remaining (`G3-01` resolved in Iteration 2). |
-| **Gate 4** | UI/UX Density & Frontend Reliability | `P1` | **NEEDS UPGRADE** | `P1`: `exportScreenCsv()` is a stub `alert()`; unescaped `innerHTML` rendering in client views. |
-| **Gate 5** | Compliance, Observability & Ops | `P1` | **NEEDS UPGRADE** | `P1`: Unstructured `console.log`/`error` instead of JSON logs with `correlationId`; `/metrics` lacks HTTP request counts/latency & job queue stats. |
-| **Gate 6** | Code Quality & Test Coverage | `P2` | **OPEN** | `P2`: `any` types in routes/analytics; need expanded tests for auth, corporate actions, rate limiter, and security headers. |
+| **Gate 4** | UI/UX Density & Frontend Reliability | `P1` | **PASS** | `0 P0`, `0 P1` remaining (`G4-01` resolved in Iteration 3). |
+| **Gate 5** | Compliance, Observability & Ops | `P1` | **PASS** | `0 P0`, `0 P1` remaining (`G5-01` resolved in Iteration 3). |
+| **Gate 6** | Code Quality & Test Coverage | `P2` | **OPEN (`P2`)** | `P2`: Incremental cleanup of `any` types in secondary routes & further unit test expansion for `excelModel`. |
 
 ---
 
@@ -62,14 +62,14 @@
 ### Gate 4 — UI/UX Density & Frontend Reliability
 6. **`[G4-01]` `[P1-Critical]` Stub `exportScreenCsv()` & Unescaped `innerHTML` in `client/app.js`**
    - **Root Cause:** `exportScreenCsv()` only calls `alert(...)` instead of downloading real screener results. Dynamic company names/formulas are interpolated directly into `innerHTML`.
-   - **Fix Applied:** *Pending Iteration 3*
-   - **Verification Proof:** *Pending*
+   - **Fix Applied:** Added `escapeHtml()` helper in `src/screener/client/app.js` and applied it to `renderScreenerResults()`, stored `window.__lastScreenResults`, and replaced the `exportScreenCsv()` stub with RFC-4180 CSV Blob generation & download.
+   - **Verification Proof:** `npm run screener:test` (33/33 passing) & `npx tsc --noEmit` (0 errors).
 
 ### Gate 5 — Compliance, Observability & Ops
 7. **`[G5-01]` `[P1-Critical]` Structured JSON Logging & Prometheus Request/Queue Metrics**
    - **Root Cause:** Server logs plain text strings without correlation IDs; `/metrics` does not expose HTTP request counters, latency histograms/summaries, or job queue depth/DLQ counts.
-   - **Fix Applied:** *Pending Iteration 3*
-   - **Verification Proof:** *Pending*
+   - **Fix Applied:** Added `observabilityMiddleware` & `logStructuredJson()` in `src/screener/server/middleware.ts`, `jobQueue.getStats()` in `src/screener/worker/queue.ts`, mounted telemetry in `app.ts`, and exported `rhea_screener_http_requests_total`, `rhea_screener_http_errors_total`, `rhea_screener_http_request_duration_ms_sum`, `rhea_screener_job_queue_dlq_total`, and `rhea_screener_job_queue_completed_total` in `GET /metrics`.
+   - **Verification Proof:** `tests/screener/api.test.ts` verified `x-request-id` correlation header and Prometheus counters in `/metrics`.
 
 ---
 
@@ -77,3 +77,4 @@
 - **Baseline:** Recorded 31/31 passing tests, 0 TypeScript errors on branch `upgrade/launch-readiness`.
 - **Iteration 1 (Gate 2 Security):** Resolved `G2-01`, `G2-02`, `G2-03`. Verified 32/32 tests passing, 0 TS errors.
 - **Iteration 2 (Gates 1 & 3 Math & Perf):** Resolved `G1-01`, `G3-01`. Verified 33/33 tests passing, 0 TS errors.
+- **Iteration 3 (Gates 4 & 5 Frontend & Observability):** Resolved `G4-01`, `G5-01`. Verified 33/33 tests passing, 0 TS errors. **All Gates 1–5 P0/P1 resolved.**

@@ -5,6 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import {
   correlationIdMiddleware,
+  observabilityMiddleware,
   sebiComplianceMiddleware,
   securityHeadersMiddleware,
   authMiddleware,
@@ -32,6 +33,7 @@ export function createApp() {
 
   // Custom enterprise middleware
   app.use(correlationIdMiddleware);
+  app.use(observabilityMiddleware);
   app.use(securityHeadersMiddleware);
   app.use(sebiComplianceMiddleware);
   app.use(authMiddleware);

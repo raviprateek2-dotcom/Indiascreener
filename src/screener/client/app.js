@@ -1200,7 +1200,18 @@ async function runFormulaQuery() {
   }
 }
 
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function renderScreenerResults(results) {
+  window.__lastScreenResults = Array.isArray(results) ? results : [];
   document.getElementById('resultCount').innerText = results.length;
   const tbody = document.getElementById('screenerResultsBody');
   tbody.innerHTML = '';
@@ -1217,17 +1228,17 @@ function renderScreenerResults(results) {
       navigateTo('company', { symbol: r.symbol });
     };
     tr.innerHTML = `
-      <td><strong>${r.symbol}</strong></td>
-      <td>${r.name}</td>
-      <td>₹${r.current_price}</td>
-      <td>${r.pe_ratio || '-'}</td>
-      <td>₹${formatIndianCurrency(r.market_cap)}</td>
-      <td>${r.roce ? r.roce + '%' : '-'}</td>
-      <td>${r.roe ? r.roe + '%' : '-'}</td>
-      <td>${r.debt_to_equity || '0.00'}</td>
-      <td>${r.sales_growth_5yr ? r.sales_growth_5yr + '%' : '-'}</td>
-      <td>${r.profit_growth_5yr ? r.profit_growth_5yr + '%' : '-'}</td>
-      <td>${r.dividend_yield || '0.00'}%</td>
+      <td><strong>${escapeHtml(r.symbol)}</strong></td>
+      <td>${escapeHtml(r.name)}</td>
+      <td>₹${escapeHtml(r.current_price)}</td>
+      <td>${escapeHtml(r.pe_ratio || '-')}</td>
+      <td>₹${escapeHtml(formatIndianCurrency(r.market_cap))}</td>
+      <td>${r.roce ? escapeHtml(r.roce) + '%' : '-'}</td>
+      <td>${r.roe ? escapeHtml(r.roe) + '%' : '-'}</td>
+      <td>${escapeHtml(r.debt_to_equity || '0.00')}</td>
+      <td>${r.sales_growth_5yr ? escapeHtml(r.sales_growth_5yr) + '%' : '-'}</td>
+      <td>${r.profit_growth_5yr ? escapeHtml(r.profit_growth_5yr) + '%' : '-'}</td>
+      <td>${escapeHtml(r.dividend_yield || '0.00')}%</td>
       <td><button class="btn btn-outline btn-sm">Analyze →</button></td>
     `;
     tbody.appendChild(tr);
@@ -1616,7 +1627,33 @@ async function exportCompanyCsv() {
 }
 
 function exportScreenCsv() {
-  alert('Screen results CSV exported successfully!');
+  const rows = window.__lastScreenResults || [];
+  if (rows.length === 0) {
+    alert('Run a screen query first before exporting CSV.');
+    return;
+  }
+  const headers = ['Symbol', 'Name', 'CMP (Rs)', 'P/E', 'Market Cap (Cr)', 'ROCE (%)', 'ROE (%)', 'Debt/Equity', 'Sales 5Y (%)', 'Profit 5Y (%)', 'Div Yield (%)'];
+  const csvEscape = (val) => {
+    const s = val === null || val === undefined ? '' : String(val);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const lines = [
+    headers.join(','),
+    ...rows.map((r) =>
+      [r.symbol, r.name, r.current_price, r.pe_ratio, r.market_cap, r.roce, r.roe, r.debt_to_equity, r.sales_growth_5yr, r.profit_growth_5yr, r.dividend_yield]
+        .map(csvEscape)
+        .join(',')
+    ),
+  ];
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `rhea_screener_results_${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }
 
 function openDpdpModal() {

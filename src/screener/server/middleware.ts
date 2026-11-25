@@ -42,6 +42,52 @@ export function correlationIdMiddleware(req: Request, res: Response, next: NextF
   next();
 }
 
+// 1b. Structured JSON Logging & Prometheus Request Metrics
+const httpTelemetry = {
+  requestsTotal: 0,
+  errorsTotal: 0,
+  durationMsSum: 0,
+};
+
+export function getHttpTelemetry() {
+  return { ...httpTelemetry };
+}
+
+export function logStructuredJson(level: 'info' | 'warn' | 'error', event: string, data: Record<string, unknown>) {
+  if (process.env.VITEST) return;
+  const line = JSON.stringify({
+    level,
+    event,
+    timestamp: new Date().toISOString(),
+    ...data,
+  });
+  if (level === 'error') {
+    console.error(line);
+  } else {
+    console.log(line);
+  }
+}
+
+export function observabilityMiddleware(req: Request, res: Response, next: NextFunction) {
+  const start = process.hrtime.bigint();
+  res.on('finish', () => {
+    const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
+    httpTelemetry.requestsTotal++;
+    httpTelemetry.durationMsSum += durationMs;
+    if (res.statusCode >= 500) {
+      httpTelemetry.errorsTotal++;
+    }
+    logStructuredJson(res.statusCode >= 500 ? 'error' : 'info', 'http_request', {
+      correlationId: req.correlationId || 'unknown',
+      method: req.method,
+      path: req.originalUrl || req.path,
+      statusCode: res.statusCode,
+      durationMs: Number(durationMs.toFixed(2)),
+    });
+  });
+  next();
+}
+
 // 2. SEBI Compliance Header
 export function sebiComplianceMiddleware(_req: Request, res: Response, next: NextFunction) {
   res.setHeader('x-sebi-disclaimer', 'Non-advisory educational platform under SEBI regulations');

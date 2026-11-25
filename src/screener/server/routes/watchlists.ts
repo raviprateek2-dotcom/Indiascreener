@@ -75,9 +75,17 @@ watchlistsRouter.post('/items', async (req: Request, res: Response) => {
   }
   const companyId = compRes.rows[0].id;
 
-  // Find or create watchlist
+  // Find or verify ownership of watchlist
   let targetWatchlistId = watchlistId;
-  if (!targetWatchlistId) {
+  if (targetWatchlistId) {
+    const ownedWl = await pool.query(
+      `SELECT id FROM watchlists WHERE id = $1 AND user_id = $2`,
+      [targetWatchlistId, userId]
+    );
+    if (ownedWl.rows.length === 0) {
+      return res.status(404).json({ error: 'Watchlist not found.' });
+    }
+  } else {
     const defaultWl = await pool.query(
       `SELECT id FROM watchlists WHERE user_id = $1 ORDER BY id ASC LIMIT 1`,
       [userId]
@@ -93,10 +101,11 @@ watchlistsRouter.post('/items', async (req: Request, res: Response) => {
     }
   }
 
-  await pool.query(
+  const inserted = await pool.query(
     `INSERT INTO watchlist_items (watchlist_id, company_id, notes)
      VALUES ($1, $2, $3)
-     ON CONFLICT (watchlist_id, company_id) DO UPDATE SET notes = EXCLUDED.notes`,
+     ON CONFLICT (watchlist_id, company_id) DO UPDATE SET notes = EXCLUDED.notes
+     RETURNING id`,
     [targetWatchlistId, companyId, notes || '']
   );
 
@@ -104,5 +113,33 @@ watchlistsRouter.post('/items', async (req: Request, res: Response) => {
     symbol: companySymbol,
   });
 
-  return res.status(201).json({ success: true, watchlistId: targetWatchlistId, companyId });
+  return res.status(201).json({ success: true, itemId: inserted.rows[0]?.id, watchlistId: targetWatchlistId, companyId });
+});
+
+// Remove stock from watchlist (scoped strictly to authenticated user's watchlists)
+watchlistsRouter.delete('/items/:id', async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  if (!userId) {
+    return res.status(401).json({ error: 'Authentication required to modify watchlists.' });
+  }
+
+  const itemId = parseInt(String(req.params.id), 10);
+  if (Number.isNaN(itemId)) {
+    return res.status(400).json({ error: 'Valid watchlist item ID is required.' });
+  }
+
+  const deleted = await pool.query(
+    `DELETE FROM watchlist_items wi
+     USING watchlists w
+     WHERE wi.id = $1 AND wi.watchlist_id = w.id AND w.user_id = $2
+     RETURNING wi.id`,
+    [itemId, userId]
+  );
+
+  if (deleted.rows.length === 0) {
+    return res.status(404).json({ error: 'Watchlist item not found.' });
+  }
+
+  await logAuditEvent(userId, 'REMOVE_FROM_WATCHLIST', 'watchlist_item', String(itemId), req);
+  return res.json({ success: true, deletedId: itemId });
 });

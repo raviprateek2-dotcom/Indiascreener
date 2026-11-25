@@ -165,5 +165,8 @@ The following verified `P0`, `P1`, and `P2` items from Section 7 were resolved a
 4. **UI Dual-Theme Readability, Live Delta & Mobile Drawer (`client/index.html`, `style.css`, `app.js`):**
    - Implemented `[data-theme="light"]` + `[data-theme="dark"]` WCAG AA+ tokens, dynamic `#compHeaderDelta` from `priceHistory`, `—` null placeholders across tables, and mobile navigation drawer.
 5. **Lint & Type Hygiene (`tests/screener/api.test.ts`):**
-   - Split `api.test.ts` into 3 focused `describe` blocks, clearing `oxlint`'s `max-lines-per-function` error (`npx oxlint src/screener tests/screener` exits `0` with `0` errors).
+   - Split `api.test.ts` into 3 focused `describe` blocks and updated auth/DPDP/watchlist CRUD (`GET`, `POST /items`, `DELETE /items/:id`) `401` + JWT tests, clearing `oxlint`'s `max-lines-per-function` error (`npx oxlint src/screener tests/screener` exits `0` with `0` errors).
+6. **Stage 0 Verification Results:**
+   - `npx tsc -p tsconfig.json --noEmit`: `0` errors; `npx oxlint src/screener tests/screener`: `0` errors; `npm run screener:test`: `20/20` tests passed; `npm run build:cached`: `3/3` tasks passed.
+   - Live PostgreSQL: `4,250/4,250` companies populated (`42,817` statements, `4,250` MV rows); live server smoke checks verified `/health` (`200`), `/ready` (`200`), `/api/v1/companies/TCS` (`200`), `/api/v1/screener/run` (`200`, `1,822` matches), and `401` on unauthenticated `/api/v1/user/export-data` & `/api/v1/watchlists`.
 

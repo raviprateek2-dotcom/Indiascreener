@@ -3249,4 +3249,14 @@ html[data-theme] .ttm-col {
   html[data-theme] .navbar .nav-links.mobile-open {
     display: flex !important;
   }
+  html[data-theme] .navbar .nav-container {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+  html[data-theme] .search-box {
+    order: 3;
+    flex: 1 1 100%;
+    max-width: 100%;
+  }
 }

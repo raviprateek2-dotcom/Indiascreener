@@ -170,6 +170,23 @@ describe('Auth, RBAC, Watchlists & DPDP Security', () => {
       headers: { Authorization: `Bearer ${login.token}` },
     });
     expect(wlAuth.status).toBe(200);
+
+    const wlDelUnauth = await fetch(`${baseUrl}/api/v1/watchlists/items/1`, { method: 'DELETE' });
+    expect(wlDelUnauth.status).toBe(401);
+
+    const wlAdd = await fetch(`${baseUrl}/api/v1/watchlists/items`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${login.token}` },
+      body: JSON.stringify({ companySymbol: 'INFY', notes: 'Stage 0 test' }),
+    });
+    expect(wlAdd.status).toBe(201);
+    const added = (await wlAdd.json()) as { itemId: number };
+
+    const wlDel = await fetch(`${baseUrl}/api/v1/watchlists/items/${added.itemId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${login.token}` },
+    });
+    expect(wlDel.status).toBe(200);
   });
 
   it('rejects passwordless/wrong-password login, enforces RBAC tiers, and sets HTTP security headers', async () => {

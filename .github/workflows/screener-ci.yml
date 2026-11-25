@@ -52,6 +52,9 @@ jobs:
       - name: Verify TypeScript Types & Strict Contracts
         run: npx tsc -p tsconfig.json --noEmit
 
+      - name: Lint Screener Source & Tests
+        run: npx oxlint src/screener tests/screener
+
       - name: Apply Database Migrations (DDL & Materialized Views)
         env:
           DATABASE_URL: postgresql://sportify_user:SportifySecurePass2026!@localhost:5432/rhea_screener

@@ -139,25 +139,24 @@ export function requireTier(minTier: 'PREMIUM') {
   };
 }
 
-// 5. Bounded In-Memory Token Bucket Rate Limiter (with expired-entry eviction)
-const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+// 5. Bounded In-Memory Token Bucket Rate Limiter (per-instance, with expired-entry eviction)
 const MAX_RATE_LIMIT_ENTRIES = 10000;
 
-function pruneRateLimitMap(now: number) {
-  for (const [key, entry] of rateLimitMap.entries()) {
+function pruneRateLimitMap(map: Map<string, { count: number; resetAt: number }>, now: number) {
+  for (const [key, entry] of map.entries()) {
     if (now > entry.resetAt) {
-      rateLimitMap.delete(key);
+      map.delete(key);
     }
   }
-  // If still above cap after pruning expired entries, evict oldest entries
-  while (rateLimitMap.size >= MAX_RATE_LIMIT_ENTRIES) {
-    const oldestKey = rateLimitMap.keys().next().value;
+  while (map.size >= MAX_RATE_LIMIT_ENTRIES) {
+    const oldestKey = map.keys().next().value;
     if (oldestKey === undefined) break;
-    rateLimitMap.delete(oldestKey);
+    map.delete(oldestKey);
   }
 }
 
 export function rateLimiter(maxPerMinute = 120) {
+  const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
   return (req: Request, res: Response, next: NextFunction): void => {
     const ip = req.ip || req.socket.remoteAddress || 'unknown';
     const now = Date.now();
@@ -165,7 +164,7 @@ export function rateLimiter(maxPerMinute = 120) {
 
     if (!entry || now > entry.resetAt) {
       if (rateLimitMap.size >= MAX_RATE_LIMIT_ENTRIES) {
-        pruneRateLimitMap(now);
+        pruneRateLimitMap(rateLimitMap, now);
       }
       rateLimitMap.set(ip, { count: 1, resetAt: now + 60000 });
       next();

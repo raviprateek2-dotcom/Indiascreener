@@ -46,20 +46,32 @@ export class PersistentJobQueue {
     }
   }
 
-  private async persistJob(job: Job): Promise<void> {
+  private async persistJob(job: Job, insertOnly = false): Promise<void> {
     try {
       await this.ensureJobsTable();
-      await pool.query(
-        `INSERT INTO background_jobs (id, type, payload, attempts, max_attempts, status, error, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-         ON CONFLICT (id) DO UPDATE SET
-           payload = EXCLUDED.payload,
-           attempts = EXCLUDED.attempts,
-           status = EXCLUDED.status,
-           error = EXCLUDED.error,
-           updated_at = EXCLUDED.updated_at`,
-        [job.id, job.type, JSON.stringify(job.data || {}), job.attempts, job.maxAttempts, job.status, job.error || null, job.createdAt, job.updatedAt]
-      );
+      const sql = insertOnly
+        ? `INSERT INTO background_jobs (id, type, payload, attempts, max_attempts, status, error, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+           ON CONFLICT (id) DO NOTHING`
+        : `INSERT INTO background_jobs (id, type, payload, attempts, max_attempts, status, error, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+           ON CONFLICT (id) DO UPDATE SET
+             payload = EXCLUDED.payload,
+             attempts = EXCLUDED.attempts,
+             status = EXCLUDED.status,
+             error = EXCLUDED.error,
+             updated_at = EXCLUDED.updated_at`;
+      await pool.query(sql, [
+        job.id,
+        job.type,
+        JSON.stringify(job.data || {}),
+        job.attempts,
+        job.maxAttempts,
+        job.status,
+        job.error || null,
+        job.createdAt,
+        job.updatedAt,
+      ]);
     } catch {
       // Non-fatal fallback
     }
@@ -77,7 +89,7 @@ export class PersistentJobQueue {
       updatedAt: Date.now(),
     };
     this.queue.push(job);
-    void this.persistJob(job);
+    void this.persistJob(job, true);
     this.processNext();
     return job;
   }

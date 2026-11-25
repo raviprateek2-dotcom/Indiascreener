@@ -193,3 +193,14 @@ The following verified `P0`, `P1`, and `P2` items from Section 7 were resolved a
    - Verified EV/EBITDA, P/E, 5Y CAGR, `CsvJsonFeedAdapter` validation/rejection, `LocalDeterministicAdapter`, 10+ year consolidated & standalone `TCS` statements, and idempotent restated-filing upserts.
    - `npx tsc --noEmit`: `0` errors; `npx oxlint src/screener tests/screener`: `0` errors; `npm run screener:test`: `22/22` passed; `npm run build:cached`: `3/3` passed.
 
+## 12. Stage C Launch Readiness Scorecard (`upgrade/launch-readiness`)
+
+| Gate / Area | Status | Verification Proof |
+| :--- | :---: | :--- |
+| **Static Checks (`tsc` & `oxlint`)** | **PASS** | `npx tsc -p tsconfig.json --noEmit` (`0` errors); `npx oxlint src/screener tests/screener` (`0` errors). |
+| **Test Suite (`vitest`)** | **PASS** | `npm run screener:test` — **4/4 files, 27/27 tests passed** (`goldenDataset`, `formula`, `api`, `loadAndSre`). |
+| **Concurrency, Rate Limit & Queue** | **PASS** | `tests/screener/loadAndSre.test.ts`: 25 concurrent requests in `404ms`, isolated per-instance `rateLimiter` (`429` burst guard), durable PostgreSQL `background_jobs` verified. |
+| **E2E Assets & DPDP Lifecycle** | **PASS** | Verified modular Light/Dark assets (`theme.css`, `core.js`, `company.js`, `screener.js`), `401` unauthenticated guards, and full `register -> export -> delete-account` flow. |
+| **Production Build & Docker/CI** | **PASS** | `npm run build:cached` (`3/3` Turbo tasks), `docker compose config --quiet` (`Exit 0`), `.github/workflows/screener-ci.yml` includes `tsc`, `oxlint`, migrations, `screener:test`, and `docker build`. |
+| **Release Readiness (`main`)** | **READY** | Branch `upgrade/launch-readiness` clean and verified; awaiting explicit user approval before merging to `main`. |
+

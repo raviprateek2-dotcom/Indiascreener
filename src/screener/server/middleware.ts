@@ -192,7 +192,7 @@ export async function logAuditEvent(
   resourceType: string,
   resourceId: string,
   req: Request,
-  metadata: Record<string, any> = {}
+  metadata: Record<string, unknown> = {}
 ) {
   try {
     await pool.query(
@@ -200,7 +200,8 @@ export async function logAuditEvent(
        VALUES ($1, $2, $3, $4, $5, $6)`,
       [userId, action, resourceType, resourceId, req.ip || '127.0.0.1', JSON.stringify(metadata)]
     );
-  } catch (err: any) {
-    console.error('[Audit Log Error]:', err.message);
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error('[Audit Log Error]:', msg);
   }
 }

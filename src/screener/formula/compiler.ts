@@ -10,19 +10,21 @@ import {
 } from './ast.js';
 import { METRIC_WHITELIST } from './metrics.js';
 
+export type SqlParam = string | number | boolean | null;
+
 export interface CompiledQuery {
   whereClause: string;
   sql: string;
   countSql: string;
-  params: any[];
+  params: SqlParam[];
 }
 
 export class ParameterizedSQLCompiler implements ASTVisitor<string> {
-  private params: any[] = [];
+  private params: SqlParam[] = [];
 
   constructor(private paramOffset = 1) {}
 
-  compile(node: ASTNode): { whereClause: string; params: any[] } {
+  compile(node: ASTNode): { whereClause: string; params: SqlParam[] } {
     this.params = [];
     const whereClause = node.accept(this);
     return {

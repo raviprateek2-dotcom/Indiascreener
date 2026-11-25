@@ -170,3 +170,14 @@ The following verified `P0`, `P1`, and `P2` items from Section 7 were resolved a
    - `npx tsc -p tsconfig.json --noEmit`: `0` errors; `npx oxlint src/screener tests/screener`: `0` errors; `npm run screener:test`: `20/20` tests passed; `npm run build:cached`: `3/3` tasks passed.
    - Live PostgreSQL: `4,250/4,250` companies populated (`42,817` statements, `4,250` MV rows); live server smoke checks verified `/health` (`200`), `/ready` (`200`), `/api/v1/companies/TCS` (`200`), `/api/v1/screener/run` (`200`, `1,822` matches), and `401` on unauthenticated `/api/v1/user/export-data` & `/api/v1/watchlists`.
 
+## 10. Stage A Verification Log (`upgrade/launch-readiness`)
+
+1. **Frontend Modularization (`src/screener/client/`):**
+   - Split monolithic `style.css` & `app.js` into [styles/theme.css](file:///d:/Project%203/src/screener/client/styles/theme.css), [js/core.js](file:///d:/Project%203/src/screener/client/js/core.js) (342L), [js/company.js](file:///d:/Project%203/src/screener/client/js/company.js) (813L), and [js/screener.js](file:///d:/Project%203/src/screener/client/js/screener.js) (811L), and removed superseded `app.js`.
+   - Added graceful `401` empty-state recovery in `loadWatchlist()`.
+2. **Type Hygiene & Audit Notes:**
+   - Replaced `: any` annotations across `app.ts`, `middleware.ts`, `redis.ts`, `pool.ts`, and `compiler.ts`.
+   - `npm audit` high-severity advisories (`vite`, `zod`) belong to root `rea-agents` dev/MCP dependencies (not runtime `src/screener/` dependencies); deferred `--force` major upgrades to avoid breaking root `rea-agents` constraints.
+3. **Stage A Verification Results:**
+   - `node --check` on `core.js`, `company.js`, `screener.js`: `0` errors; `npx tsc --noEmit`: `0` errors; `npx oxlint src/screener tests/screener`: `0` errors; `npm run screener:test`: `20/20` passed; `npm run build:cached`: `3/3` passed.
+

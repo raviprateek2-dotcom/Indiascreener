@@ -42,7 +42,7 @@ class CacheService {
     }
   }
 
-  async set(key: string, value: any, ttlSeconds = 300): Promise<void> {
+  async set(key: string, value: unknown, ttlSeconds = 300): Promise<void> {
     if (!this.isConnected || !this.client) return;
     try {
       await this.client.setex(key, ttlSeconds, JSON.stringify(value));

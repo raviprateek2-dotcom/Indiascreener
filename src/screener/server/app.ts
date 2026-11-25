@@ -65,7 +65,7 @@ export function createApp() {
   });
 
   // Global Error Handler
-  app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
+  app.use((err: Error & { status?: number }, req: Request, res: Response, _next: NextFunction) => {
     const correlationId = req.correlationId || 'unknown';
     console.error(`[Unhandled Error] [${correlationId}]:`, err.message);
     res.status(err.status || 500).json({

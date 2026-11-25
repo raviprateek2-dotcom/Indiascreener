@@ -43,8 +43,14 @@ services:
       JWT_SECRET: super_secret_jwt_screener_key_2026_sebi_compliant
       STATEMENT_TIMEOUT_MS: 3000
       SEBI_DISCLAIMER_ENABLED: "true"
+      MARKET_DATA_PROVIDER: local
     ports:
       - "8000:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/ready >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     depends_on:
       postgres:
         condition: service_healthy

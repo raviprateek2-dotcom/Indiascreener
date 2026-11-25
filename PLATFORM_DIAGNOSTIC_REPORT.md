@@ -204,3 +204,14 @@ The following verified `P0`, `P1`, and `P2` items from Section 7 were resolved a
 | **Production Build & Docker/CI** | **PASS** | `npm run build:cached` (`3/3` Turbo tasks), `docker compose config --quiet` (`Exit 0`), `.github/workflows/screener-ci.yml` includes `tsc`, `oxlint`, migrations, `screener:test`, and `docker build`. |
 | **Release Readiness (`main`)** | **READY** | Branch `upgrade/launch-readiness` clean and verified; awaiting explicit user approval before merging to `main`. |
 
+## 13. Stage D Release & Operations Log (`upgrade/launch-readiness`)
+
+1. **Container, Signal & Runtime Hardening (`Dockerfile`, `docker-compose.yml`, `server/app.ts`):**
+   - Removed `.env` baking from `Dockerfile` (runtime-only secret injection), added non-root `appuser`, added `/health` `HEALTHCHECK`, and switched to exec-form `["./node_modules/.bin/tsx", "src/screener/server/app.ts"]` for clean `SIGTERM` delivery.
+   - Added `SIGTERM`/`SIGINT` graceful shutdown in `src/screener/server/app.ts` draining HTTP connections and closing `pg` pool (`10s` force-exit failsafe).
+   - Added `/ready` `healthcheck` to `screener-api` in `docker-compose.yml` and documented `MARKET_DATA_PROVIDER`, `MARKET_DATA_API_URL`, `MARKET_DATA_API_KEY` in `.env.example`.
+2. **Remaining `P2` Backlog Triage (Non-Blocking for Release):**
+   - `oxlint src/screener tests/screener` has 0 errors and 76 non-blocking warnings (`max-lines` in `goldenDataset.ts`/`companiesUniverse.ts`, `complexity` in `lexer.ts`/`core.js:navigateTo`).
+   - Root `npm audit` flags `vite` and `zod` in `rea-agents` root dev/MCP dependencies (not imported by `src/screener/` runtime).
+   - Incremental cleanup of remaining `: any` types in `companies.ts` and `api.test.ts` can be scheduled in a post-release `P2` sprint.
+

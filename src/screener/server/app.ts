@@ -19,6 +19,8 @@ import { exportRouter } from './routes/export.js';
 import { authRouter } from './routes/auth.js';
 import { dpdpRouter } from './routes/dpdp.js';
 import { systemRouter } from './routes/system.js';
+import { pool } from '../db/pool.js';
+import { logStructuredJson } from './middleware.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -81,8 +83,23 @@ export function createApp() {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = parseInt(process.env.PORT || '8000', 10);
   const app = createApp();
-  app.listen(port, () => {
+  const server = app.listen(port, () => {
     console.log(`[Rhea Screener Server] running on http://localhost:${port}`);
     console.log(`[SEBI Compliance Header]: Enabled`);
   });
+
+  const gracefulShutdown = (signal: string) => {
+    logStructuredJson('info', 'server_shutdown_initiated', { signal });
+    server.close(async () => {
+      try {
+        await pool.end();
+      } finally {
+        process.exit(0);
+      }
+    });
+    setTimeout(() => process.exit(1), 10000).unref();
+  };
+
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 }

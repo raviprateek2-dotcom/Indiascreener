@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { GOLDEN_DATASET } from '../../src/screener/ingestion/goldenDataset.js';
-import { calculateFinancialRatios, calculatePiotroskiScore } from '../../src/screener/analytics/ratios.js';
+import {
+  calculateFinancialRatios,
+  calculatePiotroskiScore,
+  adjustValueForCorporateActions,
+} from '../../src/screener/analytics/ratios.js';
 import { generateProsAndCons, SEBI_DISCLAIMER } from '../../src/screener/analytics/prosCons.js';
 import { ExactDecimal } from '../../src/screener/domain/decimal.js';
 
@@ -129,5 +133,22 @@ describe('Golden Dataset Ratios & Exact Decimal Precision Tests', () => {
     // Negative initial value in CAGR: must safely return null
     const cagr = ExactDecimal.safeCAGR('-100', '200', 3);
     expect(cagr).toBeNull();
+  });
+
+  it('adjusts historical EPS and price series accurately for splits and bonuses using ExactDecimal', () => {
+    const actions = [
+      { actionType: 'BONUS', exDate: '2018-05-31', adjustmentFactor: '0.500000' },
+      { actionType: 'SPLIT', exDate: '2022-09-15', adjustmentFactor: '0.200000' },
+      { actionType: 'DIVIDEND', exDate: '2024-01-10', adjustmentFactor: '0.980000' },
+    ];
+
+    // Pre-2018 record gets both BONUS (0.5) and SPLIT (0.2) -> factor 0.1, ignores DIVIDEND
+    expect(adjustValueForCorporateActions('1000.00', '2017-03-31', actions)).toBe('100.00');
+    // Post-2018, pre-2022 record gets only SPLIT (0.2)
+    expect(adjustValueForCorporateActions('500.00', '2020-03-31', actions)).toBe('100.00');
+    // Post-2022 record is unchanged
+    expect(adjustValueForCorporateActions('125.50', '2023-03-31', actions)).toBe('125.50');
+    // Null input returns null safely
+    expect(adjustValueForCorporateActions(null, '2020-03-31', actions)).toBeNull();
   });
 });

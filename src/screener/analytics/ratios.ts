@@ -193,3 +193,36 @@ export function calculatePiotroskiScore(current: FinancialStatementRow, previous
 
   return score;
 }
+
+export interface CorporateActionAdjustment {
+  actionType: 'SPLIT' | 'BONUS' | 'RIGHTS' | 'DIVIDEND' | string;
+  exDate: string;
+  adjustmentFactor: string | number;
+}
+
+/**
+ * Applies cumulative corporate action adjustment factors (SPLIT / BONUS) using ExactDecimal
+ * for records dated strictly before each action's ex-date so historical EPS/prices remain comparable.
+ */
+export function adjustValueForCorporateActions(
+  value: string | number | null | undefined,
+  recordDate: string,
+  actions: CorporateActionAdjustment[]
+): string | null {
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+  let adjusted = ExactDecimal.from(value);
+  for (const action of actions) {
+    if (action.actionType !== 'SPLIT' && action.actionType !== 'BONUS') {
+      continue;
+    }
+    if (action.exDate > recordDate) {
+      const factor = ExactDecimal.from(action.adjustmentFactor);
+      if (factor.isPositive()) {
+        adjusted = adjusted.times(factor);
+      }
+    }
+  }
+  return adjusted.toFixed(2);
+}

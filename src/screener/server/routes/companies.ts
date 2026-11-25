@@ -26,21 +26,26 @@ companiesRouter.get('/search', async (req: Request, res: Response) => {
 
 // Market Benchmark Indices Bar (Nifty 50, Sensex, Bank Nifty, Midcap, Sectoral)
 companiesRouter.get('/market/indices', async (_req: Request, res: Response) => {
-  const statsRes = await pool.query(
-    `SELECT
-       COUNT(*) as total_companies,
-       ROUND(SUM(market_cap)::numeric, 0) as total_mcap,
-       ROUND(AVG(pe_ratio)::numeric, 2) as avg_pe,
-       ROUND(AVG(roce)::numeric, 2) as avg_roce
-     FROM mv_company_ttm_ratios`
-  );
-  const stats = statsRes.rows[0];
+  const cacheKey = 'market:indices:summary';
+  const cached = await cache.get(cacheKey);
+  if (cached) return res.json(cached);
 
-  const indicesRes = await pool.query(
-    `SELECT symbol, name, category, current_value, change_pts, change_pct, pe_ratio, pb_ratio, dividend_yield, high_52w, low_52w
-     FROM market_indices
-     ORDER BY id ASC`
-  );
+  const [statsRes, indicesRes] = await Promise.all([
+    pool.query(
+      `SELECT
+         COUNT(*) as total_companies,
+         ROUND(SUM(market_cap)::numeric, 0) as total_mcap,
+         ROUND(AVG(pe_ratio)::numeric, 2) as avg_pe,
+         ROUND(AVG(roce)::numeric, 2) as avg_roce
+       FROM mv_company_ttm_ratios`
+    ),
+    pool.query(
+      `SELECT symbol, name, category, current_value, change_pts, change_pct, pe_ratio, pb_ratio, dividend_yield, high_52w, low_52w
+       FROM market_indices
+       ORDER BY id ASC`
+    ),
+  ]);
+  const stats = statsRes.rows[0];
 
   const indices = indicesRes.rows.map((r: any) => ({
     symbol: r.symbol,
@@ -58,7 +63,7 @@ companiesRouter.get('/market/indices', async (_req: Request, res: Response) => {
     low52w: parseFloat(r.low_52w),
   }));
 
-  return res.json({
+  const payload = {
     indices: indices.slice(0, 6), // Top 6 for ticker bar
     allIndices: indices,
     marketOverview: {
@@ -70,29 +75,41 @@ companiesRouter.get('/market/indices', async (_req: Request, res: Response) => {
       declines: 1720,
       fiiNetBuyCr: 1245.80,
       diiNetBuyCr: 2180.40,
-    }
-  });
+    },
+  };
+  await cache.set(cacheKey, payload, 120);
+  return res.json(payload);
 });
 
 // All 25+ Broad & Sectoral Indices Hub
 companiesRouter.get('/market/indices/all', async (_req: Request, res: Response) => {
+  const cacheKey = 'market:indices:all';
+  const cached = await cache.get(cacheKey);
+  if (cached) return res.json(cached);
+
   const result = await pool.query(
     `SELECT symbol, name, category, current_value, change_pts, change_pct, pe_ratio, pb_ratio, dividend_yield, high_52w, low_52w
      FROM market_indices
      ORDER BY category ASC, current_value DESC`
   );
-  return res.json({
+  const payload = {
     total: result.rows.length,
     indices: result.rows.map((r: any) => ({
       ...r,
       name: (r.name as string).toUpperCase(),
       displayName: r.name,
     })),
-  });
+  };
+  await cache.set(cacheKey, payload, 120);
+  return res.json(payload);
 });
 
 // 3-Tier Sector & Industry Hierarchy Tree
 companiesRouter.get('/sectors/tree', async (_req: Request, res: Response) => {
+  const cacheKey = 'sectors:tree';
+  const cached = await cache.get(cacheKey);
+  if (cached) return res.json(cached);
+
   const result = await pool.query(
     `SELECT
        COALESCE(macro_sector, 'Other') as macro_sector,
@@ -141,39 +158,66 @@ companiesRouter.get('/sectors/tree', async (_req: Request, res: Response) => {
     sectors: Object.values(node.sectorsMap),
   }));
 
+  await cache.set(cacheKey, formattedTree, 300);
   return res.json(formattedTree);
 });
 
-// Super-Investors Portfolio Tracker (Smart Money)
+// Super-Investors Portfolio Tracker (Smart Money) — Single JOIN query + Redis Cache
 companiesRouter.get('/intel/super-investors', async (_req: Request, res: Response) => {
-  const investorsRes = await pool.query(
-    `SELECT id, name, avatar_url, portfolio_value_cr, num_stocks, style, description
-     FROM super_investors
-     ORDER BY portfolio_value_cr DESC`
+  const cacheKey = 'intel:super-investors';
+  const cached = await cache.get(cacheKey);
+  if (cached) return res.json(cached);
+
+  const joinedRes = await pool.query(
+    `SELECT
+       i.id, i.name, i.avatar_url, i.portfolio_value_cr, i.num_stocks, i.style, i.description,
+       h.holding_percent, h.value_cr, h.change_pct,
+       c.symbol, c.name AS company_name, c.current_price, c.pe_ratio, c.roce
+     FROM super_investors i
+     LEFT JOIN super_investor_holdings h ON h.investor_id = i.id
+     LEFT JOIN mv_company_ttm_ratios c ON c.company_id = h.company_id
+     ORDER BY i.portfolio_value_cr DESC, h.value_cr DESC NULLS LAST`
   );
 
-  const investorsWithHoldings = await Promise.all(
-    investorsRes.rows.map(async (inv: any) => {
-      const holdingsRes = await pool.query(
-        `SELECT h.holding_percent, h.value_cr, h.change_pct, c.symbol, c.name, c.current_price, c.pe_ratio, c.roce
-         FROM super_investor_holdings h
-         JOIN mv_company_ttm_ratios c ON c.company_id = h.company_id
-         WHERE h.investor_id = $1
-         ORDER BY h.value_cr DESC`,
-        [inv.id]
-      );
-      return {
-        ...inv,
-        holdings: holdingsRes.rows,
-      };
-    })
-  );
+  const investorMap = new Map<number, any>();
+  for (const row of joinedRes.rows) {
+    if (!investorMap.has(row.id)) {
+      investorMap.set(row.id, {
+        id: row.id,
+        name: row.name,
+        avatar_url: row.avatar_url,
+        portfolio_value_cr: row.portfolio_value_cr,
+        num_stocks: row.num_stocks,
+        style: row.style,
+        description: row.description,
+        holdings: [],
+      });
+    }
+    if (row.symbol) {
+      investorMap.get(row.id).holdings.push({
+        holding_percent: row.holding_percent,
+        value_cr: row.value_cr,
+        change_pct: row.change_pct,
+        symbol: row.symbol,
+        name: row.company_name,
+        current_price: row.current_price,
+        pe_ratio: row.pe_ratio,
+        roce: row.roce,
+      });
+    }
+  }
 
+  const investorsWithHoldings = Array.from(investorMap.values());
+  await cache.set(cacheKey, investorsWithHoldings, 300);
   return res.json(investorsWithHoldings);
 });
 
 // Bulk & Block Deals Feed (> ₹10 Cr)
 companiesRouter.get('/intel/bulk-deals', async (_req: Request, res: Response) => {
+  const cacheKey = 'intel:bulk-deals';
+  const cached = await cache.get(cacheKey);
+  if (cached) return res.json(cached);
+
   const result = await pool.query(
     `SELECT b.id, b.deal_date, b.client_name, b.deal_type, b.quantity, b.trade_price, b.value_cr, c.symbol, c.name, c.current_price
      FROM bulk_block_deals b
@@ -181,11 +225,16 @@ companiesRouter.get('/intel/bulk-deals', async (_req: Request, res: Response) =>
      ORDER BY b.deal_date DESC, b.value_cr DESC
      LIMIT 50`
   );
+  await cache.set(cacheKey, result.rows, 180);
   return res.json(result.rows);
 });
 
 // Sector Analysis & Summary Metrics
 companiesRouter.get('/sectors/summary', async (_req: Request, res: Response) => {
+  const cacheKey = 'sectors:summary';
+  const cached = await cache.get(cacheKey);
+  if (cached) return res.json(cached);
+
   const result = await pool.query(
     `SELECT
        sector,
@@ -198,41 +247,60 @@ companiesRouter.get('/sectors/summary', async (_req: Request, res: Response) => 
      GROUP BY sector
      ORDER BY total_market_cap DESC`
   );
+  await cache.set(cacheKey, result.rows, 300);
   return res.json(result.rows);
 });
 
-// Full Sector Listing with top companies
+// Full Sector Listing with top companies — Single Window Function Query + Redis Cache
 companiesRouter.get('/sectors/all', async (_req: Request, res: Response) => {
-  const sectorsRes = await pool.query(
-    `SELECT
-       sector,
-       COUNT(*) as company_count,
-       ROUND(SUM(market_cap)::numeric, 2) as total_market_cap,
-       ROUND(AVG(pe_ratio)::numeric, 2) as avg_pe,
-       ROUND(AVG(roce)::numeric, 2) as avg_roce,
-       ROUND(AVG(roe)::numeric, 2) as avg_roe
-     FROM mv_company_ttm_ratios
-     GROUP BY sector
-     ORDER BY total_market_cap DESC`
-  );
+  const cacheKey = 'sectors:all';
+  const cached = await cache.get(cacheKey);
+  if (cached) return res.json(cached);
 
-  const sectorsWithTop = await Promise.all(
-    sectorsRes.rows.map(async (sec) => {
-      const topComps = await pool.query(
-        `SELECT symbol, name, current_price, market_cap, pe_ratio, roce
+  const [sectorsRes, topCompsRes] = await Promise.all([
+    pool.query(
+      `SELECT
+         sector,
+         COUNT(*) as company_count,
+         ROUND(SUM(market_cap)::numeric, 2) as total_market_cap,
+         ROUND(AVG(pe_ratio)::numeric, 2) as avg_pe,
+         ROUND(AVG(roce)::numeric, 2) as avg_roce,
+         ROUND(AVG(roe)::numeric, 2) as avg_roe
+       FROM mv_company_ttm_ratios
+       GROUP BY sector
+       ORDER BY total_market_cap DESC`
+    ),
+    pool.query(
+      `SELECT sector, symbol, name, current_price, market_cap, pe_ratio, roce
+       FROM (
+         SELECT sector, symbol, name, current_price, market_cap, pe_ratio, roce,
+                ROW_NUMBER() OVER (PARTITION BY sector ORDER BY market_cap DESC NULLS LAST) AS rn
          FROM mv_company_ttm_ratios
-         WHERE sector = $1
-         ORDER BY market_cap DESC
-         LIMIT 5`,
-        [sec.sector]
-      );
-      return {
-        ...sec,
-        topCompanies: topComps.rows,
-      };
-    })
-  );
+       ) ranked
+       WHERE rn <= 5
+       ORDER BY sector, market_cap DESC NULLS LAST`
+    ),
+  ]);
 
+  const topBySector = new Map<string, any[]>();
+  for (const row of topCompsRes.rows) {
+    if (!topBySector.has(row.sector)) topBySector.set(row.sector, []);
+    topBySector.get(row.sector)!.push({
+      symbol: row.symbol,
+      name: row.name,
+      current_price: row.current_price,
+      market_cap: row.market_cap,
+      pe_ratio: row.pe_ratio,
+      roce: row.roce,
+    });
+  }
+
+  const sectorsWithTop = sectorsRes.rows.map((sec) => ({
+    ...sec,
+    topCompanies: topBySector.get(sec.sector) || [],
+  }));
+
+  await cache.set(cacheKey, sectorsWithTop, 300);
   return res.json(sectorsWithTop);
 });
 
@@ -366,88 +434,81 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
   }
   const company = compRes.rows[0];
 
-  // 2. Fetch Materialized TTM Ratios
-  const ratioRes = await pool.query(
-    `SELECT * FROM mv_company_ttm_ratios WHERE symbol = $1`,
-    [symbol]
-  );
+  // 2–11. Fetch all company detail facets in parallel (eliminates 10x sequential round-trip latency)
+  const [
+    ratioRes,
+    annualsRes,
+    quartersRes,
+    shareholdingRes,
+    corpActionsRes,
+    docsRes,
+    insiderRes,
+    priceRes,
+    peersRes,
+    kpisRes,
+  ] = await Promise.all([
+    pool.query(`SELECT * FROM mv_company_ttm_ratios WHERE symbol = $1`, [symbol]),
+    pool.query(
+      `SELECT * FROM financial_statements
+       WHERE company_id = $1 AND statement_type = 'annual' AND reporting_type = $2
+       ORDER BY period_end ASC`,
+      [company.id, reportingType]
+    ),
+    pool.query(
+      `SELECT * FROM financial_statements
+       WHERE company_id = $1 AND statement_type = 'quarterly' AND reporting_type = $2
+       ORDER BY period_end ASC`,
+      [company.id, reportingType]
+    ),
+    pool.query(
+      `SELECT * FROM shareholding_patterns
+       WHERE company_id = $1
+       ORDER BY quarter_end ASC`,
+      [company.id]
+    ),
+    pool.query(
+      `SELECT * FROM corporate_actions
+       WHERE company_id = $1
+       ORDER BY ex_date DESC`,
+      [company.id]
+    ),
+    pool.query(
+      `SELECT * FROM documents_and_filings
+       WHERE company_id = $1
+       ORDER BY date DESC`,
+      [company.id]
+    ),
+    pool.query(
+      `SELECT * FROM insider_trades
+       WHERE company_id = $1
+       ORDER BY date DESC`,
+      [company.id]
+    ),
+    pool.query(
+      `SELECT date, open, high, low, close, volume, delivery_volume, delivery_percentage, pe_ratio
+       FROM price_history
+       WHERE company_id = $1
+       ORDER BY date ASC`,
+      [company.id]
+    ),
+    pool.query(
+      `SELECT company_id, symbol, name, current_price, pe_ratio, market_cap, dividend_yield, roce, roe, opm_percent, debt_to_equity
+       FROM mv_company_ttm_ratios
+       WHERE sector = $1 AND company_id != $2
+       ORDER BY market_cap DESC
+       LIMIT 8`,
+      [company.sector, company.id]
+    ),
+    pool.query(
+      `SELECT metric_name, metric_value, unit, period_end
+       FROM operational_kpis
+       WHERE company_id = $1
+       ORDER BY id ASC`,
+      [company.id]
+    ),
+  ]);
+
   const ttmRatios = ratioRes.rows[0] || {};
-
-  // 3. Fetch 10+ Year Annual Financial Statements
-  const annualsRes = await pool.query(
-    `SELECT * FROM financial_statements
-     WHERE company_id = $1 AND statement_type = 'annual' AND reporting_type = $2
-     ORDER BY period_end ASC`,
-    [company.id, reportingType]
-  );
-
-  // 4. Fetch Quarterly Financial Statements
-  const quartersRes = await pool.query(
-    `SELECT * FROM financial_statements
-     WHERE company_id = $1 AND statement_type = 'quarterly' AND reporting_type = $2
-     ORDER BY period_end ASC`,
-    [company.id, reportingType]
-  );
-
-  // 5. Fetch Shareholding Pattern
-  const shareholdingRes = await pool.query(
-    `SELECT * FROM shareholding_patterns
-     WHERE company_id = $1
-     ORDER BY quarter_end ASC`,
-    [company.id]
-  );
-
-  // 6. Fetch Corporate Actions
-  const corpActionsRes = await pool.query(
-    `SELECT * FROM corporate_actions
-     WHERE company_id = $1
-     ORDER BY ex_date DESC`,
-    [company.id]
-  );
-
-  // 7. Fetch Documents & Filings
-  const docsRes = await pool.query(
-    `SELECT * FROM documents_and_filings
-     WHERE company_id = $1
-     ORDER BY date DESC`,
-    [company.id]
-  );
-
-  // 8. Fetch Insider Trades
-  const insiderRes = await pool.query(
-    `SELECT * FROM insider_trades
-     WHERE company_id = $1
-     ORDER BY date DESC`,
-    [company.id]
-  );
-
-  // 9. Fetch Historical Price Series (last 120 days)
-  const priceRes = await pool.query(
-    `SELECT date, open, high, low, close, volume, delivery_volume, delivery_percentage, pe_ratio
-     FROM price_history
-     WHERE company_id = $1
-     ORDER BY date ASC`,
-    [company.id]
-  );
-
-  // 10. Fetch Peer Comparison Table
-  const peersRes = await pool.query(
-    `SELECT company_id, symbol, name, current_price, pe_ratio, market_cap, dividend_yield, roce, roe, opm_percent, debt_to_equity
-     FROM mv_company_ttm_ratios
-     WHERE sector = $1 AND company_id != $2
-     ORDER BY market_cap DESC
-     LIMIT 8`,
-    [company.sector, company.id]
-  );
-
-  // 11. Fetch Sector-Specific Operational KPIs (Banks, Airlines, Retail, Telecom, etc.)
-  const kpisRes = await pool.query(
-    `SELECT metric_name, metric_value, unit, period_end
-     FROM operational_kpis
-     WHERE company_id = $1
-     ORDER BY id ASC`,
-    [company.id]
-  );
 
   // 12. Compute 10-12 Year Historical Financial Ratios Matrix (Debtor Days, Inventory Days, CCC, ROA, ROCE)
   const historicalRatios = annualsRes.rows.map((ann: any) => {

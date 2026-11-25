@@ -20,9 +20,9 @@
 
 | Gate | Dimension | Priority | Status | Open Blockers / Criticals |
 | :--- | :--- | :---: | :---: | :--- |
-| **Gate 1** | Financial Math & Data Integrity | `P0` | **NEEDS UPGRADE** | `P1`: Corporate action adjustments (`corporate_actions`) not applied to historical EPS/price series in `analytics/ratios.ts`. |
+| **Gate 1** | Financial Math & Data Integrity | `P0` | **PASS** | `0 P0`, `0 P1` remaining (`G1-01` resolved in Iteration 2). |
 | **Gate 2** | Security & AST Screener Sandboxing | `P0` | **PASS** | `0 P0`, `0 P1` remaining (`G2-01`, `G2-02`, `G2-03` resolved in Iteration 1). |
-| **Gate 3** | Performance & Query Latency | `P1` | **FAIL (`P1`)** | `P1`: 11 sequential DB queries in `GET /companies/:symbol`; N+1 queries in `/sectors/all` and `/intel/super-investors`; hot market/sector endpoints uncached in Redis. |
+| **Gate 3** | Performance & Query Latency | `P1` | **PASS** | `0 P0`, `0 P1` remaining (`G3-01` resolved in Iteration 2). |
 | **Gate 4** | UI/UX Density & Frontend Reliability | `P1` | **NEEDS UPGRADE** | `P1`: `exportScreenCsv()` is a stub `alert()`; unescaped `innerHTML` rendering in client views. |
 | **Gate 5** | Compliance, Observability & Ops | `P1` | **NEEDS UPGRADE** | `P1`: Unstructured `console.log`/`error` instead of JSON logs with `correlationId`; `/metrics` lacks HTTP request counts/latency & job queue stats. |
 | **Gate 6** | Code Quality & Test Coverage | `P2` | **OPEN** | `P2`: `any` types in routes/analytics; need expanded tests for auth, corporate actions, rate limiter, and security headers. |
@@ -50,14 +50,14 @@
 ### Gate 1 — Financial Math & Data Integrity
 4. **`[G1-01]` `[P1-Critical]` Corporate Action Adjustment Engine Missing**
    - **Root Cause:** `corporate_actions` rows (`adjustment_factor`) are stored in PostgreSQL and returned in `GET /:symbol`, but no `ExactDecimal` adjustment utility normalizes historical EPS/price series across splits/bonuses.
-   - **Fix Applied:** *Pending Iteration 2*
-   - **Verification Proof:** *Pending*
+   - **Fix Applied:** Added `adjustValueForCorporateActions()` using `ExactDecimal` in `src/screener/analytics/ratios.ts`, applying cumulative `SPLIT` & `BONUS` factors strictly for records before `exDate`.
+   - **Verification Proof:** `tests/screener/goldenDataset.test.ts` verified cumulative split+bonus adjustments, dividend exclusion, and null safety.
 
 ### Gate 3 — Performance & Query Latency
 5. **`[G3-01]` `[P1-Critical]` Sequential DB Queries & N+1 Loops in `companies.ts`**
    - **Root Cause:** `GET /:symbol` executes 11 sequential `await pool.query(...)` calls on cache miss. `/sectors/all` and `/intel/super-investors` execute per-row queries inside `Promise.all(rows.map(...))`, and market/sector endpoints bypass Redis.
-   - **Fix Applied:** *Pending Iteration 2*
-   - **Verification Proof:** *Pending*
+   - **Fix Applied:** Parallelized all 10 facet queries in `GET /:symbol` via `Promise.all()`, replaced N+1 queries in `/intel/super-investors` (`LEFT JOIN`) and `/sectors/all` (`ROW_NUMBER()` window function), and added Redis caching (`120s-300s` TTL) to `/market/indices`, `/market/indices/all`, `/sectors/tree`, `/sectors/summary`, `/sectors/all`, `/intel/super-investors`, and `/intel/bulk-deals`.
+   - **Verification Proof:** `npx tsc -p tsconfig.json --noEmit` exited `0`; `npm run screener:test` passed 33/33 tests.
 
 ### Gate 4 — UI/UX Density & Frontend Reliability
 6. **`[G4-01]` `[P1-Critical]` Stub `exportScreenCsv()` & Unescaped `innerHTML` in `client/app.js`**
@@ -76,3 +76,4 @@
 ## Iteration History
 - **Baseline:** Recorded 31/31 passing tests, 0 TypeScript errors on branch `upgrade/launch-readiness`.
 - **Iteration 1 (Gate 2 Security):** Resolved `G2-01`, `G2-02`, `G2-03`. Verified 32/32 tests passing, 0 TS errors.
+- **Iteration 2 (Gates 1 & 3 Math & Perf):** Resolved `G1-01`, `G3-01`. Verified 33/33 tests passing, 0 TS errors.

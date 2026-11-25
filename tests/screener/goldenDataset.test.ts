@@ -7,6 +7,7 @@ import {
 } from '../../src/screener/analytics/ratios.js';
 import { generateProsAndCons, SEBI_DISCLAIMER } from '../../src/screener/analytics/prosCons.js';
 import { ExactDecimal } from '../../src/screener/domain/decimal.js';
+import { CsvJsonFeedAdapter, LocalDeterministicAdapter } from '../../src/screener/ingestion/marketAdapter.js';
 
 describe('Golden Dataset Ratios & Exact Decimal Precision Tests', () => {
   it('verifies TCS FY24 audited financial ratios match hand-calculated benchmark values', () => {
@@ -150,5 +151,57 @@ describe('Golden Dataset Ratios & Exact Decimal Precision Tests', () => {
     expect(adjustValueForCorporateActions('125.50', '2023-03-31', actions)).toBe('125.50');
     // Null input returns null safely
     expect(adjustValueForCorporateActions(null, '2020-03-31', actions)).toBeNull();
+  });
+});
+
+describe('Multi-Year Valuation & Market Adapter Validation', () => {
+  it('validates EV/EBITDA, P/E, 5Y CAGR and rejects malformed ticks in CsvJsonFeedAdapter', async () => {
+    const tcsData = GOLDEN_DATASET.find(d => d.company.symbol === 'TCS')!;
+    const latestAnnual = tcsData.annuals.find(a => a.fiscalYear === 2024)!;
+    const annual5YrAgo = tcsData.annuals.find(a => a.fiscalYear === 2018)!;
+
+    const ratios = calculateFinancialRatios({
+      currentPrice: tcsData.company.currentPrice.toString(),
+      sharesOutstanding: tcsData.company.sharesOutstanding.toString(),
+      marketCap: tcsData.company.marketCap.toString(),
+      latestAnnual: {
+        companyId: 1, statementType: 'annual', reportingType: 'consolidated', fiscalYear: 2024,
+        periodEnd: latestAnnual.periodEnd, periodName: latestAnnual.periodName,
+        sales: latestAnnual.sales.toString(), expenses: latestAnnual.expenses.toString(),
+        operatingProfit: latestAnnual.operatingProfit.toString(), opmPercent: latestAnnual.opmPercent.toString(),
+        profitBeforeTax: latestAnnual.profitBeforeTax.toString(),
+        netProfit: latestAnnual.netProfit.toString(), eps: latestAnnual.eps.toString(),
+        equityCapital: latestAnnual.equityCapital.toString(), reserves: latestAnnual.reserves.toString(),
+        borrowings: latestAnnual.borrowings.toString(), depreciation: latestAnnual.depreciation.toString(),
+        source: 'BSE_XBRL', isRestated: false
+      },
+      annual5YrAgo: {
+        companyId: 1, statementType: 'annual', reportingType: 'consolidated', fiscalYear: 2018,
+        periodEnd: annual5YrAgo.periodEnd, periodName: annual5YrAgo.periodName,
+        sales: annual5YrAgo.sales.toString(), expenses: annual5YrAgo.expenses.toString(),
+        operatingProfit: annual5YrAgo.operatingProfit.toString(), opmPercent: annual5YrAgo.opmPercent.toString(),
+        profitBeforeTax: annual5YrAgo.profitBeforeTax.toString(),
+        netProfit: annual5YrAgo.netProfit.toString(), eps: annual5YrAgo.eps.toString(),
+        source: 'BSE_XBRL', isRestated: false
+      }
+    });
+
+    expect(Number(ratios.peRatio)).toBeGreaterThan(20);
+    expect(Number(ratios.evToEbitda)).toBeGreaterThan(15);
+    expect(ratios.salesGrowth5Yr).toBeDefined();
+
+    const local = new LocalDeterministicAdapter();
+    expect(local.isConfigured()).toBe(true);
+    const localTicks = await local.fetchDailyTicks(['TCS', 'INFY']);
+    expect(localTicks.length).toBe(2);
+
+    const feed = new CsvJsonFeedAdapter([
+      { symbol: 'tcs', priceDeltaPercent: 1.25, volume: 2000000, deliveryPercent: 52.4 }
+    ]);
+    const parsed = await feed.fetchDailyTicks(['TCS']);
+    expect(parsed[0]?.symbol).toBe('TCS');
+
+    expect(() => CsvJsonFeedAdapter.validateTick({ symbol: 'BAD$SYM', priceDeltaPercent: 1, volume: 10, deliveryPercent: 50 })).toThrow();
+    expect(() => CsvJsonFeedAdapter.validateTick({ symbol: 'TCS', priceDeltaPercent: 99, volume: 10, deliveryPercent: 50 })).toThrow();
   });
 });

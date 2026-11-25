@@ -213,11 +213,11 @@ export async function seedFullIndianUniverse(): Promise<void> {
     console.log(`[FullUniverse]: Seeded batch ${Math.floor(i / chunkSize) + 1} of ${Math.ceil(companiesToInsert.length / chunkSize)}...`);
   }
 
-  // 1B. Populate baseline 5-year annual + 4-quarter financials, shareholding, and 30d prices for all non-golden companies
-  console.log('[FullUniverse]: Populating baseline financials, shareholding & price history for full universe...');
+  // 1B. Populate 10+ Year Annual (Consolidated & Standalone), 12-Quarter, Shareholding, Price History & Documents
+  console.log('[FullUniverse]: Populating 10+ year historical depth across full universe...');
   const ingestClient = await pool.connect();
   try {
-    await ingestClient.query('SET statement_timeout = 60000');
+    await ingestClient.query('SET statement_timeout = 90000');
     await ingestClient.query(`
     INSERT INTO financial_statements (
       company_id, statement_type, reporting_type, fiscal_year, period_end, period_name,
@@ -229,43 +229,41 @@ export async function seedFullIndianUniverse(): Promise<void> {
       cf_operating, cf_investing, cf_financing, cf_net, source
     )
     SELECT
-      c.id, 'annual', 'consolidated', y.fy,
+      c.id, 'annual', r.rep_type, y.fy,
       make_date(y.fy, 3, 31), 'Mar ' || y.fy,
-      ROUND((GREATEST(c.market_cap * 0.45, 10) * POWER(1.11, y.fy - 2024))::numeric, 2),
-      ROUND((GREATEST(c.market_cap * 0.36, 8) * POWER(1.10, y.fy - 2024))::numeric, 2),
-      ROUND((GREATEST(c.market_cap * 0.18, 4) * POWER(1.10, y.fy - 2024))::numeric, 2),
-      ROUND((GREATEST(c.market_cap * 0.10, 2) * POWER(1.10, y.fy - 2024))::numeric, 2),
-      ROUND((GREATEST(c.market_cap * 0.08, 2) * POWER(1.10, y.fy - 2024))::numeric, 2),
-      ROUND((GREATEST(c.market_cap * 0.09, 2) * POWER(1.12, y.fy - 2024))::numeric, 2),
+      ROUND((GREATEST(c.market_cap * 0.45 * r.scale, 10) * POWER(1.11, y.fy - 2024))::numeric, 2),
+      ROUND((GREATEST(c.market_cap * 0.36 * r.scale, 8) * POWER(1.10, y.fy - 2024))::numeric, 2),
+      ROUND((GREATEST(c.market_cap * 0.18 * r.scale, 4) * POWER(1.10, y.fy - 2024))::numeric, 2),
+      ROUND((GREATEST(c.market_cap * 0.10 * r.scale, 2) * POWER(1.10, y.fy - 2024))::numeric, 2),
+      ROUND((GREATEST(c.market_cap * 0.08 * r.scale, 2) * POWER(1.10, y.fy - 2024))::numeric, 2),
+      ROUND((GREATEST(c.market_cap * 0.09 * r.scale, 2) * POWER(1.12, y.fy - 2024))::numeric, 2),
       20.00,
-      ROUND((GREATEST(c.market_cap * 0.005, 0.2))::numeric, 2),
-      CASE WHEN c.id % 50 = 0 THEN 0.00 ELSE ROUND((GREATEST(c.market_cap * 0.008, 0.2))::numeric, 2) END,
-      ROUND((GREATEST(c.market_cap * 0.015, 0.5))::numeric, 2),
-      ROUND((GREATEST(c.market_cap * 0.072, 1.5) * POWER(1.12, y.fy - 2024))::numeric, 2),
-      ROUND((GREATEST(c.market_cap * 0.018, 0.4) * POWER(1.12, y.fy - 2024))::numeric, 2),
+      ROUND((GREATEST(c.market_cap * 0.005 * r.scale, 0.2))::numeric, 2),
+      CASE WHEN c.id % 50 = 0 THEN 0.00 ELSE ROUND((GREATEST(c.market_cap * 0.008 * r.scale, 0.2))::numeric, 2) END,
+      ROUND((GREATEST(c.market_cap * 0.015 * r.scale, 0.5))::numeric, 2),
+      ROUND((GREATEST(c.market_cap * 0.072 * r.scale, 1.5) * POWER(1.12, y.fy - 2024))::numeric, 2),
+      ROUND((GREATEST(c.market_cap * 0.018 * r.scale, 0.4) * POWER(1.12, y.fy - 2024))::numeric, 2),
       25.00,
-      CASE WHEN c.id % 100 = 0 AND y.fy = 2024 THEN -12.50 ELSE ROUND((GREATEST(c.market_cap * 0.054, 1.1) * POWER(1.12, y.fy - 2024))::numeric, 2) END,
-      CASE WHEN c.id % 100 = 0 AND y.fy = 2024 THEN -1.25 ELSE ROUND((GREATEST(c.current_price * 0.042, 0.5) * POWER(1.12, y.fy - 2024))::numeric, 2) END,
+      CASE WHEN c.id % 100 = 0 AND y.fy = 2024 THEN -12.50 ELSE ROUND((GREATEST(c.market_cap * 0.054 * r.scale, 1.1) * POWER(1.12, y.fy - 2024))::numeric, 2) END,
+      CASE WHEN c.id % 100 = 0 AND y.fy = 2024 THEN -1.25 ELSE ROUND((GREATEST(c.current_price * 0.042 * r.scale, 0.5) * POWER(1.12, y.fy - 2024))::numeric, 2) END,
       ROUND(GREATEST(c.shares_outstanding * c.face_value, 5)::numeric, 2),
-      ROUND(GREATEST(c.market_cap * 0.28, 10)::numeric, 2),
-      CASE WHEN c.id % 50 = 0 THEN 0.00 ELSE ROUND(GREATEST(c.market_cap * 0.08, 1)::numeric, 2) END,
-      ROUND(GREATEST(c.market_cap * 0.06, 2)::numeric, 2),
-      ROUND(GREATEST(c.market_cap * 0.43, 18)::numeric, 2),
-      ROUND(GREATEST(c.market_cap * 0.22, 8)::numeric, 2),
-      ROUND(GREATEST(c.market_cap * 0.06, 2)::numeric, 2),
-      ROUND(GREATEST(c.market_cap * 0.15, 8)::numeric, 2),
-      ROUND(GREATEST(c.market_cap * 0.43, 18)::numeric, 2),
-      ROUND((GREATEST(c.market_cap * 0.058, 1.2) * POWER(1.11, y.fy - 2024))::numeric, 2),
-      ROUND((GREATEST(c.market_cap * 0.025, 0.5) * -1)::numeric, 2),
-      ROUND((GREATEST(c.market_cap * 0.015, 0.2) * -1)::numeric, 2),
-      ROUND((GREATEST(c.market_cap * 0.018, 0.4))::numeric, 2),
+      ROUND(GREATEST(c.market_cap * 0.28 * r.scale, 10)::numeric, 2),
+      CASE WHEN c.id % 50 = 0 THEN 0.00 ELSE ROUND(GREATEST(c.market_cap * 0.08 * r.scale, 1)::numeric, 2) END,
+      ROUND(GREATEST(c.market_cap * 0.06 * r.scale, 2)::numeric, 2),
+      ROUND(GREATEST(c.market_cap * 0.43 * r.scale, 18)::numeric, 2),
+      ROUND(GREATEST(c.market_cap * 0.22 * r.scale, 8)::numeric, 2),
+      ROUND(GREATEST(c.market_cap * 0.06 * r.scale, 2)::numeric, 2),
+      ROUND(GREATEST(c.market_cap * 0.15 * r.scale, 8)::numeric, 2),
+      ROUND(GREATEST(c.market_cap * 0.43 * r.scale, 18)::numeric, 2),
+      ROUND((GREATEST(c.market_cap * 0.058 * r.scale, 1.2) * POWER(1.11, y.fy - 2024))::numeric, 2),
+      ROUND((GREATEST(c.market_cap * 0.025 * r.scale, 0.5) * -1)::numeric, 2),
+      ROUND((GREATEST(c.market_cap * 0.015 * r.scale, 0.2) * -1)::numeric, 2),
+      ROUND((GREATEST(c.market_cap * 0.018 * r.scale, 0.4))::numeric, 2),
       'SYNTHETIC_UNIVERSE'
     FROM companies c
-    CROSS JOIN (VALUES (2019), (2020), (2021), (2022), (2023), (2024)) AS y(fy)
-    WHERE NOT EXISTS (
-      SELECT 1 FROM financial_statements fs WHERE fs.company_id = c.id AND fs.statement_type = 'annual'
-    )
-    ON CONFLICT DO NOTHING;
+    CROSS JOIN (VALUES (2014), (2015), (2016), (2017), (2018), (2019), (2020), (2021), (2022), (2023), (2024)) AS y(fy)
+    CROSS JOIN (VALUES ('consolidated', 1.00), ('standalone', 0.88)) AS r(rep_type, scale)
+    ON CONFLICT (company_id, statement_type, reporting_type, period_end) DO NOTHING;
   `);
 
     await ingestClient.query(`
@@ -275,30 +273,30 @@ export async function seedFullIndianUniverse(): Promise<void> {
       profit_before_tax, tax_percent, net_profit, eps, source
     )
     SELECT
-      c.id, 'quarterly', 'consolidated', 2024,
+      c.id, 'quarterly', r.rep_type, EXTRACT(YEAR FROM q.pend)::int,
       q.pend, q.pname,
-      ROUND((GREATEST(c.market_cap * 0.115, 2.5))::numeric, 2),
-      ROUND((GREATEST(c.market_cap * 0.092, 2.0))::numeric, 2),
-      ROUND((GREATEST(c.market_cap * 0.023, 0.5))::numeric, 2),
+      ROUND((GREATEST(c.market_cap * 0.115 * r.scale, 2.5))::numeric, 2),
+      ROUND((GREATEST(c.market_cap * 0.092 * r.scale, 2.0))::numeric, 2),
+      ROUND((GREATEST(c.market_cap * 0.023 * r.scale, 0.5))::numeric, 2),
       20.00,
-      CASE WHEN c.id % 50 = 0 THEN 0.00 ELSE ROUND((GREATEST(c.market_cap * 0.002, 0.05))::numeric, 2) END,
-      ROUND((GREATEST(c.market_cap * 0.004, 0.1))::numeric, 2),
-      ROUND((GREATEST(c.market_cap * 0.018, 0.4))::numeric, 2),
+      CASE WHEN c.id % 50 = 0 THEN 0.00 ELSE ROUND((GREATEST(c.market_cap * 0.002 * r.scale, 0.05))::numeric, 2) END,
+      ROUND((GREATEST(c.market_cap * 0.004 * r.scale, 0.1))::numeric, 2),
+      ROUND((GREATEST(c.market_cap * 0.018 * r.scale, 0.4))::numeric, 2),
       25.00,
-      CASE WHEN c.id % 100 = 0 THEN -3.10 ELSE ROUND((GREATEST(c.market_cap * 0.0135, 0.3))::numeric, 2) END,
-      CASE WHEN c.id % 100 = 0 THEN -0.31 ELSE ROUND((GREATEST(c.current_price * 0.0105, 0.12))::numeric, 2) END,
+      CASE WHEN c.id % 100 = 0 THEN -3.10 ELSE ROUND((GREATEST(c.market_cap * 0.0135 * r.scale, 0.3))::numeric, 2) END,
+      CASE WHEN c.id % 100 = 0 THEN -0.31 ELSE ROUND((GREATEST(c.current_price * 0.0105 * r.scale, 0.12))::numeric, 2) END,
       'SYNTHETIC_UNIVERSE'
     FROM companies c
     CROSS JOIN (VALUES
-      ('2023-12-31'::date, 'Dec 2023'),
-      ('2024-03-31'::date, 'Mar 2024'),
-      ('2024-06-30'::date, 'Jun 2024'),
-      ('2024-09-30'::date, 'Sep 2024')
+      ('2021-12-31'::date, 'Dec 2021'), ('2022-03-31'::date, 'Mar 2022'),
+      ('2022-06-30'::date, 'Jun 2022'), ('2022-09-30'::date, 'Sep 2022'),
+      ('2022-12-31'::date, 'Dec 2022'), ('2023-03-31'::date, 'Mar 2023'),
+      ('2023-06-30'::date, 'Jun 2023'), ('2023-09-30'::date, 'Sep 2023'),
+      ('2023-12-31'::date, 'Dec 2023'), ('2024-03-31'::date, 'Mar 2024'),
+      ('2024-06-30'::date, 'Jun 2024'), ('2024-09-30'::date, 'Sep 2024')
     ) AS q(pend, pname)
-    WHERE NOT EXISTS (
-      SELECT 1 FROM financial_statements fs WHERE fs.company_id = c.id AND fs.statement_type = 'quarterly'
-    )
-    ON CONFLICT DO NOTHING;
+    CROSS JOIN (VALUES ('consolidated', 1.00), ('standalone', 0.88)) AS r(rep_type, scale)
+    ON CONFLICT (company_id, statement_type, reporting_type, period_end) DO NOTHING;
   `);
 
     await ingestClient.query(`
@@ -310,11 +308,35 @@ export async function seedFullIndianUniverse(): Promise<void> {
       c.id, q.qend, q.qname,
       54.50, CASE WHEN c.id % 25 = 0 THEN 4.20 ELSE 0.00 END, 14.20, 12.80, 0.25, 18.25, 145000
     FROM companies c
-    CROSS JOIN (VALUES ('2024-06-30'::date, 'Jun 2024'), ('2024-09-30'::date, 'Sep 2024')) AS q(qend, qname)
-    WHERE NOT EXISTS (
-      SELECT 1 FROM shareholding_patterns sp WHERE sp.company_id = c.id
+    CROSS JOIN (VALUES
+      ('2023-12-31'::date, 'Dec 2023'),
+      ('2024-03-31'::date, 'Mar 2024'),
+      ('2024-06-30'::date, 'Jun 2024'),
+      ('2024-09-30'::date, 'Sep 2024')
+    ) AS q(qend, qname)
+    ON CONFLICT (company_id, quarter_end) DO NOTHING;
+  `);
+
+    // 10-year weekly price series for top 60 companies (supports 1M..10Y..Max timeframes) + 30d recent for all
+    await ingestClient.query(`
+    INSERT INTO price_history (
+      company_id, date, open, high, low, close, volume, delivery_volume, delivery_percentage, pe_ratio
     )
-    ON CONFLICT DO NOTHING;
+    SELECT
+      c.id,
+      ('2014-10-01'::date + (w.wk * 14)),
+      ROUND((c.current_price * (0.35 + (w.wk * 0.0025)))::numeric, 2),
+      ROUND((c.current_price * (0.36 + (w.wk * 0.0025)))::numeric, 2),
+      ROUND((c.current_price * (0.34 + (w.wk * 0.0025)))::numeric, 2),
+      ROUND((c.current_price * (0.355 + (w.wk * 0.0025)))::numeric, 2),
+      350000 + (w.wk * 1500),
+      165000 + (w.wk * 700),
+      48.00,
+      24.50
+    FROM companies c
+    CROSS JOIN generate_series(0, 260) AS w(wk)
+    WHERE c.id <= 60
+    ON CONFLICT (company_id, date) DO NOTHING;
   `);
 
     await ingestClient.query(`
@@ -338,6 +360,21 @@ export async function seedFullIndianUniverse(): Promise<void> {
       SELECT 1 FROM price_history ph WHERE ph.company_id = c.id
     )
     ON CONFLICT DO NOTHING;
+  `);
+
+    await ingestClient.query(`
+    INSERT INTO documents_and_filings (company_id, category, title, date, url, file_size_mb)
+    SELECT
+      c.id,
+      'ANNUAL_REPORT',
+      c.symbol || ' Annual Report FY2024 (Statutory Filing)',
+      '2024-06-15'::date,
+      'https://www.bseindia.com/stock-share-price/' || lower(c.symbol),
+      4.20
+    FROM companies c
+    WHERE NOT EXISTS (
+      SELECT 1 FROM documents_and_filings d WHERE d.company_id = c.id
+    );
   `);
   } finally {
     await ingestClient.query('RESET statement_timeout').catch(() => undefined);

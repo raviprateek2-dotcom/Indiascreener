@@ -5,6 +5,7 @@ import path from 'path';
 import type http from 'http';
 import { createApp } from '../../src/screener/server/app.js';
 import { generateMultiTabExcelModel } from '../../src/screener/worker/excelModel.js';
+import { upsertFundamentalsWithProvenance } from '../../src/screener/ingestion/marketAdapter.js';
 
 let server: http.Server;
 let baseUrl = '';
@@ -97,6 +98,12 @@ describe('System, Market Directory & Company Analysis APIs', () => {
     expect(data.forensicScorecard.piotroskiScore).toBeGreaterThanOrEqual(5);
     expect(data.reverseDcf.implied5YrCagrPercent).toBeDefined();
     expect(data.historicalRatios.length).toBeGreaterThanOrEqual(5);
+    expect(data.annualStatements.length).toBeGreaterThanOrEqual(10);
+
+    const standaloneRes = await fetch(`${baseUrl}/api/v1/companies/TCS?reporting=standalone`);
+    expect(standaloneRes.status).toBe(200);
+    const standalone = (await standaloneRes.json()) as { annualStatements: unknown[] };
+    expect(standalone.annualStatements.length).toBeGreaterThanOrEqual(10);
   });
 
   it('Market indices, 3-tier sector tree, super-investors, and bulk deals endpoints return valid data', async () => {
@@ -315,5 +322,48 @@ describe('AST Screener & Async Export Workers', () => {
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('Idempotent Market Ingestion & Provenance', () => {
+  it('idempotently upserts fundamentals with provenance metadata and restatement flag', async () => {
+    const res1 = await upsertFundamentalsWithProvenance({
+      symbol: 'TCS',
+      statementType: 'annual',
+      reportingType: 'standalone',
+      fiscalYear: 2013,
+      periodEnd: '2013-03-31',
+      periodName: 'Mar 2013',
+      sales: '62989.00',
+      expenses: '44900.00',
+      operatingProfit: '18089.00',
+      opmPercent: '28.72',
+      profitBeforeTax: '17500.00',
+      netProfit: '13917.00',
+      eps: '38.45',
+      source: 'BSE_XBRL_TEST',
+      isRestated: false,
+    });
+    expect(res1.isRestated).toBe(false);
+
+    const res2 = await upsertFundamentalsWithProvenance({
+      symbol: 'TCS',
+      statementType: 'annual',
+      reportingType: 'standalone',
+      fiscalYear: 2013,
+      periodEnd: '2013-03-31',
+      periodName: 'Mar 2013',
+      sales: '63010.00',
+      expenses: '44900.00',
+      operatingProfit: '18110.00',
+      opmPercent: '28.74',
+      profitBeforeTax: '17520.00',
+      netProfit: '13940.00',
+      eps: '38.51',
+      source: 'NSE_RESTATED_TEST',
+      isRestated: true,
+    });
+    expect(res2.isRestated).toBe(true);
+    expect(res2.companyId).toBe(res1.companyId);
   });
 });

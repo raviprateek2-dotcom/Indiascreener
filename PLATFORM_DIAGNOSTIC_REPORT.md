@@ -181,3 +181,15 @@ The following verified `P0`, `P1`, and `P2` items from Section 7 were resolved a
 3. **Stage A Verification Results:**
    - `node --check` on `core.js`, `company.js`, `screener.js`: `0` errors; `npx tsc --noEmit`: `0` errors; `npx oxlint src/screener tests/screener`: `0` errors; `npm run screener:test`: `20/20` passed; `npm run build:cached`: `3/3` passed.
 
+## 11. Stage B Verification Log (`upgrade/launch-readiness`)
+
+1. **10+ Year Historical Financial, Chart & Ownership Depth (`ingestion/fullUniverse.ts`):**
+   - Expanded seeded/full-universe data to **11 fiscal years (`2014–2024`)** of both `consolidated` and `standalone` annual statements, **12 quarterly statements** (`Dec 2021`–`Sep 2024`), **4 quarters** of shareholding patterns, **10-year weekly price history** for primary companies (`id <= 60`) + 30-day daily prices for all 4,250 companies, and baseline `documents_and_filings`.
+   - Refreshed `mv_company_ttm_ratios` cleanly after ingestion.
+2. **Pluggable Market Data Adapter & Idempotent Ingestion (`ingestion/marketAdapter.ts`, `sync.ts`):**
+   - Added `MarketDataAdapter` interface with `LocalDeterministicAdapter` (zero-config fallback), `CsvJsonFeedAdapter` (strict tick schema validation), and `HttpProviderAdapter` (graceful fallback when `MARKET_DATA_API_KEY` is unset).
+   - Implemented `upsertFundamentalsWithProvenance()` and `upsertCorporateAction()` with `ON CONFLICT` idempotency, `source`/`ingested_at`/`is_restated` provenance, Redis `SCAN` invalidation, and `mv_company_ttm_ratios` refresh.
+3. **Golden Dataset & Ingestion Tests (`goldenDataset.test.ts`, `api.test.ts`):**
+   - Verified EV/EBITDA, P/E, 5Y CAGR, `CsvJsonFeedAdapter` validation/rejection, `LocalDeterministicAdapter`, 10+ year consolidated & standalone `TCS` statements, and idempotent restated-filing upserts.
+   - `npx tsc --noEmit`: `0` errors; `npx oxlint src/screener tests/screener`: `0` errors; `npm run screener:test`: `22/22` passed; `npm run build:cached`: `3/3` passed.
+

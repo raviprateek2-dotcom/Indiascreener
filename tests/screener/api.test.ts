@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { createApp } from '../../src/screener/server/app.js';
+import { generateMultiTabExcelModel } from '../../src/screener/worker/excelModel.js';
 import type http from 'http';
 
 describe('Screener API Integration & Compliance Tests', () => {
@@ -315,5 +319,26 @@ describe('Screener API Integration & Compliance Tests', () => {
       body: JSON.stringify({ symbol: 'TCS' }),
     });
     expect(proAllowed.status).toBe(202);
+  });
+
+  it('Gate 6 Quality: generateMultiTabExcelModel emits 5 SpreadsheetML worksheets and rejects unknown symbols', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rhea-excel-'));
+    try {
+      const filePath = await generateMultiTabExcelModel('TCS', tmpDir);
+      expect(fs.existsSync(filePath)).toBe(true);
+      const xml = fs.readFileSync(filePath, 'utf8');
+      expect(xml).toContain('ss:Name="Executive Summary"');
+      expect(xml).toContain('ss:Name="Income Statement"');
+      expect(xml).toContain('ss:Name="Balance Sheet"');
+      expect(xml).toContain('ss:Name="Cash Flows &amp; Ratios"');
+      expect(xml).toContain('ss:Name="DCF Valuation Model"');
+      expect(xml).toContain('Tata Consultancy Services');
+
+      await expect(generateMultiTabExcelModel('NONEXISTENT_XYZ_999', tmpDir)).rejects.toThrow(
+        /not found/
+      );
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

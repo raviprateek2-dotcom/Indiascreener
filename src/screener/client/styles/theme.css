@@ -1631,6 +1631,15 @@ html[data-theme] .navbar {
   background: linear-gradient(135deg, rgba(11, 18, 32, 0.96) 0%, rgba(15, 118, 110, 0.90) 100%) !important;
   border-bottom: 1px solid rgba(45, 212, 191, 0.30) !important;
 }
+html[data-theme] .navbar .nav-container {
+  justify-content: center !important;
+  gap: 28px !important;
+}
+@media (max-width: 960px) {
+  html[data-theme] .navbar .nav-container {
+    justify-content: space-between !important;
+  }
+}
 html[data-theme] .navbar .brand-name {
   color: #FFFFFF !important;
 }

@@ -74,7 +74,10 @@ body::before {
 
 /* Header & 5-Item MegaMenu */
 .site-header { background: linear-gradient(135deg, rgba(11, 18, 32, 0.96) 0%, rgba(15, 118, 110, 0.90) 100%); border-bottom: 1px solid rgba(45, 212, 191, 0.30); position: sticky; top: 0; z-index: 100; }
-.header-inner { max-width: 1320px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; position: relative; }
+.header-inner { max-width: 1320px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; justify-content: center; gap: 28px; position: relative; }
+@media (max-width: 960px) {
+  .header-inner { justify-content: space-between; }
+}
 .brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: #FFFFFF; font-weight: 800; font-size: 18px; letter-spacing: -0.02em; }
 .brand span { color: #2DD4BF; }
 .nav-list { display: flex; align-items: center; gap: 4px; list-style: none; margin: 0; padding: 0; }

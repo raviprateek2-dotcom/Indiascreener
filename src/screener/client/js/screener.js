@@ -5,6 +5,7 @@ async function loadHome() {
   loadHomeTopCompanies();
   loadHomeFeaturedScreens();
   loadHomeFeedPreview();
+  loadHomeSectorsGrid();
   renderHomeAlphabetPills();
 }
 
@@ -118,24 +119,80 @@ async function loadHomeFeaturedScreens() {
 
 async function loadHomeFeedPreview() {
   try {
-    const res = await fetch('/api/v1/feed?limit=4');
-    const items = await res.json();
+    const [feedRes, dealsRes] = await Promise.all([
+      fetch('/api/v1/feed?limit=4'),
+      fetch('/api/v1/companies/intel/bulk-deals'),
+    ]);
+    const feedItems = feedRes.ok ? await feedRes.json() : [];
+    const deals = dealsRes.ok ? await dealsRes.json() : [];
     const container = document.getElementById('homeFeedPreview');
-    if (!container || !items) return;
+    if (!container) return;
 
-    container.innerHTML = items
+    const combined = [
+      ...feedItems.slice(0, 3).map((it) => ({
+        type: it.category === 'ANNUAL_REPORT' ? 'Result' : 'Filing',
+        date: String(it.date || '').slice(0, 10),
+        symbol: it.symbol,
+        text: it.title,
+      })),
+      ...deals.slice(0, 3).map((d) => ({
+        type: 'Bulk deal',
+        date: String(d.deal_date || '').slice(0, 10),
+        symbol: d.symbol,
+        text: `${d.client_name} · ${d.deal_type} ₹${formatNumber(d.value_cr)} Cr`,
+      })),
+    ].slice(0, 6);
+
+    if (combined.length === 0) {
+      container.innerHTML = '<p class="table-meta">No recent exchange feed items available.</p>';
+      return;
+    }
+
+    container.innerHTML = combined
       .map(
         (it) => `
-      <div class="feed-item-preview" onclick="navigateTo('company', { symbol: '${it.symbol}' })" style="cursor: pointer;">
-        <span class="feed-sym">${it.symbol}</span>
-        <span class="feed-txt">${it.title}</span>
-        <span class="feed-time">${it.date}</span>
+      <div class="feed-item-row" onclick="navigateTo('company', { symbol: '${escapeHtml(it.symbol)}' })" style="cursor: pointer;">
+        <div>
+          <span class="feed-type-badge">${escapeHtml(it.type)} | ${escapeHtml(it.date)}</span>
+          <strong class="mono">${escapeHtml(it.symbol)}</strong>
+          <span>${escapeHtml(it.text)}</span>
+        </div>
+        <span class="view-all-link">Open →</span>
       </div>
     `
       )
       .join('');
   } catch (err) {
     console.error('Error loading home feed preview', err);
+  }
+}
+
+async function loadHomeSectorsGrid() {
+  const container = document.getElementById('homeSectorsGrid');
+  if (!container) return;
+  try {
+    const res = await fetch('/api/v1/companies/sectors/all');
+    if (!res.ok) return;
+    const sectors = await res.json();
+    const top14 = (Array.isArray(sectors) ? sectors : [])
+      .filter((s) => s.sector && s.company_count > 0)
+      .slice(0, 14);
+    container.innerHTML = top14
+      .map(
+        (s) => `
+      <div class="sector-tile" role="button" tabindex="0" onclick="navigateTo('companies', { sector: '${escapeHtml(s.sector)}' })">
+        <h4>${escapeHtml(s.sector)}</h4>
+        <div class="sector-tile-metrics">
+          <span>${formatNumber(s.company_count)} cos</span>
+          <span>P/E ${s.avg_pe ? Number(s.avg_pe).toFixed(1) : '--'}</span>
+          <span>ROCE ${s.avg_roce ? Number(s.avg_roce).toFixed(1) + '%' : '--'}</span>
+        </div>
+      </div>
+    `
+      )
+      .join('');
+  } catch (err) {
+    console.error('Error loading home sectors grid', err);
   }
 }
 

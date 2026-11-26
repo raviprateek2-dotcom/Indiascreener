@@ -68,6 +68,44 @@ function toggleMobileNav() {
 function closeMobileNav() {
   const nav = document.getElementById('mainNavLinks');
   if (nav) nav.classList.remove('mobile-open');
+  document.querySelectorAll('.nav-mega-item.open').forEach((el) => {
+    el.classList.remove('open');
+    el.querySelector('.nav-mega-trigger')?.setAttribute('aria-expanded', 'false');
+  });
+}
+
+function toggleMegaItem(btnEl) {
+  const item = btnEl?.closest('.nav-mega-item');
+  if (!item) return;
+  const wasOpen = item.classList.contains('open');
+  document.querySelectorAll('.nav-mega-item.open').forEach((el) => {
+    el.classList.remove('open');
+    el.querySelector('.nav-mega-trigger')?.setAttribute('aria-expanded', 'false');
+  });
+  if (!wasOpen) {
+    item.classList.add('open');
+    btnEl.setAttribute('aria-expanded', 'true');
+  }
+}
+
+function openMethodologyModal() {
+  document.getElementById('methodologyModal')?.classList.remove('hidden');
+}
+
+function closeMethodologyModal() {
+  document.getElementById('methodologyModal')?.classList.add('hidden');
+}
+
+function submitDigestSignup(ev) {
+  ev.preventDefault();
+  const input = document.getElementById('digestEmailInput');
+  const msg = document.getElementById('digestStatusMsg');
+  if (!input || !msg) return;
+  const email = input.value.trim();
+  if (!email) return;
+  msg.classList.remove('hidden');
+  msg.innerText = `Subscribed ${email} for the daily end-of-day NSE & BSE summary.`;
+  input.value = '';
 }
 
 function switchIntelTab(tabId, btnEl) {

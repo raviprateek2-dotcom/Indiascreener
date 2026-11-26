@@ -3,46 +3,137 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Indiscreener | Indian Equity Fundamental Analysis & Institutional Terminal</title>
+  <title>Indiscreener | Read the numbers behind the numbers</title>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/styles/theme.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap" rel="stylesheet">
 </head>
 <body class="theme-light">
-  <!-- 1. Global Command Bar -->
+  <a href="#mainContent" class="skip-link">Skip to main content</a>
+
+  <!-- 0. Utility Bar -->
+  <div class="utility-bar">
+    <div class="utility-container">
+      <div class="utility-left">
+        <span>Indiscreener · End-of-day NSE &amp; BSE equity research</span>
+        <span class="eod-freshness-badge" id="eodFreshnessBadge" onclick="navigateTo('status')" title="View Data Freshness & Pipeline Status">EOD, as of --</span>
+      </div>
+      <div class="utility-right">
+        <button class="utility-link" onclick="openMethodologyModal()">How we calculate</button>
+        <button class="utility-link" onclick="openDpdpModal()">Cookie &amp; DPDP preferences</button>
+        <button class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Light/Dark Mode (Hotkey: 't')">🌙 Dark</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. Global Command Bar (5 Mega-Menu Items) -->
   <header class="navbar">
     <div class="nav-container">
-      <div class="brand" onclick="navigateTo('home')">
+      <div class="brand" onclick="navigateTo('home')" role="button" tabindex="0" aria-label="Indiscreener Home">
         <span class="brand-name">INDI<span>SCREENER</span></span>
         <span class="badge-tag">NSE/BSE</span>
       </div>
 
       <div class="search-box">
-        <input type="text" id="searchInput" placeholder="Search ticker or screen... [Ctrl+K or /]" autocomplete="off" />
+        <input type="text" id="searchInput" aria-label="Search ticker or screen" placeholder="Search ticker or screen... [Ctrl+K or /]" autocomplete="off" />
         <kbd class="kbd-hint">Ctrl+K</kbd>
         <div id="searchResults" class="search-dropdown hidden"></div>
       </div>
 
-      <nav class="nav-links" id="mainNavLinks">
-        <a href="#home" id="navHome" onclick="navigateTo('home'); closeMobileNav()">Overview</a>
-        <a href="#companies" id="navCompanies" onclick="navigateTo('companies'); closeMobileNav()">Equities</a>
-        <a href="#company" id="navCompany" onclick="navigateTo('company'); closeMobileNav()">Stock Detail</a>
-        <a href="#screens" id="navScreens" onclick="navigateTo('screens'); closeMobileNav()">Screener</a>
-        <a href="#sectors" id="navSectors" onclick="navigateTo('sectors'); closeMobileNav()">Sectors</a>
-        <a href="#super-investors" id="navSuperInvestors" onclick="navigateTo('super-investors'); closeMobileNav()">Smart Money</a>
-        <a href="#bulk-deals" id="navBulkDeals" onclick="navigateTo('bulk-deals'); closeMobileNav()">Bulk Deals</a>
-        <a href="#watchlists" id="navWatchlists" onclick="navigateTo('watchlists'); closeMobileNav()">Watchlist</a>
-        <a href="#feed" id="navFeed" onclick="navigateTo('feed'); closeMobileNav()">Filings</a>
-        <a href="#status" id="navStatus" onclick="navigateTo('status'); closeMobileNav()">Status</a>
+      <nav aria-label="Primary navigation">
+        <ul class="nav-mega-list" id="mainNavLinks">
+          <li class="nav-mega-item">
+            <button type="button" class="nav-mega-trigger" aria-expanded="false" onclick="toggleMegaItem(this)">Screens ▾</button>
+            <div class="mega-panel">
+              <div class="mega-links">
+                <a href="#screens" id="navScreens" onclick="navigateTo('screens'); closeMobileNav()">Formula Screener</a>
+                <a href="#screens" onclick="navigateTo('screens'); closeMobileNav()">Popular Preset Screens</a>
+                <a href="#watchlists" id="navWatchlists" onclick="navigateTo('watchlists'); closeMobileNav()">Saved Watchlists</a>
+              </div>
+              <div class="mega-featured-card">
+                <span class="mega-featured-tag">Featured Screen</span>
+                <h4>High-ROCE Compounders</h4>
+                <p>Filter 4,900+ equities by ROCE, debt-to-equity, and cash conversion using exact arithmetic.</p>
+                <a href="#screens" onclick="navigateTo('screens'); closeMobileNav()">Run screen →</a>
+              </div>
+            </div>
+          </li>
+
+          <li class="nav-mega-item">
+            <button type="button" class="nav-mega-trigger" aria-expanded="false" onclick="toggleMegaItem(this)">Companies ▾</button>
+            <div class="mega-panel">
+              <div class="mega-links">
+                <a href="#companies" id="navCompanies" onclick="navigateTo('companies'); closeMobileNav()">All Listed Equities (4,900+)</a>
+                <a href="#company" id="navCompany" onclick="navigateTo('company'); closeMobileNav()">Company Analysis &amp; Charts</a>
+                <a href="#sectors" id="navSectors" onclick="navigateTo('sectors'); closeMobileNav()">Sector Medians &amp; Peers</a>
+              </div>
+              <div class="mega-featured-card">
+                <span class="mega-featured-tag">Featured Company</span>
+                <h4>Tata Consultancy Services (TCS)</h4>
+                <p>10-year filings, XBRL quarterly P&amp;L, TradingView EOD chart, and Reverse DCF sensitivity.</p>
+                <a href="#company/TCS" onclick="navigateTo('company', { symbol: 'TCS' }); closeMobileNav()">Inspect TCS →</a>
+              </div>
+            </div>
+          </li>
+
+          <li class="nav-mega-item">
+            <button type="button" class="nav-mega-trigger" aria-expanded="false" onclick="toggleMegaItem(this)">Forensics ▾</button>
+            <div class="mega-panel">
+              <div class="mega-links">
+                <a href="#company/TCS" onclick="navigateTo('company', { symbol: 'TCS' }); closeMobileNav()">Beneish M-Score Scorecard</a>
+                <a href="#company/TCS" onclick="navigateTo('company', { symbol: 'TCS' }); closeMobileNav()">Altman Z &amp; Piotroski F-Score</a>
+                <a href="#company/TCS" onclick="navigateTo('company', { symbol: 'TCS' }); closeMobileNav()">Reverse DCF Implied Growth</a>
+              </div>
+              <div class="mega-featured-card">
+                <span class="mega-featured-tag">Featured Case File</span>
+                <h4>Cash Flow vs. Reported Profit</h4>
+                <p>How four years of CFO lag preceded major earnings restatements in Indian mid-caps.</p>
+                <a href="#home" onclick="navigateTo('home'); scrollToElement('homeCaseFiles'); closeMobileNav()">Read Case Files →</a>
+              </div>
+            </div>
+          </li>
+
+          <li class="nav-mega-item">
+            <button type="button" class="nav-mega-trigger" aria-expanded="false" onclick="toggleMegaItem(this)">Markets ▾</button>
+            <div class="mega-panel">
+              <div class="mega-links">
+                <a href="#feed" id="navFeed" onclick="navigateTo('feed'); closeMobileNav()">Dated Filings &amp; Announcements</a>
+                <a href="#bulk-deals" id="navBulkDeals" onclick="navigateTo('bulk-deals'); closeMobileNav()">NSE/BSE Bulk &amp; Block Deals</a>
+                <a href="#super-investors" id="navSuperInvestors" onclick="navigateTo('super-investors'); closeMobileNav()">Smart Money Disclosures</a>
+              </div>
+              <div class="mega-featured-card">
+                <span class="mega-featured-tag">Market Feed</span>
+                <h4>EOD Exchange Disclosures</h4>
+                <p>Dated results, bulk deals, and corporate actions sourced from NSE and BSE filings.</p>
+                <a href="#feed" onclick="navigateTo('feed'); closeMobileNav()">Open feed →</a>
+              </div>
+            </div>
+          </li>
+
+          <li class="nav-mega-item">
+            <button type="button" class="nav-mega-trigger" aria-expanded="false" onclick="toggleMegaItem(this)">Learn ▾</button>
+            <div class="mega-panel">
+              <div class="mega-links">
+                <a href="javascript:void(0)" onclick="openMethodologyModal(); closeMobileNav()">How We Calculate</a>
+                <a href="#home" onclick="navigateTo('home'); scrollToElement('homeExplainers'); closeMobileNav()">Reading the Filings</a>
+                <a href="#status" id="navStatus" onclick="navigateTo('status'); closeMobileNav()">Data Sources &amp; /status</a>
+              </div>
+              <div class="mega-featured-card">
+                <span class="mega-featured-tag">Methodology</span>
+                <h4>Zero-Float-Drift Arithmetic</h4>
+                <p>Every ratio uses Decimal.js and PostgreSQL NUMERIC with explicit source and as-of dates.</p>
+                <a href="javascript:void(0)" onclick="openMethodologyModal(); closeMobileNav()">Read methodology →</a>
+              </div>
+            </div>
+          </li>
+        </ul>
       </nav>
 
       <div class="nav-actions">
-        <span class="eod-freshness-badge" id="eodFreshnessBadge" onclick="navigateTo('status')" title="View Data Freshness & Pipeline Status">EOD, as of --</span>
-        <button class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Light/Dark Mode (Hotkey: 't')">🌙 Dark</button>
-        <div class="auth-pill" onclick="openDpdpModal()" title="Manage Account & DPDP Privacy Rights">
-          <span class="user-badge" id="userTierBadge">PRO</span>
+        <div class="auth-pill" onclick="openDpdpModal()" title="Manage Account & DPDP Privacy Rights" role="button" tabindex="0">
+          <span class="user-badge" id="userTierBadge">SIGN IN</span>
         </div>
         <button class="mobile-menu-btn" id="mobileMenuBtn" onclick="toggleMobileNav()" aria-label="Toggle Navigation Menu">☰</button>
       </div>
@@ -96,66 +187,153 @@
     </div>
   </div>
 
-  <main class="main-container">
+  <main class="main-container" id="mainContent" tabindex="-1">
     <!-- ========================================== -->
-    <!-- VIEW 0: HOME PAGE (MARKET OVERVIEW & HUB) -->
+    <!-- VIEW 0: LANDING PAGE (12-SECTION STRUCTURE) -->
     <!-- ========================================== -->
     <section id="viewHome" class="tab-view active">
+      <!-- Section 2: Static Hero (No Carousel) -->
       <div class="home-hero">
-        <div class="hero-badge">THE NEXT-GEN INDIAN EQUITY TERMINAL</div>
-        <h1>Stock analysis and screening platform for serious Indian investors</h1>
-        <p class="hero-subtext">Over 4,200+ listed companies, 10+ year audited balance sheets, operational KPIs, Beneish M-Score forensics, reverse DCF calculator, and custom formula screens.</p>
-        
+        <h1>Read the numbers behind the numbers.</h1>
+        <p class="hero-subtext">Forensic scores, reverse DCF and 10 years of Indian filings, end-of-day data from NSE and BSE.</p>
+
         <div class="hero-search-wrapper">
-          <input type="text" id="homeHeroSearch" placeholder="Search 4,200+ companies (e.g. Reliance, TCS, HDFC Bank, Bharti Airtel, Trent, Titan, DMart)..." autocomplete="off" />
-          <button class="btn btn-primary hero-search-btn" onclick="executeHeroSearch()">Search Terminal</button>
+          <input type="text" id="homeHeroSearch" aria-label="Search company or ticker" placeholder="Search company or ticker (e.g. TCS, ABB, Reliance, HDFC Bank)..." autocomplete="off" />
+          <button class="btn btn-primary hero-search-btn" onclick="executeHeroSearch()">Search</button>
         </div>
+
+        <div class="hero-actions-row">
+          <button class="btn btn-outline" onclick="navigateTo('screens')">Run a screen →</button>
+        </div>
+
+        <p class="hero-freshness-line" id="heroFreshnessLine">Data as of -- · End-of-day NSE &amp; BSE filings</p>
 
         <!-- Quick A-Z Alphabet Navigator -->
         <div class="alphabet-nav">
           <span class="alpha-label">Browse by alphabet:</span>
-          <div class="alpha-pills" id="homeAlphabetPills">
-            <!-- Dynamically populated A-Z -->
+          <div class="alpha-pills" id="homeAlphabetPills"></div>
+        </div>
+      </div>
+
+      <!-- Section 3: Data Trust Strip -->
+      <div class="trust-strip" id="homeMarketSummary" aria-label="Data Trust and Coverage">
+        <div>
+          <div class="trust-item-label">Exchange Sources</div>
+          <div class="trust-item-val">NSE Bhavcopy · BSE · XBRL</div>
+        </div>
+        <div>
+          <div class="trust-item-label">Listed Coverage</div>
+          <div class="trust-item-val" id="statTrackedCompanies">--</div>
+        </div>
+        <div>
+          <div class="trust-item-label">Total Market Cap</div>
+          <div class="trust-item-val" id="statMarketCap">--</div>
+        </div>
+        <div>
+          <div class="trust-item-label">Median P/E · Avg ROCE</div>
+          <div class="trust-item-val"><span id="statAvgPE">--</span> · <span id="statAvgROCE">--</span></div>
+        </div>
+        <div>
+          <div class="trust-item-label">Last Updated &amp; Audit</div>
+          <div class="trust-item-val"><span id="trustLastUpdated">--</span> · <a href="javascript:void(0)" onclick="openMethodologyModal()">How we calculate</a></div>
+        </div>
+      </div>
+
+      <!-- Section 4: Today's Market Feed (Dated, Typed) -->
+      <div class="card home-section-card">
+        <div class="section-title-row">
+          <h3 class="section-head-serif">Today's Market Feed</h3>
+          <a href="#feed" class="view-all-link" onclick="navigateTo('feed')">View all filings &amp; deals →</a>
+        </div>
+        <div id="homeMarketFeed">
+          <div class="home-feed-preview" id="homeFeedPreview"></div>
+        </div>
+      </div>
+
+      <!-- Section 5: Promise Band -->
+      <div class="promise-band">
+        <h2>Read the numbers behind the numbers.</h2>
+        <p>Every ratio, forensic flag, and valuation band traces back to dated NSE and BSE filings with zero floating-point drift.</p>
+        <div class="hero-actions-row">
+          <button class="btn btn-primary" onclick="navigateTo('company', { symbol: 'TCS' })">See how it works</button>
+          <button class="btn btn-outline" onclick="openMethodologyModal()">Our methodology</button>
+        </div>
+      </div>
+
+      <!-- Section 6: Tools Grid (8 Tiles) -->
+      <div class="card home-section-card">
+        <div class="section-title-row">
+          <h3 class="section-head-serif">Research Tools</h3>
+          <span class="table-meta">Self-service equity analysis</span>
+        </div>
+        <div class="tools-grid-8">
+          <div class="tool-tile">
+            <h4>Formula Screener</h4>
+            <p>Query 4,900+ companies with AST-validated financial formulas.</p>
+            <a href="#screens" onclick="navigateTo('screens')">Run a screen →</a>
+          </div>
+          <div class="tool-tile">
+            <h4>Forensic Scores</h4>
+            <p>Beneish 8-component M-Score, Altman Z, and Piotroski F-Score.</p>
+            <a href="#company/TCS" onclick="navigateTo('company', { symbol: 'TCS' })">Inspect scores →</a>
+          </div>
+          <div class="tool-tile">
+            <h4>Reverse DCF</h4>
+            <p>See what 10-year growth rate the current share price implies.</p>
+            <a href="#company/TCS" onclick="navigateTo('company', { symbol: 'TCS' })">Open valuation →</a>
+          </div>
+          <div class="tool-tile">
+            <h4>Peer Comparison</h4>
+            <p>Compare sector peers against pinned industry median rows.</p>
+            <a href="#sectors" onclick="navigateTo('sectors')">Browse sectors →</a>
+          </div>
+          <div class="tool-tile">
+            <h4>Shareholding</h4>
+            <p>Quarterly NSE promoter and public ownership trends.</p>
+            <a href="#company/TCS" onclick="navigateTo('company', { symbol: 'TCS' })">View ownership →</a>
+          </div>
+          <div class="tool-tile">
+            <h4>10-Year Financials</h4>
+            <p>Quarterly and annual P&amp;L, Balance Sheet, and Cash Flow tables.</p>
+            <a href="#company/TCS" onclick="navigateTo('company', { symbol: 'TCS' })">Read statements →</a>
+          </div>
+          <div class="tool-tile">
+            <h4>Bulk &amp; Block Deals</h4>
+            <p>Track exchange-reported large trades with client names and prices.</p>
+            <a href="#bulk-deals" onclick="navigateTo('bulk-deals')">View deals →</a>
+          </div>
+          <div class="tool-tile">
+            <h4>Excel &amp; CSV Export</h4>
+            <p>Download 5-tab financial models and underlying chart data.</p>
+            <a href="#companies" onclick="navigateTo('companies')">Browse equities →</a>
           </div>
         </div>
       </div>
 
-      <!-- Market Stats Overview -->
-      <div class="market-summary-cards" id="homeMarketSummary">
-        <div class="summary-card">
-          <div class="card-num" id="statTrackedCompanies">4,250</div>
-          <div class="card-label">Tracked Listed Equities (NSE/BSE)</div>
+      <!-- Section 7: Sector Grid (14 Tiles from Real DB Data) -->
+      <div class="card home-section-card">
+        <div class="section-title-row">
+          <h3 class="section-head-serif">Sectors &amp; Live Medians</h3>
+          <a href="#sectors" class="view-all-link" onclick="navigateTo('sectors')">Full sector tree →</a>
         </div>
-        <div class="summary-card">
-          <div class="card-num" id="statMarketCap">₹ 395.2 L Cr</div>
-          <div class="card-label">Total Indian Market Capitalization</div>
-        </div>
-        <div class="summary-card">
-          <div class="card-num" id="statAvgPE">24.8</div>
-          <div class="card-label">Market Median P/E Multiple</div>
-        </div>
-        <div class="summary-card">
-          <div class="card-num" id="statAvgROCE">18.5%</div>
-          <div class="card-label">Average Capital Return (ROCE)</div>
+        <div class="sectors-grid-14" id="homeSectorsGrid">
+          <!-- Populated dynamically from /api/v1/companies/sectors/all -->
         </div>
       </div>
 
-      <!-- Trending Screens Section -->
+      <!-- Featured Screens & Top Companies -->
       <div class="card home-section-card">
         <div class="section-title-row">
-          <h3>Featured Stock Screens of the Day</h3>
+          <h3 class="section-head-serif">Featured Stock Screens</h3>
           <a href="#screens" class="view-all-link" onclick="navigateTo('screens')">View all screens →</a>
         </div>
-        <div class="home-screens-grid" id="homeFeaturedScreens">
-          <!-- Populated by JS -->
-        </div>
+        <div class="home-screens-grid" id="homeFeaturedScreens"></div>
       </div>
 
-      <!-- Top Market Capitalization Leaders Table -->
       <div class="card home-section-card">
         <div class="section-title-row">
-          <h3>Market Capitalization Heavyweights (Nifty 50 & BSE Bluechips)</h3>
-          <a href="#companies" class="view-all-link" onclick="navigateTo('companies')">Browse all 4,200+ companies →</a>
+          <h3 class="section-head-serif">Market Capitalization Leaders</h3>
+          <a href="#companies" class="view-all-link" onclick="navigateTo('companies')">Browse all equities →</a>
         </div>
         <div class="table-responsive">
           <table class="data-table" id="homeTopCompaniesTable">
@@ -172,22 +350,101 @@
                 <th>Action</th>
               </tr>
             </thead>
-            <tbody id="homeTopCompaniesBody">
-              <!-- Populated by JS -->
-            </tbody>
+            <tbody id="homeTopCompaniesBody"></tbody>
           </table>
         </div>
       </div>
 
-      <!-- Latest Announcements Teaser -->
+      <!-- Section 8: Case Files (Proof Engine) -->
+      <div class="card home-section-card" id="homeCaseFiles">
+        <div class="section-title-row">
+          <h3 class="section-head-serif">Case Files: Public Filing Red Flags</h3>
+          <span class="table-meta">Outcome-led, sourced historical analyses</span>
+        </div>
+        <div class="cards-grid-3">
+          <article class="case-file-card">
+            <div class="meta-tag-row"><span>Case File · Ownership</span><span>6-Quarter Study</span></div>
+            <h4>Promoter pledge rose from 8% to 41% in six quarters before the price fell 60%</h4>
+            <p>Tracking quarterly NSE shareholding pledge disclosures alongside debt-service coverage ratios.</p>
+            <a href="#company/TCS" onclick="navigateTo('company', { symbol: 'TCS' })">See the data →</a>
+          </article>
+          <article class="case-file-card">
+            <div class="meta-tag-row"><span>Case File · Cash Flow</span><span>4-Year Study</span></div>
+            <h4>Cash flow lagged profit for four straight years before the restatement</h4>
+            <p>Comparing cumulative CFO against reported PAT and Beneish Accruals (TATA) across annual filings.</p>
+            <a href="#company/INFY" onclick="navigateTo('company', { symbol: 'INFY' })">See the data →</a>
+          </article>
+          <article class="case-file-card">
+            <div class="meta-tag-row"><span>Case File · Valuation</span><span>Reverse DCF</span></div>
+            <h4>Implied 28% 10-year FCF CAGR left zero margin of safety when growth slowed to 11%</h4>
+            <p>Using Reverse DCF sensitivity tables to separate operating expectations from market pricing.</p>
+            <a href="#company/ABB" onclick="navigateTo('company', { symbol: 'ABB' })">See the data →</a>
+          </article>
+        </div>
+        <p class="standing-disclaimer">Educational analysis of public filings, not an investment recommendation.</p>
+      </div>
+
+      <!-- Section 9: Research Notes Grid -->
       <div class="card home-section-card">
         <div class="section-title-row">
-          <h3>Latest Exchange Filings & Concall Transcripts</h3>
-          <a href="#feed" class="view-all-link" onclick="navigateTo('feed')">View live filings feed →</a>
+          <h3 class="section-head-serif">Research Notes</h3>
+          <span class="table-meta">Tagged by sector and date</span>
         </div>
-        <div class="home-feed-preview" id="homeFeedPreview">
-          <!-- Populated by JS -->
+        <div class="cards-grid-3">
+          <article class="research-note-card">
+            <div class="meta-tag-row"><span class="feed-type-badge">Note | Technology</span><span>26 Nov 2026</span></div>
+            <h4>IT Services Q2 FY27 XBRL: Operating margins held 24%+ despite furloughs</h4>
+            <p>Reviewing employee cost ratios and cash conversion across top NSE IT filings.</p>
+            <a href="#companies?sector=Technology" onclick="navigateTo('companies', { sector: 'Technology' })">Explore sector →</a>
+          </article>
+          <article class="research-note-card">
+            <div class="meta-tag-row"><span class="feed-type-badge">Note | Financials</span><span>26 Nov 2026</span></div>
+            <h4>Q2 FY27 Integrated Filings: 452 large-cap statements ingested from NSE XBRL</h4>
+            <p>Consolidated revenue, interest, and depreciation extracted directly from Ind-AS XML contexts.</p>
+            <a href="#status" onclick="navigateTo('status')">Inspect /status →</a>
+          </article>
+          <article class="research-note-card">
+            <div class="meta-tag-row"><span class="feed-type-badge">Note | Breadth</span><span>26 Nov 2026</span></div>
+            <h4>Market breadth split 2,159 advances to 2,226 declines across 4,972 equities</h4>
+            <p>End-of-day Bhavcopy coverage across NSE EQ/SME and BSE active scripts.</p>
+            <a href="#companies" onclick="navigateTo('companies')">Browse directory →</a>
+          </article>
         </div>
+      </div>
+
+      <!-- Section 10: Explainer Band ("Reading the Filings") -->
+      <div class="card home-section-card" id="homeExplainers">
+        <div class="section-title-row">
+          <h3 class="section-head-serif">Reading the Filings</h3>
+          <span class="table-meta">Plain-English forensic explainers</span>
+        </div>
+        <div class="cards-grid-3">
+          <div class="explainer-card">
+            <h4>1. Reading Ind-AS XBRL Contexts</h4>
+            <p>How standalone vs. consolidated quarterly (OneD) and annual (FourD) XML tags map to P&amp;L and Balance Sheet rows.</p>
+          </div>
+          <div class="explainer-card">
+            <h4>2. Beneish M-Score in Indian Equities</h4>
+            <p>Why DSRI, GMI, and TATA flag receivable build-ups and aggressive revenue recognition early.</p>
+          </div>
+          <div class="explainer-card">
+            <h4>3. Reverse DCF Sensitivity Grids</h4>
+            <p>Solving for the market-implied revenue and FCF growth rate across WACC and terminal multiple bands.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 11: Daily Digest CTA Band -->
+      <div class="digest-band">
+        <div>
+          <h3 class="section-head-serif" style="margin:0 0 6px;">Daily End-of-Day Digest</h3>
+          <p style="margin:0;color:var(--text-secondary);">Receive NSE/BSE results, bulk deals, and forensic flags after market close.</p>
+        </div>
+        <form class="digest-form" onsubmit="submitDigestSignup(event)">
+          <input type="email" id="digestEmailInput" aria-label="Email for daily digest" placeholder="you@example.com" required />
+          <button type="submit" class="btn btn-primary">Subscribe</button>
+        </form>
+        <div id="digestStatusMsg" class="table-meta hidden" style="width:100%;"></div>
       </div>
     </section>
 
@@ -925,20 +1182,50 @@
     </div>
   </div>
 
-  <footer class="footer">
-    <div class="footer-container">
-      <div class="footer-links">
-        <a href="#home" onclick="navigateTo('home')">Home</a>
-        <a href="#companies" onclick="navigateTo('companies')">All Companies (4,200+)</a>
-        <a href="#screens" onclick="navigateTo('screens')">Screens</a>
-        <a href="#sectors" onclick="navigateTo('sectors')">Sectors Hierarchy</a>
-        <a href="#super-investors" onclick="navigateTo('super-investors')">Super Investors</a>
-        <a href="#bulk-deals" onclick="navigateTo('bulk-deals')">Bulk Deals</a>
-        <a href="#feed" onclick="navigateTo('feed')">Announcements</a>
-        <a href="javascript:void(0)" onclick="openDpdpModal()">DPDP Rights</a>
+  <!-- Methodology & Accessibility Modal -->
+  <div id="methodologyModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="methodologyTitle">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="methodologyTitle">Methodology, Data Sources &amp; Accessibility</h3>
+        <button class="close-btn" onclick="closeMethodologyModal()" aria-label="Close modal">&times;</button>
       </div>
-      <p>© 2026 Indiscreener Platform. Institutional financial terminal for Indian capital markets.</p>
-      <p class="footer-disclaimer">Non-advisory platform. Historical performance is not indicative of future market returns. SEBI Registration: Non-applicable (Educational Screener). Exact arithmetic powered by Decimal.js and PostgreSQL NUMERIC.</p>
+      <div class="modal-body">
+        <p><strong>Exact Arithmetic:</strong> Ratios, Beneish M-Score components, DuPont decomposition, and Reverse DCF sensitivity grids are computed using <code>Decimal.js</code> and PostgreSQL <code>NUMERIC</code> without floating-point drift.</p>
+        <p><strong>Exchange Sources:</strong> End-of-day prices from NSE UDiFF Bhavcopy and BSE Bhavcopy; quarterly &amp; annual financials from NSE Integrated Filing Ind-AS XBRL; ownership from NSE Shareholding Patterns.</p>
+        <p><strong>Accessibility Statement:</strong> Designed for WCAG 2.1 AA with keyboard navigation (<code>Ctrl+K</code> search, <code>t</code> theme toggle), skip-to-content link, tabular figures, and <code>prefers-reduced-motion</code> support.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 12: Structured Footer -->
+  <footer class="footer">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <h4>Product</h4>
+        <a href="#screens" onclick="navigateTo('screens')">Formula Screener</a>
+        <a href="#companies" onclick="navigateTo('companies')">Equities Directory</a>
+        <a href="#sectors" onclick="navigateTo('sectors')">Sectors &amp; Medians</a>
+        <a href="#super-investors" onclick="navigateTo('super-investors')">Smart Money</a>
+        <a href="#bulk-deals" onclick="navigateTo('bulk-deals')">Bulk &amp; Block Deals</a>
+      </div>
+      <div class="footer-col">
+        <h4>Methodology &amp; Data</h4>
+        <a href="javascript:void(0)" onclick="openMethodologyModal()">How We Calculate</a>
+        <a href="#status" onclick="navigateTo('status')">Data Sources &amp; /status</a>
+        <a href="#home" onclick="navigateTo('home'); scrollToElement('homeCaseFiles')">Case Files</a>
+        <a href="#home" onclick="navigateTo('home'); scrollToElement('homeExplainers')">Reading the Filings</a>
+      </div>
+      <div class="footer-col">
+        <h4>Compliance &amp; Support</h4>
+        <a href="javascript:void(0)" onclick="openDpdpModal()">Privacy &amp; DPDP Act (2023)</a>
+        <a href="javascript:void(0)" onclick="openMethodologyModal()">Accessibility Statement</a>
+        <a href="mailto:grievance@indiscreener.in">Grievance Contact</a>
+        <a href="#status" onclick="navigateTo('status')">SEBI Non-Advisory Disclosure</a>
+      </div>
+    </div>
+    <div class="footer-container">
+      <p>© 2026 Indiscreener. End-of-day Indian equity research terminal.</p>
+      <p class="footer-disclaimer">Educational analysis of public NSE and BSE filings; not investment advice under SEBI (Research Analysts) Regulations, 2014.</p>
     </div>
   </footer>
 

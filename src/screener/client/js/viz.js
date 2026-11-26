@@ -83,6 +83,19 @@ function applyFreshnessBadges(statusDoc) {
     badge.classList.toggle('badge-stale', Boolean(isStale));
   }
 
+  const heroLine = document.getElementById('heroFreshnessLine');
+  if (heroLine) {
+    const istStamp = statusDoc?.generated_at
+      ? new Date(statusDoc.generated_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ' IST'
+      : asOf;
+    heroLine.innerText = `Data as of ${istStamp} · End-of-day NSE & BSE filings`;
+  }
+
+  const trustUpdated = document.getElementById('trustLastUpdated');
+  if (trustUpdated) {
+    trustUpdated.innerText = asOf;
+  }
+
   const delayedBanner = document.getElementById('dataDelayedBanner');
   if (delayedBanner) {
     delayedBanner.classList.toggle('hidden', !isStale);

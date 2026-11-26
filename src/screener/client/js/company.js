@@ -286,7 +286,9 @@ function renderCompanyView(data) {
   document.getElementById('cgRoeLast').innerText = ttmRatios.roe ? `${ttmRatios.roe}%` : '-';
 
   // Draw Technical Chart with 50/200 DMA and PE Median Bands
-  drawChart(priceHistory);
+  if (!syncChartSurfaceVisibility()) {
+    drawChart(priceHistory);
+  }
   if (typeof renderCompanyVisualizations === 'function') {
     renderCompanyVisualizations(data);
   }
@@ -584,12 +586,25 @@ function renderDocuments(docs) {
     renderCol('Announcements &amp; Ratings', col3);
 }
 
+function syncChartSurfaceVisibility() {
+  const lwc = document.getElementById('lwcPriceContainer');
+  const canvasWrap = document.getElementById('mainChartCanvas')?.parentElement;
+  const useLwc = currentChartType === 'price' && Boolean(window.LightweightCharts) && Boolean(lwc);
+  if (lwc) lwc.style.display = useLwc ? 'block' : 'none';
+  if (canvasWrap) canvasWrap.style.display = useLwc ? 'none' : 'block';
+  return useLwc;
+}
+
 function setChartTimeframe(tf, btnEl) {
   currentChartTimeframe = tf;
   document.querySelectorAll('#chartTimeframes .tf-btn').forEach((b) => b.classList.remove('active'));
   if (btnEl) btnEl.classList.add('active');
   if (companyDataCache) {
-    drawChart(companyDataCache.priceHistory);
+    if (syncChartSurfaceVisibility() && typeof renderLightweightPriceChart === 'function') {
+      renderLightweightPriceChart(companyDataCache, currentChartTimeframe);
+    } else {
+      drawChart(companyDataCache.priceHistory);
+    }
   }
 }
 
@@ -602,7 +617,11 @@ function setChartType(type) {
   document.getElementById('btnChartPe').classList.toggle('active', type === 'pe');
   document.getElementById('btnChartSales').classList.toggle('active', type === 'sales');
   if (companyDataCache) {
-    drawChart(companyDataCache.priceHistory);
+    if (syncChartSurfaceVisibility() && typeof renderLightweightPriceChart === 'function') {
+      renderLightweightPriceChart(companyDataCache, currentChartTimeframe);
+    } else {
+      drawChart(companyDataCache.priceHistory);
+    }
   }
 }
 

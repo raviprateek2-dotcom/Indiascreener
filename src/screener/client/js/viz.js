@@ -416,33 +416,127 @@ function renderHeader52WeekBar(data) {
   `;
 }
 
-function renderLightweightPriceChart(data) {
+function renderLightweightPriceChart(data, timeframe) {
   const container = document.getElementById('lwcPriceContainer');
-  if (!container || !window.LightweightCharts || !data?.priceHistory?.length) return;
+  if (!container || !window.LightweightCharts) return;
+  const raw = Array.isArray(data?.priceHistory) ? data.priceHistory : [];
+  if (raw.length === 0) {
+    container.innerHTML = '<div class="empty-state" style="padding:2rem;text-align:center;color:var(--text-muted)">No EOD price history available for this security.</div>';
+    return;
+  }
+
+  // Deduplicate & sort strictly ascending by YYYY-MM-DD (required by Lightweight Charts)
+  const byDate = new Map();
+  for (const p of raw) {
+    const t = String(p.date || '').slice(0, 10);
+    const c = parseFloat(p.close);
+    if (!t || !Number.isFinite(c) || c <= 0) continue;
+    const o = parseFloat(p.open);
+    const h = parseFloat(p.high);
+    const l = parseFloat(p.low);
+    const open = Number.isFinite(o) && o > 0 ? o : c;
+    const high = Number.isFinite(h) && h > 0 ? Math.max(h, open, c) : Math.max(open, c);
+    const low = Number.isFinite(l) && l > 0 ? Math.min(l, open, c) : Math.min(open, c);
+    byDate.set(t, {
+      time: t,
+      open,
+      high,
+      low,
+      close: c,
+      volume: Math.max(0, parseFloat(p.volume) || 0),
+    });
+  }
+
+  const allBars = Array.from(byDate.values()).sort((a, b) => a.time.localeCompare(b.time));
+  if (allBars.length === 0) return;
+
+  // Compute 50 DMA & 200 DMA over full history before timeframe slicing
+  const computeMaSeries = (bars, period) => {
+    const out = [];
+    let sum = 0;
+    for (let i = 0; i < bars.length; i++) {
+      sum += bars[i].close;
+      if (i >= period) sum -= bars[i - period].close;
+      if (i >= period - 1) {
+        out.push({ time: bars[i].time, value: Math.round((sum / period) * 100) / 100 });
+      }
+    }
+    return out;
+  };
+  const dma50All = computeMaSeries(allBars, Math.min(50, Math.max(5, Math.floor(allBars.length / 3))));
+  const dma200All = computeMaSeries(allBars, Math.min(200, Math.max(10, Math.floor(allBars.length / 2))));
+
+  const tfLimits = { '1M': 22, '6M': 126, '1Y': 252, '3Y': 756, '5Y': 1260, '10Y': 2520, Max: allBars.length };
+  const tf = timeframe || (typeof currentChartTimeframe !== 'undefined' ? currentChartTimeframe : '6M');
+  const limit = tfLimits[tf] || allBars.length;
+  const visibleBars = allBars.slice(-limit);
+  const firstVisibleTime = visibleBars[0].time;
+
   container.innerHTML = '';
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
   const chart = window.LightweightCharts.createChart(container, {
-    height: 220,
+    width: container.clientWidth || 740,
+    height: 310,
     layout: {
       background: { color: isDark ? '#1e293b' : '#ffffff' },
       textColor: isDark ? '#cbd5e1' : '#334155',
     },
     grid: {
-      vertLines: { color: isDark ? '#334155' : '#e2e8f0' },
-      horzLines: { color: isDark ? '#334155' : '#e2e8f0' },
+      vertLines: { color: isDark ? 'rgba(51, 65, 85, 0.5)' : 'rgba(226, 232, 240, 0.8)' },
+      horzLines: { color: isDark ? 'rgba(51, 65, 85, 0.5)' : 'rgba(226, 232, 240, 0.8)' },
     },
+    crosshair: { mode: window.LightweightCharts.CrosshairMode?.Normal ?? 0 },
+    rightPriceScale: { borderColor: isDark ? '#334155' : '#cbd5e1' },
+    timeScale: { borderColor: isDark ? '#334155' : '#cbd5e1', timeVisible: false },
   });
-  const series = chart.addAreaSeries({
-    lineColor: VIZ_PALETTE.blue,
-    topColor: 'rgba(0, 114, 178, 0.25)',
-    bottomColor: 'rgba(0, 114, 178, 0.02)',
+
+  const candleSeries = chart.addCandlestickSeries({
+    upColor: '#16a34a',
+    downColor: '#dc2626',
+    borderVisible: false,
+    wickUpColor: '#16a34a',
+    wickDownColor: '#dc2626',
   });
-  const points = data.priceHistory.map((p) => ({
-    time: String(p.date).slice(0, 10),
-    value: parseFloat(p.close),
-  }));
-  series.setData(points);
+  candleSeries.setData(visibleBars.map(({ time, open, high, low, close }) => ({ time, open, high, low, close })));
+
+  const volumeSeries = chart.addHistogramSeries({
+    priceFormat: { type: 'volume' },
+    priceScaleId: '',
+  });
+  volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.78, bottom: 0 } });
+  volumeSeries.setData(
+    visibleBars.map((b) => ({
+      time: b.time,
+      value: b.volume,
+      color: b.close >= b.open ? 'rgba(22, 163, 74, 0.35)' : 'rgba(220, 38, 38, 0.35)',
+    }))
+  );
+
+  const dma50Visible = dma50All.filter((d) => d.time >= firstVisibleTime);
+  if (dma50Visible.length > 1) {
+    const s50 = chart.addLineSeries({ color: VIZ_PALETTE.blue, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+    s50.setData(dma50Visible);
+  }
+  const dma200Visible = dma200All.filter((d) => d.time >= firstVisibleTime);
+  if (dma200Visible.length > 1) {
+    const s200 = chart.addLineSeries({ color: '#d97706', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+    s200.setData(dma200Visible);
+  }
+
   chart.timeScale().fitContent();
+
+  if (typeof ResizeObserver !== 'undefined') {
+    if (container.__lwcObserver) container.__lwcObserver.disconnect();
+    const obs = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.contentRect.width > 0) {
+          chart.applyOptions({ width: Math.floor(entry.contentRect.width) });
+        }
+      }
+    });
+    obs.observe(container);
+    container.__lwcObserver = obs;
+  }
 }
 
 window.initFreshnessAndStatus = initFreshnessAndStatus;

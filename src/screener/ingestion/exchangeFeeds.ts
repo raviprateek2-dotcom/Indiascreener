@@ -90,6 +90,9 @@ export async function syncBulkAndBlockDeals(): Promise<{ inserted: number; asOf:
     }
   }
 
+  const totalDealsRes = await pool.query<{ cnt: number }>(`SELECT COUNT(*)::int AS cnt FROM bulk_block_deals`);
+  const totalDeals = totalDealsRes.rows[0]?.cnt ?? inserted;
+
   await pool.query(
     `INSERT INTO dataset_freshness (dataset_key, source, as_of, last_updated, status, row_count)
      VALUES ('bulk_deals', 'NSE_BSE_BULK_DEALS', $1::date, CURRENT_TIMESTAMP, 'FRESH', $2)
@@ -99,7 +102,7 @@ export async function syncBulkAndBlockDeals(): Promise<{ inserted: number; asOf:
        last_updated = CURRENT_TIMESTAMP,
        status = 'FRESH',
        row_count = EXCLUDED.row_count`,
-    [latestDate, inserted]
+    [latestDate, totalDeals]
   );
 
   return { inserted, asOf: latestDate };
@@ -161,6 +164,11 @@ export async function syncCorporateAnnouncements(): Promise<{ inserted: number; 
     inserted += ins.rowCount || 0;
   }
 
+  const totalAnnRes = await pool.query<{ cnt: number }>(
+    `SELECT COUNT(*)::int AS cnt FROM documents_and_filings WHERE category = 'ANNOUNCEMENT'`
+  );
+  const totalAnns = totalAnnRes.rows[0]?.cnt ?? inserted;
+
   await pool.query(
     `INSERT INTO dataset_freshness (dataset_key, source, as_of, last_updated, status, row_count)
      VALUES ('announcements', 'EXCHANGE_FILINGS', $1::date, CURRENT_TIMESTAMP, 'FRESH', $2)
@@ -170,7 +178,7 @@ export async function syncCorporateAnnouncements(): Promise<{ inserted: number; 
        last_updated = CURRENT_TIMESTAMP,
        status = 'FRESH',
        row_count = EXCLUDED.row_count`,
-    [latestDate, inserted]
+    [latestDate, totalAnns]
   );
 
   return { inserted, asOf: latestDate };

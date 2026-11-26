@@ -33,8 +33,13 @@ async function loadMarketIndices() {
         .join('') + `
           <div class="ticker-item">
             <span class="ticker-name">MARKET BREADTH</span>
-            <span class="ticker-breadth">${data.marketOverview.advances} Adv / ${data.marketOverview.declines} Dec</span>
+            <span class="ticker-breadth">${formatNumber(data.marketOverview.advances)} Adv / ${formatNumber(data.marketOverview.declines)} Dec</span>
           </div>
+          ${data.marketOverview.fiiNetBuyCr !== null && data.marketOverview.fiiNetBuyCr !== undefined ? `
+          <div class="ticker-item">
+            <span class="ticker-name">FII / DII</span>
+            <span class="${data.marketOverview.fiiNetBuyCr >= 0 ? 'ticker-up' : 'ticker-down'}">FII ${data.marketOverview.fiiNetBuyCr >= 0 ? '+' : ''}₹${formatNumber(Math.round(data.marketOverview.fiiNetBuyCr))} Cr</span>
+          </div>` : ''}
         `;
     }
 

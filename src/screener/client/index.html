@@ -428,6 +428,7 @@
                 <button class="chart-btn active" id="btnChartPrice" onclick="setChartType('price')">Price + DMA50/200</button>
                 <button class="chart-btn" id="btnChartPe" onclick="setChartType('pe')">PE Ratio</button>
                 <button class="chart-btn" id="btnChartSales" onclick="setChartType('sales')">Sales &amp; OPM%</button>
+                <button class="chart-btn" id="btnChartTv" onclick="setChartType('tv')">TradingView Live</button>
               </div>
               <div class="chart-timeframes" id="chartTimeframes">
                 <span class="tf-btn" onclick="setChartTimeframe('1M', this)">1M</span>
@@ -450,6 +451,7 @@
               <span class="legend-item"><span class="legend-dot delivery-dot"></span> Delivery %</span>
             </div>
             <div id="lwcPriceContainer" class="lwc-container"></div>
+            <div id="tvWidgetContainer" class="lwc-container" style="display:none;height:360px;"></div>
           </div>
         </div>
 

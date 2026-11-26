@@ -588,11 +588,46 @@ function renderDocuments(docs) {
 
 function syncChartSurfaceVisibility() {
   const lwc = document.getElementById('lwcPriceContainer');
+  const tv = document.getElementById('tvWidgetContainer');
   const canvasWrap = document.getElementById('mainChartCanvas')?.parentElement;
+  const useTv = currentChartType === 'tv' && Boolean(tv);
   const useLwc = currentChartType === 'price' && Boolean(window.LightweightCharts) && Boolean(lwc);
+  if (tv) tv.style.display = useTv ? 'block' : 'none';
   if (lwc) lwc.style.display = useLwc ? 'block' : 'none';
-  if (canvasWrap) canvasWrap.style.display = useLwc ? 'none' : 'block';
+  if (canvasWrap) canvasWrap.style.display = !useTv && !useLwc ? 'block' : 'none';
   return useLwc;
+}
+
+function renderTradingViewWidget(company) {
+  const tv = document.getElementById('tvWidgetContainer');
+  if (!tv || !company) return;
+  const tvSymbol = company.nse_symbol ? `NSE:${company.nse_symbol}` : company.bse_code ? `BSE:${company.bse_code}` : `NSE:${company.symbol}`;
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const mount = () => {
+    tv.innerHTML = '';
+    if (window.TradingView && window.TradingView.widget) {
+      new window.TradingView.widget({
+        autosize: true,
+        symbol: tvSymbol,
+        interval: 'D',
+        timezone: 'Asia/Kolkata',
+        theme: isDark ? 'dark' : 'light',
+        style: '1',
+        locale: 'en',
+        allow_symbol_change: false,
+        container_id: 'tvWidgetContainer',
+      });
+    }
+  };
+  if (window.TradingView) {
+    mount();
+    return;
+  }
+  const s = document.createElement('script');
+  s.src = 'https://s3.tradingview.com/tv.js';
+  s.async = true;
+  s.onload = mount;
+  document.head.appendChild(s);
 }
 
 function setChartTimeframe(tf, btnEl) {
@@ -600,7 +635,10 @@ function setChartTimeframe(tf, btnEl) {
   document.querySelectorAll('#chartTimeframes .tf-btn').forEach((b) => b.classList.remove('active'));
   if (btnEl) btnEl.classList.add('active');
   if (companyDataCache) {
-    if (syncChartSurfaceVisibility() && typeof renderLightweightPriceChart === 'function') {
+    if (currentChartType === 'tv') {
+      syncChartSurfaceVisibility();
+      renderTradingViewWidget(companyDataCache.company);
+    } else if (syncChartSurfaceVisibility() && typeof renderLightweightPriceChart === 'function') {
       renderLightweightPriceChart(companyDataCache, currentChartTimeframe);
     } else {
       drawChart(companyDataCache.priceHistory);
@@ -613,11 +651,15 @@ function setChartTimeframe(tf, btnEl) {
 // ========================================================
 function setChartType(type) {
   currentChartType = type;
-  document.getElementById('btnChartPrice').classList.toggle('active', type === 'price');
-  document.getElementById('btnChartPe').classList.toggle('active', type === 'pe');
-  document.getElementById('btnChartSales').classList.toggle('active', type === 'sales');
+  document.getElementById('btnChartPrice')?.classList.toggle('active', type === 'price');
+  document.getElementById('btnChartPe')?.classList.toggle('active', type === 'pe');
+  document.getElementById('btnChartSales')?.classList.toggle('active', type === 'sales');
+  document.getElementById('btnChartTv')?.classList.toggle('active', type === 'tv');
   if (companyDataCache) {
-    if (syncChartSurfaceVisibility() && typeof renderLightweightPriceChart === 'function') {
+    if (type === 'tv') {
+      syncChartSurfaceVisibility();
+      renderTradingViewWidget(companyDataCache.company);
+    } else if (syncChartSurfaceVisibility() && typeof renderLightweightPriceChart === 'function') {
       renderLightweightPriceChart(companyDataCache, currentChartTimeframe);
     } else {
       drawChart(companyDataCache.priceHistory);

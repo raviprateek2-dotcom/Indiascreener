@@ -3,6 +3,7 @@ import { pool, refreshMaterializedView } from '../db/pool.js';
 import { cache } from '../cache/redis.js';
 import { jobQueue } from '../worker/queue.js';
 import { getActiveMarketDataAdapter, type MarketTick } from './marketAdapter.js';
+import { syncBulkAndBlockDeals, syncCorporateAnnouncements } from './exchangeFeeds.js';
 
 export type { MarketTick };
 
@@ -139,6 +140,16 @@ export async function runIngestionSync(
     );
   } catch {
     // Preserve compatibility if v3 provenance tables are not present in an isolated test DB
+  }
+
+  if (!ticks && adapter.name === 'NSE_BHAVCOPY') {
+    try {
+      const deals = await syncBulkAndBlockDeals();
+      const anns = await syncCorporateAnnouncements();
+      console.log(`[Ingestion Sync]: Live feeds synced (bulk_deals=${deals.inserted}, announcements=${anns.inserted}).`);
+    } catch (feedErr) {
+      console.warn('[Ingestion Sync]: Non-fatal bulk/announcements sync warning:', feedErr);
+    }
   }
 
   console.log(`[Ingestion Sync]: Successfully synchronized ${updatedCount} companies.`);

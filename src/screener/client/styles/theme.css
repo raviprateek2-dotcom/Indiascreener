@@ -1519,3 +1519,96 @@ html[data-theme] #viewHome #homeCaseFiles h4,
 html[data-theme] #viewHome .digest-band h3 {
   color: #FFFFFF !important;
 }
+
+/* ============================================================================
+   FILL ALL BOXES WITH LUSH BACKGROUND COLORS OR EDITORIAL IMAGES
+   ============================================================================ */
+html[data-theme] .tool-tile,
+html[data-theme] .screen-card,
+html[data-theme] .investor-card,
+html[data-theme] .index-card,
+html[data-theme] .research-note-card,
+html[data-theme] .mega-featured-card,
+html[data-theme] .metric-tile,
+html[data-theme] .ds-card-surface {
+  background: linear-gradient(135deg, var(--surface) 0%, var(--accent-tint) 100%) !important;
+  border-left: 3px solid var(--accent) !important;
+  transition: border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+html[data-theme] .sector-card,
+html[data-theme] .sector-tile,
+html[data-theme] #homeSectorsGrid > a,
+html[data-theme] #homeSectorsGrid > div {
+  background: linear-gradient(135deg, var(--surface) 0%, var(--accent-tint) 100%) !important;
+  border-left: 3px solid var(--accent) !important;
+}
+html[data-theme] #homeSectorsGrid > a:nth-child(6n+1),
+html[data-theme] #homeSectorsGrid > div:nth-child(6n+1) {
+  border-left-color: var(--chart-1) !important;
+  background: linear-gradient(135deg, var(--surface) 0%, rgba(0, 114, 178, 0.10) 100%) !important;
+}
+html[data-theme] #homeSectorsGrid > a:nth-child(6n+2),
+html[data-theme] #homeSectorsGrid > div:nth-child(6n+2) {
+  border-left-color: var(--chart-2) !important;
+  background: linear-gradient(135deg, var(--surface) 0%, rgba(230, 159, 0, 0.11) 100%) !important;
+}
+html[data-theme] #homeSectorsGrid > a:nth-child(6n+3),
+html[data-theme] #homeSectorsGrid > div:nth-child(6n+3) {
+  border-left-color: var(--chart-3) !important;
+  background: linear-gradient(135deg, var(--surface) 0%, rgba(0, 158, 115, 0.10) 100%) !important;
+}
+html[data-theme] #homeSectorsGrid > a:nth-child(6n+4),
+html[data-theme] #homeSectorsGrid > div:nth-child(6n+4) {
+  border-left-color: var(--chart-4) !important;
+  background: linear-gradient(135deg, var(--surface) 0%, rgba(213, 94, 0, 0.10) 100%) !important;
+}
+html[data-theme] #homeSectorsGrid > a:nth-child(6n+5),
+html[data-theme] #homeSectorsGrid > div:nth-child(6n+5) {
+  border-left-color: var(--chart-5) !important;
+  background: linear-gradient(135deg, var(--surface) 0%, rgba(204, 121, 167, 0.11) 100%) !important;
+}
+html[data-theme] #homeSectorsGrid > a:nth-child(6n+6),
+html[data-theme] #homeSectorsGrid > div:nth-child(6n+6) {
+  border-left-color: var(--chart-6) !important;
+  background: linear-gradient(135deg, var(--surface) 0%, rgba(86, 180, 233, 0.12) 100%) !important;
+}
+
+html[data-theme] .panel,
+html[data-theme] .card:not(.case-file-card),
+html[data-theme] .summary-card {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.91) 0%, rgba(240, 253, 250, 0.94) 100%),
+    url('/assets/sector-watermark.jpg') center / cover no-repeat !important;
+}
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .card:not(.case-file-card),
+html[data-theme="dark"] .summary-card {
+  background:
+    linear-gradient(135deg, rgba(17, 26, 46, 0.92) 0%, rgba(11, 18, 32, 0.94) 100%),
+    url('/assets/hero-market-bg.jpg') center / cover no-repeat !important;
+}
+
+#homeCaseFiles .case-file-card {
+  background:
+    linear-gradient(135deg, rgba(17, 26, 46, 0.90) 0%, rgba(8, 51, 46, 0.84) 100%),
+    url('/assets/promise-band-bg.jpg') center / cover no-repeat !important;
+}
+
+.digest-band {
+  background:
+    linear-gradient(120deg, rgba(15, 118, 110, 0.92) 0%, rgba(8, 51, 46, 0.88) 100%),
+    url('/assets/promise-band-bg.jpg') center / cover no-repeat !important;
+}
+
+html[data-theme] .data-table thead th,
+html[data-theme] table thead th {
+  background: linear-gradient(0deg, var(--accent-tint), var(--accent-tint)), var(--surface) !important;
+  color: var(--text) !important;
+  border-bottom: 2px solid var(--accent) !important;
+}
+
+html[data-theme] .sticky-company-bar,
+html[data-theme] .section-anchor-bar {
+  background: linear-gradient(0deg, var(--accent-tint), var(--accent-tint)), var(--bg) !important;
+}

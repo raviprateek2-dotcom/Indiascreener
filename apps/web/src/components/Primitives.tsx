@@ -47,7 +47,7 @@ export function MetricTile({
 }) {
   const d = delta !== undefined ? formatSignedDelta(delta) : null;
   return (
-    <div className="card card-surface" style={{ padding: 14 }}>
+    <div className="card card-surface metric-tile" style={{ padding: 14 }}>
       <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 4 }}>{label}</div>
       <div className="mono" style={{ fontSize: 20, fontWeight: 700, display: 'flex', gap: 8, alignItems: 'baseline' }}>
         <span>{value}</span>

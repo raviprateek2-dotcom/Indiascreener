@@ -74,11 +74,15 @@ export async function syncBulkAndBlockDeals(): Promise<{ inserted: number; asOf:
       if (quantity <= 0 || price <= 0) continue;
 
       const ins = await pool.query(
-        `INSERT INTO bulk_block_deals (company_id, deal_date, client_name, deal_type, quantity, trade_price, value_cr, source, as_of)
-         SELECT $1, $2::date, $3, $4, $5, $6, $7, 'NSE_BSE_BULK_DEALS', $2::date
+        `WITH vals(company_id, deal_date, client_name, deal_type, quantity, trade_price, value_cr) AS (
+           SELECT $1::int, $2::date, $3::text, $4::text, $5::bigint, $6::float8, $7::float8
+         )
+         INSERT INTO bulk_block_deals (company_id, deal_date, client_name, deal_type, quantity, trade_price, value_cr, source, as_of)
+         SELECT v.company_id, v.deal_date, v.client_name, v.deal_type, v.quantity, v.trade_price, v.value_cr, 'NSE_BSE_BULK_DEALS', v.deal_date
+         FROM vals v
          WHERE NOT EXISTS (
-           SELECT 1 FROM bulk_block_deals
-           WHERE company_id = $1 AND deal_date = $2::date AND client_name = $3 AND deal_type = $4 AND quantity = $5
+           SELECT 1 FROM bulk_block_deals b
+           WHERE b.company_id = v.company_id AND b.deal_date = v.deal_date AND b.client_name = v.client_name AND b.deal_type = v.deal_type AND b.quantity = v.quantity
          )`,
         [companyId, dealDate, clientName, dealType, quantity, price, valueCr]
       );
@@ -142,11 +146,15 @@ export async function syncCorporateAnnouncements(): Promise<{ inserted: number; 
     const sizeMb = sizeMatch ? parseFloat(sizeMatch[1]!) : 0;
 
     const ins = await pool.query(
-      `INSERT INTO documents_and_filings (company_id, category, title, date, url, file_size_mb, source, as_of)
-       SELECT $1, 'ANNOUNCEMENT', $2, $3::date, $4, $5, 'EXCHANGE_FILINGS', $3::date
+      `WITH vals(company_id, title, ann_date, url, size_mb) AS (
+         SELECT $1::int, $2::text, $3::date, $4::text, $5::float8
+       )
+       INSERT INTO documents_and_filings (company_id, category, title, date, url, file_size_mb, source, as_of)
+       SELECT v.company_id, 'ANNOUNCEMENT', v.title, v.ann_date, v.url, v.size_mb, 'EXCHANGE_FILINGS', v.ann_date
+       FROM vals v
        WHERE NOT EXISTS (
-         SELECT 1 FROM documents_and_filings
-         WHERE company_id = $1 AND date = $3::date AND title = $2
+         SELECT 1 FROM documents_and_filings d
+         WHERE d.company_id = v.company_id AND d.date = v.ann_date AND d.title = v.title
        )`,
       [companyId, title, annDate, url, sizeMb]
     );

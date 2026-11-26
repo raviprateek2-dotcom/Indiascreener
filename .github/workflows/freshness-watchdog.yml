@@ -1,0 +1,42 @@
+name: freshness-watchdog
+
+on:
+  schedule:
+    - cron: "0 16 * * 1-5" # 21:30 IST, Mon-Fri
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  watchdog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r pipeline/requirements.txt
+      - id: freshness
+        continue-on-error: true
+        run: python pipeline/check_freshness.py
+      - if: steps.freshness.outcome == 'failure'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `[Data Watchdog] Stale dataset detected (${new Date().toISOString().slice(0, 10)})`,
+              body: 'Automated freshness check at 21:30 IST failed. Inspect `src/screener/client/status.json` and `daily-update.yml` logs.',
+              labels: ['data-alert']
+            });
+      - if: steps.freshness.outcome == 'failure'
+        run: python pipeline/alert.py "Freshness watchdog detected stale dataset"
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT: ${{ secrets.TG_CHAT }}
+      - if: steps.freshness.outcome == 'failure'
+        run: exit 1

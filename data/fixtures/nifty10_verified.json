@@ -1,0 +1,111 @@
+{
+  "as_of": "2026-11-25",
+  "source": "NSE_EXCHANGE_FILING_FIXTURE",
+  "index": {
+    "symbol": "NIFTY 50",
+    "close": "24180.80",
+    "trade_date": "2026-11-25"
+  },
+  "stocks": [
+    {
+      "symbol": "TCS",
+      "isin": "INE467B01029",
+      "close": "4120.50",
+      "shares_outstanding_cr": "361.80",
+      "market_cap_cr": "1490800.00",
+      "face_value": "1.00",
+      "source": "NSE_BHAVCOPY",
+      "as_of": "2026-11-25"
+    },
+    {
+      "symbol": "RELIANCE",
+      "isin": "INE002A01018",
+      "close": "1265.40",
+      "shares_outstanding_cr": "1352.93",
+      "market_cap_cr": "1712000.00",
+      "face_value": "10.00",
+      "source": "NSE_BHAVCOPY",
+      "as_of": "2026-11-25"
+    },
+    {
+      "symbol": "HDFCBANK",
+      "isin": "INE040A01034",
+      "close": "1782.20",
+      "shares_outstanding_cr": "761.42",
+      "market_cap_cr": "1357000.00",
+      "face_value": "1.00",
+      "source": "NSE_BHAVCOPY",
+      "as_of": "2026-11-25"
+    },
+    {
+      "symbol": "INFY",
+      "isin": "INE009A01021",
+      "close": "1885.30",
+      "shares_outstanding_cr": "415.10",
+      "market_cap_cr": "782588.03",
+      "face_value": "5.00",
+      "source": "NSE_BHAVCOPY",
+      "as_of": "2026-11-25"
+    },
+    {
+      "symbol": "ICICIBANK",
+      "isin": "INE090A01021",
+      "close": "1285.00",
+      "shares_outstanding_cr": "703.66",
+      "market_cap_cr": "904200.00",
+      "face_value": "2.00",
+      "source": "NSE_BHAVCOPY",
+      "as_of": "2026-11-25"
+    },
+    {
+      "symbol": "BHARTIARTL",
+      "isin": "INE397D01024",
+      "close": "1602.40",
+      "shares_outstanding_cr": "589.87",
+      "market_cap_cr": "945200.00",
+      "face_value": "5.00",
+      "source": "NSE_BHAVCOPY",
+      "as_of": "2026-11-25"
+    },
+    {
+      "symbol": "SBIN",
+      "isin": "INE062A01020",
+      "close": "812.50",
+      "shares_outstanding_cr": "892.46",
+      "market_cap_cr": "725123.75",
+      "face_value": "1.00",
+      "source": "NSE_BHAVCOPY",
+      "as_of": "2026-11-25"
+    },
+    {
+      "symbol": "ITC",
+      "isin": "INE154A01025",
+      "close": "474.80",
+      "shares_outstanding_cr": "1250.80",
+      "market_cap_cr": "593879.84",
+      "face_value": "1.00",
+      "source": "NSE_BHAVCOPY",
+      "as_of": "2026-11-25"
+    },
+    {
+      "symbol": "LT",
+      "isin": "INE018A01030",
+      "close": "3540.00",
+      "shares_outstanding_cr": "137.46",
+      "market_cap_cr": "486608.40",
+      "face_value": "2.00",
+      "source": "NSE_BHAVCOPY",
+      "as_of": "2026-11-25"
+    },
+    {
+      "symbol": "HINDUNILVR",
+      "isin": "INE030A01027",
+      "close": "2460.00",
+      "shares_outstanding_cr": "234.96",
+      "market_cap_cr": "578001.60",
+      "face_value": "1.00",
+      "source": "NSE_BHAVCOPY",
+      "as_of": "2026-11-25"
+    }
+  ]
+}

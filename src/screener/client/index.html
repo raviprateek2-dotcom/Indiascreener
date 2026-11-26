@@ -35,9 +35,11 @@
         <a href="#bulk-deals" id="navBulkDeals" onclick="navigateTo('bulk-deals'); closeMobileNav()">Bulk Deals</a>
         <a href="#watchlists" id="navWatchlists" onclick="navigateTo('watchlists'); closeMobileNav()">Watchlist</a>
         <a href="#feed" id="navFeed" onclick="navigateTo('feed'); closeMobileNav()">Filings</a>
+        <a href="#status" id="navStatus" onclick="navigateTo('status'); closeMobileNav()">Status</a>
       </nav>
 
       <div class="nav-actions">
+        <span class="eod-freshness-badge" id="eodFreshnessBadge" onclick="navigateTo('status')" title="View Data Freshness & Pipeline Status">EOD, as of --</span>
         <button class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Light/Dark Mode (Hotkey: 't')">🌙 Dark</button>
         <div class="auth-pill" onclick="openDpdpModal()" title="Manage Account & DPDP Privacy Rights">
           <span class="user-badge" id="userTierBadge">PRO</span>
@@ -91,6 +93,12 @@
   <div class="sebi-banner">
     <div class="container">
       <strong>SEBI Non-Advisory Disclosure:</strong> Algorithmic research terminal for informational purposes only; not investment advice under SEBI (Research Analysts) Regulations, 2014.
+    </div>
+  </div>
+
+  <div id="dataDelayedBanner" class="data-delayed-banner hidden">
+    <div class="container">
+      <strong>Data delayed:</strong> One or more EOD datasets have exceeded their freshness threshold in <code>freshness.yaml</code>. <a href="#status" onclick="navigateTo('status')">Inspect /status</a>
     </div>
   </div>
 
@@ -341,6 +349,7 @@
         </div>
 
         <!-- 3. Inline Section Anchor Bar (36px) -->
+        <div id="viz52WeekBar" class="viz-52w-bar"></div>
         <nav class="section-anchor-bar" id="inlineSectionNav">
           <a href="javascript:void(0)" data-target="compCharts" class="active" onclick="scrollToElement('compCharts')">Chart</a>
           <a href="javascript:void(0)" data-target="compAnalysis" onclick="scrollToElement('compAnalysis')">Analysis</a>
@@ -446,6 +455,7 @@
               <span class="legend-item"><span class="legend-dot dma200-dot"></span> 200 DMA</span>
               <span class="legend-item"><span class="legend-dot delivery-dot"></span> Delivery %</span>
             </div>
+            <div id="lwcPriceContainer" class="lwc-container"></div>
           </div>
         </div>
 
@@ -469,6 +479,9 @@
             Rule-based automated screening observations only. Not investment advice under SEBI (Research Analysts) Regulations, 2014.
           </div>
         </div>
+
+        <!-- 5b. Institutional 10-Module Visualization Deck (Agent D) -->
+        <section id="vizAnalyticsDeck" class="viz-deck"></section>
 
         <!-- Progressive Disclosure Deep-Dive Tabs (Forensics | Reverse DCF | Sector KPIs) -->
         <div class="panel intel-tabs-panel">
@@ -855,7 +868,48 @@
         </div>
       </div>
     </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 9: PUBLIC /status FRESHNESS PAGE      -->
+    <!-- ========================================== -->
+    <section id="viewStatus" class="tab-view">
+      <div class="card">
+        <div class="section-title-row">
+          <h2>Pipeline &amp; Dataset Freshness (/status)</h2>
+          <span id="statusOverallBadge" class="status-pill pill-fresh">CHECKING...</span>
+        </div>
+        <p class="table-meta" style="margin-bottom: 12px;">Live provenance &amp; threshold verification against <code>freshness.yaml</code> and <code>status.json</code>.</p>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Dataset</th>
+                <th>Source</th>
+                <th>As Of</th>
+                <th>Threshold</th>
+                <th>Rows</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="statusFreshnessBody">
+              <tr><td colspan="6">Loading freshness status...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <!-- Chart Raw Data Modal -->
+  <div id="vizDataModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="vizDataModalTitle">Chart Data</h3>
+        <button class="close-btn" onclick="closeVizDataModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="vizDataModalBody"></div>
+    </div>
+  </div>
 
   <!-- DPDP Act Compliance Modal -->
   <div id="dpdpModal" class="modal hidden">
@@ -892,8 +946,10 @@
     </div>
   </footer>
 
+  <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
   <script src="/js/core.js"></script>
   <script src="/js/company.js"></script>
   <script src="/js/screener.js"></script>
+  <script src="/js/viz.js"></script>
 </body>
 </html>

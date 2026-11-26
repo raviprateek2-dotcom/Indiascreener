@@ -226,3 +226,170 @@ export function adjustValueForCorporateActions(
   }
   return adjusted.toFixed(2);
 }
+
+export interface BeneishComponentsResult {
+  dsri: number;
+  gmi: number;
+  aqi: number;
+  sgi: number;
+  depi: number;
+  sgai: number;
+  lvgi: number;
+  tata: number;
+  mScore: number;
+}
+
+export interface StatementLike {
+  sales?: string | number | null;
+  materialCost?: string | number | null;
+  material_cost?: string | number | null;
+  otherExpenses?: string | number | null;
+  other_expenses?: string | number | null;
+  depreciation?: string | number | null;
+  netProfit?: string | number | null;
+  net_profit?: string | number | null;
+  equityCapital?: string | number | null;
+  equity_capital?: string | number | null;
+  reserves?: string | number | null;
+  borrowings?: string | number | null;
+  otherLiabilities?: string | number | null;
+  other_liabilities?: string | number | null;
+  totalAssets?: string | number | null;
+  total_assets?: string | number | null;
+  fixedAssets?: string | number | null;
+  fixed_assets?: string | number | null;
+  investments?: string | number | null;
+  otherAssets?: string | number | null;
+  other_assets?: string | number | null;
+  cfOperating?: string | number | null;
+  cf_operating?: string | number | null;
+}
+
+const pickNum = (row: StatementLike, camel: keyof StatementLike, snake: keyof StatementLike, fallback = 0): number => {
+  const raw = row[camel] ?? row[snake];
+  const parsed = raw !== undefined && raw !== null ? parseFloat(String(raw)) : NaN;
+  return Number.isFinite(parsed) ? parsed : fallback;
+};
+
+/**
+ * Computes all 8 individual Beneish M-Score components from two consecutive annual statements.
+ */
+export function computeBeneishComponents(
+  current: StatementLike | undefined,
+  previous: StatementLike | undefined
+): BeneishComponentsResult {
+  if (!current || !previous) {
+    return { dsri: 1.0, gmi: 1.0, aqi: 1.0, sgi: 1.0, depi: 1.0, sgai: 1.0, lvgi: 1.0, tata: 0.0, mScore: -2.5 };
+  }
+  const safeDiv = (num: number, den: number, fallback = 1.0) => (den > 0 ? num / den : fallback);
+  const cSales = pickNum(current, 'sales', 'sales', 1) || 1;
+  const pSales = pickNum(previous, 'sales', 'sales', 1) || 1;
+  const cAssets = pickNum(current, 'totalAssets', 'total_assets', 1) || 1;
+  const pAssets = pickNum(previous, 'totalAssets', 'total_assets', 1) || 1;
+  const cRec = pickNum(current, 'otherAssets', 'other_assets') * 0.4;
+  const pRec = pickNum(previous, 'otherAssets', 'other_assets') * 0.4;
+  const dsri = safeDiv(cRec / cSales, pRec / pSales);
+  const cGm = (cSales - pickNum(current, 'materialCost', 'material_cost')) / cSales;
+  const pGm = (pSales - pickNum(previous, 'materialCost', 'material_cost')) / pSales;
+  const gmi = safeDiv(pGm, cGm);
+  const cNonCurr = (pickNum(current, 'fixedAssets', 'fixed_assets') + pickNum(current, 'investments', 'investments')) / cAssets;
+  const pNonCurr = (pickNum(previous, 'fixedAssets', 'fixed_assets') + pickNum(previous, 'investments', 'investments')) / pAssets;
+  const aqi = safeDiv(1 - cNonCurr, 1 - pNonCurr);
+  const sgi = safeDiv(cSales, pSales);
+  const cDep = pickNum(current, 'depreciation', 'depreciation');
+  const pDep = pickNum(previous, 'depreciation', 'depreciation');
+  const cFa = pickNum(current, 'fixedAssets', 'fixed_assets', 1) || 1;
+  const pFa = pickNum(previous, 'fixedAssets', 'fixed_assets', 1) || 1;
+  const depi = safeDiv(pDep / (pDep + pFa), cDep / (cDep + cFa));
+  const cSga = pickNum(current, 'otherExpenses', 'other_expenses') / cSales;
+  const pSga = pickNum(previous, 'otherExpenses', 'other_expenses') / pSales;
+  const sgai = safeDiv(cSga, pSga);
+  const cLev = (pickNum(current, 'borrowings', 'borrowings') + pickNum(current, 'otherLiabilities', 'other_liabilities')) / cAssets;
+  const pLev = (pickNum(previous, 'borrowings', 'borrowings') + pickNum(previous, 'otherLiabilities', 'other_liabilities')) / pAssets;
+  const lvgi = safeDiv(cLev, pLev);
+  const tata = (pickNum(current, 'netProfit', 'net_profit') - pickNum(current, 'cfOperating', 'cf_operating')) / cAssets;
+  const mScore =
+    -4.84 +
+    0.92 * dsri +
+    0.528 * gmi +
+    0.404 * aqi +
+    0.892 * sgi +
+    0.115 * depi -
+    0.172 * sgai +
+    4.679 * tata -
+    0.327 * lvgi;
+  const round2 = (v: number) => Math.round(v * 100) / 100;
+  return {
+    dsri: round2(dsri),
+    gmi: round2(gmi),
+    aqi: round2(aqi),
+    sgi: round2(sgi),
+    depi: round2(depi),
+    sgai: round2(sgai),
+    lvgi: round2(lvgi),
+    tata: Math.round(tata * 1000) / 1000,
+    mScore: round2(mScore),
+  };
+}
+
+export interface DupontDecomposition {
+  netProfitMarginPct: number;
+  assetTurnover: number;
+  equityMultiplier: number;
+  roePct: number;
+}
+
+/**
+ * Computes 3-step DuPont ROE decomposition using ExactDecimal.
+ */
+export function computeDupontDecomposition(stmt: StatementLike | undefined): DupontDecomposition {
+  if (!stmt) {
+    return { netProfitMarginPct: 0, assetTurnover: 0, equityMultiplier: 1, roePct: 0 };
+  }
+  const sales = ExactDecimal.from(stmt.sales ?? '0');
+  const np = ExactDecimal.from(stmt.netProfit ?? stmt.net_profit ?? '0');
+  const assets = ExactDecimal.from(stmt.totalAssets ?? stmt.total_assets ?? '0');
+  const equity = ExactDecimal.from(stmt.equityCapital ?? stmt.equity_capital ?? '0').plus(stmt.reserves ?? '0');
+  const npm = sales.isPositive() ? (np.divOrNull(sales)?.times(100) ?? ExactDecimal.from(0)) : ExactDecimal.from(0);
+  const at = assets.isPositive() ? (sales.divOrNull(assets) ?? ExactDecimal.from(0)) : ExactDecimal.from(0);
+  const em = equity.isPositive() ? (assets.divOrNull(equity) ?? ExactDecimal.from(1)) : ExactDecimal.from(1);
+  const roe = npm.times(at).times(em);
+  const round2 = (v: number) => Math.round(v * 100) / 100;
+  return {
+    netProfitMarginPct: round2(npm.toNumber()),
+    assetTurnover: round2(at.toNumber()),
+    equityMultiplier: round2(em.toNumber()),
+    roePct: round2(roe.toNumber()),
+  };
+}
+
+export interface ReverseDcfSensitivityMatrix {
+  waccRates: number[];
+  growthRates: number[];
+  values: number[][];
+}
+
+/**
+ * Computes a 5x5 WACC x 5Y-growth sensitivity grid of implied fair value per share.
+ */
+export function computeReverseDcfSensitivity(
+  baseEps: number,
+  terminalMultiple = 18
+): ReverseDcfSensitivityMatrix {
+  const waccRates = [10, 11, 12, 13, 14];
+  const growthRates = [4, 8, 12, 16, 20];
+  const eps = Math.max(baseEps, 0.01);
+  const values = waccRates.map((wacc) => {
+    const r = wacc / 100;
+    return growthRates.map((gPct) => {
+      const g = gPct / 100;
+      let pv = 0;
+      for (let yr = 1; yr <= 5; yr++) {
+        pv += (eps * Math.pow(1 + g, yr)) / Math.pow(1 + r, yr);
+      }
+      const terminalVal = (eps * Math.pow(1 + g, 5) * terminalMultiple) / Math.pow(1 + r, 5);
+      return Math.round((pv + terminalVal) * 100) / 100;
+    });
+  });
+  return { waccRates, growthRates, values };
+}

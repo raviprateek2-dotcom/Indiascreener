@@ -1,0 +1,45 @@
+name: daily-update
+
+on:
+  schedule:
+    - cron: "30 13 * * 1-5" # 19:00 IST, Mon-Fri
+    - cron: "30 15 * * 1-5" # 21:00 IST retry, Mon-Fri
+  workflow_dispatch:
+
+concurrency:
+  group: daily-update
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r pipeline/requirements.txt
+      - run: python pipeline/ingest.py
+      - run: python pipeline/validate.py
+      - run: python pipeline/publish.py
+        env:
+          DB_URL: ${{ secrets.DB_URL }}
+          HEALTHCHECK_PING_URL: ${{ secrets.HEALTHCHECK_PING_URL }}
+      - name: Commit updated status.json
+        run: |
+          if [ -n "$(git status --porcelain src/screener/client/status.json)" ]; then
+            git config user.name "rhea-screener-bot"
+            git config user.email "actions@users.noreply.github.com"
+            git add src/screener/client/status.json
+            git commit -m "chore(data): update EOD status.json [skip ci]"
+            git push
+          fi
+      - if: failure()
+        run: python pipeline/alert.py "Daily EOD update FAILED on ${{ github.ref_name }}"
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT: ${{ secrets.TG_CHAT }}

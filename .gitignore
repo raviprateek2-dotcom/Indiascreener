@@ -79,3 +79,6 @@ website/_site/
 
 .vercel
 .env*
+
+data/raw/
+data/staging/

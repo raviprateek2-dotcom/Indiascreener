@@ -3,6 +3,11 @@ import type { Request, Response } from 'express';
 import { pool } from '../../db/pool.js';
 import { cache } from '../../cache/redis.js';
 import { generateProsAndCons } from '../../analytics/prosCons.js';
+import {
+  computeBeneishComponents,
+  computeDupontDecomposition,
+  computeReverseDcfSensitivity,
+} from '../../analytics/ratios.js';
 
 export const companiesRouter = Router();
 
@@ -562,6 +567,11 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
     piotroskiScore: company.piotroski_score || 8,
     cfoToNpRatio,
     cfoDivergenceStatus: cfoToNpRatio >= 0.80 ? 'HEALTHY_CASH_CONVERSION' : 'ACCRUAL_WARNING',
+    beneishComponents: computeBeneishComponents(
+      annualsRes.rows[annualsRes.rows.length - 1],
+      annualsRes.rows[annualsRes.rows.length - 2]
+    ),
+    dupontDecomposition: computeDupontDecomposition(annualsRes.rows[annualsRes.rows.length - 1]),
   };
 
   // 14. Shareholding Analysis & Granular Named Institutional Shareholders (> 1% Holding)
@@ -592,6 +602,7 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
     discountRatePercent: 12.0,
     terminalMultiple,
     implied5YrCagrPercent: implied5YrGrowth,
+    sensitivityMatrix: computeReverseDcfSensitivity(ttmEps, terminalMultiple),
     interpretation: `At CMP ₹${cmp}, the market is factoring in an annualized earnings/FCF growth rate of ${implied5YrGrowth}% over the next 5 years.`
   };
 

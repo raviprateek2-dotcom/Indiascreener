@@ -287,6 +287,9 @@ function renderCompanyView(data) {
 
   // Draw Technical Chart with 50/200 DMA and PE Median Bands
   drawChart(priceHistory);
+  if (typeof renderCompanyVisualizations === 'function') {
+    renderCompanyVisualizations(data);
+  }
 }
 
 function updateDcfModel() {

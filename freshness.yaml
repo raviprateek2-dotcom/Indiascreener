@@ -1,0 +1,45 @@
+# Rhea Screener Data Freshness Contract
+# Every dataset has an explicit freshness threshold, owner, and alert policy.
+
+timezone: Asia/Kolkata
+
+datasets:
+  prices:
+    description: NSE/BSE End-of-Day Bhavcopy prices, volumes, and delivery percentages
+    cadence: daily
+    trading_days_only: true
+    max_age_hours: 28
+    expected_by_ist: "21:15"
+    source: NSE_BHAVCOPY
+
+  bulk_deals:
+    description: Institutional bulk and block deals
+    cadence: daily
+    trading_days_only: true
+    max_age_hours: 28
+    expected_by_ist: "21:15"
+    source: NSE_BSE_BULK_DEALS
+
+  announcements:
+    description: SEBI SAST and corporate exchange announcements
+    cadence: daily
+    trading_days_only: true
+    max_age_hours: 28
+    expected_by_ist: "21:15"
+    source: EXCHANGE_FILINGS
+
+  financials:
+    description: Quarterly and annual XBRL financial statements
+    cadence: quarterly
+    trading_days_only: false
+    max_age_days_after_quarter_end: 45
+    max_age_hours: 3240
+    source: BSE_XBRL
+
+  shareholding:
+    description: Quarterly shareholding patterns and promoter pledge disclosures
+    cadence: quarterly
+    trading_days_only: false
+    sebi_filing_window_days: 21
+    max_age_hours: 2688
+    source: NSE_SHP

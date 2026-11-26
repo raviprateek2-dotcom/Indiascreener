@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupStickyHeaderScroll();
   setupSectionScrollSpy();
   loadMarketIndices();
+  if (typeof initFreshnessAndStatus === 'function') initFreshnessAndStatus();
 
   // Initial Route Dispatch
   handleHashRoute();
@@ -191,7 +192,7 @@ function handleHashRoute() {
 }
 
 function navigateTo(routeId, params = {}, updateHash = true) {
-  const validRoutes = ['home', 'companies', 'company', 'screens', 'sectors', 'super-investors', 'bulk-deals', 'watchlists', 'feed'];
+  const validRoutes = ['home', 'companies', 'company', 'screens', 'sectors', 'super-investors', 'bulk-deals', 'watchlists', 'feed', 'status'];
   const targetRoute = validRoutes.includes(routeId) ? routeId : 'home';
 
   if (updateHash) {
@@ -227,6 +228,7 @@ function navigateTo(routeId, params = {}, updateHash = true) {
     'bulk-deals': 'viewBulkDeals',
     'watchlists': 'viewWatchlists',
     'feed': 'viewFeed',
+    'status': 'viewStatus',
   };
   const viewEl = document.getElementById(viewMap[targetRoute] || 'viewHome');
   if (viewEl) viewEl.classList.add('active');
@@ -265,6 +267,9 @@ function navigateTo(routeId, params = {}, updateHash = true) {
       break;
     case 'feed':
       loadFeed();
+      break;
+    case 'status':
+      if (typeof loadStatusPage === 'function') loadStatusPage();
       break;
   }
 }

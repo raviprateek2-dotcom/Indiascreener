@@ -1,0 +1,46 @@
+{
+  "generated_at": "2026-11-26T13:47:06.003544+05:30",
+  "overall_status": "FRESH",
+  "datasets": {
+    "prices": {
+      "source": "NSE_BHAVCOPY",
+      "as_of": "2026-11-25",
+      "last_updated": "2026-11-26T13:47:06.003544+05:30",
+      "status": "FRESH",
+      "row_count": 10,
+      "cadence": "daily"
+    },
+    "bulk_deals": {
+      "source": "NSE_BSE_BULK_DEALS",
+      "as_of": "2026-11-25",
+      "last_updated": "2026-11-26T13:38:11.750959+05:30",
+      "status": "FRESH",
+      "row_count": 0,
+      "cadence": "daily"
+    },
+    "announcements": {
+      "source": "EXCHANGE_FILINGS",
+      "as_of": "2026-11-25",
+      "last_updated": "2026-11-26T13:38:11.750959+05:30",
+      "status": "FRESH",
+      "row_count": 0,
+      "cadence": "daily"
+    },
+    "financials": {
+      "source": "BSE_XBRL",
+      "as_of": "2026-11-25",
+      "last_updated": "2026-11-26T13:38:11.750959+05:30",
+      "status": "FRESH",
+      "row_count": 0,
+      "cadence": "quarterly"
+    },
+    "shareholding": {
+      "source": "NSE_SHP",
+      "as_of": "2026-11-25",
+      "last_updated": "2026-11-26T13:38:11.750959+05:30",
+      "status": "FRESH",
+      "row_count": 0,
+      "cadence": "quarterly"
+    }
+  }
+}

@@ -167,3 +167,70 @@ export async function syncCorporateAnnouncements(): Promise<{ inserted: number; 
 
   return { inserted, asOf: latestDate };
 }
+
+interface NseShareholdingItem {
+  symbol?: string;
+  isin?: string;
+  date?: string;
+  pr_and_prgrp?: string;
+  public_val?: string;
+}
+
+/**
+ * Syncs live NSE Shareholding Patterns master feed into shareholding_patterns and updates dataset_freshness.
+ */
+export async function syncShareholdingPatterns(): Promise<{ updated: number; asOf: string }> {
+  const res = await fetch('https://www.nseindia.com/api/corporate-share-holdings-master?index=equities', {
+    headers: { ...NSE_HEADERS, Accept: 'application/json' },
+  });
+  if (!res.ok) {
+    throw new Error(`NSE shareholding master returned HTTP ${res.status}`);
+  }
+  const items = (await res.json()) as NseShareholdingItem[];
+  const compRes = await pool.query<{ id: number; symbol: string; isin: string }>(`SELECT id, symbol, isin FROM companies`);
+  const bySymbol = new Map(compRes.rows.map((r) => [r.symbol.toUpperCase(), r.id]));
+  const byIsin = new Map(compRes.rows.filter((r) => r.isin).map((r) => [r.isin.toUpperCase(), r.id]));
+
+  let updated = 0;
+  let latestQuarter = '2026-09-30';
+
+  for (const item of items) {
+    const sym = (item.symbol || '').trim().toUpperCase();
+    const isin = (item.isin || '').trim().toUpperCase();
+    const companyId = bySymbol.get(sym) ?? byIsin.get(isin);
+    if (!companyId || !item.date) continue;
+
+    const quarterEnd = parseNseDate(item.date);
+    if (quarterEnd > latestQuarter) latestQuarter = quarterEnd;
+    const parts = item.date.trim().split('-');
+    const qName = parts.length === 3 ? `${parts[1]!.charAt(0).toUpperCase()}${parts[1]!.slice(1).toLowerCase()} ${parts[2]}` : quarterEnd;
+    const promoter = Math.round((parseFloat(item.pr_and_prgrp || '0') || 0) * 100) / 100;
+    const pub = Math.round((parseFloat(item.public_val || '0') || 0) * 100) / 100;
+
+    await pool.query(
+      `INSERT INTO shareholding_patterns (company_id, quarter_end, quarter_name, promoter_holding, public_holding, source, as_of)
+       VALUES ($1, $2::date, $3, $4, $5, 'NSE_SHP', $2::date)
+       ON CONFLICT (company_id, quarter_end) DO UPDATE SET
+         promoter_holding = EXCLUDED.promoter_holding,
+         public_holding = EXCLUDED.public_holding,
+         source = 'NSE_SHP',
+         as_of = EXCLUDED.as_of`,
+      [companyId, quarterEnd, qName, promoter, pub]
+    );
+    updated++;
+  }
+
+  await pool.query(
+    `INSERT INTO dataset_freshness (dataset_key, source, as_of, last_updated, status, row_count)
+     VALUES ('shareholding', 'NSE_SHP', $1::date, CURRENT_TIMESTAMP, 'FRESH', $2)
+     ON CONFLICT (dataset_key) DO UPDATE SET
+       source = EXCLUDED.source,
+       as_of = EXCLUDED.as_of,
+       last_updated = CURRENT_TIMESTAMP,
+       status = 'FRESH',
+       row_count = EXCLUDED.row_count`,
+    [latestQuarter, updated]
+  );
+
+  return { updated, asOf: latestQuarter };
+}

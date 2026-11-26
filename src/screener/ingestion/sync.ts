@@ -3,7 +3,7 @@ import { pool, refreshMaterializedView } from '../db/pool.js';
 import { cache } from '../cache/redis.js';
 import { jobQueue } from '../worker/queue.js';
 import { getActiveMarketDataAdapter, type MarketTick } from './marketAdapter.js';
-import { syncBulkAndBlockDeals, syncCorporateAnnouncements } from './exchangeFeeds.js';
+import { syncBulkAndBlockDeals, syncCorporateAnnouncements, syncShareholdingPatterns } from './exchangeFeeds.js';
 
 export type { MarketTick };
 
@@ -146,9 +146,12 @@ export async function runIngestionSync(
     try {
       const deals = await syncBulkAndBlockDeals();
       const anns = await syncCorporateAnnouncements();
-      console.log(`[Ingestion Sync]: Live feeds synced (bulk_deals=${deals.inserted}, announcements=${anns.inserted}).`);
+      const shp = await syncShareholdingPatterns();
+      console.log(
+        `[Ingestion Sync]: Live feeds synced (bulk_deals=${deals.inserted}, announcements=${anns.inserted}, shareholding=${shp.updated}).`
+      );
     } catch (feedErr) {
-      console.warn('[Ingestion Sync]: Non-fatal bulk/announcements sync warning:', feedErr);
+      console.warn('[Ingestion Sync]: Non-fatal exchange feeds sync warning:', feedErr);
     }
   }
 

@@ -62,6 +62,22 @@ async function loadMarketIndices() {
   }
 }
 
+if (typeof window !== 'undefined' && !window.__trustStripPollingBound) {
+  window.__trustStripPollingBound = true;
+  setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      loadMarketIndices();
+      if (typeof initFreshnessAndStatus === 'function') initFreshnessAndStatus();
+    }
+  }, 60000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      loadMarketIndices();
+      if (typeof initFreshnessAndStatus === 'function') initFreshnessAndStatus();
+    }
+  });
+}
+
 async function loadHomeTopCompanies() {
   try {
     const res = await fetch('/api/v1/companies?limit=8&sortBy=market_cap&sortOrder=DESC');

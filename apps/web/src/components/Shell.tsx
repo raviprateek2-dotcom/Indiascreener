@@ -192,7 +192,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
 
-      <footer className="site-footer">
+      <div className="sebi-banner-bottom">
+        <div className="container">
+          <strong>SEBI Non-Advisory Disclosure:</strong> Algorithmic research terminal for informational purposes only; not investment advice under SEBI (Research Analysts) Regulations, 2014.
+        </div>
+      </div>
+
+      <footer className="site-footer" style={{ marginTop: 0 }}>
         <div className="footer-grid">
           <div className="footer-col">
             <h4>Product</h4>

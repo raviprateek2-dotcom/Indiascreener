@@ -165,13 +165,6 @@
     </div>
   </div>
 
-  <!-- SEBI Regulatory Compliance Banner -->
-  <div class="sebi-banner">
-    <div class="container">
-      <strong>SEBI Non-Advisory Disclosure:</strong> Algorithmic research terminal for informational purposes only; not investment advice under SEBI (Research Analysts) Regulations, 2014.
-    </div>
-  </div>
-
   <div id="dataDelayedBanner" class="data-delayed-banner hidden">
     <div class="container">
       <strong>Data delayed:</strong> One or more EOD datasets have exceeded their freshness threshold in <code>freshness.yaml</code>. <a href="#status" onclick="navigateTo('status')">Inspect /status</a>
@@ -190,7 +183,9 @@
 
         <div class="hero-search-wrapper">
           <input type="text" id="homeHeroSearch" aria-label="Search company or ticker" placeholder="Search company or ticker (e.g. TCS, ABB, Reliance, HDFC Bank)..." autocomplete="off" />
-          <button class="btn btn-primary hero-search-btn" onclick="executeHeroSearch()">Search</button>
+          <button class="btn btn-primary hero-search-btn" onclick="executeHeroSearch()" aria-label="Search" title="Search">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </button>
         </div>
 
         <div class="hero-actions-row">
@@ -198,12 +193,6 @@
         </div>
 
         <p class="hero-freshness-line" id="heroFreshnessLine">Data as of -- · End-of-day NSE &amp; BSE filings</p>
-
-        <!-- Quick A-Z Alphabet Navigator -->
-        <div class="alphabet-nav">
-          <span class="alpha-label">Browse by alphabet:</span>
-          <div class="alpha-pills" id="homeAlphabetPills"></div>
-        </div>
       </div>
 
       <!-- Section 3: Data Trust Strip -->
@@ -227,6 +216,14 @@
         <div>
           <div class="trust-item-label">Last Updated &amp; Audit</div>
           <div class="trust-item-val"><span id="trustLastUpdated">--</span> · <a href="javascript:void(0)" onclick="openMethodologyModal()">How we calculate</a></div>
+        </div>
+      </div>
+
+      <!-- Quick A-Z Alphabet Navigator (Placed after first screen) -->
+      <div class="card home-section-card alphabet-card">
+        <div class="alphabet-nav">
+          <span class="alpha-label">Browse by alphabet:</span>
+          <div class="alpha-pills" id="homeAlphabetPills"></div>
         </div>
       </div>
 
@@ -1201,6 +1198,13 @@
         <p><strong>Exchange Sources:</strong> End-of-day prices from NSE UDiFF Bhavcopy and BSE Bhavcopy; quarterly &amp; annual financials from NSE Integrated Filing Ind-AS XBRL; ownership from NSE Shareholding Patterns.</p>
         <p><strong>Accessibility Statement:</strong> Designed for WCAG 2.1 AA with keyboard navigation (<code>Ctrl+K</code> search, <code>t</code> theme toggle), skip-to-content link, tabular figures, and <code>prefers-reduced-motion</code> support.</p>
       </div>
+    </div>
+  </div>
+
+  <!-- SEBI Regulatory Compliance Banner (Shifted to bottom of page) -->
+  <div class="sebi-banner sebi-banner-bottom">
+    <div class="container">
+      <strong>SEBI Non-Advisory Disclosure:</strong> Algorithmic research terminal for informational purposes only; not investment advice under SEBI (Research Analysts) Regulations, 2014.
     </div>
   </div>
 

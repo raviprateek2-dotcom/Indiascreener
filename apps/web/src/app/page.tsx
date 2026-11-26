@@ -24,8 +24,8 @@ export default function HomePage() {
   const [digestEmail, setDigestEmail] = useState('');
   const [digestMsg, setDigestMsg] = useState('');
 
-  const statusQ = useQuery({ queryKey: ['global-status'], queryFn: api.getStatus });
-  const overviewQ = useQuery({ queryKey: ['market-overview'], queryFn: api.getMarketOverview });
+  const statusQ = useQuery({ queryKey: ['global-status'], queryFn: api.getStatus, refetchInterval: 60_000 });
+  const overviewQ = useQuery({ queryKey: ['market-overview'], queryFn: api.getMarketOverview, refetchInterval: 60_000 });
   const sectorsQ = useQuery({ queryKey: ['sectors-all'], queryFn: api.getSectors });
   const feedQ = useQuery({ queryKey: ['home-feed'], queryFn: () => api.getFeed(4) });
   const dealsQ = useQuery({ queryKey: ['home-deals'], queryFn: api.getBulkDeals });
@@ -68,12 +68,12 @@ export default function HomePage() {
       </section>
 
       <div className="container">
-        {/* Section 3: Data Trust Strip */}
+        {/* Section 3: Dynamic 5-Column Data Trust Strip */}
         <section className="section-gap">
           {overviewQ.isError ? (
             <ErrorState message={overviewQ.error.message} onRetry={() => overviewQ.refetch()} />
           ) : (
-            <div className="card card-surface grid-auto">
+            <div className="card card-surface trust-strip-5">
               <div>
                 <div style={{ fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase' }}>Exchange Sources</div>
                 <div style={{ fontWeight: 700, marginTop: 4 }}>NSE Bhavcopy · BSE · XBRL</div>
@@ -85,10 +85,18 @@ export default function HomePage() {
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase' }}>Market Cap · Median P/E</div>
+                <div style={{ fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase' }}>Total Market Cap</div>
                 <div className="mono" style={{ fontWeight: 700, marginTop: 4 }}>
                   {overviewQ.data
-                    ? `₹ ${(overviewQ.data.marketOverview.totalMarketCapCr / 100000).toFixed(1)} L Cr · ${overviewQ.data.marketOverview.marketPE.toFixed(1)}`
+                    ? `₹ ${(overviewQ.data.marketOverview.totalMarketCapCr / 100000).toFixed(1)} L Cr`
+                    : <Skeleton />}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase' }}>Median P/E · Avg ROCE</div>
+                <div className="mono" style={{ fontWeight: 700, marginTop: 4 }}>
+                  {overviewQ.data
+                    ? `${overviewQ.data.marketOverview.marketPE.toFixed(1)} · ${overviewQ.data.marketOverview.marketROCE.toFixed(1)}%`
                     : <Skeleton />}
                 </div>
               </div>
@@ -100,6 +108,27 @@ export default function HomePage() {
               </div>
             </div>
           )}
+        </section>
+
+        {/* Browse by Alphabet (Placed after the first screen) */}
+        <section className="section-gap card">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Browse by alphabet:
+            </span>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((letter) => (
+                <Link
+                  key={letter}
+                  href={`/companies?q=${letter}`}
+                  className="btn btn-sm"
+                  style={{ minWidth: 32, padding: '4px 8px', fontSize: 12 }}
+                >
+                  {letter}
+                </Link>
+              ))}
+            </div>
+          </div>
         </section>
 
         {/* Section 4: Today's Market Feed */}

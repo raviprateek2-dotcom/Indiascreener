@@ -20,6 +20,7 @@
     }
   },
   "rewrites": [
+    { "source": "/design", "destination": "/design.html" },
     { "source": "/api/v1/(.*)", "destination": "/api/index.ts" },
     { "source": "/health", "destination": "/api/index.ts" },
     { "source": "/ready", "destination": "/api/index.ts" },

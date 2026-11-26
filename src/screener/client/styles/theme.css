@@ -1,41 +1,13 @@
 /* ============================================================================
    DUAL-THEME HIGH-CONTRAST ACCESSIBILITY & DE-DENSIFIED READING LAYER
+   Tokens are defined in /styles/tokens.css
    ============================================================================ */
-:root,
-[data-theme="light"] {
-  --bg-page: #F8FAFC;
-  --bg-surface: #FFFFFF;
-  --bg-subtle: #F1F5F9;
-  --bg-hover: #E2E8F0;
-  --border: #CBD5E1;
-  --text-primary: #0F172A;
-  --text-secondary: #334155;
-  --text-muted: #475569;
-  --pos: #047857;
-  --neg: #B91C1C;
-  --accent: #1D4ED8;
-  --accent-tint: rgba(29, 78, 216, 0.1);
-}
-
-[data-theme="dark"] {
-  --bg-page: #0F172A;
-  --bg-surface: #1E293B;
-  --bg-subtle: #273549;
-  --bg-hover: #334155;
-  --border: #475569;
-  --text-primary: #F8FAFC;
-  --text-secondary: #CBD5E1;
-  --text-muted: #94A3B8;
-  --pos: #34D399;
-  --neg: #F87171;
-  --accent: #60A5FA;
-  --accent-tint: rgba(96, 165, 250, 0.16);
-}
 
 html[data-theme] body {
-  background-color: var(--bg-page) !important;
-  color: var(--text-primary) !important;
-  font-size: 14px;
+  background-color: var(--bg) !important;
+  color: var(--text) !important;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
   line-height: 1.5;
 }
 
@@ -1068,3 +1040,226 @@ html[data-theme] .ttm-col {
   padding: 3px 0;
 }
 .footer-col a:hover { color: var(--accent); }
+
+
+/* ============================================================================
+   DESIGN SYSTEM OVERRIDES: SOURCE SERIF 4, 56PX SEARCH, 1PX BORDERS, 44PX TOUCH
+   ============================================================================ */
+.serif-title,
+.home-hero h1,
+.promise-band h2,
+.section-head-serif {
+  font-family: var(--font-serif) !important;
+}
+
+.home-hero h1 {
+  font-size: clamp(32px, 5vw, 48px);
+  line-height: 1.12;
+}
+
+.card,
+.panel,
+.viz-card,
+.summary-card,
+.tool-tile,
+.sector-tile,
+.case-file-card,
+.research-note-card,
+.explainer-card,
+.trust-strip,
+.promise-band,
+.digest-band {
+  border-radius: var(--radius-card) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: none !important;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+/* 56px Primary Search Box with 2px Accent Focus Ring */
+.hero-search-wrapper {
+  min-height: 56px;
+}
+.hero-search-wrapper input,
+#homeHeroSearch {
+  height: 56px !important;
+  font-size: var(--text-base) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: var(--radius-card) !important;
+  background: var(--bg) !important;
+  color: var(--text) !important;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.hero-search-wrapper input:focus,
+#homeHeroSearch:focus,
+#searchInput:focus {
+  outline: none !important;
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px var(--accent) !important;
+}
+
+/* Buttons & 44px Touch Targets */
+.btn-primary {
+  background: var(--accent) !important;
+  color: var(--accent-ink) !important;
+  border: 1px solid var(--accent) !important;
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+}
+.btn-primary:hover { opacity: 0.92; }
+
+.btn,
+.tf-btn,
+.chart-btn,
+.nav-mega-trigger,
+.theme-toggle-btn,
+.mobile-menu-btn {
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  .btn,
+  .tf-btn,
+  .chart-btn,
+  .alpha-pill,
+  .nav-mega-trigger,
+  .theme-toggle-btn,
+  .utility-link,
+  .footer-col a {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .footer-col a { justify-content: flex-start; }
+}
+
+/* Sticky Data Tables & Right-Aligned Tabular Numbers */
+.table-responsive,
+.table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface) !important;
+  color: var(--muted) !important;
+  border-bottom: 1px solid var(--border-strong);
+}
+.data-table td.num,
+.data-table th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3-State Freshness Badges (Green Current, Amber Delayed, Red Stale) */
+.pill-fresh {
+  background: var(--positive-tint) !important;
+  color: var(--positive) !important;
+  border: 1px solid var(--positive);
+}
+.pill-delayed {
+  background: var(--warning-tint) !important;
+  color: var(--warning) !important;
+  border: 1px solid var(--warning);
+}
+.pill-stale {
+  background: var(--negative-tint) !important;
+  color: var(--negative) !important;
+  border: 1px solid var(--negative);
+}
+
+/* Banners, Empty & Error States */
+.ds-banner {
+  padding: 12px 16px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--text-sm);
+}
+.ds-banner-info { border-color: var(--info); background: var(--info-tint); color: var(--text); }
+.ds-banner-warn { border-color: var(--warning); background: var(--warning-tint); color: var(--text); }
+.ds-banner-error { border-color: var(--negative); background: var(--negative-tint); color: var(--text); }
+
+.ds-empty,
+.ds-error {
+  padding: 24px;
+  border-radius: var(--radius-card);
+  border: 1px dashed var(--border-strong);
+  background: var(--surface);
+  text-align: center;
+}
+.ds-error {
+  border-style: solid;
+  border-color: var(--negative);
+  background: var(--negative-tint);
+}
+.ds-empty h4,
+.ds-error h4 {
+  margin: 0 0 6px;
+  font-size: var(--text-base);
+  color: var(--text);
+}
+.ds-empty p,
+.ds-error p {
+  margin: 0 0 12px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+/* Positive / Negative Semantic Text */
+.val-pos, .ticker-up { color: var(--positive) !important; }
+.val-neg, .ticker-down { color: var(--negative) !important; }
+
+
+/* ============================================================================
+   BROWSER QA CONTRAST, LINK, TICKER, LWC RESPONSIVE & MOBILE TOUCH FIXES
+   ============================================================================ */
+html[data-theme] .market-ticker-bar {
+  background: var(--surface) !important;
+  border-bottom: 1px solid var(--border) !important;
+}
+html[data-theme] .ticker-name { color: var(--muted) !important; }
+html[data-theme] .ticker-val { color: var(--text) !important; }
+html[data-theme] .ticker-breadth { color: var(--text) !important; }
+
+html[data-theme] main a:not(.btn):not(.skip-link),
+html[data-theme] .trust-strip a,
+html[data-theme] .tool-tile a,
+html[data-theme] .case-file-card a,
+html[data-theme] .research-note-card a,
+html[data-theme] .mega-featured-card a {
+  color: var(--accent) !important;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.top-metrics-chart-grid > *,
+.chart-panel,
+#lwcPriceContainer {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  .metric-chip,
+  .mobile-menu-btn {
+    min-height: 44px !important;
+    min-width: 44px !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+  }
+}

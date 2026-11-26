@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Indiscreener Design System | Living Style Guide (/design)</title>
+  <link rel="preload" href="/styles/tokens.css" as="style">
+  <link rel="stylesheet" href="/styles/tokens.css">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/styles/theme.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap" rel="stylesheet">
+  <style>
+    .ds-wrap { max-width: 1200px; margin: 0 auto; padding: 24px 16px 64px; }
+    .ds-section { margin: 32px 0; }
+    .ds-section-title { font-family: var(--font-serif); font-size: 24px; margin: 0 0 8px; color: var(--text); }
+    .ds-section-sub { font-size: 14px; color: var(--muted); margin: 0 0 16px; }
+    .ds-swatch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+    .ds-swatch { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .ds-swatch-color { height: 52px; border-bottom: 1px solid var(--border); }
+    .ds-swatch-meta { padding: 8px 10px; font-size: 12px; }
+    .ds-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .ds-chart-svg { width: 100%; height: auto; display: block; }
+  </style>
+</head>
+<body>
+  <a href="#dsMain" class="skip-link">Skip to main content</a>
+
+  <div class="utility-bar">
+    <div class="utility-container">
+      <div class="utility-left">
+        <span>Indiscreener Design System · Living Style Guide</span>
+        <span class="badge-tag">DESIGN_FIXTURE</span>
+      </div>
+      <div class="utility-right">
+        <a class="utility-link" href="/">← Back to Terminal</a>
+        <button class="theme-toggle-btn" id="dsThemeBtn" onclick="toggleDsTheme()">🌙 Dark</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="ds-wrap" id="dsMain" tabindex="-1">
+    <header style="margin-bottom: 32px;">
+      <h1 class="serif-title" style="font-size: 48px; margin: 0 0 8px; line-height: 1.12;">Indiscreener Design System</h1>
+      <p style="font-size: 16px; color: var(--muted); max-width: 720px; margin: 0;">
+        Calm, high-contrast, data-first UI specification. Teal carries brand identity; green and red are reserved strictly for data meaning paired with signs or arrows. All examples below use clearly labelled <code>DESIGN_FIXTURE</code> test data.
+      </p>
+    </header>
+
+    <!-- 1. Color & Chart Palette Tokens -->
+    <section class="ds-section" aria-labelledby="tokHead">
+      <h2 class="ds-section-title" id="tokHead">1. Color &amp; Chart Tokens</h2>
+      <p class="ds-section-sub">Defined in <code>/styles/tokens.css</code> with automatic <code>prefers-color-scheme: dark</code> and <code>[data-theme]</code> overrides.</p>
+      <div class="ds-swatch-grid">
+        <div class="ds-swatch"><div class="ds-swatch-color" style="background:var(--bg)"></div><div class="ds-swatch-meta"><strong>--bg</strong><br>Canvas</div></div>
+        <div class="ds-swatch"><div class="ds-swatch-color" style="background:var(--surface)"></div><div class="ds-swatch-meta"><strong>--surface</strong><br>Card / Table</div></div>
+        <div class="ds-swatch"><div class="ds-swatch-color" style="background:var(--border)"></div><div class="ds-swatch-meta"><strong>--border</strong><br>1px Hairline</div></div>
+        <div class="ds-swatch"><div class="ds-swatch-color" style="background:var(--text)"></div><div class="ds-swatch-meta"><strong>--text</strong><br>Primary Ink</div></div>
+        <div class="ds-swatch"><div class="ds-swatch-color" style="background:var(--muted)"></div><div class="ds-swatch-meta"><strong>--muted</strong><br>Secondary Label</div></div>
+        <div class="ds-swatch"><div class="ds-swatch-color" style="background:var(--accent)"></div><div class="ds-swatch-meta"><strong>--accent</strong><br>Brand Teal</div></div>
+        <div class="ds-swatch"><div class="ds-swatch-color" style="background:var(--positive)"></div><div class="ds-swatch-meta"><strong>--positive</strong><br>Data Gain (▲)</div></div>
+        <div class="ds-swatch"><div class="ds-swatch-color" style="background:var(--negative)"></div><div class="ds-swatch-meta"><strong>--negative</strong><br>Data Loss (▼)</div></div>
+        <div class="ds-swatch"><div class="ds-swatch-color" style="background:var(--warning)"></div><div class="ds-swatch-meta"><strong>--warning</strong><br>Delayed State</div></div>
+        <div class="ds-swatch"><div class="ds-swatch-color" style="background:var(--info)"></div><div class="ds-swatch-meta"><strong>--info</strong><br>Info Notice</div></div>
+      </div>
+
+      <h3 style="font-size:16px; margin:20px 0 10px;">Colour-Blind Safe Chart Palette (Okabe-Ito)</h3>
+      <div class="ds-row">
+        <span class="feed-type-badge" style="background:#0072B2;color:#FFFFFF;">#0072B2</span>
+        <span class="feed-type-badge" style="background:#E69F00;color:#0F172A;">#E69F00</span>
+        <span class="feed-type-badge" style="background:#009E73;color:#FFFFFF;">#009E73</span>
+        <span class="feed-type-badge" style="background:#D55E00;color:#FFFFFF;">#D55E00</span>
+        <span class="feed-type-badge" style="background:#CC79A7;color:#0F172A;">#CC79A7</span>
+        <span class="feed-type-badge" style="background:#56B4E9;color:#0F172A;">#56B4E9</span>
+      </div>
+    </section>
+
+    <!-- 2. Typography Scale -->
+    <section class="ds-section" aria-labelledby="typeHead">
+      <h2 class="ds-section-title" id="typeHead">2. Typography Scale &amp; Tabular Figures</h2>
+      <div class="card" style="padding:20px; display:flex; flex-direction:column; gap:10px;">
+        <div class="serif-title" style="font-size:48px; line-height:1.12;">48px · Source Serif 4 Display</div>
+        <div class="serif-title" style="font-size:32px; line-height:1.2;">32px · Section Headline</div>
+        <div class="serif-title" style="font-size:24px;">24px · Card Group Heading</div>
+        <div style="font-size:20px; font-weight:600;">20px · Subheading (Inter SemiBold)</div>
+        <div style="font-size:16px;">16px · Body Lead Copy &amp; Search Input</div>
+        <div style="font-size:14px;">14px · Default UI &amp; Tabular Figures: <span class="mono">₹ 1,23,456.78 (en-IN)</span></div>
+        <div style="font-size:12px; color:var(--muted);">12px · Metadata, Sources &amp; As-Of Captions</div>
+      </div>
+    </section>
+
+    <!-- 3. 56px Search Box, Buttons, Pill Tags & Freshness Badges -->
+    <section class="ds-section" aria-labelledby="ctrlHead">
+      <h2 class="ds-section-title" id="ctrlHead">3. Search Box (56px), Buttons, Tags &amp; Freshness Badges</h2>
+      <div class="card" style="padding:20px; display:flex; flex-direction:column; gap:16px;">
+        <div class="hero-search-wrapper" style="max-width:560px; margin:0;">
+          <input type="text" aria-label="Fixture search input" placeholder="Search fixture symbol (e.g. FIXTURE_A)..." />
+          <button type="button" class="btn btn-primary hero-search-btn">Search</button>
+        </div>
+
+        <div class="ds-row">
+          <button type="button" class="btn btn-primary">Primary Action</button>
+          <button type="button" class="btn btn-outline">Secondary Action</button>
+          <button type="button" class="btn btn-danger">Destructive Action</button>
+        </div>
+
+        <div class="ds-row">
+          <span class="feed-type-badge">Result | 26 Nov</span>
+          <span class="feed-type-badge">Case File | Ownership</span>
+          <span class="status-pill pill-fresh">● FRESH · Current</span>
+          <span class="status-pill pill-delayed">▲ DELAYED · Check Pipeline</span>
+          <span class="status-pill pill-stale">▼ STALE · Action Needed</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Metric Tiles & Sticky Data Table with Row Sparklines -->
+    <section class="ds-section" aria-labelledby="tblHead">
+      <h2 class="ds-section-title" id="tblHead">4. Metric Tiles &amp; Sticky Tabular Data Table (DESIGN_FIXTURE)</h2>
+      <div class="trust-strip" style="margin-top:0;">
+        <div>
+          <div class="trust-item-label">Fixture Metric · Source: DESIGN_FIXTURE</div>
+          <div class="trust-item-val mono">₹ 1,045.20 <span class="val-pos">▲ +2.40%</span></div>
+        </div>
+        <div>
+          <div class="trust-item-label">Fixture Margin · As of 26 Nov 2026</div>
+          <div class="trust-item-val mono">18.4% <span class="val-neg">▼ -0.60%</span></div>
+        </div>
+      </div>
+
+      <div class="table-responsive" style="max-height:220px;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Fixture Entity</th>
+              <th class="num">Price ₹</th>
+              <th class="num">Change</th>
+              <th class="num">P/E</th>
+              <th class="num">ROCE %</th>
+              <th>5-Point Sparkline</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>FIXTURE_ALPHA</strong></td>
+              <td class="num">1,045.20</td>
+              <td class="num val-pos">▲ +2.40%</td>
+              <td class="num">21.4</td>
+              <td class="num">24.8%</td>
+              <td><svg width="72" height="20" aria-label="Upward sparkline"><polyline fill="none" stroke="#0072B2" stroke-width="2" points="2,16 18,14 34,11 52,7 70,3"/></svg></td>
+            </tr>
+            <tr>
+              <td><strong>FIXTURE_BETA</strong></td>
+              <td class="num">412.80</td>
+              <td class="num val-neg">▼ -1.15%</td>
+              <td class="num">14.2</td>
+              <td class="num">16.1%</td>
+              <td><svg width="72" height="20" aria-label="Downward sparkline"><polyline fill="none" stroke="#D55E00" stroke-width="2" points="2,4 18,7 34,10 52,13 70,17"/></svg></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5. Chart Wrapper (Title, Takeaway, As-Of, Table Toggle, CSV Download) -->
+    <section class="ds-section" aria-labelledby="chartHead">
+      <h2 class="ds-section-title" id="chartHead">5. Chart Wrapper (2px Lines, Direct Labels, No Gradients)</h2>
+      <div class="viz-card">
+        <div class="viz-card-head">
+          <div>
+            <h3 class="viz-title">Operating Margin Trend (DESIGN_FIXTURE)</h3>
+            <p class="viz-question">Takeaway: Margin expanded ▲ +180 bps over 4 fixture quarters.</p>
+          </div>
+          <div class="viz-actions">
+            <span class="viz-asof">Source: DESIGN_FIXTURE · As of 26 Nov 2026</span>
+            <button type="button" class="btn btn-outline btn-xs" onclick="toggleFixtureChartTable()">View Data</button>
+            <button type="button" class="btn btn-outline btn-xs" onclick="downloadFixtureCsv()">CSV</button>
+          </div>
+        </div>
+        <svg class="ds-chart-svg" viewBox="0 0 600 140" role="img" aria-label="Fixture margin chart">
+          <line x1="40" y1="25" x2="560" y2="25" stroke="var(--border)" stroke-width="1"/>
+          <line x1="40" y1="70" x2="560" y2="70" stroke="var(--border)" stroke-width="1"/>
+          <line x1="40" y1="115" x2="560" y2="115" stroke="var(--border)" stroke-width="1"/>
+          <polyline fill="none" stroke="#0072B2" stroke-width="2" points="60,100 220,82 380,60 540,38"/>
+          <text x="545" y="42" fill="var(--text)" font-size="12" font-weight="600">21.8%</text>
+          <text x="52" y="132" fill="var(--muted)" font-size="12">Q1</text>
+          <text x="212" y="132" fill="var(--muted)" font-size="12">Q2</text>
+          <text x="372" y="132" fill="var(--muted)" font-size="12">Q3</text>
+          <text x="532" y="132" fill="var(--muted)" font-size="12">Q4</text>
+        </svg>
+        <div id="dsFixtureTableWrap" class="hidden" style="margin-top:12px;">
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead><tr><th>Period</th><th class="num">OPM %</th></tr></thead>
+              <tbody>
+                <tr><td>Q1 Fixture</td><td class="num">20.0%</td></tr>
+                <tr><td>Q2 Fixture</td><td class="num">20.6%</td></tr>
+                <tr><td>Q3 Fixture</td><td class="num">21.2%</td></tr>
+                <tr><td>Q4 Fixture</td><td class="num">21.8%</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Banners, Empty & Error States -->
+    <section class="ds-section" aria-labelledby="stateHead">
+      <h2 class="ds-section-title" id="stateHead">6. Banners, Empty &amp; Error States</h2>
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div class="ds-banner ds-banner-info"><span><strong>Info:</strong> End-of-day exchange files processed cleanly.</span><span>26 Nov 2026</span></div>
+        <div class="ds-banner ds-banner-warn"><span><strong>Delayed:</strong> One upstream feed exceeded its threshold.</span><a href="/#status">Inspect /status</a></div>
+        <div class="cards-grid-3" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));">
+          <div class="ds-empty">
+            <h4>No matching equities found</h4>
+            <p>Your formula filter returned 0 companies. Relax the minimum ROCE threshold or clear sector filters.</p>
+            <button type="button" class="btn btn-outline">Reset filters</button>
+          </div>
+          <div class="ds-error">
+            <h4>Unable to load filing data</h4>
+            <p>Upstream XBRL archive timed out after 3.5 seconds. Retry or inspect /status.</p>
+            <button type="button" class="btn btn-danger">Retry request</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function toggleDsTheme() {
+      const root = document.documentElement;
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      document.getElementById('dsThemeBtn').innerText = next === 'dark' ? '☀️ Light' : '🌙 Dark';
+    }
+    function toggleFixtureChartTable() {
+      document.getElementById('dsFixtureTableWrap').classList.toggle('hidden');
+    }
+    function downloadFixtureCsv() {
+      const csv = 'Period,OPM %\nQ1 Fixture,20.0%\nQ2 Fixture,20.6%\nQ3 Fixture,21.2%\nQ4 Fixture,21.8%\n';
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'design-fixture-opm.csv';
+      a.click();
+    }
+  </script>
+</body>
+</html>

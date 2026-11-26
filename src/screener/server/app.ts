@@ -57,6 +57,11 @@ export function createApp() {
   const clientDir = path.join(__dirname, '../client');
   app.use(express.static(clientDir));
 
+  // Living Style Guide (/design)
+  app.get('/design', (_req: Request, res: Response) => {
+    return res.sendFile(path.join(clientDir, 'design.html'));
+  });
+
   // SPA Fallback for client-side routing
   app.use((req: Request, res: Response, next: NextFunction) => {
     if (req.method !== 'GET' || req.path.startsWith('/api') || req.path === '/health' || req.path === '/ready' || req.path === '/metrics') {

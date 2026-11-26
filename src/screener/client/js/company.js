@@ -82,8 +82,9 @@ function renderCompanyView(data) {
       const lastClose = parseFloat(priceHistory[priceHistory.length - 1].close);
       if (prevClose > 0 && !Number.isNaN(lastClose)) {
         const pct = ((lastClose - prevClose) / prevClose) * 100;
-        hdrDelta.innerText = `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`;
-        hdrDelta.className = `live-delta mono ${pct >= 0 ? 'positive' : 'negative'}`;
+        const arrow = pct >= 0 ? '▲ +' : '▼ ';
+        hdrDelta.innerText = `${arrow}${pct.toFixed(2)}%`;
+        hdrDelta.className = `live-delta mono ${pct >= 0 ? 'positive val-pos' : 'negative val-neg'}`;
       } else {
         hdrDelta.innerText = '—';
         hdrDelta.className = 'live-delta mono';
@@ -91,6 +92,22 @@ function renderCompanyView(data) {
     } else {
       hdrDelta.innerText = '—';
       hdrDelta.className = 'live-delta mono';
+    }
+  }
+
+  const takeawayEl = document.getElementById('mainChartTakeaway');
+  const asofEl = document.getElementById('mainChartAsof');
+  if (asofEl) {
+    const asOfDate = company.as_of ? String(company.as_of).slice(0, 10) : 'EOD';
+    asofEl.innerText = `Source: ${company.data_source || 'NSE_BHAVCOPY'} · As of ${asOfDate}`;
+  }
+  if (takeawayEl && priceHistory && priceHistory.length >= 2) {
+    const firstClose = parseFloat(priceHistory[0].close);
+    const lastClose = parseFloat(priceHistory[priceHistory.length - 1].close);
+    if (firstClose > 0 && !Number.isNaN(lastClose)) {
+      const spanPct = ((lastClose - firstClose) / firstClose) * 100;
+      const arrow = spanPct >= 0 ? '▲ +' : '▼ ';
+      takeawayEl.innerText = `Period move: ${arrow}${spanPct.toFixed(2)}% across ${priceHistory.length} EOD sessions.`;
     }
   }
 
@@ -665,6 +682,28 @@ function setChartType(type) {
       drawChart(companyDataCache.priceHistory);
     }
   }
+}
+
+function toggleMainChartTable() {
+  if (!companyDataCache?.priceHistory?.length || typeof showChartDataModal !== 'function') return;
+  const rows = companyDataCache.priceHistory
+    .slice(-60)
+    .reverse()
+    .map((p) => [String(p.date).slice(0, 10), p.open ?? p.close, p.high ?? p.close, p.low ?? p.close, p.close, p.volume ?? 0]);
+  showChartDataModal(`${companyDataCache.company?.symbol || ''} · EOD OHLCV History`, ['Date', 'Open', 'High', 'Low', 'Close', 'Volume'], rows);
+}
+
+function downloadMainChartCsv() {
+  if (!companyDataCache?.priceHistory?.length || typeof downloadCsvRows !== 'function') return;
+  const rows = companyDataCache.priceHistory.map((p) => [
+    String(p.date).slice(0, 10),
+    p.open ?? p.close,
+    p.high ?? p.close,
+    p.low ?? p.close,
+    p.close,
+    p.volume ?? 0,
+  ]);
+  downloadCsvRows(`${companyDataCache.company?.symbol || 'stock'}-eod-ohlcv.csv`, ['Date', 'Open', 'High', 'Low', 'Close', 'Volume'], rows);
 }
 
 function drawChart(rawPriceHistory) {

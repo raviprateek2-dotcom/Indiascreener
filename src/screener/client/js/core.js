@@ -49,7 +49,15 @@ function toggleTheme() {
   const current = document.documentElement.getAttribute('data-theme') || 'light';
   const next = current === 'dark' ? 'light' : 'dark';
   applyTheme(next);
-  if (companyDataCache) drawChart(companyDataCache.priceHistory);
+  if (companyDataCache) {
+    if (currentChartType === 'price' && typeof renderLightweightPriceChart === 'function') {
+      renderLightweightPriceChart(companyDataCache, currentChartTimeframe);
+    } else if (currentChartType === 'tv' && typeof renderTradingViewWidget === 'function') {
+      renderTradingViewWidget(companyDataCache.company);
+    } else {
+      drawChart(companyDataCache.priceHistory);
+    }
+  }
 }
 
 function updateThemeButton() {
@@ -428,15 +436,25 @@ function setupSearch() {
 }
 
 // ========================================================
-// Formatting Utilities
+// Formatting Utilities (Indian default with IN/INTL toggle)
+let numberGroupingLocale = localStorage.getItem('indiscreener_num_grouping') === 'en-US' ? 'en-US' : 'en-IN';
+
+function toggleNumberGrouping() {
+  numberGroupingLocale = numberGroupingLocale === 'en-IN' ? 'en-US' : 'en-IN';
+  localStorage.setItem('indiscreener_num_grouping', numberGroupingLocale);
+  const btn = document.getElementById('numGroupingBtn');
+  if (btn) btn.innerText = numberGroupingLocale === 'en-IN' ? 'Grouping: IN' : 'Grouping: INTL';
+  if (typeof handleRouteChange === 'function') handleRouteChange();
+}
+
 function formatNumber(num) {
   if (num === null || num === undefined) return '-';
-  return Number(num).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  return Number(num).toLocaleString(numberGroupingLocale, { maximumFractionDigits: 2 });
 }
 
 function formatIndianCurrency(num) {
   if (num === null || num === undefined) return '-';
   const n = parseFloat(num);
   if (isNaN(n)) return '-';
-  return n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  return n.toLocaleString(numberGroupingLocale, { maximumFractionDigits: 2 });
 }

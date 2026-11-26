@@ -334,22 +334,149 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-// 10. SEARCH AUTOCOMPLETE (HEADER)
+const RECENT_COMPANIES_KEY = 'indiscreener_recent_companies';
+
+function getRecentCompanies() {
+  try {
+    const raw = localStorage.getItem(RECENT_COMPANIES_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.slice(0, 5) : [];
+  } catch {
+    return [];
+  }
+}
+
+function recordRecentCompany(company) {
+  if (!company || !company.symbol) return;
+  try {
+    const symbol = String(company.symbol).toUpperCase();
+    const entry = {
+      symbol,
+      name: company.name || symbol,
+      current_price: company.current_price ?? null,
+    };
+    const next = [entry, ...getRecentCompanies().filter((c) => c.symbol !== symbol)].slice(0, 5);
+    localStorage.setItem(RECENT_COMPANIES_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+// 10. SEARCH AUTOCOMPLETE (HERO & HEADER)
 // ========================================================
 function setupSearch() {
-  const input = document.getElementById('searchInput');
-  const dropdown = document.getElementById('searchResults');
   const heroInput = document.getElementById('homeHeroSearch');
-  let debounceTimeout = null;
+  const heroDropdown = document.getElementById('heroSearchDropdown');
+  let heroDebounce = null;
+
+  function renderDropdownItems(matches, query) {
+    if (!heroDropdown) return;
+    const recent = getRecentCompanies();
+    const sections = [];
+
+    if (query && matches.length > 0) {
+      sections.push(`<div class="search-section-label">Matching Companies</div>`);
+      sections.push(
+        matches
+          .map(
+            (r) => `
+          <button type="button" class="search-item" data-symbol="${escapeHtml(r.symbol)}">
+            <span>
+              <strong class="search-item-symbol mono">${escapeHtml(r.symbol)}</strong>
+              <span class="search-item-name">${escapeHtml(r.name)}</span>
+            </span>
+            <span class="search-item-price mono">${r.current_price != null ? '₹ ' + escapeHtml(r.current_price) : '—'}</span>
+          </button>`
+          )
+          .join('')
+      );
+    } else if (query) {
+      sections.push(`<div class="search-section-label">No exact matches for "${escapeHtml(query)}"</div>`);
+    }
+
+    if (recent.length > 0) {
+      sections.push(`<div class="search-section-label">Recently Opened</div>`);
+      sections.push(
+        recent
+          .map(
+            (r) => `
+          <button type="button" class="search-item" data-symbol="${escapeHtml(r.symbol)}">
+            <span>
+              <strong class="search-item-symbol mono">${escapeHtml(r.symbol)}</strong>
+              <span class="search-item-name">${escapeHtml(r.name)}</span>
+            </span>
+            <span class="search-item-price mono">${r.current_price != null ? '₹ ' + escapeHtml(r.current_price) : 'Recent'}</span>
+          </button>`
+          )
+          .join('')
+      );
+    }
+
+    if (sections.length === 0) {
+      heroDropdown.classList.add('hidden');
+      heroDropdown.innerHTML = '';
+      return;
+    }
+
+    heroDropdown.innerHTML = sections.join('');
+    heroDropdown.classList.remove('hidden');
+    heroDropdown.querySelectorAll('.search-item[data-symbol]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sym = btn.getAttribute('data-symbol');
+        heroDropdown.classList.add('hidden');
+        if (sym) navigateTo('company', { symbol: sym });
+      });
+    });
+  }
 
   if (heroInput) {
+    heroInput.addEventListener('focus', () => {
+      const q = heroInput.value.trim();
+      if (!q) {
+        renderDropdownItems([], '');
+      } else if (heroDropdown && heroDropdown.innerHTML.trim()) {
+        heroDropdown.classList.remove('hidden');
+      }
+    });
+
+    heroInput.addEventListener('input', () => {
+      const q = heroInput.value.trim();
+      if (heroDebounce) clearTimeout(heroDebounce);
+      if (!q) {
+        renderDropdownItems([], '');
+        return;
+      }
+      heroDebounce = setTimeout(async () => {
+        try {
+          const res = await fetch(`/api/v1/companies/search?q=${encodeURIComponent(q)}`);
+          const items = await res.json();
+          renderDropdownItems(Array.isArray(items) ? items.slice(0, 8) : [], q);
+        } catch {
+          renderDropdownItems([], q);
+        }
+      }, 150);
+    });
+
     heroInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
+        if (heroDropdown) heroDropdown.classList.add('hidden');
         if (typeof executeHeroSearch === 'function') executeHeroSearch();
+      } else if (e.key === 'Escape' && heroDropdown) {
+        heroDropdown.classList.add('hidden');
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (heroDropdown && !e.target.closest('.hero-search-wrapper')) {
+        heroDropdown.classList.add('hidden');
       }
     });
   }
+
+  const input = document.getElementById('searchInput');
+  const dropdown = document.getElementById('searchResults');
+  let debounceTimeout = null;
 
   if (!input || !dropdown) return;
 

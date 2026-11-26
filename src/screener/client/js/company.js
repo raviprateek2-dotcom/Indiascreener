@@ -25,6 +25,9 @@ async function loadCompany(symbol) {
     if (sk) sk.classList.add('hidden');
     if (shell) shell.classList.remove('hidden');
     renderCompanyView(data);
+    if (typeof recordRecentCompany === 'function' && data.company) {
+      recordRecentCompany(data.company);
+    }
   } catch (err) {
     console.error('Failed to load company:', err);
     if (sk) sk.classList.add('hidden');

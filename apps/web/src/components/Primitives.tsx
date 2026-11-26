@@ -228,22 +228,71 @@ export function DataTable<T>({ data, columns }: { data: T[]; columns: ColumnDef<
   );
 }
 
+export type RecentCompanyEntry = {
+  symbol: string;
+  name: string;
+  current_price?: number | string | null;
+};
+
+const RECENT_COMPANIES_KEY = 'indiscreener_recent_companies';
+
+export function getRecentCompanies(): RecentCompanyEntry[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(RECENT_COMPANIES_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.slice(0, 5) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function recordRecentCompany(company: RecentCompanyEntry): void {
+  if (typeof window === 'undefined' || !company.symbol) return;
+  try {
+    const symbol = company.symbol.toUpperCase();
+    const entry: RecentCompanyEntry = {
+      symbol,
+      name: company.name || symbol,
+      current_price: company.current_price ?? null,
+    };
+    const next = [entry, ...getRecentCompanies().filter((c) => c.symbol !== symbol)].slice(0, 5);
+    window.localStorage.setItem(RECENT_COMPANIES_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function SearchBox({ placeholder = 'Search company or ticker (Ctrl+K)...' }: { placeholder?: string }) {
   const router = useRouter();
+  const wrapRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Array<{ symbol: string; name: string; current_price?: number | string | null }>>([]);
+  const [recent, setRecent] = useState<RecentCompanyEntry[]>([]);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
+    setRecent(getRecentCompanies());
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         inputRef.current?.focus();
+      } else if (e.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+    const onClick = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onClick);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onClick);
+    };
   }, []);
 
   useEffect(() => {
@@ -259,7 +308,7 @@ export function SearchBox({ placeholder = 'Search company or ticker (Ctrl+K)...'
       } catch {
         setResults([]);
       }
-    }, 180);
+    }, 150);
     return () => clearTimeout(timer);
   }, [query]);
 
@@ -275,8 +324,10 @@ export function SearchBox({ placeholder = 'Search company or ticker (Ctrl+K)...'
     }
   };
 
+  const hasDropdownContent = (query.trim().length > 0 && results.length > 0) || recent.length > 0;
+
   return (
-    <div className="search-wrap">
+    <div className="search-wrap" ref={wrapRef}>
       <form className="search-row" onSubmit={submitSearch}>
         <input
           ref={inputRef}
@@ -286,7 +337,10 @@ export function SearchBox({ placeholder = 'Search company or ticker (Ctrl+K)...'
           placeholder={placeholder}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => results.length > 0 && setOpen(true)}
+          onFocus={() => {
+            setRecent(getRecentCompanies());
+            setOpen(true);
+          }}
         />
         <button type="submit" className="btn btn-primary" style={{ height: 56, padding: '0 22px' }} aria-label="Search" title="Search">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -295,21 +349,48 @@ export function SearchBox({ placeholder = 'Search company or ticker (Ctrl+K)...'
           </svg>
         </button>
       </form>
-      {open && results.length > 0 && (
-        <div className="search-dropdown">
-          {results.map((r) => (
-            <Link
-              key={r.symbol}
-              href={`/company/${encodeURIComponent(r.symbol)}`}
-              className="search-item"
-              onClick={() => setOpen(false)}
-            >
-              <span>
-                <strong className="mono">{r.symbol}</strong> · {r.name}
-              </span>
-              <span className="mono">₹ {r.current_price ?? '—'}</span>
-            </Link>
-          ))}
+      {open && hasDropdownContent && (
+        <div className="search-dropdown" role="listbox" aria-label="Company search suggestions">
+          {query.trim().length > 0 && results.length > 0 && (
+            <>
+              <div style={{ padding: '6px 14px', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--muted)', background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
+                Matching Companies
+              </div>
+              {results.slice(0, 8).map((r) => (
+                <Link
+                  key={`match-${r.symbol}`}
+                  href={`/company/${encodeURIComponent(r.symbol)}`}
+                  className="search-item"
+                  onClick={() => setOpen(false)}
+                >
+                  <span>
+                    <strong className="mono">{r.symbol}</strong> · {r.name}
+                  </span>
+                  <span className="mono">₹ {r.current_price ?? '—'}</span>
+                </Link>
+              ))}
+            </>
+          )}
+          {recent.length > 0 && (
+            <>
+              <div style={{ padding: '6px 14px', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--muted)', background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
+                Recently Opened
+              </div>
+              {recent.map((r) => (
+                <Link
+                  key={`recent-${r.symbol}`}
+                  href={`/company/${encodeURIComponent(r.symbol)}`}
+                  className="search-item"
+                  onClick={() => setOpen(false)}
+                >
+                  <span>
+                    <strong className="mono">{r.symbol}</strong> · {r.name}
+                  </span>
+                  <span className="mono">{r.current_price != null ? `₹ ${r.current_price}` : 'Recent'}</span>
+                </Link>
+              ))}
+            </>
+          )}
         </div>
       )}
     </div>

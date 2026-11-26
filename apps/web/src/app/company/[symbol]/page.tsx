@@ -1,13 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAppSettings } from '@/components/Providers';
 import { formatCurrencyCr, formatNumber } from '@/lib/format';
-import { Card, DataTable, EmptyState, ErrorState, MetricTile, Skeleton, Tag } from '@/components/Primitives';
+import { Card, DataTable, EmptyState, ErrorState, MetricTile, recordRecentCompany, Skeleton, Tag } from '@/components/Primitives';
 import { LightweightPriceChart } from '@/components/LightweightPriceChart';
 
 export default function CompanyPage() {
@@ -20,6 +20,16 @@ export default function CompanyPage() {
     queryKey: ['company', symbol, reporting],
     queryFn: () => api.getCompany(symbol, reporting),
   });
+
+  useEffect(() => {
+    if (q.data?.company) {
+      recordRecentCompany({
+        symbol: q.data.company.symbol,
+        name: q.data.company.name,
+        current_price: q.data.company.current_price,
+      });
+    }
+  }, [q.data?.company]);
 
   if (q.isLoading) {
     return (

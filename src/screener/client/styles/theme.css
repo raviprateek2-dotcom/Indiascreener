@@ -1368,3 +1368,56 @@ html[data-theme] .mega-featured-card a {
   color: #FFFFFF !important;
   border-color: #0B1220 !important;
 }
+
+
+/* ============================================================================
+   COMPLETE PAGE WATERMARK BACKDROP & LIGHT SECTION WATERMARK LAYERS
+   ============================================================================ */
+body {
+  position: relative;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url('/assets/filings-watermark.jpg') center / cover no-repeat fixed;
+  opacity: 0.18;
+}
+[data-theme="dark"] body::before {
+  background: url('/assets/hero-market-bg.jpg') center / cover no-repeat fixed;
+  opacity: 0.14;
+}
+
+.trust-strip,
+.home-section-card:not(#homeCaseFiles) {
+  background:
+    linear-gradient(180deg, rgba(248, 250, 252, 0.88) 0%, rgba(255, 255, 255, 0.92) 100%),
+    url('/assets/sector-watermark.jpg') center / cover no-repeat !important;
+}
+
+[data-theme="dark"] .trust-strip,
+[data-theme="dark"] .home-section-card:not(#homeCaseFiles) {
+  background:
+    linear-gradient(180deg, rgba(17, 26, 46, 0.90) 0%, rgba(11, 18, 32, 0.92) 100%),
+    url('/assets/hero-market-bg.jpg') center / cover no-repeat !important;
+}
+
+#homeExplainers {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.86) 0%, rgba(248, 250, 252, 0.90) 100%),
+    url('/assets/filings-watermark.jpg') center / cover no-repeat !important;
+}
+
+[data-theme="dark"] #homeExplainers {
+  background:
+    linear-gradient(135deg, rgba(17, 26, 46, 0.90) 0%, rgba(11, 18, 32, 0.92) 100%),
+    url('/assets/promise-band-bg.jpg') center / cover no-repeat !important;
+}
+
+#homeCaseFiles {
+  background:
+    linear-gradient(135deg, rgba(11, 18, 32, 0.86) 0%, rgba(8, 51, 46, 0.78) 100%),
+    url('/assets/promise-band-bg.jpg') center / cover no-repeat !important;
+}

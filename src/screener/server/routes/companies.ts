@@ -335,6 +335,26 @@ companiesRouter.get('/sectors/all', async (_req: Request, res: Response) => {
   return res.json(sectorsWithTop);
 });
 
+// Same-origin favicon/logo proxy so client canvas can sample brand colors without CORS taint
+companiesRouter.get('/logo/:symbol', async (req: Request, res: Response) => {
+  const sym = String(req.params.symbol || '').trim().toUpperCase();
+  if (!sym) return res.status(400).end();
+  try {
+    const r = await pool.query<{ website: string | null }>(`SELECT website FROM companies WHERE symbol = $1`, [sym]);
+    const site = r.rows[0]?.website;
+    if (!site || !site.startsWith('http')) return res.status(404).end();
+    const domain = new URL(site).hostname;
+    const iconRes = await fetch(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`);
+    if (!iconRes.ok) return res.status(404).end();
+    const buf = Buffer.from(await iconRes.arrayBuffer());
+    res.setHeader('Content-Type', iconRes.headers.get('content-type') || 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.send(buf);
+  } catch {
+    return res.status(404).end();
+  }
+});
+
 // Browse All Companies Directory with full filters, pagination, and sorting
 companiesRouter.get('/', async (req: Request, res: Response) => {
   const page = Math.max(1, parseInt(req.query.page as string || '1', 10));
@@ -394,6 +414,11 @@ companiesRouter.get('/', async (req: Request, res: Response) => {
     whereClauses.push(`m.market_cap >= 500 AND m.market_cap < 5000`);
   } else if (capTier === 'micro') {
     whereClauses.push(`m.market_cap < 500`);
+  }
+
+  const activeOnly = req.query.activeOnly === 'true';
+  if (activeOnly) {
+    whereClauses.push(`m.current_price > 0`);
   }
 
   const whereSql = whereClauses.join(' AND ');

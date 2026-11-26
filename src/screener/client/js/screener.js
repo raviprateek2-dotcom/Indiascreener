@@ -305,6 +305,7 @@ async function loadDirectory() {
   if (currentDirSector && currentDirSector !== 'all') params.set('sector', currentDirSector);
   if (currentDirCapTier && currentDirCapTier !== 'all') params.set('capTier', currentDirCapTier);
   if (currentDirLetter && currentDirLetter !== 'all') params.set('letter', currentDirLetter);
+  if (document.getElementById('dirActiveOnly')?.checked) params.set('activeOnly', 'true');
 
   try {
     const res = await fetch(`/api/v1/companies?${params.toString()}`);

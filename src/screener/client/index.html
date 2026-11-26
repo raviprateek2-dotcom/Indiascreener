@@ -478,6 +478,11 @@
             </select>
           </div>
 
+          <label class="filter-group" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="dirActiveOnly" checked onchange="currentDirPage=1; loadDirectory();" />
+            <span>Active Traded Only</span>
+          </label>
+
           <div class="filter-group">
             <label for="dirSortSelect">Sort By:</label>
             <select id="dirSortSelect" class="filter-select">

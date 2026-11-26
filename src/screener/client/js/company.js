@@ -70,11 +70,50 @@ const BRAND_ACCENT_MAP = {
 const SAFE_LIGHT_ACCENTS = ['#0F766E', '#1D4ED8', '#0369A1', '#15803D', '#B45309', '#6D28D9', '#BE123C'];
 const SAFE_DARK_ACCENTS = ['#2DD4BF', '#60A5FA', '#38BDF8', '#4ADE80', '#FBBF24', '#A78BFA', '#FB7185'];
 
+function clampBrandHexForContrast(r, g, b, isDark) {
+  // Clamp luminance into WCAG 2.1 AA range against #FFFFFF (light) or #0B1220 (dark)
+  const scale = isDark ? Math.max(1.35, 195 / Math.max(1, r, g, b)) : Math.min(0.75, 130 / Math.max(1, r, g, b));
+  const cr = Math.min(245, Math.max(12, Math.round(r * scale)));
+  const cg = Math.min(245, Math.max(12, Math.round(g * scale)));
+  const cb = Math.min(245, Math.max(12, Math.round(b * scale)));
+  return `#${[cr, cg, cb].map((x) => x.toString(16).padStart(2, '0')).join('')}`;
+}
+
+function sampleLogoBrandAccent(img, isDark) {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 32;
+    canvas.height = 32;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, 32, 32);
+    const data = ctx.getImageData(0, 0, 32, 32).data;
+    let sumR = 0, sumG = 0, sumB = 0, count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const a = data[i + 3];
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      // Skip transparent, near-white, near-black, or grayscale pixels
+      if (a < 180 || (r > 235 && g > 235 && b > 235) || (r < 25 && g < 25 && b < 25) || max - min < 22) continue;
+      sumR += r; sumG += g; sumB += b; count++;
+    }
+    if (count < 8) return null;
+    return clampBrandHexForContrast(sumR / count, sumG / count, sumB / count, isDark);
+  } catch {
+    return null;
+  }
+}
+
 function applyCompanyBrandTheme(company) {
   const view = document.getElementById('viewCompany');
   if (!view || !company) return;
   const sym = String(company.symbol || '').toUpperCase();
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+
+  const applyAccent = (accent) => {
+    view.style.setProperty('--company-accent', accent);
+    view.style.setProperty('--company-accent-tint', isDark ? `${accent}24` : `${accent}14`);
+  };
 
   let palette = BRAND_ACCENT_MAP[sym];
   if (!palette) {
@@ -83,9 +122,7 @@ function applyCompanyBrandTheme(company) {
     const idx = hash % SAFE_LIGHT_ACCENTS.length;
     palette = { light: SAFE_LIGHT_ACCENTS[idx], dark: SAFE_DARK_ACCENTS[idx] };
   }
-  const accent = isDark ? palette.dark : palette.light;
-  view.style.setProperty('--company-accent', accent);
-  view.style.setProperty('--company-accent-tint', isDark ? `${accent}22` : `${accent}14`);
+  applyAccent(isDark ? palette.dark : palette.light);
 
   const titleEl = document.getElementById('compName');
   if (titleEl && titleEl.parentElement) {
@@ -97,19 +134,18 @@ function applyCompanyBrandTheme(company) {
       titleEl.parentElement.insertBefore(badge, titleEl);
     }
     const initials = escapeHtml(sym.slice(0, 3));
-    let domain = '';
-    try {
-      if (company.website && company.website.startsWith('http')) {
-        domain = new URL(company.website).hostname;
-      }
-    } catch {
-      domain = '';
-    }
-    if (domain) {
-      badge.innerHTML = `<img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64" alt="${initials} logo" onerror="this.parentElement.textContent='${initials}'" />`;
-    } else {
+    const img = document.createElement('img');
+    img.alt = `${initials} logo`;
+    img.src = `/api/v1/companies/logo/${encodeURIComponent(sym)}`;
+    img.onload = () => {
+      const sampled = sampleLogoBrandAccent(img, document.documentElement.getAttribute('data-theme') === 'dark');
+      if (sampled) applyAccent(sampled);
+    };
+    img.onerror = () => {
       badge.textContent = initials;
-    }
+    };
+    badge.innerHTML = '';
+    badge.appendChild(img);
   }
 }
 

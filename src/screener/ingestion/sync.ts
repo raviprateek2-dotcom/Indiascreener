@@ -3,7 +3,7 @@ import { pool, refreshMaterializedView } from '../db/pool.js';
 import { cache } from '../cache/redis.js';
 import { jobQueue } from '../worker/queue.js';
 import { getActiveMarketDataAdapter, type MarketTick } from './marketAdapter.js';
-import { syncBulkAndBlockDeals, syncCorporateAnnouncements, syncFinancialResults, syncMarketIndicesAndFiiDii, syncShareholdingPatterns } from './exchangeFeeds.js';
+import { syncBulkAndBlockDeals, syncCorporateActions, syncCorporateAnnouncements, syncFinancialResults, syncMarketIndicesAndFiiDii, syncShareholdingPatterns } from './exchangeFeeds.js';
 
 export type { MarketTick };
 
@@ -143,15 +143,16 @@ export async function runIngestionSync(
   }
 
   if (!ticks && adapter.name === 'NSE_BHAVCOPY') {
-    const [dealsRes, annsRes, shpRes, finRes, idxRes] = await Promise.allSettled([
+    const [dealsRes, annsRes, shpRes, finRes, idxRes, caRes] = await Promise.allSettled([
       syncBulkAndBlockDeals(),
       syncCorporateAnnouncements(),
       syncShareholdingPatterns(),
       syncFinancialResults(25, 1),
       syncMarketIndicesAndFiiDii(),
+      syncCorporateActions(),
     ]);
     console.log(
-      `[Ingestion Sync]: Live feeds synced (bulk_deals=${dealsRes.status === 'fulfilled' ? dealsRes.value.inserted : 'err'}, announcements=${annsRes.status === 'fulfilled' ? annsRes.value.inserted : 'err'}, shareholding=${shpRes.status === 'fulfilled' ? shpRes.value.updated : 'err'}, financials=${finRes.status === 'fulfilled' ? finRes.value.updated : 'err'}, indices=${idxRes.status === 'fulfilled' ? idxRes.value.updated : 'err'}).`
+      `[Ingestion Sync]: Live feeds synced (bulk_deals=${dealsRes.status === 'fulfilled' ? dealsRes.value.inserted : 'err'}, announcements=${annsRes.status === 'fulfilled' ? annsRes.value.inserted : 'err'}, shareholding=${shpRes.status === 'fulfilled' ? shpRes.value.updated : 'err'}, financials=${finRes.status === 'fulfilled' ? finRes.value.updated : 'err'}, indices=${idxRes.status === 'fulfilled' ? idxRes.value.updated : 'err'}, corp_actions=${caRes.status === 'fulfilled' ? caRes.value.inserted : 'err'}).`
     );
     if (finRes.status === 'fulfilled' && finRes.value.updated > 0) {
       await refreshMaterializedView();

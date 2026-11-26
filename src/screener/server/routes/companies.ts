@@ -9,6 +9,7 @@ import {
   computeReverseDcfSensitivity,
 } from '../../analytics/ratios.js';
 import { hydrateCompanyPriceHistoryIfNeeded } from '../../ingestion/priceHistoryHydrator.js';
+import { hydrateCompanyFinancialsIfNeeded } from '../../ingestion/exchangeFeeds.js';
 
 export const companiesRouter = Router();
 
@@ -540,8 +541,12 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
 
   const ttmRatios = ratioRes.rows[0] || {};
 
-  // Hydrate 1Y daily OHLCV for newly seeded companies so TradingView charts render immediately
-  if (await hydrateCompanyPriceHistoryIfNeeded(company, priceRes.rows.length)) {
+  // Hydrate 1Y daily OHLCV & quarterly XBRL financials lazily for newly seeded companies
+  const [priceHydrated, finHydrated] = await Promise.all([
+    hydrateCompanyPriceHistoryIfNeeded(company, priceRes.rows.length),
+    hydrateCompanyFinancialsIfNeeded(company, quartersRes.rows.length),
+  ]);
+  if (priceHydrated) {
     const refreshedPrices = await pool.query(
       `SELECT date, open, high, low, close, volume, delivery_volume, delivery_percentage, pe_ratio
        FROM price_history
@@ -550,6 +555,15 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
       [company.id]
     );
     priceRes.rows = refreshedPrices.rows;
+  }
+  if (finHydrated) {
+    const refreshedQuarters = await pool.query(
+      `SELECT * FROM financial_statements
+       WHERE company_id = $1 AND statement_type = 'quarterly' AND reporting_type = $2
+       ORDER BY period_end ASC`,
+      [company.id, reportingType]
+    );
+    quartersRes.rows = refreshedQuarters.rows;
   }
 
   // 12. Compute 10-12 Year Historical Financial Ratios Matrix (Debtor Days, Inventory Days, CCC, ROA, ROCE)

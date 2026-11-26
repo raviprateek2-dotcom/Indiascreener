@@ -1,3 +1,4 @@
+import zlib from 'zlib';
 import { pool, refreshMaterializedView } from '../db/pool.js';
 import { cache } from '../cache/redis.js';
 import { ExactDecimal } from '../domain/decimal.js';
@@ -8,6 +9,10 @@ export interface MarketTick {
   volume: number;
   deliveryPercent: number;
   tradeDate?: string | undefined;
+  exactClose?: number | undefined;
+  exactOpen?: number | undefined;
+  exactHigh?: number | undefined;
+  exactLow?: number | undefined;
 }
 
 export interface FundamentalStatementInput {
@@ -157,14 +162,122 @@ export class HttpProviderAdapter implements MarketDataAdapter {
   }
 }
 
+function extractCsvFromZipBuffer(zipBuf: Buffer): string {
+  // Locate End of Central Directory (0x06054b50) to support data-descriptor ZIPs cleanly
+  let eocdOffset = -1;
+  for (let i = zipBuf.length - 22; i >= Math.max(0, zipBuf.length - 65557); i--) {
+    if (zipBuf.readUInt32LE(i) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset === -1) throw new Error('Invalid ZIP archive: EOCD not found');
+
+  const cdOffset = zipBuf.readUInt32LE(eocdOffset + 16);
+  if (zipBuf.readUInt32LE(cdOffset) !== 0x02014b50) {
+    throw new Error('Invalid ZIP central directory header');
+  }
+  const method = zipBuf.readUInt16LE(cdOffset + 10);
+  const compSize = zipBuf.readUInt32LE(cdOffset + 20);
+  const localOffset = zipBuf.readUInt32LE(cdOffset + 42);
+  const nameLen = zipBuf.readUInt16LE(localOffset + 26);
+  const extraLen = zipBuf.readUInt16LE(localOffset + 28);
+  const dataStart = localOffset + 30 + nameLen + extraLen;
+  const compressed = zipBuf.subarray(dataStart, dataStart + compSize);
+  const raw = method === 0 ? compressed : zlib.inflateRawSync(compressed);
+  return raw.toString('utf-8');
+}
+
+/**
+ * Live NSE UDiFF Bhavcopy adapter fetching official EOD archives from nsearchives.nseindia.com.
+ */
+export class NseBhavcopyAdapter implements MarketDataAdapter {
+  readonly name = 'NSE_BHAVCOPY';
+
+  isConfigured(): boolean {
+    return true;
+  }
+
+  async fetchDailyTicks(symbols: string[]): Promise<MarketTick[]> {
+    const wanted = new Set(symbols.map((s) => s.toUpperCase()));
+    const nowIst = new Date(Date.now() + 5.5 * 3600 * 1000);
+    let csvText: string | null = null;
+
+    for (let lookback = 0; lookback <= 4; lookback++) {
+      const d = new Date(nowIst.getTime() - lookback * 86400 * 1000);
+      const ymd = d.toISOString().slice(0, 10).replace(/-/g, '');
+      const url = `https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_${ymd}_F_0000.csv.zip`;
+      const res = await fetch(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+          Accept: '*/*',
+          Referer: 'https://www.nseindia.com/all-reports',
+        },
+      });
+      if (res.ok) {
+        const buf = Buffer.from(await res.arrayBuffer());
+        csvText = extractCsvFromZipBuffer(buf);
+        break;
+      }
+    }
+
+    if (!csvText) {
+      throw new Error('Unable to fetch recent NSE UDiFF Bhavcopy archive');
+    }
+
+    const lines = csvText.split(/\r?\n/).filter((l) => l.trim().length > 0);
+    if (lines.length < 2) return [];
+    const headers = lines[0]!.split(',').map((h) => h.trim());
+    const idx = (name: string) => headers.indexOf(name);
+    const iSym = idx('TckrSymb');
+    const iSrs = idx('SctySrs');
+    const iOpen = idx('OpnPric');
+    const iHigh = idx('HghPric');
+    const iLow = idx('LwPric');
+    const iClose = idx('ClsPric');
+    const iPrev = idx('PrvsClsgPric');
+    const iVol = idx('TtlTradgVol');
+    const iDate = idx('TradDt');
+
+    const ticks: MarketTick[] = [];
+    for (let r = 1; r < lines.length; r++) {
+      const cols = lines[r]!.split(',');
+      const series = (cols[iSrs] || '').trim().toUpperCase();
+      if (series && series !== 'EQ' && series !== 'BE' && series !== 'BZ' && series !== 'SM') continue;
+      const symbol = (cols[iSym] || '').trim().toUpperCase();
+      if (!symbol || (wanted.size > 0 && !wanted.has(symbol))) continue;
+      const close = parseFloat(cols[iClose] || '0');
+      const prev = parseFloat(cols[iPrev] || '0');
+      if (!Number.isFinite(close) || close <= 0) continue;
+      const delta = prev > 0 ? ((close - prev) / prev) * 100 : 0;
+      ticks.push({
+        symbol,
+        priceDeltaPercent: Math.round(delta * 100) / 100,
+        volume: Math.round(parseFloat(cols[iVol] || '0')) || 0,
+        deliveryPercent: 0,
+        tradeDate: (cols[iDate] || '').trim() || undefined,
+        exactClose: close,
+        exactOpen: parseFloat(cols[iOpen] || String(close)) || close,
+        exactHigh: parseFloat(cols[iHigh] || String(close)) || close,
+        exactLow: parseFloat(cols[iLow] || String(close)) || close,
+      });
+    }
+    return ticks;
+  }
+}
+
 export function getActiveMarketDataAdapter(): MarketDataAdapter {
-  const provider = (process.env.MARKET_DATA_PROVIDER || 'local').toLowerCase();
+  const provider = (process.env.MARKET_DATA_PROVIDER || '').toLowerCase();
   if (provider === 'http') {
     const httpAdapter = new HttpProviderAdapter();
     if (httpAdapter.isConfigured()) {
       return httpAdapter;
     }
-    console.warn('[MarketDataAdapter]: MARKET_DATA_PROVIDER=http requested without credentials; using local fallback.');
+    console.warn('[MarketDataAdapter]: MARKET_DATA_PROVIDER=http requested without credentials; using NSE Bhavcopy.');
+    return new NseBhavcopyAdapter();
+  }
+  if (provider === 'nse' || (!provider && !process.env.VITEST && (process.env.VERCEL === '1' || process.env.NODE_ENV === 'production'))) {
+    return new NseBhavcopyAdapter();
   }
   return new LocalDeterministicAdapter();
 }

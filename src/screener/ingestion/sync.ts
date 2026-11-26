@@ -53,16 +53,19 @@ export async function runIngestionSync(
       const curPrice = parseFloat(c.current_price);
       const tick = tickMap.get(c.symbol.toUpperCase());
       const deltaPercent = tick ? tick.priceDeltaPercent : 0;
-      const newPrice = Math.round(curPrice * (1 + deltaPercent / 100) * 100) / 100;
-      const newHigh = Math.max(parseFloat(c.high_52w), newPrice);
-      const newLow = Math.min(parseFloat(c.low_52w), newPrice);
+      const newPrice = tick?.exactClose !== undefined
+        ? Math.round(tick.exactClose * 100) / 100
+        : Math.round(curPrice * (1 + deltaPercent / 100) * 100) / 100;
+      const newHigh = Math.max(parseFloat(c.high_52w), tick?.exactHigh ?? newPrice, newPrice);
+      const newLow = Math.min(parseFloat(c.low_52w), tick?.exactLow ?? newPrice, newPrice);
+      const openPrice = tick?.exactOpen ?? curPrice;
       const today = tick?.tradeDate || new Date().toISOString().split('T')[0]!;
       const volume = tick ? tick.volume : 1500000;
       const delPercent = tick ? tick.deliveryPercent : 50;
       const delVol = Math.round(volume * (delPercent / 100));
 
       ids.push(c.id);
-      openPrices.push(curPrice);
+      openPrices.push(openPrice);
       newPrices.push(newPrice);
       newHighs.push(newHigh);
       newLows.push(newLow);

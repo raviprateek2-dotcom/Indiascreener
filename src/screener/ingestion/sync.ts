@@ -21,6 +21,10 @@ export async function runIngestionSync(
   options: { batchSize?: number } = {}
 ): Promise<{ updatedCount: number; adapter: string }> {
   const adapter = getActiveMarketDataAdapter();
+  if (!ticks && adapter.name === 'LOCAL_DETERMINISTIC_FIXTURE' && (process.env.VERCEL === '1' || process.env.NODE_ENV === 'production')) {
+    console.log('[Ingestion Sync]: Skipping synthetic LOCAL_DETERMINISTIC_FIXTURE in production to preserve real NSE_BHAVCOPY prices.');
+    return { updatedCount: 0, adapter: adapter.name };
+  }
   const batchSize = Math.max(1, options.batchSize ?? DEFAULT_BATCH_SIZE);
   console.log(`[Ingestion Sync]: Initiating batched sync via adapter '${adapter.name}'...`);
 

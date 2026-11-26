@@ -14,7 +14,7 @@ def send_telegram_alert(message: str) -> bool:
         return False
 
     url = f"https://api.telegram.org/bot{token}/sendMessage"
-    body = json.dumps({"chat_id": chat_id, "text": f"[Rhea Screener] {message}"}).encode("utf-8")
+    body = json.dumps({"chat_id": chat_id, "text": f"[Indiscreener] {message}"}).encode("utf-8")
     req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
     with urllib.request.urlopen(req, timeout=10) as resp:
         return resp.status < 400

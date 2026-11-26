@@ -84,7 +84,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = parseInt(process.env.PORT || '8000', 10);
   const app = createApp();
   const server = app.listen(port, () => {
-    console.log(`[Rhea Screener Server] running on http://localhost:${port}`);
+    console.log(`[Indiscreener Server] running on http://localhost:${port}`);
     console.log(`[SEBI Compliance Header]: Enabled`);
   });
 

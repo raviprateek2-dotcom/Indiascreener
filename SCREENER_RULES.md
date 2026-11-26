@@ -1,4 +1,4 @@
-# Rhea Screener Engineering & Data Rules
+# Indiscreener Engineering & Data Rules
 
 1. **Zero Hardcoded Financial Figures:** Every financial, price, shareholding, and deal value must originate from a verified fixture or exchange/filing ingestion source and carry explicit `source` and `as_of` metadata.
 2. **EOD Data & Exact Decimal Math:** Use End-of-Day (EOD) market data only. Represent all monetary, ratio, and share-count math with `decimal.Decimal` (Python) or `ExactDecimal` / PostgreSQL `NUMERIC` (TypeScript/SQL).

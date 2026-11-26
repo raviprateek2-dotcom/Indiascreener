@@ -1263,3 +1263,108 @@ html[data-theme] .mega-featured-card a {
     justify-content: center;
   }
 }
+
+
+/* ============================================================================
+   LUSH DUAL-COLOR SHARP PAGE DIVISIONS & EDITORIAL BACKGROUND IMAGERY
+   ============================================================================ */
+.home-hero {
+  position: relative;
+  background:
+    linear-gradient(135deg, rgba(11, 18, 32, 0.84) 0%, rgba(15, 118, 110, 0.72) 100%),
+    url('/assets/hero-market-bg.jpg') center / cover no-repeat !important;
+  color: #FFFFFF !important;
+  border: 1px solid #1E293B !important;
+  padding: 56px 32px !important;
+}
+.home-hero h1 {
+  color: #FFFFFF !important;
+}
+.home-hero .hero-subtext,
+.home-hero .hero-freshness-line,
+.home-hero .alpha-label {
+  color: #E2E8F0 !important;
+}
+.home-hero .btn-outline {
+  color: #FFFFFF !important;
+  border-color: rgba(255, 255, 255, 0.55) !important;
+  background: rgba(11, 18, 32, 0.45) !important;
+}
+.home-hero .btn-outline:hover {
+  border-color: #2DD4BF !important;
+  color: #2DD4BF !important;
+}
+.home-hero .alpha-pill {
+  background: rgba(11, 18, 32, 0.55) !important;
+  color: #E5E7EB !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+}
+.home-hero .alpha-pill:hover {
+  border-color: #2DD4BF !important;
+  color: #2DD4BF !important;
+}
+
+/* Promise Band with Architectural Ledger Background */
+.promise-band {
+  background:
+    linear-gradient(120deg, rgba(8, 51, 46, 0.88) 0%, rgba(11, 18, 32, 0.82) 100%),
+    url('/assets/promise-band-bg.jpg') center / cover no-repeat !important;
+  color: #FFFFFF !important;
+  border: 1px solid #0F766E !important;
+  padding: 44px 32px !important;
+}
+.promise-band h2 { color: #FFFFFF !important; }
+.promise-band p { color: #E2E8F0 !important; }
+.promise-band .btn-outline {
+  color: #FFFFFF !important;
+  border-color: rgba(255, 255, 255, 0.6) !important;
+  background: rgba(11, 18, 32, 0.4) !important;
+}
+
+/* Sharp Dual-Color Band: Case Files (Deep Slate Contrast Band) */
+#homeCaseFiles {
+  background: #0B1220 !important;
+  color: #E5E7EB !important;
+  border: 1px solid #1E293B !important;
+  padding: 28px 24px !important;
+}
+#homeCaseFiles .section-head-serif,
+#homeCaseFiles h4 {
+  color: #FFFFFF !important;
+}
+#homeCaseFiles .table-meta,
+#homeCaseFiles .standing-disclaimer,
+#homeCaseFiles .meta-tag-row,
+#homeCaseFiles p {
+  color: #CBD5E1 !important;
+}
+#homeCaseFiles .case-file-card {
+  background: #111A2E !important;
+  border-color: #1E293B !important;
+}
+#homeCaseFiles .case-file-card a {
+  color: #2DD4BF !important;
+}
+
+/* Sharp Dual-Color Band: Daily Digest (Lush Teal Contrast Band) */
+.digest-band {
+  background: #0F766E !important;
+  color: #FFFFFF !important;
+  border: 1px solid #0D9488 !important;
+  padding: 32px 28px !important;
+}
+.digest-band h3,
+.digest-band p,
+.digest-band .table-meta {
+  color: #FFFFFF !important;
+}
+.digest-band .digest-form input {
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  border-color: #FFFFFF !important;
+}
+.digest-band .btn-primary {
+  background: #0B1220 !important;
+  color: #FFFFFF !important;
+  border-color: #0B1220 !important;
+}

@@ -73,11 +73,13 @@ export async function runIngestionSync(
        SET current_price = u.current_price,
            high_52w = u.high_52w,
            low_52w = u.low_52w,
+           data_source = $5,
+           as_of = $6::date,
            updated_at = CURRENT_TIMESTAMP
        FROM UNNEST($1::int[], $2::numeric[], $3::numeric[], $4::numeric[])
          AS u(id, current_price, high_52w, low_52w)
        WHERE c.id = u.id`,
-      [ids, newPrices, newHighs, newLows]
+      [ids, newPrices, newHighs, newLows, adapter.name, tradeDates[0] || new Date().toISOString().split('T')[0]!]
     );
 
     const candleHighs = openPrices.map((open, idx) => Math.max(open, newPrices[idx]!));
@@ -105,6 +107,28 @@ export async function runIngestionSync(
 
   console.log('[Ingestion Sync]: Enqueuing screen alert evaluations...');
   jobQueue.enqueue('EVALUATE_SCREEN_ALERTS', {});
+
+  try {
+    const syncDate = new Date().toISOString().split('T')[0]!;
+    await pool.query(
+      `INSERT INTO dataset_freshness (dataset_key, source, as_of, last_updated, status, row_count)
+       VALUES ('prices', $1, $2::date, CURRENT_TIMESTAMP, 'FRESH', $3)
+       ON CONFLICT (dataset_key) DO UPDATE SET
+         source = EXCLUDED.source,
+         as_of = EXCLUDED.as_of,
+         last_updated = CURRENT_TIMESTAMP,
+         status = 'FRESH',
+         row_count = EXCLUDED.row_count`,
+      [adapter.name, syncDate, updatedCount]
+    );
+    await pool.query(
+      `INSERT INTO ingestion_runs (run_date, stage, status, source, row_count, message)
+       VALUES ($1::date, 'PUBLISH', 'SUCCESS', $2, $3, 'Batched market sync completed')`,
+      [syncDate, adapter.name, updatedCount]
+    );
+  } catch {
+    // Preserve compatibility if v3 provenance tables are not present in an isolated test DB
+  }
 
   console.log(`[Ingestion Sync]: Successfully synchronized ${updatedCount} companies.`);
   return { updatedCount, adapter: adapter.name };

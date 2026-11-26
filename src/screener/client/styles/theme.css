@@ -1502,3 +1502,20 @@ body::before {
   height: 28px;
   object-fit: contain;
 }
+
+
+/* ============================================================================
+   FIX 100VW SCROLLBAR OVERFLOW & PROMISE-BAND H2 LIGHT-MODE CONTRAST
+   ============================================================================ */
+html, body {
+  overflow-x: clip !important;
+}
+
+html[data-theme] #viewHome .promise-band h2,
+html[data-theme] #viewHome .promise-band .serif-title,
+html[data-theme] #viewHome .home-hero h1,
+html[data-theme] #viewHome #homeCaseFiles h3,
+html[data-theme] #viewHome #homeCaseFiles h4,
+html[data-theme] #viewHome .digest-band h3 {
+  color: #FFFFFF !important;
+}

@@ -154,4 +154,24 @@ describe('Agent F & E: Python EOD Pipeline & Failure-Injection Tests', () => {
     });
     expect(bfOut).toContain('Found 2 trading day(s)');
   });
+
+  it('parses NSE UDiFF Bhavcopy format (TckrSymb/ClsPric) cleanly', () => {
+    const tmpUdiff = path.join(os.tmpdir(), `udiff_bhavcopy_${Date.now()}.csv`);
+    fs.writeFileSync(
+      tmpUdiff,
+      'TckrSymb,SctySrs,ISIN,OpnPric,HghPric,LwPric,ClsPric,PrvsClsgPric,TtlTradgVol,TradDt\nTCS,EQ,INE467B01029,4100.00,4150.00,4080.00,4120.50,4090.00,1950000,2026-11-25\n',
+      'utf-8'
+    );
+    try {
+      const out = execFileSync('python', ['pipeline/ingest.py', '--date', '2026-11-25', '--input', tmpUdiff], {
+        encoding: 'utf-8',
+      });
+      expect(out).toContain('Ingested 1 records');
+      const staged = JSON.parse(fs.readFileSync('data/staging/latest_ingest.json', 'utf-8'));
+      expect(staged.records[0].symbol).toBe('TCS');
+      expect(staged.records[0].close).toBe('4120.50');
+    } finally {
+      fs.unlinkSync(tmpUdiff);
+    }
+  });
 });

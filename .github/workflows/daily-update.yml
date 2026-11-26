@@ -24,6 +24,8 @@ jobs:
           python-version: "3.12"
       - run: pip install -r pipeline/requirements.txt
       - run: python pipeline/ingest.py
+        env:
+          NSE_BHAVCOPY_LIVE: "1"
       - run: python pipeline/validate.py
       - run: python pipeline/publish.py
         env:

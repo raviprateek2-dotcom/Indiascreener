@@ -32,13 +32,17 @@ def publish_to_db(db_url: str, records: list[dict[str, Any]], trade_date: str, s
                     SET current_price = %s,
                         high_52w = GREATEST(high_52w, %s),
                         low_52w = LEAST(low_52w, %s),
+                        market_cap = CASE
+                          WHEN shares_outstanding > 0 THEN ROUND(shares_outstanding * %s::numeric, 2)
+                          ELSE market_cap
+                        END,
                         data_source = %s,
                         as_of = %s,
                         updated_at = CURRENT_TIMESTAMP
                     WHERE symbol = %s
                     RETURNING id
                     """,
-                    (r["close"], r["high"], r["low"], source, trade_date, r["symbol"]),
+                    (r["close"], r["high"], r["low"], r["close"], source, trade_date, r["symbol"]),
                 )
                 row = cur.fetchone()
                 if not row:

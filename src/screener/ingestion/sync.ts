@@ -73,6 +73,10 @@ export async function runIngestionSync(
        SET current_price = u.current_price,
            high_52w = u.high_52w,
            low_52w = u.low_52w,
+           market_cap = CASE
+             WHEN c.shares_outstanding > 0 THEN ROUND(c.shares_outstanding * u.current_price, 2)
+             ELSE c.market_cap
+           END,
            data_source = $5,
            as_of = $6::date,
            updated_at = CURRENT_TIMESTAMP

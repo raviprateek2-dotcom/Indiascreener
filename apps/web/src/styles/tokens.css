@@ -1,0 +1,132 @@
+/* ============================================================================
+   INDISCREENER DESIGN SYSTEM — TOKENS (WCAG 2.1 AA VERIFIED)
+   Light default, dark override via prefers-color-scheme and [data-theme]
+   ============================================================================ */
+
+:root,
+[data-theme="light"] {
+  /* Core Surfaces & Text */
+  --bg: #FFFFFF;
+  --surface: #F8FAFC;
+  --surface-hover: #F1F5F9;
+  --border: #E2E8F0;
+  --border-strong: #CBD5E1;
+  --text: #0F172A;
+  --text-secondary: #334155;
+  --muted: #475569;
+
+  /* Brand & Semantic (Reserved for Data Meaning) */
+  --accent: #0F766E;
+  --accent-ink: #FFFFFF;
+  --accent-tint: rgba(15, 118, 110, 0.10);
+  --positive: #15803D;
+  --positive-tint: rgba(21, 128, 61, 0.12);
+  --negative: #B91C1C;
+  --negative-tint: rgba(185, 28, 28, 0.12);
+  --warning: #B45309;
+  --warning-tint: rgba(180, 83, 9, 0.12);
+  --info: #1D4ED8;
+  --info-tint: rgba(29, 78, 216, 0.10);
+
+  /* Legacy Alias Compatibility */
+  --bg-page: var(--bg);
+  --bg-surface: var(--surface);
+  --bg-subtle: var(--surface);
+  --bg-hover: var(--surface-hover);
+  --text-primary: var(--text);
+  --text-muted: var(--muted);
+  --pos: var(--positive);
+  --neg: var(--negative);
+
+  /* Typography */
+  --font-serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Type Scale (12, 14, 16, 20, 24, 32, 48px) */
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 20px;
+  --text-xl: 24px;
+  --text-2xl: 32px;
+  --text-3xl: 48px;
+
+  /* 8-pt Grid Spacing & Radius */
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --space-6: 48px;
+  --radius-card: 8px;
+  --radius-pill: 999px;
+
+  /* Motion */
+  --transition-fast: 160ms ease-out;
+
+  /* Colour-Blind Safe Chart Palette (Okabe-Ito) */
+  --chart-1: #0072B2;
+  --chart-2: #E69F00;
+  --chart-3: #009E73;
+  --chart-4: #D55E00;
+  --chart-5: #CC79A7;
+  --chart-6: #56B4E9;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0B1220;
+    --surface: #111A2E;
+    --surface-hover: #1E293B;
+    --border: #1E293B;
+    --border-strong: #334155;
+    --text: #E5E7EB;
+    --text-secondary: #CBD5E1;
+    --muted: #94A3B8;
+
+    --accent: #2DD4BF;
+    --accent-ink: #0B1220;
+    --accent-tint: rgba(45, 212, 191, 0.14);
+    --positive: #4ADE80;
+    --positive-tint: rgba(74, 222, 128, 0.14);
+    --negative: #F87171;
+    --negative-tint: rgba(248, 113, 113, 0.14);
+    --warning: #FBBF24;
+    --warning-tint: rgba(251, 191, 36, 0.14);
+    --info: #60A5FA;
+    --info-tint: rgba(96, 165, 250, 0.14);
+  }
+}
+
+[data-theme="dark"] {
+  --bg: #0B1220;
+  --surface: #111A2E;
+  --surface-hover: #1E293B;
+  --border: #1E293B;
+  --border-strong: #334155;
+  --text: #E5E7EB;
+  --text-secondary: #CBD5E1;
+  --muted: #94A3B8;
+
+  --accent: #2DD4BF;
+  --accent-ink: #0B1220;
+  --accent-tint: rgba(45, 212, 191, 0.14);
+  --positive: #4ADE80;
+  --positive-tint: rgba(74, 222, 128, 0.14);
+  --negative: #F87171;
+  --negative-tint: rgba(248, 113, 113, 0.14);
+  --warning: #FBBF24;
+  --warning-tint: rgba(251, 191, 36, 0.14);
+  --info: #60A5FA;
+  --info-tint: rgba(96, 165, 250, 0.14);
+
+  --bg-page: var(--bg);
+  --bg-surface: var(--surface);
+  --bg-subtle: var(--surface);
+  --bg-hover: var(--surface-hover);
+  --text-primary: var(--text);
+  --text-muted: var(--muted);
+  --pos: var(--positive);
+  --neg: var(--negative);
+}

@@ -1,0 +1,223 @@
+'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import { useAppSettings } from './Providers';
+import { FreshnessBadge } from './Primitives';
+
+const MEGA_MENUS = [
+  {
+    label: 'Screens',
+    links: [
+      { label: 'Formula Screener', href: '/screens' },
+      { label: 'High-ROCE Compounders', href: '/screens/1' },
+      { label: 'Equities Directory', href: '/companies' },
+    ],
+    featured: {
+      tag: 'Featured Screen',
+      title: 'High-ROCE Compounders',
+      desc: 'Filter 4,900+ Indian equities using AST-validated formulas and exact NUMERIC ratios.',
+      href: '/screens',
+      cta: 'Run a screen →',
+    },
+  },
+  {
+    label: 'Companies',
+    links: [
+      { label: 'All Listed Equities (4,900+)', href: '/companies' },
+      { label: 'TCS Company Teardown', href: '/company/TCS' },
+      { label: 'ABB India Analysis', href: '/company/ABB' },
+    ],
+    featured: {
+      tag: 'Featured Teardown',
+      title: 'Tata Consultancy Services (TCS)',
+      desc: 'XBRL quarterly & annual filings, TradingView EOD chart, and Reverse DCF.',
+      href: '/company/TCS',
+      cta: 'Inspect TCS →',
+    },
+  },
+  {
+    label: 'Forensics',
+    links: [
+      { label: 'Beneish M-Score Scorecard', href: '/company/TCS#forensics' },
+      { label: 'Reverse DCF Sensitivity', href: '/company/TCS#forensics' },
+      { label: 'Case Files', href: '/#case-files' },
+    ],
+    featured: {
+      tag: 'Case File',
+      title: 'Cash Flow vs. Reported Profit',
+      desc: 'Documented public filing divergence studies before restatements.',
+      href: '/#case-files',
+      cta: 'Read Case Files →',
+    },
+  },
+  {
+    label: 'Markets',
+    links: [
+      { label: 'Dated Market Feed', href: '/markets' },
+      { label: 'Data Freshness (/status)', href: '/status' },
+      { label: 'Living Design System', href: '/design' },
+    ],
+    featured: {
+      tag: 'Market Feed',
+      title: 'NSE & BSE Disclosures',
+      desc: 'End-of-day results, bulk deals, and corporate actions with explicit as-of dates.',
+      href: '/markets',
+      cta: 'Open feed →',
+    },
+  },
+  {
+    label: 'Learn',
+    links: [
+      { label: 'How We Calculate', href: '/methodology' },
+      { label: 'Reading the Filings', href: '/learn' },
+      { label: 'Data Sources & Status', href: '/status' },
+    ],
+    featured: {
+      tag: 'Methodology',
+      title: 'Zero-Float-Drift Arithmetic',
+      desc: 'Every ratio uses Decimal.js and PostgreSQL NUMERIC with source provenance.',
+      href: '/methodology',
+      cta: 'Read methodology →',
+    },
+  },
+];
+
+export function Shell({ children }: { children: React.ReactNode }) {
+  const { theme, toggleTheme, grouping, toggleGrouping } = useAppSettings();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [consentOpen, setConsentOpen] = useState(false);
+
+  const { data: statusData } = useQuery({
+    queryKey: ['global-status'],
+    queryFn: api.getStatus,
+  });
+
+  const asOf = statusData?.datasets?.prices?.as_of || statusData?.generated_at?.slice(0, 10) || 'EOD';
+  const overall = statusData?.overall_status || 'FRESH';
+
+  return (
+    <>
+      <a href="#mainContent" className="skip-link">
+        Skip to main content
+      </a>
+
+      <div className="utility-bar">
+        <div className="utility-inner">
+          <div className="utility-group">
+            <span>Indiscreener · End-of-day NSE &amp; BSE equity research</span>
+            <FreshnessBadge status={overall} asOf={asOf} />
+          </div>
+          <div className="utility-group">
+            <button type="button" className="utility-link" onClick={toggleGrouping}>
+              Grouping: {grouping === 'en-IN' ? 'IN' : 'INTL'}
+            </button>
+            <Link className="utility-link" href="/design">
+              Design system
+            </Link>
+            <button type="button" className="utility-link" onClick={() => setConsentOpen((v) => !v)}>
+              Cookie &amp; DPDP preferences
+            </button>
+            <button type="button" className="btn btn-sm" onClick={toggleTheme} aria-label="Toggle color theme">
+              {theme === 'dark' ? '☀️ Light' : '🌙 Dark'}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {consentOpen && (
+        <div className="container" style={{ marginTop: 8 }}>
+          <div className="banner">
+            <span>
+              <strong>Privacy &amp; DPDP Act (2023):</strong> Indiscreener stores only your theme and number-grouping preferences locally.
+            </span>
+            <button type="button" className="btn btn-sm" onClick={() => setConsentOpen(false)}>
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      <header className="site-header">
+        <div className="header-inner">
+          <Link href="/" className="brand">
+            INDI<span>SCREENER</span>
+            <span className="tag">NSE/BSE</span>
+          </Link>
+
+          <nav aria-label="Primary navigation">
+            <ul className={`nav-list ${mobileOpen ? 'mobile-open' : ''}`}>
+              {MEGA_MENUS.map((menu) => (
+                <li key={menu.label} className="nav-item">
+                  <button type="button" className="nav-trigger">
+                    {menu.label} ▾
+                  </button>
+                  <div className="mega-panel">
+                    <div className="mega-links">
+                      {menu.links.map((lnk) => (
+                        <Link key={lnk.label} href={lnk.href} onClick={() => setMobileOpen(false)}>
+                          {lnk.label}
+                        </Link>
+                      ))}
+                    </div>
+                    <div className="mega-featured">
+                      <span className="tag">{menu.featured.tag}</span>
+                      <h4>{menu.featured.title}</h4>
+                      <p>{menu.featured.desc}</p>
+                      <Link href={menu.featured.href} onClick={() => setMobileOpen(false)}>
+                        {menu.featured.cta}
+                      </Link>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <button
+            type="button"
+            className="btn btn-sm"
+            aria-label="Toggle navigation menu"
+            aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen((v) => !v)}
+          >
+            ☰
+          </button>
+        </div>
+      </header>
+
+      <main id="mainContent" tabIndex={-1}>
+        {children}
+      </main>
+
+      <footer className="site-footer">
+        <div className="footer-grid">
+          <div className="footer-col">
+            <h4>Product</h4>
+            <Link href="/screens">Formula Screener</Link>
+            <Link href="/companies">Equities Directory</Link>
+            <Link href="/markets">Today&apos;s Market Feed</Link>
+            <Link href="/design">Design System</Link>
+          </div>
+          <div className="footer-col">
+            <h4>Methodology &amp; Data</h4>
+            <Link href="/methodology">How We Calculate</Link>
+            <Link href="/learn">Reading the Filings</Link>
+            <Link href="/status">Data Sources &amp; /status</Link>
+          </div>
+          <div className="footer-col">
+            <h4>Compliance &amp; Support</h4>
+            <Link href="/methodology">SEBI Non-Advisory Disclosure</Link>
+            <Link href="/methodology">Accessibility Statement (WCAG 2.1 AA)</Link>
+            <a href="mailto:grievance@indiscreener.in">Grievance Contact</a>
+          </div>
+        </div>
+        <div className="footer-meta">
+          © 2026 Indiscreener. Educational analysis of public NSE and BSE end-of-day filings; not investment advice under SEBI (Research Analysts) Regulations, 2014.
+        </div>
+      </footer>
+    </>
+  );
+}

@@ -296,7 +296,7 @@ function pickQuarterContext(xml: string, periodEndIso: string): string {
 /**
  * Syncs live NSE Integrated Filing XBRL quarterly financial results for top tracked companies.
  */
-export async function syncFinancialResults(limit = 20): Promise<{ updated: number; asOf: string }> {
+export async function syncFinancialResults(limit = 25, quartersPerCompany = 1): Promise<{ updated: number; asOf: string }> {
   const compRes = await pool.query<{ id: number; symbol: string }>(
     `SELECT id, symbol FROM companies ORDER BY market_cap DESC, id ASC LIMIT $1`,
     [limit]
@@ -304,93 +304,110 @@ export async function syncFinancialResults(limit = 20): Promise<{ updated: numbe
 
   let updated = 0;
   let latestPeriodEnd = '2026-09-30';
+  const CONCURRENCY = 6;
 
-  for (const comp of compRes.rows) {
+  const processCompany = async (comp: { id: number; symbol: string }): Promise<number> => {
+    let compUpdated = 0;
     try {
       const listRes = await fetch(
         `https://www.nseindia.com/api/integrated-filing-results?index=equities&symbol=${encodeURIComponent(comp.symbol)}`,
         { headers: { ...NSE_HEADERS, Accept: 'application/json' } }
       );
-      if (!listRes.ok) continue;
+      if (!listRes.ok) return 0;
       const payload = (await listRes.json()) as { data?: NseIntegratedFilingItem[] };
-      const filings = (payload.data || []).filter(
+      const allFilings = (payload.data || []).filter(
         (f) => f.type?.includes('Financials') && f.xbrl && !f.xbrl.endsWith('/-') && f.qe_Date
       );
-      const chosen = filings.find((f) => f.consolidated === 'Consolidated') ?? filings[0];
-      if (!chosen?.xbrl || !chosen.qe_Date) continue;
+      const consol = allFilings.filter((f) => f.consolidated === 'Consolidated');
+      const poolFilings = consol.length > 0 ? consol : allFilings;
 
-      const xbrlRes = await fetch(chosen.xbrl, { headers: NSE_HEADERS });
-      if (!xbrlRes.ok) continue;
-      const xml = await xbrlRes.text();
+      const seenPeriods = new Set<string>();
+      for (const chosen of poolFilings) {
+        if (seenPeriods.size >= quartersPerCompany) break;
+        if (!chosen?.xbrl || !chosen.qe_Date) continue;
+        const periodEnd = parseNseDate(chosen.qe_Date);
+        if (seenPeriods.has(periodEnd)) continue;
+        seenPeriods.add(periodEnd);
 
-      const periodEnd = parseNseDate(chosen.qe_Date);
-      if (periodEnd > latestPeriodEnd) latestPeriodEnd = periodEnd;
-      const ctx = pickQuarterContext(xml, periodEnd);
+        const xbrlRes = await fetch(chosen.xbrl, { headers: NSE_HEADERS });
+        if (!xbrlRes.ok) continue;
+        const xml = await xbrlRes.text();
 
-      const salesRaw = extractXbrlNumber(xml, 'RevenueFromOperations', ctx);
-      if (salesRaw === null) continue;
+        if (periodEnd > latestPeriodEnd) latestPeriodEnd = periodEnd;
+        const ctx = pickQuarterContext(xml, periodEnd);
 
-      const toCr = (v: number | null) => (v === null ? 0 : Math.round((v / 1e7) * 100) / 100);
-      const sales = toCr(salesRaw);
-      const totalExp = toCr(extractXbrlNumber(xml, 'Expenses', ctx));
-      const otherIncome = toCr(extractXbrlNumber(xml, 'OtherIncome', ctx));
-      const employeeCost = toCr(extractXbrlNumber(xml, 'EmployeeBenefitExpense', ctx));
-      const interest = toCr(extractXbrlNumber(xml, 'FinanceCosts', ctx));
-      const depreciation = toCr(extractXbrlNumber(xml, 'DepreciationDepletionAndAmortisationExpense', ctx));
-      const pbt = toCr(extractXbrlNumber(xml, 'ProfitBeforeTax', ctx));
-      const tax = toCr(extractXbrlNumber(xml, 'TaxExpense', ctx));
-      const netProfit = toCr(extractXbrlNumber(xml, 'ProfitLossForPeriod', ctx));
-      const eps = extractXbrlNumber(xml, 'BasicEarningsLossPerShareFromContinuingOperations', ctx) ?? 0;
+        const salesRaw = extractXbrlNumber(xml, 'RevenueFromOperations', ctx);
+        if (salesRaw === null) continue;
 
-      const opExpenses = Math.max(0, Math.round((totalExp - interest - depreciation) * 100) / 100);
-      const operatingProfit = Math.round((sales - opExpenses) * 100) / 100;
-      const opmPercent = sales > 0 ? Math.round((operatingProfit / sales) * 10000) / 100 : 0;
-      const taxPercent = pbt > 0 ? Math.round((tax / pbt) * 10000) / 100 : 0;
+        const toCr = (v: number | null) => (v === null ? 0 : Math.round((v / 1e7) * 100) / 100);
+        const sales = toCr(salesRaw);
+        const totalExp = toCr(extractXbrlNumber(xml, 'Expenses', ctx));
+        const otherIncome = toCr(extractXbrlNumber(xml, 'OtherIncome', ctx));
+        const employeeCost = toCr(extractXbrlNumber(xml, 'EmployeeBenefitExpense', ctx));
+        const interest = toCr(extractXbrlNumber(xml, 'FinanceCosts', ctx));
+        const depreciation = toCr(extractXbrlNumber(xml, 'DepreciationDepletionAndAmortisationExpense', ctx));
+        const pbt = toCr(extractXbrlNumber(xml, 'ProfitBeforeTax', ctx));
+        const tax = toCr(extractXbrlNumber(xml, 'TaxExpense', ctx));
+        const netProfit = toCr(extractXbrlNumber(xml, 'ProfitLossForPeriod', ctx));
+        const eps = extractXbrlNumber(xml, 'BasicEarningsLossPerShareFromContinuingOperations', ctx) ?? 0;
 
-      const dt = new Date(periodEnd + 'T00:00:00Z');
-      const month = dt.getUTCMonth() + 1;
-      const yr = dt.getUTCFullYear();
-      const fiscalYear = month <= 3 ? yr : yr + 1;
-      const qParts = chosen.qe_Date.trim().split('-');
-      const periodName = qParts.length === 3
-        ? `${qParts[1]!.charAt(0).toUpperCase()}${qParts[1]!.slice(1).toLowerCase()} ${qParts[2]}`
-        : periodEnd;
-      const reportingType = chosen.consolidated === 'Standalone' ? 'standalone' : 'consolidated';
+        const opExpenses = Math.max(0, Math.round((totalExp - interest - depreciation) * 100) / 100);
+        const operatingProfit = Math.round((sales - opExpenses) * 100) / 100;
+        const opmPercent = sales > 0 ? Math.round((operatingProfit / sales) * 10000) / 100 : 0;
+        const taxPercent = pbt > 0 ? Math.round((tax / pbt) * 10000) / 100 : 0;
 
-      await pool.query(
-        `INSERT INTO financial_statements (
-           company_id, statement_type, reporting_type, fiscal_year, period_end, period_name,
-           sales, expenses, employee_cost, operating_profit, opm_percent, other_income,
-           interest, depreciation, profit_before_tax, tax_amount, tax_percent, net_profit, eps,
-           source, is_restated
-         )
-         VALUES ($1, 'quarterly', $2, $3, $4::date, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 'NSE_XBRL', FALSE)
-         ON CONFLICT (company_id, statement_type, reporting_type, period_end) DO UPDATE SET
-           sales = EXCLUDED.sales,
-           expenses = EXCLUDED.expenses,
-           employee_cost = EXCLUDED.employee_cost,
-           operating_profit = EXCLUDED.operating_profit,
-           opm_percent = EXCLUDED.opm_percent,
-           other_income = EXCLUDED.other_income,
-           interest = EXCLUDED.interest,
-           depreciation = EXCLUDED.depreciation,
-           profit_before_tax = EXCLUDED.profit_before_tax,
-           tax_amount = EXCLUDED.tax_amount,
-           tax_percent = EXCLUDED.tax_percent,
-           net_profit = EXCLUDED.net_profit,
-           eps = EXCLUDED.eps,
-           source = 'NSE_XBRL',
-           updated_at = CURRENT_TIMESTAMP`,
-        [
-          comp.id, reportingType, fiscalYear, periodEnd, periodName,
-          sales, opExpenses, employeeCost, operatingProfit, opmPercent, otherIncome,
-          interest, depreciation, pbt, tax, taxPercent, netProfit, Math.round(eps * 100) / 100,
-        ]
-      );
-      updated++;
+        const dt = new Date(periodEnd + 'T00:00:00Z');
+        const month = dt.getUTCMonth() + 1;
+        const yr = dt.getUTCFullYear();
+        const fiscalYear = month <= 3 ? yr : yr + 1;
+        const qParts = chosen.qe_Date.trim().split('-');
+        const periodName = qParts.length === 3
+          ? `${qParts[1]!.charAt(0).toUpperCase()}${qParts[1]!.slice(1).toLowerCase()} ${qParts[2]}`
+          : periodEnd;
+        const reportingType = chosen.consolidated === 'Standalone' ? 'standalone' : 'consolidated';
+
+        await pool.query(
+          `INSERT INTO financial_statements (
+             company_id, statement_type, reporting_type, fiscal_year, period_end, period_name,
+             sales, expenses, employee_cost, operating_profit, opm_percent, other_income,
+             interest, depreciation, profit_before_tax, tax_amount, tax_percent, net_profit, eps,
+             source, is_restated
+           )
+           VALUES ($1, 'quarterly', $2, $3, $4::date, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 'NSE_XBRL', FALSE)
+           ON CONFLICT (company_id, statement_type, reporting_type, period_end) DO UPDATE SET
+             sales = EXCLUDED.sales,
+             expenses = EXCLUDED.expenses,
+             employee_cost = EXCLUDED.employee_cost,
+             operating_profit = EXCLUDED.operating_profit,
+             opm_percent = EXCLUDED.opm_percent,
+             other_income = EXCLUDED.other_income,
+             interest = EXCLUDED.interest,
+             depreciation = EXCLUDED.depreciation,
+             profit_before_tax = EXCLUDED.profit_before_tax,
+             tax_amount = EXCLUDED.tax_amount,
+             tax_percent = EXCLUDED.tax_percent,
+             net_profit = EXCLUDED.net_profit,
+             eps = EXCLUDED.eps,
+             source = 'NSE_XBRL',
+             updated_at = CURRENT_TIMESTAMP`,
+          [
+            comp.id, reportingType, fiscalYear, periodEnd, periodName,
+            sales, opExpenses, employeeCost, operatingProfit, opmPercent, otherIncome,
+            interest, depreciation, pbt, tax, taxPercent, netProfit, Math.round(eps * 100) / 100,
+          ]
+        );
+        compUpdated++;
+      }
     } catch {
       // Skip symbol on transient upstream error
     }
+    return compUpdated;
+  };
+
+  for (let i = 0; i < compRes.rows.length; i += CONCURRENCY) {
+    const chunk = compRes.rows.slice(i, i + CONCURRENCY);
+    const counts = await Promise.all(chunk.map(processCompany));
+    updated += counts.reduce((a, b) => a + b, 0);
   }
 
   await pool.query(
@@ -406,4 +423,128 @@ export async function syncFinancialResults(limit = 20): Promise<{ updated: numbe
   );
 
   return { updated, asOf: latestPeriodEnd };
+}
+
+interface NseIndexItem {
+  key?: string;
+  index?: string;
+  indexSymbol?: string;
+  last?: number;
+  variation?: number;
+  percentChange?: number;
+  yearHigh?: number;
+  yearLow?: number;
+  pe?: string;
+  pb?: string;
+  dy?: string;
+}
+
+interface NseFiiDiiItem {
+  category?: string;
+  date?: string;
+  netValue?: string;
+}
+
+/**
+ * Syncs live NSE market indices (allIndices) and FII/DII cash flows into market_indices & dataset_freshness.
+ */
+export async function syncMarketIndicesAndFiiDii(): Promise<{ updated: number; fiiNetBuyCr: number | null; diiNetBuyCr: number | null }> {
+  const [idxRes, fiiRes] = await Promise.allSettled([
+    fetch('https://www.nseindia.com/api/allIndices', { headers: { ...NSE_HEADERS, Accept: 'application/json' } }),
+    fetch('https://www.nseindia.com/api/fiidiiTradeReact', { headers: { ...NSE_HEADERS, Accept: 'application/json' } }),
+  ]);
+
+  let updated = 0;
+  if (idxRes.status === 'fulfilled' && idxRes.value.ok) {
+    const payload = (await idxRes.value.json()) as { data?: NseIndexItem[] };
+    const items = payload.data || [];
+    const symbols: string[] = [];
+    const names: string[] = [];
+    const categories: string[] = [];
+    const vals: number[] = [];
+    const chgPts: number[] = [];
+    const chgPcts: number[] = [];
+    const pes: number[] = [];
+    const pbs: number[] = [];
+    const dys: number[] = [];
+    const h52: number[] = [];
+    const l52: number[] = [];
+    const seen = new Set<string>();
+
+    for (const it of items) {
+      const rawName = (it.index || it.indexSymbol || '').trim();
+      if (!rawName || !Number.isFinite(it.last)) continue;
+      const sym = rawName.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 50);
+      if (!sym || seen.has(sym)) continue;
+      seen.add(sym);
+
+      const cat = (it.key || '').toUpperCase().includes('SECTORAL') ? 'SECTORAL'
+        : (it.key || '').toUpperCase().includes('THEMATIC') ? 'THEMATIC' : 'BROAD';
+
+      symbols.push(sym);
+      names.push(rawName.slice(0, 100));
+      categories.push(cat);
+      vals.push(Math.round((it.last || 0) * 100) / 100);
+      chgPts.push(Math.round((it.variation || 0) * 100) / 100);
+      chgPcts.push(Math.round((it.percentChange || 0) * 100) / 100);
+      pes.push(Math.round((parseFloat(it.pe || '0') || 0) * 100) / 100);
+      pbs.push(Math.round((parseFloat(it.pb || '0') || 0) * 100) / 100);
+      dys.push(Math.round((parseFloat(it.dy || '0') || 0) * 100) / 100);
+      h52.push(Math.round((it.yearHigh || it.last || 0) * 100) / 100);
+      l52.push(Math.round((it.yearLow || it.last || 0) * 100) / 100);
+    }
+
+    if (symbols.length > 0) {
+      const up = await pool.query(
+        `INSERT INTO market_indices (symbol, name, category, current_value, change_pts, change_pct, pe_ratio, pb_ratio, dividend_yield, high_52w, low_52w, updated_at)
+         SELECT u.symbol, u.name, u.category, u.current_value, u.change_pts, u.change_pct, u.pe_ratio, u.pb_ratio, u.dividend_yield, u.high_52w, u.low_52w, CURRENT_TIMESTAMP
+         FROM UNNEST(
+           $1::varchar[], $2::varchar[], $3::varchar[], $4::numeric[], $5::numeric[], $6::numeric[],
+           $7::numeric[], $8::numeric[], $9::numeric[], $10::numeric[], $11::numeric[]
+         ) AS u(symbol, name, category, current_value, change_pts, change_pct, pe_ratio, pb_ratio, dividend_yield, high_52w, low_52w)
+         ON CONFLICT (symbol) DO UPDATE SET
+           name = EXCLUDED.name,
+           current_value = EXCLUDED.current_value,
+           change_pts = EXCLUDED.change_pts,
+           change_pct = EXCLUDED.change_pct,
+           pe_ratio = EXCLUDED.pe_ratio,
+           pb_ratio = EXCLUDED.pb_ratio,
+           dividend_yield = EXCLUDED.dividend_yield,
+           high_52w = EXCLUDED.high_52w,
+           low_52w = EXCLUDED.low_52w,
+           updated_at = CURRENT_TIMESTAMP`,
+        [symbols, names, categories, vals, chgPts, chgPcts, pes, pbs, dys, h52, l52]
+      );
+      updated = up.rowCount || symbols.length;
+    }
+  }
+
+  let fiiNetBuyCr: number | null = null;
+  let diiNetBuyCr: number | null = null;
+  let fiiDate = new Date().toISOString().slice(0, 10);
+  if (fiiRes.status === 'fulfilled' && fiiRes.value.ok) {
+    const rows = (await fiiRes.value.json()) as NseFiiDiiItem[];
+    for (const r of rows) {
+      const cat = (r.category || '').toUpperCase();
+      const val = parseFloat(r.netValue || '');
+      if (r.date) fiiDate = parseNseDate(r.date);
+      if (cat.includes('FII') && Number.isFinite(val)) fiiNetBuyCr = Math.round(val * 100) / 100;
+      if (cat.includes('DII') && Number.isFinite(val)) diiNetBuyCr = Math.round(val * 100) / 100;
+    }
+  }
+
+  await pool.query(
+    `INSERT INTO dataset_freshness (dataset_key, source, as_of, last_updated, status, row_count, details)
+     VALUES ('indices', 'NSE_INDICES', $1::date, CURRENT_TIMESTAMP, 'FRESH', $2, $3::jsonb)
+     ON CONFLICT (dataset_key) DO UPDATE SET
+       source = EXCLUDED.source,
+       as_of = EXCLUDED.as_of,
+       last_updated = CURRENT_TIMESTAMP,
+       status = 'FRESH',
+       row_count = EXCLUDED.row_count,
+       details = EXCLUDED.details`,
+    [fiiDate, updated, JSON.stringify({ fiiNetBuyCr, diiNetBuyCr })]
+  );
+
+  return { updated, fiiNetBuyCr, diiNetBuyCr };
 }

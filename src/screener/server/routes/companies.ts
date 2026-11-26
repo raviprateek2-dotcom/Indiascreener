@@ -36,7 +36,7 @@ companiesRouter.get('/market/indices', async (_req: Request, res: Response) => {
   const cached = await cache.get(cacheKey);
   if (cached) return res.json(cached);
 
-  const [statsRes, indicesRes] = await Promise.all([
+  const [statsRes, indicesRes, breadthRes, fiiRes] = await Promise.all([
     pool.query(
       `SELECT
          COUNT(*) as total_companies,
@@ -50,8 +50,32 @@ companiesRouter.get('/market/indices', async (_req: Request, res: Response) => {
        FROM market_indices
        ORDER BY id ASC`
     ),
+    pool.query(
+      `WITH latest_two AS (
+         SELECT company_id, close,
+                ROW_NUMBER() OVER (PARTITION BY company_id ORDER BY date DESC) AS rn
+         FROM price_history
+       ),
+       paired AS (
+         SELECT MAX(CASE WHEN rn = 1 THEN close END) AS cur_close,
+                MAX(CASE WHEN rn = 2 THEN close END) AS prev_close
+         FROM latest_two
+         WHERE rn <= 2
+         GROUP BY company_id
+       )
+       SELECT
+         COUNT(*) FILTER (WHERE cur_close > prev_close)::int AS advances,
+         COUNT(*) FILTER (WHERE cur_close < prev_close)::int AS declines
+       FROM paired
+       WHERE prev_close IS NOT NULL AND prev_close > 0`
+    ),
+    pool.query(
+      `SELECT details FROM dataset_freshness WHERE dataset_key = 'indices'`
+    ).catch(() => ({ rows: [] as Array<{ details?: { fiiNetBuyCr?: number | null; diiNetBuyCr?: number | null } }> })),
   ]);
   const stats = statsRes.rows[0];
+  const breadth = breadthRes.rows[0] || { advances: 0, declines: 0 };
+  const fiiDetails = fiiRes.rows[0]?.details || {};
 
   const indices = indicesRes.rows.map((r: any) => ({
     symbol: r.symbol,
@@ -77,10 +101,10 @@ companiesRouter.get('/market/indices', async (_req: Request, res: Response) => {
       totalMarketCapCr: parseFloat(stats.total_mcap || '0'),
       marketPE: parseFloat(stats.avg_pe || '0'),
       marketROCE: parseFloat(stats.avg_roce || '0'),
-      advances: 2450,
-      declines: 1720,
-      fiiNetBuyCr: 1245.80,
-      diiNetBuyCr: 2180.40,
+      advances: breadth.advances || 0,
+      declines: breadth.declines || 0,
+      fiiNetBuyCr: fiiDetails.fiiNetBuyCr ?? null,
+      diiNetBuyCr: fiiDetails.diiNetBuyCr ?? null,
     },
   };
   await cache.set(cacheKey, payload, 120);

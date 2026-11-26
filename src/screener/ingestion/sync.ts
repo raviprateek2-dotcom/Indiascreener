@@ -3,7 +3,7 @@ import { pool, refreshMaterializedView } from '../db/pool.js';
 import { cache } from '../cache/redis.js';
 import { jobQueue } from '../worker/queue.js';
 import { getActiveMarketDataAdapter, type MarketTick } from './marketAdapter.js';
-import { syncBulkAndBlockDeals, syncCorporateAnnouncements, syncShareholdingPatterns } from './exchangeFeeds.js';
+import { syncBulkAndBlockDeals, syncCorporateAnnouncements, syncFinancialResults, syncShareholdingPatterns } from './exchangeFeeds.js';
 
 export type { MarketTick };
 
@@ -33,12 +33,12 @@ export async function runIngestionSync(
     `SELECT id, symbol, current_price, high_52w, low_52w FROM companies ORDER BY id ASC`
   );
   const allCompanies = companiesRes.rows;
+  const resolvedTicks = ticks ?? (await adapter.fetchDailyTicks(allCompanies.map((r) => r.symbol)));
+  const tickMap = new Map(resolvedTicks.map((t) => [t.symbol.toUpperCase(), t]));
   let updatedCount = 0;
 
   for (let i = 0; i < allCompanies.length; i += batchSize) {
     const batch = allCompanies.slice(i, i + batchSize);
-    const resolvedTicks = ticks ?? (await adapter.fetchDailyTicks(batch.map((r) => r.symbol)));
-    const tickMap = new Map(resolvedTicks.map((t) => [t.symbol.toUpperCase(), t]));
 
     const ids: number[] = [];
     const newPrices: number[] = [];
@@ -143,15 +143,17 @@ export async function runIngestionSync(
   }
 
   if (!ticks && adapter.name === 'NSE_BHAVCOPY') {
-    try {
-      const deals = await syncBulkAndBlockDeals();
-      const anns = await syncCorporateAnnouncements();
-      const shp = await syncShareholdingPatterns();
-      console.log(
-        `[Ingestion Sync]: Live feeds synced (bulk_deals=${deals.inserted}, announcements=${anns.inserted}, shareholding=${shp.updated}).`
-      );
-    } catch (feedErr) {
-      console.warn('[Ingestion Sync]: Non-fatal exchange feeds sync warning:', feedErr);
+    const [dealsRes, annsRes, shpRes, finRes] = await Promise.allSettled([
+      syncBulkAndBlockDeals(),
+      syncCorporateAnnouncements(),
+      syncShareholdingPatterns(),
+      syncFinancialResults(20),
+    ]);
+    console.log(
+      `[Ingestion Sync]: Live feeds synced (bulk_deals=${dealsRes.status === 'fulfilled' ? dealsRes.value.inserted : 'err'}, announcements=${annsRes.status === 'fulfilled' ? annsRes.value.inserted : 'err'}, shareholding=${shpRes.status === 'fulfilled' ? shpRes.value.updated : 'err'}, financials=${finRes.status === 'fulfilled' ? finRes.value.updated : 'err'}).`
+    );
+    if (finRes.status === 'fulfilled' && finRes.value.updated > 0) {
+      await refreshMaterializedView();
     }
   }
 

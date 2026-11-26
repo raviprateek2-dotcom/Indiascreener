@@ -201,6 +201,7 @@ export async function syncShareholdingPatterns(): Promise<{ updated: number; asO
 
   let updated = 0;
   let latestQuarter = '2026-09-30';
+  const deduped = new Map<string, { companyId: number; quarterEnd: string; qName: string; promoter: number; pub: number }>();
 
   for (const item of items) {
     const sym = (item.symbol || '').trim().toUpperCase();
@@ -215,17 +216,32 @@ export async function syncShareholdingPatterns(): Promise<{ updated: number; asO
     const promoter = Math.round((parseFloat(item.pr_and_prgrp || '0') || 0) * 100) / 100;
     const pub = Math.round((parseFloat(item.public_val || '0') || 0) * 100) / 100;
 
-    await pool.query(
+    deduped.set(`${companyId}:${quarterEnd}`, { companyId, quarterEnd, qName, promoter, pub });
+  }
+
+  const rows = Array.from(deduped.values());
+  const BATCH = 500;
+  for (let i = 0; i < rows.length; i += BATCH) {
+    const batch = rows.slice(i, i + BATCH);
+    const resUpsert = await pool.query(
       `INSERT INTO shareholding_patterns (company_id, quarter_end, quarter_name, promoter_holding, public_holding, source, as_of)
-       VALUES ($1, $2::date, $3, $4, $5, 'NSE_SHP', $2::date)
+       SELECT u.company_id, u.quarter_end, u.quarter_name, u.promoter, u.pub, 'NSE_SHP', u.quarter_end
+       FROM UNNEST($1::int[], $2::date[], $3::varchar[], $4::numeric[], $5::numeric[])
+         AS u(company_id, quarter_end, quarter_name, promoter, pub)
        ON CONFLICT (company_id, quarter_end) DO UPDATE SET
          promoter_holding = EXCLUDED.promoter_holding,
          public_holding = EXCLUDED.public_holding,
          source = 'NSE_SHP',
          as_of = EXCLUDED.as_of`,
-      [companyId, quarterEnd, qName, promoter, pub]
+      [
+        batch.map((r) => r.companyId),
+        batch.map((r) => r.quarterEnd),
+        batch.map((r) => r.qName),
+        batch.map((r) => r.promoter),
+        batch.map((r) => r.pub),
+      ]
     );
-    updated++;
+    updated += resUpsert.rowCount || 0;
   }
 
   await pool.query(
@@ -241,4 +257,153 @@ export async function syncShareholdingPatterns(): Promise<{ updated: number; asO
   );
 
   return { updated, asOf: latestQuarter };
+}
+
+interface NseIntegratedFilingItem {
+  symbol?: string;
+  qe_Date?: string;
+  consolidated?: string;
+  type?: string;
+  xbrl?: string;
+}
+
+function extractXbrlNumber(xml: string, tag: string, ctx: string): number | null {
+  const re = new RegExp(`<[^:>\\s]+:${tag}\\s+[^>]*contextRef="${ctx}"[^>]*>([^<]+)<`, 'i');
+  const m = xml.match(re);
+  if (!m) return null;
+  const val = parseFloat(m[1]!.trim());
+  return Number.isFinite(val) ? val : null;
+}
+
+function pickQuarterContext(xml: string, periodEndIso: string): string {
+  // Prefer OneD if it matches the ~3 month period ending on periodEndIso, else search contexts
+  const ctxRe = /<xbrli:context id="([^"]+)">[\s\S]*?<xbrli:startDate>([^<]+)<\/xbrli:startDate>[\s\S]*?<xbrli:endDate>([^<]+)<\/xbrli:endDate>/g;
+  let m: RegExpExecArray | null;
+  let fallback = 'OneD';
+  while ((m = ctxRe.exec(xml)) !== null) {
+    const id = m[1]!;
+    const start = new Date(m[2]!).getTime();
+    const end = new Date(m[3]!).getTime();
+    const days = (end - start) / 86400000;
+    if (m[3] === periodEndIso && days >= 80 && days <= 100 && !id.includes('Expenses')) {
+      return id;
+    }
+    if (id === 'OneD') fallback = id;
+  }
+  return fallback;
+}
+
+/**
+ * Syncs live NSE Integrated Filing XBRL quarterly financial results for top tracked companies.
+ */
+export async function syncFinancialResults(limit = 20): Promise<{ updated: number; asOf: string }> {
+  const compRes = await pool.query<{ id: number; symbol: string }>(
+    `SELECT id, symbol FROM companies ORDER BY market_cap DESC, id ASC LIMIT $1`,
+    [limit]
+  );
+
+  let updated = 0;
+  let latestPeriodEnd = '2026-09-30';
+
+  for (const comp of compRes.rows) {
+    try {
+      const listRes = await fetch(
+        `https://www.nseindia.com/api/integrated-filing-results?index=equities&symbol=${encodeURIComponent(comp.symbol)}`,
+        { headers: { ...NSE_HEADERS, Accept: 'application/json' } }
+      );
+      if (!listRes.ok) continue;
+      const payload = (await listRes.json()) as { data?: NseIntegratedFilingItem[] };
+      const filings = (payload.data || []).filter(
+        (f) => f.type?.includes('Financials') && f.xbrl && !f.xbrl.endsWith('/-') && f.qe_Date
+      );
+      const chosen = filings.find((f) => f.consolidated === 'Consolidated') ?? filings[0];
+      if (!chosen?.xbrl || !chosen.qe_Date) continue;
+
+      const xbrlRes = await fetch(chosen.xbrl, { headers: NSE_HEADERS });
+      if (!xbrlRes.ok) continue;
+      const xml = await xbrlRes.text();
+
+      const periodEnd = parseNseDate(chosen.qe_Date);
+      if (periodEnd > latestPeriodEnd) latestPeriodEnd = periodEnd;
+      const ctx = pickQuarterContext(xml, periodEnd);
+
+      const salesRaw = extractXbrlNumber(xml, 'RevenueFromOperations', ctx);
+      if (salesRaw === null) continue;
+
+      const toCr = (v: number | null) => (v === null ? 0 : Math.round((v / 1e7) * 100) / 100);
+      const sales = toCr(salesRaw);
+      const totalExp = toCr(extractXbrlNumber(xml, 'Expenses', ctx));
+      const otherIncome = toCr(extractXbrlNumber(xml, 'OtherIncome', ctx));
+      const employeeCost = toCr(extractXbrlNumber(xml, 'EmployeeBenefitExpense', ctx));
+      const interest = toCr(extractXbrlNumber(xml, 'FinanceCosts', ctx));
+      const depreciation = toCr(extractXbrlNumber(xml, 'DepreciationDepletionAndAmortisationExpense', ctx));
+      const pbt = toCr(extractXbrlNumber(xml, 'ProfitBeforeTax', ctx));
+      const tax = toCr(extractXbrlNumber(xml, 'TaxExpense', ctx));
+      const netProfit = toCr(extractXbrlNumber(xml, 'ProfitLossForPeriod', ctx));
+      const eps = extractXbrlNumber(xml, 'BasicEarningsLossPerShareFromContinuingOperations', ctx) ?? 0;
+
+      const opExpenses = Math.max(0, Math.round((totalExp - interest - depreciation) * 100) / 100);
+      const operatingProfit = Math.round((sales - opExpenses) * 100) / 100;
+      const opmPercent = sales > 0 ? Math.round((operatingProfit / sales) * 10000) / 100 : 0;
+      const taxPercent = pbt > 0 ? Math.round((tax / pbt) * 10000) / 100 : 0;
+
+      const dt = new Date(periodEnd + 'T00:00:00Z');
+      const month = dt.getUTCMonth() + 1;
+      const yr = dt.getUTCFullYear();
+      const fiscalYear = month <= 3 ? yr : yr + 1;
+      const qParts = chosen.qe_Date.trim().split('-');
+      const periodName = qParts.length === 3
+        ? `${qParts[1]!.charAt(0).toUpperCase()}${qParts[1]!.slice(1).toLowerCase()} ${qParts[2]}`
+        : periodEnd;
+      const reportingType = chosen.consolidated === 'Standalone' ? 'standalone' : 'consolidated';
+
+      await pool.query(
+        `INSERT INTO financial_statements (
+           company_id, statement_type, reporting_type, fiscal_year, period_end, period_name,
+           sales, expenses, employee_cost, operating_profit, opm_percent, other_income,
+           interest, depreciation, profit_before_tax, tax_amount, tax_percent, net_profit, eps,
+           source, is_restated
+         )
+         VALUES ($1, 'quarterly', $2, $3, $4::date, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 'NSE_XBRL', FALSE)
+         ON CONFLICT (company_id, statement_type, reporting_type, period_end) DO UPDATE SET
+           sales = EXCLUDED.sales,
+           expenses = EXCLUDED.expenses,
+           employee_cost = EXCLUDED.employee_cost,
+           operating_profit = EXCLUDED.operating_profit,
+           opm_percent = EXCLUDED.opm_percent,
+           other_income = EXCLUDED.other_income,
+           interest = EXCLUDED.interest,
+           depreciation = EXCLUDED.depreciation,
+           profit_before_tax = EXCLUDED.profit_before_tax,
+           tax_amount = EXCLUDED.tax_amount,
+           tax_percent = EXCLUDED.tax_percent,
+           net_profit = EXCLUDED.net_profit,
+           eps = EXCLUDED.eps,
+           source = 'NSE_XBRL',
+           updated_at = CURRENT_TIMESTAMP`,
+        [
+          comp.id, reportingType, fiscalYear, periodEnd, periodName,
+          sales, opExpenses, employeeCost, operatingProfit, opmPercent, otherIncome,
+          interest, depreciation, pbt, tax, taxPercent, netProfit, Math.round(eps * 100) / 100,
+        ]
+      );
+      updated++;
+    } catch {
+      // Skip symbol on transient upstream error
+    }
+  }
+
+  await pool.query(
+    `INSERT INTO dataset_freshness (dataset_key, source, as_of, last_updated, status, row_count)
+     VALUES ('financials', 'NSE_XBRL', $1::date, CURRENT_TIMESTAMP, 'FRESH', $2)
+     ON CONFLICT (dataset_key) DO UPDATE SET
+       source = EXCLUDED.source,
+       as_of = EXCLUDED.as_of,
+       last_updated = CURRENT_TIMESTAMP,
+       status = 'FRESH',
+       row_count = EXCLUDED.row_count`,
+    [latestPeriodEnd, updated]
+  );
+
+  return { updated, asOf: latestPeriodEnd };
 }

@@ -188,8 +188,53 @@ function extractCsvFromZipBuffer(zipBuf: Buffer): string {
   return raw.toString('utf-8');
 }
 
+function parseUdiffBhavcopyCsv(
+  csvText: string,
+  wanted: Set<string>,
+  allowedSeries: Set<string> | null
+): MarketTick[] {
+  const lines = csvText.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  if (lines.length < 2) return [];
+  const headers = lines[0]!.split(',').map((h) => h.trim());
+  const idx = (name: string) => headers.indexOf(name);
+  const iSym = idx('TckrSymb');
+  const iSrs = idx('SctySrs');
+  const iOpen = idx('OpnPric');
+  const iHigh = idx('HghPric');
+  const iLow = idx('LwPric');
+  const iClose = idx('ClsPric');
+  const iPrev = idx('PrvsClsgPric');
+  const iVol = idx('TtlTradgVol');
+  const iDate = idx('TradDt');
+
+  const ticks: MarketTick[] = [];
+  for (let r = 1; r < lines.length; r++) {
+    const cols = lines[r]!.split(',');
+    const series = (cols[iSrs] || '').trim().toUpperCase();
+    if (allowedSeries && series && !allowedSeries.has(series)) continue;
+    const symbol = (cols[iSym] || '').trim().toUpperCase();
+    if (!symbol || (wanted.size > 0 && !wanted.has(symbol))) continue;
+    const close = parseFloat(cols[iClose] || '0');
+    const prev = parseFloat(cols[iPrev] || '0');
+    if (!Number.isFinite(close) || close <= 0) continue;
+    const delta = prev > 0 ? ((close - prev) / prev) * 100 : 0;
+    ticks.push({
+      symbol,
+      priceDeltaPercent: Math.round(delta * 100) / 100,
+      volume: Math.round(parseFloat(cols[iVol] || '0')) || 0,
+      deliveryPercent: 0,
+      tradeDate: (cols[iDate] || '').trim() || undefined,
+      exactClose: close,
+      exactOpen: parseFloat(cols[iOpen] || String(close)) || close,
+      exactHigh: parseFloat(cols[iHigh] || String(close)) || close,
+      exactLow: parseFloat(cols[iLow] || String(close)) || close,
+    });
+  }
+  return ticks;
+}
+
 /**
- * Live NSE UDiFF Bhavcopy adapter fetching official EOD archives from nsearchives.nseindia.com.
+ * Live NSE + BSE UDiFF Bhavcopy adapter fetching official EOD archives.
  */
 export class NseBhavcopyAdapter implements MarketDataAdapter {
   readonly name = 'NSE_BHAVCOPY';
@@ -201,7 +246,7 @@ export class NseBhavcopyAdapter implements MarketDataAdapter {
   async fetchDailyTicks(symbols: string[]): Promise<MarketTick[]> {
     const wanted = new Set(symbols.map((s) => s.toUpperCase()));
     const nowIst = new Date(Date.now() + 5.5 * 3600 * 1000);
-    let csvText: string | null = null;
+    let nseCsv: string | null = null;
 
     for (let lookback = 0; lookback <= 4; lookback++) {
       const d = new Date(nowIst.getTime() - lookback * 86400 * 1000);
@@ -216,53 +261,45 @@ export class NseBhavcopyAdapter implements MarketDataAdapter {
       });
       if (res.ok) {
         const buf = Buffer.from(await res.arrayBuffer());
-        csvText = extractCsvFromZipBuffer(buf);
+        nseCsv = extractCsvFromZipBuffer(buf);
         break;
       }
     }
 
-    if (!csvText) {
+    if (!nseCsv) {
       throw new Error('Unable to fetch recent NSE UDiFF Bhavcopy archive');
     }
 
-    const lines = csvText.split(/\r?\n/).filter((l) => l.trim().length > 0);
-    if (lines.length < 2) return [];
-    const headers = lines[0]!.split(',').map((h) => h.trim());
-    const idx = (name: string) => headers.indexOf(name);
-    const iSym = idx('TckrSymb');
-    const iSrs = idx('SctySrs');
-    const iOpen = idx('OpnPric');
-    const iHigh = idx('HghPric');
-    const iLow = idx('LwPric');
-    const iClose = idx('ClsPric');
-    const iPrev = idx('PrvsClsgPric');
-    const iVol = idx('TtlTradgVol');
-    const iDate = idx('TradDt');
+    const nseTicks = parseUdiffBhavcopyCsv(nseCsv, wanted, new Set(['EQ', 'BE', 'BZ', 'SM', 'ST', 'BL']));
+    const matched = new Set(nseTicks.map((t) => t.symbol));
+    const missing = new Set([...wanted].filter((s) => !matched.has(s)));
 
-    const ticks: MarketTick[] = [];
-    for (let r = 1; r < lines.length; r++) {
-      const cols = lines[r]!.split(',');
-      const series = (cols[iSrs] || '').trim().toUpperCase();
-      if (series && series !== 'EQ' && series !== 'BE' && series !== 'BZ' && series !== 'SM') continue;
-      const symbol = (cols[iSym] || '').trim().toUpperCase();
-      if (!symbol || (wanted.size > 0 && !wanted.has(symbol))) continue;
-      const close = parseFloat(cols[iClose] || '0');
-      const prev = parseFloat(cols[iPrev] || '0');
-      if (!Number.isFinite(close) || close <= 0) continue;
-      const delta = prev > 0 ? ((close - prev) / prev) * 100 : 0;
-      ticks.push({
-        symbol,
-        priceDeltaPercent: Math.round(delta * 100) / 100,
-        volume: Math.round(parseFloat(cols[iVol] || '0')) || 0,
-        deliveryPercent: 0,
-        tradeDate: (cols[iDate] || '').trim() || undefined,
-        exactClose: close,
-        exactOpen: parseFloat(cols[iOpen] || String(close)) || close,
-        exactHigh: parseFloat(cols[iHigh] || String(close)) || close,
-        exactLow: parseFloat(cols[iLow] || String(close)) || close,
-      });
+    if (missing.size > 0) {
+      try {
+        for (let lookback = 0; lookback <= 4; lookback++) {
+          const d = new Date(nowIst.getTime() - lookback * 86400 * 1000);
+          const ymd = d.toISOString().slice(0, 10).replace(/-/g, '');
+          const bseUrl = `https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_${ymd}_F_0000.CSV`;
+          const bseRes = await fetch(bseUrl, {
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+              Accept: '*/*',
+              Referer: 'https://www.bseindia.com/',
+            },
+          });
+          if (bseRes.ok) {
+            const bseCsv = await bseRes.text();
+            const bseTicks = parseUdiffBhavcopyCsv(bseCsv, missing, null);
+            nseTicks.push(...bseTicks);
+            break;
+          }
+        }
+      } catch {
+        // BSE Bhavcopy fallback is non-fatal
+      }
     }
-    return ticks;
+
+    return nseTicks;
   }
 }
 

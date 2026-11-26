@@ -52,8 +52,71 @@ function setReporting(type) {
   loadCompany(currentSymbol);
 }
 
+const BRAND_ACCENT_MAP = {
+  TCS: { light: '#1D4ED8', dark: '#60A5FA' },
+  INFY: { light: '#0369A1', dark: '#38BDF8' },
+  HDFCBANK: { light: '#1E3A8A', dark: '#60A5FA' },
+  ICICIBANK: { light: '#B45309', dark: '#FBBF24' },
+  RELIANCE: { light: '#0F766E', dark: '#2DD4BF' },
+  BHARTIARTL: { light: '#B91C1C', dark: '#F87171' },
+  ITC: { light: '#15803D', dark: '#4ADE80' },
+  ABB: { light: '#B91C1C', dark: '#F87171' },
+  LT: { light: '#1D4ED8', dark: '#60A5FA' },
+  SUNPHARMA: { light: '#B45309', dark: '#FBBF24' },
+  TATAMOTORS: { light: '#1E40AF', dark: '#60A5FA' },
+  WIPRO: { light: '#6D28D9', dark: '#A78BFA' },
+};
+
+const SAFE_LIGHT_ACCENTS = ['#0F766E', '#1D4ED8', '#0369A1', '#15803D', '#B45309', '#6D28D9', '#BE123C'];
+const SAFE_DARK_ACCENTS = ['#2DD4BF', '#60A5FA', '#38BDF8', '#4ADE80', '#FBBF24', '#A78BFA', '#FB7185'];
+
+function applyCompanyBrandTheme(company) {
+  const view = document.getElementById('viewCompany');
+  if (!view || !company) return;
+  const sym = String(company.symbol || '').toUpperCase();
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+
+  let palette = BRAND_ACCENT_MAP[sym];
+  if (!palette) {
+    let hash = 0;
+    for (let i = 0; i < sym.length; i++) hash = (hash * 31 + sym.charCodeAt(i)) >>> 0;
+    const idx = hash % SAFE_LIGHT_ACCENTS.length;
+    palette = { light: SAFE_LIGHT_ACCENTS[idx], dark: SAFE_DARK_ACCENTS[idx] };
+  }
+  const accent = isDark ? palette.dark : palette.light;
+  view.style.setProperty('--company-accent', accent);
+  view.style.setProperty('--company-accent-tint', isDark ? `${accent}22` : `${accent}14`);
+
+  const titleEl = document.getElementById('compName');
+  if (titleEl && titleEl.parentElement) {
+    let badge = document.getElementById('companyBrandBadge');
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.id = 'companyBrandBadge';
+      badge.className = 'company-brand-badge';
+      titleEl.parentElement.insertBefore(badge, titleEl);
+    }
+    const initials = escapeHtml(sym.slice(0, 3));
+    let domain = '';
+    try {
+      if (company.website && company.website.startsWith('http')) {
+        domain = new URL(company.website).hostname;
+      }
+    } catch {
+      domain = '';
+    }
+    if (domain) {
+      badge.innerHTML = `<img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64" alt="${initials} logo" onerror="this.parentElement.textContent='${initials}'" />`;
+    } else {
+      badge.textContent = initials;
+    }
+  }
+}
+
 function renderCompanyView(data) {
   const { company, ttmRatios, annualStatements, quarterlyStatements, shareholding, documents, peers, prosAndCons, priceHistory, operationalKpis, historicalRatios, forensicScorecard, granularShareholders, reverseDcf } = data;
+
+  applyCompanyBrandTheme(company);
 
   // Header Title & Sticky Bar Sync
   document.getElementById('compName').innerText = company.name;

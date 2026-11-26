@@ -50,6 +50,9 @@ function toggleTheme() {
   const next = current === 'dark' ? 'light' : 'dark';
   applyTheme(next);
   if (companyDataCache) {
+    if (typeof applyCompanyBrandTheme === 'function') {
+      applyCompanyBrandTheme(companyDataCache.company);
+    }
     if (currentChartType === 'price' && typeof renderLightweightPriceChart === 'function') {
       renderLightweightPriceChart(companyDataCache, currentChartTimeframe);
     } else if (currentChartType === 'tv' && typeof renderTradingViewWidget === 'function') {

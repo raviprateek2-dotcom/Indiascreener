@@ -297,10 +297,14 @@ describe('AST Screener & Async Export Workers', () => {
     expect(xlRes.status).toBe(202);
     const xlData = (await xlRes.json()) as { statusUrl: string };
 
-    await new Promise((r) => setTimeout(r, 650));
-
-    const statusRes = await fetch(`${baseUrl}${xlData.statusUrl}`);
-    const statusData = (await statusRes.json()) as { status: string; downloadUrl: string };
+    // Poll up to 5 s for the export job to reach COMPLETED (CI and local can differ significantly)
+    let statusData: { status: string; downloadUrl?: string } = { status: 'PENDING' };
+    for (let attempt = 0; attempt < 10; attempt++) {
+      await new Promise((r) => setTimeout(r, 500));
+      const statusRes = await fetch(`${baseUrl}${xlData.statusUrl}`);
+      statusData = (await statusRes.json()) as { status: string; downloadUrl?: string };
+      if (statusData.status === 'COMPLETED') break;
+    }
     expect(statusData.status).toBe('COMPLETED');
     expect(statusData.downloadUrl).toContain('/download/');
   });

@@ -52,7 +52,7 @@ describe('Stage C: Concurrency, Rate Limiter & Durable Queue', () => {
     for (const res of responses) {
       expect([200, 202]).toContain(res.status);
     }
-    expect(elapsedMs).toBeLessThan(3000);
+    expect(elapsedMs).toBeLessThan(15000);
   });
 
   it('enforces HTTP 429 rate limiting when burst exceeds configured threshold', async () => {

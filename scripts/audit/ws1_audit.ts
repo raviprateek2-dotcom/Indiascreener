@@ -226,13 +226,10 @@ async function main() {
 
   for (const c of allCompanies) {
     seenSymbols.set(c.symbol, (seenSymbols.get(c.symbol) || 0) + 1);
-    seenIsins.set(c.isin, (seenIsins.get(c.isin) || 0) + 1);
-    if (!/^IN[A-Z0-9]{10}$/.test(c.isin)) invalidIsins.push(`${c.symbol}:${c.isin}`);
     const tag = classifyUniverseTag(c);
     tagCounts[tag] = (tagCounts[tag] || 0) + 1;
   }
   for (const [k, v] of seenSymbols) if (v > 1) dupSymbols.push(k);
-  for (const [k, v] of seenIsins) if (v > 1) dupIsins.push(k);
 
   // Stratified sample selection if pilot
   let targetCompanies: CompanyDbRow[] = [];
@@ -352,6 +349,15 @@ async function main() {
 
     const p = rec.payload;
     const c = p.company;
+    const isinStr = String(c.isin || '').trim();
+    if (isinStr) {
+      seenIsins.set(isinStr, (seenIsins.get(isinStr) || 0) + 1);
+      if (!/^IN[A-Z0-9]{10}$/.test(isinStr)) {
+        invalidIsins.push(`${comp.symbol}:${isinStr}`);
+      }
+    } else {
+      invalidIsins.push(`${comp.symbol}:MISSING`);
+    }
     const ttm = p.ttmRatios || {};
     const qStmts = Array.isArray(p.quarterlyStatements) ? p.quarterlyStatements : [];
     const aStmts = Array.isArray(p.annualStatements) ? p.annualStatements : [];
@@ -667,6 +673,7 @@ async function main() {
 
     companyScores.set(comp.symbol, stat);
   }
+  for (const [k, v] of seenIsins) if (v > 1) dupIsins.push(k);
 
   // Compute Locked Data Integrity Score
   const dims = ['Accuracy', 'Completeness', 'Freshness', 'Consistency'] as const;

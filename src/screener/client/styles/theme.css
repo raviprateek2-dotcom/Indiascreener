@@ -154,8 +154,18 @@ html[data-theme] .index-card {
 }
 
 html[data-theme] .top-metrics-chart-grid {
+  grid-template-columns: 1fr !important;
   gap: 16px;
   margin-bottom: 20px;
+}
+html[data-theme] .lwc-container {
+  min-height: 380px !important;
+  width: 100% !important;
+}
+html[data-theme] #mainChartCanvas {
+  width: 100%;
+  height: auto;
+  max-height: 380px;
 }
 
 html[data-theme] .section-title-row {
@@ -1272,6 +1282,11 @@ html[data-theme] .mega-featured-card a {
    ============================================================================ */
 .home-hero {
   position: relative;
+  min-height: calc(100vh - 56px) !important;
+  display: flex !important;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
   background:
     linear-gradient(135deg, rgba(11, 18, 32, 0.84) 0%, rgba(15, 118, 110, 0.72) 100%),
     url('/assets/hero-market-bg.jpg') center / cover no-repeat !important;

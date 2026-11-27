@@ -825,7 +825,12 @@ function drawChart(rawPriceHistory) {
 
   const tfLimits = { '1M': 22, '6M': 120, '1Y': 250, '3Y': 750, '5Y': 1250, '10Y': 2500, 'Max': rawPriceHistory.length };
   const sliceLen = tfLimits[currentChartTimeframe] || rawPriceHistory.length;
-  const priceHistory = rawPriceHistory.slice(-sliceLen);
+  const ttmEps = parseFloat(companyDataCache?.ttmRatios?.ttm_eps || '0');
+  const priceHistory = rawPriceHistory.slice(-sliceLen).map((p) => {
+    const closeNum = parseFloat(p.close) || 0;
+    const derivedPe = p.pe_ratio != null ? parseFloat(p.pe_ratio) : (ttmEps > 0 && closeNum > 0 ? Math.round((closeNum / ttmEps) * 10) / 10 : null);
+    return { ...p, pe_ratio: derivedPe };
+  });
 
   // Bind crosshair hover tooltip once
   if (!canvas.__crosshairBound) {

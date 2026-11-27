@@ -15,27 +15,17 @@
 <body class="theme-light">
   <a href="#mainContent" class="skip-link">Skip to main content</a>
 
-  <!-- 0. Utility Bar -->
-  <div class="utility-bar">
-    <div class="utility-container">
-      <div class="utility-left">
-        <span>Indiscreener · End-of-day NSE &amp; BSE equity research</span>
-        <span class="eod-freshness-badge" id="eodFreshnessBadge" onclick="navigateTo('status')" title="View Data Freshness & Pipeline Status">EOD, as of --</span>
-      </div>
-      <div class="utility-right">
-        <button class="utility-link" id="numGroupingBtn" onclick="toggleNumberGrouping()" title="Switch between Indian (Lakhs/Crores) and International number grouping">Grouping: IN</button>
-        <a class="utility-link" href="/design">Design system</a>
-        <button class="utility-link" onclick="openMethodologyModal()">How we calculate</button>
-        <button class="utility-link" onclick="openDpdpModal()">Cookie &amp; DPDP preferences</button>
-        <button class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Light/Dark Mode (Hotkey: 't')">🌙 Dark</button>
-      </div>
-    </div>
-  </div>
-
   <!-- 1. Global Command Bar (5 Mega-Menu Items) -->
   <header class="navbar">
     <div class="nav-container">
       <div class="brand" onclick="navigateTo('home')" role="button" tabindex="0" aria-label="Indiscreener Home">
+        <svg class="brand-logo-svg" width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="28" height="28" rx="7" fill="rgba(45, 212, 191, 0.14)" stroke="#2DD4BF" stroke-width="1.5"/>
+          <rect class="brand-bar brand-bar-1" x="7" y="16" width="4" height="9" rx="1.5" fill="#99F6E4"/>
+          <rect class="brand-bar brand-bar-2" x="14" y="11" width="4" height="14" rx="1.5" fill="#2DD4BF"/>
+          <rect class="brand-bar brand-bar-3" x="21" y="7" width="4" height="18" rx="1.5" fill="#FFFFFF"/>
+          <circle class="brand-pulse-dot" cx="23" cy="6.5" r="2.2" fill="#2DD4BF"/>
+        </svg>
         <span class="brand-name">INDI<span>SCREENER</span></span>
         <span class="badge-tag">NSE/BSE</span>
       </div>
@@ -1198,6 +1188,23 @@
         <p><strong>Exact Arithmetic:</strong> Ratios, Beneish M-Score components, DuPont decomposition, and Reverse DCF sensitivity grids are computed using <code>Decimal.js</code> and PostgreSQL <code>NUMERIC</code> without floating-point drift.</p>
         <p><strong>Exchange Sources:</strong> End-of-day prices from NSE UDiFF Bhavcopy and BSE Bhavcopy; quarterly &amp; annual financials from NSE Integrated Filing Ind-AS XBRL; ownership from NSE Shareholding Patterns.</p>
         <p><strong>Accessibility Statement:</strong> Designed for WCAG 2.1 AA with keyboard navigation (<code>Ctrl+K</code> search, <code>t</code> theme toggle), skip-to-content link, tabular figures, and <code>prefers-reduced-motion</code> support.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Utility Bar (Moved to bottom of page) -->
+  <div class="utility-bar utility-bar-bottom">
+    <div class="utility-container">
+      <div class="utility-left">
+        <span>Indiscreener · End-of-day NSE &amp; BSE equity research</span>
+        <span class="eod-freshness-badge" id="eodFreshnessBadge" onclick="navigateTo('status')" title="View Data Freshness & Pipeline Status">EOD, as of --</span>
+      </div>
+      <div class="utility-right">
+        <button class="utility-link" id="numGroupingBtn" onclick="toggleNumberGrouping()" title="Switch between Indian (Lakhs/Crores) and International number grouping">Grouping: IN</button>
+        <a class="utility-link" href="/design">Design system</a>
+        <button class="utility-link" onclick="openMethodologyModal()">How we calculate</button>
+        <button class="utility-link" onclick="openDpdpModal()">Cookie &amp; DPDP preferences</button>
+        <button class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Light/Dark Mode (Hotkey: 't')">🌙 Dark</button>
       </div>
     </div>
   </div>

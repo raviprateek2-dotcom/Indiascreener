@@ -1701,6 +1701,51 @@ html[data-theme] .sebi-banner-bottom {
   font-size: 12px;
 }
 
+/* Creative Animated Brand Logo */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.brand-logo-svg {
+  flex-shrink: 0;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.brand:hover .brand-logo-svg {
+  transform: scale(1.06);
+}
+.brand-bar {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: brandBarEqualize 3.2s ease-in-out infinite;
+}
+.brand-bar-1 { animation-delay: 0s; }
+.brand-bar-2 { animation-delay: 0.35s; }
+.brand-bar-3 { animation-delay: 0.7s; }
+.brand-pulse-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: brandDotPulse 2.4s ease-in-out infinite;
+}
+@keyframes brandBarEqualize {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(0.76); }
+}
+@keyframes brandDotPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(1.35); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-bar, .brand-pulse-dot {
+    animation: none !important;
+  }
+}
+html[data-theme] .utility-bar-bottom {
+  border-top: 1px solid rgba(45, 212, 191, 0.25) !important;
+  border-bottom: none !important;
+  padding: 10px 0;
+}
+
 /* Hero Search Autocomplete + Recently Opened Dropdown */
 html[data-theme] .hero-search-wrapper {
   position: relative;

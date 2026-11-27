@@ -118,45 +118,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
         Skip to main content
       </a>
 
-      <div className="utility-bar">
-        <div className="utility-inner">
-          <div className="utility-group">
-            <span>Indiscreener · End-of-day NSE &amp; BSE equity research</span>
-            <FreshnessBadge status={overall} asOf={asOf} />
-          </div>
-          <div className="utility-group">
-            <button type="button" className="utility-link" onClick={toggleGrouping}>
-              Grouping: {grouping === 'en-IN' ? 'IN' : 'INTL'}
-            </button>
-            <Link className="utility-link" href="/design">
-              Design system
-            </Link>
-            <button type="button" className="utility-link" onClick={() => setConsentOpen((v) => !v)}>
-              Cookie &amp; DPDP preferences
-            </button>
-            <button type="button" className="btn btn-sm" onClick={toggleTheme} aria-label="Toggle color theme">
-              {theme === 'dark' ? '☀️ Light' : '🌙 Dark'}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {consentOpen && (
-        <div className="container" style={{ marginTop: 8 }}>
-          <div className="banner">
-            <span>
-              <strong>Privacy &amp; DPDP Act (2023):</strong> Indiscreener stores only your theme and number-grouping preferences locally.
-            </span>
-            <button type="button" className="btn btn-sm" onClick={() => setConsentOpen(false)}>
-              Dismiss
-            </button>
-          </div>
-        </div>
-      )}
-
       <header className="site-header">
         <div className="header-inner">
           <Link href="/" className="brand">
+            <svg className="brand-logo-svg" width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <rect x="2" y="2" width="28" height="28" rx="7" fill="rgba(45, 212, 191, 0.14)" stroke="#2DD4BF" strokeWidth="1.5" />
+              <rect className="brand-bar brand-bar-1" x="7" y="16" width="4" height="9" rx="1.5" fill="#99F6E4" />
+              <rect className="brand-bar brand-bar-2" x="14" y="11" width="4" height="14" rx="1.5" fill="#2DD4BF" />
+              <rect className="brand-bar brand-bar-3" x="21" y="7" width="4" height="18" rx="1.5" fill="#FFFFFF" />
+              <circle className="brand-pulse-dot" cx="23" cy="6.5" r="2.2" fill="#2DD4BF" />
+            </svg>
             INDI<span>SCREENER</span>
             <span className="tag">NSE/BSE</span>
           </Link>
@@ -239,6 +210,44 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <main id="mainContent" tabIndex={-1}>
         {children}
       </main>
+
+      <div className="utility-bar utility-bar-bottom">
+        <div className="utility-inner">
+          <div className="utility-group">
+            <span>Indiscreener · End-of-day NSE &amp; BSE equity research</span>
+            <FreshnessBadge status={overall} asOf={asOf} />
+          </div>
+          <div className="utility-group">
+            <button type="button" className="utility-link" onClick={toggleGrouping}>
+              Grouping: {grouping === 'en-IN' ? 'IN' : 'INTL'}
+            </button>
+            <Link className="utility-link" href="/design">
+              Design system
+            </Link>
+            <Link className="utility-link" href="/methodology">
+              How we calculate
+            </Link>
+            <button type="button" className="utility-link" onClick={() => setConsentOpen((v) => !v)}>
+              Cookie &amp; DPDP preferences
+            </button>
+            <button type="button" className="btn btn-sm" onClick={toggleTheme} aria-label="Toggle color theme">
+              {theme === 'dark' ? '☀️ Light' : '🌙 Dark'}
+            </button>
+          </div>
+        </div>
+        {consentOpen && (
+          <div className="container" style={{ marginTop: 8 }}>
+            <div className="banner">
+              <span>
+                <strong>Privacy &amp; DPDP Act (2023):</strong> Indiscreener stores only your theme and number-grouping preferences locally.
+              </span>
+              <button type="button" className="btn btn-sm" onClick={() => setConsentOpen(false)}>
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
 
       <div className="sebi-banner-bottom">
         <div className="container">

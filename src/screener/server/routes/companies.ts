@@ -726,10 +726,13 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
   };
 
   // Authoritative EOD price & Coverage Policy status
+  const normalizedAsOf = latestBar?.date
+    ? (latestBar.date instanceof Date ? latestBar.date.toISOString().slice(0, 10) : String(latestBar.date).slice(0, 10))
+    : company.as_of;
   const normalizedCompany = {
     ...company,
     current_price: authoritativePrice > 0 ? authoritativePrice.toFixed(2) : company.current_price,
-    as_of: latestBar?.date ? String(latestBar.date).slice(0, 10) : company.as_of,
+    as_of: normalizedAsOf,
   };
   const coverageReasons: string[] = [];
   if (authoritativePrice <= 0) coverageReasons.push('Missing EOD price');

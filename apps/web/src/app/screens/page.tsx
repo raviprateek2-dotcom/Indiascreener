@@ -6,10 +6,32 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAppSettings } from '@/components/Providers';
-import { formatNumber } from '@/lib/format';
+import { buildCsv, formatNumber } from '@/lib/format';
 import { Card, DataTable, EmptyState, ErrorState, Skeleton, Tag } from '@/components/Primitives';
 
 const DEFAULT_FORMULA = 'Market Capitalization > 5000 AND Return on capital employed > 15';
+const FORMULA_FIELDS = [
+  'Market Capitalization',
+  'Return on capital employed',
+  'PE Ratio',
+  'Debt to Equity',
+  'Return on equity',
+  'Sales Growth 5Y',
+];
+
+function validateFormulaSyntax(formula: string): string | null {
+  const f = formula.trim();
+  if (!f) return 'Enter a screening formula.';
+  let depth = 0;
+  for (const ch of f) {
+    if (ch === '(') depth++;
+    if (ch === ')') depth--;
+    if (depth < 0) return 'Unmatched closing parenthesis ")".';
+  }
+  if (depth !== 0) return 'Unclosed "(" parenthesis.';
+  if (!/(>=|<=|>|<|=)/.test(f)) return 'Include a comparison operator (>, <, >=, <=, =).';
+  return null;
+}
 
 function ScreensInner() {
   const router = useRouter();
@@ -17,6 +39,7 @@ function ScreensInner() {
   const { grouping } = useAppSettings();
   const urlFormula = sp.get('formula') || DEFAULT_FORMULA;
   const [draft, setDraft] = useState(urlFormula);
+  const syntaxWarning = validateFormulaSyntax(draft);
 
   const savedQ = useQuery({ queryKey: ['saved-screens'], queryFn: api.getSavedScreens });
   const runQ = useQuery({
@@ -27,8 +50,34 @@ function ScreensInner() {
   const handleRun = (e: React.FormEvent) => {
     e.preventDefault();
     const f = draft.trim();
-    if (!f) return;
+    if (!f || validateFormulaSyntax(f)) return;
     router.push(`/screens?formula=${encodeURIComponent(f)}`);
+  };
+
+  const relaxFormula = () => {
+    const match = urlFormula.match(/([<>]=?)\s*(\d+(?:\.\d+)?)/);
+    if (!match) return;
+    const op = match[1]!;
+    const num = Number(match[2]);
+    const relaxed = op.startsWith('>') ? Math.max(0, Math.round(num * 0.6)) : Math.round(num * 1.5);
+    const next = urlFormula.replace(match[0], `${op} ${relaxed}`);
+    setDraft(next);
+    router.push(`/screens?formula=${encodeURIComponent(next)}`);
+  };
+
+  const exportCsv = () => {
+    if (!runQ.data?.results.length) return;
+    const csv = buildCsv(
+      ['Symbol', 'Company', 'Price', 'Market Cap Cr', 'P/E', 'ROCE %'],
+      runQ.data.results.map((r) => [r.symbol, r.name, r.current_price, r.market_cap, r.pe_ratio, r.roce])
+    );
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'indiscreener-screen.csv';
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -57,11 +106,34 @@ function ScreensInner() {
               color: 'var(--text)',
             }}
           />
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontSize: 12, color: 'var(--muted)' }}>Insert field:</span>
+            {FORMULA_FIELDS.map((field) => (
+              <button
+                key={field}
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setDraft((prev) => (prev.trim() ? `${prev.trim()} AND ${field} > 10` : `${field} > 10`))}
+              >
+                + {field}
+              </button>
+            ))}
+          </div>
+          {syntaxWarning && (
+            <div style={{ fontSize: 12, color: 'var(--warning)', fontWeight: 600 }}>
+              Syntax hint: {syntaxWarning}
+            </div>
+          )}
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-            <button type="submit" className="btn btn-primary">Run Query</button>
+            <button type="submit" className="btn btn-primary" disabled={Boolean(syntaxWarning)}>Run Query</button>
             <button type="button" className="btn" onClick={() => { setDraft(DEFAULT_FORMULA); router.push(`/screens?formula=${encodeURIComponent(DEFAULT_FORMULA)}`); }}>
               Reset Default
             </button>
+            {runQ.data && runQ.data.results.length > 0 && (
+              <button type="button" className="btn" onClick={exportCsv}>
+                Download CSV
+              </button>
+            )}
           </div>
         </form>
       </Card>
@@ -95,7 +167,15 @@ function ScreensInner() {
         ) : runQ.isError ? (
           <ErrorState title="Query Error" message={runQ.error.message} onRetry={() => runQ.refetch()} />
         ) : !runQ.data || runQ.data.results.length === 0 ? (
-          <EmptyState title="No equities matched" message="Adjust your formula thresholds and re-run the query." />
+          <EmptyState
+            title="No equities matched"
+            message="Your formula returned zero matches. Relax a numeric threshold or reset to default."
+            action={
+              <button type="button" className="btn btn-primary" onClick={relaxFormula}>
+                Relax threshold automatically
+              </button>
+            }
+          />
         ) : (
           <DataTable
             data={runQ.data.results}

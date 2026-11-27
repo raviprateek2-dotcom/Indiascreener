@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAppSettings } from './Providers';
-import { FreshnessBadge } from './Primitives';
+import { FreshnessBadge, SearchBox } from './Primitives';
 
 const MEGA_MENUS = [
   {
@@ -89,6 +89,20 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { theme, toggleTheme, grouping, toggleGrouping } = useAppSettings();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [consentOpen, setConsentOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      } else if (e.key === 'Escape') {
+        setCmdOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const { data: statusData } = useQuery({
     queryKey: ['global-status'],
@@ -176,17 +190,51 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </ul>
           </nav>
 
-          <button
-            type="button"
-            className="btn btn-sm"
-            aria-label="Toggle navigation menu"
-            aria-expanded={mobileOpen}
-            onClick={() => setMobileOpen((v) => !v)}
-          >
-            ☰
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ background: 'rgba(11,18,32,0.5)', color: '#E2E8F0', borderColor: 'rgba(255,255,255,0.28)' }}
+              onClick={() => setCmdOpen(true)}
+              aria-label="Open quick search (Ctrl+K)"
+              title="Quick search (Ctrl+K)"
+            >
+              ⌘K
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm mobile-nav-btn"
+              aria-label="Toggle navigation menu"
+              aria-expanded={mobileOpen}
+              onClick={() => setMobileOpen((v) => !v)}
+            >
+              ☰
+            </button>
+          </div>
         </div>
       </header>
+
+      {cmdOpen && (
+        <div
+          className="cmd-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Quick company search"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setCmdOpen(false);
+          }}
+        >
+          <div className="cmd-modal card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <strong className="serif-title" style={{ fontSize: 18 }}>Quick Jump (Ctrl+K)</strong>
+              <button type="button" className="btn btn-sm" onClick={() => setCmdOpen(false)} aria-label="Close quick search">
+                Esc
+              </button>
+            </div>
+            <SearchBox autoFocus onNavigate={() => setCmdOpen(false)} />
+          </div>
+        </div>
+      )}
 
       <main id="mainContent" tabIndex={-1}>
         {children}

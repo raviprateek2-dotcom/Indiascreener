@@ -180,13 +180,18 @@ body::before {
 .search-row { display: flex; gap: 8px; }
 .search-input { flex: 1; height: 56px; padding: 0 16px; font-size: 16px; border-radius: var(--radius-card); border: 1px solid var(--border-strong); background: var(--bg); color: var(--text); transition: border-color var(--transition-fast), box-shadow var(--transition-fast); }
 .search-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
-.search-dropdown { position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius-card); z-index: 300; max-height: 320px; overflow-y: auto; }
-.search-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; text-decoration: none; color: var(--text); border-bottom: 1px solid var(--border); }
-.search-item:hover { background: var(--surface); }
+.search-dropdown { position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius-card); z-index: 300; max-height: 360px; overflow-y: auto; text-align: left; }
+.search-section-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 14px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: var(--surface); border-bottom: 1px solid var(--border); }
+.search-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; text-decoration: none; color: var(--text); border-bottom: 1px solid var(--border); gap: 10px; }
+.search-item:hover, .search-item-active { background: var(--accent-tint); }
+.search-mark { background: rgba(45, 212, 191, 0.25); color: inherit; padding: 0 2px; border-radius: 2px; font-weight: 700; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.cmd-backdrop { position: fixed; inset: 0; background: rgba(11, 18, 32, 0.72); z-index: 500; display: flex; align-items: flex-start; justify-content: center; padding: 80px 16px 24px; }
+.cmd-modal { width: 100%; max-width: 660px; }
 
 /* Full-Bleed Dual-Color Bands */
 .band-full { width: 100vw; margin-left: calc(50% - 50vw); padding: 48px max(24px, calc(50vw - 636px)); }
-.band-hero { background: linear-gradient(135deg, rgba(11, 18, 32, 0.86) 0%, rgba(15, 118, 110, 0.74) 100%), url('/assets/hero-market-bg.jpg') center / cover no-repeat; color: #FFFFFF; text-align: center; }
+.band-hero { background: linear-gradient(135deg, rgba(11, 18, 32, 0.86) 0%, rgba(15, 118, 110, 0.74) 100%), url('/assets/hero-market-bg.jpg') center / cover no-repeat; color: #FFFFFF; text-align: center; border-bottom: 3px solid var(--accent); }
 .band-hero h1 { font-family: var(--font-serif); font-size: clamp(32px, 5vw, 48px); line-height: 1.12; margin: 0 0 12px; color: #FFFFFF; }
 .band-hero p { color: #E2E8F0; max-width: 680px; margin: 0 auto 20px; font-size: 16px; }
 .band-promise { background: linear-gradient(120deg, rgba(8, 51, 46, 0.90) 0%, rgba(11, 18, 32, 0.84) 100%), url('/assets/promise-band-bg.jpg') center / cover no-repeat; color: #FFFFFF; text-align: center; }
@@ -228,7 +233,7 @@ body::before {
 .subnav { position: sticky; top: 61px; z-index: 90; background: linear-gradient(0deg, var(--accent-tint), var(--accent-tint)), var(--bg); border-bottom: 2px solid var(--accent); padding: 8px 0; }
 .subnav-inner { max-width: 1320px; margin: 0 auto; padding: 0 24px; display: flex; gap: 16px; overflow-x: auto; align-items: center; }
 .subnav a { text-decoration: none; color: var(--text-secondary); font-size: 13px; font-weight: 600; white-space: nowrap; padding: 6px 8px; border-radius: 4px; }
-.subnav a:hover { color: var(--accent); background: var(--surface); }
+.subnav a:hover, .subnav a.active { color: var(--accent); background: var(--surface); }
 
 /* Footer */
 .site-footer { background: var(--surface); border-top: 1px solid var(--border); padding: 40px 24px 28px; margin-top: 48px; }

@@ -18,11 +18,13 @@ function CompaniesDirectoryInner() {
   const sector = sp.get('sector') || 'all';
   const page = Number(sp.get('page') || '1');
   const activeOnly = sp.get('activeOnly') !== 'false';
+  const sortBy = sp.get('sortBy') || 'market_cap';
+  const sortOrder = sp.get('sortOrder') || 'DESC';
 
   const dirQ = useQuery({
-    queryKey: ['directory', q, sector, page, activeOnly],
+    queryKey: ['directory', q, sector, page, activeOnly, sortBy, sortOrder],
     queryFn: () => {
-      const p = new URLSearchParams({ page: String(page), limit: '25', sortBy: 'market_cap', sortOrder: 'DESC' });
+      const p = new URLSearchParams({ page: String(page), limit: '25', sortBy, sortOrder });
       if (q) p.set('q', q);
       if (sector !== 'all') p.set('sector', sector);
       if (activeOnly) p.set('activeOnly', 'true');
@@ -64,6 +66,24 @@ function CompaniesDirectoryInner() {
           />
           <span>Active Traded Only</span>
         </label>
+        <select
+          aria-label="Sort by metric"
+          value={sortBy}
+          onChange={(e) => updateParam('sortBy', e.target.value)}
+          style={{ height: 44, padding: '0 10px', border: '1px solid var(--border-strong)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text)' }}
+        >
+          <option value="market_cap">Sort: Market Cap</option>
+          <option value="current_price">Sort: Price</option>
+          <option value="pe_ratio">Sort: P/E Ratio</option>
+          <option value="roce">Sort: ROCE %</option>
+        </select>
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={() => updateParam('sortOrder', sortOrder === 'DESC' ? 'ASC' : 'DESC')}
+        >
+          {sortOrder === 'DESC' ? '↓ High–Low' : '↑ Low–High'}
+        </button>
         {dirQ.data && <span className="mono" style={{ marginLeft: 'auto', fontSize: 13 }}>{formatNumber(dirQ.data.total, grouping)} companies</span>}
       </div>
 

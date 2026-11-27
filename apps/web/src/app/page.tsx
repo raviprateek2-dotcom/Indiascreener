@@ -23,32 +23,37 @@ export default function HomePage() {
   const { grouping } = useAppSettings();
   const [digestEmail, setDigestEmail] = useState('');
   const [digestMsg, setDigestMsg] = useState('');
+  const [feedFilter, setFeedFilter] = useState<'All' | 'Result' | 'Filing' | 'Bulk deal'>('All');
 
   const statusQ = useQuery({ queryKey: ['global-status'], queryFn: api.getStatus, refetchInterval: 60_000 });
   const overviewQ = useQuery({ queryKey: ['market-overview'], queryFn: api.getMarketOverview, refetchInterval: 60_000 });
   const sectorsQ = useQuery({ queryKey: ['sectors-all'], queryFn: api.getSectors });
-  const feedQ = useQuery({ queryKey: ['home-feed'], queryFn: () => api.getFeed(4) });
+  const feedQ = useQuery({ queryKey: ['home-feed'], queryFn: () => api.getFeed(6) });
   const dealsQ = useQuery({ queryKey: ['home-deals'], queryFn: api.getBulkDeals });
 
   const asOf = statusQ.data?.datasets?.prices?.as_of || 'EOD';
   const istTime = statusQ.data?.generated_at
     ? `${new Date(statusQ.data.generated_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })} IST`
     : asOf;
+  const syncedTime = overviewQ.dataUpdatedAt
+    ? new Date(overviewQ.dataUpdatedAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })
+    : 'Live';
 
-  const feedRows = [
-    ...(feedQ.data || []).slice(0, 3).map((f) => ({
-      type: f.category === 'ANNUAL_REPORT' ? 'Result' : 'Filing',
+  const allFeedRows = [
+    ...(feedQ.data || []).slice(0, 4).map((f) => ({
+      type: (f.category === 'ANNUAL_REPORT' ? 'Result' : 'Filing') as 'Result' | 'Filing',
       date: f.date.slice(0, 10),
       symbol: f.symbol,
       text: f.title,
     })),
-    ...(dealsQ.data || []).slice(0, 3).map((d) => ({
-      type: 'Bulk deal',
+    ...(dealsQ.data || []).slice(0, 4).map((d) => ({
+      type: 'Bulk deal' as const,
       date: d.deal_date.slice(0, 10),
       symbol: d.symbol,
       text: `${d.client_name} · ${d.deal_type} ₹${formatNumber(d.value_cr, grouping)} Cr`,
     })),
-  ].slice(0, 6);
+  ];
+  const feedRows = (feedFilter === 'All' ? allFeedRows : allFeedRows.filter((r) => r.type === feedFilter)).slice(0, 6);
 
   return (
     <div>
@@ -101,7 +106,10 @@ export default function HomePage() {
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase' }}>Last Updated &amp; Audit</div>
+                <div style={{ fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>Last Updated &amp; Audit</span>
+                  <span style={{ color: 'var(--positive)', fontWeight: 700 }}>● Live {syncedTime}</span>
+                </div>
                 <div style={{ fontWeight: 700, marginTop: 4 }}>
                   {asOf} · <Link href="/methodology">How we calculate</Link>
                 </div>
@@ -133,9 +141,21 @@ export default function HomePage() {
 
         {/* Section 4: Today's Market Feed */}
         <section className="section-gap card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
             <h2 className="serif-title" style={{ margin: 0, fontSize: 24 }}>Today&apos;s Market Feed</h2>
-            <Link href="/markets">View all disclosures →</Link>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {(['All', 'Result', 'Filing', 'Bulk deal'] as const).map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  className={`btn btn-sm ${feedFilter === cat ? 'btn-primary' : ''}`}
+                  onClick={() => setFeedFilter(cat)}
+                >
+                  {cat}
+                </button>
+              ))}
+              <Link href="/markets" style={{ marginLeft: 4 }}>View all disclosures →</Link>
+            </div>
           </div>
           {feedQ.isLoading ? (
             <Skeleton height={120} />
@@ -246,7 +266,7 @@ export default function HomePage() {
             <p style={{ fontSize: 13, color: '#CBD5E1', margin: '0 0 12px' }}>
               Tracking quarterly NSE shareholding pledge disclosures alongside interest coverage.
             </p>
-            <Link href="/company/TCS#ownership" style={{ color: '#2DD4BF', fontWeight: 600 }}>See the data →</Link>
+            <Link href="/company/TCS?study=pledge#ownership" style={{ color: '#2DD4BF', fontWeight: 600 }}>See the data →</Link>
           </div>
           <div className="card" style={{ background: '#111A2E', borderColor: '#1E293B', color: '#E5E7EB' }}>
             <Tag>Case File | Cash Flow</Tag>
@@ -256,7 +276,7 @@ export default function HomePage() {
             <p style={{ fontSize: 13, color: '#CBD5E1', margin: '0 0 12px' }}>
               Comparing cumulative CFO against PAT and Beneish Accruals across annual filings.
             </p>
-            <Link href="/company/INFY#forensics" style={{ color: '#2DD4BF', fontWeight: 600 }}>See the data →</Link>
+            <Link href="/company/INFY?study=beneish#forensics" style={{ color: '#2DD4BF', fontWeight: 600 }}>See the data →</Link>
           </div>
           <div className="card" style={{ background: '#111A2E', borderColor: '#1E293B', color: '#E5E7EB' }}>
             <Tag>Case File | Valuation</Tag>
@@ -266,7 +286,7 @@ export default function HomePage() {
             <p style={{ fontSize: 13, color: '#CBD5E1', margin: '0 0 12px' }}>
               Using Reverse DCF sensitivity tables to separate expectations from pricing.
             </p>
-            <Link href="/company/ABB#forensics" style={{ color: '#2DD4BF', fontWeight: 600 }}>See the data →</Link>
+            <Link href="/company/ABB?study=rdcf#forensics" style={{ color: '#2DD4BF', fontWeight: 600 }}>See the data →</Link>
           </div>
         </div>
         <p style={{ marginTop: 14, fontSize: 12, color: '#CBD5E1' }}>

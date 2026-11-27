@@ -1,8 +1,13 @@
-/** @type {import('next').NextConfig} */
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const apiOrigin = process.env.INDISCREENER_API_ORIGIN || 'https://rea-screener.vercel.app';
 
+/** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  outputFileTracingRoot: path.resolve(__dirname, '../..'),
   images: {
     unoptimized: true,
   },

@@ -335,12 +335,22 @@ function escapeHtml(str) {
 }
 
 const RECENT_COMPANIES_KEY = 'indiscreener_recent_companies';
+const SPA_SEARCH_ALIASES = {
+  RIL: 'RELIANCE',
+  HUL: 'HINDUNILVR',
+  'L&T': 'LT',
+  HDFC: 'HDFCBANK',
+  SBI: 'SBIN',
+  INFOSYS: 'INFY',
+  AIRTEL: 'BHARTIARTL',
+};
 
 function getRecentCompanies() {
   try {
     const raw = localStorage.getItem(RECENT_COMPANIES_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.slice(0, 5) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.slice(0, 6).sort((a, b) => Number(Boolean(b && b.pinned)) - Number(Boolean(a && a.pinned)));
   } catch {
     return [];
   }
@@ -350,16 +360,32 @@ function recordRecentCompany(company) {
   if (!company || !company.symbol) return;
   try {
     const symbol = String(company.symbol).toUpperCase();
+    const existing = getRecentCompanies().find((c) => c.symbol === symbol);
     const entry = {
       symbol,
       name: company.name || symbol,
       current_price: company.current_price ?? null,
+      pinned: (existing && existing.pinned) || Boolean(company.pinned),
     };
-    const next = [entry, ...getRecentCompanies().filter((c) => c.symbol !== symbol)].slice(0, 5);
+    const next = [entry, ...getRecentCompanies().filter((c) => c.symbol !== symbol)]
+      .slice(0, 6)
+      .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
     localStorage.setItem(RECENT_COMPANIES_KEY, JSON.stringify(next));
   } catch {
     // ignore storage errors
   }
+}
+
+function highlightMatchHtml(text, query) {
+  const safe = escapeHtml(text);
+  const q = (query || '').trim();
+  if (!q) return safe;
+  const idx = String(text).toLowerCase().indexOf(q.toLowerCase());
+  if (idx === -1) return safe;
+  const before = escapeHtml(String(text).slice(0, idx));
+  const mid = escapeHtml(String(text).slice(idx, idx + q.length));
+  const after = escapeHtml(String(text).slice(idx + q.length));
+  return `${before}<mark class="search-mark">${mid}</mark>${after}`;
 }
 
 // 10. SEARCH AUTOCOMPLETE (HERO & HEADER)
@@ -368,22 +394,24 @@ function setupSearch() {
   const heroInput = document.getElementById('homeHeroSearch');
   const heroDropdown = document.getElementById('heroSearchDropdown');
   let heroDebounce = null;
+  let activeIdx = -1;
 
   function renderDropdownItems(matches, query) {
     if (!heroDropdown) return;
     const recent = getRecentCompanies();
     const sections = [];
+    activeIdx = -1;
 
     if (query && matches.length > 0) {
-      sections.push(`<div class="search-section-label">Matching Companies</div>`);
+      sections.push(`<div class="search-section-label"><span>Matching Companies (${matches.length})</span></div>`);
       sections.push(
         matches
           .map(
             (r) => `
           <button type="button" class="search-item" data-symbol="${escapeHtml(r.symbol)}">
             <span>
-              <strong class="search-item-symbol mono">${escapeHtml(r.symbol)}</strong>
-              <span class="search-item-name">${escapeHtml(r.name)}</span>
+              <strong class="search-item-symbol mono">${highlightMatchHtml(r.symbol, query)}</strong>
+              <span class="search-item-name">${highlightMatchHtml(r.name, query)}</span>
             </span>
             <span class="search-item-price mono">${r.current_price != null ? '₹ ' + escapeHtml(r.current_price) : '—'}</span>
           </button>`
@@ -391,22 +419,27 @@ function setupSearch() {
           .join('')
       );
     } else if (query) {
-      sections.push(`<div class="search-section-label">No exact matches for "${escapeHtml(query)}"</div>`);
+      sections.push(`<div class="search-section-label"><span>No exact matches for "${escapeHtml(query)}"</span></div>`);
     }
 
     if (recent.length > 0) {
-      sections.push(`<div class="search-section-label">Recently Opened</div>`);
+      sections.push(
+        `<div class="search-section-label"><span>Recently Opened</span><button type="button" class="utility-link" id="clearRecentBtn">Clear unpinned</button></div>`
+      );
       sections.push(
         recent
           .map(
             (r) => `
-          <button type="button" class="search-item" data-symbol="${escapeHtml(r.symbol)}">
-            <span>
-              <strong class="search-item-symbol mono">${escapeHtml(r.symbol)}</strong>
-              <span class="search-item-name">${escapeHtml(r.name)}</span>
-            </span>
-            <span class="search-item-price mono">${r.current_price != null ? '₹ ' + escapeHtml(r.current_price) : 'Recent'}</span>
-          </button>`
+          <div class="search-item-row">
+            <button type="button" class="search-item" data-symbol="${escapeHtml(r.symbol)}">
+              <span>
+                <strong class="search-item-symbol mono">${escapeHtml(r.symbol)}</strong>
+                <span class="search-item-name">${escapeHtml(r.name)}</span>
+              </span>
+              <span class="search-item-price mono">${r.current_price != null ? '₹ ' + escapeHtml(r.current_price) : 'Recent'}</span>
+            </button>
+            <button type="button" class="btn btn-sm pin-recent-btn" data-pin="${escapeHtml(r.symbol)}" title="${r.pinned ? 'Unpin' : 'Pin'}">${r.pinned ? '★' : '☆'}</button>
+          </div>`
           )
           .join('')
       );
@@ -420,6 +453,7 @@ function setupSearch() {
 
     heroDropdown.innerHTML = sections.join('');
     heroDropdown.classList.remove('hidden');
+
     heroDropdown.querySelectorAll('.search-item[data-symbol]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const sym = btn.getAttribute('data-symbol');
@@ -427,6 +461,32 @@ function setupSearch() {
         if (sym) navigateTo('company', { symbol: sym });
       });
     });
+
+    const clearBtn = document.getElementById('clearRecentBtn');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pinnedOnly = getRecentCompanies().filter((c) => c.pinned);
+        localStorage.setItem(RECENT_COMPANIES_KEY, JSON.stringify(pinnedOnly));
+        renderDropdownItems(matches, query);
+      });
+    }
+
+    heroDropdown.querySelectorAll('.pin-recent-btn').forEach((pinBtn) => {
+      pinBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const sym = pinBtn.getAttribute('data-pin');
+        const next = getRecentCompanies()
+          .map((c) => (c.symbol === sym ? { ...c, pinned: !c.pinned } : c))
+          .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+        localStorage.setItem(RECENT_COMPANIES_KEY, JSON.stringify(next));
+        renderDropdownItems(matches, query);
+      });
+    });
+  }
+
+  function updateActiveOption(items) {
+    items.forEach((el, idx) => el.classList.toggle('search-item-active', idx === activeIdx));
   }
 
   if (heroInput) {
@@ -446,9 +506,10 @@ function setupSearch() {
         renderDropdownItems([], '');
         return;
       }
+      const normalized = SPA_SEARCH_ALIASES[q.toUpperCase()] || q;
       heroDebounce = setTimeout(async () => {
         try {
-          const res = await fetch(`/api/v1/companies/search?q=${encodeURIComponent(q)}`);
+          const res = await fetch(`/api/v1/companies/search?q=${encodeURIComponent(normalized)}`);
           const items = await res.json();
           renderDropdownItems(Array.isArray(items) ? items.slice(0, 8) : [], q);
         } catch {
@@ -458,12 +519,27 @@ function setupSearch() {
     });
 
     heroInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
+      const items = heroDropdown ? Array.from(heroDropdown.querySelectorAll('.search-item[data-symbol]')) : [];
+      if (e.key === 'ArrowDown' && items.length > 0) {
         e.preventDefault();
+        heroDropdown.classList.remove('hidden');
+        activeIdx = (activeIdx + 1) % items.length;
+        updateActiveOption(items);
+      } else if (e.key === 'ArrowUp' && items.length > 0) {
+        e.preventDefault();
+        activeIdx = activeIdx <= 0 ? items.length - 1 : activeIdx - 1;
+        updateActiveOption(items);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (activeIdx >= 0 && items[activeIdx]) {
+          items[activeIdx].click();
+          return;
+        }
         if (heroDropdown) heroDropdown.classList.add('hidden');
         if (typeof executeHeroSearch === 'function') executeHeroSearch();
       } else if (e.key === 'Escape' && heroDropdown) {
         heroDropdown.classList.add('hidden');
+        activeIdx = -1;
       }
     });
 

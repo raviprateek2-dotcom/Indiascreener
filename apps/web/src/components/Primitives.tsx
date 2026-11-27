@@ -232,16 +232,45 @@ export type RecentCompanyEntry = {
   symbol: string;
   name: string;
   current_price?: number | string | null;
+  pinned?: boolean;
 };
 
 const RECENT_COMPANIES_KEY = 'indiscreener_recent_companies';
+
+const SEARCH_ALIASES: Record<string, string> = {
+  RIL: 'RELIANCE',
+  HUL: 'HINDUNILVR',
+  'L&T': 'LT',
+  HDFC: 'HDFCBANK',
+  SBI: 'SBIN',
+  INFOSYS: 'INFY',
+  AIRTEL: 'BHARTIARTL',
+};
+
+const QUICK_SECTORS = [
+  'IT Services',
+  'Banking',
+  'Pharmaceuticals',
+  'Automobiles',
+  'FMCG',
+  'Oil & Gas',
+  'Capital Goods',
+  'Metals',
+];
+
+const QUICK_SCREENS = [
+  { label: 'High-ROCE Compounders', href: '/screens/1' },
+  { label: 'Formula Screener', href: '/screens' },
+  { label: 'Equities Directory', href: '/companies' },
+];
 
 export function getRecentCompanies(): RecentCompanyEntry[] {
   if (typeof window === 'undefined') return [];
   try {
     const raw = window.localStorage.getItem(RECENT_COMPANIES_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.slice(0, 5) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.slice(0, 6).sort((a, b) => Number(Boolean(b?.pinned)) - Number(Boolean(a?.pinned)));
   } catch {
     return [];
   }
@@ -251,19 +280,73 @@ export function recordRecentCompany(company: RecentCompanyEntry): void {
   if (typeof window === 'undefined' || !company.symbol) return;
   try {
     const symbol = company.symbol.toUpperCase();
+    const existing = getRecentCompanies().find((c) => c.symbol === symbol);
     const entry: RecentCompanyEntry = {
       symbol,
       name: company.name || symbol,
       current_price: company.current_price ?? null,
+      pinned: existing?.pinned ?? company.pinned ?? false,
     };
-    const next = [entry, ...getRecentCompanies().filter((c) => c.symbol !== symbol)].slice(0, 5);
+    const rest = getRecentCompanies().filter((c) => c.symbol !== symbol);
+    const next = [entry, ...rest].slice(0, 6).sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
     window.localStorage.setItem(RECENT_COMPANIES_KEY, JSON.stringify(next));
   } catch {
     // ignore storage errors
   }
 }
 
-export function SearchBox({ placeholder = 'Search company or ticker (Ctrl+K)...' }: { placeholder?: string }) {
+export function togglePinRecentCompany(symbol: string): RecentCompanyEntry[] {
+  if (typeof window === 'undefined') return [];
+  const upper = symbol.toUpperCase();
+  const next = getRecentCompanies()
+    .map((c) => (c.symbol === upper ? { ...c, pinned: !c.pinned } : c))
+    .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+  try {
+    window.localStorage.setItem(RECENT_COMPANIES_KEY, JSON.stringify(next));
+  } catch {
+    // ignore
+  }
+  return next;
+}
+
+export function clearRecentCompanies(): RecentCompanyEntry[] {
+  if (typeof window === 'undefined') return [];
+  const pinnedOnly = getRecentCompanies().filter((c) => c.pinned);
+  try {
+    window.localStorage.setItem(RECENT_COMPANIES_KEY, JSON.stringify(pinnedOnly));
+  } catch {
+    // ignore
+  }
+  return pinnedOnly;
+}
+
+function HighlightMatch({ text, query }: { text: string; query: string }) {
+  const q = query.trim();
+  if (!q) return <>{text}</>;
+  const idx = text.toLowerCase().indexOf(q.toLowerCase());
+  if (idx === -1) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, idx)}
+      <mark className="search-mark">{text.slice(idx, idx + q.length)}</mark>
+      {text.slice(idx + q.length)}
+    </>
+  );
+}
+
+type DropdownAction =
+  | { kind: 'company'; symbol: string; name: string; price?: number | string | null; group: 'match' | 'recent'; pinned?: boolean }
+  | { kind: 'link'; label: string; sub: string; href: string };
+
+export function SearchBox({
+  placeholder = 'Search company or ticker (Ctrl+K)...',
+  autoFocus = false,
+  onNavigate,
+}: {
+  placeholder?: string;
+  autoFocus?: boolean;
+  onNavigate?: () => void;
+}) {
   const router = useRouter();
   const wrapRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -271,40 +354,39 @@ export function SearchBox({ placeholder = 'Search company or ticker (Ctrl+K)...'
   const [results, setResults] = useState<Array<{ symbol: string; name: string; current_price?: number | string | null }>>([]);
   const [recent, setRecent] = useState<RecentCompanyEntry[]>([]);
   const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
 
   useEffect(() => {
     setRecent(getRecentCompanies());
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
+    if (autoFocus) {
+      setTimeout(() => {
         inputRef.current?.focus();
-      } else if (e.key === 'Escape') {
-        setOpen(false);
-      }
-    };
+        setOpen(true);
+      }, 20);
+    }
     const onClick = (e: MouseEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
     };
-    window.addEventListener('keydown', onKey);
     document.addEventListener('mousedown', onClick);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.removeEventListener('mousedown', onClick);
-    };
-  }, []);
+    return () => document.removeEventListener('mousedown', onClick);
+  }, [autoFocus]);
 
   useEffect(() => {
-    if (!query.trim()) {
+    const trimmed = query.trim();
+    if (!trimmed) {
       setResults([]);
+      setActiveIndex(-1);
       return;
     }
+    const normalized = SEARCH_ALIASES[trimmed.toUpperCase()] || trimmed;
     const timer = setTimeout(async () => {
       try {
-        const items = await api.searchCompanies(query.trim());
+        const items = await api.searchCompanies(normalized);
         setResults(items);
         setOpen(true);
+        setActiveIndex(-1);
       } catch {
         setResults([]);
       }
@@ -312,19 +394,103 @@ export function SearchBox({ placeholder = 'Search company or ticker (Ctrl+K)...'
     return () => clearTimeout(timer);
   }, [query]);
 
-  const submitSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = query.trim();
-    if (!q) return;
+  const trimmed = query.trim();
+  const sectorMatches =
+    trimmed.length >= 2
+      ? QUICK_SECTORS.filter((s) => s.toLowerCase().includes(trimmed.toLowerCase())).slice(0, 2)
+      : [];
+  const screenMatches =
+    trimmed.length >= 2
+      ? QUICK_SCREENS.filter((s) => s.label.toLowerCase().includes(trimmed.toLowerCase())).slice(0, 2)
+      : [];
+
+  const flatActions: DropdownAction[] = [
+    ...(trimmed.length > 0
+      ? results.slice(0, 8).map(
+          (r): DropdownAction => ({
+            kind: 'company',
+            symbol: r.symbol,
+            name: r.name,
+            price: r.current_price,
+            group: 'match',
+          })
+        )
+      : []),
+    ...sectorMatches.map(
+      (s): DropdownAction => ({
+        kind: 'link',
+        label: s,
+        sub: 'Sector',
+        href: `/companies?sector=${encodeURIComponent(s)}`,
+      })
+    ),
+    ...screenMatches.map(
+      (s): DropdownAction => ({
+        kind: 'link',
+        label: s.label,
+        sub: 'Screen',
+        href: s.href,
+      })
+    ),
+    ...recent.map(
+      (r): DropdownAction => ({
+        kind: 'company',
+        symbol: r.symbol,
+        name: r.name,
+        price: r.current_price,
+        group: 'recent',
+        pinned: r.pinned,
+      })
+    ),
+  ];
+
+  const navigateAction = (action: DropdownAction) => {
     setOpen(false);
-    if (results.length > 0) {
-      router.push(`/company/${encodeURIComponent(results[0]!.symbol)}`);
+    onNavigate?.();
+    if (action.kind === 'company') {
+      router.push(`/company/${encodeURIComponent(action.symbol)}`);
     } else {
-      router.push(`/companies?q=${encodeURIComponent(q)}`);
+      router.push(action.href);
     }
   };
 
-  const hasDropdownContent = (query.trim().length > 0 && results.length > 0) || recent.length > 0;
+  const submitSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (activeIndex >= 0 && flatActions[activeIndex]) {
+      navigateAction(flatActions[activeIndex]!);
+      return;
+    }
+    const q = query.trim();
+    if (!q) return;
+    setOpen(false);
+    onNavigate?.();
+    if (results.length > 0) {
+      router.push(`/company/${encodeURIComponent(results[0]!.symbol)}`);
+    } else {
+      router.push(`/companies?q=${encodeURIComponent(SEARCH_ALIASES[q.toUpperCase()] || q)}`);
+    }
+  };
+
+  const onInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setOpen(true);
+      if (flatActions.length > 0) {
+        setActiveIndex((prev) => (prev + 1) % flatActions.length);
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (flatActions.length > 0) {
+        setActiveIndex((prev) => (prev <= 0 ? flatActions.length - 1 : prev - 1));
+      }
+    } else if (e.key === 'Escape') {
+      setOpen(false);
+      setActiveIndex(-1);
+    }
+  };
+
+  const matchCount = trimmed.length > 0 ? results.slice(0, 8).length : 0;
+  const quickCount = sectorMatches.length + screenMatches.length;
 
   return (
     <div className="search-wrap" ref={wrapRef}>
@@ -333,10 +499,15 @@ export function SearchBox({ placeholder = 'Search company or ticker (Ctrl+K)...'
           ref={inputRef}
           className="search-input"
           type="search"
+          role="combobox"
+          aria-expanded={open && flatActions.length > 0}
+          aria-autocomplete="list"
+          aria-activedescendant={activeIndex >= 0 ? `search-opt-${activeIndex}` : undefined}
           aria-label="Search company or ticker"
           placeholder={placeholder}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={onInputKeyDown}
           onFocus={() => {
             setRecent(getRecentCompanies());
             setOpen(true);
@@ -349,46 +520,130 @@ export function SearchBox({ placeholder = 'Search company or ticker (Ctrl+K)...'
           </svg>
         </button>
       </form>
-      {open && hasDropdownContent && (
+      <div className="sr-only" aria-live="polite">
+        {trimmed ? `${results.length} matching companies found.` : ''}
+      </div>
+      {open && flatActions.length > 0 && (
         <div className="search-dropdown" role="listbox" aria-label="Company search suggestions">
-          {query.trim().length > 0 && results.length > 0 && (
+          {matchCount > 0 && (
             <>
-              <div style={{ padding: '6px 14px', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--muted)', background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
-                Matching Companies
+              <div className="search-section-head">
+                <span>Matching Companies ({results.length})</span>
               </div>
-              {results.slice(0, 8).map((r) => (
-                <Link
-                  key={`match-${r.symbol}`}
-                  href={`/company/${encodeURIComponent(r.symbol)}`}
-                  className="search-item"
-                  onClick={() => setOpen(false)}
-                >
-                  <span>
-                    <strong className="mono">{r.symbol}</strong> · {r.name}
-                  </span>
-                  <span className="mono">₹ {r.current_price ?? '—'}</span>
-                </Link>
-              ))}
+              {flatActions.slice(0, matchCount).map((act, idx) => {
+                if (act.kind !== 'company') return null;
+                return (
+                  <Link
+                    id={`search-opt-${idx}`}
+                    key={`match-${act.symbol}`}
+                    href={`/company/${encodeURIComponent(act.symbol)}`}
+                    role="option"
+                    aria-selected={activeIndex === idx}
+                    className={`search-item ${activeIndex === idx ? 'search-item-active' : ''}`}
+                    onClick={() => {
+                      setOpen(false);
+                      onNavigate?.();
+                    }}
+                  >
+                    <span>
+                      <strong className="mono"><HighlightMatch text={act.symbol} query={trimmed} /></strong> ·{' '}
+                      <HighlightMatch text={act.name} query={trimmed} />
+                    </span>
+                    <span className="mono">₹ {act.price ?? '—'}</span>
+                  </Link>
+                );
+              })}
+            </>
+          )}
+          {quickCount > 0 && (
+            <>
+              <div className="search-section-head">
+                <span>Sectors &amp; Screens</span>
+              </div>
+              {flatActions.slice(matchCount, matchCount + quickCount).map((act, offset) => {
+                const idx = matchCount + offset;
+                if (act.kind !== 'link') return null;
+                return (
+                  <Link
+                    id={`search-opt-${idx}`}
+                    key={`quick-${act.href}-${act.label}`}
+                    href={act.href}
+                    role="option"
+                    aria-selected={activeIndex === idx}
+                    className={`search-item ${activeIndex === idx ? 'search-item-active' : ''}`}
+                    onClick={() => {
+                      setOpen(false);
+                      onNavigate?.();
+                    }}
+                  >
+                    <span>
+                      <strong><HighlightMatch text={act.label} query={trimmed} /></strong>
+                    </span>
+                    <span className="tag">{act.sub}</span>
+                  </Link>
+                );
+              })}
             </>
           )}
           {recent.length > 0 && (
             <>
-              <div style={{ padding: '6px 14px', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--muted)', background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
-                Recently Opened
-              </div>
-              {recent.map((r) => (
-                <Link
-                  key={`recent-${r.symbol}`}
-                  href={`/company/${encodeURIComponent(r.symbol)}`}
-                  className="search-item"
-                  onClick={() => setOpen(false)}
+              <div className="search-section-head">
+                <span>Recently Opened</span>
+                <button
+                  type="button"
+                  className="utility-link"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setRecent(clearRecentCompanies());
+                  }}
                 >
-                  <span>
-                    <strong className="mono">{r.symbol}</strong> · {r.name}
-                  </span>
-                  <span className="mono">{r.current_price != null ? `₹ ${r.current_price}` : 'Recent'}</span>
-                </Link>
-              ))}
+                  Clear unpinned
+                </button>
+              </div>
+              {flatActions.slice(matchCount + quickCount).map((act, offset) => {
+                const idx = matchCount + quickCount + offset;
+                if (act.kind !== 'company') return null;
+                return (
+                  <div
+                    id={`search-opt-${idx}`}
+                    key={`recent-${act.symbol}`}
+                    role="option"
+                    aria-selected={activeIndex === idx}
+                    className={`search-item ${activeIndex === idx ? 'search-item-active' : ''}`}
+                  >
+                    <Link
+                      href={`/company/${encodeURIComponent(act.symbol)}`}
+                      style={{ flex: 1, textDecoration: 'none', color: 'inherit', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}
+                      onClick={() => {
+                        setOpen(false);
+                        onNavigate?.();
+                      }}
+                    >
+                      <span>
+                        <strong className="mono">{act.symbol}</strong> · {act.name}
+                      </span>
+                      <span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>
+                        {act.price != null ? `₹ ${act.price}` : 'Recent'}
+                      </span>
+                    </Link>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      style={{ padding: '2px 7px', minHeight: 28, fontSize: 12 }}
+                      title={act.pinned ? 'Unpin company' : 'Pin company'}
+                      aria-label={act.pinned ? `Unpin ${act.symbol}` : `Pin ${act.symbol}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setRecent(togglePinRecentCompany(act.symbol));
+                      }}
+                    >
+                      {act.pinned ? '★' : '☆'}
+                    </button>
+                  </div>
+                );
+              })}
             </>
           )}
         </div>

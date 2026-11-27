@@ -14,7 +14,7 @@
   },
   "schedules": {
     "daily-market-sync": {
-      "schedule": "15 16 * * 1-5",
+      "schedule": "30 18 * * 1-5",
       "timezone": "Asia/Kolkata",
       "function": "api/schedules/sync-market"
     }

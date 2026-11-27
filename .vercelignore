@@ -9,3 +9,6 @@ third_party
 tests
 *.log
 .env
+audit
+apps/web/.next
+apps/web/node_modules

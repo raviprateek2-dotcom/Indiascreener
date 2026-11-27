@@ -7,7 +7,7 @@ const apiOrigin = process.env.INDISCREENER_API_ORIGIN || 'https://rea-screener.v
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  outputFileTracingRoot: path.resolve(__dirname, '../..'),
+  ...(process.env.VERCEL ? {} : { outputFileTracingRoot: path.resolve(__dirname, '../..') }),
   images: {
     unoptimized: true,
   },

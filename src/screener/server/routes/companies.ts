@@ -9,6 +9,11 @@ import {
   computeDupontDecomposition,
   computeReverseDcfSensitivity,
 } from '../../analytics/ratios.js';
+import {
+  computeTechnicalSummary,
+  computeCompositeScorecard,
+  computeGrowthRates,
+} from '../../analytics/technicals.js';
 import { hydrateCompanyPriceHistoryIfNeeded } from '../../ingestion/priceHistoryHydrator.js';
 import { hydrateCompanyFinancialsIfNeeded } from '../../ingestion/exchangeFeeds.js';
 
@@ -776,10 +781,30 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
     promoterHoldingChange: shChange,
   });
 
+  const technicals = computeTechnicalSummary(priceRes.rows);
+  const scorecard = computeCompositeScorecard({
+    ttmRatios,
+    shareholding: shareholdingRes.rows,
+    forensicScorecard,
+    technicals,
+    isFinancialSector,
+    asOf: normalizedAsOf || null,
+  });
+  const growth = computeGrowthRates({
+    annualStatements: annualsRes.rows,
+    quarterlyStatements: quartersRes.rows,
+    isFinancialSector,
+  });
+  const sectorProfile = {
+    isFinancialSector,
+    lenderNote: isFinancialSector ? 'n/m (lender)' : null,
+  };
+
   const responsePayload = {
     company: normalizedCompany,
     coverageStatus,
     coverageReason,
+    sectorProfile,
     ttmRatios,
     annualStatements: annualsRes.rows,
     quarterlyStatements: quartersRes.rows,
@@ -795,6 +820,9 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
     forensicScorecard,
     granularShareholders,
     reverseDcf,
+    technicals,
+    scorecard,
+    growth,
     reportingType,
   };
 

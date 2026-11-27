@@ -13,12 +13,13 @@ import { api } from '@/lib/api';
 import { buildCsv, formatSignedDelta } from '@/lib/format';
 import { normalizeSearchQuery } from '@/lib/screenerHelpers';
 
-export function Card({ children, surface = false, className = '' }: { children: React.ReactNode; surface?: boolean; className?: string }) {
-  return <div className={`card ${surface ? 'card-surface' : ''} ${className}`}>{children}</div>;
+export function Card({ children, surface = false, className = '', id }: { children: React.ReactNode; surface?: boolean; className?: string; id?: string }) {
+  return <div id={id} className={`card ${surface ? 'card-surface' : ''} ${className}`}>{children}</div>;
 }
 
-export function Tag({ children }: { children: React.ReactNode }) {
-  return <span className="tag">{children}</span>;
+export function Tag({ children, tone, title }: { children: React.ReactNode; tone?: string; title?: string }) {
+  const toneClass = tone ? `tag-${tone}` : '';
+  return <span className={`tag ${toneClass}`} title={title}>{children}</span>;
 }
 
 export function FreshnessBadge({ status, asOf }: { status: string; asOf: string }) {

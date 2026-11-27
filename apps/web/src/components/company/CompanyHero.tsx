@@ -1,0 +1,229 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useAppSettings } from '@/components/Providers';
+import { CompanyBrandBadge } from '@/components/CompanyCharts';
+import { FreshnessBadge, Tag } from '@/components/Primitives';
+import { buildCsv, formatCurrencyCr, formatNumber, formatPercent } from '@/lib/format';
+
+interface CompanyHeroProps {
+  company: Record<string, any>;
+  ttmRatios: Record<string, any>;
+  priceHistory: Array<Record<string, any>>;
+  coverageStatus?: string;
+  coverageReason?: string;
+  reporting: 'consolidated' | 'standalone';
+  onReportingChange: (r: 'consolidated' | 'standalone') => void;
+  isFinancialSector: boolean;
+}
+
+export function CompanyHero({
+  company,
+  ttmRatios,
+  priceHistory,
+  coverageStatus,
+  coverageReason,
+  reporting,
+  onReportingChange,
+  isFinancialSector,
+}: CompanyHeroProps) {
+  const { grouping } = useAppSettings();
+  const [copiedMd, setCopiedMd] = useState(false);
+  const [inWatchlist, setInWatchlist] = useState(false);
+
+  const symbol = String(company.symbol || '');
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('indiscreener_watchlist');
+      const list: string[] = raw ? JSON.parse(raw) : [];
+      setInWatchlist(list.includes(symbol));
+    } catch {
+      setInWatchlist(false);
+    }
+  }, [symbol]);
+
+  const toggleWatchlist = () => {
+    try {
+      const raw = localStorage.getItem('indiscreener_watchlist');
+      const list: string[] = raw ? JSON.parse(raw) : [];
+      const next = list.includes(symbol) ? list.filter((s) => s !== symbol) : [...list, symbol];
+      localStorage.setItem('indiscreener_watchlist', JSON.stringify(next));
+      setInWatchlist(next.includes(symbol));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const sortedBars = [...(priceHistory || [])]
+    .filter((b) => Number(b.close) > 0)
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const latestBar = sortedBars[sortedBars.length - 1];
+  const prevBar = sortedBars[sortedBars.length - 2];
+
+  const priceNum = Number(company.current_price || latestBar?.close || 0);
+  const prevClose = prevBar ? Number(prevBar.close) : null;
+  const dayDelta = prevClose && prevClose > 0 && priceNum > 0 ? priceNum - prevClose : null;
+  const dayPct = dayDelta !== null && prevClose ? (dayDelta / prevClose) * 100 : null;
+  const asOf = String(company.as_of || latestBar?.date || '').slice(0, 10) || 'EOD';
+
+  const mcapCr = company.market_cap ? Number(company.market_cap) / 1e7 : null;
+  const pe = ttmRatios.pe_ratio;
+
+  const handleCopyMarkdown = async () => {
+    const lines = [
+      `# ${company.name} (${symbol})`,
+      `- **Sector**: ${company.sector || '—'}${company.industry ? ` (${company.industry})` : ''}`,
+      `- **EOD Price (${asOf})**: ₹${formatNumber(priceNum, grouping, 2)}`,
+      `- **Market Cap**: ${formatCurrencyCr(mcapCr, grouping)}`,
+      `- **P/E (TTM)**: ${formatNumber(pe, grouping, 2)}`,
+      `- **P/B**: ${formatNumber(ttmRatios.price_to_book, grouping, 2)}`,
+      `- **ROE**: ${formatPercent(ttmRatios.roe)}`,
+      `- **ROCE**: ${isFinancialSector ? 'n/m (lender)' : formatPercent(ttmRatios.roce)}`,
+      `- **Debt / Equity**: ${isFinancialSector ? 'n/m (lender)' : formatNumber(ttmRatios.debt_to_equity, grouping, 2)}`,
+      `- **Dividend Yield**: ${formatPercent(ttmRatios.dividend_yield)}`,
+      `- **52W Range**: ₹${formatNumber(company.low_52w, grouping, 2)} – ₹${formatNumber(company.high_52w, grouping, 2)}`,
+      `- **Source**: ${company.data_source || 'NSE / BSE EOD & XBRL'} (As of ${asOf})`,
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopiedMd(true);
+      setTimeout(() => setCopiedMd(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const handleExportSummary = () => {
+    const csv = buildCsv(
+      ['Metric', 'Value', 'Source', 'As Of'],
+      [
+        ['Symbol', symbol, 'NSE/BSE', asOf],
+        ['Company', company.name, 'NSE/BSE', asOf],
+        ['EOD Price (INR)', priceNum || '', 'Bhavcopy', asOf],
+        ['Market Cap (Cr)', mcapCr !== null ? mcapCr.toFixed(2) : '', 'Derived', asOf],
+        ['P/E (TTM)', pe ?? '', 'XBRL + EOD', asOf],
+        ['P/B', ttmRatios.price_to_book ?? '', 'XBRL + EOD', asOf],
+        ['ROE %', ttmRatios.roe ?? '', 'XBRL', asOf],
+        ['ROCE %', isFinancialSector ? 'n/m (lender)' : (ttmRatios.roce ?? ''), 'XBRL', asOf],
+        ['52W High', company.high_52w ?? '', 'Bhavcopy', asOf],
+        ['52W Low', company.low_52w ?? '', 'Bhavcopy', asOf],
+      ],
+    );
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${symbol}-summary-${asOf}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <section id="overview" className="company-hero-card">
+      <div className="company-hero-top">
+        <div className="company-hero-left">
+          <CompanyBrandBadge symbol={symbol} name={String(company.name || symbol)} />
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <h1 className="serif-title" style={{ margin: 0, fontSize: 'clamp(22px, 3vw, 28px)', lineHeight: 1.15 }}>
+                {symbol}
+              </h1>
+              <Tag tone="neutral">{company.sector || 'Equity'}</Tag>
+              {coverageStatus && (
+                <Tag tone={coverageStatus === 'Verified' ? 'pos' : 'warn'} title={coverageReason}>
+                  {coverageStatus}
+                </Tag>
+              )}
+              <button
+                type="button"
+                className="btn-chip"
+                onClick={toggleWatchlist}
+                aria-pressed={inWatchlist}
+              >
+                {inWatchlist ? '✓ Watchlisted' : '+ Watchlist'}
+              </button>
+            </div>
+            <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-secondary)', marginTop: 4 }}>
+              {company.name}
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+              <span>NSE: <strong className="mono">{company.nse_symbol || symbol}</strong></span>
+              {company.bse_code && <span>BSE: <strong className="mono">{company.bse_code}</strong></span>}
+              {company.isin && <span>ISIN: <strong className="mono">{company.isin}</strong></span>}
+              <FreshnessBadge status="FRESH" asOf={asOf} />
+            </div>
+          </div>
+        </div>
+
+        <div className="company-hero-right">
+          <div style={{ textAlign: 'right' }}>
+            <div className="mono num" style={{ fontSize: 'clamp(26px, 3.2vw, 34px)', fontWeight: 800, lineHeight: 1.1 }}>
+              {priceNum > 0 ? `₹${formatNumber(priceNum, grouping, 2)}` : '—'}
+            </div>
+            {dayDelta !== null && dayPct !== null ? (
+              <div
+                className="mono num"
+                style={{
+                  fontSize: 13,
+                  fontWeight: 700,
+                  marginTop: 4,
+                  color: dayDelta >= 0 ? 'var(--positive)' : 'var(--negative)',
+                }}
+              >
+                {dayDelta >= 0 ? '▲ +' : '▼ '}
+                {dayDelta.toFixed(2)} ({dayPct >= 0 ? '+' : ''}{dayPct.toFixed(2)}%) EOD
+              </div>
+            ) : (
+              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>Close as of {asOf}</div>
+            )}
+          </div>
+
+          <div className="company-hero-mini-stats">
+            <div>
+              <span className="hero-mini-label">Market Cap</span>
+              <span className="hero-mini-val mono num">{formatCurrencyCr(mcapCr, grouping)}</span>
+            </div>
+            <div>
+              <span className="hero-mini-label">P/E (TTM)</span>
+              <span className="hero-mini-val mono num">{formatNumber(pe, grouping, 2)}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="company-hero-actions">
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <button type="button" className="btn-chip" onClick={handleCopyMarkdown}>
+            {copiedMd ? '✓ Copied Markdown' : 'Copy as Markdown'}
+          </button>
+          <button type="button" className="btn-chip" onClick={handleExportSummary}>
+            Export Summary CSV
+          </button>
+          <Link href={`/compare?symbols=${encodeURIComponent(symbol)}`} className="btn-chip" style={{ textDecoration: 'none' }}>
+            Compare Peers →
+          </Link>
+        </div>
+
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 12, color: 'var(--muted)' }}>Reporting:</span>
+          <button
+            type="button"
+            className={`btn-chip ${reporting === 'consolidated' ? 'active' : ''}`}
+            onClick={() => onReportingChange('consolidated')}
+          >
+            Consolidated
+          </button>
+          <button
+            type="button"
+            className={`btn-chip ${reporting === 'standalone' ? 'active' : ''}`}
+            onClick={() => onReportingChange('standalone')}
+          >
+            Standalone
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}

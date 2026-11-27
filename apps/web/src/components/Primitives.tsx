@@ -199,32 +199,110 @@ export function ChartFrame({
   );
 }
 
-export function DataTable<T>({ data, columns }: { data: T[]; columns: ColumnDef<T, any>[] }) {
+export function DataTable<T>({
+  data,
+  columns,
+  caption,
+}: {
+  data: T[];
+  columns: ColumnDef<T, any>[];
+  caption?: string;
+}) {
+  const [compact, setCompact] = useState(false);
+  const [transposed, setTransposed] = useState(false);
+  const [copied, setCopied] = useState(false);
   const table = useReactTable({ data, columns, getCoreRowModel: getCoreRowModel() });
+
+  const headerLabels = table.getHeaderGroups()[0]?.headers.map((h) => String(h.column.columnDef.header ?? h.id)) || [];
+  const rowModels = table.getRowModel().rows;
+
+  const copyTsv = () => {
+    const lines = [
+      headerLabels.join('\t'),
+      ...rowModels.map((r) =>
+        r
+          .getVisibleCells()
+          .map((c) => {
+            const v = c.getValue();
+            return v === null || v === undefined ? '—' : String(v);
+          })
+          .join('\t')
+      ),
+    ];
+    navigator.clipboard?.writeText(lines.join('\n')).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    });
+  };
+
   return (
-    <div className="table-scroll">
-      <table className="data-table">
-        <thead>
-          {table.getHeaderGroups().map((hg) => (
-            <tr key={hg.id}>
-              {hg.headers.map((header) => (
-                <th key={header.id}>
-                  {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
-                </th>
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
+        <button type="button" className="btn btn-sm" onClick={() => setCompact((v) => !v)}>
+          {compact ? 'Comfortable' : 'Compact'}
+        </button>
+        <button type="button" className="btn btn-sm" onClick={() => setTransposed((v) => !v)}>
+          {transposed ? 'Standard View' : 'Transpose'}
+        </button>
+        <button type="button" className="btn btn-sm" onClick={copyTsv}>
+          {copied ? 'Copied TSV ✓' : 'Copy TSV'}
+        </button>
+        <Link href="/glossary" className="btn btn-sm">
+          Metric Glossary
+        </Link>
+      </div>
+      <div className="table-scroll">
+        {!transposed ? (
+          <table className={`data-table ${compact ? 'data-table-compact' : ''}`}>
+            {caption && <caption className="sr-only">{caption}</caption>}
+            <thead>
+              {table.getHeaderGroups().map((hg) => (
+                <tr key={hg.id}>
+                  {hg.headers.map((header) => (
+                    <th key={header.id} scope="col">
+                      {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                    </th>
+                  ))}
+                </tr>
               ))}
-            </tr>
-          ))}
-        </thead>
-        <tbody>
-          {table.getRowModel().rows.map((row) => (
-            <tr key={row.id}>
-              {row.getVisibleCells().map((cell) => (
-                <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
+            </thead>
+            <tbody>
+              {rowModels.map((row) => (
+                <tr key={row.id}>
+                  {row.getVisibleCells().map((cell) => (
+                    <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
+                  ))}
+                </tr>
               ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+            </tbody>
+          </table>
+        ) : (
+          <table className={`data-table ${compact ? 'data-table-compact' : ''}`}>
+            {caption && <caption className="sr-only">{caption} (Transposed)</caption>}
+            <thead>
+              <tr>
+                <th scope="col">Metric</th>
+                {rowModels.map((r, idx) => (
+                  <th key={r.id} scope="col">
+                    {String(r.getVisibleCells()[0]?.getValue() ?? `Row ${idx + 1}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {headerLabels.map((label, colIdx) => (
+                <tr key={label}>
+                  <th scope="row" style={{ textAlign: 'left', fontWeight: 600 }}>{label}</th>
+                  {rowModels.map((r) => {
+                    const cell = r.getVisibleCells()[colIdx];
+                    return <td key={`${r.id}-${colIdx}`}>{cell ? flexRender(cell.column.columnDef.cell, cell.getContext()) : '—'}</td>;
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
     </div>
   );
 }

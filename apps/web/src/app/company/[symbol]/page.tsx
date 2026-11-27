@@ -110,6 +110,8 @@ export default function CompanyPage() {
     priceHistory = [],
     forensicScorecard,
     reverseDcf,
+    coverageStatus,
+    coverageReason,
   } = q.data;
   const source = company.data_source || 'NSE_BHAVCOPY';
   const asOf = company.as_of ? String(company.as_of).slice(0, 10) : 'EOD';
@@ -177,6 +179,7 @@ export default function CompanyPage() {
               <div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }}>
                   <Tag>{company.sector}</Tag>
+                  <Tag>{coverageStatus || (quarterlyStatements.length > 0 || annualStatements.length > 0 ? 'Verified' : 'Limited data')}</Tag>
                   <Tag>{quarterlyStatements.length}Q · {annualStatements.length}Y XBRL</Tag>
                   <Tag>Split/Bonus Adjusted</Tag>
                   <span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>
@@ -184,9 +187,22 @@ export default function CompanyPage() {
                   </span>
                 </div>
                 <h1 className="serif-title" style={{ margin: 0, fontSize: 32 }}>{company.name}</h1>
+                {coverageReason && (
+                  <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
+                    Coverage: {coverageReason} · <Link href="/status">Inspect /status</Link>
+                  </div>
+                )}
               </div>
             </div>
-            <div style={{ fontSize: 12, color: 'var(--muted)' }}>Source: {source} · As of {asOf}</div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+              <div style={{ fontSize: 12, color: 'var(--muted)' }}>Source: {source} · As of {asOf}</div>
+              <a
+                href={`mailto:grievance@indiscreener.in?subject=${encodeURIComponent(`Data Issue: ${company.symbol} (${asOf})`)}&body=${encodeURIComponent(`Page: /company/${company.symbol}\nObserved Price: ${company.current_price}\nAs of: ${asOf}\nIssue: `)}`}
+                className="utility-link"
+              >
+                Report a data issue
+              </a>
+            </div>
           </div>
 
           <div className="grid-auto" style={{ marginBottom: 20 }}>
@@ -202,10 +218,29 @@ export default function CompanyPage() {
         <section id="forensics" className="section-gap">
           <h2 className="serif-title" style={{ fontSize: 24, marginBottom: 12 }}>Forensic Scorecard &amp; Reverse DCF</h2>
           <div className="grid-auto">
-            <MetricTile label="Altman Z-Score" value={String(forensicScorecard?.altmanZScore ?? '—')} source="Decimal.js" asOf={asOf} />
-            <MetricTile label="Beneish M-Score" value={String(forensicScorecard?.beneishMScore ?? '—')} source="Decimal.js" asOf={asOf} />
-            <MetricTile label="Piotroski F-Score" value={`${forensicScorecard?.piotroskiScore ?? '—'} / 9`} source="Decimal.js" asOf={asOf} />
-            <MetricTile label="Reverse DCF Implied Growth" value={reverseDcf?.impliedGrowthPercent ? `${reverseDcf.impliedGrowthPercent}%` : '—'} source="Decimal.js" asOf={asOf} />
+            <MetricTile
+              label="Altman Z-Score"
+              value={
+                forensicScorecard?.altmanZStatus === 'NOT_APPLICABLE_FINANCIAL_SECTOR'
+                  ? 'N/A (Financial Sector)'
+                  : String(forensicScorecard?.altmanZScore ?? 'Not available')
+              }
+              source="Decimal.js"
+              asOf={asOf}
+            />
+            <MetricTile label="Beneish M-Score" value={String(forensicScorecard?.beneishMScore ?? 'Not available')} source="Decimal.js" asOf={asOf} />
+            <MetricTile
+              label="Piotroski F-Score"
+              value={forensicScorecard?.piotroskiScore != null ? `${forensicScorecard.piotroskiScore} / 9` : 'Not available'}
+              source="Decimal.js"
+              asOf={asOf}
+            />
+            <MetricTile
+              label="Reverse DCF Implied Growth"
+              value={reverseDcf?.implied5YrCagrPercent != null ? `${reverseDcf.implied5YrCagrPercent}%` : reverseDcf?.impliedGrowthPercent ? `${reverseDcf.impliedGrowthPercent}%` : 'Not available'}
+              source="Decimal.js"
+              asOf={asOf}
+            />
           </div>
           <ReverseDcfInteractive
             symbol={company.symbol}

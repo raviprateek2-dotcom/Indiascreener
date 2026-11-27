@@ -59,7 +59,17 @@ export default function HomePage() {
     <div>
       {/* Section 2: Static Hero */}
       <section className="band-full band-hero">
-        <h1>Read the numbers behind the numbers.</h1>
+        <h1>
+          Read the{' '}
+          <span className="tagline-word tagline-word-1">
+            numbers<span className="tagline-glyph" aria-hidden="true"> ▲</span>
+          </span>{' '}
+          behind the{' '}
+          <span className="tagline-word tagline-word-2">
+            numbers<span className="tagline-glyph" aria-hidden="true"> ▼</span>
+          </span>
+          .
+        </h1>
         <p>Forensic scores, reverse DCF and 10 years of Indian filings, end-of-day data from NSE and BSE.</p>
         <SearchBox />
         <div style={{ marginTop: 16 }}>

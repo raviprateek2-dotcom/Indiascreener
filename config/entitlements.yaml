@@ -1,0 +1,42 @@
+# Single source of truth for Anonymous, Free, and Pro tiers (WS3)
+# Enforced server-side via API middleware; UI reflects limits only.
+
+tiers:
+  anonymous:
+    daily_screener_runs: 3
+    financial_history_years: 3
+    watchlists_max: 0
+    watchlist_stocks_max: 0
+    compare_max: 2
+    export_csv_excel: false
+    forensic_full_components: false
+    adjustable_reverse_dcf: false
+
+  free:
+    daily_screener_runs: 25
+    financial_history_years: 5
+    watchlists_max: 1
+    watchlist_stocks_max: 10
+    compare_max: 2
+    export_csv_excel: false
+    forensic_full_components: false
+    adjustable_reverse_dcf: false
+
+  pro:
+    daily_screener_runs: -1 # unlimited
+    financial_history_years: 10
+    watchlists_max: -1
+    watchlist_stocks_max: -1
+    compare_max: 4
+    export_csv_excel: true
+    forensic_full_components: true
+    adjustable_reverse_dcf: true
+
+auth_policies:
+  otp_expiry_seconds: 300
+  otp_max_attempts: 5
+  otp_resend_cooldown_seconds: 45
+  block_disposable_domains: true
+  sms_dlt_india_required: true
+  billing_test_mode_only: true
+  enable_live_payments_flag: false

@@ -134,6 +134,8 @@ export const CompanyDetailResponseSchema = z.object({
   })).default([]),
   forensicScorecard: z.record(z.string(), z.any()).optional(),
   reverseDcf: z.record(z.string(), z.any()).optional(),
+  coverageStatus: z.string().optional(),
+  coverageReason: z.string().optional(),
 });
 
 export const SavedScreenSchema = z.object({

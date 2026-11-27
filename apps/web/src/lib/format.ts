@@ -39,6 +39,10 @@ export function formatSignedDelta(value: number | string | null | undefined, suf
 }
 
 export function buildCsv(headers: string[], rows: Array<Array<string | number | null | undefined>>): string {
-  const esc = (cell: string | number | null | undefined) => `"${String(cell ?? '').replace(/"/g, '""')}"`;
+  const esc = (cell: string | number | null | undefined) => {
+    const raw = String(cell ?? '');
+    const neutralized = /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
+    return `"${neutralized.replace(/"/g, '""')}"`;
+  };
   return [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\n');
 }

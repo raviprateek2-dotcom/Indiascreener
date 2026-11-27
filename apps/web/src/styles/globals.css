@@ -209,6 +209,20 @@ body::before {
 .band-full { width: 100vw; margin-left: calc(50% - 50vw); padding: 48px max(24px, calc(50vw - 636px)); }
 .band-hero { background: linear-gradient(135deg, rgba(11, 18, 32, 0.86) 0%, rgba(15, 118, 110, 0.74) 100%), url('/assets/hero-market-bg.jpg') center / cover no-repeat; color: #FFFFFF; text-align: center; border-bottom: 3px solid var(--accent); }
 .band-hero h1 { font-family: var(--font-serif); font-size: clamp(32px, 5vw, 48px); line-height: 1.12; margin: 0 0 12px; color: #FFFFFF; }
+.tagline-word { display: inline-block; transition: color 400ms ease-in-out; }
+.tagline-glyph { font-size: 0.55em; vertical-align: middle; opacity: 0.9; }
+.tagline-word-1 { animation: taglineCycleA 3s ease-in-out infinite; }
+.tagline-word-2 { animation: taglineCycleB 3s ease-in-out infinite; }
+@keyframes taglineCycleA {
+  0%, 45% { color: #4ADE80; }
+  50%, 95% { color: #F87171; }
+  100% { color: #4ADE80; }
+}
+@keyframes taglineCycleB {
+  0%, 45% { color: #F87171; }
+  50%, 95% { color: #4ADE80; }
+  100% { color: #F87171; }
+}
 .band-hero p { color: #E2E8F0; max-width: 680px; margin: 0 auto 20px; font-size: 16px; }
 .band-promise { background: linear-gradient(120deg, rgba(8, 51, 46, 0.90) 0%, rgba(11, 18, 32, 0.84) 100%), url('/assets/promise-band-bg.jpg') center / cover no-repeat; color: #FFFFFF; text-align: center; }
 .band-promise h2 { font-family: var(--font-serif); font-size: 32px; margin: 0 0 8px; color: #FFFFFF; }
@@ -225,6 +239,7 @@ body::before {
 .data-table thead th { position: sticky; top: 0; background: linear-gradient(0deg, var(--accent-tint), var(--accent-tint)), var(--surface); color: var(--text); text-align: left; padding: 10px 12px; border-bottom: 2px solid var(--accent); font-weight: 600; white-space: nowrap; }
 .data-table th.num, .data-table td.num { text-align: right; }
 .data-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.data-table-compact th, .data-table-compact td { padding: 6px 8px; font-size: 12px; }
 .data-table tbody tr:hover { background: var(--surface); }
 
 .val-pos { color: var(--positive); font-weight: 600; }

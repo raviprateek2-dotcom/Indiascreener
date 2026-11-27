@@ -1282,6 +1282,23 @@ html[data-theme] .mega-featured-card a {
 .home-hero h1 {
   color: #FFFFFF !important;
 }
+.tagline-word { display: inline-block; }
+.tagline-glyph { font-size: 0.55em; vertical-align: middle; opacity: 0.9; }
+.tagline-word-1 { animation: spaTaglineA 3s ease-in-out infinite; }
+.tagline-word-2 { animation: spaTaglineB 3s ease-in-out infinite; }
+@keyframes spaTaglineA {
+  0%, 45% { color: #4ADE80; }
+  50%, 95% { color: #F87171; }
+  100% { color: #4ADE80; }
+}
+@keyframes spaTaglineB {
+  0%, 45% { color: #F87171; }
+  50%, 95% { color: #4ADE80; }
+  100% { color: #F87171; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tagline-word-1, .tagline-word-2 { animation: none !important; color: #FFFFFF !important; }
+}
 .home-hero .hero-subtext,
 .home-hero .hero-freshness-line,
 .home-hero .alpha-label {

@@ -4,6 +4,7 @@ import { pool } from '../../db/pool.js';
 import { cache } from '../../cache/redis.js';
 import { generateProsAndCons } from '../../analytics/prosCons.js';
 import {
+  calculatePiotroskiScore,
   computeBeneishComponents,
   computeDupontDecomposition,
   computeReverseDcfSensitivity,
@@ -630,57 +631,112 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
     };
   });
 
-  // 13. Forensic Accounting Scorecard (Beneish M-Score, Altman Z, Cash Divergence)
+  // 13. Forensic Accounting Scorecard (Beneish M-Score, Altman Z, Cash Divergence — no hardcoded fallbacks)
+  const isFinancialSector = /bank|nbfc|financ|insur/i.test(String(company.sector || ''));
   const sum5YCfo = annualsRes.rows.slice(-5).reduce((acc: number, r: any) => acc + (parseFloat(r.cf_operating) || 0), 0);
   const sum5YNp = annualsRes.rows.slice(-5).reduce((acc: number, r: any) => acc + (parseFloat(r.net_profit) || 0), 0);
-  const cfoToNpRatio = sum5YNp > 0 ? Math.round((sum5YCfo / sum5YNp) * 100) / 100 : 1.0;
+  const hasCfoHistory = annualsRes.rows.length > 0 && sum5YNp > 0;
+  const cfoToNpRatio = hasCfoHistory ? Math.round((sum5YCfo / sum5YNp) * 100) / 100 : null;
+
+  const latestAnnual = annualsRes.rows[annualsRes.rows.length - 1];
+  const prevAnnual = annualsRes.rows[annualsRes.rows.length - 2];
+  const beneishComp = computeBeneishComponents(latestAnnual, prevAnnual);
+
+  let computedAltman: number | null = null;
+  if (!isFinancialSector && latestAnnual && parseFloat(latestAnnual.total_assets) > 0) {
+    const ta = parseFloat(latestAnnual.total_assets);
+    const tl = Math.max(parseFloat(latestAnnual.total_liabilities) || 0, 1);
+    const wc = (parseFloat(latestAnnual.other_assets) || 0) - (parseFloat(latestAnnual.other_liabilities) || 0);
+    const re = parseFloat(latestAnnual.reserves) || 0;
+    const ebit = parseFloat(latestAnnual.operating_profit) || 0;
+    const sales = parseFloat(latestAnnual.sales) || 0;
+    const mcap = parseFloat(company.market_cap) || 0;
+    const z = 1.2 * (wc / ta) + 1.4 * (re / ta) + 3.3 * (ebit / ta) + 0.6 * (mcap / tl) + 1.0 * (sales / ta);
+    if (Number.isFinite(z)) computedAltman = Math.round(z * 100) / 100;
+  }
+
+  const altmanVal = !isFinancialSector
+    ? (company.altman_z_score != null ? parseFloat(company.altman_z_score) : computedAltman)
+    : null;
+  const beneishVal = company.beneish_m_score != null
+    ? parseFloat(company.beneish_m_score)
+    : (beneishComp?.mScore != null && Number.isFinite(beneishComp.mScore) ? beneishComp.mScore : null);
+  const piotroskiVal = company.piotroski_score != null
+    ? Number(company.piotroski_score)
+    : (latestAnnual ? calculatePiotroskiScore(latestAnnual, prevAnnual) : null);
 
   const forensicScorecard = {
-    altmanZScore: company.altman_z_score ? parseFloat(company.altman_z_score) : 2.85,
-    altmanZStatus: (company.altman_z_score ? parseFloat(company.altman_z_score) : 2.85) > 2.6 ? 'SAFE_ZONE' : 'GREY_ZONE',
-    beneishMScore: company.beneish_m_score ? parseFloat(company.beneish_m_score) : -2.68,
-    beneishStatus: (company.beneish_m_score ? parseFloat(company.beneish_m_score) : -2.68) < -2.22 ? 'LOW_MANIPULATION_RISK' : 'HIGH_MANIPULATION_RISK',
-    piotroskiScore: company.piotroski_score || 8,
+    altmanZScore: altmanVal,
+    altmanZStatus: isFinancialSector
+      ? 'NOT_APPLICABLE_FINANCIAL_SECTOR'
+      : altmanVal === null
+        ? 'NOT_AVAILABLE'
+        : altmanVal > 2.6
+          ? 'SAFE_ZONE'
+          : altmanVal >= 1.1
+            ? 'GREY_ZONE'
+            : 'DISTRESS_ZONE',
+    beneishMScore: beneishVal,
+    beneishStatus:
+      beneishVal === null ? 'NOT_AVAILABLE' : beneishVal < -2.22 ? 'LOW_MANIPULATION_RISK' : 'HIGH_MANIPULATION_RISK',
+    piotroskiScore: piotroskiVal,
     cfoToNpRatio,
-    cfoDivergenceStatus: cfoToNpRatio >= 0.80 ? 'HEALTHY_CASH_CONVERSION' : 'ACCRUAL_WARNING',
-    beneishComponents: computeBeneishComponents(
-      annualsRes.rows[annualsRes.rows.length - 1],
-      annualsRes.rows[annualsRes.rows.length - 2]
-    ),
-    dupontDecomposition: computeDupontDecomposition(annualsRes.rows[annualsRes.rows.length - 1]),
+    cfoDivergenceStatus:
+      cfoToNpRatio === null ? 'NOT_AVAILABLE' : cfoToNpRatio >= 0.8 ? 'HEALTHY_CASH_CONVERSION' : 'ACCRUAL_WARNING',
+    beneishComponents: beneishComp,
+    dupontDecomposition: computeDupontDecomposition(latestAnnual),
   };
 
-  // 14. Shareholding Analysis & Granular Named Institutional Shareholders (> 1% Holding)
+  // 14. Shareholding Summary derived strictly from latest NSE Shareholding Pattern row (no hardcoded institutions)
   const latestSh = shareholdingRes.rows[shareholdingRes.rows.length - 1];
   const prevSh = shareholdingRes.rows[shareholdingRes.rows.length - 2];
   const shChange = latestSh && prevSh ? parseFloat(latestSh.promoter_holding) - parseFloat(prevSh.promoter_holding) : 0;
 
-  const granularShareholders = [
-    { entityName: 'Promoter & Promoter Group Family Trusts', category: 'PROMOTER', holdingPercent: latestSh ? parseFloat(latestSh.promoter_holding) : 52.4, isPledged: (latestSh && parseFloat(latestSh.promoter_pledged) > 0) },
-    { entityName: 'Life Insurance Corporation of India (LIC)', category: 'DII', holdingPercent: 4.82, isPledged: false },
-    { entityName: 'Government Pension Fund Global (Norges Bank)', category: 'FII', holdingPercent: 2.64, isPledged: false },
-    { entityName: 'Vanguard Emerging Markets Stock Index Fund', category: 'FII', holdingPercent: 2.15, isPledged: false },
-    { entityName: 'SBI Mutual Fund (Equity Hybrid & Bluechip Schemes)', category: 'DII', holdingPercent: 1.88, isPledged: false },
-    { entityName: 'HDFC Trustee Co Ltd - Large & Midcap Fund', category: 'DII', holdingPercent: 1.42, isPledged: false },
-  ];
+  const granularShareholders = latestSh
+    ? [
+        { entityName: 'Promoter & Promoter Group', category: 'PROMOTER', holdingPercent: parseFloat(latestSh.promoter_holding) || 0, isPledged: parseFloat(latestSh.promoter_pledged || '0') > 0 },
+        { entityName: 'Foreign Institutional Investors (FII)', category: 'FII', holdingPercent: parseFloat(latestSh.fii_holding || '0'), isPledged: false },
+        { entityName: 'Domestic Institutional Investors (DII)', category: 'DII', holdingPercent: parseFloat(latestSh.dii_holding || '0'), isPledged: false },
+        { entityName: 'Government Holding', category: 'GOVT', holdingPercent: parseFloat(latestSh.government_holding || '0'), isPledged: false },
+        { entityName: 'Public & Retail Shareholders', category: 'PUBLIC', holdingPercent: parseFloat(latestSh.public_holding || '0'), isPledged: false },
+      ].filter((row) => row.holdingPercent > 0)
+    : [];
 
-  // 15. Reverse DCF Expectations Model (What growth is priced in?)
-  const cmp = parseFloat(company.current_price) || 100;
-  const ttmEps = parseFloat(ttmRatios.ttm_eps) || (cmp / 25);
-  const discountRate = 0.12; // 12% Cost of Equity in India
+  // 15. Reverse DCF Expectations Model (requires positive price & positive TTM EPS; never estimates fake EPS)
+  const latestBar = priceRes.rows[priceRes.rows.length - 1];
+  const authoritativePrice = latestBar && parseFloat(latestBar.close) > 0 ? parseFloat(latestBar.close) : parseFloat(company.current_price) || 0;
+  const ttmEps = ttmRatios.ttm_eps != null ? parseFloat(ttmRatios.ttm_eps) : 0;
   const terminalMultiple = 18.0;
-  // Approximation of implied 5-year FCF CAGR
-  const implied5YrGrowth = Math.max(2.0, Math.round(((Math.pow((cmp / Math.max(ttmEps * terminalMultiple, 1)), 0.2) - 1) * 100) * 10) / 10);
+  const hasRdcfInputs = authoritativePrice > 0 && ttmEps > 0;
+  const implied5YrGrowth = hasRdcfInputs
+    ? Math.max(0, Math.round((Math.pow(authoritativePrice / (ttmEps * terminalMultiple), 0.2) - 1) * 1000) / 10)
+    : null;
 
   const reverseDcf = {
-    currentPrice: cmp,
-    baseEps: ttmEps,
+    available: hasRdcfInputs,
+    currentPrice: authoritativePrice > 0 ? authoritativePrice : null,
+    baseEps: ttmEps > 0 ? ttmEps : null,
     discountRatePercent: 12.0,
     terminalMultiple,
     implied5YrCagrPercent: implied5YrGrowth,
-    sensitivityMatrix: computeReverseDcfSensitivity(ttmEps, terminalMultiple),
-    interpretation: `At CMP ₹${cmp}, the market is factoring in an annualized earnings/FCF growth rate of ${implied5YrGrowth}% over the next 5 years.`
+    sensitivityMatrix: hasRdcfInputs ? computeReverseDcfSensitivity(ttmEps, terminalMultiple) : [],
+    interpretation: hasRdcfInputs
+      ? `At CMP ₹${authoritativePrice}, the market prices in an annualized earnings/FCF growth rate of ${implied5YrGrowth}% over 5 years.`
+      : 'Not available: requires positive EOD price and positive TTM EPS from exchange filings.',
   };
+
+  // Authoritative EOD price & Coverage Policy status
+  const normalizedCompany = {
+    ...company,
+    current_price: authoritativePrice > 0 ? authoritativePrice.toFixed(2) : company.current_price,
+    as_of: latestBar?.date ? String(latestBar.date).slice(0, 10) : company.as_of,
+  };
+  const coverageReasons: string[] = [];
+  if (authoritativePrice <= 0) coverageReasons.push('Missing EOD price');
+  if (annualsRes.rows.length === 0 && quartersRes.rows.length === 0) coverageReasons.push('No XBRL financial statements');
+  if (shareholdingRes.rows.length === 0) coverageReasons.push('No NSE shareholding filing');
+  const coverageStatus = coverageReasons.length === 0 ? 'Verified' : 'Limited data';
+  const coverageReason = coverageReasons.length === 0 ? 'Backed by EOD Bhavcopy, XBRL & NSE SHP' : coverageReasons.join(' · ');
 
   // 16. Generate Automated Pros & Cons (X-Ray Checklist) with SEBI disclaimer
   const prosAndCons = generateProsAndCons({
@@ -697,7 +753,9 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
   });
 
   const responsePayload = {
-    company,
+    company: normalizedCompany,
+    coverageStatus,
+    coverageReason,
     ttmRatios,
     annualStatements: annualsRes.rows,
     quarterlyStatements: quartersRes.rows,

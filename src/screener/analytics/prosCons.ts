@@ -95,14 +95,6 @@ export function generateProsAndCons(metrics: CompanyMetricsForAnalysis): ProsAnd
     cons.push(`Promoter holding has decreased over last quarter by ${Math.abs(metrics.promoterHoldingChange).toFixed(2)}%.`);
   }
 
-  // Fallbacks if lists are empty
-  if (pros.length === 0) {
-    pros.push('Company has steady operational history in listed Indian equity markets.');
-  }
-  if (cons.length === 0) {
-    cons.push('No severe structural accounting red flags identified from recent filings.');
-  }
-
   return {
     pros,
     cons,

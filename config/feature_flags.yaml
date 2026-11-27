@@ -1,0 +1,11 @@
+# WS8 Feature Flags & Staged Rollout Configuration
+flags:
+  ws2_coverage_badges: true
+  ws2_hide_synthetic_fallback: true
+  ws3_accounts_enabled: false
+  ws3_live_sms_otp: false
+  ws3_live_billing: false
+  ws4_view_transitions: true
+  ws4_tagline_animation: true
+  ws5_table_transpose_copy: true
+  ws7_legal_drafts_published: true

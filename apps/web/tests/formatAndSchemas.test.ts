@@ -17,9 +17,9 @@ describe('formatters & Zod contracts', () => {
     expect(formatSignedDelta(null)).toEqual({ text: '—', tone: 'neutral' });
   });
 
-  it('escapes CSV cells safely', () => {
-    const csv = buildCsv(['Name', 'Val'], [['Alpha, Inc.', 42]]);
-    expect(csv).toBe('"Name","Val"\n"Alpha, Inc.","42"');
+  it('escapes CSV cells safely and neutralizes formula injection', () => {
+    const csv = buildCsv(['Name', 'Val', 'Formula'], [['Alpha, Inc.', 42, '=CMD("calc")']]);
+    expect(csv).toBe('"Name","Val","Formula"\n"Alpha, Inc.","42","\'=CMD(""calc"")"');
   });
 
   it('validates /api/v1/status shape and rejects malformed payloads', () => {

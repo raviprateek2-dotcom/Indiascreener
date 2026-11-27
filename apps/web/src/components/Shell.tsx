@@ -267,13 +267,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="footer-col">
             <h4>Methodology &amp; Data</h4>
             <Link href="/methodology">How We Calculate</Link>
+            <Link href="/glossary">Metric Glossary</Link>
             <Link href="/learn">Reading the Filings</Link>
             <Link href="/status">Data Sources &amp; /status</Link>
           </div>
           <div className="footer-col">
-            <h4>Compliance &amp; Support</h4>
-            <Link href="/methodology">SEBI Non-Advisory Disclosure</Link>
-            <Link href="/methodology">Accessibility Statement (WCAG 2.1 AA)</Link>
+            <h4>Compliance &amp; Plans</h4>
+            <Link href="/pricing">Plans &amp; Entitlements</Link>
+            <Link href="/legal">Legal, DPDP &amp; SEBI Disclosure</Link>
             <a href="mailto:grievance@indiscreener.in">Grievance Contact</a>
           </div>
         </div>

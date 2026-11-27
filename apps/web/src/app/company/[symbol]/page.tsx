@@ -58,6 +58,26 @@ export default function CompanyPage() {
     return () => obs.disconnect();
   }, [q.data]);
 
+  const peersList = q.data?.peers || [];
+  const peerMedians = useMemo(() => {
+    const median = (vals: number[]) => {
+      if (vals.length === 0) return null;
+      const sorted = [...vals].sort((a, b) => a - b);
+      const mid = Math.floor(sorted.length / 2);
+      return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+    };
+    const pes = peersList.map((p) => Number(p.pe_ratio)).filter((n) => Number.isFinite(n) && n > 0);
+    const roces = peersList.map((p) => Number(p.roce)).filter((n) => Number.isFinite(n));
+    const mcaps = peersList.map((p) => Number(p.market_cap)).filter((n) => Number.isFinite(n) && n > 0);
+    return {
+      symbol: 'SECTOR MEDIAN',
+      current_price: null,
+      market_cap: median(mcaps),
+      pe_ratio: median(pes) !== null ? median(pes)!.toFixed(1) : '—',
+      roce: median(roces) !== null ? median(roces)!.toFixed(1) : '—',
+    };
+  }, [peersList]);
+
   if (q.isLoading) {
     return (
       <div className="container" style={{ paddingTop: 32 }}>
@@ -112,25 +132,6 @@ export default function CompanyPage() {
     const npYoy = prev && prevNp !== 0 ? ((npNum - prevNp) / Math.abs(prevNp)) * 100 : null;
     return { ...row, salesYoy, npYoy };
   });
-
-  const peerMedians = useMemo(() => {
-    const median = (vals: number[]) => {
-      if (vals.length === 0) return null;
-      const sorted = [...vals].sort((a, b) => a - b);
-      const mid = Math.floor(sorted.length / 2);
-      return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
-    };
-    const pes = peers.map((p) => Number(p.pe_ratio)).filter((n) => Number.isFinite(n) && n > 0);
-    const roces = peers.map((p) => Number(p.roce)).filter((n) => Number.isFinite(n));
-    const mcaps = peers.map((p) => Number(p.market_cap)).filter((n) => Number.isFinite(n) && n > 0);
-    return {
-      symbol: 'SECTOR MEDIAN',
-      current_price: null,
-      market_cap: median(mcaps),
-      pe_ratio: median(pes) !== null ? median(pes)!.toFixed(1) : '—',
-      roce: median(roces) !== null ? median(roces)!.toFixed(1) : '—',
-    };
-  }, [peers]);
 
   return (
     <div style={{ '--company-accent': companyAccent } as React.CSSProperties}>

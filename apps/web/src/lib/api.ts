@@ -49,11 +49,11 @@ export const api = {
     fetchValidated(`/api/v1/companies/${encodeURIComponent(symbol)}?reporting=${reporting}`, CompanyDetailResponseSchema),
   getFeed: (limit = 6) => fetchValidated(`/api/v1/feed?limit=${limit}`, z.array(FeedItemSchema)),
   getBulkDeals: () => fetchValidated('/api/v1/companies/intel/bulk-deals', z.array(BulkDealSchema)),
-  getSavedScreens: () => fetchValidated('/api/v1/screener/screens', z.array(SavedScreenSchema)),
+  getSavedScreens: () => fetchValidated('/api/v1/screener/prebuilt', z.array(SavedScreenSchema)),
   runScreenQuery: (formula: string) =>
-    fetchValidated('/api/v1/screener/query', ScreenerQueryResponseSchema, {
+    fetchValidated('/api/v1/screener/run', ScreenerQueryResponseSchema, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ formula }),
+      body: JSON.stringify({ formula, limit: 50 }),
     }),
 };

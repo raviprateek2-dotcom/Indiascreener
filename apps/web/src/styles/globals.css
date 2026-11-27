@@ -71,6 +71,8 @@ body::before {
 .utility-group { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .utility-link { background: none; border: none; padding: 0; color: #E2E8F0; font-size: 12px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .utility-link:hover { color: #2DD4BF; }
+main .utility-link { color: var(--accent); font-weight: 600; }
+main .utility-link:hover { opacity: 0.85; }
 
 /* Header & 5-Item MegaMenu */
 .site-header { background: linear-gradient(135deg, rgba(11, 18, 32, 0.96) 0%, rgba(15, 118, 110, 0.90) 100%); border-bottom: 1px solid rgba(45, 212, 191, 0.30); position: sticky; top: 0; z-index: 100; }

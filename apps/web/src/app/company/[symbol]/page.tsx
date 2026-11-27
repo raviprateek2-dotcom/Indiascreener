@@ -207,6 +207,7 @@ export default function CompanyPage() {
 
           <div className="grid-auto" style={{ marginBottom: 20 }}>
             <MetricTile label="Current Price" value={`₹ ${formatNumber(company.current_price, grouping)}`} delta={deltaPct} source={source} asOf={asOf} />
+            <MetricTile label="52W High / Low" value={`₹ ${formatNumber(company.high_52w, grouping)} / ₹ ${formatNumber(company.low_52w, grouping)}`} source={source} asOf={asOf} />
             <MetricTile label="Market Cap" value={formatCurrencyCr(company.market_cap, grouping)} source={source} asOf={asOf} />
             <MetricTile label="Stock P/E" value={ttmRatios.pe_ratio ? `${Number(ttmRatios.pe_ratio).toFixed(2)}` : '—'} source="NSE_XBRL" asOf={asOf} />
             <MetricTile label="ROCE / ROE" value={`${ttmRatios.roce ?? '—'}% / ${ttmRatios.roe ?? '—'}%`} source="NSE_XBRL" asOf={asOf} />

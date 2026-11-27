@@ -1085,14 +1085,16 @@ html[data-theme] .ttm-col {
   transition: border-color var(--transition-fast), background-color var(--transition-fast);
 }
 
-/* 56px Primary Search Box with 2px Accent Focus Ring */
+/* 64px Wide Primary Search Box with 2px Accent Focus Ring */
 .hero-search-wrapper {
-  min-height: 56px;
+  max-width: 780px !important;
+  min-height: 64px;
 }
 .hero-search-wrapper input,
 #homeHeroSearch {
-  height: 56px !important;
-  font-size: var(--text-base) !important;
+  height: 64px !important;
+  padding: 0 20px !important;
+  font-size: 17px !important;
   border: 1px solid var(--border-strong) !important;
   border-radius: var(--radius-card) !important;
   background: var(--bg) !important;

@@ -11,6 +11,15 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  async redirects() {
+    return [
+      { source: '/design.html', destination: '/design', permanent: true },
+      { source: '/screener', destination: '/screens', permanent: true },
+      { source: '/company', destination: '/companies', permanent: true },
+      { source: '/feed', destination: '/markets', permanent: true },
+      { source: '/bulk-deals', destination: '/markets', permanent: true },
+    ];
+  },
   async rewrites() {
     return [
       { source: '/api/v1/:path*', destination: `${apiOrigin}/api/v1/:path*` },

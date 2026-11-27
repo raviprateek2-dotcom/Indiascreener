@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildCsv, formatCurrencyCr, formatNumber, formatSignedDelta } from '../src/lib/format';
 import { StatusResponseSchema } from '../src/lib/schemas';
+import { normalizeSearchQuery, relaxFormulaThreshold, validateFormulaSyntax } from '../src/lib/screenerHelpers';
 
 describe('formatters & Zod contracts', () => {
   it('formats Indian and International number grouping cleanly', () => {
@@ -31,5 +32,22 @@ describe('formatters & Zod contracts', () => {
     });
     expect(valid.success).toBe(true);
     expect(StatusResponseSchema.safeParse({ bad: true }).success).toBe(false);
+  });
+
+  it('normalizes common Indian ticker aliases', () => {
+    expect(normalizeSearchQuery('ril')).toBe('RELIANCE');
+    expect(normalizeSearchQuery('L&T')).toBe('LT');
+    expect(normalizeSearchQuery('  tcs  ')).toBe('tcs');
+  });
+
+  it('validates screener formula syntax and relaxes thresholds', () => {
+    expect(validateFormulaSyntax('ROCE > 15')).toBeNull();
+    expect(validateFormulaSyntax('(ROCE > 15')).toContain('Unclosed');
+    expect(validateFormulaSyntax('ROCE > 15)')).toContain('Unmatched');
+    expect(validateFormulaSyntax('ROCE 15')).toContain('comparison operator');
+    expect(relaxFormulaThreshold('Market Capitalization > 5000 AND ROCE > 15')).toBe(
+      'Market Capitalization > 3000 AND ROCE > 15'
+    );
+    expect(relaxFormulaThreshold('PE Ratio < 20')).toBe('PE Ratio < 30');
   });
 });

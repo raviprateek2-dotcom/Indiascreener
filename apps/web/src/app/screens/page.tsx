@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAppSettings } from '@/components/Providers';
 import { buildCsv, formatNumber } from '@/lib/format';
+import { relaxFormulaThreshold, validateFormulaSyntax } from '@/lib/screenerHelpers';
 import { Card, DataTable, EmptyState, ErrorState, Skeleton, Tag } from '@/components/Primitives';
 
 const DEFAULT_FORMULA = 'Market Capitalization > 5000 AND Return on capital employed > 15';
@@ -18,20 +19,6 @@ const FORMULA_FIELDS = [
   'Return on equity',
   'Sales Growth 5Y',
 ];
-
-function validateFormulaSyntax(formula: string): string | null {
-  const f = formula.trim();
-  if (!f) return 'Enter a screening formula.';
-  let depth = 0;
-  for (const ch of f) {
-    if (ch === '(') depth++;
-    if (ch === ')') depth--;
-    if (depth < 0) return 'Unmatched closing parenthesis ")".';
-  }
-  if (depth !== 0) return 'Unclosed "(" parenthesis.';
-  if (!/(>=|<=|>|<|=)/.test(f)) return 'Include a comparison operator (>, <, >=, <=, =).';
-  return null;
-}
 
 function ScreensInner() {
   const router = useRouter();
@@ -55,12 +42,8 @@ function ScreensInner() {
   };
 
   const relaxFormula = () => {
-    const match = urlFormula.match(/([<>]=?)\s*(\d+(?:\.\d+)?)/);
-    if (!match) return;
-    const op = match[1]!;
-    const num = Number(match[2]);
-    const relaxed = op.startsWith('>') ? Math.max(0, Math.round(num * 0.6)) : Math.round(num * 1.5);
-    const next = urlFormula.replace(match[0], `${op} ${relaxed}`);
+    const next = relaxFormulaThreshold(urlFormula);
+    if (next === urlFormula) return;
     setDraft(next);
     router.push(`/screens?formula=${encodeURIComponent(next)}`);
   };

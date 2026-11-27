@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-table';
 import { api } from '@/lib/api';
 import { buildCsv, formatSignedDelta } from '@/lib/format';
+import { normalizeSearchQuery } from '@/lib/screenerHelpers';
 
 export function Card({ children, surface = false, className = '' }: { children: React.ReactNode; surface?: boolean; className?: string }) {
   return <div className={`card ${surface ? 'card-surface' : ''} ${className}`}>{children}</div>;
@@ -237,16 +238,6 @@ export type RecentCompanyEntry = {
 
 const RECENT_COMPANIES_KEY = 'indiscreener_recent_companies';
 
-const SEARCH_ALIASES: Record<string, string> = {
-  RIL: 'RELIANCE',
-  HUL: 'HINDUNILVR',
-  'L&T': 'LT',
-  HDFC: 'HDFCBANK',
-  SBI: 'SBIN',
-  INFOSYS: 'INFY',
-  AIRTEL: 'BHARTIARTL',
-};
-
 const QUICK_SECTORS = [
   'IT Services',
   'Banking',
@@ -380,7 +371,7 @@ export function SearchBox({
       setActiveIndex(-1);
       return;
     }
-    const normalized = SEARCH_ALIASES[trimmed.toUpperCase()] || trimmed;
+    const normalized = normalizeSearchQuery(trimmed);
     const timer = setTimeout(async () => {
       try {
         const items = await api.searchCompanies(normalized);
@@ -467,7 +458,7 @@ export function SearchBox({
     if (results.length > 0) {
       router.push(`/company/${encodeURIComponent(results[0]!.symbol)}`);
     } else {
-      router.push(`/companies?q=${encodeURIComponent(SEARCH_ALIASES[q.toUpperCase()] || q)}`);
+      router.push(`/companies?q=${encodeURIComponent(normalizeSearchQuery(q))}`);
     }
   };
 

@@ -229,6 +229,29 @@ describe('Auth, RBAC, Watchlists & DPDP Security', () => {
     });
     expect(freeDenied.status).toBe(403);
 
+    const disposable = await fetch(`${baseUrl}/api/v1/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'bot@mailinator.com', password: 'password123' }),
+    });
+    expect(disposable.status).toBe(400);
+
+    const otpReq = await fetch(`${baseUrl}/api/v1/auth/otp/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ destination: 'ws3test@example.com' }),
+    });
+    expect(otpReq.status).toBe(200);
+    const otpPayload = (await otpReq.json()) as { testOtp: string };
+    expect(otpPayload.testOtp).toMatch(/^\d{6}$/);
+
+    const otpOk = await fetch(`${baseUrl}/api/v1/auth/otp/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ destination: 'ws3test@example.com', code: otpPayload.testOtp }),
+    });
+    expect(otpOk.status).toBe(200);
+
     const proLogin = await fetch(`${baseUrl}/api/v1/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

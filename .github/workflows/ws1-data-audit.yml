@@ -1,0 +1,19 @@
+name: WS1 Data Integrity & Synthetic Guard
+
+on:
+  schedule:
+    - cron: '30 11 * * 1-5' # 17:00 IST Mon-Fri
+  workflow_dispatch:
+
+jobs:
+  audit-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: node scripts/audit/check_no_synthetic_ui.mjs
+      - run: npm --prefix apps/web ci && npm --prefix apps/web run typecheck && npm --prefix apps/web test
+      - run: npx vitest run tests/screener/screenerFuzz.test.ts tests/screener/formula.test.ts

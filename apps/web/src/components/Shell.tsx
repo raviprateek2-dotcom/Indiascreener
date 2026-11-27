@@ -27,6 +27,7 @@ const MEGA_MENUS = [
     label: 'Companies',
     links: [
       { label: 'All Listed Equities (4,900+)', href: '/companies' },
+      { label: 'Peer Compare Basket', href: '/compare' },
       { label: 'TCS Company Teardown', href: '/company/TCS' },
       { label: 'ABB India Analysis', href: '/company/ABB' },
     ],

@@ -1285,10 +1285,10 @@ html[data-theme] .mega-featured-card a {
 .home-hero .alpha-label {
   color: #E2E8F0 !important;
 }
-.home-hero .btn-outline {
+html[data-theme] .home-hero .btn-outline {
   color: #FFFFFF !important;
-  border-color: rgba(255, 255, 255, 0.55) !important;
-  background: rgba(11, 18, 32, 0.45) !important;
+  border-color: rgba(255, 255, 255, 0.60) !important;
+  background: rgba(11, 18, 32, 0.55) !important;
 }
 .home-hero .btn-outline:hover {
   border-color: #2DD4BF !important;
@@ -1700,8 +1700,10 @@ html[data-theme] .sebi-banner-bottom {
 }
 
 /* Hero Search Autocomplete + Recently Opened Dropdown */
-.hero-search-wrapper {
+html[data-theme] .hero-search-wrapper {
   position: relative;
+  overflow: visible !important;
+  z-index: 250;
 }
 .hero-search-wrapper .search-dropdown {
   position: absolute;

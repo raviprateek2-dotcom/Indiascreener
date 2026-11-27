@@ -30,6 +30,7 @@ export function CompanyPeers({
   const { grouping } = useAppSettings();
   const router = useRouter();
   const [compareInput, setCompareInput] = useState('');
+  const [compactCols, setCompactCols] = useState(false);
 
   const rows: Array<Record<string, any> & { isCurrent: boolean }> = useMemo(() => {
     const currentRow: Record<string, any> & { isCurrent: boolean } = {
@@ -124,6 +125,9 @@ export function CompanyPeers({
             />
             <button type="submit" className="btn-chip">Compare</button>
           </form>
+          <button type="button" className="btn-chip" onClick={() => setCompactCols((v) => !v)}>
+            {compactCols ? 'All Columns' : 'Columns: Full'}
+          </button>
           <button type="button" className="btn-chip" onClick={handleExport}>
             Export CSV
           </button>
@@ -138,10 +142,10 @@ export function CompanyPeers({
               <th className="num">Price ₹</th>
               <th className="num">P/E</th>
               <th className="num">Market Cap ₹ Cr</th>
-              <th className="num">P/B</th>
-              <th className="num">Div Yield</th>
+              {!compactCols && <th className="num">P/B</th>}
+              {!compactCols && <th className="num">Div Yield</th>}
               <th className="num">ROE</th>
-              <th className="num">ROCE</th>
+              {!compactCols && <th className="num">ROCE</th>}
             </tr>
           </thead>
           <tbody>
@@ -163,10 +167,10 @@ export function CompanyPeers({
                 <td className="num mono">
                   {r.market_cap ? formatNumber(Number(r.market_cap), grouping, 0) : '—'}
                 </td>
-                <td className="num mono">{formatNumber(r.price_to_book, grouping, 2)}</td>
-                <td className="num mono">{formatPercent(r.dividend_yield)}</td>
+                {!compactCols && <td className="num mono">{formatNumber(r.price_to_book, grouping, 2)}</td>}
+                {!compactCols && <td className="num mono">{formatPercent(r.dividend_yield)}</td>}
                 <td className="num mono">{formatPercent(r.roe)}</td>
-                <td className="num mono">{isFinancialSector ? '—' : formatPercent(r.roce)}</td>
+                {!compactCols && <td className="num mono">{isFinancialSector ? '—' : formatPercent(r.roce)}</td>}
               </tr>
             ))}
           </tbody>
@@ -179,10 +183,10 @@ export function CompanyPeers({
               <td className="num mono">{formatNumber(medians.price, grouping, 2)}</td>
               <td className="num mono">{formatNumber(medians.pe, grouping, 2)}</td>
               <td className="num mono">{formatNumber(medians.mcapCr, grouping, 0)}</td>
-              <td className="num mono">{formatNumber(medians.pb, grouping, 2)}</td>
-              <td className="num mono">{formatPercent(medians.divYield)}</td>
+              {!compactCols && <td className="num mono">{formatNumber(medians.pb, grouping, 2)}</td>}
+              {!compactCols && <td className="num mono">{formatPercent(medians.divYield)}</td>}
               <td className="num mono">{formatPercent(medians.roe)}</td>
-              <td className="num mono">{isFinancialSector ? '—' : formatPercent(medians.roce)}</td>
+              {!compactCols && <td className="num mono">{isFinancialSector ? '—' : formatPercent(medians.roce)}</td>}
             </tr>
           </tfoot>
         </table>

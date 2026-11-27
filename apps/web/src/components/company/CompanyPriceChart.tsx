@@ -200,43 +200,55 @@ export function CompanyPriceChart({
       headers={['Date', 'Open', 'High', 'Low', 'Close', 'Volume']}
       rows={bars.map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume])}
     >
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
-        <div style={{ display: 'flex', gap: 4 }}>
-          {(Object.keys(RANGE_DAYS) as RangeKey[]).map((r) => (
+      <div className="company-chart-toolbar">
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 4 }}>
+            {(Object.keys(RANGE_DAYS) as RangeKey[]).map((r) => (
+              <button
+                key={r}
+                type="button"
+                className={`btn-chip ${range === r ? 'active' : ''}`}
+                onClick={() => setRange(r)}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 4 }}>
             <button
-              key={r}
               type="button"
-              className={`btn-chip ${range === r ? 'active' : ''}`}
-              onClick={() => setRange(r)}
+              className={`btn-chip ${mode === 'area' ? 'active' : ''}`}
+              onClick={() => setMode('area')}
             >
-              {r}
+              Area
             </button>
-          ))}
+            <button
+              type="button"
+              className={`btn-chip ${mode === 'candles' ? 'active' : ''}`}
+              onClick={() => setMode('candles')}
+            >
+              Candles
+            </button>
+          </div>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, cursor: 'pointer' }}>
+            <input type="checkbox" checked={showSma50} onChange={(e) => setShowSma50(e.target.checked)} />
+            SMA 50
+          </label>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, cursor: 'pointer' }}>
+            <input type="checkbox" checked={showSma200} onChange={(e) => setShowSma200(e.target.checked)} />
+            SMA 200
+          </label>
         </div>
-        <div style={{ display: 'flex', gap: 4 }}>
-          <button
-            type="button"
-            className={`btn-chip ${mode === 'area' ? 'active' : ''}`}
-            onClick={() => setMode('area')}
-          >
-            Area
-          </button>
-          <button
-            type="button"
-            className={`btn-chip ${mode === 'candles' ? 'active' : ''}`}
-            onClick={() => setMode('candles')}
-          >
-            Candles
-          </button>
-        </div>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, cursor: 'pointer' }}>
-          <input type="checkbox" checked={showSma50} onChange={(e) => setShowSma50(e.target.checked)} />
-          SMA 50
-        </label>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, cursor: 'pointer' }}>
-          <input type="checkbox" checked={showSma200} onChange={(e) => setShowSma200(e.target.checked)} />
-          SMA 200
-        </label>
+
+        {stats && (
+          <div className="mono num" style={{ fontSize: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span style={{ color: 'var(--muted)' }}>Close {stats.endDate}</span>
+            <strong>₹{formatNumber(stats.endPrice, grouping, 2)}</strong>
+            <span style={{ color: stats.diff >= 0 ? 'var(--positive)' : 'var(--negative)', fontWeight: 700 }}>
+              {range} {stats.diff >= 0 ? '+' : ''}{stats.diff.toFixed(2)} ({stats.pct >= 0 ? '+' : ''}{stats.pct.toFixed(2)}%)
+            </span>
+          </div>
+        )}
       </div>
       {bars.length === 0 ? (
         <div className="state-box">No EOD price bars available for {symbol}.</div>

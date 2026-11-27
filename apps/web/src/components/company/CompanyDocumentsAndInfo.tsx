@@ -39,7 +39,7 @@ export function CompanyDocumentsAndInfo({
   const activeDocs = categorized[docTab];
   const visibleDocs = showAllDocs ? activeDocs : activeDocs.slice(0, 6);
 
-  const mcapCr = company.market_cap ? Number(company.market_cap) / 1e7 : null;
+  const mcapCr = company.market_cap ? Number(company.market_cap) : null;
   const faqs = [
     {
       q: `What does ${company.name} do?`,
@@ -182,7 +182,7 @@ export function CompanyDocumentsAndInfo({
           <div>
             <div className="fund-label">Shares Outstanding</div>
             <div className="mono num" style={{ fontSize: 13 }}>
-              {company.shares_outstanding ? formatNumber(company.shares_outstanding, grouping, 0) : '—'}
+              {company.shares_outstanding ? `${formatNumber(company.shares_outstanding, grouping, 2)} Cr` : '—'}
             </div>
           </div>
         </div>

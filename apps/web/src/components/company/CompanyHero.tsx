@@ -68,7 +68,7 @@ export function CompanyHero({
   const dayPct = dayDelta !== null && prevClose ? (dayDelta / prevClose) * 100 : null;
   const asOf = String(company.as_of || latestBar?.date || '').slice(0, 10) || 'EOD';
 
-  const mcapCr = company.market_cap ? Number(company.market_cap) / 1e7 : null;
+  const mcapCr = company.market_cap ? Number(company.market_cap) : null;
   const pe = ttmRatios.pe_ratio;
 
   const handleCopyMarkdown = async () => {

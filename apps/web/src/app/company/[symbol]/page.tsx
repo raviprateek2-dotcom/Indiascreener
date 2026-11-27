@@ -151,7 +151,7 @@ export default function CompanyDetailPage() {
         <div className="grid-2">
           <ReverseDcfInteractive
             symbol={symbol}
-            marketCapCr={c.market_cap ? Number(c.market_cap) / 1e7 : 0}
+            marketCapCr={c.market_cap ? Number(c.market_cap) : 0}
             baseImpliedGrowth={
               data.reverseDcf?.implied5YrCagrPercent != null
                 ? Number(data.reverseDcf.implied5YrCagrPercent)

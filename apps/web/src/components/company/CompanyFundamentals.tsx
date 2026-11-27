@@ -29,7 +29,7 @@ export function CompanyFundamentals({
   const sortedBars = [...(priceHistory || [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const latestBar = sortedBars[sortedBars.length - 1];
   const latestVolume = latestBar?.volume ? Number(latestBar.volume) : null;
-  const mcapCr = company.market_cap ? Number(company.market_cap) / 1e7 : null;
+  const mcapCr = company.market_cap ? Number(company.market_cap) : null;
   const asOf = String(company.as_of || latestBar?.date || '').slice(0, 10) || 'EOD';
 
   const eps = ttmRatios.eps;

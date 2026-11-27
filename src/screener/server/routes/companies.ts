@@ -343,21 +343,31 @@ companiesRouter.get('/sectors/all', async (_req: Request, res: Response) => {
 
 // Same-origin favicon/logo proxy so client canvas can sample brand colors without CORS taint
 companiesRouter.get('/logo/:symbol', async (req: Request, res: Response) => {
-  const sym = String(req.params.symbol || '').trim().toUpperCase();
+  const sym = String(req.params.symbol || '').trim().toUpperCase().replace(/[^A-Z0-9._-]/g, '');
   if (!sym) return res.status(400).end();
+
+  const sendMonogram = () => {
+    const initials = sym.slice(0, 2) || 'EQ';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0F766E" fill-opacity="0.14"/><text x="32" y="39" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="22" font-weight="700" fill="#0F766E">${initials}</text></svg>`;
+    res.setHeader('Content-Type', 'image/svg+xml');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.status(200).send(svg);
+  };
+
   try {
     const r = await pool.query<{ website: string | null }>(`SELECT website FROM companies WHERE symbol = $1`, [sym]);
-    const site = r.rows[0]?.website;
-    if (!site || !site.startsWith('http')) return res.status(404).end();
-    const domain = new URL(site).hostname;
+    const rawSite = r.rows[0]?.website?.trim();
+    if (!rawSite) return sendMonogram();
+    const normalizedSite = rawSite.startsWith('http://') || rawSite.startsWith('https://') ? rawSite : `https://${rawSite}`;
+    const domain = new URL(normalizedSite).hostname;
     const iconRes = await fetch(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`);
-    if (!iconRes.ok) return res.status(404).end();
+    if (!iconRes.ok) return sendMonogram();
     const buf = Buffer.from(await iconRes.arrayBuffer());
     res.setHeader('Content-Type', iconRes.headers.get('content-type') || 'image/png');
     res.setHeader('Cache-Control', 'public, max-age=86400');
     return res.send(buf);
   } catch {
-    return res.status(404).end();
+    return sendMonogram();
   }
 });
 

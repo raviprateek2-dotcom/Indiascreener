@@ -54,7 +54,7 @@ export function CompanyPeers({
     const nums = (key: string) =>
       rows.map((r) => Number(r[key])).filter((n) => Number.isFinite(n) && n !== 0);
     const mcapNums = rows
-      .map((r) => Number(r.market_cap) / 1e7)
+      .map((r) => Number(r.market_cap))
       .filter((n) => Number.isFinite(n) && n > 0);
     return {
       price: median(nums('current_price')),
@@ -75,7 +75,7 @@ export function CompanyPeers({
         r.name,
         r.current_price ?? '',
         r.pe_ratio ?? '',
-        r.market_cap ? (Number(r.market_cap) / 1e7).toFixed(2) : '',
+        r.market_cap ? Number(r.market_cap).toFixed(2) : '',
         r.price_to_book ?? '',
         r.dividend_yield ?? '',
         r.roe ?? '',
@@ -161,7 +161,7 @@ export function CompanyPeers({
                 <td className="num mono">{formatNumber(r.current_price, grouping, 2)}</td>
                 <td className="num mono">{formatNumber(r.pe_ratio, grouping, 2)}</td>
                 <td className="num mono">
-                  {r.market_cap ? formatNumber(Number(r.market_cap) / 1e7, grouping, 0) : '—'}
+                  {r.market_cap ? formatNumber(Number(r.market_cap), grouping, 0) : '—'}
                 </td>
                 <td className="num mono">{formatNumber(r.price_to_book, grouping, 2)}</td>
                 <td className="num mono">{formatPercent(r.dividend_yield)}</td>

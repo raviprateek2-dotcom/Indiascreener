@@ -774,6 +774,23 @@ function setChartType(type) {
   document.getElementById('btnChartPe')?.classList.toggle('active', type === 'pe');
   document.getElementById('btnChartSales')?.classList.toggle('active', type === 'sales');
   document.getElementById('btnChartTv')?.classList.toggle('active', type === 'tv');
+  const titleEl = document.getElementById('mainChartTitle');
+  const takeawayEl = document.getElementById('mainChartTakeaway');
+  if (titleEl && takeawayEl) {
+    if (type === 'pe') {
+      titleEl.textContent = 'Historical P/E Ratio & Median Band';
+      takeawayEl.textContent = 'Trailing price-to-earnings multiple compared against period median.';
+    } else if (type === 'sales') {
+      titleEl.textContent = 'Quarterly Revenue (₹ Cr) & Operating Margin (%)';
+      takeawayEl.textContent = 'Exchange XBRL quarterly sales bars overlaid with OPM % trend.';
+    } else if (type === 'tv') {
+      titleEl.textContent = 'TradingView Interactive Chart';
+      takeawayEl.textContent = 'Live exchange symbol chart.';
+    } else {
+      titleEl.textContent = 'Price History & Moving Averages';
+      takeawayEl.textContent = 'End-of-day OHLCV candles with 50 DMA and 200 DMA.';
+    }
+  }
   if (companyDataCache) {
     if (type === 'tv') {
       syncChartSurfaceVisibility();
@@ -883,26 +900,28 @@ function drawChart(rawPriceHistory) {
     ctx.stroke();
   }
 
-  // Delivery Volume Bars in Background
+  // Delivery Volume Bars in Background (Price & PE modes only)
   const maxVol = Math.max(...priceHistory.map((p) => p.volume || 1));
   const barWidth = plotW / priceHistory.length;
 
-  priceHistory.forEach((p, idx) => {
-    const x = padding.left + idx * barWidth;
-    const barH = ((p.volume || 0) / maxVol) * (plotH * 0.35);
-    const delRatio = (p.delivery_percentage || 40) / 100;
+  if (currentChartType !== 'sales') {
+    priceHistory.forEach((p, idx) => {
+      const x = padding.left + idx * barWidth;
+      const barH = ((p.volume || 0) / maxVol) * (plotH * 0.35);
+      const delRatio = (p.delivery_percentage || 40) / 100;
 
-    // Total Volume bar
-    const isDarkTheme = document.documentElement.getAttribute('data-theme') === 'dark';
-    ctx.fillStyle = isDarkTheme ? 'rgba(71, 85, 105, 0.45)' : 'rgba(203, 213, 225, 0.65)';
-    ctx.fillRect(x, height - padding.bottom - barH, barWidth - 1, barH);
+      // Total Volume bar
+      const isDarkTheme = document.documentElement.getAttribute('data-theme') === 'dark';
+      ctx.fillStyle = isDarkTheme ? 'rgba(71, 85, 105, 0.45)' : 'rgba(203, 213, 225, 0.65)';
+      ctx.fillRect(x, height - padding.bottom - barH, barWidth - 1, barH);
 
-    // Delivery Volume bar
-    ctx.fillStyle = posColor || 'rgba(4, 120, 87, 0.55)';
-    ctx.globalAlpha = 0.45;
-    ctx.fillRect(x, height - padding.bottom - barH * delRatio, barWidth - 1, barH * delRatio);
-    ctx.globalAlpha = 1.0;
-  });
+      // Delivery Volume bar
+      ctx.fillStyle = posColor || 'rgba(4, 120, 87, 0.55)';
+      ctx.globalAlpha = 0.45;
+      ctx.fillRect(x, height - padding.bottom - barH * delRatio, barWidth - 1, barH * delRatio);
+      ctx.globalAlpha = 1.0;
+    });
+  }
 
   // Mode 1: Price + 50 DMA + 200 DMA
   if (currentChartType === 'price') {
@@ -1005,7 +1024,8 @@ function drawChart(rawPriceHistory) {
     ctx.setLineDash([]); // Reset
 
     ctx.fillStyle = '#eab308';
-    ctx.fillText(`Median P/E: ${medianPe.toFixed(1)}x`, width - padding.right - 10, medianY - 6);
+    ctx.textAlign = 'right';
+    ctx.fillText(`Median P/E: ${medianPe.toFixed(1)}x`, width - padding.right - 8, medianY - 6);
 
     // Y-Axis labels
     ctx.fillStyle = textColor;
@@ -1015,6 +1035,62 @@ function drawChart(rawPriceHistory) {
       const val = minPe + ((maxPe - minPe) / 5) * (5 - i);
       const y = padding.top + (plotH / 5) * i;
       ctx.fillText(`${val.toFixed(1)}x`, padding.left - 8, y + 4);
+    }
+  }
+
+  // Mode 3: Sales (₹ Cr) Bars + OPM % Line
+  else if (currentChartType === 'sales') {
+    const rawStmts = (companyDataCache?.quarterlyStatements?.length ? companyDataCache.quarterlyStatements : companyDataCache?.annualStatements) || [];
+    const stmts = rawStmts.slice(-12);
+    if (stmts.length === 0) {
+      ctx.fillStyle = textColor;
+      ctx.font = '13px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('No XBRL Sales & OPM statements available for this security.', width / 2, height / 2);
+      return;
+    }
+    const salesVals = stmts.map((s) => Math.max(0, parseFloat(s.sales) || 0));
+    const opmVals = stmts.map((s) => parseFloat(s.opm_percent) || 0);
+    const maxSales = Math.max(...salesVals, 1) * 1.15;
+    const minOpm = Math.min(...opmVals, 0) - 5;
+    const maxOpm = Math.max(...opmVals, 10) + 5;
+    const slotW = plotW / stmts.length;
+    const barW = Math.min(44, slotW * 0.55);
+
+    stmts.forEach((s, idx) => {
+      const xCenter = padding.left + idx * slotW + slotW / 2;
+      const barH = (salesVals[idx] / maxSales) * plotH;
+      ctx.fillStyle = accentColor || '#0F766E';
+      ctx.globalAlpha = 0.78;
+      ctx.fillRect(xCenter - barW / 2, padding.top + plotH - barH, barW, barH);
+      ctx.globalAlpha = 1.0;
+
+      ctx.fillStyle = textColor;
+      ctx.font = '10px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(s.period_name || '').slice(0, 8), xCenter, height - padding.bottom + 16);
+    });
+
+    // OPM % overlay line
+    ctx.strokeStyle = '#f97316';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    opmVals.forEach((opm, idx) => {
+      const xCenter = padding.left + idx * slotW + slotW / 2;
+      const y = padding.top + plotH - ((opm - minOpm) / Math.max(maxOpm - minOpm, 1)) * plotH;
+      if (idx === 0) ctx.moveTo(xCenter, y);
+      else ctx.lineTo(xCenter, y);
+    });
+    ctx.stroke();
+
+    // Left Y-Axis (Sales Cr)
+    ctx.fillStyle = textColor;
+    ctx.font = '11px Inter, sans-serif';
+    ctx.textAlign = 'right';
+    for (let i = 0; i <= 5; i++) {
+      const val = (maxSales / 5) * (5 - i);
+      const y = padding.top + (plotH / 5) * i;
+      ctx.fillText(`₹${Math.round(val).toLocaleString('en-IN')}`, padding.left - 8, y + 4);
     }
   }
 }

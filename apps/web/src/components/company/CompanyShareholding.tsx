@@ -37,6 +37,10 @@ export function CompanyShareholding({
 
   const latest = asc[asc.length - 1] || null;
   const prev = asc[asc.length - 2] || null;
+  const latestHasInstSplit =
+    latest != null && (Number(latest.fii_holding || 0) > 0 || Number(latest.dii_holding || 0) > 0);
+  const prevHasInstSplit =
+    prev != null && (Number(prev.fii_holding || 0) > 0 || Number(prev.dii_holding || 0) > 0);
 
   const handleExport = () => {
     const csv = buildCsv(
@@ -114,14 +118,31 @@ export function CompanyShareholding({
       {/* pp change pills */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
         {SERIES.map((s) => {
+          const isSplitCol = s.key === 'fii_holding' || s.key === 'dii_holding' || s.key === 'government_holding';
+          const isPublicCol = s.key === 'public_holding';
           const cur = latest && latest[s.key] != null ? Number(latest[s.key]) : null;
           const prv = prev && prev[s.key] != null ? Number(prev[s.key]) : null;
           if (cur === null) return null;
-          const delta = prv !== null ? cur - prv : null;
+
+          if (isSplitCol && !latestHasInstSplit) {
+            return (
+              <div key={s.key} className="shp-pill" title="NSE master SHP reports combined Non-Promoter Public holding for this quarter">
+                <span className="shp-dot" style={{ background: s.color }} />
+                <span style={{ fontWeight: 600 }}>{s.label}:</span>
+                <span style={{ color: 'var(--muted)' }}>Not split</span>
+              </div>
+            );
+          }
+
+          const canCompareDelta =
+            prv !== null && !(isPublicCol && !latestHasInstSplit && prevHasInstSplit);
+          const delta = canCompareDelta ? cur - prv : null;
+          const labelText = isPublicCol && !latestHasInstSplit ? 'Public (incl. FII/DII)' : s.label;
+
           return (
             <div key={s.key} className="shp-pill">
               <span className="shp-dot" style={{ background: s.color }} />
-              <span style={{ fontWeight: 600 }}>{s.label}:</span>
+              <span style={{ fontWeight: 600 }}>{labelText}:</span>
               <span className="mono num">{cur.toFixed(2)}%</span>
               {delta !== null && (
                 <span
@@ -158,8 +179,14 @@ export function CompanyShareholding({
               );
             })}
             {SERIES.map((s) => {
+              const isSplitCol = s.key === 'fii_holding' || s.key === 'dii_holding' || s.key === 'government_holding';
               const pts = asc
-                .map((r, idx) => (r[s.key] != null ? `${xFor(idx)},${yFor(Number(r[s.key]))}` : null))
+                .map((r, idx) => {
+                  if (r[s.key] == null) return null;
+                  const rowHasSplit = Number(r.fii_holding || 0) > 0 || Number(r.dii_holding || 0) > 0;
+                  if (isSplitCol && !rowHasSplit) return null;
+                  return `${xFor(idx)},${yFor(Number(r[s.key]))}`;
+                })
                 .filter((p): p is string => p !== null);
               if (pts.length < 2) return null;
               return (
@@ -179,6 +206,11 @@ export function CompanyShareholding({
             <span>{String(asc[0]?.quarter_end || '').slice(0, 10)}</span>
             <span>{String(latest?.quarter_end || '').slice(0, 10)}</span>
           </div>
+          {!latestHasInstSplit && (
+            <p style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8, marginBottom: 0 }}>
+              Note: NSE master SHP for {String(latest?.quarter_end || '').slice(0, 10)} reports combined Non-Promoter Public holding without a separate FII/DII breakdown.
+            </p>
+          )}
         </div>
       ) : (
         <div className="table-wrap">

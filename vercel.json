@@ -20,10 +20,24 @@
     }
   },
   "rewrites": [
-    { "source": "/design", "destination": "/design.html" },
     { "source": "/api/v1/(.*)", "destination": "/api/index.ts" },
     { "source": "/health", "destination": "/api/index.ts" },
     { "source": "/ready", "destination": "/api/index.ts" },
-    { "source": "/metrics", "destination": "/api/index.ts" }
+    { "source": "/metrics", "destination": "/api/index.ts" },
+    { "source": "/_next/(.*)", "destination": "https://web-ten-weld-19.vercel.app/_next/$1" },
+    { "source": "/company/(.*)", "destination": "https://web-ten-weld-19.vercel.app/company/$1" },
+    { "source": "/companies", "destination": "https://web-ten-weld-19.vercel.app/companies" },
+    { "source": "/screens", "destination": "https://web-ten-weld-19.vercel.app/screens" },
+    { "source": "/screens/(.*)", "destination": "https://web-ten-weld-19.vercel.app/screens/$1" },
+    { "source": "/compare", "destination": "https://web-ten-weld-19.vercel.app/compare" },
+    { "source": "/markets", "destination": "https://web-ten-weld-19.vercel.app/markets" },
+    { "source": "/status", "destination": "https://web-ten-weld-19.vercel.app/status" },
+    { "source": "/glossary", "destination": "https://web-ten-weld-19.vercel.app/glossary" },
+    { "source": "/pricing", "destination": "https://web-ten-weld-19.vercel.app/pricing" },
+    { "source": "/legal", "destination": "https://web-ten-weld-19.vercel.app/legal" },
+    { "source": "/design", "destination": "https://web-ten-weld-19.vercel.app/design" },
+    { "source": "/learn", "destination": "https://web-ten-weld-19.vercel.app/learn" },
+    { "source": "/methodology", "destination": "https://web-ten-weld-19.vercel.app/methodology" },
+    { "source": "/", "destination": "https://web-ten-weld-19.vercel.app/" }
   ]
 }

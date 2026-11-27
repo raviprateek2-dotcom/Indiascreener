@@ -725,13 +725,34 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
       : 'Not available: requires positive EOD price and positive TTM EPS from exchange filings.',
   };
 
-  // Authoritative EOD price & Coverage Policy status
+  // Authoritative EOD price, 52-week bounds, market cap & Coverage Policy status
   const normalizedAsOf = latestBar?.date
     ? (latestBar.date instanceof Date ? latestBar.date.toISOString().slice(0, 10) : String(latestBar.date).slice(0, 10))
     : company.as_of;
+  const trailingBars = priceRes.rows.slice(-252);
+  let computedHigh52 = parseFloat(company.high_52w) || 0;
+  let computedLow52 = parseFloat(company.low_52w) || 0;
+  if (trailingBars.length > 0) {
+    const barHighs = trailingBars.map((b: any) => parseFloat(b.high) || parseFloat(b.close) || 0).filter((n: number) => n > 0);
+    const barLows = trailingBars.map((b: any) => parseFloat(b.low) || parseFloat(b.close) || 0).filter((n: number) => n > 0);
+    if (barHighs.length > 0) computedHigh52 = Math.max(...barHighs, authoritativePrice);
+    if (barLows.length > 0) computedLow52 = Math.min(...barLows, authoritativePrice > 0 ? authoritativePrice : Infinity);
+  }
+  if (authoritativePrice > 0) {
+    if (computedHigh52 <= 0 || authoritativePrice > computedHigh52) computedHigh52 = authoritativePrice;
+    if (computedLow52 <= 0 || authoritativePrice < computedLow52) computedLow52 = authoritativePrice;
+  }
+  const sharesOut = parseFloat(company.shares_outstanding) || 0;
+  const computedMarketCap = authoritativePrice > 0 && sharesOut > 0
+    ? (authoritativePrice * sharesOut).toFixed(2)
+    : company.market_cap;
+
   const normalizedCompany = {
     ...company,
     current_price: authoritativePrice > 0 ? authoritativePrice.toFixed(2) : company.current_price,
+    high_52w: computedHigh52 > 0 ? computedHigh52.toFixed(2) : company.high_52w,
+    low_52w: computedLow52 > 0 ? computedLow52.toFixed(2) : company.low_52w,
+    market_cap: computedMarketCap,
     as_of: normalizedAsOf,
   };
   const coverageReasons: string[] = [];

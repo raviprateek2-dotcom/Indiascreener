@@ -144,6 +144,11 @@ function ScreensInner() {
       <section className="section-gap">
         <h2 className="serif-title" style={{ fontSize: 20, marginBottom: 12 }}>
           Results {runQ.data ? `(${runQ.data.results.length})` : ''}
+          {runQ.data?.excludedCount ? (
+            <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--muted)', marginLeft: 10 }}>
+              ({runQ.data.excludedCount} inactive/limited-data companies excluded)
+            </span>
+          ) : null}
         </h2>
         {runQ.isLoading ? (
           <Skeleton height={240} />

@@ -147,5 +147,7 @@ export const SavedScreenSchema = z.object({
 
 export const ScreenerQueryResponseSchema = z.object({
   count: z.number().optional(),
+  total: z.number().optional(),
+  excludedCount: z.number().optional(),
   results: z.array(z.record(z.string(), z.any())),
 });

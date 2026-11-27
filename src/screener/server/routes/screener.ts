@@ -23,17 +23,20 @@ screenerRouter.post('/run', async (req: Request, res: Response) => {
       sortOrder,
     });
 
-    const [dataResult, countResult] = await Promise.all([
+    const [dataResult, countResult, excludedRes] = await Promise.all([
       pool.query(compiled.sql, compiled.params),
       pool.query(compiled.countSql, compiled.params.slice(0, -2)), // exclude limit and offset for count
+      pool.query(`SELECT COUNT(*)::text AS cnt FROM companies WHERE current_price <= 0 OR market_cap <= 0`),
     ]);
 
     const total = parseInt(countResult.rows[0]?.total || '0', 10);
+    const excludedCount = parseInt(excludedRes.rows[0]?.cnt || '0', 10);
 
     return res.json({
       formula,
       whereClause: compiled.whereClause,
       total,
+      excludedCount,
       limit: Number(limit),
       offset: Number(offset),
       results: dataResult.rows,

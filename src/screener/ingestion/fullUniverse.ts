@@ -79,6 +79,9 @@ const SECTOR_TEMPLATES: SectorTemplate[] = [
 ];
 
 export async function seedFullIndianUniverse(): Promise<void> {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Refusing to seed synthetic universe in production.');
+  }
   console.log('[FullUniverse]: Generating and loading 4,200+ listed Indian equities into PostgreSQL...');
 
   const existingRes = await pool.query(`SELECT symbol FROM companies`);

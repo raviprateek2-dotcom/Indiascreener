@@ -73,12 +73,18 @@ function updateThemeButton() {
 
 function toggleMobileNav() {
   const nav = document.getElementById('mainNavLinks');
-  if (nav) nav.classList.toggle('mobile-open');
+  const btn = document.getElementById('mobileMenuBtn');
+  if (nav) {
+    const isOpen = nav.classList.toggle('mobile-open');
+    if (btn) btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+  }
 }
 
 function closeMobileNav() {
   const nav = document.getElementById('mainNavLinks');
+  const btn = document.getElementById('mobileMenuBtn');
   if (nav) nav.classList.remove('mobile-open');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
   document.querySelectorAll('.nav-mega-item.open').forEach((el) => {
     el.classList.remove('open');
     el.querySelector('.nav-mega-trigger')?.setAttribute('aria-expanded', 'false');

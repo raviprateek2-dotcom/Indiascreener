@@ -1255,7 +1255,9 @@ html[data-theme] .mega-featured-card a {
 
 @media (max-width: 768px), (pointer: coarse) {
   .metric-chip,
-  .mobile-menu-btn {
+  .mobile-menu-btn,
+  .alpha-pill,
+  .alpha-pill-btn {
     min-height: 44px !important;
     min-width: 44px !important;
     display: inline-flex !important;

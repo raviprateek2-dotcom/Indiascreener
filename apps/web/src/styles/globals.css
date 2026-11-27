@@ -244,6 +244,6 @@ body::before {
 .footer-meta { max-width: 1320px; margin: 0 auto; font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 16px; }
 
 @media (max-width: 768px), (pointer: coarse) {
-  .btn, .nav-trigger, .utility-link, .footer-col a, .subnav a { min-height: 44px; display: inline-flex; align-items: center; }
-  .footer-col a { display: flex; }
+  .btn, .nav-trigger, .utility-link, .footer-col a, .subnav a { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .footer-col a { display: flex; justify-content: flex-start; }
 }

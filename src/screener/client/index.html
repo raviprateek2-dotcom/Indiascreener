@@ -595,7 +595,7 @@
 
         <!-- 3. Inline Section Anchor Bar (36px) -->
         <div id="viz52WeekBar" class="viz-52w-bar"></div>
-        <nav class="section-anchor-bar" id="inlineSectionNav">
+        <nav class="section-anchor-bar" id="inlineSectionNav" aria-label="Company sections">
           <a href="javascript:void(0)" data-target="compCharts" class="active" onclick="scrollToElement('compCharts')">Chart</a>
           <a href="javascript:void(0)" data-target="compAnalysis" onclick="scrollToElement('compAnalysis')">Analysis</a>
           <a href="javascript:void(0)" data-target="compPeers" onclick="scrollToElement('compPeers')">Peers</a>
@@ -614,7 +614,7 @@
           <div class="panel ratios-panel">
             <div class="panel-header-row">
               <span class="panel-title">KEY RATIOS</span>
-              <input type="text" id="customizeRatiosInput" class="inline-ratio-filter" placeholder="Customize ratios..." oninput="filterKeyRatios(this.value)" />
+              <input type="text" id="customizeRatiosInput" class="inline-ratio-filter" aria-label="Filter key ratios" placeholder="Customize ratios..." oninput="filterKeyRatios(this.value)" />
             </div>
             <div class="ratios-matrix-4x3" id="keyRatiosMatrix">
               <div class="ratio-cell" data-ratio="market cap" title="Market Capitalization = Current Price × Total Shares Outstanding">

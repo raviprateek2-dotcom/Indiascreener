@@ -4,7 +4,7 @@ import {
   computeCompositeScorecard,
   computeGrowthRates,
   type EodBarInput,
-} from '../../src/screener/analytics/technicals';
+} from '../../src/screener/analytics/technicals.js';
 
 function buildUptrendBars(count: number, startPrice = 500): EodBarInput[] {
   const bars: EodBarInput[] = [];

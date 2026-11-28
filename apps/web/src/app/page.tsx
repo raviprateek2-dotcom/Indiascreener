@@ -50,7 +50,7 @@ export default function HomePage() {
       type: 'Bulk deal' as const,
       date: d.deal_date.slice(0, 10),
       symbol: d.symbol,
-      text: `${d.client_name} · ${d.deal_type} ₹${formatNumber(d.value_cr, grouping)} Cr`,
+      text: `${d.client_name.replace(/\s+\.\s*/g, '. ').replace(/\s+/g, ' ').trim()} · ${d.deal_type} ₹${formatNumber(d.value_cr, grouping)} Cr`,
     })),
   ];
   const feedRows = (feedFilter === 'All' ? allFeedRows : allFeedRows.filter((r) => r.type === feedFilter)).slice(0, 6);

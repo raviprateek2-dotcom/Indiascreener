@@ -6,7 +6,7 @@ import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAppSettings } from '@/components/Providers';
-import { formatNumber } from '@/lib/format';
+import { buildCsv, formatNumber } from '@/lib/format';
 import { DataTable, EmptyState, ErrorState, Skeleton, Tag } from '@/components/Primitives';
 
 export default function SavedScreenDetailPage() {
@@ -19,10 +19,31 @@ export default function SavedScreenDetailPage() {
     queryKey: ['screen-run', screen?.formula],
     queryFn: () => api.runScreenQuery(screen!.formula),
     enabled: Boolean(screen?.formula),
+    retry: false,
   });
 
+  const exportCsv = () => {
+    if (!runQ.data?.results.length || !screen) return;
+    const csv = buildCsv(
+      ['Symbol', 'Company', 'Price', 'Market Cap Cr', 'P/E', 'ROCE %'],
+      runQ.data.results.map((r) => [r.symbol, r.name, r.current_price, r.market_cap, r.pe_ratio, r.roce]),
+    );
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `screen-${screen.id}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   if (savedQ.isLoading) {
-    return <div className="container" style={{ paddingTop: 32 }}><Skeleton height={200} /></div>;
+    return (
+      <div className="container" style={{ paddingTop: 32, display: 'grid', gap: 12 }}>
+        <p style={{ color: 'var(--muted)', margin: 0 }}>Loading saved screen...</p>
+        <Skeleton height={200} />
+      </div>
+    );
   }
 
   if (!screen) {
@@ -39,12 +60,36 @@ export default function SavedScreenDetailPage() {
 
   return (
     <div className="container" style={{ paddingTop: 32, paddingBottom: 48 }}>
-      <Tag>Saved Screen #{screen.id}</Tag>
-      <h1 className="serif-title" style={{ fontSize: 32, margin: '8px 0' }}>{screen.name}</h1>
-      <p className="mono" style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 20 }}>{screen.formula}</p>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
+        <div>
+          <Tag>Saved Screen #{screen.id}</Tag>
+          <h1 className="serif-title" style={{ fontSize: 32, margin: '8px 0' }}>{screen.name}</h1>
+          <p className="mono" style={{ fontSize: 13, color: 'var(--muted)', margin: 0 }}>{screen.formula}</p>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <Link href={`/screens?formula=${encodeURIComponent(screen.formula)}`} className="btn btn-primary btn-sm">
+            Edit in Screener →
+          </Link>
+          {runQ.data && runQ.data.results.length > 0 && (
+            <button type="button" className="btn btn-sm" onClick={exportCsv}>
+              Download CSV
+            </button>
+          )}
+        </div>
+      </div>
+
+      {runQ.data && (
+        <p style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 12 }}>
+          Showing {runQ.data.results.length}
+          {runQ.data.total && runQ.data.total > runQ.data.results.length ? ` of ${runQ.data.total} total matches` : ' matches'}
+        </p>
+      )}
 
       {runQ.isLoading ? (
-        <Skeleton height={240} />
+        <div style={{ display: 'grid', gap: 10 }}>
+          <p style={{ color: 'var(--muted)', margin: 0 }}>Evaluating formula across 4,900+ companies...</p>
+          <Skeleton height={240} />
+        </div>
       ) : runQ.isError ? (
         <ErrorState message={runQ.error.message} onRetry={() => runQ.refetch()} />
       ) : !runQ.data || runQ.data.results.length === 0 ? (

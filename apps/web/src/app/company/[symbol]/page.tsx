@@ -109,6 +109,7 @@ export default function CompanyDetailPage() {
         ttmRatios={ttm}
         priceHistory={data.priceHistory || []}
         isFinancialSector={isFinancialSector}
+        hasAnnualStatements={(data.annualStatements || []).length > 0}
       />
 
       {/* 5. Peer Comparison with Current Highlight & Median Row */}
@@ -159,6 +160,7 @@ export default function CompanyDetailPage() {
             }
             source={c.data_source || 'NSE / BSE XBRL & Bhavcopy'}
             asOf={asOf}
+            isFinancialSector={isFinancialSector}
           />
           <OperatingMarginAndDupont
             symbol={symbol}

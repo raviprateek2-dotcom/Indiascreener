@@ -28,9 +28,10 @@ export function CompanyDocumentsAndInfo({
     const annual: Array<Record<string, any>> = [];
     const exchange: Array<Record<string, any>> = [];
     for (const d of documents || []) {
-      const cat = String(d.doc_type || d.category || d.title || '').toLowerCase();
-      if (/result|quarter|financial/i.test(cat)) results.push(d);
-      else if (/annual/i.test(cat)) annual.push(d);
+      const title = String(d.title || '').toLowerCase();
+      const docType = String(d.doc_type || d.category || '').toLowerCase();
+      if (/annual\s*report/i.test(title)) annual.push(d);
+      else if (/result|quarter|integrated\s*filing/i.test(title) || /result/i.test(docType)) results.push(d);
       else exchange.push(d);
     }
     return { all: documents || [], results, annual, exchange };

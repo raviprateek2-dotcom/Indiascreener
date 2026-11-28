@@ -78,6 +78,9 @@ main .utility-link:hover { opacity: 0.85; }
 /* Header & 5-Item MegaMenu */
 .site-header { background: linear-gradient(135deg, rgba(11, 18, 32, 0.96) 0%, rgba(15, 118, 110, 0.90) 100%); border-bottom: 1px solid rgba(45, 212, 191, 0.30); position: sticky; top: 0; z-index: 100; }
 .header-inner { max-width: 1320px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; justify-content: center; gap: 28px; position: relative; }
+@media (min-width: 961px) {
+  .mobile-nav-btn { display: none; }
+}
 @media (max-width: 960px) {
   .header-inner { justify-content: space-between; }
 }
@@ -246,6 +249,9 @@ main .utility-link:hover { opacity: 0.85; }
 .data-table-compact th, .data-table-compact td { padding: 6px 8px; font-size: 12px; }
 .data-table tbody tr:hover { background: var(--surface); }
 
+.data-table a { color: var(--accent); text-decoration: none; }
+.data-table a:hover { text-decoration: underline; }
+.pricing-card { display: flex; flex-direction: column; justify-content: space-between; }
 .val-pos { color: var(--positive); font-weight: 600; }
 .val-neg { color: var(--negative); font-weight: 600; }
 

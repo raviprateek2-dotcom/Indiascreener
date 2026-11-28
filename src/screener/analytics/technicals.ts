@@ -447,9 +447,11 @@ export function computeCompositeScorecard(params: {
   forensicScorecard: Record<string, any>;
   technicals: TechnicalSummary;
   isFinancialSector: boolean;
+  hasAnnualHistory?: boolean;
   asOf: string | null;
 }): CompositeScorecard {
   const { ttmRatios, shareholding, forensicScorecard, technicals, isFinancialSector, asOf } = params;
+  const hasAnnualHistory = params.hasAnnualHistory ?? true;
 
   const avgCategory = (
     key: ScorecardCategory['key'],
@@ -492,10 +494,10 @@ export function computeCompositeScorecard(params: {
     divYield !== null ? scoreLinear(divYield, 0, 3) : null,
   ];
 
-  const sales3y = toNum(ttmRatios.sales_growth_3yr);
-  const sales5y = toNum(ttmRatios.sales_growth_5yr);
-  const profit3y = toNum(ttmRatios.profit_growth_3yr);
-  const profit5y = toNum(ttmRatios.profit_growth_5yr);
+  const sales3y = hasAnnualHistory ? toNum(ttmRatios.sales_growth_3yr) : null;
+  const sales5y = hasAnnualHistory ? toNum(ttmRatios.sales_growth_5yr) : null;
+  const profit3y = hasAnnualHistory ? toNum(ttmRatios.profit_growth_3yr) : null;
+  const profit5y = hasAnnualHistory ? toNum(ttmRatios.profit_growth_5yr) : null;
   const growthSignals: Array<number | null> = [
     sales3y !== null ? scoreLinear(sales3y, 0, 22) : null,
     sales5y !== null ? scoreLinear(sales5y, 0, 20) : null,
@@ -583,16 +585,25 @@ function calcCagr(latest: number | null, earlier: number | null, years: number):
   return round2((Math.pow(latest / earlier, 1 / years) - 1) * 100);
 }
 
+function toIsoDate(raw: unknown): string {
+  if (!raw) return '';
+  if (raw instanceof Date) return raw.toISOString().slice(0, 10);
+  const s = String(raw).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const parsed = new Date(s);
+  return Number.isNaN(parsed.getTime()) ? s.slice(0, 10) : parsed.toISOString().slice(0, 10);
+}
+
 export function computeGrowthRates(params: {
   annualStatements: Array<Record<string, any>>;
   quarterlyStatements: Array<Record<string, any>>;
   isFinancialSector: boolean;
 }): GrowthSummary {
   const annuals = [...(params.annualStatements || [])].sort((a, b) =>
-    String(a.period_end || '').localeCompare(String(b.period_end || '')),
+    toIsoDate(a.period_end).localeCompare(toIsoDate(b.period_end)),
   );
   const quarters = [...(params.quarterlyStatements || [])].sort((a, b) =>
-    String(a.period_end || '').localeCompare(String(b.period_end || '')),
+    toIsoDate(a.period_end).localeCompare(toIsoDate(b.period_end)),
   );
 
   const metricHorizons = (field: string, lenderDisabled = false): GrowthHorizons => {
@@ -634,7 +645,7 @@ export function computeGrowthRates(params: {
   };
 
   const annualSeries = annuals.slice(-10).map((a) => ({
-    period: String(a.period_end || '').slice(0, 7),
+    period: toIsoDate(a.period_end).slice(0, 7),
     revenue: toNum(a.sales),
     netProfit: toNum(a.net_profit),
   }));
@@ -644,9 +655,9 @@ export function computeGrowthRates(params: {
   const latestQuarter = quarters[quarters.length - 1];
 
   return {
-    latestAnnualPeriod: latestAnnual ? String(latestAnnual.period_end || '').slice(0, 10) : null,
-    prevAnnualPeriod: prevAnnual ? String(prevAnnual.period_end || '').slice(0, 10) : null,
-    latestQuarterPeriod: latestQuarter ? String(latestQuarter.period_end || '').slice(0, 10) : null,
+    latestAnnualPeriod: latestAnnual ? toIsoDate(latestAnnual.period_end) : null,
+    prevAnnualPeriod: prevAnnual ? toIsoDate(prevAnnual.period_end) : null,
+    latestQuarterPeriod: latestQuarter ? toIsoDate(latestQuarter.period_end) : null,
     revenue: metricHorizons('sales'),
     netProfit: metricHorizons('net_profit'),
     operatingCashFlow: metricHorizons('cf_operating', params.isFinancialSector),

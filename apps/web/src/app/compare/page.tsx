@@ -11,11 +11,11 @@ import { Card, EmptyState, Skeleton, Tag } from '@/components/Primitives';
 
 const METRIC_ROWS: Array<{
   label: string;
-  better: 'high' | 'low';
+  better: 'high' | 'low' | 'none';
   get: (d: any) => number | null;
   fmt: (v: number | null, grouping: 'en-IN' | 'en-US') => string;
 }> = [
-  { label: 'Current Price (₹)', better: 'high', get: (d) => Number(d.company?.current_price) || null, fmt: (v, g) => (v != null ? `₹ ${formatNumber(v, g)}` : '—') },
+  { label: 'Current Price (₹)', better: 'none', get: (d) => Number(d.company?.current_price) || null, fmt: (v, g) => (v != null ? `₹ ${formatNumber(v, g)}` : '—') },
   { label: 'Market Cap (Cr)', better: 'high', get: (d) => Number(d.company?.market_cap) || null, fmt: (v, g) => formatCurrencyCr(v, g) },
   { label: 'Stock P/E', better: 'low', get: (d) => (d.ttmRatios?.pe_ratio > 0 ? Number(d.ttmRatios.pe_ratio) : null), fmt: (v) => (v != null ? v.toFixed(2) : 'N/M') },
   { label: 'Price to Book', better: 'low', get: (d) => (d.ttmRatios?.price_to_book > 0 ? Number(d.ttmRatios.price_to_book) : null), fmt: (v) => (v != null ? v.toFixed(2) : '—') },
@@ -82,7 +82,10 @@ function CompareInner() {
       {symbols.length === 0 ? (
         <EmptyState title="No companies selected" message="Enter 2–4 comma-separated NSE/BSE symbols above." />
       ) : queries.some((q) => q.isLoading) ? (
-        <Skeleton height={300} />
+        <div style={{ display: 'grid', gap: 10 }}>
+          <p style={{ color: 'var(--muted)', margin: 0 }}>Loading comparison for {symbols.join(', ')}...</p>
+          <Skeleton height={300} />
+        </div>
       ) : (
         <div className="table-scroll">
           <table className="data-table">
@@ -91,7 +94,24 @@ function CompareInner() {
                 <th scope="col">Metric</th>
                 {loaded.map((item) => (
                   <th key={item.sym} scope="col">
-                    <Link href={`/company/${item.sym}`} className="mono">{item.sym}</Link>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                      <Link href={`/company/${item.sym}`} className="mono">{item.sym}</Link>
+                      {symbols.length > 1 && (
+                        <button
+                          type="button"
+                          className="btn-chip"
+                          style={{ padding: '2px 7px', fontSize: 11 }}
+                          aria-label={`Remove ${item.sym}`}
+                          onClick={() => {
+                            const remaining = symbols.filter((s) => s !== item.sym).join(',');
+                            setDraft(remaining);
+                            router.push(`/compare?symbols=${encodeURIComponent(remaining)}`);
+                          }}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
                     {item.data?.company?.sector && (
                       <div style={{ fontSize: 11, fontWeight: 400, color: 'var(--muted)' }}>{item.data.company.sector}</div>
                     )}
@@ -103,8 +123,8 @@ function CompareInner() {
               {METRIC_ROWS.map((row) => {
                 const vals = loaded.map((item) => (item.data ? row.get(item.data) : null));
                 const valid = vals.filter((v): v is number => v !== null && Number.isFinite(v));
-                const best = valid.length >= 2 ? (row.better === 'high' ? Math.max(...valid) : Math.min(...valid)) : null;
-                const worst = valid.length >= 2 ? (row.better === 'high' ? Math.min(...valid) : Math.max(...valid)) : null;
+                const best = row.better !== 'none' && valid.length >= 2 ? (row.better === 'high' ? Math.max(...valid) : Math.min(...valid)) : null;
+                const worst = row.better !== 'none' && valid.length >= 2 ? (row.better === 'high' ? Math.min(...valid) : Math.max(...valid)) : null;
                 return (
                   <tr key={row.label}>
                     <th scope="row" style={{ textAlign: 'left', fontWeight: 600 }}>{row.label}</th>

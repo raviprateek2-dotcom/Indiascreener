@@ -99,6 +99,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         setCmdOpen((v) => !v);
       } else if (e.key === 'Escape') {
         setCmdOpen(false);
+        setConsentOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -110,7 +111,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     queryFn: api.getStatus,
   });
 
-  const asOf = statusData?.datasets?.prices?.as_of || statusData?.generated_at?.slice(0, 10) || 'EOD';
+  const asOf = statusData?.datasets?.prices?.as_of || 'Syncing';
   const overall = statusData?.overall_status || 'FRESH';
 
   return (
@@ -237,14 +238,35 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         {consentOpen && (
-          <div className="container" style={{ marginTop: 8 }}>
-            <div className="banner">
-              <span>
-                <strong>Privacy &amp; DPDP Act (2023):</strong> Indiscreener stores only your theme and number-grouping preferences locally.
-              </span>
-              <button type="button" className="btn btn-sm" onClick={() => setConsentOpen(false)}>
-                Dismiss
-              </button>
+          <div
+            className="cmd-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Cookie and DPDP Preferences"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setConsentOpen(false);
+            }}
+          >
+            <div className="cmd-modal card" style={{ maxWidth: 540 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <strong className="serif-title" style={{ fontSize: 18 }}>
+                  Cookie &amp; DPDP Act (2023) Preferences
+                </strong>
+                <button type="button" className="btn btn-sm" onClick={() => setConsentOpen(false)} aria-label="Close privacy preferences">
+                  Esc
+                </button>
+              </div>
+              <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+                Indiscreener uses strictly essential local storage only for your color theme, number-grouping preference (IN/INTL), and local watchlist. Zero third-party ad trackers or analytics cookies are set.
+              </p>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <Link href="/legal" className="btn btn-sm" onClick={() => setConsentOpen(false)}>
+                  Read DPDP Policy
+                </Link>
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => setConsentOpen(false)}>
+                  Save &amp; Close
+                </button>
+              </div>
             </div>
           </div>
         )}

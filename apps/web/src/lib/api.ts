@@ -27,7 +27,14 @@ async function fetchValidated<T>(path: string, schema: z.ZodType<T>, init?: Requ
       const retryAfter = res.headers.get('Retry-After') || '30';
       throw new Error(`Rate limited on ${path} — please retry in ${retryAfter}s.`);
     }
-    throw new Error(`API ${path} failed with HTTP ${res.status}`);
+    let detail = '';
+    try {
+      const errBody = await res.json();
+      detail = errBody?.error || errBody?.message || '';
+    } catch {
+      // ignore non-JSON error bodies
+    }
+    throw new Error(detail ? `${detail} (HTTP ${res.status})` : `API ${path} failed with HTTP ${res.status}`);
   }
   const json = await res.json();
   const parsed = schema.safeParse(json);

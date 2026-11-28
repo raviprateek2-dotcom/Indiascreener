@@ -777,19 +777,28 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
   const coverageStatus = coverageReasons.length === 0 ? 'Verified' : 'Limited data';
   const coverageReason = coverageReasons.length === 0 ? 'Backed by EOD Bhavcopy, XBRL & NSE SHP' : coverageReasons.join(' · ');
 
+  const hasAnnualHistory = annualsRes.rows.length >= 2;
+
   // 16. Generate Automated Pros & Cons (X-Ray Checklist) with SEBI disclaimer
   const prosAndCons = generateProsAndCons({
-    debtToEquity: ttmRatios.debt_to_equity ? parseFloat(ttmRatios.debt_to_equity) : null,
-    profitGrowth5Yr: ttmRatios.profit_growth_5yr ? parseFloat(ttmRatios.profit_growth_5yr) : null,
-    salesGrowth5Yr: ttmRatios.sales_growth_5yr ? parseFloat(ttmRatios.sales_growth_5yr) : null,
+    debtToEquity: !isFinancialSector && ttmRatios.debt_to_equity ? parseFloat(ttmRatios.debt_to_equity) : null,
+    profitGrowth5Yr: hasAnnualHistory && ttmRatios.profit_growth_5yr ? parseFloat(ttmRatios.profit_growth_5yr) : null,
+    salesGrowth5Yr: hasAnnualHistory && ttmRatios.sales_growth_5yr ? parseFloat(ttmRatios.sales_growth_5yr) : null,
     roe: ttmRatios.roe ? parseFloat(ttmRatios.roe) : null,
-    roce: ttmRatios.roce ? parseFloat(ttmRatios.roce) : null,
+    roce: !isFinancialSector && ttmRatios.roce ? parseFloat(ttmRatios.roce) : null,
     priceToBook: ttmRatios.price_to_book ? parseFloat(ttmRatios.price_to_book) : null,
     opmPercent: ttmRatios.opm_percent ? parseFloat(ttmRatios.opm_percent) : null,
     promoterHolding: latestSh ? parseFloat(latestSh.promoter_holding) : null,
     promoterPledged: latestSh ? parseFloat(latestSh.promoter_pledged) : null,
     promoterHoldingChange: shChange,
   });
+
+  if ((ttmRatios.eps === null || ttmRatios.eps === undefined) && authoritativePrice > 0 && parseFloat(ttmRatios.pe_ratio) > 0) {
+    ttmRatios.eps = (authoritativePrice / parseFloat(ttmRatios.pe_ratio)).toFixed(2);
+  }
+  if (!hasAnnualHistory && forensicScorecard) {
+    forensicScorecard.beneishMScore = null;
+  }
 
   const technicals = computeTechnicalSummary(priceRes.rows);
   const scorecard = computeCompositeScorecard({
@@ -798,6 +807,7 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
     forensicScorecard,
     technicals,
     isFinancialSector,
+    hasAnnualHistory,
     asOf: normalizedAsOf || null,
   });
   const growth = computeGrowthRates({

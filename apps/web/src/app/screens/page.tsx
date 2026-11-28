@@ -32,6 +32,7 @@ function ScreensInner() {
   const runQ = useQuery({
     queryKey: ['screen-run', urlFormula],
     queryFn: () => api.runScreenQuery(urlFormula),
+    retry: false,
   });
 
   const handleRun = (e: React.FormEvent) => {
@@ -124,7 +125,7 @@ function ScreensInner() {
       {savedQ.data && savedQ.data.length > 0 && (
         <section className="section-gap">
           <h2 className="serif-title" style={{ fontSize: 20, marginBottom: 12 }}>Saved Screens</h2>
-          <div className="grid-auto">
+          <div className="grid-3">
             {savedQ.data.slice(0, 6).map((s) => (
               <Link
                 key={s.id}
@@ -143,7 +144,10 @@ function ScreensInner() {
 
       <section className="section-gap">
         <h2 className="serif-title" style={{ fontSize: 20, marginBottom: 12 }}>
-          Results {runQ.data ? `(${runQ.data.results.length})` : ''}
+          Results{' '}
+          {runQ.data
+            ? `(${runQ.data.results.length}${runQ.data.total && runQ.data.total > runQ.data.results.length ? ` of ${runQ.data.total} matches` : ''})`
+            : ''}
           {runQ.data?.excludedCount ? (
             <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--muted)', marginLeft: 10 }}>
               ({runQ.data.excludedCount} inactive/limited-data companies excluded)

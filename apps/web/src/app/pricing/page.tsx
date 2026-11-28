@@ -64,16 +64,20 @@ export default function PricingPage() {
 
       <div className="grid-3">
         {PLANS.map((plan) => (
-          <Card key={plan.name} surface>
-            <Tag>{plan.name}</Tag>
-            <div className="mono" style={{ fontSize: 26, fontWeight: 700, margin: '10px 0 6px' }}>{plan.price}</div>
-            <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 14px' }}>{plan.desc}</p>
-            <ul style={{ paddingLeft: 18, margin: '0 0 16px', fontSize: 13, lineHeight: 1.7 }}>
-              {plan.features.map((f) => (
-                <li key={f}>{f}</li>
-              ))}
-            </ul>
-            <Link href={plan.href} className="btn btn-primary">{plan.cta} →</Link>
+          <Card key={plan.name} surface className="pricing-card">
+            <div>
+              <Tag>{plan.name}</Tag>
+              <div className="mono" style={{ fontSize: 26, fontWeight: 700, margin: '10px 0 6px' }}>{plan.price}</div>
+              <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 14px' }}>{plan.desc}</p>
+              <ul style={{ paddingLeft: 18, margin: '0 0 16px', fontSize: 13, lineHeight: 1.7 }}>
+                {plan.features.map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <Link href={plan.href} className="btn btn-primary">{plan.cta} →</Link>
+            </div>
           </Card>
         ))}
       </div>

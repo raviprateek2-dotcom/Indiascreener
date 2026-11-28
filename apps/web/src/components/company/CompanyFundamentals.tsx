@@ -10,11 +10,13 @@ export function CompanyFundamentals({
   ttmRatios,
   priceHistory,
   isFinancialSector,
+  hasAnnualStatements = true,
 }: {
   company: Record<string, any>;
   ttmRatios: Record<string, any>;
   priceHistory: Array<Record<string, any>>;
   isFinancialSector: boolean;
+  hasAnnualStatements?: boolean;
 }) {
   const { grouping } = useAppSettings();
 
@@ -68,7 +70,9 @@ export function CompanyFundamentals({
         <div>
           <div className="fund-label">Book Value</div>
           <div className="fund-hero-val mono num">
-            {bookValue !== null && bookValue !== undefined ? `₹${formatNumber(bookValue, grouping, 2)}` : '—'}
+            {bookValue !== null && bookValue !== undefined && (Number(bookValue) > 0 || hasAnnualStatements)
+              ? `₹${formatNumber(bookValue, grouping, 2)}`
+              : '—'}
           </div>
         </div>
       </div>

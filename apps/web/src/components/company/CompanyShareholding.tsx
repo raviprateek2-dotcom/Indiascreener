@@ -204,7 +204,7 @@ export function CompanyShareholding({
           </svg>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
             <span>{String(asc[0]?.quarter_end || '').slice(0, 10)}</span>
-            <span>{String(latest?.quarter_end || '').slice(0, 10)}</span>
+            {asc.length > 1 && <span>{String(latest?.quarter_end || '').slice(0, 10)}</span>}
           </div>
           {!latestHasInstSplit && (
             <p style={{ fontSize: 11, color: 'var(--muted)', marginTop: 8, marginBottom: 0 }}>
@@ -226,16 +226,28 @@ export function CompanyShareholding({
               </tr>
             </thead>
             <tbody>
-              {SERIES.map((s) => (
-                <tr key={s.key}>
-                  <td>{s.label} %</td>
-                  {asc.slice(-8).map((r) => (
-                    <td key={`${s.key}-${r.quarter_end}`} className="num mono">
-                      {r[s.key] != null ? `${Number(r[s.key]).toFixed(2)}%` : '—'}
-                    </td>
-                  ))}
-                </tr>
-              ))}
+              {SERIES.map((s) => {
+                const isSplitCol = s.key === 'fii_holding' || s.key === 'dii_holding' || s.key === 'government_holding';
+                return (
+                  <tr key={s.key}>
+                    <td>{s.label} %</td>
+                    {asc.slice(-8).map((r) => {
+                      const rowHasSplit = Number(r.fii_holding || 0) > 0 || Number(r.dii_holding || 0) > 0;
+                      const display =
+                        isSplitCol && !rowHasSplit
+                          ? 'Not split'
+                          : r[s.key] != null
+                            ? `${Number(r[s.key]).toFixed(2)}%`
+                            : '—';
+                      return (
+                        <td key={`${s.key}-${r.quarter_end}`} className="num mono">
+                          {display}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

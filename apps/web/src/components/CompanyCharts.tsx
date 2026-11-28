@@ -132,15 +132,33 @@ export function ReverseDcfInteractive({
   baseImpliedGrowth,
   source,
   asOf,
+  isFinancialSector = false,
 }: {
   symbol: string;
   marketCapCr: number;
   baseImpliedGrowth?: number | null;
   source: string;
   asOf: string;
+  isFinancialSector?: boolean;
 }) {
   const [wacc, setWacc] = useState(11.5);
   const [terminalG, setTerminalG] = useState(5.0);
+
+  if (isFinancialSector) {
+    return (
+      <Card>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+          <h3 style={{ margin: 0, fontSize: 16 }}>Reverse DCF Sensitivity ({symbol})</h3>
+          <span style={{ fontSize: 11, color: 'var(--muted)' }}>
+            Source: {source} · As of {asOf}
+          </span>
+        </div>
+        <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+          <strong>Not applicable for Banks &amp; NBFCs:</strong> Standard Free-Cash-Flow / WACC Reverse DCF is not meaningful for financial lenders because deposits and loan book changes drive cash flows. Evaluate using P/B vs. ROE instead.
+        </p>
+      </Card>
+    );
+  }
   const [years, setYears] = useState(10);
 
   const adjustedImpliedGrowth = useMemo(() => {
@@ -213,8 +231,14 @@ export function OperatingMarginAndDupont({
       source="NSE_XBRL"
       asOf={asOf}
       csvFilename={`${symbol}_margins.csv`}
-      headers={['Period', 'Sales (Cr)', 'OPM %', 'Net Profit (Cr)']}
-      rows={rows.map((r) => [r.period, r.sales, r.opm, r.netProfit])}
+      headers={['Period', 'Sales (₹ Cr)', 'OPM %', 'Net Profit (₹ Cr)', 'Net Margin %']}
+      rows={rows.map((r) => [
+        r.period,
+        r.sales.toLocaleString('en-IN'),
+        `${r.opm.toFixed(1)}%`,
+        r.netProfit.toLocaleString('en-IN'),
+        r.sales > 0 ? `${((r.netProfit / r.sales) * 100).toFixed(1)}%` : '—',
+      ])}
     >
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${rows.length}, minmax(48px, 1fr))`, gap: 10, alignItems: 'end', height: 150, paddingTop: 12 }}>
         {rows.map((r) => {

@@ -16,17 +16,24 @@ function CompaniesDirectoryInner() {
 
   const q = sp.get('q') || '';
   const sector = sp.get('sector') || 'all';
+  const capTier = sp.get('capTier') || 'all';
+  const letter = sp.get('letter') || '';
   const page = Number(sp.get('page') || '1');
   const activeOnly = sp.get('activeOnly') !== 'false';
   const sortBy = sp.get('sortBy') || 'market_cap';
   const sortOrder = sp.get('sortOrder') || 'DESC';
+  const [searchDraft, setSearchDraft] = React.useState(q);
+
+  const sectorsQ = useQuery({ queryKey: ['sectors-all'], queryFn: api.getSectors });
 
   const dirQ = useQuery({
-    queryKey: ['directory', q, sector, page, activeOnly, sortBy, sortOrder],
+    queryKey: ['directory', q, sector, capTier, letter, page, activeOnly, sortBy, sortOrder],
     queryFn: () => {
       const p = new URLSearchParams({ page: String(page), limit: '25', sortBy, sortOrder });
       if (q) p.set('q', q);
       if (sector !== 'all') p.set('sector', sector);
+      if (capTier !== 'all') p.set('capTier', capTier);
+      if (letter) p.set('letter', letter);
       if (activeOnly) p.set('activeOnly', 'true');
       return api.getDirectory(p);
     },
@@ -47,44 +54,110 @@ function CompaniesDirectoryInner() {
         URL-first directory across NSE &amp; BSE listed equities.
       </p>
 
-      <div className="card" style={{ marginBottom: 16, display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-        <input
-          type="search"
-          aria-label="Filter companies"
-          placeholder="Filter by symbol or name..."
-          defaultValue={q}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') updateParam('q', (e.target as HTMLInputElement).value.trim());
+      <div className="card" style={{ marginBottom: 16, display: 'grid', gap: 12 }}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            updateParam('q', searchDraft.trim());
           }}
-          style={{ height: 44, padding: '0 12px', border: '1px solid var(--border-strong)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text)' }}
-        />
-        <label style={{ display: 'inline-flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}>
+          style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}
+        >
           <input
-            type="checkbox"
-            checked={activeOnly}
-            onChange={(e) => updateParam('activeOnly', e.target.checked ? 'true' : 'false')}
+            type="search"
+            aria-label="Filter companies"
+            placeholder="Filter by symbol or name..."
+            value={searchDraft}
+            onChange={(e) => setSearchDraft(e.target.value)}
+            style={{ height: 40, padding: '0 12px', border: '1px solid var(--border-strong)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text)', minWidth: 220, flex: '1 1 220px' }}
           />
-          <span>Active Traded Only</span>
-        </label>
-        <select
-          aria-label="Sort by metric"
-          value={sortBy}
-          onChange={(e) => updateParam('sortBy', e.target.value)}
-          style={{ height: 44, padding: '0 10px', border: '1px solid var(--border-strong)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text)' }}
-        >
-          <option value="market_cap">Sort: Market Cap</option>
-          <option value="current_price">Sort: Price</option>
-          <option value="pe_ratio">Sort: P/E Ratio</option>
-          <option value="roce">Sort: ROCE %</option>
-        </select>
-        <button
-          type="button"
-          className="btn btn-sm"
-          onClick={() => updateParam('sortOrder', sortOrder === 'DESC' ? 'ASC' : 'DESC')}
-        >
-          {sortOrder === 'DESC' ? '↓ High–Low' : '↑ Low–High'}
-        </button>
-        {dirQ.data && <span className="mono" style={{ marginLeft: 'auto', fontSize: 13 }}>{formatNumber(dirQ.data.total, grouping)} companies</span>}
+          <button type="submit" className="btn btn-primary btn-sm" style={{ height: 40 }}>
+            Filter
+          </button>
+
+          <select
+            aria-label="Filter by sector"
+            value={sector}
+            onChange={(e) => updateParam('sector', e.target.value)}
+            style={{ height: 40, padding: '0 10px', border: '1px solid var(--border-strong)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text)' }}
+          >
+            <option value="all">All Sectors</option>
+            {(sectorsQ.data || []).map((s) => (
+              <option key={s.sector} value={s.sector}>
+                {s.sector} ({s.company_count})
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by market cap tier"
+            value={capTier}
+            onChange={(e) => updateParam('capTier', e.target.value)}
+            style={{ height: 40, padding: '0 10px', border: '1px solid var(--border-strong)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text)' }}
+          >
+            <option value="all">All Cap Tiers</option>
+            <option value="large">Large Cap (≥ ₹20,000 Cr)</option>
+            <option value="mid">Mid Cap (₹5,000–20,000 Cr)</option>
+            <option value="small">Small Cap (₹500–5,000 Cr)</option>
+            <option value="micro">Micro Cap (&lt; ₹500 Cr)</option>
+          </select>
+
+          <select
+            aria-label="Sort by metric"
+            value={sortBy}
+            onChange={(e) => updateParam('sortBy', e.target.value)}
+            style={{ height: 40, padding: '0 10px', border: '1px solid var(--border-strong)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text)' }}
+          >
+            <option value="market_cap">Sort: Market Cap</option>
+            <option value="current_price">Sort: Price</option>
+            <option value="pe_ratio">Sort: P/E Ratio</option>
+            <option value="roce">Sort: ROCE %</option>
+          </select>
+
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ height: 40 }}
+            onClick={() => updateParam('sortOrder', sortOrder === 'DESC' ? 'ASC' : 'DESC')}
+          >
+            {sortOrder === 'DESC' ? '↓ High–Low' : '↑ Low–High'}
+          </button>
+
+          <label style={{ display: 'inline-flex', gap: 6, alignItems: 'center', cursor: 'pointer', fontSize: 13 }}>
+            <input
+              type="checkbox"
+              checked={activeOnly}
+              onChange={(e) => updateParam('activeOnly', e.target.checked ? 'true' : 'false')}
+            />
+            <span>Active Only</span>
+          </label>
+
+          {dirQ.data && (
+            <span className="mono" style={{ marginLeft: 'auto', fontSize: 13 }}>
+              {formatNumber(dirQ.data.total, grouping)} {dirQ.data.total === 1 ? 'company' : 'companies'}
+            </span>
+          )}
+        </form>
+
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }} aria-label="Filter by starting letter">
+          <button
+            type="button"
+            className={`btn-chip ${!letter ? 'active' : ''}`}
+            onClick={() => updateParam('letter', '')}
+          >
+            All
+          </button>
+          {'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((ch) => (
+            <button
+              key={ch}
+              type="button"
+              className={`btn-chip ${letter === ch ? 'active' : ''}`}
+              style={{ padding: '4px 8px' }}
+              onClick={() => updateParam('letter', letter === ch ? '' : ch)}
+            >
+              {ch}
+            </button>
+          ))}
+        </div>
       </div>
 
       {dirQ.isLoading ? (

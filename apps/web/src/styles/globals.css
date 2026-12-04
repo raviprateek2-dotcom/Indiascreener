@@ -64,7 +64,9 @@ body::before {
 .mono, .num, table { font-variant-numeric: tabular-nums; }
 .mono { font-family: var(--font-mono); }
 
-.container { max-width: 1320px; margin: 0 auto; padding: 0 24px; }
+.container { max-width: 1320px; width: 100%; margin: 0 auto; padding: 0 24px; }
+.container > *, .grid-2 > *, .grid-3 > *, .grid-auto > * { min-width: 0; }
+.card { min-width: 0; max-width: 100%; }
 
 /* Utility Bar */
 .utility-bar { background: linear-gradient(90deg, #0B1220 0%, #0D4F4A 100%); border-bottom: 1px solid rgba(45, 212, 191, 0.22); font-size: 12px; color: #E2E8F0; }
@@ -296,7 +298,7 @@ main .utility-link:hover { opacity: 0.85; }
   scroll-margin-top: 126px;
 }
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
-.table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--bg); }
+.table-wrap { width: 100%; max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--bg); }
 .state-box { padding: 28px; text-align: center; color: var(--muted); font-size: 13px; border: 1px dashed var(--border-strong); border-radius: var(--radius-card); }
 
 .card {

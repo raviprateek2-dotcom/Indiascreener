@@ -131,11 +131,13 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
       const bal: Array<Record<string, any>> = Array.isArray(map.BAL) ? map.BAL : [];
       const cas: Array<Record<string, any>> = Array.isArray(map.CAS) ? map.CAS : [];
 
-      sales = pickLineItem(inc, [/^Total\s*Revenue$/i, /Total\s*Revenue/i, /Interest\s*Income\s*Bank/i, /Net\s*Interest\s*Income/i, /^Revenue$/i, /^Sales/i]);
-      expenses = pickLineItem(inc, [/^Total\s*Operating\s*Expense$/i, /Non.?Interest\s*Expense\s*Bank/i, /Operating\s*Expense/i, /^Expenses$/i]);
-      operatingProfit = pickLineItem(inc, [/^Operating\s*Income$/i, /^Operating\s*Profit$/i, /Net\s*Interest\s*Inc\s*After\s*Loan\s*Loss\s*Prov/i, /^EBITDA$/i]);
-      otherIncome = pickLineItem(inc, [/Non.?Interest\s*Income\s*Bank/i, /^Other\s*Income$/i]);
-      interest = pickLineItem(inc, [/Total\s*Interest\s*Expense/i, /Interest\s*Expense/i, /^Interest$/i]);
+      sales = pickLineItem(inc, [/^Total\s*Revenue$/i, /^Interest\s*Income\s*Bank$/i, /^Net\s*Interest\s*Income$/i, /^Revenue$/i, /^Sales$/i]);
+      expenses = pickLineItem(inc, [/^Total\s*Operating\s*Expense$/i, /^Non.?Interest\s*Expense\s*Bank$/i, /^Operating\s*Expense$/i, /^Expenses$/i]);
+      if (expenses !== null && expenses < 0) expenses = Math.abs(expenses);
+      operatingProfit = pickLineItem(inc, [/^Operating\s*Income$/i, /^Operating\s*Profit$/i, /^Net\s*Interest\s*Inc\s*After\s*Loan\s*Loss\s*Prov$/i, /^EBITDA$/i]);
+      otherIncome = pickLineItem(inc, [/^Non.?Interest\s*Income\s*Bank$/i, /^Other\s*Income$/i]);
+      interest = pickLineItem(inc, [/^Total\s*Interest\s*Expense$/i, /^Interest\s*Expense$/i, /^Interest$/i]);
+      if (interest !== null && interest < 0) interest = Math.abs(interest);
       depreciation = pickLineItem(inc, [/Depreciation/i]);
       pbt = pickLineItem(inc, [/Net\s*Income\s*Before\s*Taxes/i, /Income\s*Before\s*Tax/i, /Profit\s*Before\s*Tax/i, /^PBT$/i]);
       netProfit = pickLineItem(inc, [/^Net\s*Income\s*After\s*Taxes$/i, /^Diluted\s*Net\s*Income$/i, /^Net\s*Income$/i, /^Net\s*Profit$/i]);
@@ -428,8 +430,10 @@ export async function syncCompanyFromIndianApi(
   }
 
   let documentsInserted = 0;
+  // Remove any previously inserted relative-path URLs that cannot resolve externally
+  await pool.query(`DELETE FROM documents_and_filings WHERE company_id = $1 AND url NOT LIKE 'http%'`, [company.id]);
   for (const n of parsed.news) {
-    if (!n.url) continue;
+    if (!n.url || !/^https?:\/\//i.test(n.url)) continue;
     const existing = await pool.query(`SELECT 1 FROM documents_and_filings WHERE company_id = $1 AND url = $2 LIMIT 1`, [
       company.id,
       n.url,

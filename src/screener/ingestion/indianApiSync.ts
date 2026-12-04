@@ -296,6 +296,8 @@ export async function syncCompanyFromIndianApi(
   const parsed = parseIndianApiPayload(payload);
 
   if (options.probeOnly) {
+    const firstFin = Array.isArray(payload.financials) ? payload.financials[0] : null;
+    const firstInc = Array.isArray(firstFin?.stockFinancialMap?.INC) ? firstFin.stockFinancialMap.INC.slice(0, 12) : [];
     return {
       symbol: cleanSym,
       companyId: company.id,
@@ -308,7 +310,16 @@ export async function syncCompanyFromIndianApi(
       companyUpdated: false,
       sampleFinancialKeys: parsed.sampleFinancialKeys,
       sampleShareholdingKeys: parsed.sampleShareholdingKeys,
-    };
+      ...(firstFin ? {
+        debugFirstFin: {
+          Type: firstFin.Type,
+          FiscalYear: firstFin.FiscalYear,
+          EndDate: firstFin.EndDate,
+          StatementDate: firstFin.StatementDate,
+          incSample: firstInc,
+        },
+      } : {}),
+    } as IndianApiSyncResult;
   }
 
   let companyUpdated = false;

@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { useAppSettings } from '@/components/Providers';
-import { Card } from '@/components/Primitives';
+import { Card, Sparkline } from '@/components/Primitives';
 import { buildCsv, formatNumber } from '@/lib/format';
 
 interface RowSpec {
@@ -99,6 +99,7 @@ function StatementTable({
           <thead>
             <tr>
               <th className="sticky-col">PARTICULARS</th>
+              <th>Trend</th>
               {ordered.map((s, idx) => (
                 <th
                   key={showReportedPeriods ? periodLabel(s) : String(s.period_end || idx)}
@@ -110,10 +111,20 @@ function StatementTable({
             </tr>
           </thead>
           <tbody>
-            {visibleRows.map((row) => (
-              <tr key={row.key} className={row.isBold ? 'fin-bold-row' : undefined}>
-                <td className="sticky-col">{row.label}</td>
-                {ordered.map((st, idx) => {
+            {visibleRows.map((row) => {
+              const trendPts = ordered
+                .map((st) => Number(st[row.key]))
+                .filter((n) => Number.isFinite(n));
+              return (
+                <tr key={row.key} className={row.isBold ? 'fin-bold-row' : undefined}>
+                  <td className="sticky-col">{row.label}</td>
+                  <td>
+                    <Sparkline
+                      points={trendPts}
+                      color={trendPts.length >= 2 && trendPts[trendPts.length - 1]! >= trendPts[0]! ? 'var(--positive)' : 'var(--chart-1)'}
+                    />
+                  </td>
+                  {ordered.map((st, idx) => {
                   const raw = st[row.key];
                   const val = raw !== null && raw !== undefined && raw !== '' ? Number(raw) : null;
                   let display = '—';
@@ -142,8 +153,9 @@ function StatementTable({
                     </td>
                   );
                 })}
-              </tr>
-            ))}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

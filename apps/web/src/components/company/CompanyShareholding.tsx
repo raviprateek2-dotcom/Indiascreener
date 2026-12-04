@@ -115,6 +115,20 @@ export function CompanyShareholding({
         </div>
       </div>
 
+      {/* Institutional flow plain-English takeaway */}
+      {latestHasInstSplit && prevHasInstSplit && latest && prev && (
+        <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 12px', background: 'var(--surface)', padding: '8px 12px', borderRadius: 6, border: '1px solid var(--border)' }}>
+          {(() => {
+            const instDelta =
+              (Number(latest.fii_holding || 0) + Number(latest.dii_holding || 0)) -
+              (Number(prev.fii_holding || 0) + Number(prev.dii_holding || 0));
+            const verb = instDelta > 0.01 ? 'increased' : instDelta < -0.01 ? 'trimmed' : 'held steady';
+            const signed = instDelta >= 0 ? `+${instDelta.toFixed(2)}` : instDelta.toFixed(2);
+            return `Institutional investors (FII + DII) ${verb} combined stake by ${signed} pp in ${String(latest.quarter_end || '').slice(0, 7)}.`;
+          })()}
+        </p>
+      )}
+
       {/* pp change pills */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
         {SERIES.map((s) => {

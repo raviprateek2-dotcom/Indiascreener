@@ -5,25 +5,29 @@ import { useAppSettings } from '@/components/Providers';
 import { formatNumber } from '@/lib/format';
 
 export const COMPANY_SECTIONS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'peers', label: 'Peers' },
-  { id: 'score', label: 'Score' },
-  { id: 'technicals', label: 'Technicals' },
-  { id: 'growth', label: 'Growth' },
-  { id: 'insights', label: 'Filings Digest' },
-  { id: 'financials', label: 'Financials' },
-  { id: 'shareholding', label: 'Shareholding' },
-  { id: 'documents', label: 'Documents' },
+  { id: 'overview', label: 'Overview', simple: true },
+  { id: 'peers', label: 'Peers', simple: true },
+  { id: 'score', label: 'Score', simple: true },
+  { id: 'technicals', label: 'Technicals', simple: false },
+  { id: 'growth', label: 'Growth', simple: true },
+  { id: 'insights', label: 'Filings Digest', simple: true },
+  { id: 'financials', label: 'Financials', simple: false },
+  { id: 'shareholding', label: 'Shareholding', simple: true },
+  { id: 'documents', label: 'Documents', simple: false },
 ] as const;
 
 export function CompanySubNav({
   symbol,
   price,
   dayPct,
+  viewMode,
+  onViewModeChange,
 }: {
   symbol: string;
   price: number | null;
   dayPct: number | null;
+  viewMode: 'simple' | 'pro';
+  onViewModeChange: (m: 'simple' | 'pro') => void;
 }) {
   const { grouping } = useAppSettings();
   const [activeId, setActiveId] = useState<string>('overview');
@@ -58,12 +62,16 @@ export function CompanySubNav({
 
     elements.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, []);
+  }, [viewMode]);
+
+  const visibleSections = viewMode === 'simple'
+    ? COMPANY_SECTIONS.filter((s) => s.simple)
+    : COMPANY_SECTIONS;
 
   return (
     <nav className="company-subnav" aria-label="Company sections">
       <div className="company-subnav-links">
-        {COMPANY_SECTIONS.map((sec) => {
+        {visibleSections.map((sec) => {
           const isActive = activeId === sec.id;
           return (
             <a
@@ -78,17 +86,38 @@ export function CompanySubNav({
         })}
       </div>
 
-      {showPinnedPrice && (
-        <div className="company-subnav-pinned mono num">
-          <strong>{symbol}</strong>
-          <span>{price !== null && price > 0 ? `₹${formatNumber(price, grouping, 2)}` : '—'}</span>
-          {dayPct !== null && (
-            <span style={{ color: dayPct >= 0 ? 'var(--positive)' : 'var(--negative)', fontWeight: 700 }}>
-              {dayPct >= 0 ? `+${dayPct.toFixed(2)}%` : `${dayPct.toFixed(2)}%`}
-            </span>
-          )}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div className="view-mode-switch" role="group" aria-label="Detail depth">
+          <button
+            type="button"
+            className={`btn-chip ${viewMode === 'simple' ? 'active' : ''}`}
+            style={{ padding: '4px 10px', fontSize: 11 }}
+            onClick={() => onViewModeChange('simple')}
+          >
+            Simple Story
+          </button>
+          <button
+            type="button"
+            className={`btn-chip ${viewMode === 'pro' ? 'active' : ''}`}
+            style={{ padding: '4px 10px', fontSize: 11 }}
+            onClick={() => onViewModeChange('pro')}
+          >
+            Pro Deep Dive
+          </button>
         </div>
-      )}
+
+        {showPinnedPrice && (
+          <div className="company-subnav-pinned mono num">
+            <strong>{symbol}</strong>
+            <span>{price !== null && price > 0 ? `₹${formatNumber(price, grouping, 2)}` : '—'}</span>
+            {dayPct !== null && (
+              <span style={{ color: dayPct >= 0 ? 'var(--positive)' : 'var(--negative)', fontWeight: 700 }}>
+                {dayPct >= 0 ? `+${dayPct.toFixed(2)}%` : `${dayPct.toFixed(2)}%`}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
     </nav>
   );
 }

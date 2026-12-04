@@ -13,11 +13,13 @@ export function CompanyDocumentsAndInfo({
   company,
   ttmRatios,
   documents,
+  peers = [],
 }: {
   symbol: string;
   company: Record<string, any>;
   ttmRatios: Record<string, any>;
   documents: Array<Record<string, any>>;
+  peers?: Array<Record<string, any>>;
 }) {
   const { grouping } = useAppSettings();
   const [docTab, setDocTab] = useState<DocTab>('all');
@@ -188,6 +190,52 @@ export function CompanyDocumentsAndInfo({
           </div>
         </div>
       </Card>
+
+      {/* Next Stock to Research (Retention Loop) */}
+      {(() => {
+        const others = (peers || []).filter((p) => String(p.symbol || '').toUpperCase() !== symbol);
+        if (others.length === 0) return null;
+        const lowestPe = [...others].filter((p) => Number(p.pe_ratio) > 0).sort((a, b) => Number(a.pe_ratio) - Number(b.pe_ratio))[0];
+        const highestRoe = [...others].filter((p) => Number(p.roe) > 0).sort((a, b) => Number(b.roe) - Number(a.roe))[0];
+        const largestMcap = [...others].filter((p) => Number(p.market_cap) > 0).sort((a, b) => Number(b.market_cap) - Number(a.market_cap))[0];
+        const picks: Array<{ badge: string; peer: Record<string, any>; metric: string }> = [];
+        const seen = new Set<string>();
+        const addPick = (badge: string, peer: Record<string, any> | undefined, metric: string) => {
+          if (!peer) return;
+          const s = String(peer.symbol || '');
+          if (!s || seen.has(s)) return;
+          seen.add(s);
+          picks.push({ badge, peer, metric });
+        };
+        addPick('Lowest P/E Peer', lowestPe, lowestPe ? `P/E ${Number(lowestPe.pe_ratio).toFixed(1)}x` : '');
+        addPick('Highest ROE Peer', highestRoe, highestRoe ? `ROE ${Number(highestRoe.roe).toFixed(1)}%` : '');
+        addPick('Sector Leader', largestMcap, largestMcap ? formatCurrencyCr(largestMcap.market_cap, grouping) : '');
+        if (picks.length === 0) return null;
+        return (
+          <Card>
+            <strong style={{ fontSize: 15, display: 'block', marginBottom: 10 }}>Next Stocks to Research in {company.sector || 'Sector'}</strong>
+            <div className="grid-3">
+              {picks.map(({ badge, peer, metric }) => (
+                <div key={String(peer.symbol)} className="next-stock-card">
+                  <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', textTransform: 'uppercase' }}>{badge}</span>
+                  <div style={{ fontWeight: 700, fontSize: 15, marginTop: 4 }}>{peer.name || peer.symbol}</div>
+                  <div className="mono num" style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
+                    {peer.symbol} · ₹{formatNumber(peer.current_price, grouping, 2)} · {metric}
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+                    <Link href={`/company/${encodeURIComponent(String(peer.symbol))}`} className="btn-chip" style={{ textDecoration: 'none' }}>
+                      Open {peer.symbol} →
+                    </Link>
+                    <Link href={`/compare?symbols=${encodeURIComponent(`${symbol},${peer.symbol}`)}`} className="btn-chip" style={{ textDecoration: 'none' }}>
+                      Compare vs {symbol}
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        );
+      })()}
 
       {/* Explore More */}
       <Card>

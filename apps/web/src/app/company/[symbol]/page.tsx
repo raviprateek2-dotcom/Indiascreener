@@ -23,6 +23,7 @@ export default function CompanyDetailPage() {
   const params = useParams<{ symbol: string }>();
   const symbol = decodeURIComponent(params?.symbol || 'TCS').toUpperCase();
   const [reporting, setReporting] = useState<'consolidated' | 'standalone'>('consolidated');
+  const [viewMode, setViewMode] = useState<'simple' | 'pro'>('pro');
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['company', symbol, reporting],
@@ -94,7 +95,13 @@ export default function CompanyDetailPage() {
       />
 
       {/* 2. Sticky Scroll-Spy Section SubNav */}
-      <CompanySubNav symbol={symbol} price={priceNum} dayPct={dayPct} />
+      <CompanySubNav
+        symbol={symbol}
+        price={priceNum}
+        dayPct={dayPct}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+      />
 
       {/* 2b. 30-Second Executive Snapshot (Retention & Quick Signal Strip) */}
       <CompanyVerdictStrip
@@ -106,6 +113,7 @@ export default function CompanyDetailPage() {
         shareholding={data.shareholding || []}
         scorecard={data.scorecard}
         technicals={data.technicals}
+        growth={data.growth}
       />
 
       {/* 3. Full-Width Interactive Price & Volume Chart */}
@@ -144,63 +152,81 @@ export default function CompanyDetailPage() {
         forensicScorecard={data.forensicScorecard}
       />
 
-      {/* 7. Technical Indicators (Computed from Real EOD priceHistory) */}
-      <CompanyTechnicals technicals={data.technicals} />
+      {/* 7. Technical Indicators (Pro Deep Dive) */}
+      {viewMode === 'pro' && <CompanyTechnicals technicals={data.technicals} />}
 
       {/* 8. Growth Rates & Multi-Year Visuals */}
       <CompanyGrowth growth={data.growth} />
 
-      {/* 9. Forensics: Reverse DCF + Operating Margin & DuPont */}
-      <section id="forensics" style={{ display: 'grid', gap: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <h2 className="serif-title" style={{ margin: 0, fontSize: 22 }}>
-            Forensic Valuation &amp; Accounting Quality
-          </h2>
-          {data.forensicScorecard?.beneishMScore != null && (
-            <Tag tone={Number(data.forensicScorecard.beneishMScore) > -1.78 ? 'warn' : 'pos'}>
-              Beneish M-Score: {Number(data.forensicScorecard.beneishMScore).toFixed(2)}
-            </Tag>
-          )}
-        </div>
-        <div className="grid-2">
-          <ReverseDcfInteractive
-            symbol={symbol}
-            marketCapCr={c.market_cap ? Number(c.market_cap) : 0}
-            baseImpliedGrowth={
-              data.reverseDcf?.implied5YrCagrPercent != null
-                ? Number(data.reverseDcf.implied5YrCagrPercent)
-                : null
-            }
-            source={c.data_source || 'NSE / BSE XBRL & Bhavcopy'}
-            asOf={asOf}
-            isFinancialSector={isFinancialSector}
-          />
-          <OperatingMarginAndDupont
-            symbol={symbol}
-            annualStatements={data.annualStatements || []}
-            roe={ttm.roe}
-            asOf={asOf}
-          />
-        </div>
-      </section>
+      {/* 9. Forensics & 10. Financials Suite (Pro Deep Dive) */}
+      {viewMode === 'pro' ? (
+        <>
+          <section id="forensics" style={{ display: 'grid', gap: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <h2 className="serif-title" style={{ margin: 0, fontSize: 22 }}>
+                Forensic Valuation &amp; Accounting Quality
+              </h2>
+              {data.forensicScorecard?.beneishMScore != null && (
+                <Tag tone={Number(data.forensicScorecard.beneishMScore) > -1.78 ? 'warn' : 'pos'}>
+                  Beneish M-Score: {Number(data.forensicScorecard.beneishMScore).toFixed(2)}
+                </Tag>
+              )}
+            </div>
+            <div className="grid-2">
+              <ReverseDcfInteractive
+                symbol={symbol}
+                marketCapCr={c.market_cap ? Number(c.market_cap) : 0}
+                baseImpliedGrowth={
+                  data.reverseDcf?.implied5YrCagrPercent != null
+                    ? Number(data.reverseDcf.implied5YrCagrPercent)
+                    : null
+                }
+                source={c.data_source || 'NSE / BSE XBRL & Bhavcopy'}
+                asOf={asOf}
+                isFinancialSector={isFinancialSector}
+              />
+              <OperatingMarginAndDupont
+                symbol={symbol}
+                annualStatements={data.annualStatements || []}
+                roe={ttm.roe}
+                asOf={asOf}
+              />
+            </div>
+          </section>
 
-      {/* 10. Financials Suite (Quarterly, P&L, Balance Sheet, Cash Flow, Ratios) */}
-      <CompanyFinancials
-        symbol={symbol}
-        quarterlyStatements={data.quarterlyStatements || []}
-        annualStatements={data.annualStatements || []}
-        cashFlowPeriods={data.cashFlowPeriods}
-      />
+          <CompanyFinancials
+            symbol={symbol}
+            quarterlyStatements={data.quarterlyStatements || []}
+            annualStatements={data.annualStatements || []}
+            cashFlowPeriods={data.cashFlowPeriods}
+          />
+        </>
+      ) : (
+        <Card>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+            <div>
+              <strong>Want Technical Pivots, Forensic Scores &amp; 10-Year Financial Tables?</strong>
+              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                Switch to Pro Deep Dive to inspect full Quarterly, P&amp;L, Balance Sheet, Cash Flow, and DuPont breakdowns.
+              </div>
+            </div>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setViewMode('pro')}>
+              Open Pro Deep Dive →
+            </button>
+          </div>
+        </Card>
+      )}
 
       {/* 11. Shareholding Pattern (pp deltas + Line Chart / Table) */}
       <CompanyShareholding symbol={symbol} shareholding={data.shareholding || []} />
 
-      {/* 12. Tabbed Documents, Dynamic FAQs, Company Info & Explore More */}
+      {/* 12. Tabbed Documents, Dynamic FAQs, Next-Stock Discovery & Explore More */}
       <CompanyDocumentsAndInfo
         symbol={symbol}
         company={c}
         ttmRatios={ttm}
         documents={data.documents || []}
+        peers={data.peers || []}
       />
 
       <Card>

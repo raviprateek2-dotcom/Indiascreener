@@ -5,6 +5,13 @@ import Link from 'next/link';
 import { useAppSettings } from '@/components/Providers';
 import { formatCurrencyCr, formatNumber, formatPercent } from '@/lib/format';
 
+function medianVal(nums: number[]): number | null {
+  const v = nums.filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
+  if (v.length === 0) return null;
+  const m = Math.floor(v.length / 2);
+  return v.length % 2 === 0 ? (v[m - 1]! + v[m]!) / 2 : v[m]!;
+}
+
 export function CompanyVerdictStrip({
   symbol,
   ttmRatios,
@@ -14,6 +21,7 @@ export function CompanyVerdictStrip({
   shareholding,
   scorecard,
   technicals,
+  growth,
 }: {
   symbol: string;
   ttmRatios: Record<string, any>;
@@ -23,6 +31,7 @@ export function CompanyVerdictStrip({
   shareholding: Array<Record<string, any>>;
   scorecard?: Record<string, any>;
   technicals?: Record<string, any>;
+  growth?: Record<string, any>;
 }) {
   const { grouping } = useAppSettings();
 
@@ -63,18 +72,52 @@ export function CompanyVerdictStrip({
       .slice(0, 3),
   ].join(',');
 
+  const peNum = Number(ttmRatios.pe_ratio);
+  const roeNum = Number(ttmRatios.roe);
+  const peerMedianPe = medianVal((peers || []).map((p) => Number(p.pe_ratio)));
+  const peDiscountPct =
+    Number.isFinite(peNum) && peNum > 0 && peerMedianPe && peerMedianPe > 0
+      ? ((peNum - peerMedianPe) / peerMedianPe) * 100
+      : null;
+
+  const cagr5yNp = typeof growth?.netProfit?.cagr5Y === 'number' ? growth.netProfit.cagr5Y : null;
   const overallScore = typeof scorecard?.overallScore === 'number' ? scorecard.overallScore : null;
   const overallRating = scorecard?.overallRating || '—';
   const techVerdict = technicals?.overall?.verdict || '—';
+
+  const storyParts: string[] = [];
+  if (Number.isFinite(peNum) && peNum > 0 && peDiscountPct !== null && peerMedianPe !== null) {
+    const absDiff = Math.abs(peDiscountPct).toFixed(0);
+    storyParts.push(
+      peDiscountPct <= -5
+        ? `Trading at ${peNum.toFixed(1)}x P/E (${absDiff}% below sector median ${peerMedianPe.toFixed(1)}x)`
+        : peDiscountPct >= 5
+          ? `Trading at ${peNum.toFixed(1)}x P/E (${absDiff}% above sector median ${peerMedianPe.toFixed(1)}x)`
+          : `Trading in line with sector median P/E (${peerMedianPe.toFixed(1)}x)`,
+    );
+  }
+  if (Number.isFinite(roeNum) && roeNum > 0) {
+    storyParts.push(`${roeNum.toFixed(1)}% ROE`);
+  }
+  if (cagr5yNp !== null) {
+    storyParts.push(`${cagr5yNp >= 0 ? '+' : ''}${cagr5yNp.toFixed(1)}% 5Y profit CAGR`);
+  }
+  if (techVerdict !== '—' && techVerdict !== 'Insufficient Data') {
+    storyParts.push(`${techVerdict.toLowerCase()} technical trend`);
+  }
+  const bottomLine =
+    storyParts.length > 0
+      ? `${storyParts.join(' · ')}.`
+      : 'End-of-day filings, technicals, and peer ratios summarized below.';
 
   return (
     <section className="verdict-strip-card" aria-label="At-a-Glance Executive Summary">
       <div className="verdict-strip-header">
         <div>
           <strong style={{ fontSize: 14 }}>30-Second Executive Snapshot</strong>
-          <span style={{ fontSize: 12, color: 'var(--muted)', marginLeft: 10 }}>
-            What moved in the latest filings &amp; EOD session
-          </span>
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 3 }}>
+            {bottomLine}
+          </div>
         </div>
         <Link href={`/compare?symbols=${encodeURIComponent(peerCompareList)}`} className="btn-chip" style={{ textDecoration: 'none' }}>
           Compare with Top Peers →
@@ -88,7 +131,15 @@ export function CompanyVerdictStrip({
             P/E {formatNumber(ttmRatios.pe_ratio, grouping, 2)}x · P/B {formatNumber(ttmRatios.price_to_book, grouping, 2)}x
           </div>
           <div className="verdict-sub">
-            Composite Score: <strong>{overallScore !== null ? `${overallScore}/100 (${overallRating})` : '—'}</strong>
+            {peDiscountPct !== null && peerMedianPe !== null ? (
+              <span>
+                Peer median P/E: <strong className="mono">{peerMedianPe.toFixed(1)}x</strong>
+              </span>
+            ) : (
+              <span>
+                Score: <strong>{overallScore !== null ? `${overallScore}/100 (${overallRating})` : '—'}</strong>
+              </span>
+            )}
           </div>
         </div>
 
@@ -130,7 +181,7 @@ export function CompanyVerdictStrip({
             )}
           </div>
           <div className="verdict-sub">
-            Technicals: <strong>{techVerdict}</strong>
+            Score: <strong>{overallScore !== null ? `${overallScore}/100 (${overallRating})` : '—'}</strong> · {techVerdict}
           </div>
         </div>
       </div>

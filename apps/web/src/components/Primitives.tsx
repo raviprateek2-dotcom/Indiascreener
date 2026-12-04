@@ -22,6 +22,15 @@ export function Tag({ children, tone, title }: { children: React.ReactNode; tone
   return <span className={`tag ${toneClass}`} title={title}>{children}</span>;
 }
 
+export function MetricHelpTip({ text }: { text: string }) {
+  return (
+    <span className="metric-help-tip" tabIndex={0} role="note" aria-label={text} title={text}>
+      ?
+      <span className="metric-help-popover">{text}</span>
+    </span>
+  );
+}
+
 export function FreshnessBadge({ status, asOf }: { status: string; asOf: string }) {
   const norm = status.toUpperCase();
   const cls = norm === 'FRESH' ? 'pill-fresh' : norm === 'DELAYED' ? 'pill-delayed' : 'pill-stale';

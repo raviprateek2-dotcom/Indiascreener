@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useAppSettings } from '@/components/Providers';
-import { Card, Tag } from '@/components/Primitives';
+import { Card, MetricHelpTip, Tag } from '@/components/Primitives';
 import { formatCurrencyCr, formatNumber, formatPercent } from '@/lib/format';
 
 export function CompanyFundamentals({
@@ -134,7 +134,10 @@ export function CompanyFundamentals({
         </div>
 
         <div>
-          <div className="fund-label">ROCE</div>
+          <div className="fund-label">
+            ROCE{' '}
+            <MetricHelpTip text="Return on Capital Employed measures operating efficiency on debt + equity. Not meaningful (n/m) for Banks & NBFCs where deposits act as raw material." />
+          </div>
           <div className="fund-val mono num">
             {isFinancialSector ? (
               <span className="nm-lender">n/m (lender)</span>
@@ -144,7 +147,10 @@ export function CompanyFundamentals({
           </div>
         </div>
         <div>
-          <div className="fund-label">Debt to Equity</div>
+          <div className="fund-label">
+            Debt to Equity{' '}
+            <MetricHelpTip text="Total borrowings divided by shareholders' equity. Not meaningful (n/m) for Banks & NBFCs because customer deposits are core liabilities." />
+          </div>
           <div className="fund-val mono num">
             {isFinancialSector ? (
               <span className="nm-lender">n/m (lender)</span>
@@ -154,7 +160,10 @@ export function CompanyFundamentals({
           </div>
         </div>
         <div>
-          <div className="fund-label">EBITDA / Op. Profit</div>
+          <div className="fund-label">
+            EBITDA / Op. Profit{' '}
+            <MetricHelpTip text="Earnings Before Interest, Taxes, Depreciation & Amortization. Not meaningful (n/m) for lenders because interest is core operating income/expense." />
+          </div>
           <div className="fund-val mono num">
             {isFinancialSector ? (
               <span className="nm-lender">n/m (lender)</span>

@@ -224,6 +224,15 @@ export function OperatingMarginAndDupont({
   const netMargin = latest.sales > 0 ? Number(((latest.netProfit / latest.sales) * 100).toFixed(1)) : 0;
   const maxOpm = Math.max(...rows.map((r) => Math.abs(r.opm)), 1);
 
+  const latestRaw = annualStatements[annualStatements.length - 1] || {};
+  const latestSales = Number(latestRaw.sales || 0);
+  const latestNp = Number(latestRaw.net_profit || 0);
+  const latestAssets = Number(latestRaw.total_assets || 0);
+  const latestEq = Number(latestRaw.equity_capital || 0) + Number(latestRaw.reserves || 0);
+  const dupontMargin = latestSales > 0 ? (latestNp / latestSales) * 100 : null;
+  const dupontTurn = latestAssets > 0 && latestSales > 0 ? latestSales / latestAssets : null;
+  const dupontLev = latestEq > 0 && latestAssets > 0 ? latestAssets / latestEq : null;
+
   return (
     <ChartFrame
       title={`${symbol} Operating Margin & DuPont Snapshot`}
@@ -240,6 +249,29 @@ export function OperatingMarginAndDupont({
         r.sales > 0 ? `${((r.netProfit / r.sales) * 100).toFixed(1)}%` : '—',
       ])}
     >
+      {dupontMargin !== null && dupontTurn !== null && dupontLev !== null && (
+        <div className="dupont-eq-bar" aria-label="3-Factor DuPont ROE Decomposition">
+          <div className="dupont-eq-step">
+            <span className="dupont-eq-lbl">Net Margin</span>
+            <strong className="mono num">{dupontMargin.toFixed(1)}%</strong>
+          </div>
+          <span className="dupont-eq-op">×</span>
+          <div className="dupont-eq-step">
+            <span className="dupont-eq-lbl">Asset Turnover</span>
+            <strong className="mono num">{dupontTurn.toFixed(2)}x</strong>
+          </div>
+          <span className="dupont-eq-op">×</span>
+          <div className="dupont-eq-step">
+            <span className="dupont-eq-lbl">Leverage</span>
+            <strong className="mono num">{dupontLev.toFixed(2)}x</strong>
+          </div>
+          <span className="dupont-eq-op">=</span>
+          <div className="dupont-eq-step dupont-eq-res">
+            <span className="dupont-eq-lbl">Implied ROE</span>
+            <strong className="mono num">{(dupontMargin * dupontTurn * dupontLev).toFixed(1)}%</strong>
+          </div>
+        </div>
+      )}
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${rows.length}, minmax(48px, 1fr))`, gap: 10, alignItems: 'end', height: 150, paddingTop: 12 }}>
         {rows.map((r) => {
           const pct = Math.max(8, Math.round((Math.abs(r.opm) / maxOpm) * 100));

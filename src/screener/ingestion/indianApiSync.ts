@@ -42,7 +42,11 @@ function toPeriodName(isoDate: string): string {
 
 function pickLineItem(items: Array<Record<string, any>>, patterns: RegExp[]): number | null {
   for (const pat of patterns) {
-    const found = items.find((it) => pat.test(String(it.displayName || it.key || it.name || '')));
+    const found = items.find((it) => {
+      const k = String(it.key || '').replace(/[\s_-]+/g, '');
+      const d = String(it.displayName || it.name || '').trim();
+      return pat.test(k) || pat.test(d);
+    });
     if (found) {
       const val = toNum(found.value ?? found.val ?? found.amount);
       if (val !== null) return val;

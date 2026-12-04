@@ -131,15 +131,15 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
       const bal: Array<Record<string, any>> = Array.isArray(map.BAL) ? map.BAL : [];
       const cas: Array<Record<string, any>> = Array.isArray(map.CAS) ? map.CAS : [];
 
-      sales = pickLineItem(inc, [/^Total Revenue/i, /^Revenue$/i, /^Sales/i, /Interest Earned/i, /Total Income/i]);
-      expenses = pickLineItem(inc, [/^Total Operating Expense/i, /^Operating Expenses/i, /^Expenses/i]);
-      operatingProfit = pickLineItem(inc, [/^Operating Income/i, /^Operating Profit/i, /^EBITDA/i]);
-      otherIncome = pickLineItem(inc, [/^Other Income/i, /Non.?Operating Income/i]);
-      interest = pickLineItem(inc, [/^Interest Expense/i, /^Interest$/i, /Interest Expended/i]);
+      sales = pickLineItem(inc, [/^Total\s*Revenue$/i, /Total\s*Revenue/i, /Interest\s*Income\s*Bank/i, /Net\s*Interest\s*Income/i, /^Revenue$/i, /^Sales/i]);
+      expenses = pickLineItem(inc, [/^Total\s*Operating\s*Expense$/i, /Non.?Interest\s*Expense\s*Bank/i, /Operating\s*Expense/i, /^Expenses$/i]);
+      operatingProfit = pickLineItem(inc, [/^Operating\s*Income$/i, /^Operating\s*Profit$/i, /Net\s*Interest\s*Inc\s*After\s*Loan\s*Loss\s*Prov/i, /^EBITDA$/i]);
+      otherIncome = pickLineItem(inc, [/Non.?Interest\s*Income\s*Bank/i, /^Other\s*Income$/i]);
+      interest = pickLineItem(inc, [/Total\s*Interest\s*Expense/i, /Interest\s*Expense/i, /^Interest$/i]);
       depreciation = pickLineItem(inc, [/Depreciation/i]);
-      pbt = pickLineItem(inc, [/Income Before Tax/i, /^PBT$/i, /Profit Before Tax/i]);
-      netProfit = pickLineItem(inc, [/^Net Income$/i, /^Net Profit$/i, /Net Income Available/i]);
-      eps = pickLineItem(inc, [/Diluted EPS/i, /Basic EPS/i, /^EPS$/i]);
+      pbt = pickLineItem(inc, [/Net\s*Income\s*Before\s*Taxes/i, /Income\s*Before\s*Tax/i, /Profit\s*Before\s*Tax/i, /^PBT$/i]);
+      netProfit = pickLineItem(inc, [/^Net\s*Income\s*After\s*Taxes$/i, /^Diluted\s*Net\s*Income$/i, /^Net\s*Income$/i, /^Net\s*Profit$/i]);
+      eps = pickLineItem(inc, [/Diluted\s*EPS/i, /Basic\s*EPS/i, /Diluted\s*Normalized\s*EPS/i, /^EPS$/i]);
 
       equityCapital = pickLineItem(bal, [/Common Stock/i, /Share Capital/i, /Equity Capital/i]);
       reserves = pickLineItem(bal, [/Retained Earnings/i, /^Reserves/i]);

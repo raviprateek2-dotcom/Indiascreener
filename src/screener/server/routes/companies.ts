@@ -16,6 +16,7 @@ import {
 } from '../../analytics/technicals.js';
 import { hydrateCompanyPriceHistoryIfNeeded } from '../../ingestion/priceHistoryHydrator.js';
 import { hydrateCompanyFinancialsIfNeeded } from '../../ingestion/exchangeFeeds.js';
+import { syncCompanyFromIndianApi } from '../../ingestion/indianApiSync.js';
 
 export const companiesRouter = Router();
 
@@ -339,6 +340,28 @@ companiesRouter.get('/sectors/all', async (_req: Request, res: Response) => {
 
   await cache.set(cacheKey, sectorsWithTop, 300);
   return res.json(sectorsWithTop);
+});
+
+// Protected Stage-1/batch IndianAPI enrichment endpoint (uses server-side INDIAN_API_KEY)
+companiesRouter.post('/sync/indianapi', async (req: Request, res: Response) => {
+  const expectedToken = (process.env.SYNC_ADMIN_TOKEN || '').trim();
+  const providedToken = String(req.headers['x-sync-token'] || '').trim();
+  if (!expectedToken || providedToken !== expectedToken) {
+    return res.status(401).json({ error: 'Unauthorized sync request' });
+  }
+  const symbol = String(req.body?.symbol || req.query.symbol || '').trim().toUpperCase();
+  if (!symbol) {
+    return res.status(400).json({ error: 'Missing required symbol parameter' });
+  }
+  const probeOnly = req.body?.probeOnly === true || req.query.probe === '1';
+  try {
+    const result = await syncCompanyFromIndianApi(symbol, { probeOnly });
+    return res.json(result);
+  } catch (err) {
+    return res.status(502).json({
+      error: err instanceof Error ? err.message : 'IndianAPI sync failed',
+    });
+  }
 });
 
 // Same-origin favicon/logo proxy so client canvas can sample brand colors without CORS taint

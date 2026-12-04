@@ -421,9 +421,9 @@ export async function syncCompanyFromIndianApi(
     ]);
     if (existing.rows.length === 0) {
       await pool.query(
-        `INSERT INTO documents_and_filings (company_id, doc_type, title, published_at, url)
-         VALUES ($1, 'NEWS', $2, $3::date, $4)`,
-        [company.id, n.title, n.date, n.url],
+        `INSERT INTO documents_and_filings (company_id, category, title, date, url)
+         VALUES ($1, 'ANNOUNCEMENT', $2, $3::date, $4)`,
+        [company.id, n.title.slice(0, 250), n.date, n.url],
       );
       documentsInserted++;
     }

@@ -778,7 +778,12 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
 
   // Authoritative EOD price, 52-week bounds, market cap & Coverage Policy status
   const normalizedAsOf = latestBar?.date ?? companyAsOfDate;
-  const trailingBars = priceRes.rows.slice(-252);
+  const refMs = normalizedAsOf ? Date.parse(String(normalizedAsOf)) : Date.now();
+  const oneYearAgo = new Date((Number.isFinite(refMs) ? refMs : Date.now()) - 366 * 86_400_000).toISOString().slice(0, 10);
+  const trailingBars = priceRes.rows.filter((b: any) => {
+    const dStr = b.date instanceof Date ? b.date.toISOString().slice(0, 10) : String(b.date).slice(0, 10);
+    return dStr >= oneYearAgo && b.source !== 'SEED_FIXTURE';
+  });
   let computedHigh52 = parseFloat(company.high_52w) || 0;
   let computedLow52 = parseFloat(company.low_52w) || 0;
   if (trailingBars.length > 0) {
@@ -813,6 +818,38 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
 
   const hasAnnualHistory = annualsRes.rows.length >= 2;
 
+  const growth = computeGrowthRates({
+    annualStatements: annualsRes.rows,
+    quarterlyStatements: quartersRes.rows,
+    isFinancialSector,
+  });
+
+  // Keep ttmRatios in sync with latest annual/quarterly statements so Key Insights & Fundamentals never drift
+  if (growth.revenue.cagr5Y !== null) {
+    ttmRatios.sales_growth_5yr = growth.revenue.cagr5Y.toFixed(2);
+  }
+  if (growth.netProfit.cagr5Y !== null) {
+    ttmRatios.profit_growth_5yr = growth.netProfit.cagr5Y.toFixed(2);
+  }
+  if (latestAnnual) {
+    if (latestAnnual.opm_percent != null) ttmRatios.opm_percent = String(latestAnnual.opm_percent);
+    const shares = parseFloat(company.shares_outstanding) || 0;
+    const eq = (parseFloat(latestAnnual.equity_capital) || 0) + (parseFloat(latestAnnual.reserves) || 0);
+    if (shares > 0 && eq > 0) {
+      const bv = eq / shares;
+      ttmRatios.book_value = bv.toFixed(2);
+      if (authoritativePrice > 0) ttmRatios.price_to_book = (authoritativePrice / bv).toFixed(2);
+      const np = parseFloat(latestAnnual.net_profit) || 0;
+      if (np !== 0) ttmRatios.roe = ((np / eq) * 100).toFixed(2);
+    }
+  }
+  if ((ttmRatios.eps === null || ttmRatios.eps === undefined) && authoritativePrice > 0 && parseFloat(ttmRatios.pe_ratio) > 0) {
+    ttmRatios.eps = (authoritativePrice / parseFloat(ttmRatios.pe_ratio)).toFixed(2);
+  }
+  if (!hasAnnualHistory && forensicScorecard) {
+    forensicScorecard.beneishMScore = null;
+  }
+
   // 16. Generate Automated Pros & Cons (X-Ray Checklist) with SEBI disclaimer
   const prosAndCons = generateProsAndCons({
     debtToEquity: !isFinancialSector && ttmRatios.debt_to_equity ? parseFloat(ttmRatios.debt_to_equity) : null,
@@ -827,13 +864,6 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
     promoterHoldingChange: shChange,
   });
 
-  if ((ttmRatios.eps === null || ttmRatios.eps === undefined) && authoritativePrice > 0 && parseFloat(ttmRatios.pe_ratio) > 0) {
-    ttmRatios.eps = (authoritativePrice / parseFloat(ttmRatios.pe_ratio)).toFixed(2);
-  }
-  if (!hasAnnualHistory && forensicScorecard) {
-    forensicScorecard.beneishMScore = null;
-  }
-
   const technicals = computeTechnicalSummary(priceRes.rows);
   const scorecard = computeCompositeScorecard({
     ttmRatios,
@@ -843,11 +873,6 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
     isFinancialSector,
     hasAnnualHistory,
     asOf: normalizedAsOf || null,
-  });
-  const growth = computeGrowthRates({
-    annualStatements: annualsRes.rows,
-    quarterlyStatements: quartersRes.rows,
-    isFinancialSector,
   });
   const sectorProfile = {
     isFinancialSector,

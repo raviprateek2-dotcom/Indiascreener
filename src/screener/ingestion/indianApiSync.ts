@@ -1,4 +1,4 @@
-import { pool } from '../db/pool.js';
+import { pool, refreshMaterializedView } from '../db/pool.js';
 import { cache } from '../cache/redis.js';
 
 export interface IndianApiSyncResult {
@@ -10,6 +10,7 @@ export interface IndianApiSyncResult {
   quarterliesUpserted: number;
   shareholdingUpserted: number;
   documentsInserted: number;
+  priceBarsUpserted?: number;
   companyUpdated: boolean;
   sampleFinancialKeys?: string[];
   sampleShareholdingKeys?: string[];
@@ -143,13 +144,24 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
       netProfit = pickLineItem(inc, [/^Net\s*Income\s*After\s*Taxes$/i, /^Diluted\s*Net\s*Income$/i, /^Net\s*Income$/i, /^Net\s*Profit$/i]);
       eps = pickLineItem(inc, [/Diluted\s*EPS/i, /Basic\s*EPS/i, /Diluted\s*Normalized\s*EPS/i, /^EPS$/i]);
 
-      equityCapital = pickLineItem(bal, [/Common Stock/i, /Share Capital/i, /Equity Capital/i]);
-      reserves = pickLineItem(bal, [/Retained Earnings/i, /^Reserves/i]);
-      borrowings = pickLineItem(bal, [/Total Debt/i, /Long Term Debt/i, /Borrowing/i]);
-      totalLiabilities = pickLineItem(bal, [/Total Liabilities & Shareholders/i, /Total Liabilities$/i]);
-      fixedAssets = pickLineItem(bal, [/Property\/Plant\/Equipment/i, /Fixed Assets/i]);
-      investments = pickLineItem(bal, [/Long Term Investments/i, /^Investments/i]);
-      totalAssets = pickLineItem(bal, [/^Total Assets$/i]);
+      equityCapital = pickLineItem(bal, [/Common\s*Stock/i, /Share\s*Capital/i, /Equity\s*Capital/i]);
+      reserves = pickLineItem(bal, [/Retained\s*Earnings/i, /^Reserves$/i]);
+      const totalEquity = pickLineItem(bal, [/^Total\s*Equity$/i, /Shareholders\s*Equity/i]);
+      borrowings = pickLineItem(bal, [/^Total\s*Debt$/i, /Long\s*Term\s*Debt/i, /Borrowing/i]);
+      totalLiabilities = pickLineItem(bal, [/Total\s*Liabilities\s*&\s*Shareholders/i, /^Total\s*Liabilities$/i]);
+      fixedAssets = pickLineItem(bal, [/Property\/Plant\/Equipment/i, /Fixed\s*Assets/i]);
+      investments = pickLineItem(bal, [/Long\s*Term\s*Investments/i, /^Investments$/i]);
+      totalAssets = pickLineItem(bal, [/^Total\s*Assets$/i]);
+      if (totalEquity !== null && totalEquity > (reserves ?? 0)) {
+        reserves = Math.round((totalEquity - (equityCapital ?? 0)) * 100) / 100;
+      }
+      if (totalAssets !== null && totalAssets > 0) {
+        totalLiabilities = totalAssets;
+        otherLiabilities = Math.max(
+          0,
+          Math.round((totalLiabilities - (equityCapital ?? 0) - (reserves ?? 0) - (borrowings ?? 0)) * 100) / 100,
+        );
+      }
 
       cfOperating = pickLineItem(cas, [/Cash from Operating/i, /Operating Activities/i]);
       cfInvesting = pickLineItem(cas, [/Cash from Investing/i, /Investing Activities/i]);
@@ -448,6 +460,48 @@ export async function syncCompanyFromIndianApi(
     }
   }
 
+  // Backfill up to 5Y daily historical price series and remove synthetic SEED_FIXTURE gaps
+  let priceBarsUpserted = 0;
+  try {
+    const histRes = await fetch(
+      `https://stock.indianapi.in/historical_data?stock_name=${encodeURIComponent(cleanSym)}&period=5yr&filter=price`,
+      { headers: { 'X-Api-Key': apiKey, Accept: 'application/json' } },
+    );
+    if (histRes.ok) {
+      const histJson = (await histRes.json()) as Record<string, any>;
+      const datasets = Array.isArray(histJson.datasets) ? histJson.datasets : [];
+      const priceDs = datasets.find((d: any) => /price/i.test(String(d.metric || d.label || ''))) || datasets[0];
+      const rawValues: Array<[string, number | string]> = Array.isArray(priceDs?.values) ? priceDs.values : [];
+      const parsedBars: Array<{ date: string; close: number }> = [];
+      for (const pair of rawValues) {
+        if (!Array.isArray(pair) || pair.length < 2) continue;
+        const dStr = toIsoDate(pair[0]);
+        const closeVal = toNum(pair[1]);
+        if (dStr && closeVal !== null && closeVal > 0) {
+          parsedBars.push({ date: dStr, close: closeVal });
+        }
+      }
+      if (parsedBars.length > 20) {
+        await pool.query(`DELETE FROM price_history WHERE company_id = $1 AND source = 'SEED_FIXTURE'`, [company.id]);
+        const BATCH = 400;
+        for (let i = 0; i < parsedBars.length; i += BATCH) {
+          const chunk = parsedBars.slice(i, i + BATCH);
+          await pool.query(
+            `INSERT INTO price_history (company_id, date, open, high, low, close, volume, source)
+             SELECT $1, u.d, u.c, u.c, u.c, u.c, 0, 'INDIAN_API'
+             FROM UNNEST($2::date[], $3::numeric[]) AS u(d, c)
+             ON CONFLICT (company_id, date) DO NOTHING`,
+            [company.id, chunk.map((b) => b.date), chunk.map((b) => b.close)],
+          );
+          priceBarsUpserted += chunk.length;
+        }
+      }
+    }
+  } catch {
+    // Non-fatal: keep existing EOD Bhavcopy bars if historical_data fails
+  }
+
+  await refreshMaterializedView().catch(() => {});
   await cache.invalidateCompany(cleanSym);
 
   return {
@@ -458,6 +512,7 @@ export async function syncCompanyFromIndianApi(
     quarterliesUpserted,
     shareholdingUpserted,
     documentsInserted,
+    priceBarsUpserted,
     companyUpdated,
     sampleFinancialKeys: parsed.sampleFinancialKeys,
     sampleShareholdingKeys: parsed.sampleShareholdingKeys,

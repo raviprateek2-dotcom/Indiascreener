@@ -334,6 +334,18 @@ main .utility-link:hover { opacity: 0.85; }
   padding: 22px 24px;
   box-shadow: 0 2px 12px rgba(15, 23, 42, 0.03);
 }
+.verdict-strip-card {
+  background: linear-gradient(135deg, var(--accent-tint) 0%, var(--surface) 100%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 14px 18px;
+}
+.verdict-strip-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.verdict-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.verdict-tile { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; min-width: 0; }
+.verdict-label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.verdict-val { font-size: 15px; font-weight: 800; margin-top: 3px; }
+.verdict-sub { font-size: 12px; color: var(--text-secondary); margin-top: 3px; }
 .company-hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap; }
 .company-hero-left { display: flex; align-items: flex-start; gap: 16px; }
 .company-hero-right { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }

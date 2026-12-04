@@ -83,9 +83,22 @@ export function CompanyPriceChart({
   }, [priceHistory]);
 
   const bars = useMemo(() => {
-    const count = RANGE_DAYS[range];
-    if (!count || allBars.length <= count) return allBars;
-    return allBars.slice(-count);
+    if (allBars.length === 0) return allBars;
+    const calDays: Record<RangeKey, number | null> = {
+      '1M': 31,
+      '3M': 92,
+      '6M': 183,
+      '1Y': 366,
+      '5Y': 1826,
+      MAX: null,
+    };
+    const days = calDays[range];
+    if (!days) return allBars;
+    const latestMs = Date.parse(allBars[allBars.length - 1]!.time);
+    if (!Number.isFinite(latestMs)) return allBars;
+    const cutoffIso = new Date(latestMs - days * 86_400_000).toISOString().slice(0, 10);
+    const filtered = allBars.filter((b) => b.time >= cutoffIso);
+    return filtered.length >= 2 ? filtered : allBars.slice(-Math.min(allBars.length, RANGE_DAYS[range] || allBars.length));
   }, [allBars, range]);
 
   const stats = useMemo(() => {

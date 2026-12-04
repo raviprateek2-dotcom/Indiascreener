@@ -8,6 +8,7 @@ import { Banner, Card, ErrorState, Skeleton, Tag } from '@/components/Primitives
 import { OperatingMarginAndDupont, ReverseDcfInteractive } from '@/components/CompanyCharts';
 import { CompanyHero } from '@/components/company/CompanyHero';
 import { CompanySubNav } from '@/components/company/CompanySubNav';
+import { CompanyVerdictStrip } from '@/components/company/CompanyVerdictStrip';
 import { CompanyPriceChart } from '@/components/company/CompanyPriceChart';
 import { CompanyFundamentals } from '@/components/company/CompanyFundamentals';
 import { CompanyPeers } from '@/components/company/CompanyPeers';
@@ -94,6 +95,18 @@ export default function CompanyDetailPage() {
 
       {/* 2. Sticky Scroll-Spy Section SubNav */}
       <CompanySubNav symbol={symbol} price={priceNum} dayPct={dayPct} />
+
+      {/* 2b. 30-Second Executive Snapshot (Retention & Quick Signal Strip) */}
+      <CompanyVerdictStrip
+        symbol={symbol}
+        ttmRatios={ttm}
+        peers={data.peers || []}
+        annualStatements={data.annualStatements || []}
+        quarterlyStatements={data.quarterlyStatements || []}
+        shareholding={data.shareholding || []}
+        scorecard={data.scorecard}
+        technicals={data.technicals}
+      />
 
       {/* 3. Full-Width Interactive Price & Volume Chart */}
       <CompanyPriceChart

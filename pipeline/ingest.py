@@ -13,6 +13,7 @@ from pathlib import Path
 
 from common import (
     FIXTURES_DIR,
+    NSE_BHAVCOPY_SOURCE,
     RAW_DIR,
     STAGING_DIR,
     is_trading_day,
@@ -59,11 +60,11 @@ def _pick(row: dict[str, str], *keys: str) -> str:
     return ""
 
 
-def parse_bhavcopy_csv(csv_path: Path, expected_date: str, source: str = "NSE_BHAVCOPY") -> list[dict[str, str]]:
+def parse_bhavcopy_csv(csv_path: Path, expected_date: str, source: str) -> list[dict[str, str | None]]:
     if not csv_path.exists():
         raise FileNotFoundError(f"Bhavcopy file not found: {csv_path}")
 
-    records: list[dict[str, str]] = []
+    records: list[dict[str, str | None]] = []
     with csv_path.open("r", encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         fields = set(reader.fieldnames or [])
@@ -80,6 +81,8 @@ def parse_bhavcopy_csv(csv_path: Path, expected_date: str, source: str = "NSE_BH
             trade_date = _pick(row, "TIMESTAMP", "TradDt")
             if not symbol or not trade_date:
                 raise ValueError(f"Row {idx}: missing SYMBOL/TckrSymb or TIMESTAMP/TradDt")
+            delivery_qty = _pick(row, "DELIVERY_QTY")
+            delivery_pct = _pick(row, "DELIVERY_PCT")
 
             records.append(
                 {
@@ -92,8 +95,8 @@ def parse_bhavcopy_csv(csv_path: Path, expected_date: str, source: str = "NSE_BH
                     "close": str(to_decimal(_pick(row, "CLOSE", "ClsPric"), f"CLOSE@{symbol}")),
                     "prev_close": str(to_decimal(_pick(row, "PREVCLOSE", "PrvsClsgPric"), f"PREVCLOSE@{symbol}")),
                     "volume": str(int(to_decimal(_pick(row, "TOTTRDQTY", "TtlTradgVol"), f"TOTTRDQTY@{symbol}"))),
-                    "delivery_qty": str(int(to_decimal(_pick(row, "DELIVERY_QTY") or 0, f"DELIVERY_QTY@{symbol}"))),
-                    "delivery_pct": str(to_decimal(_pick(row, "DELIVERY_PCT") or 0, f"DELIVERY_PCT@{symbol}")),
+                    "delivery_qty": str(int(to_decimal(delivery_qty, f"DELIVERY_QTY@{symbol}"))) if delivery_qty else None,
+                    "delivery_pct": str(to_decimal(delivery_pct, f"DELIVERY_PCT@{symbol}")) if delivery_pct else None,
                     "trade_date": trade_date,
                     "source": source,
                     "as_of": expected_date,
@@ -121,8 +124,6 @@ def run_ingest(
             "status": "SKIPPED_HOLIDAY",
             "reason": reason,
             "trade_date": target_date.isoformat(),
-            "source": "NSE_BHAVCOPY",
-            "as_of": target_date.isoformat(),
             "records": [],
         }
         write_json(STAGING_DIR / "latest_ingest.json", payload)
@@ -135,21 +136,22 @@ def run_ingest(
         raw_dir.mkdir(parents=True, exist_ok=True)
         raw_dest = raw_dir / input_csv.name
         shutil.copy2(input_csv, raw_dest)
-        src_csv = input_csv
+        source = "LOCAL_BHAVCOPY_INPUT"
     elif use_live:
-        src_csv = download_nse_udiff_bhavcopy(target_date, raw_dir)
-        raw_dest = src_csv
+        raw_dest = download_nse_udiff_bhavcopy(target_date, raw_dir)
+        source = NSE_BHAVCOPY_SOURCE
     else:
         src_csv = FIXTURES_DIR / "bhavcopy_sample.csv"
         raw_dir.mkdir(parents=True, exist_ok=True)
         raw_dest = raw_dir / src_csv.name
         shutil.copy2(src_csv, raw_dest)
+        source = "MOCK_BHAVCOPY_FIXTURE"
 
-    records = parse_bhavcopy_csv(src_csv, expected_date=target_date.isoformat())
+    records = parse_bhavcopy_csv(raw_dest, expected_date=target_date.isoformat(), source=source)
     payload = {
         "status": "INGESTED",
         "trade_date": target_date.isoformat(),
-        "source": "NSE_BHAVCOPY",
+        "source": source,
         "as_of": target_date.isoformat(),
         "raw_archive": str(raw_dest.relative_to(RAW_DIR.parent.parent)),
         "row_count": len(records),

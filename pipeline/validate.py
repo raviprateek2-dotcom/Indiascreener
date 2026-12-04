@@ -6,7 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from common import FIXTURES_DIR, STAGING_DIR, read_json, to_decimal, write_json
+from common import FIXTURES_DIR, STAGING_DIR, read_json, read_json_with_digest, to_decimal, write_json
 
 REQUIRED_RECORD_FIELDS = ("symbol", "close", "prev_close", "volume", "trade_date", "source", "as_of")
 
@@ -98,12 +98,13 @@ def validate_staging(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Validate staged EOD data before publishing")
     parser.add_argument("--staging", type=Path, default=STAGING_DIR / "latest_ingest.json")
+    parser.add_argument("--output", type=Path, default=STAGING_DIR / "latest_validation.json")
     parser.add_argument("--prior-count", type=int, default=None)
     parser.add_argument("--index-close", type=str, default=None)
     args = parser.parse_args()
 
     try:
-        payload = read_json(args.staging)
+        payload, staging_sha256 = read_json_with_digest(args.staging)
         ok, errors = validate_staging(
             payload,
             prior_row_count=args.prior_count,
@@ -111,12 +112,13 @@ def main() -> int:
         )
         report = {
             "valid": ok,
+            "staging_sha256": staging_sha256,
             "trade_date": payload.get("trade_date"),
             "status": payload.get("status"),
             "row_count": len(payload.get("records") or []),
             "errors": errors,
         }
-        write_json(STAGING_DIR / "latest_validation.json", report)
+        write_json(args.output, report)
         if not ok:
             for err in errors:
                 print(f"[validate] ERROR: {err}", file=sys.stderr)

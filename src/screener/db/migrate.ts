@@ -7,8 +7,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export async function migrateUp(): Promise<void> {
-  const schemaPath = path.join(__dirname, 'schema.sql');
-  const sql = fs.readFileSync(schemaPath, 'utf8');
+  const sql = ['schema.sql', 'financial_cash_flow_periods.sql']
+    .map((file) => fs.readFileSync(path.join(__dirname, file), 'utf8'))
+    .join('\n');
   console.log('[Migration UP]: Executing schema.sql...');
   await pool.query(sql);
   console.log('[Migration UP]: Successfully applied DDL & Materialized Views.');

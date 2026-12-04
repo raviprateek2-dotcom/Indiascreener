@@ -18,12 +18,14 @@ function StatementTable({
   rows,
   symbol,
   includeTtm = false,
+  showReportedPeriods = false,
 }: {
   title: string;
   statements: Array<Record<string, any>>;
   rows: RowSpec[];
   symbol: string;
   includeTtm?: boolean;
+  showReportedPeriods?: boolean;
 }) {
   const { grouping } = useAppSettings();
   const [showYoy, setShowYoy] = useState(false);
@@ -51,9 +53,13 @@ function StatementTable({
     const mIdx = Number(m) - 1;
     return mIdx >= 0 && mIdx < 12 ? `${months[mIdx]} ${y}` : str;
   };
+  const periodLabel = (statement: Record<string, any>) =>
+    showReportedPeriods
+      ? `${statement.period_start} to ${statement.period_end} (${statement.reporting_standard})`
+      : formatPeriod(statement.period_end);
 
   const handleExport = () => {
-    const headers = ['Particulars', ...ordered.map((s) => formatPeriod(s.period_end))];
+    const headers = ['Particulars', ...ordered.map(periodLabel)];
     const csvRows = visibleRows.map((r) => [r.label, ...ordered.map((s) => s[r.key] ?? '')]);
     const csv = buildCsv(headers, csvRows);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -76,10 +82,12 @@ function StatementTable({
         </div>
 
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <label className="btn-chip" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <input type="checkbox" checked={showYoy} onChange={(e) => setShowYoy(e.target.checked)} />
-            % change
-          </label>
+          {!showReportedPeriods && (
+            <label className="btn-chip" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <input type="checkbox" checked={showYoy} onChange={(e) => setShowYoy(e.target.checked)} />
+              % change
+            </label>
+          )}
           <button type="button" className="btn-chip" onClick={handleExport}>
             Export
           </button>
@@ -93,10 +101,10 @@ function StatementTable({
               <th className="sticky-col">PARTICULARS</th>
               {ordered.map((s, idx) => (
                 <th
-                  key={String(s.period_end || idx)}
+                  key={showReportedPeriods ? periodLabel(s) : String(s.period_end || idx)}
                   className={`num ${includeTtm && idx === ordered.length - 1 ? 'ttm-col' : ''}`}
                 >
-                  {formatPeriod(s.period_end)}
+                  {showReportedPeriods ? <a href={s.source_url}>{periodLabel(s)}</a> : periodLabel(s)}
                 </th>
               ))}
             </tr>
@@ -147,11 +155,13 @@ export function CompanyFinancials({
   symbol,
   quarterlyStatements,
   annualStatements,
+  cashFlowPeriods,
   historicalRatios,
 }: {
   symbol: string;
   quarterlyStatements: Array<Record<string, any>>;
   annualStatements: Array<Record<string, any>>;
+  cashFlowPeriods?: Array<Record<string, any>>;
   historicalRatios?: Array<Record<string, any>>;
 }) {
   const plRows: RowSpec[] = [
@@ -185,7 +195,7 @@ export function CompanyFinancials({
     { label: 'Operating Cash Flow', key: 'cf_operating', isBold: true },
     { label: 'Investing Cash Flow', key: 'cf_investing' },
     { label: 'Financing Cash Flow', key: 'cf_financing' },
-    { label: 'Net Cash Flow', key: 'net_cash_flow', isBold: true },
+    { label: 'Net Cash Flow', key: 'cf_net', isBold: true },
   ];
 
   const ratioRows: RowSpec[] = [
@@ -206,6 +216,10 @@ export function CompanyFinancials({
       <StatementTable title="Profit & Loss" statements={annualStatements} rows={plRows} symbol={symbol} includeTtm />
       <StatementTable title="Balance Sheet" statements={annualStatements} rows={bsRows} symbol={symbol} />
       <StatementTable title="Cash Flow" statements={annualStatements} rows={cfRows} symbol={symbol} />
+      {cashFlowPeriods && (
+        <StatementTable title="Reported Cash Flow Periods" statements={cashFlowPeriods}
+          rows={cfRows} symbol={symbol} showReportedPeriods />
+      )}
       {Array.isArray(historicalRatios) && historicalRatios.length > 0 && (
         <StatementTable
           title="Historical Ratios"

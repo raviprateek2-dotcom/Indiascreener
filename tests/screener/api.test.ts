@@ -78,17 +78,21 @@ describe('System, Market Directory & Company Analysis APIs', () => {
     expect(res.headers.get('x-sebi-disclaimer')).toContain('Non-advisory educational platform');
 
     const data = (await res.json()) as {
-      company: { symbol: string };
+      company: { symbol: string; as_of: string };
       ttmRatios: { roce: string };
       annualStatements: unknown[];
       quarterlyStatements: unknown[];
       shareholding: unknown[];
+      priceHistory: Array<{ date: string }>;
       prosAndCons: { sebiDisclaimer: string };
       forensicScorecard: { altmanZScore: number; beneishMScore: number; piotroskiScore: number };
       reverseDcf: { implied5YrCagrPercent: number };
       historicalRatios: Array<{ roce: number }>;
     };
     expect(data.company.symbol).toBe('TCS');
+    const latestPrice = data.priceHistory.at(-1);
+    expect(latestPrice?.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(data.company.as_of).toBe(latestPrice?.date);
     expect(data.ttmRatios.roce).toBe('65.47');
     expect(data.annualStatements.length).toBeGreaterThan(0);
     expect(data.quarterlyStatements.length).toBeGreaterThan(0);

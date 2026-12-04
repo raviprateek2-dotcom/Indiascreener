@@ -482,6 +482,18 @@ companiesRouter.get('/', async (req: Request, res: Response) => {
 });
 
 // Full company analysis single-page dense view
+function queryCompanyPriceHistory(companyId: number) {
+  return pool.query(
+    `SELECT to_char(date, 'YYYY-MM-DD') AS date, open, high, low, close, volume,
+            delivery_volume, delivery_percentage, pe_ratio,
+            to_jsonb(price_history) ->> 'source' AS source
+     FROM price_history
+     WHERE company_id = $1
+     ORDER BY price_history.date ASC`,
+    [companyId]
+  );
+}
+
 companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
   const rawSymbol = req.params.symbol;
   if (!rawSymbol || typeof rawSymbol !== 'string') {
@@ -490,7 +502,7 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
   const symbol = rawSymbol.toUpperCase();
   const reportingType = (req.query.reporting as string) === 'standalone' ? 'standalone' : 'consolidated';
 
-  const cacheKey = `company:${symbol}:${reportingType}`;
+  const cacheKey = `company:reported-cash-flow:${symbol}:${reportingType}`;
   const cachedData = await cache.get(cacheKey);
   if (cachedData) {
     return res.json({ ...cachedData, fromCache: true });
@@ -498,19 +510,21 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
 
   // 1. Fetch Company Master
   const compRes = await pool.query(
-    `SELECT * FROM companies WHERE symbol = $1`,
+    `SELECT company.*, to_jsonb(company) ->> 'as_of' AS company_as_of_date
+     FROM companies AS company WHERE symbol = $1`,
     [symbol]
   );
   if (compRes.rows.length === 0) {
     return res.status(404).json({ error: `Company with symbol '${symbol}' not found.` });
   }
-  const company = compRes.rows[0];
+  const { company_as_of_date: companyAsOfDate, ...company } = compRes.rows[0];
 
   // 2–11. Fetch all company detail facets in parallel (eliminates 10x sequential round-trip latency)
   const [
     ratioRes,
     annualsRes,
     quartersRes,
+    cashFlowsRes,
     shareholdingRes,
     corpActionsRes,
     docsRes,
@@ -530,6 +544,15 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
       `SELECT * FROM financial_statements
        WHERE company_id = $1 AND statement_type = 'quarterly' AND reporting_type = $2
        ORDER BY period_end ASC`,
+      [company.id, reportingType]
+    ),
+    pool.query(
+      `SELECT to_char(period_start, 'YYYY-MM-DD') AS period_start,
+              to_char(period_end, 'YYYY-MM-DD') AS period_end,
+              cf_operating, cf_investing, cf_financing, cf_net, reporting_standard, source_url
+       FROM financial_cash_flow_periods
+       WHERE company_id = $1 AND reporting_type = $2
+       ORDER BY financial_cash_flow_periods.period_end, financial_cash_flow_periods.period_start, reporting_standard`,
       [company.id, reportingType]
     ),
     pool.query(
@@ -556,13 +579,7 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
        ORDER BY date DESC`,
       [company.id]
     ),
-    pool.query(
-      `SELECT date, open, high, low, close, volume, delivery_volume, delivery_percentage, pe_ratio
-       FROM price_history
-       WHERE company_id = $1
-       ORDER BY date ASC`,
-      [company.id]
-    ),
+    queryCompanyPriceHistory(company.id),
     pool.query(
       `SELECT company_id, symbol, name, current_price, pe_ratio, market_cap, dividend_yield, roce, roe, opm_percent, debt_to_equity
        FROM mv_company_ttm_ratios
@@ -583,18 +600,14 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
   const ttmRatios = ratioRes.rows[0] || {};
 
   // Hydrate 1Y daily OHLCV & quarterly XBRL financials lazily for newly seeded companies
-  const [priceHydrated, finHydrated] = await Promise.all([
-    hydrateCompanyPriceHistoryIfNeeded(company, priceRes.rows.length),
-    hydrateCompanyFinancialsIfNeeded(company, quartersRes.rows.length),
-  ]);
+  const [priceHydrated, finHydrated] = process.env.SCREENER_DISABLE_ON_DEMAND_INGESTION === '1'
+    ? [false, false]
+    : await Promise.all([
+        hydrateCompanyPriceHistoryIfNeeded(company, priceRes.rows.length),
+        hydrateCompanyFinancialsIfNeeded(company, quartersRes.rows.length),
+      ]);
   if (priceHydrated) {
-    const refreshedPrices = await pool.query(
-      `SELECT date, open, high, low, close, volume, delivery_volume, delivery_percentage, pe_ratio
-       FROM price_history
-       WHERE company_id = $1
-       ORDER BY date ASC`,
-      [company.id]
-    );
+    const refreshedPrices = await queryCompanyPriceHistory(company.id);
     priceRes.rows = refreshedPrices.rows;
   }
   if (finHydrated) {
@@ -741,9 +754,7 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
   };
 
   // Authoritative EOD price, 52-week bounds, market cap & Coverage Policy status
-  const normalizedAsOf = latestBar?.date
-    ? (latestBar.date instanceof Date ? latestBar.date.toISOString().slice(0, 10) : String(latestBar.date).slice(0, 10))
-    : company.as_of;
+  const normalizedAsOf = latestBar?.date ?? companyAsOfDate;
   const trailingBars = priceRes.rows.slice(-252);
   let computedHigh52 = parseFloat(company.high_52w) || 0;
   let computedLow52 = parseFloat(company.low_52w) || 0;
@@ -828,6 +839,7 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
     ttmRatios,
     annualStatements: annualsRes.rows,
     quarterlyStatements: quartersRes.rows,
+    cashFlowPeriods: cashFlowsRes.rows,
     shareholding: shareholdingRes.rows,
     corporateActions: corpActionsRes.rows,
     documents: docsRes.rows,

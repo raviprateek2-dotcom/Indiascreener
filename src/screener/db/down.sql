@@ -16,5 +16,6 @@ DROP TABLE IF EXISTS documents_and_filings CASCADE;
 DROP TABLE IF EXISTS price_history CASCADE;
 DROP TABLE IF EXISTS shareholding_patterns CASCADE;
 DROP TABLE IF EXISTS corporate_actions CASCADE;
+DROP TABLE IF EXISTS financial_cash_flow_periods;
 DROP TABLE IF EXISTS financial_statements CASCADE;
 DROP TABLE IF EXISTS companies CASCADE;

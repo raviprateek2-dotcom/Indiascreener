@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { execFileSync } from 'child_process';
+import { execFileSync, spawnSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -170,8 +170,36 @@ describe('Agent F & E: Python EOD Pipeline & Failure-Injection Tests', () => {
       const staged = JSON.parse(fs.readFileSync('data/staging/latest_ingest.json', 'utf-8'));
       expect(staged.records[0].symbol).toBe('TCS');
       expect(staged.records[0].close).toBe('4120.50');
+      expect(staged.records[0].delivery_qty).toBeNull();
+      expect(staged.records[0].delivery_pct).toBeNull();
+      expect(staged.source).toBe('LOCAL_BHAVCOPY_INPUT');
     } finally {
       fs.unlinkSync(tmpUdiff);
+    }
+  });
+
+  it('blocks publishing fixture data and rejects a validation report for different staging bytes', () => {
+    const staging = 'data/staging/latest_ingest.json';
+    const validation = path.join(os.tmpdir(), `bhavcopy_validation_${process.pid}.json`);
+    const env = { ...process.env, NSE_BHAVCOPY_LIVE: '0', DB_URL: '', DATABASE_URL: '' };
+    try {
+      execFileSync('python', ['pipeline/ingest.py', '--date', '2026-11-25'], { env });
+      const payload = JSON.parse(fs.readFileSync(staging, 'utf-8'));
+      expect(payload.source).toBe('MOCK_BHAVCOPY_FIXTURE');
+      expect(payload.records.every((record: { source: string }) => record.source === payload.source)).toBe(true);
+      execFileSync('python', ['pipeline/validate.py', '--staging', staging, '--output', validation], { env });
+
+      const publishArgs = ['pipeline/publish.py', '--staging', staging, '--validation', validation];
+      const fixture = spawnSync('python', publishArgs, { encoding: 'utf-8', env });
+      expect(fixture.status).toBe(1);
+      expect(fixture.stderr).toContain('expected staged records from the exchange download');
+
+      fs.appendFileSync(staging, '\n');
+      const changed = spawnSync('python', publishArgs, { encoding: 'utf-8', env });
+      expect(changed.status).toBe(1);
+      expect(changed.stderr).toContain('belongs to different staging data');
+    } finally {
+      fs.rmSync(validation, { force: true });
     }
   });
 });

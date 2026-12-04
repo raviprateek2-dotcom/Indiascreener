@@ -240,7 +240,8 @@ export async function syncShareholdingPatterns(): Promise<{ updated: number; asO
          promoter_holding = EXCLUDED.promoter_holding,
          public_holding = EXCLUDED.public_holding,
          source = 'NSE_SHP',
-         as_of = EXCLUDED.as_of`,
+         as_of = EXCLUDED.as_of
+       WHERE shareholding_patterns.source NOT IN ('ISSUER_SHP', 'NSE_SHP_XBRL')`,
       [
         batch.map((r) => r.companyId),
         batch.map((r) => r.quarterEnd),
@@ -659,11 +660,12 @@ interface NseCorporateActionItem {
   subject?: string;
 }
 
-function classifyActionType(subject: string): 'SPLIT' | 'BONUS' | 'RIGHTS' | 'DIVIDEND' {
+function classifyActionType(subject: string): 'SPLIT' | 'BONUS' | 'RIGHTS' | 'DIVIDEND' | 'BUYBACK' {
   const s = subject.toUpperCase();
   if (s.includes('SPLIT') || s.includes('SUB-DIVISION')) return 'SPLIT';
   if (s.includes('BONUS')) return 'BONUS';
   if (s.includes('RIGHTS')) return 'RIGHTS';
+  if (/\bBUY\s*BACK\b/.test(s)) return 'BUYBACK';
   return 'DIVIDEND';
 }
 

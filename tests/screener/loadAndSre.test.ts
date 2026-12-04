@@ -114,9 +114,9 @@ describe('Stage C: Concurrency, Rate Limiter & Durable Queue', () => {
 });
 
 describe('Stage C: E2E Frontend Assets & DPDP Lifecycle', () => {
-  it('serves modular dual-theme HTML, CSS, and JS modules with zero 404s', async () => {
+  it('serves the legacy client and its assets at their explicit paths', async () => {
     const [html, css, themeCss, coreJs, compJs, scrJs] = await Promise.all([
-      fetch(`${baseUrl}/`),
+      fetch(`${baseUrl}/legacy-spa.html`),
       fetch(`${baseUrl}/style.css`),
       fetch(`${baseUrl}/styles/theme.css`),
       fetch(`${baseUrl}/js/core.js`),
@@ -136,6 +136,9 @@ describe('Stage C: E2E Frontend Assets & DPDP Lifecycle', () => {
     expect(htmlText).toContain('/js/core.js');
     expect(htmlText).toContain('/js/company.js');
     expect(htmlText).toContain('/js/screener.js');
+    const missing = await fetch(`${baseUrl}/missing-client-asset.js`);
+    expect(missing.status).toBe(404);
+    expect(await missing.text()).not.toContain('index.html');
   });
 
   it('completes full register -> login -> DPDP export -> DPDP account erasure lifecycle', async () => {

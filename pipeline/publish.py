@@ -7,7 +7,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from common import STAGING_DIR, STATUS_FILE, now_ist, parse_freshness_yaml, read_json, write_json
+from common import NSE_BHAVCOPY_SOURCE, STAGING_DIR, STATUS_FILE, now_ist, parse_freshness_yaml, read_json, read_json_with_digest, write_json
 
 
 def ping_healthcheck(ping_url: str | None) -> None:
@@ -80,6 +80,9 @@ def publish_to_db(db_url: str, records: list[dict[str, Any]], trade_date: str, s
                 )
                 updated += 1
 
+            if updated == 0:
+                raise ValueError("No staged symbols matched the company universe.")
+
             cur.execute(
                 """
                 INSERT INTO dataset_freshness (dataset_key, source, as_of, last_updated, status, row_count)
@@ -105,33 +108,24 @@ def publish_to_db(db_url: str, records: list[dict[str, Any]], trade_date: str, s
     return updated
 
 
-def build_status_json(trade_date: str, row_count: int, status_label: str) -> dict[str, Any]:
+def build_status_json(trade_date: str, row_count: int, source: str) -> dict[str, Any]:
     freshness = parse_freshness_yaml()
     now_iso = now_ist().isoformat()
     existing = read_json(STATUS_FILE) if STATUS_FILE.exists() else {"datasets": {}}
     datasets = existing.get("datasets", {})
-    for key, cfg in (freshness.get("datasets") or {}).items():
-        if key == "prices":
-            datasets[key] = {
-                "source": cfg.get("source", "NSE_BHAVCOPY"),
-                "as_of": trade_date,
-                "last_updated": now_iso,
-                "status": "FRESH" if status_label in ("INGESTED", "SKIPPED_HOLIDAY") else "DELAYED",
-                "row_count": row_count,
-                "cadence": cfg.get("cadence", "daily"),
-            }
-        elif key not in datasets:
-            datasets[key] = {
-                "source": cfg.get("source", "EXCHANGE_FILINGS"),
-                "as_of": trade_date,
-                "last_updated": now_iso,
-                "status": "FRESH",
-                "row_count": 0,
-                "cadence": cfg.get("cadence", "daily"),
-            }
+    configured = freshness.get("datasets") or {}
+    datasets["prices"] = {
+        "source": source,
+        "as_of": trade_date,
+        "last_updated": now_iso,
+        "status": "FRESH",
+        "row_count": row_count,
+        "cadence": configured.get("prices", {}).get("cadence", "daily"),
+    }
+    all_fresh = all(datasets.get(key, {}).get("status") == "FRESH" for key in configured)
     return {
         "generated_at": now_iso,
-        "overall_status": "FRESH" if all(d.get("status") == "FRESH" for d in datasets.values()) else "DELAYED",
+        "overall_status": "FRESH" if all_fresh else "DELAYED",
         "datasets": datasets,
     }
 
@@ -144,28 +138,34 @@ def main() -> int:
 
     try:
         validation = read_json(args.validation)
-        if not validation.get("valid"):
+        if validation.get("valid") is not True:
             print("[publish] BLOCKED: validation did not pass.", file=sys.stderr)
             return 1
 
-        payload = read_json(args.staging)
-        status_label = str(payload.get("status") or "INGESTED")
+        payload, staging_sha256 = read_json_with_digest(args.staging)
+        if validation.get("staging_sha256") != staging_sha256:
+            print("[publish] BLOCKED: validation is missing or belongs to different staging data.", file=sys.stderr)
+            return 1
+        status_label = payload.get("status")
         trade_date = str(payload.get("trade_date"))
         records = payload.get("records") or []
 
         if status_label == "SKIPPED_HOLIDAY":
-            status_doc = build_status_json(trade_date, 0, status_label)
-            write_json(STATUS_FILE, status_doc)
             ping_healthcheck(os.getenv("HEALTHCHECK_PING_URL"))
-            print(f"[publish] Holiday skipped ({trade_date}); status.json updated.")
+            print(f"[publish] Holiday skipped ({trade_date}); retaining the last published data date.")
             return 0
 
+        source = payload.get("source")
+        if status_label != "INGESTED" or source != NSE_BHAVCOPY_SOURCE or not records or any(r.get("source") != source for r in records):
+            print("[publish] BLOCKED: expected staged records from the exchange download.", file=sys.stderr)
+            return 1
         db_url = os.getenv("DB_URL") or os.getenv("DATABASE_URL")
-        updated = len(records)
-        if db_url:
-            updated = publish_to_db(db_url, records, trade_date, str(payload.get("source") or "NSE_BHAVCOPY"))
+        if not db_url:
+            print("[publish] BLOCKED: database connection is required.", file=sys.stderr)
+            return 1
+        updated = publish_to_db(db_url, records, trade_date, source)
 
-        status_doc = build_status_json(trade_date, updated, status_label)
+        status_doc = build_status_json(trade_date, updated, source)
         write_json(STATUS_FILE, status_doc)
         ping_healthcheck(os.getenv("HEALTHCHECK_PING_URL"))
         print(f"[publish] Published {updated} records (as_of={trade_date}) and wrote {STATUS_FILE}")

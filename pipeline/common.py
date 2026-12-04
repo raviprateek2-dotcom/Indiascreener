@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import json
+from hashlib import sha256
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -14,6 +15,7 @@ RAW_DIR = ROOT_DIR / "data" / "raw"
 STAGING_DIR = ROOT_DIR / "data" / "staging"
 STATUS_FILE = ROOT_DIR / "src" / "screener" / "client" / "status.json"
 FRESHNESS_FILE = ROOT_DIR / "freshness.yaml"
+NSE_BHAVCOPY_SOURCE = "NSE_BHAVCOPY"
 
 
 def now_ist() -> datetime:
@@ -98,6 +100,11 @@ def parse_freshness_yaml(path: Path | None = None) -> dict[str, Any]:
 
 def read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def read_json_with_digest(path: Path) -> tuple[Any, str]:
+    content = path.read_bytes()
+    return json.loads(content), sha256(content).hexdigest()
 
 
 def write_json(path: Path, payload: Any) -> None:

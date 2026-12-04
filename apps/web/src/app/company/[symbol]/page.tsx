@@ -176,6 +176,7 @@ export default function CompanyDetailPage() {
         symbol={symbol}
         quarterlyStatements={data.quarterlyStatements || []}
         annualStatements={data.annualStatements || []}
+        cashFlowPeriods={data.cashFlowPeriods}
       />
 
       {/* 11. Shareholding Pattern (pp deltas + Line Chart / Table) */}

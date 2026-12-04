@@ -1,7 +1,10 @@
 import 'dotenv/config';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
+import { z } from 'zod';
+import { ExactDecimal } from '../../src/screener/domain/decimal.js';
 
 const { Pool } = pg;
 
@@ -50,9 +53,41 @@ interface CompanyDbRow {
 
 const API_ORIGIN = process.env.AUDIT_API_ORIGIN || 'https://rea-screener.vercel.app';
 const CONCURRENCY = 5;
-const AUDIT_DIR = path.resolve(process.cwd(), 'audit');
+const AUDIT_DIR = path.resolve(process.env.WS1_AUDIT_OUTPUT_DIR || 'audit');
 const RAW_DIR = path.join(AUDIT_DIR, 'raw');
 const CHECKPOINT_PATH = path.join(RAW_DIR, 'checkpoint.jsonl');
+
+const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const positiveDecimal = z.string().regex(/^\d+(?:\.\d+)?$/).refine((value) => new ExactDecimal(value).isPositive());
+const priceReferenceSchema = z.object({
+  venue: z.literal('NSE'),
+  series: z.literal('EQ'),
+  session: calendarDate,
+  sourceUrl: z.string(),
+  archiveSha256: z.string().regex(/^[a-f0-9]{64}$/),
+  records: z.array(z.object({
+    symbol: z.string().min(1),
+    isin: z.string().regex(/^IN[A-Z0-9]{10}$/),
+    date: calendarDate,
+    close: positiveDecimal,
+  })).min(1),
+});
+
+function readPriceReference(file: string) {
+  const bytes = fs.readFileSync(file);
+  const reference = priceReferenceSchema.parse(JSON.parse(bytes.toString('utf8')));
+  const archiveName = `BhavCopy_NSE_CM_0_0_0_${reference.session.replaceAll('-', '')}_F_0000.csv.zip`;
+  if (reference.sourceUrl !== `https://nsearchives.nseindia.com/content/cm/${archiveName}`) {
+    throw new Error('Price reference must identify the final NSE cash-market archive for its session.');
+  }
+  const matches = new Map(reference.records.map((row) => [row.symbol, row]));
+  const isins = new Set(reference.records.map((row) => row.isin));
+  if (matches.size !== reference.records.length || isins.size !== reference.records.length ||
+      reference.records.some((row) => row.date !== reference.session)) {
+    throw new Error('Price reference records must have distinct symbols and ISINs from the declared session.');
+  }
+  return { ...reference, matches, manifestSha256: createHash('sha256').update(bytes).digest('hex') };
+}
 
 function ensureDirs() {
   fs.mkdirSync(RAW_DIR, { recursive: true });
@@ -152,16 +187,16 @@ function benfordExpected(d: number): number {
 }
 
 async function main() {
-  ensureDirs();
   const args = process.argv.slice(2);
   const pilotArg = args.find((a) => a.startsWith('--pilot='));
   const isFull = args.includes('--full');
   const pilotLimit = pilotArg ? Number(pilotArg.split('=')[1]) : isFull ? Infinity : 50;
   const resetCheckpoint = args.includes('--reset');
 
-  if (resetCheckpoint && fs.existsSync(CHECKPOINT_PATH)) {
-    fs.unlinkSync(CHECKPOINT_PATH);
+  if (pilotArg && (!Number.isSafeInteger(pilotLimit) || pilotLimit < 1)) {
+    throw new Error('--pilot requires a positive integer.');
   }
+  const priceReference = process.env.WS1_PRICE_REFERENCE ? readPriceReference(process.env.WS1_PRICE_REFERENCE) : null;
 
   const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
@@ -173,17 +208,31 @@ async function main() {
   await client.query('SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY');
 
   console.log(`[WS1] Enumerating live universe from ${API_ORIGIN}/api/v1/companies...`);
-  const firstPage = await fetchWithRetry(`${API_ORIGIN}/api/v1/companies?limit=100&page=1&sortBy=market_cap&sortOrder=DESC`);
-  const totalPages = Number(firstPage.json?.totalPages || 1);
-  const liveRows: any[] = Array.isArray(firstPage.json?.companies) ? [...firstPage.json.companies] : [];
+  const fetchUniversePage = async (page: number) => {
+    const result = await fetchWithRetry(`${API_ORIGIN}/api/v1/companies?limit=100&page=${page}&sortBy=market_cap&sortOrder=DESC`);
+    const body = result.json;
+    if (!result.ok || body?.page !== page || !Number.isSafeInteger(body.total) || body.total < 1 ||
+        body.totalPages !== Math.ceil(body.total / 100) || !Array.isArray(body.companies) ||
+        body.companies.length !== Math.min(100, body.total - (page - 1) * 100) ||
+        body.companies.some((company: { symbol?: unknown } | null) => typeof company?.symbol !== 'string' || !company.symbol.trim())) {
+      throw new Error(`Company directory page ${page} is incomplete or invalid (HTTP ${result.status}).`);
+    }
+    return body;
+  };
+  const firstPage = await fetchUniversePage(1);
+  const totalPages = firstPage.totalPages;
+  const liveRows: any[] = [...firstPage.companies];
   for (let p = 2; p <= totalPages; p += CONCURRENCY) {
     const batch = [];
     for (let j = p; j < p + CONCURRENCY && j <= totalPages; j++) {
-      batch.push(fetchWithRetry(`${API_ORIGIN}/api/v1/companies?limit=100&page=${j}&sortBy=market_cap&sortOrder=DESC`));
+      batch.push(fetchUniversePage(j));
     }
     const resBatch = await Promise.all(batch);
-    for (const r of resBatch) {
-      if (r.ok && Array.isArray(r.json?.companies)) liveRows.push(...r.json.companies);
+    for (const page of resBatch) {
+      if (page.total !== firstPage.total) {
+        throw new Error('Company directory total changed while enumerating pages.');
+      }
+      liveRows.push(...page.companies);
     }
   }
 
@@ -213,7 +262,6 @@ async function main() {
     `[WS1] Live API universe: ${allCompanies.length} rows | Local DB: ${localDbCount.rows[0]?.cnt} rows (synthetic-pattern tickers: ${localSyntheticCount.rows[0]?.cnt})`
   );
 
-  const latestBhavByCompany = new Map<number, { trade_date: string; close: number; source: string }>();
   const finMetaByCompany = new Map<number, { cnt: number; latest_period: string; latest_source: string }>();
 
   // Universe reconciliation
@@ -233,7 +281,17 @@ async function main() {
 
   // Stratified sample selection if pilot
   let targetCompanies: CompanyDbRow[] = [];
-  if (Number.isFinite(pilotLimit) && pilotLimit < allCompanies.length) {
+  if (priceReference && Number.isFinite(pilotLimit)) {
+    const directory = new Map(allCompanies.map((company) => [company.symbol, company]));
+    if (priceReference.records.length < pilotLimit) {
+      throw new Error(`Price reference contains fewer than ${pilotLimit} pilot listings.`);
+    }
+    targetCompanies = priceReference.records.slice(0, pilotLimit).map(({ symbol }) => {
+      const company = directory.get(symbol);
+      if (!company) throw new Error(`Company directory is missing price-reference symbol ${symbol}.`);
+      return company;
+    });
+  } else if (Number.isFinite(pilotLimit) && pilotLimit < allCompanies.length) {
     const active = allCompanies.filter((c) => Number(c.current_price) > 0 && Number(c.market_cap) > 0);
     const inactive = allCompanies.filter((c) => Number(c.current_price) <= 0 || Number(c.market_cap) <= 0);
     const banks = active.filter((c) => isFinancialSector(c.sector)).slice(0, 10);
@@ -256,6 +314,14 @@ async function main() {
   console.log(
     `[WS1] Universe: ${allCompanies.length} DB rows. Auditing ${targetCompanies.length} companies (origin: ${API_ORIGIN})...`
   );
+
+  if (dupSymbols.length > 0) {
+    throw new Error(`Company directory pagination returned ${dupSymbols.length} duplicate symbols.`);
+  }
+  ensureDirs();
+  if (resetCheckpoint && fs.existsSync(CHECKPOINT_PATH)) {
+    fs.unlinkSync(CHECKPOINT_PATH);
+  }
 
   // Load checkpoint
   const completedMap = new Map<string, any>();
@@ -370,19 +436,41 @@ async function main() {
     const shares = Number(c.shares_outstanding);
     const high52 = Number(c.high_52w);
     const low52 = Number(c.low_52w);
+    const asOfStr = c.as_of ? String(c.as_of).slice(0, 10) : '';
     const latestPriceBar = prices.length > 0 ? prices[prices.length - 1] : null;
-    const bhav = latestPriceBar
+    const reference = priceReference?.matches.get(comp.symbol);
+    if (reference) {
+      const observed = positiveDecimal.safeParse(String(c.current_price ?? ''));
+      const expected = reference.close;
+      const sameIdentity = c.nse_symbol === reference.symbol && isinStr === reference.isin;
+      const priceSource = Number(latestPriceBar?.close) > 0 ? latestPriceBar.source : c.data_source;
+      const comparable = sameIdentity && priceSource === 'NSE_BHAVCOPY' && asOfStr === reference.date && observed.success;
+      const matched = comparable && new ExactDecimal(observed.data).minus(expected).isZero();
+      pushRow({
+        field: 'nse_reference_close',
+        dimension: 'Accuracy',
+        status: comparable ? (matched ? 'OK' : 'MISMATCH') : 'UNVERIFIABLE',
+        severity: comparable && !matched ? 'Critical' : 'None',
+        observed: String(c.current_price ?? ''),
+        expected,
+        source: 'NSE_BHAVCOPY',
+        evidence: comparable
+          ? `Exact decimal close for ${reference.symbol} / ${reference.isin} on ${reference.date}`
+          : `Requires matching NSE symbol, ISIN, provenance, positive close and trade date; received ${c.nse_symbol ?? 'unknown'} / ${isinStr || 'unknown'}, ${priceSource ?? 'unknown'}, ${asOfStr || 'unknown'}`,
+      });
+    }
+    const historyClose = latestPriceBar
       ? {
           trade_date: String(latestPriceBar.date || '').slice(0, 10),
           close: Number(latestPriceBar.close),
-          source: String(c.data_source || 'NSE_BHAVCOPY'),
         }
-      : latestBhavByCompany.get(comp.id);
+      : null;
     const finSource = aStmts[aStmts.length - 1]?.source || qStmts[qStmts.length - 1]?.source || 'UNKNOWN';
     const finPeriod = aStmts[aStmts.length - 1]?.period_end || qStmts[qStmts.length - 1]?.period_end || '';
     const finMeta = (aStmts.length > 0 || qStmts.length > 0)
       ? { cnt: aStmts.length + qStmts.length, latest_period: String(finPeriod).slice(0, 10), latest_source: String(finSource) }
-      : finMetaByCompany.get(comp.id);
+      : undefined;
+    if (finMeta) finMetaByCompany.set(comp.id, finMeta);
 
     // Flag SYNTHETIC_UNIVERSE financial statements if present in live API
     if (finMeta && /SYNTHETIC/i.test(finMeta.latest_source)) {
@@ -398,7 +486,7 @@ async function main() {
       });
     }
 
-    // 1. Accuracy: Price vs latest Bhavcopy
+    // 1. Consistency: Company price versus price history served by the same API
     if (price <= 0) {
       pushRow({
         field: 'current_price',
@@ -410,33 +498,33 @@ async function main() {
         source: String(c.data_source || 'DB'),
         evidence: 'Zero or missing price in DB',
       });
-    } else if (!bhav) {
+    } else if (!historyClose || !Number.isFinite(historyClose.close) || historyClose.close <= 0 ||
+               !asOfStr || historyClose.trade_date !== asOfStr) {
       pushRow({
         field: 'current_price',
-        dimension: 'Accuracy',
+        dimension: 'Consistency',
         status: 'UNVERIFIABLE',
         severity: 'None',
         observed: String(price),
-        expected: 'Bhavcopy close',
+        expected: 'Positive API price history close from the same trading day',
         source: String(c.data_source || 'DB'),
-        evidence: 'No price_history row in DB to cross-verify',
+        evidence: `Company as_of=${asOfStr || 'unknown'}, latest history date=${historyClose?.trade_date || 'unknown'}`,
       });
     } else {
-      const diffPct = Math.abs(price - bhav.close) / Math.max(bhav.close, 0.01);
+      const diffPct = Math.abs(price - historyClose.close) / Math.max(historyClose.close, 0.01);
       pushRow({
         field: 'current_price',
-        dimension: 'Accuracy',
+        dimension: 'Consistency',
         status: diffPct <= 0.005 ? 'OK' : 'MISMATCH',
         severity: diffPct <= 0.005 ? 'None' : 'Critical',
         observed: price.toFixed(2),
-        expected: bhav.close.toFixed(2),
-        source: bhav.source,
-        evidence: `Diff ${(diffPct * 100).toFixed(2)}% vs latest price_history (${bhav.trade_date})`,
+        expected: historyClose.close.toFixed(2),
+        source: 'API priceHistory',
+        evidence: `Diff ${(diffPct * 100).toFixed(2)}% vs latest price_history (${historyClose.trade_date})`,
       });
     }
 
     // 2. Freshness: Price as_of date
-    const asOfStr = c.as_of ? String(c.as_of).slice(0, 10) : '';
     if (!asOfStr) {
       pushRow({
         field: 'price_as_of',
@@ -677,23 +765,29 @@ async function main() {
 
   // Compute Locked Data Integrity Score
   const dims = ['Accuracy', 'Completeness', 'Freshness', 'Consistency'] as const;
-  const termRates: Record<string, number> = {};
-  for (const d of dims) {
+  const weights = { Accuracy: 0.35, Completeness: 0.25, Freshness: 0.25, Consistency: 0.15 };
+  const dimensionResults = dims.map((d) => {
     const sub = auditRows.filter((r) => r.dimension === d && r.status !== 'UNVERIFIABLE');
     const passed = sub.filter((r) => r.status === 'OK').length;
-    termRates[d] = sub.length > 0 ? passed / sub.length : 1;
-  }
-  const rawScore =
-    100 *
-    (0.35 * termRates.Accuracy! +
-      0.25 * termRates.Completeness! +
-      0.25 * termRates.Freshness! +
-      0.15 * termRates.Consistency!);
+    return { name: d, rate: sub.length > 0 ? passed / sub.length : null, checked: sub.length, weight: weights[d] };
+  });
+  const rawScore = dimensionResults.some(({ rate }) => rate === null)
+    ? null
+    : 100 * dimensionResults.reduce((score, { rate, weight }) => score + weight * (rate ?? 0), 0);
   const criticalCount = auditRows.filter((r) => r.severity === 'Critical').length;
   const highCount = auditRows.filter((r) => r.severity === 'High').length;
   const mediumCount = auditRows.filter((r) => r.severity === 'Medium').length;
   const lowCount = auditRows.filter((r) => r.severity === 'Low').length;
-  const finalScore = criticalCount > 0 ? Math.min(60, rawScore) : rawScore;
+  const finalScore = rawScore !== null && criticalCount > 0 ? Math.min(60, rawScore) : rawScore;
+  const scoreText = finalScore === null ? 'Unavailable' : `${finalScore.toFixed(1)} / 100`;
+  const dimensionText = (rate: number | null, checked: number) =>
+    rate === null ? 'Unavailable (0 checks)' : `${(rate * 100).toFixed(1)}% (${checked} checks)`;
+  const referenceRows = auditRows.filter((row) => row.field === 'nse_reference_close');
+  const referenceMatches = referenceRows.filter((row) => row.status === 'OK').length;
+  const referenceMismatches = referenceRows.filter((row) => row.status === 'MISMATCH').length;
+  const referenceInScope = priceReference
+    ? targetCompanies.filter((company) => priceReference.matches.has(company.symbol)).length
+    : 0;
 
   // Repo synthetic scan
   const repoHits = scanRepoForSyntheticPatterns();
@@ -756,13 +850,15 @@ async function main() {
 Generated: ${new Date().toISOString()}
 Mode: ${Number.isFinite(pilotLimit) ? `Pilot (${targetCompanies.length} companies)` : `Full Universe (${targetCompanies.length} companies)`}
 API Origin: ${API_ORIGIN}
+${priceReference ? `NSE close reference: ${priceReference.sourceUrl}
+Reference manifest SHA-256: ${priceReference.manifestSha256}
+Declared archive SHA-256: ${priceReference.archiveSha256}
+Reference coverage: ${referenceMatches} exact, ${referenceMismatches} mismatched, ${referenceInScope - referenceMatches - referenceMismatches} unverified out of ${referenceInScope} in-scope listings.
+` : ''}
 
 ## 1. Locked Data Integrity Score
-- **Final Score**: **${finalScore.toFixed(1)} / 100** ${criticalCount > 0 ? `(Capped at 60.0 from raw ${rawScore.toFixed(1)} due to ${criticalCount} open Critical defects)` : ''}
-- **Accuracy** (35%): ${(termRates.Accuracy! * 100).toFixed(1)}%
-- **Completeness** (25%): ${(termRates.Completeness! * 100).toFixed(1)}%
-- **Freshness** (25%): ${(termRates.Freshness! * 100).toFixed(1)}%
-- **Consistency** (15%): ${(termRates.Consistency! * 100).toFixed(1)}%
+- **Final Score**: **${scoreText}** ${rawScore !== null && rawScore > 60 && criticalCount > 0 ? `(Capped at 60.0 from raw ${rawScore.toFixed(1)} due to ${criticalCount} open Critical defects)` : ''}
+${dimensionResults.map(({ name, rate, checked, weight }) => `- **${name}** (${Math.round(weight * 100)}%): ${dimensionText(rate, checked)}`).join('\n')}
 
 ## 2. Defect Counts by Severity
 - **Critical**: ${criticalCount}
@@ -808,11 +904,8 @@ th,td{border:1px solid #e2e8f0;padding:8px;text-align:left}th{background:#f1f5f9
 <body><h1>WS1 Data Integrity Dashboard</h1>
 <p>Generated ${new Date().toISOString()} · Audited ${targetCompanies.length} of ${allCompanies.length} DB companies</p>
 <div class="grid">
-  <div class="card"><div>Data Integrity Score</div><div class="num">${finalScore.toFixed(1)} / 100</div></div>
-  <div class="card"><div>Accuracy (35%)</div><div class="num">${(termRates.Accuracy! * 100).toFixed(1)}%</div></div>
-  <div class="card"><div>Completeness (25%)</div><div class="num">${(termRates.Completeness! * 100).toFixed(1)}%</div></div>
-  <div class="card"><div>Freshness (25%)</div><div class="num">${(termRates.Freshness! * 100).toFixed(1)}%</div></div>
-  <div class="card"><div>Consistency (15%)</div><div class="num">${(termRates.Consistency! * 100).toFixed(1)}%</div></div>
+<div class="card"><div>Data Integrity Score</div><div class="num">${scoreText}</div></div>
+${dimensionResults.map(({ name, rate, checked, weight }) => `<div class="card"><div>${name} (${Math.round(weight * 100)}%)</div><div class="num">${dimensionText(rate, checked)}</div></div>`).join('\n')}
   <div class="card"><div>Critical / High / Med / Low</div><div class="num">${criticalCount} / ${highCount} / ${mediumCount} / ${lowCount}</div></div>
 </div>
 <h2>Worst 50 Audited Companies</h2>
@@ -823,8 +916,8 @@ ${worst50.map(([sym, s]) => `<tr><td>${sym}</td><td>${s.crit}</td><td>${s.fail}<
 
   client.release();
   await pool.end();
-  console.log(`[WS1] Audit complete! Score=${finalScore.toFixed(1)} (raw=${rawScore.toFixed(1)}), Crit=${criticalCount}, High=${highCount}, Med=${mediumCount}, Low=${lowCount}`);
-  console.log(`[WS1] Outputs written to audit/company_field_audit.csv, audit/summary.md, audit/dashboard.html, audit/human_sample_100.csv`);
+  console.log(`[WS1] Audit complete! Score=${scoreText}, Crit=${criticalCount}, High=${highCount}, Med=${mediumCount}, Low=${lowCount}`);
+  console.log(`[WS1] Outputs written to ${AUDIT_DIR}`);
 }
 
 main().catch((err) => {

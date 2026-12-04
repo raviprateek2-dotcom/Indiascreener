@@ -62,15 +62,6 @@ export function createApp() {
     return res.sendFile(path.join(clientDir, 'design.html'));
   });
 
-  // SPA Fallback for client-side routing
-  app.use((req: Request, res: Response, next: NextFunction) => {
-    if (req.method !== 'GET' || req.path.startsWith('/api') || req.path === '/health' || req.path === '/ready' || req.path === '/metrics') {
-      return next();
-    }
-    const indexPath = path.join(clientDir, 'index.html');
-    return res.sendFile(indexPath);
-  });
-
   // Global Error Handler
   app.use((err: Error & { status?: number }, req: Request, res: Response, _next: NextFunction) => {
     const correlationId = req.correlationId || 'unknown';

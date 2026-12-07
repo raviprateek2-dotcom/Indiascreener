@@ -442,13 +442,29 @@ companiesRouter.get('/logo/:symbol', async (req: Request, res: Response) => {
     const rawSite = r.rows[0]?.website?.trim();
     if (!rawSite) return sendMonogram();
     const normalizedSite = rawSite.startsWith('http://') || rawSite.startsWith('https://') ? rawSite : `https://${rawSite}`;
-    const domain = new URL(normalizedSite).hostname;
-    const iconRes = await fetch(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`);
-    if (!iconRes.ok) return sendMonogram();
-    const buf = Buffer.from(await iconRes.arrayBuffer());
-    res.setHeader('Content-Type', iconRes.headers.get('content-type') || 'image/png');
-    res.setHeader('Cache-Control', 'public, max-age=86400');
-    return res.send(buf);
+    const host = new URL(normalizedSite).hostname;
+    const bare = host.replace(/^www\./i, '');
+    const candidates = [
+      `https://www.google.com/s2/favicons?domain=${encodeURIComponent(bare)}&sz=128`,
+      `https://icons.duckduckgo.com/ip3/${encodeURIComponent(bare)}.ico`,
+      `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`,
+    ];
+    for (const iconUrl of candidates) {
+      try {
+        const iconRes = await fetch(iconUrl, { signal: AbortSignal.timeout(2500) });
+        if (!iconRes.ok) continue;
+        const ct = iconRes.headers.get('content-type') || '';
+        if (ct.includes('text/html')) continue;
+        const buf = Buffer.from(await iconRes.arrayBuffer());
+        if (buf.length < 150) continue;
+        res.setHeader('Content-Type', ct || 'image/png');
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+        return res.send(buf);
+      } catch {
+        // try next logo provider
+      }
+    }
+    return sendMonogram();
   } catch {
     return sendMonogram();
   }
@@ -664,12 +680,22 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
     ),
     queryCompanyPriceHistory(company.id),
     pool.query(
-      `SELECT company_id, symbol, name, current_price, pe_ratio, price_to_book, market_cap, dividend_yield, roce, roe, opm_percent, debt_to_equity
+      `SELECT company_id, symbol, name, industry, current_price, pe_ratio, price_to_book, market_cap, dividend_yield, roce, roe, opm_percent, debt_to_equity
        FROM mv_company_ttm_ratios
-       WHERE sector = $1 AND company_id != $2
-       ORDER BY market_cap DESC NULLS LAST
+       WHERE sector = $1 AND company_id != $2 AND market_cap > 0
+       ORDER BY
+         CASE
+           WHEN LOWER(COALESCE(industry, '')) = LOWER($3) AND $3 <> '' AND LOWER($3) <> 'diversified' THEN 0
+           WHEN LOWER(COALESCE(industry, '')) ~ 'bank' AND LOWER($3) ~ 'bank' THEN 1
+           WHEN LOWER(COALESCE(industry, '')) ~ 'insur' AND LOWER($3) ~ 'insur' THEN 1
+           WHEN LOWER(COALESCE(industry, '')) ~ 'nbfc|financ|invest|credit' AND LOWER($3) ~ 'nbfc|financ|invest|credit' THEN 1
+           WHEN LOWER(COALESCE(industry, '')) ~ 'pharma|drug|biotech' AND LOWER($3) ~ 'pharma|drug|biotech' THEN 1
+           WHEN LOWER(COALESCE(industry, '')) ~ 'software|it|consult' AND LOWER($3) ~ 'software|it|consult' THEN 1
+           ELSE 2
+         END ASC,
+         market_cap DESC NULLS LAST
        LIMIT 8`,
-      [company.sector, company.id]
+      [company.sector, company.id, String(company.industry || '')]
     ),
     pool.query(
       `SELECT metric_name, metric_value, unit, period_end

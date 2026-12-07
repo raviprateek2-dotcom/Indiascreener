@@ -14,6 +14,7 @@ const MEGA_MENUS = [
       { label: 'Formula Screener', href: '/screens' },
       { label: 'High-ROCE Compounders', href: '/screens/1' },
       { label: 'Equities Directory', href: '/companies' },
+      { label: 'My Watchlist', href: '/watchlist' },
     ],
     featured: {
       tag: 'Featured Screen',
@@ -57,31 +58,33 @@ const MEGA_MENUS = [
   {
     label: 'Markets',
     links: [
-      { label: 'Dated Market Feed', href: '/markets' },
+      { label: 'Sectoral Heatmaps & Study', href: '/sectors' },
+      { label: 'Market & Company News', href: '/news' },
+      { label: 'Dated Market Feed & Deals', href: '/markets' },
       { label: 'Data Freshness (/status)', href: '/status' },
-      { label: 'Living Design System', href: '/design' },
     ],
     featured: {
-      tag: 'Market Feed',
-      title: 'NSE & BSE Disclosures',
-      desc: 'End-of-day results, bulk deals, and corporate actions with explicit as-of dates.',
-      href: '/markets',
-      cta: 'Open feed →',
+      tag: 'Sector Intelligence',
+      title: '13 Canonical Sector Heatmaps',
+      desc: 'True outlier-filtered medians, market-cap share tiles, and deep sector constituent studies.',
+      href: '/sectors',
+      cta: 'Open heatmaps →',
     },
   },
   {
     label: 'Learn',
     links: [
+      { label: 'Research Blog & Daily Mood', href: '/blog' },
+      { label: 'Community Forum', href: '/community' },
       { label: 'How We Calculate', href: '/methodology' },
       { label: 'Reading the Filings', href: '/learn' },
-      { label: 'Data Sources & Status', href: '/status' },
     ],
     featured: {
-      tag: 'Methodology',
-      title: 'Zero-Float-Drift Arithmetic',
-      desc: 'Every ratio uses Decimal.js and PostgreSQL NUMERIC with source provenance.',
-      href: '/methodology',
-      cta: 'Read methodology →',
+      tag: 'Research & Mood',
+      title: '25+ Pictorial Playbooks & Daily Mood',
+      desc: 'Daily market breadth pulse plus sector, forensic, and valuation breakdowns.',
+      href: '/blog',
+      cta: 'Read articles →',
     },
   },
 ];
@@ -164,6 +167,20 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </nav>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Link
+              href="/watchlist"
+              className="btn btn-sm"
+              style={{ background: 'rgba(11,18,32,0.45)', color: '#E2E8F0', borderColor: 'rgba(255,255,255,0.22)', textDecoration: 'none' }}
+            >
+              Watchlist
+            </Link>
+            <Link
+              href="/login"
+              className="btn btn-sm"
+              style={{ background: 'rgba(45,212,191,0.16)', color: '#2DD4BF', borderColor: 'rgba(45,212,191,0.4)', textDecoration: 'none' }}
+            >
+              Sign In
+            </Link>
             <button
               type="button"
               className="btn btn-sm"

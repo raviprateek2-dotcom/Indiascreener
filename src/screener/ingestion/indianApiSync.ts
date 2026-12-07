@@ -61,6 +61,7 @@ function pickLineItem(items: Array<Record<string, any>>, patterns: RegExp[]): nu
 export interface ParsedIndianApiData {
   about: string | null;
   industry: string | null;
+  website: string | null;
   annuals: Array<Record<string, any>>;
   quarterlies: Array<Record<string, any>>;
   shareholding: Array<{
@@ -92,6 +93,9 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
       : typeof profile.mgIndustry === 'string' && profile.mgIndustry.trim()
         ? profile.mgIndustry.trim()
         : null;
+
+  const rawSite = profile.website || profile.companyWebsite || payload.website || null;
+  const website = typeof rawSite === 'string' && rawSite.trim().length > 4 ? rawSite.trim() : null;
 
   const annuals: Array<Record<string, any>> = [];
   const quarterlies: Array<Record<string, any>> = [];
@@ -298,6 +302,7 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
   return {
     about,
     industry,
+    website,
     annuals,
     quarterlies,
     shareholding,
@@ -372,15 +377,16 @@ export async function syncCompanyFromIndianApi(
 
   let companyUpdated = false;
   const resolvedSector = resolveCanonicalSector(company.sector, parsed.industry || company.industry);
-  if (parsed.about || parsed.industry || resolvedSector !== company.sector) {
+  if (parsed.about || parsed.industry || parsed.website || resolvedSector !== company.sector) {
     await pool.query(
       `UPDATE companies
        SET about = COALESCE($2, about),
            industry = CASE WHEN industry IS NULL OR industry = 'Diversified' THEN COALESCE($3, industry) ELSE industry END,
            sector = $4,
+           website = CASE WHEN website IS NULL OR website = '' THEN COALESCE($5, website) ELSE website END,
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $1`,
-      [company.id, parsed.about, parsed.industry, resolvedSector],
+      [company.id, parsed.about, parsed.industry, resolvedSector, parsed.website],
     );
     companyUpdated = true;
   }

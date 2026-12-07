@@ -19,6 +19,19 @@ const TOOLS = [
   { title: 'Excel & CSV Export', desc: 'Download 5-tab financial models and underlying chart data.', href: '/companies', cta: 'Browse equities →' },
 ];
 
+const HERO_PILLS = [
+  { label: 'TCS', href: '/company/TCS' },
+  { label: 'SBIN', href: '/company/SBIN' },
+  { label: 'HDFCBANK', href: '/company/HDFCBANK' },
+  { label: 'RELIANCE', href: '/company/RELIANCE' },
+  { label: 'High ROCE Screen', href: '/screens/1' },
+  { label: 'Sector Heatmaps', href: '/sectors' },
+];
+
+function sectorToSlug(sector: string): string {
+  return sector.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
 export default function HomePage() {
   const { grouping } = useAppSettings();
   const [digestEmail, setDigestEmail] = useState('');
@@ -30,6 +43,23 @@ export default function HomePage() {
   const sectorsQ = useQuery({ queryKey: ['sectors-all'], queryFn: api.getSectors });
   const feedQ = useQuery({ queryKey: ['home-feed'], queryFn: () => api.getFeed(6) });
   const dealsQ = useQuery({ queryKey: ['home-deals'], queryFn: api.getBulkDeals });
+  const articlesQ = useQuery({
+    queryKey: ['home-articles'],
+    queryFn: async () => {
+      const r = await fetch('/api/v1/feed/articles?limit=3');
+      if (!r.ok) return [];
+      return r.json() as Promise<Array<{ slug: string; title: string; category: string; mood?: string; read_time?: string }>>;
+    },
+  });
+  const forumQ = useQuery({
+    queryKey: ['home-forum'],
+    queryFn: async () => {
+      const r = await fetch('/api/v1/forum/threads?limit=3');
+      if (!r.ok) return [];
+      const d = (await r.json()) as { threads?: Array<{ id: number; title: string; category: string; symbol?: string; reply_count: number; upvotes: number }> };
+      return d.threads || [];
+    },
+  });
 
   const asOf = statusQ.data?.datasets?.prices?.as_of || 'EOD';
   const istTime = statusQ.data?.generated_at
@@ -37,7 +67,7 @@ export default function HomePage() {
     : asOf;
   const syncedTime = overviewQ.dataUpdatedAt
     ? new Date(overviewQ.dataUpdatedAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })
-    : 'Live';
+    : 'EOD';
 
   const allFeedRows = [
     ...(feedQ.data || []).slice(0, 4).map((f) => ({
@@ -57,33 +87,36 @@ export default function HomePage() {
 
   return (
     <div>
-      {/* Section 2: Static Hero */}
+      {/* Hero */}
       <section className="band-full band-hero">
-        <h1>
-          Read the{' '}
-          <span className="tagline-word tagline-word-1">
-            numbers<span className="tagline-glyph" aria-hidden="true"> ▲</span>
-          </span>{' '}
-          behind the{' '}
-          <span className="tagline-word tagline-word-2">
-            numbers<span className="tagline-glyph" aria-hidden="true"> ▼</span>
-          </span>
-          .
-        </h1>
-        <p>Forensic scores, reverse DCF and 10 years of Indian filings, end-of-day data from NSE and BSE.</p>
-        <SearchBox />
-        <div style={{ marginTop: 16 }}>
-          <Link href="/screens" className="btn" style={{ background: 'rgba(11,18,32,0.45)', color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.55)' }}>
-            Run a screen →
-          </Link>
-        </div>
-        <div style={{ marginTop: 14, fontSize: 12, color: '#E2E8F0' }}>
-          Data as of {istTime} · End-of-day NSE &amp; BSE filings
+        <div className="container">
+          <h1>
+            Read the{' '}
+            <span className="tagline-word tagline-word-1">
+              numbers<span className="tagline-glyph" aria-hidden="true"> ▲</span>
+            </span>{' '}
+            behind the{' '}
+            <span className="tagline-word tagline-word-2">
+              numbers<span className="tagline-glyph" aria-hidden="true"> ▼</span>.
+            </span>
+          </h1>
+          <p>Forensic scores, reverse DCF, and 10 years of Indian filings — end-of-day data from NSE and BSE.</p>
+          <SearchBox />
+          <div className="hero-pills" aria-label="Quick research shortcuts">
+            {HERO_PILLS.map((pill) => (
+              <Link key={pill.label} href={pill.href} className="hero-pill">
+                {pill.label}
+              </Link>
+            ))}
+          </div>
+          <div style={{ marginTop: 14, fontSize: 12, color: '#E2E8F0' }}>
+            Data as of {istTime} · End-of-day NSE &amp; BSE filings
+          </div>
         </div>
       </section>
 
       <div className="container">
-        {/* Section 3: Dynamic 5-Column Data Trust Strip */}
+        {/* 5-Column Data Trust Strip */}
         <section className="section-gap">
           {overviewQ.isError ? (
             <ErrorState message={overviewQ.error.message} onRetry={() => overviewQ.refetch()} />
@@ -96,7 +129,7 @@ export default function HomePage() {
               <div>
                 <div style={{ fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase' }}>Listed Coverage</div>
                 <div className="mono" style={{ fontWeight: 700, marginTop: 4 }}>
-                  {overviewQ.data ? formatNumber(overviewQ.data.marketOverview.totalListedTracked, grouping) : <Skeleton />}
+                  {overviewQ.data ? formatNumber(overviewQ.data.marketOverview.totalListedTracked, grouping) : <Skeleton height={18} />}
                 </div>
               </div>
               <div>
@@ -104,31 +137,31 @@ export default function HomePage() {
                 <div className="mono" style={{ fontWeight: 700, marginTop: 4 }}>
                   {overviewQ.data
                     ? `₹ ${(overviewQ.data.marketOverview.totalMarketCapCr / 100000).toFixed(1)} L Cr`
-                    : <Skeleton />}
+                    : <Skeleton height={18} />}
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase' }}>Median P/E · Avg ROCE</div>
+                <div style={{ fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase' }}>Median P/E · Median ROCE</div>
                 <div className="mono" style={{ fontWeight: 700, marginTop: 4 }}>
                   {overviewQ.data
                     ? `${overviewQ.data.marketOverview.marketPE.toFixed(1)} · ${overviewQ.data.marketOverview.marketROCE.toFixed(1)}%`
-                    : <Skeleton />}
+                    : <Skeleton height={18} />}
                 </div>
               </div>
               <div>
                 <div style={{ fontSize: 11, color: 'var(--muted)', textTransform: 'uppercase', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span>Last Updated &amp; Audit</span>
-                  <span style={{ color: 'var(--positive)', fontWeight: 700 }}>● Live {syncedTime}</span>
+                  <span>Last Synced</span>
+                  <span style={{ color: 'var(--positive)', fontWeight: 700 }}>● EOD {syncedTime} IST</span>
                 </div>
                 <div style={{ fontWeight: 700, marginTop: 4 }}>
-                  {asOf} · <Link href="/methodology">How we calculate</Link>
+                  {asOf} · <Link href="/methodology" className="link-accent">How we calculate</Link>
                 </div>
               </div>
             </div>
           )}
         </section>
 
-        {/* Browse by Alphabet (Placed after the first screen) */}
+        {/* Browse by Alphabet */}
         <section className="section-gap card">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
@@ -149,7 +182,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Section 4: Today's Market Feed */}
+        {/* Today's Market Feed */}
         <section className="section-gap card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
             <h2 className="serif-title" style={{ margin: 0, fontSize: 24 }}>Today&apos;s Market Feed</h2>
@@ -164,11 +197,20 @@ export default function HomePage() {
                   {cat}
                 </button>
               ))}
-              <Link href="/markets" style={{ marginLeft: 4 }}>View all disclosures →</Link>
+              <Link href="/markets" className="link-accent" style={{ marginLeft: 4, fontSize: 13 }}>View all disclosures →</Link>
             </div>
           </div>
           {feedQ.isLoading ? (
             <Skeleton height={120} />
+          ) : feedRows.length === 0 ? (
+            <div className="empty-state" style={{ padding: 20 }}>
+              <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--muted)' }}>
+                No {feedFilter.toLowerCase()} items in the latest snapshot.
+              </p>
+              <button type="button" className="btn btn-sm" onClick={() => setFeedFilter('All')}>
+                Show all disclosures
+              </button>
+            </div>
           ) : (
             <div>
               {feedRows.map((row, idx) => (
@@ -185,12 +227,12 @@ export default function HomePage() {
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                     <Tag>{row.type} | {row.date}</Tag>
-                    <Link href={`/company/${encodeURIComponent(row.symbol)}`} className="mono" style={{ fontWeight: 700 }}>
+                    <Link href={`/company/${encodeURIComponent(row.symbol)}`} className="mono link-accent">
                       {row.symbol}
                     </Link>
                     <span>{row.text}</span>
                   </div>
-                  <Link href={`/company/${encodeURIComponent(row.symbol)}`} style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
+                  <Link href={`/company/${encodeURIComponent(row.symbol)}`} className="link-accent" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
                     Open →
                   </Link>
                 </div>
@@ -200,40 +242,47 @@ export default function HomePage() {
         </section>
       </div>
 
-      {/* Section 5: Promise Band */}
+      {/* Promise Band */}
       <section className="band-full band-promise">
-        <h2>Read the numbers behind the numbers.</h2>
-        <p style={{ maxWidth: 640, margin: '0 auto 20px', color: '#E2E8F0' }}>
-          Every ratio, forensic flag, and valuation band traces back to dated NSE and BSE filings with zero floating-point drift.
-        </p>
-        <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-          <Link href="/company/TCS" className="btn btn-primary">See how it works</Link>
-          <Link href="/methodology" className="btn" style={{ background: 'rgba(11,18,32,0.45)', color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.6)' }}>
-            Our methodology
-          </Link>
+        <div className="container">
+          <h2>Audit-grade fundamentals, traced to every filing.</h2>
+          <p style={{ maxWidth: 640, margin: '0 auto 20px', color: '#E2E8F0' }}>
+            Every ratio, forensic flag, and valuation band traces back to dated NSE and BSE filings with zero floating-point drift.
+          </p>
+          <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <Link href="/company/TCS" className="btn btn-primary">Inspect sample teardown (TCS)</Link>
+            <Link href="/methodology" className="btn" style={{ background: 'rgba(11,18,32,0.45)', color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.6)' }}>
+              Our methodology
+            </Link>
+          </div>
         </div>
       </section>
 
       <div className="container">
-        {/* Section 6: 8-Tile Tools Grid */}
+        {/* 8-Tile Research Tools Grid (4x2 balanced) */}
         <section className="section-gap card">
           <h2 className="serif-title" style={{ margin: '0 0 16px', fontSize: 24 }}>Research Tools</h2>
-          <div className="grid-auto">
+          <div className="grid-4">
             {TOOLS.map((t) => (
-              <Card key={t.title} surface>
-                <h3 style={{ margin: '0 0 6px', fontSize: 15 }}>{t.title}</h3>
-                <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--text-secondary)' }}>{t.desc}</p>
-                <Link href={t.href} style={{ fontSize: 13, fontWeight: 600 }}>{t.cta}</Link>
+              <Card key={t.title} surface className="tool-card">
+                <div>
+                  <h3 style={{ margin: '0 0 6px', fontSize: 15 }}>{t.title}</h3>
+                  <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{t.desc}</p>
+                </div>
+                <Link href={t.href} className="link-accent" style={{ fontSize: 13 }}>{t.cta}</Link>
               </Card>
             ))}
           </div>
         </section>
 
-        {/* Section 7: 14-Tile Sector Grid */}
+        {/* Sectors & Medians */}
         <section className="section-gap card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
             <h2 className="serif-title" style={{ margin: 0, fontSize: 24 }}>Sectors &amp; Medians</h2>
-            <Link href="/companies">Browse directory →</Link>
+            <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+              <Link href="/sectors" className="link-accent" style={{ fontSize: 13 }}>Interactive Sector Heatmap →</Link>
+              <Link href="/companies" className="link-accent" style={{ fontSize: 13 }}>Browse directory →</Link>
+            </div>
           </div>
           {sectorsQ.isLoading ? (
             <Skeleton height={160} />
@@ -241,15 +290,15 @@ export default function HomePage() {
             <ErrorState message={sectorsQ.error.message} onRetry={() => sectorsQ.refetch()} />
           ) : (
             <div className="grid-auto">
-              {(sectorsQ.data || []).slice(0, 14).map((s) => (
+              {(sectorsQ.data || []).slice(0, 13).map((s) => (
                 <Link
                   key={s.sector}
-                  href={`/companies?sector=${encodeURIComponent(s.sector)}`}
-                  className="card card-surface"
-                  style={{ textDecoration: 'none', color: 'inherit', padding: 14 }}
+                  href={`/sectors/${sectorToSlug(s.sector)}`}
+                  className="card card-surface tool-card"
+                  style={{ textDecoration: 'none', color: 'inherit', padding: 14, minHeight: 88 }}
                 >
-                  <div style={{ fontWeight: 700, marginBottom: 6 }}>{s.sector}</div>
-                  <div className="mono" style={{ fontSize: 12, color: 'var(--muted)', display: 'flex', justifyContent: 'space-between' }}>
+                  <div style={{ fontWeight: 700, lineHeight: 1.3 }}>{s.sector}</div>
+                  <div className="mono" style={{ fontSize: 12, color: 'var(--muted)', display: 'flex', justifyContent: 'space-between', gap: 6 }}>
                     <span>{formatNumber(s.company_count, grouping)} cos</span>
                     <span>P/E {s.avg_pe ? Number(s.avg_pe).toFixed(1) : '—'}</span>
                     <span>ROCE {s.avg_roce ? `${Number(s.avg_roce).toFixed(1)}%` : '—'}</span>
@@ -259,82 +308,151 @@ export default function HomePage() {
             </div>
           )}
         </section>
+
+        {/* Research Playbooks & Community Spotlight */}
+        <section className="section-gap" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
+          <Card>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h2 className="serif-title" style={{ margin: 0, fontSize: 22 }}>Research Blog &amp; Market Mood</h2>
+              <Link href="/blog" className="link-accent" style={{ fontSize: 13 }}>All 25+ articles →</Link>
+            </div>
+            <div style={{ display: 'grid', gap: 10 }}>
+              {(articlesQ.data || []).slice(0, 3).map((a) => (
+                <Link key={a.slug} href={`/blog/${a.slug}`} style={{ textDecoration: 'none', color: 'inherit', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 4 }}>
+                    <Tag>{a.category}</Tag>
+                    {a.read_time && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{a.read_time}</span>}
+                  </div>
+                  <div style={{ fontWeight: 600, fontSize: 14 }}>{a.title}</div>
+                </Link>
+              ))}
+            </div>
+          </Card>
+
+          <Card>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h2 className="serif-title" style={{ margin: 0, fontSize: 22 }}>Community Discussions</h2>
+              <Link href="/community" className="link-accent" style={{ fontSize: 13 }}>Open forum →</Link>
+            </div>
+            <div style={{ display: 'grid', gap: 10 }}>
+              {(forumQ.data || []).slice(0, 3).map((t) => (
+                <Link key={t.id} href={`/community/${t.id}`} style={{ textDecoration: 'none', color: 'inherit', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 4 }}>
+                    <Tag>{t.category}</Tag>
+                    {t.symbol && <span className="mono" style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>${t.symbol}</span>}
+                    <span style={{ fontSize: 11, color: 'var(--muted)' }}>▲ {t.upvotes} · {t.reply_count} replies</span>
+                  </div>
+                  <div style={{ fontWeight: 600, fontSize: 14 }}>{t.title}</div>
+                </Link>
+              ))}
+            </div>
+          </Card>
+        </section>
       </div>
 
-      {/* Section 8: Case Files */}
+      {/* Case Files */}
       <section id="case-files" className="band-full band-casefiles">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <h2 className="serif-title" style={{ margin: 0, fontSize: 28 }}>Case Files: Public Filing Red Flags</h2>
-          <span style={{ fontSize: 12, color: '#CBD5E1' }}>Outcome-led historical studies</span>
+        <div className="container">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
+            <h2 className="serif-title" style={{ margin: 0, fontSize: 28 }}>Case Files: Public Filing Red Flags</h2>
+            <span style={{ fontSize: 12, color: '#CBD5E1' }}>Outcome-led historical studies</span>
+          </div>
+          <div className="grid-3">
+            <div className="card tool-card" style={{ background: '#111A2E', borderColor: '#1E293B', color: '#E5E7EB' }}>
+              <div>
+                <Tag>Case File | Ownership</Tag>
+                <h3 style={{ margin: '10px 0 8px', fontSize: 16, color: '#FFFFFF' }}>
+                  Promoter pledge rose from 8% to 41% in six quarters before the price fell 60%
+                </h3>
+                <p style={{ fontSize: 13, color: '#CBD5E1', margin: 0 }}>
+                  Tracking quarterly NSE shareholding pledge disclosures alongside interest coverage.
+                </p>
+              </div>
+              <Link href="/company/TCS?study=pledge#ownership" style={{ color: '#2DD4BF', fontWeight: 600, textDecoration: 'none' }}>
+                Try ownership tracker on TCS →
+              </Link>
+            </div>
+            <div className="card tool-card" style={{ background: '#111A2E', borderColor: '#1E293B', color: '#E5E7EB' }}>
+              <div>
+                <Tag>Case File | Cash Flow</Tag>
+                <h3 style={{ margin: '10px 0 8px', fontSize: 16, color: '#FFFFFF' }}>
+                  Cash flow lagged profit for four straight years before the restatement
+                </h3>
+                <p style={{ fontSize: 13, color: '#CBD5E1', margin: 0 }}>
+                  Comparing cumulative CFO against PAT and Beneish Accruals across annual filings.
+                </p>
+              </div>
+              <Link href="/company/INFY?study=beneish#forensics" style={{ color: '#2DD4BF', fontWeight: 600, textDecoration: 'none' }}>
+                Try Beneish M-Score on INFY →
+              </Link>
+            </div>
+            <div className="card tool-card" style={{ background: '#111A2E', borderColor: '#1E293B', color: '#E5E7EB' }}>
+              <div>
+                <Tag>Case File | Valuation</Tag>
+                <h3 style={{ margin: '10px 0 8px', fontSize: 16, color: '#FFFFFF' }}>
+                  Implied 28% 10-year FCF CAGR left zero margin of safety when growth slowed to 11%
+                </h3>
+                <p style={{ fontSize: 13, color: '#CBD5E1', margin: 0 }}>
+                  Using Reverse DCF sensitivity tables to separate expectations from pricing.
+                </p>
+              </div>
+              <Link href="/company/ABB?study=rdcf#forensics" style={{ color: '#2DD4BF', fontWeight: 600, textDecoration: 'none' }}>
+                Try Reverse DCF on ABB →
+              </Link>
+            </div>
+          </div>
+          <p style={{ marginTop: 14, fontSize: 12, color: '#CBD5E1' }}>
+            Educational analysis of public filings, not an investment recommendation.
+          </p>
         </div>
-        <div className="grid-3">
-          <div className="card" style={{ background: '#111A2E', borderColor: '#1E293B', color: '#E5E7EB' }}>
-            <Tag>Case File | Ownership</Tag>
-            <h3 style={{ margin: '10px 0 8px', fontSize: 16, color: '#FFFFFF' }}>
-              Promoter pledge rose from 8% to 41% in six quarters before the price fell 60%
-            </h3>
-            <p style={{ fontSize: 13, color: '#CBD5E1', margin: '0 0 12px' }}>
-              Tracking quarterly NSE shareholding pledge disclosures alongside interest coverage.
-            </p>
-            <Link href="/company/TCS?study=pledge#ownership" style={{ color: '#2DD4BF', fontWeight: 600 }}>See the data →</Link>
-          </div>
-          <div className="card" style={{ background: '#111A2E', borderColor: '#1E293B', color: '#E5E7EB' }}>
-            <Tag>Case File | Cash Flow</Tag>
-            <h3 style={{ margin: '10px 0 8px', fontSize: 16, color: '#FFFFFF' }}>
-              Cash flow lagged profit for four straight years before the restatement
-            </h3>
-            <p style={{ fontSize: 13, color: '#CBD5E1', margin: '0 0 12px' }}>
-              Comparing cumulative CFO against PAT and Beneish Accruals across annual filings.
-            </p>
-            <Link href="/company/INFY?study=beneish#forensics" style={{ color: '#2DD4BF', fontWeight: 600 }}>See the data →</Link>
-          </div>
-          <div className="card" style={{ background: '#111A2E', borderColor: '#1E293B', color: '#E5E7EB' }}>
-            <Tag>Case File | Valuation</Tag>
-            <h3 style={{ margin: '10px 0 8px', fontSize: 16, color: '#FFFFFF' }}>
-              Implied 28% 10-year FCF CAGR left zero margin of safety when growth slowed to 11%
-            </h3>
-            <p style={{ fontSize: 13, color: '#CBD5E1', margin: '0 0 12px' }}>
-              Using Reverse DCF sensitivity tables to separate expectations from pricing.
-            </p>
-            <Link href="/company/ABB?study=rdcf#forensics" style={{ color: '#2DD4BF', fontWeight: 600 }}>See the data →</Link>
-          </div>
-        </div>
-        <p style={{ marginTop: 14, fontSize: 12, color: '#CBD5E1' }}>
-          Educational analysis of public filings, not an investment recommendation.
-        </p>
       </section>
 
-      {/* Section 11: Digest CTA Band */}
+      {/* Digest CTA Band */}
       <section className="band-full band-digest">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
-          <div>
-            <h2 className="serif-title" style={{ margin: '0 0 6px', fontSize: 28, color: '#FFFFFF' }}>Daily End-of-Day Digest</h2>
-            <p style={{ margin: 0, color: '#E2E8F0' }}>Receive NSE/BSE results, bulk deals, and forensic flags after market close.</p>
+        <div className="container">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
+            <div>
+              <h2 className="serif-title" style={{ margin: '0 0 6px', fontSize: 28, color: '#FFFFFF' }}>Daily End-of-Day Digest</h2>
+              <p style={{ margin: 0, color: '#E2E8F0' }}>Receive NSE/BSE results, bulk deals, and forensic flags after market close.</p>
+            </div>
+            <form
+              style={{ display: 'flex', gap: 8, flexWrap: 'wrap', flex: '0 1 auto' }}
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!digestEmail.trim()) return;
+                try {
+                  const r = await fetch('/api/v1/feed/digest-subscribe', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: digestEmail.trim() }),
+                  });
+                  if (r.ok) {
+                    setDigestMsg(`Subscribed ${digestEmail.trim()} for the daily EOD digest.`);
+                    setDigestEmail('');
+                  } else {
+                    setDigestMsg('Please enter a valid email address.');
+                  }
+                } catch {
+                  setDigestMsg('Could not subscribe right now.');
+                }
+              }}
+            >
+              <input
+                type="email"
+                required
+                aria-label="Email for daily digest"
+                placeholder="you@example.com"
+                value={digestEmail}
+                onChange={(e) => setDigestEmail(e.target.value)}
+                style={{ height: 44, padding: '0 14px', borderRadius: 6, border: 'none', minWidth: 220, flex: '1 1 220px' }}
+              />
+              <button type="submit" className="btn" style={{ background: '#0B1220', color: '#FFFFFF', borderColor: '#0B1220', height: 44 }}>
+                Subscribe
+              </button>
+            </form>
           </div>
-          <form
-            style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!digestEmail.trim()) return;
-              setDigestMsg(`Subscribed ${digestEmail.trim()} for the daily EOD digest.`);
-              setDigestEmail('');
-            }}
-          >
-            <input
-              type="email"
-              required
-              aria-label="Email for daily digest"
-              placeholder="you@example.com"
-              value={digestEmail}
-              onChange={(e) => setDigestEmail(e.target.value)}
-              style={{ height: 44, padding: '0 14px', borderRadius: 6, border: 'none', minWidth: 240 }}
-            />
-            <button type="submit" className="btn" style={{ background: '#0B1220', color: '#FFFFFF', borderColor: '#0B1220', height: 44 }}>
-              Subscribe
-            </button>
-          </form>
+          {digestMsg && <p style={{ margin: '10px 0 0', fontSize: 13, color: '#FFFFFF' }}>{digestMsg}</p>}
         </div>
-        {digestMsg && <p style={{ margin: '10px 0 0', fontSize: 13, color: '#FFFFFF' }}>{digestMsg}</p>}
       </section>
     </div>
   );

@@ -107,3 +107,22 @@ feedRouter.get('/articles/:slug', async (req: Request, res: Response) => {
   if (result.rows.length === 0) return res.status(404).json({ error: 'Article not found' });
   return res.json(result.rows[0]);
 });
+
+feedRouter.post('/digest-subscribe', async (req: Request, res: Response) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Valid email address is required.' });
+  }
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS digest_subscribers (
+      id SERIAL PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await pool.query(
+    `INSERT INTO digest_subscribers (email) VALUES ($1) ON CONFLICT (email) DO NOTHING`,
+    [email],
+  );
+  return res.status(201).json({ subscribed: true, email });
+});

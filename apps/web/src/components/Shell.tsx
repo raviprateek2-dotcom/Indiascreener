@@ -163,28 +163,33 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   </div>
                 </li>
               ))}
+              <li className="mobile-drawer-actions">
+                <Link href="/watchlist" className="btn btn-sm" onClick={() => setMobileOpen(false)}>Watchlist</Link>
+                <Link href="/account" className="btn btn-sm" onClick={() => setMobileOpen(false)}>Account</Link>
+                <Link href="/login" className="btn btn-primary btn-sm" onClick={() => setMobileOpen(false)}>Sign In</Link>
+              </li>
             </ul>
           </nav>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="header-actions">
             <Link
               href="/watchlist"
-              className="btn btn-sm"
+              className="btn btn-sm header-action-desktop"
               style={{ background: 'rgba(11,18,32,0.45)', color: '#E2E8F0', borderColor: 'rgba(255,255,255,0.22)', textDecoration: 'none' }}
             >
               Watchlist
             </Link>
             <Link
               href="/account"
-              className="btn btn-sm"
+              className="btn btn-sm header-action-desktop"
               style={{ background: 'rgba(11,18,32,0.45)', color: '#E2E8F0', borderColor: 'rgba(255,255,255,0.22)', textDecoration: 'none' }}
             >
               Account
             </Link>
             <Link
               href="/login"
-              className="btn btn-sm"
-              style={{ background: 'rgba(45,212,191,0.16)', color: '#2DD4BF', borderColor: 'rgba(45,212,191,0.4)', textDecoration: 'none' }}
+              className="btn btn-sm header-action-desktop"
+              style={{ background: '#FFFFFF', color: '#0F766E', borderColor: '#FFFFFF', textDecoration: 'none', fontWeight: 700 }}
             >
               Sign In
             </Link>
@@ -201,6 +206,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               className="btn btn-sm mobile-nav-btn"
+              style={{ background: 'rgba(11,18,32,0.5)', color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.3)' }}
               aria-label="Toggle navigation menu"
               aria-expanded={mobileOpen}
               onClick={() => setMobileOpen((v) => !v)}
@@ -256,7 +262,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <button type="button" className="utility-link" onClick={() => setConsentOpen((v) => !v)}>
               Cookie &amp; DPDP preferences
             </button>
-            <button type="button" className="btn btn-sm" onClick={toggleTheme} aria-label="Toggle color theme">
+            <button type="button" className="btn btn-sm utility-theme-btn" onClick={toggleTheme} aria-label="Toggle color theme">
               {theme === 'dark' ? '☀️ Light' : '🌙 Dark'}
             </button>
           </div>
@@ -324,7 +330,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/methodology">How We Calculate</Link>
             <Link href="/glossary">Metric Glossary</Link>
             <Link href="/learn">Reading the Filings</Link>
-            <Link href="/status">Data Sources &amp; /status</Link>
+            <Link href="/status">Data Sources &amp; System Status</Link>
           </div>
           <div className="footer-col">
             <h4>Compliance &amp; Plans</h4>

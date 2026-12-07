@@ -301,8 +301,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <h4>Product</h4>
             <Link href="/screens">Formula Screener</Link>
             <Link href="/companies">Equities Directory</Link>
-            <Link href="/markets">Today&apos;s Market Feed</Link>
-            <Link href="/design">Design System</Link>
+            <Link href="/sectors">Sectoral Heatmaps</Link>
+            <Link href="/compare">Peer Compare</Link>
+            <Link href="/watchlist">My Watchlist</Link>
+          </div>
+          <div className="footer-col">
+            <h4>Research &amp; Community</h4>
+            <Link href="/news">News &amp; Updates</Link>
+            <Link href="/blog">Research Blog &amp; Daily Mood</Link>
+            <Link href="/community">Community Forum</Link>
+            <Link href="/markets">Dated Market Feed</Link>
           </div>
           <div className="footer-col">
             <h4>Methodology &amp; Data</h4>

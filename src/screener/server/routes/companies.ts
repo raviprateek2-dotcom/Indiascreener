@@ -445,6 +445,7 @@ companiesRouter.get('/logo/:symbol', async (req: Request, res: Response) => {
     const host = new URL(normalizedSite).hostname;
     const bare = host.replace(/^www\./i, '');
     const candidates = [
+      `https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://${encodeURIComponent(bare)}&size=128`,
       `https://www.google.com/s2/favicons?domain=${encodeURIComponent(bare)}&sz=128`,
       `https://icons.duckduckgo.com/ip3/${encodeURIComponent(bare)}.ico`,
       `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`,

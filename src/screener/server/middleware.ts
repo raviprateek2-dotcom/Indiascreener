@@ -103,17 +103,41 @@ export function securityHeadersMiddleware(_req: Request, res: Response, next: Ne
   next();
 }
 
-// 3. JWT Authentication Middleware
-export function authMiddleware(req: Request, _res: Response, next: NextFunction) {
+// 3. JWT & API-Key Authentication Middleware
+export async function authMiddleware(req: Request, _res: Response, next: NextFunction) {
+  const apiKeyHeader = typeof req.headers['x-api-key'] === 'string' ? req.headers['x-api-key'].trim() : '';
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  const bearerToken = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1]?.trim() || '' : '';
+  const candidateApiKey = apiKeyHeader || (bearerToken.startsWith('indis_live_') ? bearerToken : '');
+
+  if (candidateApiKey.startsWith('indis_live_')) {
+    try {
+      const keyHash = crypto.createHash('sha256').update(candidateApiKey).digest('hex');
+      const res = await pool.query<{ id: number; email: string; tier: 'FREE' | 'PREMIUM'; key_id: number }>(
+        `SELECT u.id, u.email, u.tier, k.id AS key_id
+         FROM user_api_keys k
+         JOIN users u ON u.id = k.user_id
+         WHERE k.key_hash = $1
+         LIMIT 1`,
+        [keyHash],
+      );
+      if (res.rows.length > 0) {
+        const row = res.rows[0]!;
+        req.user = { id: row.id, email: row.email, tier: row.tier };
+        pool.query(`UPDATE user_api_keys SET last_used_at = NOW() WHERE id = $1`, [row.key_id]).catch(() => {});
+        return next();
+      }
+    } catch {
+      // Table may not exist yet or DB unavailable; continue unauthenticated
+    }
+  }
+
+  if (!bearerToken) {
     return next();
   }
-  const token = authHeader.split(' ')[1];
-  if (!token) return next();
 
   try {
-    const decoded = jwt.verify(token, getJwtSecret()) as unknown as AuthenticatedUser;
+    const decoded = jwt.verify(bearerToken, getJwtSecret()) as unknown as AuthenticatedUser;
     req.user = decoded;
   } catch {
     // Invalid token, proceed unauthenticated

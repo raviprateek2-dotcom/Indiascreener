@@ -181,3 +181,33 @@ forumRouter.get('/moderation', async (req: Request, res: Response) => {
   );
   return res.json({ reports: rows });
 });
+
+function isModeratorEmail(email?: string): boolean {
+  if (!email) return false;
+  const allow = (process.env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  return allow.includes(email.toLowerCase());
+}
+
+forumRouter.post('/moderation/:reportId/resolve', async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  if (!userId) return res.status(401).json({ error: 'Sign in required.' });
+  if (!isModeratorEmail(req.user?.email)) {
+    return res.status(403).json({ error: 'Moderator privileges required (configure ADMIN_EMAILS).' });
+  }
+  const reportId = parseInt(String(req.params.reportId || ''), 10);
+  const action = String(req.body?.action || 'dismiss');
+  if (!Number.isFinite(reportId) || reportId <= 0) return res.status(400).json({ error: 'Invalid report ID' });
+
+  const rep = await pool.query<{ thread_id: number }>(
+    `SELECT thread_id FROM forum_reports WHERE id = $1`,
+    [reportId],
+  );
+  if (rep.rows.length === 0) return res.status(404).json({ error: 'Report not found' });
+
+  if (action === 'delete_thread') {
+    await pool.query(`DELETE FROM forum_threads WHERE id = $1`, [rep.rows[0]!.thread_id]);
+    return res.json({ resolved: true, action: 'delete_thread' });
+  }
+  await pool.query(`DELETE FROM forum_reports WHERE id = $1`, [reportId]);
+  return res.json({ resolved: true, action: 'dismiss' });
+});

@@ -6,7 +6,7 @@ import { useAppSettings } from '@/components/Providers';
 import { Card } from '@/components/Primitives';
 import { formatCurrencyCr, formatNumber, formatPercent } from '@/lib/format';
 
-type DocTab = 'all' | 'results' | 'annual' | 'exchange';
+type DocTab = 'all' | 'actions' | 'results' | 'annual' | 'exchange';
 
 export function CompanyDocumentsAndInfo({
   symbol,
@@ -26,17 +26,24 @@ export function CompanyDocumentsAndInfo({
   const [showAllDocs, setShowAllDocs] = useState(false);
 
   const categorized = useMemo(() => {
+    const actions: Array<Record<string, any>> = [];
     const results: Array<Record<string, any>> = [];
     const annual: Array<Record<string, any>> = [];
     const exchange: Array<Record<string, any>> = [];
     for (const d of documents || []) {
       const title = String(d.title || '').toLowerCase();
       const docType = String(d.doc_type || d.category || '').toLowerCase();
-      if (/annual\s*report/i.test(title)) annual.push(d);
-      else if (/result|quarter|integrated\s*filing/i.test(title) || /result/i.test(docType)) results.push(d);
-      else exchange.push(d);
+      if (/dividend|split|bonus|rights\s*issue|record\s*date|book\s*closure|agm|egm|board\s*meeting/i.test(title) || /action/i.test(docType)) {
+        actions.push(d);
+      } else if (/annual\s*report/i.test(title)) {
+        annual.push(d);
+      } else if (/result|quarter|integrated\s*filing/i.test(title) || /result/i.test(docType)) {
+        results.push(d);
+      } else {
+        exchange.push(d);
+      }
     }
-    return { all: documents || [], results, annual, exchange };
+    return { all: documents || [], actions, results, annual, exchange };
   }, [documents]);
 
   const activeDocs = categorized[docTab];
@@ -77,6 +84,7 @@ export function CompanyDocumentsAndInfo({
           {(
             [
               { id: 'all', label: `All (${categorized.all.length})` },
+              { id: 'actions', label: `Corporate actions (${categorized.actions.length})` },
               { id: 'results', label: `Results (${categorized.results.length})` },
               { id: 'annual', label: `Annual reports (${categorized.annual.length})` },
               { id: 'exchange', label: `Exchange filings (${categorized.exchange.length})` },

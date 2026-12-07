@@ -1,9 +1,26 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Card, EmptyState, Tag } from '@/components/Primitives';
+
+interface NotificationRow {
+  id: number;
+  title: string;
+  body: string;
+  href: string | null;
+  is_read: boolean;
+  created_at: string;
+}
+
+interface ApiKeyRow {
+  id: number;
+  label: string;
+  key_prefix: string;
+  last_used_at: string | null;
+  created_at: string;
+}
 
 export default function AccountPage() {
   const router = useRouter();
@@ -11,14 +28,72 @@ export default function AccountPage() {
   const [user, setUser] = useState<{ email?: string; full_name?: string; tier?: string } | null>(null);
   const [statusMsg, setStatusMsg] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationRow[]>([]);
+  const [apiKeys, setApiKeys] = useState<ApiKeyRow[]>([]);
+  const [newKeyLabel, setNewKeyLabel] = useState('');
+  const [createdRawKey, setCreatedRawKey] = useState('');
+
+  const loadExtras = useCallback(async (tok: string) => {
+    const [nRes, kRes] = await Promise.all([
+      fetch('/api/v1/user/notifications', { headers: { Authorization: `Bearer ${tok}` } }),
+      fetch('/api/v1/user/api-keys', { headers: { Authorization: `Bearer ${tok}` } }),
+    ]);
+    if (nRes.ok) {
+      const nJson = (await nRes.json()) as { notifications?: NotificationRow[] };
+      setNotifications(nJson.notifications || []);
+    }
+    if (kRes.ok) {
+      const kJson = (await kRes.json()) as { keys?: ApiKeyRow[] };
+      setApiKeys(kJson.keys || []);
+    }
+  }, []);
 
   useEffect(() => {
-    setToken(localStorage.getItem('indiscreener_token'));
+    const tok = localStorage.getItem('indiscreener_token');
+    setToken(tok);
     try {
       const raw = localStorage.getItem('indiscreener_user');
       if (raw) setUser(JSON.parse(raw));
     } catch {}
-  }, []);
+    if (tok) loadExtras(tok).catch(() => {});
+  }, [loadExtras]);
+
+  const handleCreateApiKey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token) return;
+    setCreatedRawKey('');
+    const r = await fetch('/api/v1/user/api-keys', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ label: newKeyLabel.trim() || 'Quant API Key' }),
+    });
+    const j = (await r.json().catch(() => ({}))) as { rawKey?: string; error?: string };
+    if (!r.ok) {
+      setStatusMsg(j.error || 'Could not create API key');
+      return;
+    }
+    setCreatedRawKey(j.rawKey || '');
+    setNewKeyLabel('');
+    loadExtras(token);
+  };
+
+  const handleRevokeKey = async (id: number) => {
+    if (!token) return;
+    await fetch(`/api/v1/user/api-keys/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    loadExtras(token);
+  };
+
+  const handleMarkRead = async () => {
+    if (!token) return;
+    await fetch('/api/v1/user/notifications/read', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    loadExtras(token);
+  };
 
   const handleExportDpdp = async () => {
     if (!token) return;
@@ -64,18 +139,18 @@ export default function AccountPage() {
   };
 
   return (
-    <div className="container" style={{ paddingTop: 32, paddingBottom: 48, maxWidth: 680 }}>
+    <div className="container" style={{ paddingTop: 32, paddingBottom: 48, maxWidth: 740 }}>
       <h1 className="serif-title" style={{ fontSize: 32, margin: '0 0 8px' }}>
-        Account &amp; DPDP Privacy Controls
+        Account, API Keys &amp; DPDP Controls
       </h1>
       <p style={{ color: 'var(--muted)', margin: '0 0 20px' }}>
-        Manage your profile, export personal data (DPDP Act 2023 §11), or exercise account erasure (§12).
+        Manage your profile, alert inbox, Quant API keys, DPDP Act 2023 data export (§11), and erasure (§12).
       </p>
 
       {!token ? (
         <EmptyState
           title="Not signed in"
-          message="Sign in to view your account details, export DPDP data, or sync watchlists."
+          message="Sign in to view your account details, alert inbox, Quant API keys, or DPDP data controls."
           action={<Link href="/login" className="btn btn-primary" style={{ textDecoration: 'none' }}>Sign In / Register →</Link>}
         />
       ) : (
@@ -89,9 +164,71 @@ export default function AccountPage() {
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <Tag tone="good">{user?.tier || 'FREE'}</Tag>
+                <Link href="/pricing" className="btn btn-sm" style={{ textDecoration: 'none' }}>Plans</Link>
                 <button type="button" className="btn btn-sm" onClick={handleSignOut}>Sign Out</button>
               </div>
             </div>
+          </Card>
+
+          <Card surface>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <h2 className="serif-title" style={{ margin: 0, fontSize: 18 }}>Alert Digest Inbox</h2>
+              {notifications.some((n) => !n.is_read) && (
+                <button type="button" className="btn-chip" onClick={handleMarkRead}>Mark all read</button>
+              )}
+            </div>
+            {notifications.length === 0 ? (
+              <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
+                No screen alert digests yet. Enable alerts on any saved screen to receive daily matches.
+              </p>
+            ) : (
+              <div style={{ display: 'grid', gap: 8 }}>
+                {notifications.map((n) => (
+                  <div key={n.id} style={{ padding: 10, borderRadius: 6, border: '1px solid var(--border)', background: n.is_read ? 'transparent' : 'var(--bg)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+                      <strong>{n.title}</strong>
+                      <span style={{ color: 'var(--muted)', fontSize: 11 }}>{String(n.created_at).slice(0, 10)}</span>
+                    </div>
+                    <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--text-secondary)' }}>{n.body}</p>
+                    {n.href && <Link href={n.href} style={{ fontSize: 12, color: 'var(--accent)' }}>Open screen →</Link>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card surface>
+            <h2 className="serif-title" style={{ margin: '0 0 6px', fontSize: 18 }}>Developer &amp; Quant API Keys</h2>
+            <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--text-secondary)' }}>
+              Pass <code>x-api-key: indis_live_...</code> to query <code>/api/v1/screener/run</code> or <code>/api/v1/companies/:symbol</code> programmatically.
+            </p>
+            <form onSubmit={handleCreateApiKey} style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+              <input
+                type="text"
+                placeholder="Key label (e.g. Backtest Pipeline)"
+                value={newKeyLabel}
+                onChange={(e) => setNewKeyLabel(e.target.value)}
+                style={{ flex: 1, padding: '8px 10px', borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)' }}
+              />
+              <button type="submit" className="btn btn-primary btn-sm">Generate Key</button>
+            </form>
+            {createdRawKey && (
+              <div className="mono" style={{ padding: 10, borderRadius: 6, background: 'var(--bg)', border: '1px solid var(--positive)', fontSize: 12, marginBottom: 12, wordBreak: 'break-all' }}>
+                Copy once (won&apos;t be shown again): <strong>{createdRawKey}</strong>
+              </div>
+            )}
+            {apiKeys.length > 0 && (
+              <div style={{ display: 'grid', gap: 6 }}>
+                {apiKeys.map((k) => (
+                  <div key={k.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, padding: '6px 0', borderTop: '1px solid var(--border)' }}>
+                    <div>
+                      <strong>{k.label}</strong> <span className="mono" style={{ color: 'var(--muted)' }}>{k.key_prefix}•••</span>
+                    </div>
+                    <button type="button" className="btn-chip" onClick={() => handleRevokeKey(k.id)}>Revoke</button>
+                  </div>
+                ))}
+              </div>
+            )}
           </Card>
 
           <Card surface>

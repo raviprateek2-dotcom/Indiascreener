@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = 'https://indiscreener.vercel.app';
+  const base = (process.env.NEXT_PUBLIC_SITE_URL || 'https://indiscreener.vercel.app').replace(/\/$/, '');
   const routes = [
     '',
     '/screens',

@@ -1,52 +1,91 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Banner, Card, Tag } from '@/components/Primitives';
 
 const PLANS = [
   {
-    name: 'Anonymous',
-    price: '₹ 0',
-    desc: 'Instant read-only exploration without an account.',
-    features: [
-      'Search 4,900+ NSE & BSE equities',
-      'Core company overview & ratios',
-      '3 screener runs per day',
-      'Compare up to 2 companies',
-    ],
-    cta: 'Start screening',
-    href: '/screens',
-  },
-  {
+    id: 'free',
     name: 'Free Account',
     price: '₹ 0 / forever',
     desc: 'Verified email account with saved watchlist & 5-year history.',
     features: [
+      'Search 4,900+ NSE & BSE equities',
       '5-year quarterly & annual financials',
-      '1 watchlist (up to 10 equities)',
+      '1 watchlist & 25 screener runs/day',
       'Forensic score summary',
-      '25 screener runs per day',
     ],
     cta: 'Browse equities',
     href: '/companies',
+    paid: false,
   },
   {
+    id: 'pro_monthly',
     name: 'Pro Research',
-    price: 'Test Mode (Paused)',
-    desc: 'Full 10-year XBRL history, exports, and forensic decomposition.',
+    price: '₹ 499 / month',
+    desc: 'Full 10-year XBRL history, Excel financial models, and daily alert digests.',
     features: [
       '10-year XBRL financial history',
-      'Full Beneish M-Score & DuPont components',
-      'Adjustable Reverse DCF sensitivity',
-      'Unlimited saved screens, watchlists & CSV/Excel export',
+      'Full Beneish M-Score & DuPont decomposition',
+      'Multi-tab Excel financial model exports',
+      'Unlimited saved screens & daily alert digests',
     ],
-    cta: 'Inspect methodology',
-    href: '/methodology',
+    cta: 'Upgrade to Pro',
+    href: '/login',
+    paid: true,
+  },
+  {
+    id: 'institutional_annual',
+    name: 'Institutional & Quant API',
+    price: '₹ 19,999 / year',
+    desc: 'Programmatic JSON API keys, bulk CSV dumps, and priority support.',
+    features: [
+      'Scoped API keys via /account',
+      'High-throughput screener & EOD API',
+      'Bulk sector & peer comparison exports',
+      'Priority onboarding & SLA',
+    ],
+    cta: 'Get Quant API Access',
+    href: '/account',
+    paid: true,
   },
 ];
 
 export default function PricingPage() {
+  const [billingEnabled, setBillingEnabled] = useState(false);
+  const [token, setToken] = useState<string | null>(null);
+  const [msg, setMsg] = useState('');
+
+  useEffect(() => {
+    setToken(localStorage.getItem('indiscreener_token'));
+    fetch('/api/v1/billing/config')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.enabled) setBillingEnabled(true);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleCheckout = async (planId: string) => {
+    setMsg('');
+    if (!token) {
+      setMsg('Please sign in first to upgrade your plan.');
+      return;
+    }
+    const r = await fetch('/api/v1/billing/checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ planId }),
+    });
+    const j = (await r.json().catch(() => ({}))) as { error?: string; order?: { id?: string } };
+    if (!r.ok) {
+      setMsg(j.error || `Checkout unavailable (${r.status})`);
+      return;
+    }
+    setMsg(`Order ${j.order?.id || ''} created. Complete payment in Razorpay modal.`);
+  };
+
   return (
     <div className="container" style={{ paddingTop: 32, paddingBottom: 48 }}>
       <h1 className="serif-title" style={{ fontSize: 32, margin: '0 0 8px' }}>Plans &amp; Entitlements</h1>
@@ -55,19 +94,29 @@ export default function PricingPage() {
       </p>
 
       <div style={{ marginBottom: 20 }}>
-        <Banner tone="warn">
+        <Banner tone={billingEnabled ? 'info' : 'warn'}>
           <span>
-            <strong>Billing Test Mode:</strong> Live payments are disabled behind a feature flag pending counsel review under WS7. Refund, cancellation, and RBI e-mandate terms are published on <Link href="/legal">/legal</Link>.
+            {billingEnabled ? (
+              <><strong>Razorpay Live Ready:</strong> Subscriptions include RBI e-mandate compliance and instant Pro activation. Terms on <Link href="/legal">/legal</Link>.</>
+            ) : (
+              <><strong>Billing Test Mode:</strong> Configure <code>RAZORPAY_KEY_ID</code> &amp; <code>RAZORPAY_KEY_SECRET</code> to enable live checkout. Refund and RBI e-mandate terms are published on <Link href="/legal">/legal</Link>.</>
+            )}
           </span>
         </Banner>
       </div>
 
+      {msg && (
+        <div style={{ marginBottom: 16 }}>
+          <Banner tone="info">{msg}</Banner>
+        </div>
+      )}
+
       <div className="grid-3">
         {PLANS.map((plan) => (
-          <Card key={plan.name} surface className="pricing-card">
+          <Card key={plan.id} surface className="pricing-card">
             <div>
               <Tag>{plan.name}</Tag>
-              <div className="mono" style={{ fontSize: 26, fontWeight: 700, margin: '10px 0 6px' }}>{plan.price}</div>
+              <div className="mono" style={{ fontSize: 24, fontWeight: 700, margin: '10px 0 6px' }}>{plan.price}</div>
               <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 14px' }}>{plan.desc}</p>
               <ul style={{ paddingLeft: 18, margin: '0 0 16px', fontSize: 13, lineHeight: 1.7 }}>
                 {plan.features.map((f) => (
@@ -76,7 +125,13 @@ export default function PricingPage() {
               </ul>
             </div>
             <div>
-              <Link href={plan.href} className="btn btn-primary">{plan.cta} →</Link>
+              {plan.paid && billingEnabled ? (
+                <button type="button" className="btn btn-primary" onClick={() => handleCheckout(plan.id)}>
+                  {plan.cta} →
+                </button>
+              ) : (
+                <Link href={plan.href} className="btn btn-primary">{plan.cta} →</Link>
+              )}
             </div>
           </Card>
         ))}

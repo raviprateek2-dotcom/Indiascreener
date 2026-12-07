@@ -1,0 +1,104 @@
+'use client';
+
+import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Card } from '@/components/Primitives';
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      const endpoint = mode === 'login' ? '/api/v1/auth/login' : '/api/v1/auth/register';
+      const body = mode === 'login' ? { email, password } : { email, password, fullName };
+      const r = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const j = (await r.json()) as Record<string, any>;
+      if (!r.ok) {
+        setError(j.error || 'Authentication failed.');
+      } else {
+        if (j.token) localStorage.setItem('indiscreener_token', j.token);
+        if (j.user) localStorage.setItem('indiscreener_user', JSON.stringify(j.user));
+        router.push('/community');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Network error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="container" style={{ paddingTop: 40, paddingBottom: 60, maxWidth: 460 }}>
+      <Card>
+        <h1 className="serif-title" style={{ margin: '0 0 8px', fontSize: 28 }}>
+          {mode === 'login' ? 'Sign In to Indiscreener' : 'Create Free Account'}
+        </h1>
+        <p style={{ fontSize: 13, color: 'var(--muted)', margin: '0 0 18px' }}>
+          Access personal Watchlists and participate in the moderated Community Forum.
+        </p>
+
+        <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
+          <button type="button" className={`btn-chip ${mode === 'login' ? 'active' : ''}`} onClick={() => setMode('login')}>
+            Sign In
+          </button>
+          <button type="button" className={`btn-chip ${mode === 'register' ? 'active' : ''}`} onClick={() => setMode('register')}>
+            Register
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 12 }}>
+          {mode === 'register' && (
+            <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>
+              <span>Full Name</span>
+              <input
+                type="text"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                required
+                style={{ height: 40, padding: '0 12px', border: '1px solid var(--border-strong)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text)' }}
+              />
+            </label>
+          )}
+          <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>
+            <span>Email</span>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              style={{ height: 40, padding: '0 12px', border: '1px solid var(--border-strong)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text)' }}
+            />
+          </label>
+          <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>
+            <span>Password (min 8 chars)</span>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              minLength={8}
+              style={{ height: 40, padding: '0 12px', border: '1px solid var(--border-strong)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text)' }}
+            />
+          </label>
+          {error && <div style={{ color: 'var(--negative)', fontSize: 13, fontWeight: 600 }}>{error}</div>}
+          <button type="submit" className="btn btn-primary" disabled={loading}>
+            {loading ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create Account'}
+          </button>
+        </form>
+      </Card>
+    </div>
+  );
+}

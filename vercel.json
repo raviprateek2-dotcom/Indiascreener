@@ -14,6 +14,10 @@
     "api/schedules/sync-fundamentals.ts": {
       "maxDuration": 60,
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    },
+    "api/schedules/daily-article.ts": {
+      "maxDuration": 30,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     }
   },
   "schedules": {
@@ -26,6 +30,11 @@
       "schedule": "0 8 * * 0",
       "timezone": "Asia/Kolkata",
       "function": "api/schedules/sync-fundamentals"
+    },
+    "daily-market-article": {
+      "schedule": "0 19 * * 1-5",
+      "timezone": "Asia/Kolkata",
+      "function": "api/schedules/daily-article"
     }
   },
   "rewrites": [
@@ -45,6 +54,9 @@
     { "source": "/news", "destination": "https://web-ten-weld-19.vercel.app/news" },
     { "source": "/blog", "destination": "https://web-ten-weld-19.vercel.app/blog" },
     { "source": "/blog/(.*)", "destination": "https://web-ten-weld-19.vercel.app/blog/$1" },
+    { "source": "/community", "destination": "https://web-ten-weld-19.vercel.app/community" },
+    { "source": "/login", "destination": "https://web-ten-weld-19.vercel.app/login" },
+    { "source": "/watchlist", "destination": "https://web-ten-weld-19.vercel.app/watchlist" },
     { "source": "/status", "destination": "https://web-ten-weld-19.vercel.app/status" },
     { "source": "/glossary", "destination": "https://web-ten-weld-19.vercel.app/glossary" },
     { "source": "/pricing", "destination": "https://web-ten-weld-19.vercel.app/pricing" },

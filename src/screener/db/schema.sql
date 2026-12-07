@@ -170,6 +170,72 @@ CREATE TABLE IF NOT EXISTS market_news (
 CREATE INDEX IF NOT EXISTS idx_market_news_date ON market_news(published_at DESC);
 CREATE INDEX IF NOT EXISTS idx_market_news_symbol ON market_news(symbol, published_at DESC);
 
+-- 6c. Research Articles & Daily Market-Mood Pulse
+CREATE TABLE IF NOT EXISTS research_articles (
+    id SERIAL PRIMARY KEY,
+    slug VARCHAR(140) UNIQUE NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    category VARCHAR(60) NOT NULL,
+    mood VARCHAR(40),
+    read_time VARCHAR(30) NOT NULL DEFAULT '5 min read',
+    published_at DATE NOT NULL,
+    summary TEXT NOT NULL,
+    key_takeaways JSONB NOT NULL DEFAULT '[]'::jsonb,
+    sections JSONB NOT NULL DEFAULT '[]'::jsonb,
+    chart_data JSONB,
+    cta_links JSONB NOT NULL DEFAULT '[]'::jsonb,
+    is_daily_mood BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_research_articles_pub ON research_articles(published_at DESC, id DESC);
+
+-- 6d. Moderated Community Discussion Forum
+CREATE TABLE IF NOT EXISTS forum_threads (
+    id SERIAL PRIMARY KEY,
+    author_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    symbol VARCHAR(24),
+    sector VARCHAR(80),
+    category VARCHAR(30) NOT NULL DEFAULT 'THESIS', -- 'THESIS', 'EARNINGS', 'VALUATION', 'QUESTION'
+    title VARCHAR(200) NOT NULL,
+    body TEXT NOT NULL,
+    upvotes INT NOT NULL DEFAULT 0,
+    reply_count INT NOT NULL DEFAULT 0,
+    is_pinned BOOLEAN NOT NULL DEFAULT FALSE,
+    is_hidden BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_forum_threads_created ON forum_threads(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_forum_threads_symbol ON forum_threads(symbol, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS forum_replies (
+    id SERIAL PRIMARY KEY,
+    thread_id INT NOT NULL REFERENCES forum_threads(id) ON DELETE CASCADE,
+    author_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    upvotes INT NOT NULL DEFAULT 0,
+    is_hidden BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS forum_votes (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    thread_id INT NOT NULL REFERENCES forum_threads(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, thread_id)
+);
+
+CREATE TABLE IF NOT EXISTS forum_reports (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    thread_id INT NOT NULL REFERENCES forum_threads(id) ON DELETE CASCADE,
+    reason VARCHAR(200) NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, thread_id)
+);
+
 -- 7. Insider Trades (SEBI SAST / PIT Disclosures)
 CREATE TABLE IF NOT EXISTS insider_trades (
     id SERIAL PRIMARY KEY,

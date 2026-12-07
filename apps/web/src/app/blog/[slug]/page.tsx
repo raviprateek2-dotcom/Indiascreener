@@ -3,14 +3,54 @@
 import React from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { RESEARCH_ARTICLES } from '@/content/articles';
-import { Card, ErrorState, Tag } from '@/components/Primitives';
+import { useQuery } from '@tanstack/react-query';
+import { RESEARCH_ARTICLES, type ResearchArticle } from '@/content/articles';
+import { Card, ErrorState, Skeleton, Tag } from '@/components/Primitives';
+
+function barFillColor(tone?: string): string {
+  if (tone === 'good') return 'var(--positive)';
+  if (tone === 'warn') return 'var(--warning)';
+  if (tone === 'bad') return 'var(--negative)';
+  return 'var(--accent)';
+}
 
 export default function BlogArticlePage() {
   const params = useParams<{ slug: string }>();
   const slug = String(params?.slug || '');
-  const article = RESEARCH_ARTICLES.find((a) => a.slug === slug);
+  const fallback = RESEARCH_ARTICLES.find((a) => a.slug === slug);
 
+  const q = useQuery({
+    queryKey: ['research-article', slug],
+    enabled: Boolean(slug),
+    queryFn: async () => {
+      const r = await fetch(`/api/v1/feed/articles/${encodeURIComponent(slug)}`);
+      if (!r.ok) {
+        if (fallback) return fallback;
+        throw new Error(`Article '${slug}' not found.`);
+      }
+      const row = (await r.json()) as Record<string, any>;
+      return {
+        slug: row.slug,
+        title: row.title,
+        category: row.category,
+        mood: row.mood,
+        readTime: row.read_time || '5 min read',
+        publishedAt: row.published_at || '',
+        summary: row.summary,
+        keyTakeaways: row.key_takeaways || [],
+        sections: row.sections || [],
+        chartData: row.chart_data || undefined,
+        ctaLinks: row.cta_links || [],
+        isDailyMood: Boolean(row.is_daily_mood),
+      } as ResearchArticle;
+    },
+  });
+
+  if (q.isLoading && !fallback) {
+    return <div className="container" style={{ paddingTop: 32 }}><Skeleton height={300} /></div>;
+  }
+
+  const article = q.data || fallback;
   if (!article) {
     return (
       <div className="container" style={{ paddingTop: 32 }}>
@@ -19,15 +59,20 @@ export default function BlogArticlePage() {
     );
   }
 
+  const maxBar = article.chartData
+    ? Math.max(1, ...article.chartData.bars.map((b) => Math.abs(b.value)))
+    : 1;
+
   return (
-    <div className="container" style={{ paddingTop: 32, paddingBottom: 48, maxWidth: 860 }}>
+    <div className="container" style={{ paddingTop: 32, paddingBottom: 48, maxWidth: 880 }}>
       <Link href="/blog" style={{ fontSize: 13, color: 'var(--accent)', textDecoration: 'none' }}>
         ← All Research Articles
       </Link>
 
       <div style={{ marginTop: 12, marginBottom: 18 }}>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
-          <Tag>{article.category}</Tag>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
+          <Tag tone={article.isDailyMood ? 'good' : 'neutral'}>{article.category}</Tag>
+          {article.mood && <Tag tone="neutral">{article.mood}</Tag>}
           <span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>
             {article.readTime} · {article.publishedAt}
           </span>
@@ -39,6 +84,31 @@ export default function BlogArticlePage() {
           {article.summary}
         </p>
       </div>
+
+      {article.chartData && article.chartData.bars.length > 0 && (
+        <Card className="section-gap">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 }}>
+            <strong style={{ fontSize: 15 }}>{article.chartData.title}</strong>
+            <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{article.chartData.unit}</span>
+          </div>
+          <div style={{ display: 'grid', gap: 10 }}>
+            {article.chartData.bars.map((b) => {
+              const pct = Math.max(4, Math.round((Math.abs(b.value) / maxBar) * 100));
+              return (
+                <div key={b.label} style={{ display: 'grid', gridTemplateColumns: 'minmax(160px, 240px) 1fr 70px', alignItems: 'center', gap: 10 }}>
+                  <span style={{ fontSize: 12, fontWeight: 600 }}>{b.label}</span>
+                  <div style={{ height: 12, background: 'var(--surface)', borderRadius: 6, overflow: 'hidden', border: '1px solid var(--border)' }}>
+                    <div style={{ width: `${pct}%`, height: '100%', background: barFillColor(b.tone), borderRadius: 6 }} />
+                  </div>
+                  <span className="mono num" style={{ fontSize: 12, fontWeight: 700, textAlign: 'right' }}>
+                    {b.value}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
 
       <Card surface className="section-gap">
         <strong style={{ fontSize: 13, display: 'block', marginBottom: 8 }}>Key Takeaways</strong>

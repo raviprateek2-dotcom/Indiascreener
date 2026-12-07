@@ -1,0 +1,155 @@
+import { Router } from 'express';
+import type { Request, Response } from 'express';
+import { pool } from '../../db/pool.js';
+
+export const forumRouter = Router();
+
+const SPAM_TIP_PATTERN = /(t\.me\/|telegram|whatsapp|guaranteed\s+return|100%\s+sure|jackpot\s+call|paid\s+tip)/i;
+const VALID_CATEGORIES = new Set(['THESIS', 'EARNINGS', 'VALUATION', 'QUESTION']);
+
+forumRouter.get('/threads', async (req: Request, res: Response) => {
+  const symbol = String(req.query.symbol || '').trim().toUpperCase();
+  const sector = String(req.query.sector || '').trim();
+  const category = String(req.query.category || '').trim().toUpperCase();
+  const sort = req.query.sort === 'top' ? 't.upvotes DESC, t.created_at DESC' : 't.is_pinned DESC, t.created_at DESC';
+  const limit = Math.min(60, Math.max(1, parseInt(String(req.query.limit || '30'), 10) || 30));
+
+  const where: string[] = ['t.is_hidden = FALSE'];
+  const params: unknown[] = [];
+  let idx = 1;
+  if (symbol) {
+    where.push(`t.symbol = $${idx++}`);
+    params.push(symbol);
+  }
+  if (sector) {
+    where.push(`t.sector = $${idx++}`);
+    params.push(sector);
+  }
+  if (category && VALID_CATEGORIES.has(category)) {
+    where.push(`t.category = $${idx++}`);
+    params.push(category);
+  }
+  params.push(limit);
+
+  const result = await pool.query(
+    `SELECT t.id, t.symbol, t.sector, t.category, t.title, t.body, t.upvotes, t.reply_count, t.is_pinned,
+            t.created_at, COALESCE(NULLIF(u.full_name, ''), SPLIT_PART(u.email, '@', 1)) AS author_name
+     FROM forum_threads t
+     JOIN users u ON u.id = t.author_id
+     WHERE ${where.join(' AND ')}
+     ORDER BY ${sort}
+     LIMIT $${idx}`,
+    params,
+  );
+  return res.json(result.rows);
+});
+
+forumRouter.get('/threads/:id', async (req: Request, res: Response) => {
+  const id = parseInt(String(req.params.id || ''), 10);
+  if (!Number.isFinite(id) || id <= 0) return res.status(400).json({ error: 'Invalid thread ID' });
+
+  const [threadRes, repliesRes] = await Promise.all([
+    pool.query(
+      `SELECT t.id, t.symbol, t.sector, t.category, t.title, t.body, t.upvotes, t.reply_count, t.is_pinned,
+              t.created_at, COALESCE(NULLIF(u.full_name, ''), SPLIT_PART(u.email, '@', 1)) AS author_name
+       FROM forum_threads t
+       JOIN users u ON u.id = t.author_id
+       WHERE t.id = $1 AND t.is_hidden = FALSE`,
+      [id],
+    ),
+    pool.query(
+      `SELECT r.id, r.body, r.upvotes, r.created_at,
+              COALESCE(NULLIF(u.full_name, ''), SPLIT_PART(u.email, '@', 1)) AS author_name
+       FROM forum_replies r
+       JOIN users u ON u.id = r.author_id
+       WHERE r.thread_id = $1 AND r.is_hidden = FALSE
+       ORDER BY r.created_at ASC`,
+      [id],
+    ),
+  ]);
+
+  if (threadRes.rows.length === 0) return res.status(404).json({ error: 'Thread not found' });
+  return res.json({ thread: threadRes.rows[0], replies: repliesRes.rows });
+});
+
+forumRouter.post('/threads', async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  if (!userId) return res.status(401).json({ error: 'Sign in required to post in the community forum.' });
+
+  const title = String(req.body?.title || '').trim();
+  const body = String(req.body?.body || '').trim();
+  const symbol = String(req.body?.symbol || '').trim().toUpperCase() || null;
+  const sector = String(req.body?.sector || '').trim() || null;
+  const rawCat = String(req.body?.category || 'THESIS').trim().toUpperCase();
+  const category = VALID_CATEGORIES.has(rawCat) ? rawCat : 'THESIS';
+
+  if (title.length < 6 || title.length > 180) {
+    return res.status(400).json({ error: 'Title must be between 6 and 180 characters.' });
+  }
+  if (body.length < 15 || body.length > 4000) {
+    return res.status(400).json({ error: 'Post body must be between 15 and 4,000 characters.' });
+  }
+  if (SPAM_TIP_PATTERN.test(title) || SPAM_TIP_PATTERN.test(body)) {
+    return res.status(400).json({ error: 'Promotional links, Telegram/WhatsApp groups, and guaranteed return claims are blocked.' });
+  }
+
+  const ins = await pool.query(
+    `INSERT INTO forum_threads (author_id, symbol, sector, category, title, body)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING id, symbol, sector, category, title, body, upvotes, reply_count, created_at`,
+    [userId, symbol, sector, category, title, body],
+  );
+  return res.status(201).json(ins.rows[0]);
+});
+
+forumRouter.post('/threads/:id/replies', async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  if (!userId) return res.status(401).json({ error: 'Sign in required to reply.' });
+  const id = parseInt(String(req.params.id || ''), 10);
+  const body = String(req.body?.body || '').trim();
+  if (!Number.isFinite(id) || id <= 0) return res.status(400).json({ error: 'Invalid thread ID' });
+  if (body.length < 4 || body.length > 2500) {
+    return res.status(400).json({ error: 'Reply must be between 4 and 2,500 characters.' });
+  }
+  if (SPAM_TIP_PATTERN.test(body)) {
+    return res.status(400).json({ error: 'Promotional links or guaranteed return claims are blocked.' });
+  }
+
+  const ins = await pool.query(
+    `INSERT INTO forum_replies (thread_id, author_id, body) VALUES ($1, $2, $3) RETURNING id, body, upvotes, created_at`,
+    [id, userId, body],
+  );
+  await pool.query(`UPDATE forum_threads SET reply_count = reply_count + 1 WHERE id = $1`, [id]);
+  return res.status(201).json(ins.rows[0]);
+});
+
+forumRouter.post('/threads/:id/vote', async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  if (!userId) return res.status(401).json({ error: 'Sign in required to upvote.' });
+  const id = parseInt(String(req.params.id || ''), 10);
+  if (!Number.isFinite(id) || id <= 0) return res.status(400).json({ error: 'Invalid thread ID' });
+
+  const existing = await pool.query(`SELECT id FROM forum_votes WHERE user_id = $1 AND thread_id = $2`, [userId, id]);
+  if (existing.rows.length > 0) {
+    await pool.query(`DELETE FROM forum_votes WHERE user_id = $1 AND thread_id = $2`, [userId, id]);
+    const upd = await pool.query(`UPDATE forum_threads SET upvotes = GREATEST(0, upvotes - 1) WHERE id = $1 RETURNING upvotes`, [id]);
+    return res.json({ voted: false, upvotes: upd.rows[0]?.upvotes ?? 0 });
+  }
+  await pool.query(`INSERT INTO forum_votes (user_id, thread_id) VALUES ($1, $2)`, [userId, id]);
+  const upd = await pool.query(`UPDATE forum_threads SET upvotes = upvotes + 1 WHERE id = $1 RETURNING upvotes`, [id]);
+  return res.json({ voted: true, upvotes: upd.rows[0]?.upvotes ?? 0 });
+});
+
+forumRouter.post('/threads/:id/report', async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  if (!userId) return res.status(401).json({ error: 'Sign in required to report.' });
+  const id = parseInt(String(req.params.id || ''), 10);
+  const reason = String(req.body?.reason || 'Spam / off-topic / tip solicitation').trim().slice(0, 190);
+  if (!Number.isFinite(id) || id <= 0) return res.status(400).json({ error: 'Invalid thread ID' });
+
+  await pool.query(
+    `INSERT INTO forum_reports (user_id, thread_id, reason) VALUES ($1, $2, $3) ON CONFLICT (user_id, thread_id) DO NOTHING`,
+    [userId, id, reason],
+  );
+  return res.json({ reported: true });
+});

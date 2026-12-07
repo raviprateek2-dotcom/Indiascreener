@@ -72,3 +72,36 @@ feedRouter.get('/news', async (req: Request, res: Response) => {
 
   return res.json(newsRes.rows);
 });
+
+// Research Articles & Daily Market-Mood Pulse
+feedRouter.get('/articles', async (req: Request, res: Response) => {
+  const category = String(req.query.category || '').trim();
+  const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit || '50'), 10) || 50));
+  const where = category && category !== 'All' ? `WHERE category = $1` : '';
+  const params: unknown[] = category && category !== 'All' ? [category, limit] : [limit];
+  const limitParam = category && category !== 'All' ? '$2' : '$1';
+
+  const result = await pool.query(
+    `SELECT id, slug, title, category, mood, read_time, to_char(published_at, 'YYYY-MM-DD') AS published_at,
+            summary, key_takeaways, sections, chart_data, cta_links, is_daily_mood
+     FROM research_articles
+     ${where}
+     ORDER BY is_daily_mood DESC, published_at DESC, id ASC
+     LIMIT ${limitParam}`,
+    params,
+  );
+  return res.json(result.rows);
+});
+
+feedRouter.get('/articles/:slug', async (req: Request, res: Response) => {
+  const slug = String(req.params.slug || '').trim().toLowerCase();
+  const result = await pool.query(
+    `SELECT id, slug, title, category, mood, read_time, to_char(published_at, 'YYYY-MM-DD') AS published_at,
+            summary, key_takeaways, sections, chart_data, cta_links, is_daily_mood
+     FROM research_articles
+     WHERE slug = $1`,
+    [slug],
+  );
+  if (result.rows.length === 0) return res.status(404).json({ error: 'Article not found' });
+  return res.json(result.rows[0]);
+});

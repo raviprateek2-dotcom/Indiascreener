@@ -19,6 +19,7 @@ import { exportRouter } from './routes/export.js';
 import { authRouter } from './routes/auth.js';
 import { dpdpRouter } from './routes/dpdp.js';
 import { systemRouter } from './routes/system.js';
+import { forumRouter } from './routes/forum.js';
 import { pool } from '../db/pool.js';
 import { logStructuredJson } from './middleware.js';
 
@@ -52,6 +53,7 @@ export function createApp() {
   app.use('/api/v1/export', exportRouter);
   app.use('/api/v1/auth', authRouter);
   app.use('/api/v1/user', dpdpRouter);
+  app.use('/api/v1/forum', forumRouter);
 
   // Static Frontend Client Serving
   const clientDir = path.join(__dirname, '../client');

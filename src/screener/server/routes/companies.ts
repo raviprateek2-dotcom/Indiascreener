@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { pool } from '../../db/pool.js';
+import { getPricePool } from '../../db/pricePool.js';
 import { cache } from '../../cache/redis.js';
 import { generateProsAndCons } from '../../analytics/prosCons.js';
 import {
@@ -506,7 +507,7 @@ companiesRouter.get('/', async (req: Request, res: Response) => {
 
 // Full company analysis single-page dense view
 function queryCompanyPriceHistory(companyId: number) {
-  return pool.query(
+  return getPricePool(companyId).query(
     `SELECT to_char(date, 'YYYY-MM-DD') AS date, open, high, low, close, volume,
             delivery_volume, delivery_percentage, pe_ratio,
             to_jsonb(price_history) ->> 'source' AS source

@@ -1,4 +1,5 @@
 import { pool } from '../db/pool.js';
+import { getPricePool } from '../db/pricePool.js';
 
 interface HydratableCompany {
   id: number;
@@ -108,7 +109,7 @@ export async function hydrateCompanyPriceHistoryIfNeeded(
       if (parsed.dates.length === 0) continue;
 
       const companyIds = parsed.dates.map(() => company.id);
-      await pool.query(
+      await getPricePool(company.id).query(
         `INSERT INTO price_history (company_id, date, open, high, low, close, volume, delivery_volume, delivery_percentage, source, as_of)
          SELECT u.company_id, u.date, u.open, u.high, u.low, u.close, u.volume, 0, 0, 'YAHOO_1Y_EOD', u.date
          FROM UNNEST($1::int[], $2::date[], $3::numeric[], $4::numeric[], $5::numeric[], $6::numeric[], $7::bigint[])

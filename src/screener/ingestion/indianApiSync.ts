@@ -1,4 +1,5 @@
 import { pool, refreshMaterializedView } from '../db/pool.js';
+import { getPricePool } from '../db/pricePool.js';
 import { cache } from '../cache/redis.js';
 
 export interface IndianApiSyncResult {
@@ -544,11 +545,12 @@ export async function syncCompanyFromIndianApi(
         }
       }
       if (parsedBars.length > 20) {
-        await pool.query(`DELETE FROM price_history WHERE company_id = $1 AND source = 'SEED_FIXTURE'`, [company.id]);
+        const pricePool = getPricePool(company.id);
+        await pricePool.query(`DELETE FROM price_history WHERE company_id = $1 AND source = 'SEED_FIXTURE'`, [company.id]);
         const BATCH = 400;
         for (let i = 0; i < parsedBars.length; i += BATCH) {
           const chunk = parsedBars.slice(i, i + BATCH);
-          await pool.query(
+          await pricePool.query(
             `INSERT INTO price_history (company_id, date, open, high, low, close, volume, source)
              SELECT $1, u.d, u.c, u.c, u.c, u.c, u.v, 'INDIAN_API'
              FROM UNNEST($2::date[], $3::numeric[], $4::bigint[]) AS u(d, c, v)

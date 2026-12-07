@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'url';
 import { pool, refreshMaterializedView } from '../db/pool.js';
+import { getPricePool } from '../db/pricePool.js';
 import { cache } from '../cache/redis.js';
 import { jobQueue } from '../worker/queue.js';
 import { getActiveMarketDataAdapter, type MarketTick } from './marketAdapter.js';
@@ -97,18 +98,38 @@ export async function runIngestionSync(
     const candleHighs = openPrices.map((open, idx) => Math.max(open, newPrices[idx]!));
     const candleLows = openPrices.map((open, idx) => Math.min(open, newPrices[idx]!));
 
-    await pool.query(
-      `INSERT INTO price_history (company_id, date, open, high, low, close, volume, delivery_volume, delivery_percentage)
-       SELECT * FROM UNNEST($1::int[], $2::date[], $3::numeric[], $4::numeric[], $5::numeric[], $6::numeric[], $7::bigint[], $8::bigint[], $9::numeric[])
-       ON CONFLICT (company_id, date) DO UPDATE SET
-         close = EXCLUDED.close,
-         high = EXCLUDED.high,
-         low = EXCLUDED.low,
-         volume = EXCLUDED.volume,
-         delivery_volume = EXCLUDED.delivery_volume,
-         delivery_percentage = EXCLUDED.delivery_percentage`,
-      [ids, tradeDates, openPrices, candleHighs, candleLows, newPrices, volumes, delVolumes, delPercents]
-    );
+    const byPool = new Map<typeof pool, number[]>();
+    for (let k = 0; k < ids.length; k++) {
+      const targetPool = getPricePool(ids[k]!);
+      const list = byPool.get(targetPool) || [];
+      list.push(k);
+      byPool.set(targetPool, list);
+    }
+
+    for (const [targetPool, indices] of byPool.entries()) {
+      await targetPool.query(
+        `INSERT INTO price_history (company_id, date, open, high, low, close, volume, delivery_volume, delivery_percentage)
+         SELECT * FROM UNNEST($1::int[], $2::date[], $3::numeric[], $4::numeric[], $5::numeric[], $6::numeric[], $7::bigint[], $8::bigint[], $9::numeric[])
+         ON CONFLICT (company_id, date) DO UPDATE SET
+           close = EXCLUDED.close,
+           high = EXCLUDED.high,
+           low = EXCLUDED.low,
+           volume = EXCLUDED.volume,
+           delivery_volume = EXCLUDED.delivery_volume,
+           delivery_percentage = EXCLUDED.delivery_percentage`,
+        [
+          indices.map((k) => ids[k]!),
+          indices.map((k) => tradeDates[k]!),
+          indices.map((k) => openPrices[k]!),
+          indices.map((k) => candleHighs[k]!),
+          indices.map((k) => candleLows[k]!),
+          indices.map((k) => newPrices[k]!),
+          indices.map((k) => volumes[k]!),
+          indices.map((k) => delVolumes[k]!),
+          indices.map((k) => delPercents[k]!),
+        ],
+      );
+    }
 
     await Promise.all(batch.map((c) => cache.invalidateCompany(c.symbol)));
     updatedCount += batch.length;

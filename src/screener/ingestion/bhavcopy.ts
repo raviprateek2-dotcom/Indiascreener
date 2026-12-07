@@ -1,4 +1,5 @@
 import { pool } from '../db/pool.js';
+import { getPricePool } from '../db/pricePool.js';
 
 export interface BhavcopyRecord {
   symbol: string;
@@ -44,7 +45,7 @@ export async function syncBhavcopyData(records: BhavcopyRecord[]): Promise<{ upd
       );
 
       // 2. Insert into price_history
-      await pool.query(
+      await getPricePool(comp.id).query(
         `INSERT INTO price_history (company_id, date, open, high, low, close, volume, delivery_volume, delivery_percentage)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          ON CONFLICT (company_id, date) DO UPDATE SET

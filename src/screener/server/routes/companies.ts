@@ -355,8 +355,9 @@ companiesRouter.post('/sync/indianapi', async (req: Request, res: Response) => {
     return res.status(400).json({ error: 'Missing required symbol parameter' });
   }
   const probeOnly = req.body?.probeOnly === true || req.query.probe === '1';
+  const skipMvRefresh = req.body?.skipMvRefresh === true || req.query.skipMv === '1';
   try {
-    const result = await syncCompanyFromIndianApi(symbol, { probeOnly });
+    const result = await syncCompanyFromIndianApi(symbol, { probeOnly, skipMvRefresh });
     return res.json(result);
   } catch (err) {
     return res.status(502).json({

@@ -198,9 +198,10 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
     if (operatingProfit === null && sales !== null && expenses !== null) {
       operatingProfit = Math.round((sales - expenses) * 100) / 100;
     }
+    const clampPct = (v: number) => Math.max(-999.99, Math.min(999.99, v));
     const opmPercent =
       sales && sales !== 0 && operatingProfit !== null
-        ? Math.round((operatingProfit / sales) * 10000) / 100
+        ? clampPct(Math.round((operatingProfit / sales) * 10000) / 100)
         : 0;
     const cfNet =
       cfOperating !== null || cfInvesting !== null || cfFinancing !== null
@@ -210,7 +211,7 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
     const resolvedPbt = pbt ?? netProfit ?? 0;
     const taxPercent =
       resolvedPbt > 0 && taxAmount !== null
-        ? Math.round((taxAmount / resolvedPbt) * 10000) / 100
+        ? clampPct(Math.round((taxAmount / resolvedPbt) * 10000) / 100)
         : 0;
     const dividendPayoutPercent =
       dps !== null && eps && eps > 0
@@ -311,7 +312,7 @@ const INDIAN_API_SYMBOL_ALIASES: Record<string, string> = {
 
 export async function syncCompanyFromIndianApi(
   symbol: string,
-  options: { probeOnly?: boolean } = {},
+  options: { probeOnly?: boolean; skipMvRefresh?: boolean } = {},
 ): Promise<IndianApiSyncResult> {
   const apiKey = (process.env.INDIAN_API_KEY || '').trim();
   if (!apiKey || apiKey === '[SENSITIVE]') {
@@ -566,7 +567,9 @@ export async function syncCompanyFromIndianApi(
     // Non-fatal: keep existing EOD Bhavcopy bars if historical_data fails
   }
 
-  await refreshMaterializedView().catch(() => {});
+  if (!options.skipMvRefresh) {
+    await refreshMaterializedView().catch(() => {});
+  }
   await cache.invalidateCompany(cleanSym);
 
   return {

@@ -849,7 +849,7 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
   if (
     (ttmRatios.dividend_yield === null || ttmRatios.dividend_yield === undefined || parseFloat(ttmRatios.dividend_yield) <= 0) &&
     latestAnnual &&
-    parseFloat(latestAnnual.dividend_payout_percent) > 0 &&
+    latestAnnual.dividend_payout_percent != null &&
     authoritativePrice > 0
   ) {
     const annEps = parseFloat(latestAnnual.eps) || parseFloat(ttmRatios.eps) || 0;
@@ -857,6 +857,8 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
     if (annEps > 0 && payoutPct > 0) {
       const dps = (annEps * payoutPct) / 100;
       ttmRatios.dividend_yield = ((dps / authoritativePrice) * 100).toFixed(2);
+    } else if (payoutPct === 0) {
+      ttmRatios.dividend_yield = '0.00';
     }
   }
   if (!hasAnnualHistory && forensicScorecard) {

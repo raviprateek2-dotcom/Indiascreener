@@ -304,6 +304,10 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
   };
 }
 
+const INDIAN_API_SYMBOL_ALIASES: Record<string, string> = {
+  ZOMATO: 'ETERNAL',
+};
+
 export async function syncCompanyFromIndianApi(
   symbol: string,
   options: { probeOnly?: boolean } = {},
@@ -314,6 +318,7 @@ export async function syncCompanyFromIndianApi(
   }
 
   const cleanSym = symbol.trim().toUpperCase();
+  const apiSym = INDIAN_API_SYMBOL_ALIASES[cleanSym] || cleanSym;
   const compRes = await pool.query<{ id: number; symbol: string; about: string | null; industry: string }>(
     `SELECT id, symbol, about, industry FROM companies WHERE symbol = $1`,
     [cleanSym],
@@ -323,7 +328,7 @@ export async function syncCompanyFromIndianApi(
   }
   const company = compRes.rows[0]!;
 
-  const res = await fetch(`https://stock.indianapi.in/stock?name=${encodeURIComponent(cleanSym)}`, {
+  const res = await fetch(`https://stock.indianapi.in/stock?name=${encodeURIComponent(apiSym)}`, {
     headers: { 'X-Api-Key': apiKey, Accept: 'application/json' },
   });
   if (!res.ok) {
@@ -506,7 +511,7 @@ export async function syncCompanyFromIndianApi(
   let priceBarsUpserted = 0;
   try {
     const histRes = await fetch(
-      `https://stock.indianapi.in/historical_data?stock_name=${encodeURIComponent(cleanSym)}&period=5yr&filter=default`,
+      `https://stock.indianapi.in/historical_data?stock_name=${encodeURIComponent(apiSym)}&period=5yr&filter=default`,
       { headers: { 'X-Api-Key': apiKey, Accept: 'application/json' } },
     );
     if (histRes.ok) {

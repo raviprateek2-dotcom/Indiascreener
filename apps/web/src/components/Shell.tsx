@@ -175,6 +175,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
               Watchlist
             </Link>
             <Link
+              href="/account"
+              className="btn btn-sm"
+              style={{ background: 'rgba(11,18,32,0.45)', color: '#E2E8F0', borderColor: 'rgba(255,255,255,0.22)', textDecoration: 'none' }}
+            >
+              Account
+            </Link>
+            <Link
               href="/login"
               className="btn btn-sm"
               style={{ background: 'rgba(45,212,191,0.16)', color: '#2DD4BF', borderColor: 'rgba(45,212,191,0.4)', textDecoration: 'none' }}

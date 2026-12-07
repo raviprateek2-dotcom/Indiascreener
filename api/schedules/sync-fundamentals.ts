@@ -1,5 +1,5 @@
 import { handleSchedule } from '@vercel/schedules';
-import { pool } from '../../src/screener/db/pool.js';
+import { pool, refreshMaterializedView } from '../../src/screener/db/pool.js';
 import { syncCompanyFromIndianApi } from '../../src/screener/ingestion/indianApiSync.js';
 
 export const POST = handleSchedule(async (metadata) => {
@@ -22,12 +22,14 @@ export const POST = handleSchedule(async (metadata) => {
   let failed = 0;
   for (const row of staleRes.rows) {
     try {
-      await syncCompanyFromIndianApi(row.symbol);
+      await syncCompanyFromIndianApi(row.symbol, { skipMvRefresh: true });
       updated++;
     } catch (err) {
       failed++;
       console.warn(`[Vercel Schedule] Fundamentals sync failed for ${row.symbol}:`, err);
     }
   }
+  await refreshMaterializedView().catch(() => {});
+  await pool.query(`VACUUM ANALYZE mv_company_ttm_ratios`).catch(() => {});
   console.log(`[Vercel Schedule] Weekly fundamentals sync complete: updated=${updated}, failed=${failed}`);
 });

@@ -80,6 +80,18 @@ export default function ForumThreadPage() {
     q.refetch();
   };
 
+  const handleReplyVote = async (replyId: number) => {
+    if (!token) {
+      setErrMsg('Please sign in to upvote.');
+      return;
+    }
+    await fetch(`/api/v1/forum/replies/${replyId}/vote`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    q.refetch();
+  };
+
   const handleReport = async () => {
     if (!token) {
       setErrMsg('Please sign in to report.');
@@ -156,8 +168,13 @@ export default function ForumThreadPage() {
           ) : (
             replies.map((r) => (
               <Card key={r.id} surface>
-                <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>
-                  <strong>{r.author_name}</strong> · {String(r.created_at).slice(0, 10)}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <div style={{ fontSize: 12, color: 'var(--muted)' }}>
+                    <strong>{r.author_name}</strong> · {String(r.created_at).slice(0, 10)}
+                  </div>
+                  <button type="button" className="btn-chip mono" onClick={() => handleReplyVote(r.id)}>
+                    ▲ {r.upvotes}
+                  </button>
                 </div>
                 <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{r.body}</p>
               </Card>

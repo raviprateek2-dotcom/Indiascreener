@@ -366,6 +366,10 @@ companiesRouter.get('/sectors/:slug', async (req: Request, res: Response) => {
   const match = allSectors.rows.find((r) => sectorToSlug(String(r.sector)) === slug);
   if (!match) return res.status(404).json({ error: `Sector '${slug}' not found` });
 
+  const page = Math.max(1, parseInt(String(req.query.page || '1'), 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit || '50'), 10) || 50));
+  const offset = (page - 1) * limit;
+
   const [summaryRes, companiesRes] = await Promise.all([
     pool.query(
       `SELECT
@@ -389,15 +393,22 @@ companiesRouter.get('/sectors/:slug', async (req: Request, res: Response) => {
        FROM mv_company_ttm_ratios
        WHERE sector = $1
        ORDER BY market_cap DESC NULLS LAST
-       LIMIT 100`,
-      [match.sector],
+       LIMIT $2 OFFSET $3`,
+      [match.sector, limit, offset],
     ),
   ]);
+
+  const totalCompanies = Number(summaryRes.rows[0]?.company_count || 0);
+  const totalPages = Math.max(1, Math.ceil(totalCompanies / limit));
 
   res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
   return res.json({
     sector: match.sector,
     slug,
+    page,
+    limit,
+    totalCompanies,
+    totalPages,
     summary: summaryRes.rows[0] || null,
     companies: companiesRes.rows,
   });

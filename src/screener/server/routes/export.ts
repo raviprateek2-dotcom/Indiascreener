@@ -1,10 +1,28 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { jobQueue } from '../../worker/queue.js';
+import { generateMultiTabExcelModel } from '../../worker/excelModel.js';
 import { requireTier, logAuditEvent } from '../middleware.js';
 import fs from 'fs';
+import os from 'os';
 
 export const exportRouter = Router();
+
+// Direct synchronous 5-tab Excel Financial Model download (serverless-safe)
+exportRouter.get('/company-excel/:symbol', async (req: Request, res: Response) => {
+  const sym = String(req.params.symbol || '').trim().toUpperCase();
+  if (!sym) return res.status(400).json({ error: 'Company symbol is required.' });
+  try {
+    const filePath = await generateMultiTabExcelModel(sym, os.tmpdir());
+    const buf = fs.readFileSync(filePath);
+    fs.unlink(filePath, () => {});
+    res.setHeader('Content-Type', 'application/vnd.ms-excel');
+    res.setHeader('Content-Disposition', `attachment; filename="${sym}_financial_model.xls"`);
+    return res.send(buf);
+  } catch (err) {
+    return res.status(404).json({ error: err instanceof Error ? err.message : 'Unable to generate model' });
+  }
+});
 
 // Trigger asynchronous CSV export (Background Worker)
 exportRouter.post('/company-csv', async (req: Request, res: Response) => {

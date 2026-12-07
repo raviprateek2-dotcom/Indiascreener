@@ -153,3 +153,31 @@ forumRouter.post('/threads/:id/report', async (req: Request, res: Response) => {
   );
   return res.json({ reported: true });
 });
+
+forumRouter.post('/replies/:id/vote', async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  if (!userId) return res.status(401).json({ error: 'Sign in required to vote.' });
+  const id = parseInt(String(req.params.id || ''), 10);
+  if (!Number.isFinite(id) || id <= 0) return res.status(400).json({ error: 'Invalid reply ID' });
+
+  const { rows } = await pool.query(
+    `UPDATE forum_replies SET upvotes = upvotes + 1 WHERE id = $1 RETURNING upvotes`,
+    [id],
+  );
+  if (rows.length === 0) return res.status(404).json({ error: 'Reply not found' });
+  return res.json({ upvotes: Number(rows[0].upvotes) });
+});
+
+forumRouter.get('/moderation', async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  if (!userId) return res.status(401).json({ error: 'Sign in required.' });
+  const { rows } = await pool.query(
+    `SELECT r.id AS report_id, r.thread_id, r.reason, r.created_at AS reported_at,
+            t.title, t.category, t.author_name, t.upvotes, t.reply_count
+     FROM forum_reports r
+     JOIN forum_threads t ON t.id = r.thread_id
+     ORDER BY r.created_at DESC
+     LIMIT 50`,
+  );
+  return res.json({ reports: rows });
+});

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -11,6 +11,10 @@ import { formatCurrencyCr, formatNumber } from '@/lib/format';
 interface SectorDetailResponse {
   sector: string;
   slug: string;
+  page?: number;
+  limit?: number;
+  totalCompanies?: number;
+  totalPages?: number;
   summary: {
     company_count: number;
     total_market_cap: string | number;
@@ -29,12 +33,13 @@ export default function SectorStudyPage() {
   const params = useParams<{ slug: string }>();
   const slug = String(params?.slug || '');
   const { grouping } = useAppSettings();
+  const [page, setPage] = useState(1);
 
   const q = useQuery({
-    queryKey: ['sector-detail', slug],
+    queryKey: ['sector-detail', slug, page],
     enabled: Boolean(slug),
     queryFn: async () => {
-      const r = await fetch(`/api/v1/companies/sectors/${encodeURIComponent(slug)}`);
+      const r = await fetch(`/api/v1/companies/sectors/${encodeURIComponent(slug)}?page=${page}&limit=50`);
       if (!r.ok) throw new Error(`Sector not found (${r.status})`);
       return r.json() as Promise<SectorDetailResponse>;
     },
@@ -51,7 +56,9 @@ export default function SectorStudyPage() {
     );
   }
 
-  const { sector, summary, companies } = q.data;
+  const { sector, summary, companies, totalCompanies, totalPages } = q.data;
+  const totalCount = totalCompanies ?? summary?.company_count ?? companies.length;
+  const pagesCount = totalPages ?? 1;
   const top10 = companies.slice(0, 10);
   const maxMcap = Math.max(1, ...top10.map((c) => Number(c.market_cap || 0)));
 
@@ -116,9 +123,34 @@ export default function SectorStudyPage() {
 
       <div style={{ marginTop: 20 }}>
         <Card>
-          <h2 className="serif-title" style={{ margin: '0 0 12px', fontSize: 20 }}>
-            Constituents ({companies.length})
-          </h2>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
+            <h2 className="serif-title" style={{ margin: 0, fontSize: 20 }}>
+              Constituents ({totalCount})
+            </h2>
+            {pagesCount > 1 && (
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
+                <button
+                  type="button"
+                  className="btn-chip"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  ← Previous
+                </button>
+                <span className="mono" style={{ color: 'var(--muted)' }}>
+                  Page {page} of {pagesCount}
+                </span>
+                <button
+                  type="button"
+                  className="btn-chip"
+                  disabled={page >= pagesCount}
+                  onClick={() => setPage((p) => Math.min(pagesCount, p + 1))}
+                >
+                  Next →
+                </button>
+              </div>
+            )}
+          </div>
           <div className="table-wrap">
             <table className="data-table">
               <thead>

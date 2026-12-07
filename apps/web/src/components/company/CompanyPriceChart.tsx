@@ -44,6 +44,35 @@ function computeRollingSma(
   return out;
 }
 
+function computeRollingRsi(
+  bars: Array<{ time: string; close: number }>,
+  period = 14,
+): Array<{ time: string; value: number }> {
+  if (bars.length <= period) return [];
+  const out: Array<{ time: string; value: number }> = [];
+  let avgGain = 0;
+  let avgLoss = 0;
+  for (let i = 1; i <= period; i++) {
+    const diff = bars[i]!.close - bars[i - 1]!.close;
+    if (diff >= 0) avgGain += diff;
+    else avgLoss -= diff;
+  }
+  avgGain /= period;
+  avgLoss /= period;
+  const firstRsi = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+  out.push({ time: bars[period]!.time, value: Math.round(firstRsi * 100) / 100 });
+  for (let i = period + 1; i < bars.length; i++) {
+    const diff = bars[i]!.close - bars[i - 1]!.close;
+    const gain = diff > 0 ? diff : 0;
+    const loss = diff < 0 ? -diff : 0;
+    avgGain = (avgGain * (period - 1) + gain) / period;
+    avgLoss = (avgLoss * (period - 1) + loss) / period;
+    const rsi = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+    out.push({ time: bars[i]!.time, value: Math.round(rsi * 100) / 100 });
+  }
+  return out;
+}
+
 export function CompanyPriceChart({
   symbol,
   priceHistory,
@@ -61,6 +90,7 @@ export function CompanyPriceChart({
   const [mode, setMode] = useState<ChartMode>('area');
   const [showSma50, setShowSma50] = useState(false);
   const [showSma200, setShowSma200] = useState(false);
+  const [showRsi14, setShowRsi14] = useState(false);
 
   const allBars = useMemo(() => {
     const byDate = new Map<
@@ -176,6 +206,22 @@ export function CompanyPriceChart({
         s200.setData(sma200);
       }
     }
+    if (showRsi14) {
+      const rsi14 = computeRollingRsi(allBars, 14).filter((p) => p.time >= visibleStart);
+      if (rsi14.length > 0) {
+        const rsiSeries = chart.addLineSeries({
+          color: '#A855F7',
+          lineWidth: 2,
+          title: 'RSI 14',
+          priceScaleId: 'rsi',
+        });
+        rsiSeries.priceScale().applyOptions({
+          scaleMargins: { top: 0.72, bottom: 0.04 },
+          borderVisible: false,
+        });
+        rsiSeries.setData(rsi14);
+      }
+    }
 
     if (bars.some((b) => b.volume > 0)) {
       const vol = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: '' });
@@ -203,7 +249,7 @@ export function CompanyPriceChart({
       obs.disconnect();
       chart.remove();
     };
-  }, [bars, allBars, theme, mode, showSma50, showSma200]);
+  }, [bars, allBars, theme, mode, showSma50, showSma200, showRsi14]);
 
   return (
     <ChartFrame
@@ -252,6 +298,10 @@ export function CompanyPriceChart({
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, cursor: 'pointer' }}>
             <input type="checkbox" checked={showSma200} onChange={(e) => setShowSma200(e.target.checked)} />
             SMA 200
+          </label>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, cursor: 'pointer' }}>
+            <input type="checkbox" checked={showRsi14} onChange={(e) => setShowRsi14(e.target.checked)} />
+            RSI 14
           </label>
         </div>
 

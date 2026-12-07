@@ -201,6 +201,13 @@ export function CompanyHero({
           <button type="button" className="btn-chip" onClick={handleExportSummary}>
             Export Summary CSV
           </button>
+          <a
+            href={`/api/v1/export/company-excel/${encodeURIComponent(symbol)}`}
+            className="btn-chip"
+            style={{ textDecoration: 'none' }}
+          >
+            Download Excel Model
+          </a>
           <Link href={`/compare?symbols=${encodeURIComponent(symbol)}`} className="btn-chip" style={{ textDecoration: 'none' }}>
             Compare Peers →
           </Link>

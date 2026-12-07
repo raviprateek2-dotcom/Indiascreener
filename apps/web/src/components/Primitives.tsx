@@ -179,8 +179,8 @@ export function ChartFrame({
         </div>
       </div>
 
-      {showTable ? (
-        <div className="table-scroll" style={{ maxHeight: 300 }}>
+      {showTable && (
+        <div className="table-scroll" style={{ maxHeight: 340 }}>
           <table className="data-table">
             <thead>
               <tr>
@@ -190,7 +190,7 @@ export function ChartFrame({
               </tr>
             </thead>
             <tbody>
-              {rows.slice(0, 60).map((r, i) => (
+              {rows.slice(0, 250).map((r, i) => (
                 <tr key={i}>
                   {r.map((cell, ci) => (
                     <td key={ci} className="mono">
@@ -201,10 +201,14 @@ export function ChartFrame({
               ))}
             </tbody>
           </table>
+          {rows.length > 250 && (
+            <div style={{ padding: '6px 10px', fontSize: 11, color: 'var(--muted)' }}>
+              Showing latest 250 of {rows.length} rows. Click CSV to download all.
+            </div>
+          )}
         </div>
-      ) : (
-        children
       )}
+      <div style={{ display: showTable ? 'none' : 'block' }}>{children}</div>
     </div>
   );
 }

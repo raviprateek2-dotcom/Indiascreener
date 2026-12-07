@@ -49,16 +49,18 @@ function MiniBarChart({
       ) : (
         <>
           <div className="mini-bars-row" aria-label={title}>
-            {valid.map((pt) => {
+            {valid.map((pt, idx) => {
               const v = pt[accessor] ?? 0;
               const hPct = Math.max(4, Math.round((Math.abs(v) / maxAbs) * 100));
+              const isLatest = idx === valid.length - 1;
               return (
                 <div key={pt.period} className="mini-bar-col" title={`${pt.period}: ₹${v.toLocaleString('en-IN')} Cr`}>
                   <div
                     className="mini-bar-fill"
                     style={{
                       height: `${hPct}%`,
-                      background: v >= 0 ? 'var(--accent)' : 'var(--negative)',
+                      background: v >= 0 ? (isLatest ? 'var(--positive)' : 'var(--accent)') : 'var(--negative)',
+                      opacity: isLatest ? 1 : 0.82,
                     }}
                   />
                 </div>
@@ -67,6 +69,7 @@ function MiniBarChart({
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>
             <span>{firstPeriod}</span>
+            <span>{valid[Math.floor(valid.length / 2)]?.period || ''}</span>
             <span>{lastPeriod}</span>
           </div>
         </>

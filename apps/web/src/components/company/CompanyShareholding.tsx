@@ -129,6 +129,25 @@ export function CompanyShareholding({
         </p>
       )}
 
+      {/* Pictographic 100% stacked horizontal ownership bar for latest quarter */}
+      {latest && (
+        <div style={{ marginBottom: 14 }} aria-label="Latest quarter ownership split bar">
+          <div style={{ display: 'flex', height: 12, borderRadius: 6, overflow: 'hidden', background: 'var(--surface)', border: '1px solid var(--border)' }}>
+            {SERIES.map((s) => {
+              const v = Number(latest[s.key] || 0);
+              if (v <= 0) return null;
+              return (
+                <div
+                  key={s.key}
+                  style={{ width: `${Math.min(100, v)}%`, background: s.color }}
+                  title={`${s.label}: ${v.toFixed(2)}%`}
+                />
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* pp change pills */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
         {SERIES.map((s) => {
@@ -194,25 +213,31 @@ export function CompanyShareholding({
             })}
             {SERIES.map((s) => {
               const isSplitCol = s.key === 'fii_holding' || s.key === 'dii_holding' || s.key === 'government_holding';
-              const pts = asc
-                .map((r, idx) => {
-                  if (r[s.key] == null) return null;
-                  const rowHasSplit = Number(r.fii_holding || 0) > 0 || Number(r.dii_holding || 0) > 0;
-                  if (isSplitCol && !rowHasSplit) return null;
-                  return `${xFor(idx)},${yFor(Number(r[s.key]))}`;
-                })
-                .filter((p): p is string => p !== null);
-              if (pts.length < 2) return null;
+              const coords: Array<{ x: number; y: number; val: number; q: string }> = [];
+              asc.forEach((r, idx) => {
+                if (r[s.key] == null) return;
+                const rowHasSplit = Number(r.fii_holding || 0) > 0 || Number(r.dii_holding || 0) > 0;
+                if (isSplitCol && !rowHasSplit) return;
+                const val = Number(r[s.key]);
+                coords.push({ x: xFor(idx), y: yFor(val), val, q: String(r.quarter_end || '').slice(0, 7) });
+              });
+              if (coords.length < 2) return null;
               return (
-                <polyline
-                  key={s.key}
-                  fill="none"
-                  stroke={s.color}
-                  strokeWidth="2.5"
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                  points={pts.join(' ')}
-                />
+                <g key={s.key}>
+                  <polyline
+                    fill="none"
+                    stroke={s.color}
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                    points={coords.map((c) => `${c.x},${c.y}`).join(' ')}
+                  />
+                  {coords.map((c, ci) => (
+                    <circle key={ci} cx={c.x} cy={c.y} r="3.5" fill={s.color} stroke="var(--bg)" strokeWidth="1.2">
+                      <title>{`${s.label} (${c.q}): ${c.val.toFixed(2)}%`}</title>
+                    </circle>
+                  ))}
+                </g>
               );
             })}
           </svg>

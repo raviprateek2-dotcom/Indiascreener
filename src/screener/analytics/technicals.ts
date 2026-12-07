@@ -509,12 +509,23 @@ export function computeCompositeScorecard(params: {
   const ic = toNum(ttmRatios.interest_coverage);
   const cfoNp = toNum(forensicScorecard.cfoToPat5Yr);
   const altman = toNum(forensicScorecard.altmanZScore);
-  const healthSignals: Array<number | null> = [
-    !isFinancialSector ? (de !== null ? scoreLinear(de, 2.0, 0.1) : null) : null,
-    ic !== null ? scoreLinear(ic, 1.0, 8.0) : null,
-    !isFinancialSector ? (cfoNp !== null ? scoreLinear(cfoNp, 0.3, 1.1) : null) : null,
-    !isFinancialSector ? (altman !== null ? scoreLinear(altman, 1.5, 4.0) : null) : null,
-  ];
+  const dupont = forensicScorecard.dupontDecomposition as Record<string, any> | undefined;
+  const eqMult = dupont ? toNum(dupont.equityMultiplier) : null;
+  const eqToAssetsPct = eqMult && eqMult > 0 ? 100 / eqMult : null;
+  const netMarginPct = dupont ? toNum(dupont.netMarginPercent) : null;
+
+  const healthSignals: Array<number | null> = isFinancialSector
+    ? [
+        eqToAssetsPct !== null ? scoreLinear(eqToAssetsPct, 3.0, 10.0) : null,
+        roe !== null ? scoreLinear(roe, 5, 18) : null,
+        netMarginPct !== null ? scoreLinear(netMarginPct, 5, 22) : null,
+      ]
+    : [
+        de !== null ? scoreLinear(de, 2.0, 0.1) : null,
+        ic !== null ? scoreLinear(ic, 1.0, 8.0) : null,
+        cfoNp !== null ? scoreLinear(cfoNp, 0.3, 1.1) : null,
+        altman !== null ? scoreLinear(altman, 1.5, 4.0) : null,
+      ];
 
   const latestClose = technicals.latestClose;
   const sma50 = technicals.keyReadings.sma50.value;

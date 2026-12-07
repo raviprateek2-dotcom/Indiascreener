@@ -177,15 +177,17 @@ export function CompanyPriceChart({
       }
     }
 
-    const vol = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: '' });
-    vol.priceScale().applyOptions({ scaleMargins: { top: 0.80, bottom: 0 } });
-    vol.setData(
-      bars.map((b) => ({
-        time: b.time,
-        value: b.volume,
-        color: b.close >= b.open ? 'rgba(21, 128, 61, 0.30)' : 'rgba(185, 28, 28, 0.30)',
-      })),
-    );
+    if (bars.some((b) => b.volume > 0)) {
+      const vol = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: '' });
+      vol.priceScale().applyOptions({ scaleMargins: { top: 0.80, bottom: 0 } });
+      vol.setData(
+        bars.map((b) => ({
+          time: b.time,
+          value: b.volume,
+          color: b.close >= b.open ? 'rgba(21, 128, 61, 0.30)' : 'rgba(185, 28, 28, 0.30)',
+        })),
+      );
+    }
 
     chart.timeScale().fitContent();
     const obs = new ResizeObserver((entries) => {
@@ -211,7 +213,7 @@ export function CompanyPriceChart({
       asOf={asOf}
       csvFilename={`${symbol}_eod_${range}.csv`}
       headers={['Date', 'Open', 'High', 'Low', 'Close', 'Volume']}
-      rows={bars.map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume])}
+      rows={[...bars].reverse().map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume])}
     >
       <div className="company-chart-toolbar">
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>

@@ -295,7 +295,7 @@ main .utility-link:hover { opacity: 0.85; }
    COMPANY PAGE OVERHAUL STYLES (TRANSITIONS, PLACEMENT & POLISH)
    ============================================================================ */
 #overview, #peers, #score, #technicals, #growth, #insights, #forensics, #financials, #shareholding, #documents {
-  scroll-margin-top: 126px;
+  scroll-margin-top: 148px;
 }
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
 .table-wrap { width: 100%; max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--bg); }

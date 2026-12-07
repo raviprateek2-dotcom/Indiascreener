@@ -252,17 +252,32 @@ export function OperatingMarginAndDupont({
       {dupontMargin !== null && dupontTurn !== null && dupontLev !== null && (
         <div className="dupont-eq-bar" aria-label="3-Factor DuPont ROE Decomposition">
           <div className="dupont-eq-step">
-            <span className="dupont-eq-lbl">Net Margin</span>
+            <span className="dupont-eq-lbl">
+              <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }}>
+                <path d="M2 13L6 9l3 2 5-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              Net Margin
+            </span>
             <strong className="mono num">{dupontMargin.toFixed(1)}%</strong>
           </div>
           <span className="dupont-eq-op">×</span>
           <div className="dupont-eq-step">
-            <span className="dupont-eq-lbl">Asset Turnover</span>
+            <span className="dupont-eq-lbl">
+              <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }}>
+                <circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeDasharray="24 8" />
+              </svg>
+              Asset Turnover
+            </span>
             <strong className="mono num">{dupontTurn.toFixed(2)}x</strong>
           </div>
           <span className="dupont-eq-op">×</span>
           <div className="dupont-eq-step">
-            <span className="dupont-eq-lbl">Leverage</span>
+            <span className="dupont-eq-lbl">
+              <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" style={{ verticalAlign: -2, marginRight: 4 }}>
+                <path d="M8 2v12M3 6h10M4 6l-2 4h4l-2-4zm8 0l-2 4h4l-2-4z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              Leverage
+            </span>
             <strong className="mono num">{dupontLev.toFixed(2)}x</strong>
           </div>
           <span className="dupont-eq-op">=</span>
@@ -272,21 +287,23 @@ export function OperatingMarginAndDupont({
           </div>
         </div>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${rows.length}, minmax(48px, 1fr))`, gap: 10, alignItems: 'end', height: 150, paddingTop: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${rows.length}, minmax(48px, 1fr))`, gap: 10, alignItems: 'end', paddingTop: 12 }}>
         {rows.map((r) => {
-          const pct = Math.max(8, Math.round((Math.abs(r.opm) / maxOpm) * 100));
+          const barPx = Math.max(8, Math.round((Math.abs(r.opm) / maxOpm) * 92));
           return (
-            <div key={r.period} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, height: '100%', justifyContent: 'flex-end' }}>
+            <div key={r.period} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
               <span className="mono" style={{ fontSize: 11 }}>{r.opm.toFixed(1)}%</span>
-              <div
-                style={{
-                  width: '100%',
-                  maxWidth: 44,
-                  height: `${pct}%`,
-                  background: r.opm >= 0 ? 'var(--company-accent, #0072B2)' : 'var(--negative)',
-                  borderRadius: '4px 4px 0 0',
-                }}
-              />
+              <div style={{ height: 96, width: '100%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+                <div
+                  style={{
+                    width: '100%',
+                    maxWidth: 44,
+                    height: barPx,
+                    background: r.opm >= 0 ? 'var(--company-accent, #0072B2)' : 'var(--negative)',
+                    borderRadius: '4px 4px 0 0',
+                  }}
+                />
+              </div>
               <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{r.period}</span>
             </div>
           );

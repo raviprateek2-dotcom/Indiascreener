@@ -112,8 +112,10 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
     let interest: number | null = null;
     let depreciation: number | null = null;
     let pbt: number | null = null;
+    let taxAmount: number | null = null;
     let netProfit: number | null = null;
     let eps: number | null = null;
+    let dps: number | null = null;
     let equityCapital: number | null = null;
     let reserves: number | null = null;
     let borrowings: number | null = null;
@@ -141,8 +143,11 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
       if (interest !== null && interest < 0) interest = Math.abs(interest);
       depreciation = pickLineItem(inc, [/Depreciation/i]);
       pbt = pickLineItem(inc, [/Net\s*Income\s*Before\s*Taxes/i, /Income\s*Before\s*Tax/i, /Profit\s*Before\s*Tax/i, /^PBT$/i]);
+      taxAmount = pickLineItem(inc, [/^Provision\s*for\s*Income\s*Taxes$/i, /^Income\s*Tax/i, /^Tax\s*Expense$/i]);
+      if (taxAmount !== null && taxAmount < 0) taxAmount = Math.abs(taxAmount);
       netProfit = pickLineItem(inc, [/^Net\s*Income\s*After\s*Taxes$/i, /^Diluted\s*Net\s*Income$/i, /^Net\s*Income$/i, /^Net\s*Profit$/i]);
       eps = pickLineItem(inc, [/Diluted\s*EPS/i, /Basic\s*EPS/i, /Diluted\s*Normalized\s*EPS/i, /^EPS$/i]);
+      dps = pickLineItem(inc, [/^DPS.?Common\s*Stock/i, /Dividend\s*Per\s*Share/i]);
 
       equityCapital = pickLineItem(bal, [/Common\s*Stock/i, /Share\s*Capital/i, /Equity\s*Capital/i]);
       reserves = pickLineItem(bal, [/Retained\s*Earnings/i, /^Reserves$/i]);
@@ -160,6 +165,10 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
         otherLiabilities = Math.max(
           0,
           Math.round((totalLiabilities - (equityCapital ?? 0) - (reserves ?? 0) - (borrowings ?? 0)) * 100) / 100,
+        );
+        otherAssets = Math.max(
+          0,
+          Math.round((totalAssets - (fixedAssets ?? 0) - (investments ?? 0)) * 100) / 100,
         );
       }
 
@@ -197,6 +206,16 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
         ? Math.round(((cfOperating ?? 0) + (cfInvesting ?? 0) + (cfFinancing ?? 0)) * 100) / 100
         : 0;
 
+    const resolvedPbt = pbt ?? netProfit ?? 0;
+    const taxPercent =
+      resolvedPbt > 0 && taxAmount !== null
+        ? Math.round((taxAmount / resolvedPbt) * 10000) / 100
+        : 0;
+    const dividendPayoutPercent =
+      dps !== null && eps && eps > 0
+        ? Math.min(100, Math.round((dps / eps) * 10000) / 100)
+        : 0;
+
     const row = {
       fiscalYear: Number.isFinite(fiscalYear) ? fiscalYear : Number(periodEnd.slice(0, 4)),
       periodEnd,
@@ -208,9 +227,12 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
       otherIncome: otherIncome ?? 0,
       interest: interest ?? 0,
       depreciation: depreciation ?? 0,
-      pbt: pbt ?? netProfit ?? 0,
+      pbt: resolvedPbt,
+      taxAmount: taxAmount ?? 0,
+      taxPercent,
       netProfit: netProfit ?? 0,
       eps: eps ?? 0,
+      dividendPayoutPercent,
       equityCapital: equityCapital ?? 0,
       reserves: reserves ?? 0,
       borrowings: borrowings ?? 0,
@@ -360,28 +382,45 @@ export async function syncCompanyFromIndianApi(
         `INSERT INTO financial_statements (
            company_id, statement_type, reporting_type, fiscal_year, period_end, period_name,
            sales, expenses, operating_profit, opm_percent, other_income, interest, depreciation,
-           profit_before_tax, net_profit, eps,
+           profit_before_tax, tax_amount, tax_percent, net_profit, eps, dividend_payout_percent,
            equity_capital, reserves, borrowings, other_liabilities, total_liabilities,
            fixed_assets, investments, other_assets, total_assets,
            cf_operating, cf_investing, cf_financing, cf_net, source
          ) VALUES (
            $1, $2, 'consolidated', $3, $4::date, $5,
            $6, $7, $8, $9, $10, $11, $12,
-           $13, $14, $15,
-           $16, $17, $18, $19, $20,
-           $21, $22, $23, $24,
-           $25, $26, $27, $28, 'INDIAN_API'
+           $13, $14, $15, $16, $17, $18,
+           $19, $20, $21, $22, $23,
+           $24, $25, $26, $27,
+           $28, $29, $30, $31, 'INDIAN_API'
          )
          ON CONFLICT (company_id, statement_type, reporting_type, period_end) DO UPDATE SET
            sales = CASE WHEN EXCLUDED.sales <> 0 THEN EXCLUDED.sales ELSE financial_statements.sales END,
            expenses = CASE WHEN EXCLUDED.expenses <> 0 THEN EXCLUDED.expenses ELSE financial_statements.expenses END,
            operating_profit = CASE WHEN EXCLUDED.operating_profit <> 0 THEN EXCLUDED.operating_profit ELSE financial_statements.operating_profit END,
            opm_percent = CASE WHEN EXCLUDED.opm_percent <> 0 THEN EXCLUDED.opm_percent ELSE financial_statements.opm_percent END,
+           other_income = CASE WHEN EXCLUDED.other_income <> 0 THEN EXCLUDED.other_income ELSE financial_statements.other_income END,
+           interest = CASE WHEN EXCLUDED.interest <> 0 THEN EXCLUDED.interest ELSE financial_statements.interest END,
+           depreciation = CASE WHEN EXCLUDED.depreciation <> 0 THEN EXCLUDED.depreciation ELSE financial_statements.depreciation END,
+           profit_before_tax = CASE WHEN EXCLUDED.profit_before_tax <> 0 THEN EXCLUDED.profit_before_tax ELSE financial_statements.profit_before_tax END,
+           tax_amount = CASE WHEN EXCLUDED.tax_amount <> 0 THEN EXCLUDED.tax_amount ELSE financial_statements.tax_amount END,
+           tax_percent = CASE WHEN EXCLUDED.tax_percent <> 0 THEN EXCLUDED.tax_percent ELSE financial_statements.tax_percent END,
            net_profit = CASE WHEN EXCLUDED.net_profit <> 0 THEN EXCLUDED.net_profit ELSE financial_statements.net_profit END,
            eps = CASE WHEN EXCLUDED.eps <> 0 THEN EXCLUDED.eps ELSE financial_statements.eps END,
-           total_assets = CASE WHEN EXCLUDED.total_assets <> 0 THEN EXCLUDED.total_assets ELSE financial_statements.total_assets END,
+           dividend_payout_percent = CASE WHEN EXCLUDED.dividend_payout_percent <> 0 THEN EXCLUDED.dividend_payout_percent ELSE financial_statements.dividend_payout_percent END,
+           equity_capital = CASE WHEN EXCLUDED.equity_capital <> 0 THEN EXCLUDED.equity_capital ELSE financial_statements.equity_capital END,
+           reserves = CASE WHEN EXCLUDED.reserves <> 0 THEN EXCLUDED.reserves ELSE financial_statements.reserves END,
+           borrowings = CASE WHEN EXCLUDED.borrowings <> 0 THEN EXCLUDED.borrowings ELSE financial_statements.borrowings END,
+           other_liabilities = CASE WHEN EXCLUDED.other_liabilities <> 0 THEN EXCLUDED.other_liabilities ELSE financial_statements.other_liabilities END,
            total_liabilities = CASE WHEN EXCLUDED.total_liabilities <> 0 THEN EXCLUDED.total_liabilities ELSE financial_statements.total_liabilities END,
+           fixed_assets = CASE WHEN EXCLUDED.fixed_assets <> 0 THEN EXCLUDED.fixed_assets ELSE financial_statements.fixed_assets END,
+           investments = CASE WHEN EXCLUDED.investments <> 0 THEN EXCLUDED.investments ELSE financial_statements.investments END,
+           other_assets = CASE WHEN EXCLUDED.other_assets <> 0 THEN EXCLUDED.other_assets ELSE financial_statements.other_assets END,
+           total_assets = CASE WHEN EXCLUDED.total_assets <> 0 THEN EXCLUDED.total_assets ELSE financial_statements.total_assets END,
            cf_operating = CASE WHEN EXCLUDED.cf_operating <> 0 THEN EXCLUDED.cf_operating ELSE financial_statements.cf_operating END,
+           cf_investing = CASE WHEN EXCLUDED.cf_investing <> 0 THEN EXCLUDED.cf_investing ELSE financial_statements.cf_investing END,
+           cf_financing = CASE WHEN EXCLUDED.cf_financing <> 0 THEN EXCLUDED.cf_financing ELSE financial_statements.cf_financing END,
+           cf_net = CASE WHEN EXCLUDED.cf_net <> 0 THEN EXCLUDED.cf_net ELSE financial_statements.cf_net END,
            updated_at = CURRENT_TIMESTAMP`,
         [
           company.id,
@@ -397,8 +436,11 @@ export async function syncCompanyFromIndianApi(
           r.interest,
           r.depreciation,
           r.pbt,
+          r.taxAmount,
+          r.taxPercent,
           r.netProfit,
           r.eps,
+          r.dividendPayoutPercent,
           r.equityCapital,
           r.reserves,
           r.borrowings,
@@ -464,21 +506,31 @@ export async function syncCompanyFromIndianApi(
   let priceBarsUpserted = 0;
   try {
     const histRes = await fetch(
-      `https://stock.indianapi.in/historical_data?stock_name=${encodeURIComponent(cleanSym)}&period=5yr&filter=price`,
+      `https://stock.indianapi.in/historical_data?stock_name=${encodeURIComponent(cleanSym)}&period=5yr&filter=default`,
       { headers: { 'X-Api-Key': apiKey, Accept: 'application/json' } },
     );
     if (histRes.ok) {
       const histJson = (await histRes.json()) as Record<string, any>;
       const datasets = Array.isArray(histJson.datasets) ? histJson.datasets : [];
       const priceDs = datasets.find((d: any) => /price/i.test(String(d.metric || d.label || ''))) || datasets[0];
+      const volDs = datasets.find((d: any) => /volume/i.test(String(d.metric || d.label || '')));
+      const volByDate = new Map<string, number>();
+      if (Array.isArray(volDs?.values)) {
+        for (const pair of volDs.values) {
+          if (!Array.isArray(pair) || pair.length < 2) continue;
+          const dStr = toIsoDate(pair[0]);
+          const v = toNum(pair[1]);
+          if (dStr && v !== null && v >= 0) volByDate.set(dStr, Math.round(v));
+        }
+      }
       const rawValues: Array<[string, number | string]> = Array.isArray(priceDs?.values) ? priceDs.values : [];
-      const parsedBars: Array<{ date: string; close: number }> = [];
+      const parsedBars: Array<{ date: string; close: number; volume: number }> = [];
       for (const pair of rawValues) {
         if (!Array.isArray(pair) || pair.length < 2) continue;
         const dStr = toIsoDate(pair[0]);
         const closeVal = toNum(pair[1]);
         if (dStr && closeVal !== null && closeVal > 0) {
-          parsedBars.push({ date: dStr, close: closeVal });
+          parsedBars.push({ date: dStr, close: closeVal, volume: volByDate.get(dStr) ?? 0 });
         }
       }
       if (parsedBars.length > 20) {
@@ -488,10 +540,11 @@ export async function syncCompanyFromIndianApi(
           const chunk = parsedBars.slice(i, i + BATCH);
           await pool.query(
             `INSERT INTO price_history (company_id, date, open, high, low, close, volume, source)
-             SELECT $1, u.d, u.c, u.c, u.c, u.c, 0, 'INDIAN_API'
-             FROM UNNEST($2::date[], $3::numeric[]) AS u(d, c)
-             ON CONFLICT (company_id, date) DO NOTHING`,
-            [company.id, chunk.map((b) => b.date), chunk.map((b) => b.close)],
+             SELECT $1, u.d, u.c, u.c, u.c, u.c, u.v, 'INDIAN_API'
+             FROM UNNEST($2::date[], $3::numeric[], $4::bigint[]) AS u(d, c, v)
+             ON CONFLICT (company_id, date) DO UPDATE SET
+               volume = CASE WHEN price_history.volume = 0 AND EXCLUDED.volume > 0 THEN EXCLUDED.volume ELSE price_history.volume END`,
+            [company.id, chunk.map((b) => b.date), chunk.map((b) => b.close), chunk.map((b) => b.volume)],
           );
           priceBarsUpserted += chunk.length;
         }

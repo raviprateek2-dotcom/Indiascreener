@@ -70,6 +70,7 @@ feedRouter.get('/news', async (req: Request, res: Response) => {
     params,
   );
 
+  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
   return res.json(newsRes.rows);
 });
 
@@ -90,6 +91,7 @@ feedRouter.get('/articles', async (req: Request, res: Response) => {
      LIMIT ${limitParam}`,
     params,
   );
+  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
   return res.json(result.rows);
 });
 

@@ -207,7 +207,11 @@ export default function CommunityForumPage() {
                       by {t.author_name} · {String(t.created_at).slice(0, 10)}
                     </span>
                   </div>
-                  <h2 className="serif-title" style={{ margin: '0 0 6px', fontSize: 18 }}>{t.title}</h2>
+                  <h2 className="serif-title" style={{ margin: '0 0 6px', fontSize: 18 }}>
+                    <Link href={`/community/${t.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>
+                      {t.title}
+                    </Link>
+                  </h2>
                   <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55 }}>{t.body}</p>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>

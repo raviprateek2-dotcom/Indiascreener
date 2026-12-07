@@ -353,6 +353,7 @@ companiesRouter.get('/sectors/all', async (_req: Request, res: Response) => {
   }));
 
   await cache.set(cacheKey, sectorsWithTop, 300);
+  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
   return res.json(sectorsWithTop);
 });
 
@@ -393,6 +394,7 @@ companiesRouter.get('/sectors/:slug', async (req: Request, res: Response) => {
     ),
   ]);
 
+  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
   return res.json({
     sector: match.sector,
     slug,

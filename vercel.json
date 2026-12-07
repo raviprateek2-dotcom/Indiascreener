@@ -55,6 +55,7 @@
     { "source": "/blog", "destination": "https://web-ten-weld-19.vercel.app/blog" },
     { "source": "/blog/(.*)", "destination": "https://web-ten-weld-19.vercel.app/blog/$1" },
     { "source": "/community", "destination": "https://web-ten-weld-19.vercel.app/community" },
+    { "source": "/community/(.*)", "destination": "https://web-ten-weld-19.vercel.app/community/$1" },
     { "source": "/login", "destination": "https://web-ten-weld-19.vercel.app/login" },
     { "source": "/watchlist", "destination": "https://web-ten-weld-19.vercel.app/watchlist" },
     { "source": "/status", "destination": "https://web-ten-weld-19.vercel.app/status" },

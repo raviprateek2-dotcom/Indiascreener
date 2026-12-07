@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import React from 'react';
 
 export async function generateMetadata({
   params,
@@ -6,15 +7,13 @@ export async function generateMetadata({
   params: Promise<{ symbol: string }>;
 }): Promise<Metadata> {
   const { symbol } = await params;
-  const upper = decodeURIComponent(symbol || 'TCS').toUpperCase();
+  const clean = decodeURIComponent(symbol || '').toUpperCase();
   return {
-    title: `${upper} Financials, Forensic Scores & Reverse DCF | Indiscreener`,
-    description: `10-year NSE & BSE filings, Beneish M-Score, Altman Z, Piotroski F-Score, Reverse DCF, and peer comparison for ${upper}.`,
-    alternates: { canonical: `/company/${encodeURIComponent(upper)}` },
+    title: `${clean} Share Price, Financials, Peers & Forensic Score | Indiscreener`,
+    description: `Analyze ${clean} end-of-day price, 10-year XBRL quarterly & annual statements, DuPont ROE, shareholding pattern, and sector peer valuation on Indiscreener.`,
     openGraph: {
-      title: `${upper} Equity Research | Indiscreener`,
-      description: `End-of-day filings, forensic scores, and valuation sensitivity for ${upper}.`,
-      type: 'article',
+      title: `${clean} Equity Research & Financials — Indiscreener`,
+      description: `EOD price chart, composite score, peer comparison, and statutory filings for ${clean}.`,
     },
   };
 }

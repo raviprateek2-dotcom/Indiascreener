@@ -267,6 +267,15 @@ export function CompanyDocumentsAndInfo({
           <Link href={`/companies?sector=${encodeURIComponent(company.sector || '')}`} className="btn-chip" style={{ textDecoration: 'none' }}>
             More {company.sector || 'Sector'} stocks →
           </Link>
+          <Link href={`/community?symbol=${encodeURIComponent(symbol)}`} className="btn-chip" style={{ textDecoration: 'none' }}>
+            {symbol} Community Notes →
+          </Link>
+          <Link href="/news" className="btn-chip" style={{ textDecoration: 'none' }}>
+            Latest Equity News
+          </Link>
+          <Link href="/sectors" className="btn-chip" style={{ textDecoration: 'none' }}>
+            Sectoral Heatmaps
+          </Link>
           <Link href="/screens" className="btn-chip" style={{ textDecoration: 'none' }}>
             Formula Screener
           </Link>

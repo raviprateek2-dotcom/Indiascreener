@@ -23,7 +23,7 @@ export default function MarketsPage() {
   const sectorsQ = useQuery({
     queryKey: ['markets-sectors'],
     queryFn: async () => {
-      const r = await fetch('/api/v1/companies/sectors');
+      const r = await fetch('/api/v1/companies/sectors/all');
       if (!r.ok) return [];
       return r.json() as Promise<Array<{ sector: string; company_count: number; avg_pe: string | null; avg_roe: string | null; topCompanies?: Array<{ symbol: string; name: string }> }>>;
     },

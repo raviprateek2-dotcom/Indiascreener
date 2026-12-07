@@ -109,7 +109,7 @@ main .utility-link:hover { opacity: 0.85; }
 .nav-trigger { background: none; border: none; color: #F1F5F9; font-size: 14px; font-weight: 600; padding: 8px 12px; border-radius: 6px; cursor: pointer; }
 .nav-trigger:hover, .nav-item:focus-within .nav-trigger { background: rgba(255, 255, 255, 0.10); color: #2DD4BF; }
 .mega-panel { position: absolute; top: calc(100% + 4px); left: 0; width: 520px; max-width: calc(100vw - 32px); background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius-card); padding: 16px; display: none; grid-template-columns: 1fr 1.15fr; gap: 16px; z-index: 200; }
-.nav-item:last-child .mega-panel { left: auto; right: 0; }
+.nav-item:nth-last-child(-n+2) .mega-panel { left: auto; right: 0; }
 .nav-item:hover .mega-panel, .nav-item:focus-within .mega-panel, .nav-item.open .mega-panel { display: grid; }
 .mega-links { display: flex; flex-direction: column; gap: 6px; }
 .mega-links a { padding: 7px 10px; border-radius: 6px; color: var(--text); text-decoration: none; font-size: 13px; font-weight: 500; }

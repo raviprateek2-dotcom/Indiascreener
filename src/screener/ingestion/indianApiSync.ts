@@ -1,6 +1,7 @@
 import { pool, refreshMaterializedView } from '../db/pool.js';
 import { getPricePool } from '../db/pricePool.js';
 import { cache } from '../cache/redis.js';
+import { resolveCanonicalSector } from '../analytics/sectors.js';
 
 export interface IndianApiSyncResult {
   symbol: string;
@@ -321,8 +322,8 @@ export async function syncCompanyFromIndianApi(
 
   const cleanSym = symbol.trim().toUpperCase();
   const apiSym = INDIAN_API_SYMBOL_ALIASES[cleanSym] || cleanSym;
-  const compRes = await pool.query<{ id: number; symbol: string; about: string | null; industry: string }>(
-    `SELECT id, symbol, about, industry FROM companies WHERE symbol = $1`,
+  const compRes = await pool.query<{ id: number; symbol: string; about: string | null; industry: string; sector: string }>(
+    `SELECT id, symbol, about, industry, sector FROM companies WHERE symbol = $1`,
     [cleanSym],
   );
   if (compRes.rows.length === 0) {
@@ -370,14 +371,16 @@ export async function syncCompanyFromIndianApi(
   }
 
   let companyUpdated = false;
-  if (parsed.about || (parsed.industry && (!company.industry || company.industry === 'Diversified'))) {
+  const resolvedSector = resolveCanonicalSector(company.sector, parsed.industry || company.industry);
+  if (parsed.about || parsed.industry || resolvedSector !== company.sector) {
     await pool.query(
       `UPDATE companies
        SET about = COALESCE($2, about),
            industry = CASE WHEN industry IS NULL OR industry = 'Diversified' THEN COALESCE($3, industry) ELSE industry END,
+           sector = $4,
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $1`,
-      [company.id, parsed.about, parsed.industry],
+      [company.id, parsed.about, parsed.industry, resolvedSector],
     );
     companyUpdated = true;
   }

@@ -18,6 +18,7 @@ import {
 import { hydrateCompanyPriceHistoryIfNeeded } from '../../ingestion/priceHistoryHydrator.js';
 import { hydrateCompanyFinancialsIfNeeded } from '../../ingestion/exchangeFeeds.js';
 import { syncCompanyFromIndianApi } from '../../ingestion/indianApiSync.js';
+import { sectorToSlug } from '../../analytics/sectors.js';
 
 export const companiesRouter = Router();
 
@@ -290,9 +291,9 @@ companiesRouter.get('/sectors/summary', async (_req: Request, res: Response) => 
   return res.json(result.rows);
 });
 
-// Full Sector Listing with top companies — Single Window Function Query + Redis Cache
+// Full Sector Listing with true outlier-filtered medians + top companies — Single Window Function Query + Redis Cache
 companiesRouter.get('/sectors/all', async (_req: Request, res: Response) => {
-  const cacheKey = 'sectors:all';
+  const cacheKey = 'sectors:all:v2';
   const cached = await cache.get(cacheKey);
   if (cached) return res.json(cached);
 
@@ -300,19 +301,22 @@ companiesRouter.get('/sectors/all', async (_req: Request, res: Response) => {
     pool.query(
       `SELECT
          sector,
-         COUNT(*) as company_count,
-         ROUND(SUM(market_cap)::numeric, 2) as total_market_cap,
-         ROUND(AVG(pe_ratio)::numeric, 2) as avg_pe,
-         ROUND(AVG(roce)::numeric, 2) as avg_roce,
-         ROUND(AVG(roe)::numeric, 2) as avg_roe
+         COUNT(*)::int as company_count,
+         ROUND(COALESCE(SUM(market_cap), 0)::numeric, 2) as total_market_cap,
+         ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY pe_ratio) FILTER (WHERE pe_ratio > 0 AND pe_ratio <= 250))::numeric, 2) as median_pe,
+         ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY price_to_book) FILTER (WHERE price_to_book > 0 AND price_to_book <= 50))::numeric, 2) as median_pb,
+         ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY roe) FILTER (WHERE roe BETWEEN -100 AND 150))::numeric, 2) as median_roe,
+         ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY roce) FILTER (WHERE roce BETWEEN -100 AND 150))::numeric, 2) as median_roce,
+         ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY dividend_yield) FILTER (WHERE dividend_yield >= 0 AND dividend_yield <= 25))::numeric, 2) as median_div_yield
        FROM mv_company_ttm_ratios
+       WHERE sector IS NOT NULL AND sector <> ''
        GROUP BY sector
-       ORDER BY total_market_cap DESC`
+       ORDER BY total_market_cap DESC NULLS LAST`
     ),
     pool.query(
-      `SELECT sector, symbol, name, current_price, market_cap, pe_ratio, roce
+      `SELECT sector, symbol, name, current_price, market_cap, pe_ratio, price_to_book, roe, roce, dividend_yield
        FROM (
-         SELECT sector, symbol, name, current_price, market_cap, pe_ratio, roce,
+         SELECT sector, symbol, name, current_price, market_cap, pe_ratio, price_to_book, roe, roce, dividend_yield,
                 ROW_NUMBER() OVER (PARTITION BY sector ORDER BY market_cap DESC NULLS LAST) AS rn
          FROM mv_company_ttm_ratios
        ) ranked
@@ -330,17 +334,71 @@ companiesRouter.get('/sectors/all', async (_req: Request, res: Response) => {
       current_price: row.current_price,
       market_cap: row.market_cap,
       pe_ratio: row.pe_ratio,
+      price_to_book: row.price_to_book,
+      roe: row.roe,
       roce: row.roce,
+      dividend_yield: row.dividend_yield,
     });
   }
 
+  const grandTotalMcap = sectorsRes.rows.reduce((acc, s) => acc + (Number(s.total_market_cap) || 0), 0);
   const sectorsWithTop = sectorsRes.rows.map((sec) => ({
     ...sec,
+    slug: sectorToSlug(String(sec.sector)),
+    mcap_share_pct: grandTotalMcap > 0 ? Math.round(((Number(sec.total_market_cap) || 0) / grandTotalMcap) * 10000) / 100 : 0,
+    avg_pe: sec.median_pe,
+    avg_roce: sec.median_roce,
+    avg_roe: sec.median_roe,
     topCompanies: topBySector.get(sec.sector) || [],
   }));
 
   await cache.set(cacheKey, sectorsWithTop, 300);
   return res.json(sectorsWithTop);
+});
+
+// Detailed Sector Study endpoint by slug
+companiesRouter.get('/sectors/:slug', async (req: Request, res: Response) => {
+  const slug = String(req.params.slug || '').toLowerCase().trim();
+  if (!slug) return res.status(400).json({ error: 'Sector slug is required' });
+
+  const allSectors = await pool.query<{ sector: string }>(`SELECT DISTINCT sector FROM mv_company_ttm_ratios WHERE sector IS NOT NULL`);
+  const match = allSectors.rows.find((r) => sectorToSlug(String(r.sector)) === slug);
+  if (!match) return res.status(404).json({ error: `Sector '${slug}' not found` });
+
+  const [summaryRes, companiesRes] = await Promise.all([
+    pool.query(
+      `SELECT
+         sector,
+         COUNT(*)::int as company_count,
+         ROUND(COALESCE(SUM(market_cap), 0)::numeric, 2) as total_market_cap,
+         ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY pe_ratio) FILTER (WHERE pe_ratio > 0 AND pe_ratio <= 250))::numeric, 2) as median_pe,
+         ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY price_to_book) FILTER (WHERE price_to_book > 0 AND price_to_book <= 50))::numeric, 2) as median_pb,
+         ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY roe) FILTER (WHERE roe BETWEEN -100 AND 150))::numeric, 2) as median_roe,
+         ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY roce) FILTER (WHERE roce BETWEEN -100 AND 150))::numeric, 2) as median_roce,
+         ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY dividend_yield) FILTER (WHERE dividend_yield >= 0 AND dividend_yield <= 25))::numeric, 2) as median_div_yield,
+         COUNT(*) FILTER (WHERE pe_ratio > 0 AND pe_ratio <= 20)::int as value_count,
+         COUNT(*) FILTER (WHERE roe >= 15)::int as high_roe_count
+       FROM mv_company_ttm_ratios
+       WHERE sector = $1
+       GROUP BY sector`,
+      [match.sector],
+    ),
+    pool.query(
+      `SELECT symbol, name, industry, current_price, market_cap, pe_ratio, price_to_book, roe, roce, dividend_yield, opm_percent, sales_growth_5yr, profit_growth_5yr
+       FROM mv_company_ttm_ratios
+       WHERE sector = $1
+       ORDER BY market_cap DESC NULLS LAST
+       LIMIT 100`,
+      [match.sector],
+    ),
+  ]);
+
+  return res.json({
+    sector: match.sector,
+    slug,
+    summary: summaryRes.rows[0] || null,
+    companies: companiesRes.rows,
+  });
 });
 
 // Protected Stage-1/batch IndianAPI enrichment endpoint (uses server-side INDIAN_API_KEY)

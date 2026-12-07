@@ -331,6 +331,8 @@ WITH latest_annual AS (
         borrowings AS total_debt,
         (equity_capital + reserves + borrowings) AS capital_employed,
         (operating_profit - depreciation) AS ebit,
+        eps AS annual_eps,
+        dividend_payout_percent,
         period_end AS annual_period_end
     FROM financial_statements
     WHERE statement_type = 'annual' AND reporting_type = 'consolidated'
@@ -472,7 +474,12 @@ SELECT
     END AS profit_growth_5yr,
     
     -- Dividend Yield %
-    ROUND(((1.50 / GREATEST(c.current_price, 1)) * 100)::numeric, 2) AS dividend_yield,
+    CASE
+        WHEN COALESCE(la.dividend_payout_percent, 0) > 0 AND COALESCE(la.annual_eps, tq.ttm_eps, 0) > 0 AND COALESCE(c.current_price, 0) > 0 THEN
+            LEAST(25.00, ROUND((((COALESCE(la.annual_eps, tq.ttm_eps) * la.dividend_payout_percent / 100.0) / c.current_price) * 100)::numeric, 2))
+        WHEN la.dividend_payout_percent = 0 THEN 0.00
+        ELSE NULL
+    END AS dividend_yield,
     
     -- EV / EBITDA
     ROUND(((c.market_cap + COALESCE(la.total_debt, 0)) / GREATEST(COALESCE(tq.ttm_op, la.annual_op, 1), 1))::numeric, 2) AS ev_to_ebitda,

@@ -10,12 +10,41 @@ import { formatNumber } from '@/lib/format';
 export default function WatchlistPage() {
   const { grouping } = useAppSettings();
   const [token, setToken] = useState<string | null>(null);
+  const [localSymbols, setLocalSymbols] = useState<string[]>([]);
   const [newSymbol, setNewSymbol] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
 
   useEffect(() => {
     setToken(localStorage.getItem('indiscreener_token'));
+    try {
+      const raw = localStorage.getItem('indiscreener_watchlist');
+      const arr = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(arr)) setLocalSymbols(arr);
+    } catch {}
   }, []);
+
+  const localQ = useQuery({
+    queryKey: ['local-watchlist', localSymbols],
+    enabled: !token && localSymbols.length > 0,
+    queryFn: async () => {
+      const rows = await Promise.all(
+        localSymbols.map(async (sym) => {
+          const r = await fetch(`/api/v1/companies/${encodeURIComponent(sym)}`);
+          if (!r.ok) return null;
+          const d = await r.json();
+          return {
+            symbol: sym,
+            name: d.company?.name || sym,
+            current_price: d.company?.current_price,
+            pe_ratio: d.ttmRatios?.pe_ratio,
+            roe: d.ttmRatios?.roe,
+            roce: d.ttmRatios?.roce,
+          };
+        }),
+      );
+      return rows.filter(Boolean) as Array<Record<string, any>>;
+    },
+  });
 
   const wlQ = useQuery({
     queryKey: ['watchlists', token],
@@ -53,11 +82,50 @@ export default function WatchlistPage() {
       <p style={{ color: 'var(--muted)', margin: '0 0 20px' }}>Track NSE/BSE equities with live EOD prices, P/E, ROE, and ROCE.</p>
 
       {!token ? (
-        <EmptyState
-          title="Sign in to view your Watchlist"
-          message="Create a free account or sign in to save stocks and track fundamentals across sessions."
-          action={<Link href="/login" className="btn btn-primary" style={{ textDecoration: 'none' }}>Sign In / Register →</Link>}
-        />
+        localSymbols.length > 0 ? (
+          <Card>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+              <h2 className="serif-title" style={{ margin: 0, fontSize: 20 }}>Saved Watchlist ({localSymbols.length})</h2>
+              <Link href="/login" className="btn-chip" style={{ textDecoration: 'none' }}>Sign in to sync across devices →</Link>
+            </div>
+            {localQ.isLoading ? (
+              <Skeleton height={160} />
+            ) : (
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Symbol</th>
+                      <th>Company</th>
+                      <th className="num">Price ₹</th>
+                      <th className="num">P/E</th>
+                      <th className="num">ROE %</th>
+                      <th className="num">ROCE %</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(localQ.data || []).map((it) => (
+                      <tr key={it.symbol}>
+                        <td><Link href={`/company/${it.symbol}`} className="mono" style={{ fontWeight: 700, color: 'var(--accent)' }}>{it.symbol}</Link></td>
+                        <td>{it.name}</td>
+                        <td className="num mono">{formatNumber(it.current_price, grouping, 2)}</td>
+                        <td className="num mono">{it.pe_ratio != null ? Number(it.pe_ratio).toFixed(1) : '—'}</td>
+                        <td className="num mono">{it.roe != null ? `${Number(it.roe).toFixed(1)}%` : '—'}</td>
+                        <td className="num mono">{it.roce != null ? `${Number(it.roce).toFixed(1)}%` : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        ) : (
+          <EmptyState
+            title="Your Watchlist is empty"
+            message="Click ★ Watchlist on any company page or sign in to save stocks across sessions."
+            action={<Link href="/login" className="btn btn-primary" style={{ textDecoration: 'none' }}>Sign In / Register →</Link>}
+          />
+        )
       ) : wlQ.isLoading ? (
         <Skeleton height={220} />
       ) : (

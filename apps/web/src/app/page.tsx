@@ -335,16 +335,27 @@ export default function HomePage() {
               <Link href="/community" className="link-accent" style={{ fontSize: 13 }}>Open forum →</Link>
             </div>
             <div style={{ display: 'grid', gap: 10 }}>
-              {(forumQ.data || []).slice(0, 3).map((t) => (
-                <Link key={t.id} href={`/community/${t.id}`} style={{ textDecoration: 'none', color: 'inherit', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 4 }}>
-                    <Tag>{t.category}</Tag>
-                    {t.symbol && <span className="mono" style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>${t.symbol}</span>}
-                    <span style={{ fontSize: 11, color: 'var(--muted)' }}>▲ {t.upvotes} · {t.reply_count} replies</span>
-                  </div>
-                  <div style={{ fontWeight: 600, fontSize: 14 }}>{t.title}</div>
-                </Link>
-              ))}
+              {(forumQ.data || []).length === 0 ? (
+                <div className="empty-state" style={{ padding: 18 }}>
+                  <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--muted)' }}>
+                    No public threads yet. Start a fundamental thesis, earnings breakdown, or valuation Q&amp;A.
+                  </p>
+                  <Link href="/community" className="btn btn-sm btn-primary" style={{ textDecoration: 'none' }}>
+                    Start a discussion →
+                  </Link>
+                </div>
+              ) : (
+                (forumQ.data || []).slice(0, 3).map((t) => (
+                  <Link key={t.id} href={`/community/${t.id}`} style={{ textDecoration: 'none', color: 'inherit', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 4 }}>
+                      <Tag>{t.category}</Tag>
+                      {t.symbol && <span className="mono" style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>${t.symbol}</span>}
+                      <span style={{ fontSize: 11, color: 'var(--muted)' }}>▲ {t.upvotes} · {t.reply_count} replies</span>
+                    </div>
+                    <div style={{ fontWeight: 600, fontSize: 14 }}>{t.title}</div>
+                  </Link>
+                ))
+              )}
             </div>
           </Card>
         </section>

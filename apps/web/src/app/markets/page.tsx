@@ -20,6 +20,14 @@ export default function MarketsPage() {
 
   const feedQ = useQuery({ queryKey: ['markets-feed'], queryFn: () => api.getFeed(20) });
   const dealsQ = useQuery({ queryKey: ['markets-deals'], queryFn: api.getBulkDeals });
+  const sectorsQ = useQuery({
+    queryKey: ['markets-sectors'],
+    queryFn: async () => {
+      const r = await fetch('/api/v1/companies/sectors');
+      if (!r.ok) return [];
+      return r.json() as Promise<Array<{ sector: string; company_count: number; avg_pe: string | null; avg_roe: string | null; topCompanies?: Array<{ symbol: string; name: string }> }>>;
+    },
+  });
 
   const qLower = query.trim().toLowerCase();
 
@@ -50,8 +58,37 @@ export default function MarketsPage() {
 
   return (
     <div className="container" style={{ paddingTop: 32, paddingBottom: 48 }}>
-      <h1 className="serif-title" style={{ fontSize: 32, margin: '0 0 8px' }}>Markets: Disclosures &amp; Bulk Deals</h1>
-      <p style={{ color: 'var(--muted)', margin: '0 0 18px' }}>Dated end-of-day filings and exchange bulk/block deals.</p>
+      <h1 className="serif-title" style={{ fontSize: 32, margin: '0 0 8px' }}>Markets: Sectors, Disclosures &amp; Bulk Deals</h1>
+      <p style={{ color: 'var(--muted)', margin: '0 0 18px' }}>Sector valuation snapshot, dated end-of-day filings, and exchange bulk/block deals.</p>
+
+      {sectorsQ.data && sectorsQ.data.length > 0 && (
+        <section className="section-gap">
+          <h2 className="serif-title" style={{ fontSize: 20, marginBottom: 10 }}>Sector Snapshot</h2>
+          <div className="grid-3">
+            {sectorsQ.data.slice(0, 6).map((sec) => (
+              <Card key={sec.sector} surface>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
+                  <strong style={{ fontSize: 14 }}>{sec.sector}</strong>
+                  <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{sec.company_count} cos</span>
+                </div>
+                <div style={{ display: 'flex', gap: 14, fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>
+                  <span>Median P/E: <strong className="mono">{sec.avg_pe ? Number(sec.avg_pe).toFixed(1) : '—'}</strong></span>
+                  <span>ROE: <strong className="mono">{sec.avg_roe ? `${Number(sec.avg_roe).toFixed(1)}%` : '—'}</strong></span>
+                </div>
+                {sec.topCompanies && sec.topCompanies.length > 0 && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {sec.topCompanies.slice(0, 3).map((tc) => (
+                      <Link key={tc.symbol} href={`/company/${tc.symbol}`} className="btn-chip mono" style={{ textDecoration: 'none', fontSize: 11 }}>
+                        {tc.symbol}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
 
       <Card className="section-gap">
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -118,8 +155,8 @@ export default function MarketsPage() {
                 { header: 'Date', accessorKey: 'deal_date', cell: (i) => <span className="mono">{String(i.getValue()).slice(0, 10)}</span> },
                 { header: 'Client', accessorKey: 'client_name' },
                 { header: 'Type', accessorKey: 'deal_type' },
-                { header: 'Qty', accessorKey: 'quantity', cell: (i) => <span className="mono">{formatNumber(i.getValue() as number, grouping)}</span> },
-                { header: 'Value Cr', accessorKey: 'value_cr', cell: (i) => <span className="mono">{formatNumber(i.getValue() as number, grouping)}</span> },
+                { header: 'Qty', accessorKey: 'quantity', cell: (i) => <div className="mono num" style={{ textAlign: 'right' }}>{formatNumber(i.getValue() as number, grouping, 0)}</div> },
+                { header: 'Value Cr', accessorKey: 'value_cr', cell: (i) => <div className="mono num" style={{ textAlign: 'right' }}>{formatNumber(i.getValue() as number, grouping, 2)}</div> },
               ]}
             />
           )}

@@ -14,10 +14,10 @@ const DEFAULT_FORMULA = 'Market Capitalization > 5000 AND Return on capital empl
 const FORMULA_FIELDS = [
   'Market Capitalization',
   'Return on capital employed',
-  'PE Ratio',
+  'Price to Earning',
   'Debt to Equity',
   'Return on equity',
-  'Sales Growth 5Y',
+  'Sales growth 5yr',
 ];
 
 function ScreensInner() {
@@ -178,10 +178,10 @@ function ScreensInner() {
                 cell: (i) => <Link href={`/company/${String(i.getValue())}`} className="mono" style={{ fontWeight: 700 }}>{String(i.getValue())}</Link>,
               },
               { header: 'Company', accessorKey: 'name' },
-              { header: 'Price ₹', accessorKey: 'current_price', cell: (i) => <span className="mono">{formatNumber(i.getValue() as number, grouping)}</span> },
-              { header: 'Mkt Cap Cr', accessorKey: 'market_cap', cell: (i) => <span className="mono">{formatNumber(i.getValue() as number, grouping)}</span> },
-              { header: 'P/E', accessorKey: 'pe_ratio', cell: (i) => <span className="mono">{String(i.getValue() ?? '—')}</span> },
-              { header: 'ROCE %', accessorKey: 'roce', cell: (i) => <span className="mono">{String(i.getValue() ?? '—')}</span> },
+              { header: 'Price ₹', accessorKey: 'current_price', cell: (i) => <div className="mono num" style={{ textAlign: 'right' }}>{formatNumber(i.getValue() as number, grouping, 2)}</div> },
+              { header: 'Mkt Cap Cr', accessorKey: 'market_cap', cell: (i) => <div className="mono num" style={{ textAlign: 'right' }}>{formatNumber(i.getValue() as number, grouping, 0)}</div> },
+              { header: 'P/E', accessorKey: 'pe_ratio', cell: (i) => <div className="mono num" style={{ textAlign: 'right' }}>{i.getValue() != null ? formatNumber(Number(i.getValue()), grouping, 2) : '—'}</div> },
+              { header: 'ROCE %', accessorKey: 'roce', cell: (i) => <div className="mono num" style={{ textAlign: 'right' }}>{i.getValue() != null ? `${Number(i.getValue()).toFixed(1)}%` : '—'}</div> },
             ]}
           />
         )}

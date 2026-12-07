@@ -19,8 +19,11 @@ const METRIC_ROWS: Array<{
   { label: 'Market Cap (Cr)', better: 'high', get: (d) => Number(d.company?.market_cap) || null, fmt: (v, g) => formatCurrencyCr(v, g) },
   { label: 'Stock P/E', better: 'low', get: (d) => (d.ttmRatios?.pe_ratio > 0 ? Number(d.ttmRatios.pe_ratio) : null), fmt: (v) => (v != null ? v.toFixed(2) : 'N/M') },
   { label: 'Price to Book', better: 'low', get: (d) => (d.ttmRatios?.price_to_book > 0 ? Number(d.ttmRatios.price_to_book) : null), fmt: (v) => (v != null ? v.toFixed(2) : '—') },
+  { label: 'Dividend Yield %', better: 'high', get: (d) => (d.ttmRatios?.dividend_yield != null ? Number(d.ttmRatios.dividend_yield) : null), fmt: (v) => (v != null ? `${v.toFixed(2)}%` : '—') },
   { label: 'ROCE %', better: 'high', get: (d) => (d.ttmRatios?.roce != null ? Number(d.ttmRatios.roce) : null), fmt: (v) => (v != null ? `${v.toFixed(1)}%` : '—') },
   { label: 'ROE %', better: 'high', get: (d) => (d.ttmRatios?.roe != null ? Number(d.ttmRatios.roe) : null), fmt: (v) => (v != null ? `${v.toFixed(1)}%` : '—') },
+  { label: '5Y Sales CAGR %', better: 'high', get: (d) => (d.ttmRatios?.sales_growth_5yr != null ? Number(d.ttmRatios.sales_growth_5yr) : null), fmt: (v) => (v != null ? `${v.toFixed(1)}%` : '—') },
+  { label: '5Y Profit CAGR %', better: 'high', get: (d) => (d.ttmRatios?.profit_growth_5yr != null ? Number(d.ttmRatios.profit_growth_5yr) : null), fmt: (v) => (v != null ? `${v.toFixed(1)}%` : '—') },
   { label: 'OPM %', better: 'high', get: (d) => (d.ttmRatios?.opm_percent != null ? Number(d.ttmRatios.opm_percent) : null), fmt: (v) => (v != null ? `${v.toFixed(1)}%` : '—') },
   { label: 'Debt / Equity', better: 'low', get: (d) => (d.ttmRatios?.debt_to_equity != null ? Number(d.ttmRatios.debt_to_equity) : null), fmt: (v) => (v != null ? v.toFixed(2) : '—') },
 ];
@@ -136,7 +139,8 @@ function CompareInner() {
                           <span className={isBest ? 'val-pos' : isWorst ? 'val-neg' : ''}>
                             {row.fmt(val, grouping)}
                           </span>
-                          {isBest && <Tag>Best</Tag>}
+                          {isBest && <Tag tone="good">Best</Tag>}
+                          {isWorst && <Tag tone="bad">Worst</Tag>}
                         </td>
                       );
                     })}
@@ -145,6 +149,44 @@ function CompareInner() {
               })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {loaded.some((x) => x.data) && (
+        <div style={{ marginTop: 20 }}>
+          <Card className="section-gap">
+          <h2 className="serif-title" style={{ margin: '0 0 12px', fontSize: 20 }}>Visual Metric Comparison</h2>
+          <div className="grid-2">
+            {[
+              { title: 'ROE % (Higher is better)', unit: '%', get: (d: any) => (d.ttmRatios?.roe != null ? Number(d.ttmRatios.roe) : null) },
+              { title: 'Stock P/E (Valuation multiple)', unit: 'x', get: (d: any) => (d.ttmRatios?.pe_ratio > 0 ? Number(d.ttmRatios.pe_ratio) : null) },
+            ].map((chart) => {
+              const pts = loaded.map((item) => ({ sym: item.sym, val: item.data ? chart.get(item.data) : null }));
+              const maxV = Math.max(1, ...pts.map((p) => Math.abs(p.val ?? 0)));
+              return (
+                <div key={chart.title} style={{ padding: 12, border: '1px solid var(--border)', borderRadius: 8 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>{chart.title}</div>
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    {pts.map((p) => {
+                      const pct = p.val !== null ? Math.max(4, Math.round((Math.abs(p.val) / maxV) * 100)) : 0;
+                      return (
+                        <div key={p.sym} style={{ display: 'grid', gridTemplateColumns: '92px 1fr 64px', alignItems: 'center', gap: 8 }}>
+                          <span className="mono" style={{ fontSize: 12, fontWeight: 600 }}>{p.sym}</span>
+                          <div style={{ height: 10, background: 'var(--surface)', borderRadius: 5, overflow: 'hidden' }}>
+                            <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent)', borderRadius: 5 }} />
+                          </div>
+                          <span className="mono num" style={{ fontSize: 12, textAlign: 'right' }}>
+                            {p.val !== null ? `${p.val.toFixed(1)}${chart.unit}` : '—'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          </Card>
         </div>
       )}
     </div>

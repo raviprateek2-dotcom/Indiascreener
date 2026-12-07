@@ -38,3 +38,37 @@ feedRouter.get('/', async (req: Request, res: Response) => {
 
   return res.json(combined);
 });
+
+// Dedicated Market & Company News endpoint (separated from statutory filings)
+feedRouter.get('/news', async (req: Request, res: Response) => {
+  const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit || '40'), 10) || 40));
+  const symbol = String(req.query.symbol || '').trim().toUpperCase();
+  const category = String(req.query.category || '').trim().toUpperCase();
+
+  const where: string[] = [];
+  const params: unknown[] = [];
+  let idx = 1;
+  if (symbol) {
+    where.push(`mn.symbol = $${idx++}`);
+    params.push(symbol);
+  }
+  if (category && category !== 'ALL') {
+    where.push(`mn.category = $${idx++}`);
+    params.push(category);
+  }
+  const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
+  params.push(limit);
+
+  const newsRes = await pool.query(
+    `SELECT mn.id, mn.symbol, c.name AS company_name, c.sector, mn.category, mn.title, mn.source_name,
+            to_char(mn.published_at, 'YYYY-MM-DD') AS published_at, mn.url
+     FROM market_news mn
+     LEFT JOIN companies c ON c.id = mn.company_id
+     ${whereSql}
+     ORDER BY mn.published_at DESC, mn.id DESC
+     LIMIT $${idx}`,
+    params,
+  );
+
+  return res.json(newsRes.rows);
+});

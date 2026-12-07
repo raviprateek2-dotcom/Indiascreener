@@ -154,6 +154,22 @@ CREATE TABLE IF NOT EXISTS documents_and_filings (
 
 CREATE INDEX IF NOT EXISTS idx_docs_company_cat ON documents_and_filings(company_id, category, date DESC);
 
+-- 6b. Dedicated Market & Company News (kept separate from statutory exchange filings)
+CREATE TABLE IF NOT EXISTS market_news (
+    id SERIAL PRIMARY KEY,
+    company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+    symbol VARCHAR(24),
+    category VARCHAR(40) NOT NULL DEFAULT 'MARKET', -- 'EARNINGS', 'CORPORATE_ACTION', 'MARKET'
+    title VARCHAR(300) NOT NULL,
+    source_name VARCHAR(80) NOT NULL DEFAULT 'INDIAN_API',
+    published_at DATE NOT NULL,
+    url TEXT NOT NULL UNIQUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_market_news_date ON market_news(published_at DESC);
+CREATE INDEX IF NOT EXISTS idx_market_news_symbol ON market_news(symbol, published_at DESC);
+
 -- 7. Insider Trades (SEBI SAST / PIT Disclosures)
 CREATE TABLE IF NOT EXISTS insider_trades (
     id SERIAL PRIMARY KEY,

@@ -498,23 +498,18 @@ export async function syncCompanyFromIndianApi(
   await pool.query(`DELETE FROM documents_and_filings WHERE company_id = $1 AND url NOT LIKE 'http%'`, [company.id]);
   for (const n of parsed.news) {
     if (!n.url || !/^https?:\/\//i.test(n.url)) continue;
-    const existing = await pool.query(`SELECT 1 FROM documents_and_filings WHERE company_id = $1 AND url = $2 LIMIT 1`, [
-      company.id,
-      n.url,
-    ]);
-    if (existing.rows.length === 0) {
-      const cat = /annual\s*report/i.test(n.title)
-        ? 'ANNUAL_REPORT'
-        : /result|q[1-4]|quarter|earnings|profit|dividend/i.test(n.title)
-          ? 'QUARTERLY_RESULT'
-          : 'ANNOUNCEMENT';
-      await pool.query(
-        `INSERT INTO documents_and_filings (company_id, category, title, date, url)
-         VALUES ($1, $2, $3, $4::date, $5)`,
-        [company.id, cat, n.title.slice(0, 250), n.date, n.url],
-      );
-      documentsInserted++;
-    }
+    const cat = /result|q[1-4]|quarter|earnings|profit|revenue/i.test(n.title)
+      ? 'EARNINGS'
+      : /dividend|split|bonus|buyback|board|agm|merger|acquir/i.test(n.title)
+        ? 'CORPORATE_ACTION'
+        : 'MARKET';
+    const ins = await pool.query(
+      `INSERT INTO market_news (company_id, symbol, category, title, source_name, published_at, url)
+       VALUES ($1, $2, $3, $4, 'INDIAN_API', $5::date, $6)
+       ON CONFLICT (url) DO NOTHING`,
+      [company.id, cleanSym, cat, n.title.slice(0, 290), n.date, n.url],
+    );
+    if ((ins.rowCount ?? 0) > 0) documentsInserted++;
   }
 
   // Backfill up to 5Y daily historical price series and remove synthetic SEED_FIXTURE gaps

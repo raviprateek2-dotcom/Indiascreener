@@ -84,7 +84,7 @@ export class FormulaLexer {
         continue;
       }
 
-      // Check numbers
+      // Check numbers (or alphanumeric metric tokens like 5yrs, 3yr, 52w)
       const nextCh = this.input[this.pos + 1];
       if (this.isDigit(ch) || (ch === '.' && nextCh !== undefined && this.isDigit(nextCh))) {
         let numStr = '';
@@ -94,7 +94,19 @@ export class FormulaLexer {
           numStr += curr;
           this.pos++;
         }
-        tokens.push({ type: 'NUMBER', value: numStr, position: startPos });
+        const trailing = this.input[this.pos];
+        if (!numStr.includes('.') && trailing && this.isAlpha(trailing)) {
+          let word = numStr;
+          while (this.pos < this.length) {
+            const curr = this.input[this.pos];
+            if (!curr || (!this.isAlphaNumeric(curr) && curr !== '_' && curr !== '/')) break;
+            word += curr;
+            this.pos++;
+          }
+          tokens.push({ type: 'WORD', value: word, position: startPos });
+        } else {
+          tokens.push({ type: 'NUMBER', value: numStr, position: startPos });
+        }
         continue;
       }
 

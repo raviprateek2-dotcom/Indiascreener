@@ -51,4 +51,11 @@ describe('Screener Formula Lexer & Parser', () => {
       compileFormulaToSQL(deepFormula);
     }).toThrow(/exceeded maximum allowed depth/);
   });
+
+  it('compiles alphanumeric horizon metrics like Sales growth 5yrs and Profit growth 3yr', () => {
+    const compiled = compileFormulaToSQL('Sales growth 5yrs > 15 AND Profit growth 3yr > 10 AND ROCE > 22');
+    expect(compiled.whereClause).toContain('sales_growth_5yr');
+    expect(compiled.whereClause).toContain('profit_growth_3yr');
+    expect(compiled.whereClause).toContain('roce');
+  });
 });

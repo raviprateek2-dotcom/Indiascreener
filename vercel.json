@@ -40,6 +40,8 @@
     { "source": "/screens/(.*)", "destination": "https://web-ten-weld-19.vercel.app/screens/$1" },
     { "source": "/compare", "destination": "https://web-ten-weld-19.vercel.app/compare" },
     { "source": "/markets", "destination": "https://web-ten-weld-19.vercel.app/markets" },
+    { "source": "/sectors", "destination": "https://web-ten-weld-19.vercel.app/sectors" },
+    { "source": "/sectors/(.*)", "destination": "https://web-ten-weld-19.vercel.app/sectors/$1" },
     { "source": "/status", "destination": "https://web-ten-weld-19.vercel.app/status" },
     { "source": "/glossary", "destination": "https://web-ten-weld-19.vercel.app/glossary" },
     { "source": "/pricing", "destination": "https://web-ten-weld-19.vercel.app/pricing" },

@@ -63,7 +63,12 @@ export default function MarketsPage() {
 
       {sectorsQ.data && sectorsQ.data.length > 0 && (
         <section className="section-gap">
-          <h2 className="serif-title" style={{ fontSize: 20, marginBottom: 10 }}>Sector Snapshot</h2>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
+            <h2 className="serif-title" style={{ fontSize: 20, margin: 0 }}>Sector Snapshot</h2>
+            <Link href="/sectors" style={{ fontSize: 13, color: 'var(--accent)', fontWeight: 600, textDecoration: 'none' }}>
+              Sectoral Heatmap &amp; Study →
+            </Link>
+          </div>
           <div className="grid-3">
             {sectorsQ.data.slice(0, 6).map((sec) => (
               <Card key={sec.sector} surface>

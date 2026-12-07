@@ -10,6 +10,10 @@
     "api/schedules/sync-market.ts": {
       "maxDuration": 60,
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    },
+    "api/schedules/sync-fundamentals.ts": {
+      "maxDuration": 60,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     }
   },
   "schedules": {
@@ -17,6 +21,11 @@
       "schedule": "30 18 * * 1-5",
       "timezone": "Asia/Kolkata",
       "function": "api/schedules/sync-market"
+    },
+    "weekly-fundamentals-sync": {
+      "schedule": "0 8 * * 0",
+      "timezone": "Asia/Kolkata",
+      "function": "api/schedules/sync-fundamentals"
     }
   },
   "rewrites": [

@@ -498,10 +498,15 @@ export async function syncCompanyFromIndianApi(
       n.url,
     ]);
     if (existing.rows.length === 0) {
+      const cat = /annual\s*report/i.test(n.title)
+        ? 'ANNUAL_REPORT'
+        : /result|q[1-4]|quarter|earnings|profit|dividend/i.test(n.title)
+          ? 'QUARTERLY_RESULT'
+          : 'ANNOUNCEMENT';
       await pool.query(
         `INSERT INTO documents_and_filings (company_id, category, title, date, url)
-         VALUES ($1, 'ANNOUNCEMENT', $2, $3::date, $4)`,
-        [company.id, n.title.slice(0, 250), n.date, n.url],
+         VALUES ($1, $2, $3, $4::date, $5)`,
+        [company.id, cat, n.title.slice(0, 250), n.date, n.url],
       );
       documentsInserted++;
     }

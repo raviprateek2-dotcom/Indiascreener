@@ -604,10 +604,10 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
     ),
     queryCompanyPriceHistory(company.id),
     pool.query(
-      `SELECT company_id, symbol, name, current_price, pe_ratio, market_cap, dividend_yield, roce, roe, opm_percent, debt_to_equity
+      `SELECT company_id, symbol, name, current_price, pe_ratio, price_to_book, market_cap, dividend_yield, roce, roe, opm_percent, debt_to_equity
        FROM mv_company_ttm_ratios
        WHERE sector = $1 AND company_id != $2
-       ORDER BY market_cap DESC
+       ORDER BY market_cap DESC NULLS LAST
        LIMIT 8`,
       [company.sector, company.id]
     ),

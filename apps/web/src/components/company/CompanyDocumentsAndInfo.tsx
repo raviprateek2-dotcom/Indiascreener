@@ -104,30 +104,53 @@ export function CompanyDocumentsAndInfo({
           </p>
         ) : (
           <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
-            {visibleDocs.map((d, idx) => (
-              <div key={idx} className="doc-row">
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: 13 }}>{d.title || 'Exchange Filing'}</div>
-                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                    {String(d.published_at || d.date || '').slice(0, 10)}
-                    {d.doc_type ? ` · ${d.doc_type}` : ''}
+            {visibleDocs.map((d, idx) => {
+              const titleStr = String(d.title || 'Exchange Filing');
+              const isPdf = /\.pdf($|\?)/i.test(String(d.url || '')) || /annual\s*report/i.test(titleStr);
+              const isResult = /result|quarter|q[1-4]|earnings/i.test(titleStr) || /result/i.test(String(d.category || ''));
+              const badgeLabel = isPdf ? 'PDF' : isResult ? 'Result' : 'Filing';
+              const badgeColor = isPdf ? 'var(--negative)' : isResult ? 'var(--positive)' : 'var(--accent)';
+              return (
+                <div key={idx} className="doc-row">
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                    <span
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 700,
+                        padding: '2px 6px',
+                        borderRadius: 4,
+                        border: `1px solid ${badgeColor}`,
+                        color: badgeColor,
+                        marginTop: 2,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {badgeLabel}
+                    </span>
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: 13 }}>{titleStr}</div>
+                      <div style={{ fontSize: 11, color: 'var(--muted)' }}>
+                        {String(d.published_at || d.date || '').slice(0, 10)}
+                        {d.doc_type ? ` · ${d.doc_type}` : d.category ? ` · ${d.category}` : ''}
+                      </div>
+                    </div>
                   </div>
+                  {d.url ? (
+                    <a
+                      href={d.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn-chip"
+                      style={{ textDecoration: 'none' }}
+                    >
+                      Open Source ↗
+                    </a>
+                  ) : (
+                    <span style={{ fontSize: 11, color: 'var(--muted)' }}>Indexed</span>
+                  )}
                 </div>
-                {d.url ? (
-                  <a
-                    href={d.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn-chip"
-                    style={{ textDecoration: 'none' }}
-                  >
-                    Open Source ↗
-                  </a>
-                ) : (
-                  <span style={{ fontSize: 11, color: 'var(--muted)' }}>Indexed</span>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 

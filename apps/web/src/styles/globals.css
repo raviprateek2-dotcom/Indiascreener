@@ -28,12 +28,18 @@ body::before {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: url('/assets/filings-watermark.jpg') center / cover no-repeat fixed;
+  background: url('/assets/filings-watermark.jpg') center / 112% auto no-repeat fixed;
   opacity: 0.20;
+  animation: emeraldPatternDrift 28s ease-in-out infinite alternate;
 }
 [data-theme="dark"] body::before {
-  background: url('/assets/hero-market-bg.jpg') center / cover no-repeat fixed;
+  background: url('/assets/hero-market-bg.jpg') center / 112% auto no-repeat fixed;
   opacity: 0.14;
+}
+@keyframes emeraldPatternDrift {
+  0% { background-position: 46% 48%; }
+  50% { background-position: 54% 52%; }
+  100% { background-position: 48% 55%; }
 }
 
 .skip-link {
@@ -55,6 +61,7 @@ body::before {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
@@ -267,7 +274,7 @@ main .utility-link:hover { opacity: 0.85; }
 
 /* Full-Bleed Dual-Color Bands */
 .band-full { width: 100%; padding: 64px 0; }
-.band-hero { min-height: clamp(460px, 64vh, 580px); display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 48px 0; background: linear-gradient(135deg, rgba(11, 18, 32, 0.86) 0%, rgba(15, 118, 110, 0.74) 100%), url('/assets/hero-market-bg.jpg') center / cover no-repeat; color: #FFFFFF; text-align: center; border-bottom: 3px solid var(--accent); }
+.band-hero { min-height: clamp(460px, 64vh, 580px); display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 48px 0; background: linear-gradient(135deg, rgba(11, 18, 32, 0.86) 0%, rgba(15, 118, 110, 0.74) 100%), url('/assets/hero-market-bg.jpg') center / 114% auto no-repeat; color: #FFFFFF; text-align: center; border-bottom: 3px solid var(--accent); animation: emeraldPatternDrift 24s ease-in-out infinite alternate; }
 .band-hero h1 { font-family: var(--font-serif); font-size: clamp(30px, 5vw, 48px); line-height: 1.12; margin: 0 0 12px; color: #FFFFFF; }
 .tagline-word { display: inline-block; }
 .tagline-glyph { font-size: 0.55em; vertical-align: middle; opacity: 0.95; }
@@ -277,14 +284,14 @@ main .utility-link:hover { opacity: 0.85; }
 .hero-pill { padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: rgba(11, 18, 32, 0.52); color: #E2E8F0; border: 1px solid rgba(255, 255, 255, 0.24); text-decoration: none; transition: border-color 150ms, background-color 150ms, color 150ms; }
 .hero-pill:hover { border-color: #2DD4BF; color: #FFFFFF; background: rgba(15, 118, 110, 0.55); }
 .band-hero p { color: #E2E8F0; max-width: 680px; margin: 0 auto 20px; font-size: 16px; }
-.band-promise { background: linear-gradient(120deg, rgba(8, 51, 46, 0.90) 0%, rgba(11, 18, 32, 0.84) 100%), url('/assets/promise-band-bg.jpg') center / cover no-repeat; color: #FFFFFF; text-align: center; }
+.band-promise { background: linear-gradient(120deg, rgba(8, 51, 46, 0.90) 0%, rgba(11, 18, 32, 0.84) 100%), url('/assets/promise-band-bg.jpg') center / 114% auto no-repeat; color: #FFFFFF; text-align: center; animation: emeraldPatternDrift 26s ease-in-out infinite alternate; }
 .band-promise h2 { font-family: var(--font-serif); font-size: 32px; margin: 0 0 8px; color: #FFFFFF; }
-.band-casefiles { background: linear-gradient(135deg, rgba(11, 18, 32, 0.88) 0%, rgba(8, 51, 46, 0.80) 100%), url('/assets/promise-band-bg.jpg') center / cover no-repeat; color: #E5E7EB; }
+.band-casefiles { background: linear-gradient(135deg, rgba(11, 18, 32, 0.88) 0%, rgba(8, 51, 46, 0.80) 100%), url('/assets/promise-band-bg.jpg') center / 114% auto no-repeat; color: #E5E7EB; animation: emeraldPatternDrift 30s ease-in-out infinite alternate; }
 .band-casefiles h2 { color: #FFFFFF; }
 .band-casefiles .card {
   background: linear-gradient(135deg, rgba(17, 26, 46, 0.90) 0%, rgba(8, 51, 46, 0.84) 100%), url('/assets/promise-band-bg.jpg') center / cover no-repeat !important;
 }
-.band-digest { background: linear-gradient(120deg, rgba(15, 118, 110, 0.92) 0%, rgba(8, 51, 46, 0.88) 100%), url('/assets/promise-band-bg.jpg') center / cover no-repeat; color: #FFFFFF; }
+.band-digest { background: linear-gradient(120deg, rgba(15, 118, 110, 0.92) 0%, rgba(8, 51, 46, 0.88) 100%), url('/assets/promise-band-bg.jpg') center / 114% auto no-repeat; color: #FFFFFF; animation: emeraldPatternDrift 24s ease-in-out infinite alternate; }
 
 /* Tables */
 .table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--bg); }
@@ -307,6 +314,51 @@ main .utility-link:hover { opacity: 0.85; }
 @media (max-width: 1024px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .grid-4 { grid-template-columns: 1fr; } }
 .tool-card { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; height: 100%; }
+.feature-card {
+  min-height: 164px;
+  height: 100%;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  background-size: 112% auto;
+  background-position: center;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 220ms ease, background-position 360ms ease;
+}
+.feature-card:nth-child(4n+1) {
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.91) 0%, rgba(240, 253, 250, 0.93) 100%), url('/assets/sector-watermark.jpg');
+}
+.feature-card:nth-child(4n+2) {
+  background-image: linear-gradient(135deg, rgba(248, 250, 252, 0.91) 0%, rgba(236, 253, 245, 0.93) 100%), url('/assets/filings-watermark.jpg');
+}
+.feature-card:nth-child(4n+3) {
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 253, 250, 0.90) 100%), url('/assets/promise-band-bg.jpg');
+}
+.feature-card:nth-child(4n+4) {
+  background-image: linear-gradient(135deg, rgba(248, 250, 252, 0.92) 0%, rgba(236, 253, 245, 0.90) 100%), url('/assets/hero-market-bg.jpg');
+}
+[data-theme="dark"] .feature-card:nth-child(4n+1) {
+  background-image: linear-gradient(135deg, rgba(17, 26, 46, 0.93) 0%, rgba(11, 18, 32, 0.95) 100%), url('/assets/sector-watermark.jpg');
+}
+[data-theme="dark"] .feature-card:nth-child(4n+2) {
+  background-image: linear-gradient(135deg, rgba(17, 26, 46, 0.93) 0%, rgba(8, 51, 46, 0.90) 100%), url('/assets/filings-watermark.jpg');
+}
+[data-theme="dark"] .feature-card:nth-child(4n+3) {
+  background-image: linear-gradient(135deg, rgba(17, 26, 46, 0.92) 0%, rgba(11, 18, 32, 0.94) 100%), url('/assets/promise-band-bg.jpg');
+}
+[data-theme="dark"] .feature-card:nth-child(4n+4) {
+  background-image: linear-gradient(135deg, rgba(17, 26, 46, 0.92) 0%, rgba(8, 51, 46, 0.88) 100%), url('/assets/hero-market-bg.jpg');
+}
+.feature-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--accent);
+  background-position: 54% 46%;
+  box-shadow: 0 12px 28px rgba(15, 118, 110, 0.14);
+}
+[data-theme="dark"] .feature-card:hover {
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
+}
 .link-accent { color: var(--accent); text-decoration: none; font-weight: 600; }
 .link-accent:hover { text-decoration: underline; }
 .utility-theme-btn { background: rgba(255, 255, 255, 0.12); color: #F8FAFC; border-color: rgba(255, 255, 255, 0.25); }
@@ -515,9 +567,10 @@ main .utility-link:hover { opacity: 0.85; }
 .growth-card, .growth-bar-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 14px 16px; }
 .growth-cagr-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--border); }
 .growth-cagr-row:last-child { border-bottom: none; }
-.mini-bars-row { height: 74px; display: flex; align-items: flex-end; gap: 6px; padding-top: 6px; }
+.mini-bars-row { height: 150px; display: flex; align-items: flex-end; gap: 8px; padding-top: 8px; }
 .mini-bar-col { flex: 1; height: 100%; display: flex; align-items: flex-end; }
-.mini-bar-fill { width: 100%; border-radius: 3px 3px 0 0; min-height: 4px; }
+.mini-bar-fill { width: 100%; border-radius: 4px 4px 0 0; min-height: 6px; transition: transform 160ms ease, filter 160ms ease; transform-origin: bottom; }
+.mini-bar-col:hover .mini-bar-fill { filter: brightness(1.1); transform: scaleY(1.03); }
 
 .fin-table .sticky-col { position: sticky; left: 0; background: var(--bg); z-index: 2; font-weight: 600; min-width: 170px; }
 .fin-table thead .sticky-col { z-index: 3; background: var(--surface); }

@@ -146,7 +146,7 @@ export function ReverseDcfInteractive({
 
   if (isFinancialSector) {
     return (
-      <Card>
+      <Card surface className="tool-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <h3 style={{ margin: 0, fontSize: 16 }}>Reverse DCF Sensitivity ({symbol})</h3>
           <span style={{ fontSize: 11, color: 'var(--muted)' }}>
@@ -170,8 +170,8 @@ export function ReverseDcfInteractive({
   }, [baseImpliedGrowth, wacc, terminalG, years]);
 
   return (
-    <Card className="section-gap" surface>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+    <Card surface className="tool-card">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
         <div>
           <h3 style={{ margin: 0, fontSize: 16 }}>Interactive Reverse DCF Sensitivity ({symbol})</h3>
           <div style={{ fontSize: 12, color: 'var(--muted)' }}>
@@ -182,7 +182,7 @@ export function ReverseDcfInteractive({
           Implied FCF CAGR: {adjustedImpliedGrowth}%
         </div>
       </div>
-      <div className="grid-3">
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
           <span>Discount Rate (WACC): <strong className="mono">{wacc.toFixed(1)}%</strong></span>
           <input type="range" min={8} max={16} step={0.5} value={wacc} onChange={(e) => setWacc(Number(e.target.value))} />

@@ -264,10 +264,10 @@ export default function HomePage() {
           <h2 className="serif-title" style={{ margin: '0 0 16px', fontSize: 24 }}>Research Tools</h2>
           <div className="grid-4">
             {TOOLS.map((t) => (
-              <Card key={t.title} surface className="tool-card">
+              <Card key={t.title} surface className="feature-card">
                 <div>
-                  <h3 style={{ margin: '0 0 6px', fontSize: 15 }}>{t.title}</h3>
-                  <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{t.desc}</p>
+                  <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>{t.title}</h3>
+                  <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55 }}>{t.desc}</p>
                 </div>
                 <Link href={t.href} className="link-accent" style={{ fontSize: 13 }}>{t.cta}</Link>
               </Card>
@@ -289,19 +289,24 @@ export default function HomePage() {
           ) : sectorsQ.isError ? (
             <ErrorState message={sectorsQ.error.message} onRetry={() => sectorsQ.refetch()} />
           ) : (
-            <div className="grid-auto">
-              {(sectorsQ.data || []).slice(0, 13).map((s) => (
+            <div className="grid-4">
+              {(sectorsQ.data || []).slice(0, 12).map((s) => (
                 <Link
                   key={s.sector}
                   href={`/sectors/${s.slug || sectorToSlug(s.sector)}`}
-                  className="card card-surface tool-card"
-                  style={{ textDecoration: 'none', color: 'inherit', padding: 14, minHeight: 88 }}
+                  className="card card-surface feature-card"
+                  style={{ textDecoration: 'none', color: 'inherit' }}
                 >
-                  <div style={{ fontWeight: 700, lineHeight: 1.3 }}>{s.sector}</div>
-                  <div className="mono" style={{ fontSize: 12, color: 'var(--muted)', display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                    <span>{formatNumber(s.company_count, grouping)} cos</span>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 16, lineHeight: 1.35, marginBottom: 8 }}>{s.sector}</div>
+                    <div className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>
+                      {formatNumber(s.company_count, grouping)} listed companies
+                    </div>
+                  </div>
+                  <div className="mono" style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 10 }}>
                     <span>P/E {s.avg_pe ? Number(s.avg_pe).toFixed(1) : '—'}</span>
                     <span>ROCE {s.avg_roce ? `${Number(s.avg_roce).toFixed(1)}%` : '—'}</span>
+                    <span style={{ color: 'var(--accent)', fontWeight: 700 }}>Study →</span>
                   </div>
                 </Link>
               ))}

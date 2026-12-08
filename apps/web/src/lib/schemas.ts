@@ -48,6 +48,7 @@ export const MarketIndicesResponseSchema = z.object({
 
 export const SectorSummarySchema = z.object({
   sector: z.string(),
+  slug: z.string().optional(),
   company_count: z.union([z.number(), z.string()]),
   avg_pe: numStr,
   avg_roce: numStr,

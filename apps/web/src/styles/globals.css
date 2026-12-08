@@ -124,44 +124,86 @@ main .utility-link:hover { opacity: 0.85; }
 
 @media (max-width: 960px) {
   .nav-list { display: none; }
-  .nav-list.mobile-open { display: flex; flex-direction: column; align-items: stretch; position: absolute; top: 100%; left: 0; right: 0; background: var(--bg); border-bottom: 1px solid var(--border); padding: 12px 16px; z-index: 200; }
+  .nav-list.mobile-open {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: #0B1220;
+    color: #F8FAFC;
+    border-bottom: 2px solid var(--accent);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
+    padding: 12px 16px 16px;
+    z-index: 200;
+  }
+  .nav-list.mobile-open .nav-trigger {
+    color: #F8FAFC;
+    width: 100%;
+    text-align: left;
+    justify-content: space-between;
+  }
   .nav-list.mobile-open .mega-panel { position: static; width: 100%; grid-template-columns: 1fr; margin-top: 6px; }
+  .nav-list.mobile-open .mobile-drawer-actions { border-top-color: rgba(255, 255, 255, 0.16); }
+  .nav-list.mobile-open .mobile-drawer-actions .btn:not(.btn-primary) {
+    background: rgba(255, 255, 255, 0.08);
+    color: #F8FAFC;
+    border-color: rgba(255, 255, 255, 0.24);
+  }
 }
 
 /* Cards, Buttons, Tags, Badges */
 .card {
   background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.91) 0%, rgba(240, 253, 250, 0.94) 100%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.94) 0%, rgba(240, 253, 250, 0.96) 100%),
     url('/assets/sector-watermark.jpg') center / cover no-repeat;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  padding: 20px;
-  transition: border-color var(--transition-fast), transform var(--transition-fast);
+  padding: 24px;
+  transition: border-color 200ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease;
 }
 .section-gap.card:nth-of-type(even) {
   background:
-    linear-gradient(135deg, rgba(248, 250, 252, 0.91) 0%, rgba(236, 253, 245, 0.94) 100%),
+    linear-gradient(135deg, rgba(248, 250, 252, 0.94) 0%, rgba(236, 253, 245, 0.96) 100%),
     url('/assets/filings-watermark.jpg') center / cover no-repeat;
 }
-[data-theme="dark"] .card {
+[data-theme="dark"] .card,
+[data-theme="dark"] .section-gap.card:nth-of-type(even) {
   background:
-    linear-gradient(135deg, rgba(17, 26, 46, 0.92) 0%, rgba(11, 18, 32, 0.94) 100%),
+    linear-gradient(135deg, rgba(17, 26, 46, 0.96) 0%, rgba(11, 18, 32, 0.98) 100%),
     url('/assets/hero-market-bg.jpg') center / cover no-repeat;
+  border-color: var(--border-strong);
+}
+[data-theme="dark"] input,
+[data-theme="dark"] select,
+[data-theme="dark"] textarea {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border-strong);
 }
 .card-surface {
   background: linear-gradient(135deg, var(--surface) 0%, var(--accent-tint) 100%);
 }
 [data-theme="dark"] .card-surface {
-  background: linear-gradient(135deg, rgba(17, 26, 46, 0.96) 0%, rgba(45, 212, 191, 0.11) 100%);
+  background: linear-gradient(135deg, rgba(17, 26, 46, 0.98) 0%, rgba(45, 212, 191, 0.09) 100%);
 }
 .grid-auto .card-surface {
   background: linear-gradient(135deg, var(--surface) 0%, rgba(15, 118, 110, 0.08) 100%);
 }
 [data-theme="dark"] .grid-auto .card-surface {
-  background: linear-gradient(135deg, rgba(17, 26, 46, 0.96) 0%, rgba(45, 212, 191, 0.12) 100%);
+  background: linear-gradient(135deg, rgba(17, 26, 46, 0.98) 0%, rgba(45, 212, 191, 0.10) 100%);
 }
-.grid-auto .card-surface:hover {
+.grid-auto .card-surface:hover,
+.tool-card:hover {
   border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+[data-theme="dark"] .grid-auto .card-surface:hover,
+[data-theme="dark"] .tool-card:hover {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
 }
 .metric-tile {
   border-left: 3px solid var(--accent);
@@ -224,7 +266,7 @@ main .utility-link:hover { opacity: 0.85; }
 .cmd-modal { width: 100%; max-width: 660px; }
 
 /* Full-Bleed Dual-Color Bands */
-.band-full { width: 100%; padding: 48px 0; }
+.band-full { width: 100%; padding: 64px 0; }
 .band-hero { min-height: clamp(460px, 64vh, 580px); display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 48px 0; background: linear-gradient(135deg, rgba(11, 18, 32, 0.86) 0%, rgba(15, 118, 110, 0.74) 100%), url('/assets/hero-market-bg.jpg') center / cover no-repeat; color: #FFFFFF; text-align: center; border-bottom: 3px solid var(--accent); }
 .band-hero h1 { font-family: var(--font-serif); font-size: clamp(30px, 5vw, 48px); line-height: 1.12; margin: 0 0 12px; color: #FFFFFF; }
 .tagline-word { display: inline-block; }
@@ -271,7 +313,11 @@ main .utility-link:hover { opacity: 0.85; }
 .utility-theme-btn:hover { background: rgba(45, 212, 191, 0.22); border-color: #2DD4BF; }
 .trust-strip-5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
 .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
-.section-gap { margin: 28px 0; }
+.section-gap { margin: 44px 0; animation: sectionFadeIn 320ms ease-out both; }
+@keyframes sectionFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 .sebi-banner-bottom { background: var(--surface); border-top: 1px solid var(--border); padding: 12px 24px; font-size: 12px; color: var(--text-secondary); }
 
 /* States */

@@ -363,7 +363,12 @@ companiesRouter.get('/sectors/:slug', async (req: Request, res: Response) => {
   if (!slug) return res.status(400).json({ error: 'Sector slug is required' });
 
   const allSectors = await pool.query<{ sector: string }>(`SELECT DISTINCT sector FROM mv_company_ttm_ratios WHERE sector IS NOT NULL`);
-  const match = allSectors.rows.find((r) => sectorToSlug(String(r.sector)) === slug);
+  const match = allSectors.rows.find((r) => {
+    const raw = String(r.sector);
+    const canonical = sectorToSlug(raw);
+    const compact = raw.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    return canonical === slug || compact === slug;
+  });
   if (!match) return res.status(404).json({ error: `Sector '${slug}' not found` });
 
   const page = Math.max(1, parseInt(String(req.query.page || '1'), 10) || 1);

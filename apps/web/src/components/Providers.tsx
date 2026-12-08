@@ -58,8 +58,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const saved = localStorage.getItem('rhea_theme_mode');
-    const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-    const initial: 'light' | 'dark' = saved === 'dark' || (!saved && prefersDark) ? 'dark' : 'light';
+    const initial: 'light' | 'dark' = saved === 'dark' ? 'dark' : 'light';
     setTheme(initial);
     document.documentElement.setAttribute('data-theme', initial);
 

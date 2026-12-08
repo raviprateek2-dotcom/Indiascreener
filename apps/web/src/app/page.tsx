@@ -29,7 +29,7 @@ const HERO_PILLS = [
 ];
 
 function sectorToSlug(sector: string): string {
-  return sector.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return sector.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
 export default function HomePage() {
@@ -293,7 +293,7 @@ export default function HomePage() {
               {(sectorsQ.data || []).slice(0, 13).map((s) => (
                 <Link
                   key={s.sector}
-                  href={`/sectors/${sectorToSlug(s.sector)}`}
+                  href={`/sectors/${s.slug || sectorToSlug(s.sector)}`}
                   className="card card-surface tool-card"
                   style={{ textDecoration: 'none', color: 'inherit', padding: 14, minHeight: 88 }}
                 >

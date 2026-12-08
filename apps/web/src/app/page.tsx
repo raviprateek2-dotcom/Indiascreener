@@ -9,15 +9,51 @@ import { formatNumber } from '@/lib/format';
 import { Card, ErrorState, SearchBox, Skeleton, Tag } from '@/components/Primitives';
 
 const TOOLS = [
-  { title: 'Formula Screener', desc: 'Query 4,900+ companies with AST-validated financial formulas.', href: '/screens', cta: 'Run a screen →' },
-  { title: 'Forensic Scores', desc: 'Beneish 8-component M-Score, Altman Z, and Piotroski F-Score.', href: '/company/TCS#forensics', cta: 'Inspect scores →' },
-  { title: 'Reverse DCF', desc: 'See what 10-year growth rate the current share price implies.', href: '/company/TCS#forensics', cta: 'Open valuation →' },
-  { title: 'Peer Comparison', desc: 'Compare sector peers against pinned industry median rows.', href: '/company/TCS#peers', cta: 'Compare peers →' },
-  { title: 'Shareholding', desc: 'Quarterly NSE promoter and public ownership trends.', href: '/company/TCS#ownership', cta: 'View ownership →' },
-  { title: '10-Year Financials', desc: 'Quarterly and annual P&L, Balance Sheet, and Cash Flow tables.', href: '/company/TCS#financials', cta: 'Read statements →' },
-  { title: 'Bulk & Block Deals', desc: 'Track exchange-reported large trades with client names and prices.', href: '/markets', cta: 'View deals →' },
-  { title: 'Excel & CSV Export', desc: 'Download 5-tab financial models and underlying chart data.', href: '/companies', cta: 'Browse equities →' },
+  { title: 'Formula Screener', desc: 'Query 4,900+ companies with AST-validated financial formulas.', href: '/screens', cta: 'Run a screen →', theme: 'card-theme-emerald', motif: 'filter' },
+  { title: 'Forensic Scores', desc: 'Beneish 8-component M-Score, Altman Z, and Piotroski F-Score.', href: '/company/TCS#forensics', cta: 'Inspect scores →', theme: 'card-theme-crimson', motif: 'shield' },
+  { title: 'Reverse DCF', desc: 'See what 10-year growth rate the current share price implies.', href: '/company/TCS#forensics', cta: 'Open valuation →', theme: 'card-theme-sapphire', motif: 'trend' },
+  { title: 'Peer Comparison', desc: 'Compare sector peers against pinned industry median rows.', href: '/company/TCS#peers', cta: 'Compare peers →', theme: 'card-theme-violet', motif: 'layers' },
+  { title: 'Shareholding', desc: 'Quarterly NSE promoter and public ownership trends.', href: '/company/TCS#ownership', cta: 'View ownership →', theme: 'card-theme-amber', motif: 'pie' },
+  { title: '10-Year Financials', desc: 'Quarterly and annual P&L, Balance Sheet, and Cash Flow tables.', href: '/company/TCS#financials', cta: 'Read statements →', theme: 'card-theme-cyan', motif: 'table' },
+  { title: 'Bulk & Block Deals', desc: 'Track exchange-reported large trades with client names and prices.', href: '/markets', cta: 'View deals →', theme: 'card-theme-magenta', motif: 'bolt' },
+  { title: 'Excel & CSV Export', desc: 'Download 5-tab financial models and underlying chart data.', href: '/companies', cta: 'Browse equities →', theme: 'card-theme-gold', motif: 'grid' },
 ];
+
+function getSectorThemeAndMotif(sector: string): { theme: string; motif: string } {
+  const s = sector.toLowerCase();
+  if (s.includes('financ')) return { theme: 'card-theme-sapphire', motif: 'vault' };
+  if (s.includes('energy') || s.includes('power')) return { theme: 'card-theme-amber', motif: 'bolt' };
+  if (s.includes('infra') || s.includes('capital')) return { theme: 'card-theme-gold', motif: 'layers' };
+  if (s.includes('tech') || s.includes('it')) return { theme: 'card-theme-cyan', motif: 'chip' };
+  if (s.includes('consumer') || s.includes('retail')) return { theme: 'card-theme-magenta', motif: 'pie' };
+  if (s.includes('health') || s.includes('pharma')) return { theme: 'card-theme-emerald', motif: 'pulse' };
+  if (s.includes('auto')) return { theme: 'card-theme-crimson', motif: 'trend' };
+  if (s.includes('media') || s.includes('telecom')) return { theme: 'card-theme-violet', motif: 'signal' };
+  if (s.includes('metal') || s.includes('mining')) return { theme: 'card-theme-gold', motif: 'shield' };
+  if (s.includes('chemical')) return { theme: 'card-theme-emerald', motif: 'filter' };
+  if (s.includes('textile')) return { theme: 'card-theme-magenta', motif: 'grid' };
+  if (s.includes('logistic')) return { theme: 'card-theme-cyan', motif: 'trend' };
+  return { theme: 'card-theme-sapphire', motif: 'layers' };
+}
+
+function CardMotif({ kind }: { kind: string }) {
+  return (
+    <svg className="feature-card-motif" viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+      {kind === 'filter' && <path d="M10 16h44L38 34v14l-12 6V34L10 16z" strokeLinejoin="round" />}
+      {kind === 'shield' && <path d="M32 8l20 8v14c0 13-8.5 22-20 26-11.5-4-20-13-20-26V16l20-8z" />}
+      {kind === 'trend' && <><path d="M10 46l14-14 10 8 20-22" strokeLinecap="round" strokeLinejoin="round" /><path d="M42 18h12v12" strokeLinecap="round" strokeLinejoin="round" /></>}
+      {kind === 'layers' && <><path d="M32 10l22 11-22 11-22-11 22-11z" /><path d="M10 33l22 11 22-11M10 44l22 11 22-11" /></>}
+      {kind === 'pie' && <><circle cx="32" cy="32" r="20" /><path d="M32 12v20h20" /></>}
+      {kind === 'table' && <><rect x="10" y="14" width="44" height="36" rx="4" /><path d="M10 26h44M26 26v24M40 26v24" /></>}
+      {kind === 'bolt' && <path d="M36 8L16 36h14l-4 20 22-28H34l2-20z" strokeLinejoin="round" />}
+      {kind === 'grid' && <><rect x="12" y="12" width="16" height="16" rx="3" /><rect x="36" y="12" width="16" height="16" rx="3" /><rect x="12" y="36" width="16" height="16" rx="3" /><rect x="36" y="36" width="16" height="16" rx="3" /></>}
+      {kind === 'vault' && <><rect x="12" y="14" width="40" height="36" rx="4" /><circle cx="32" cy="32" r="9" /><path d="M32 23v18M23 32h18" /></>}
+      {kind === 'chip' && <><rect x="18" y="18" width="28" height="28" rx="4" /><path d="M26 10v8M38 10v8M26 46v8M38 46v8M10 26h8M10 38h8M46 26h8M46 38h8" /></>}
+      {kind === 'pulse' && <path d="M8 34h12l6-16 10 28 6-12h14" strokeLinecap="round" strokeLinejoin="round" />}
+      {kind === 'signal' && <><circle cx="32" cy="44" r="4" fill="currentColor" /><path d="M20 34a17 17 0 0124 0M12 24a28 28 0 0140 0" strokeLinecap="round" /></>}
+    </svg>
+  );
+}
 
 const HERO_PILLS = [
   { label: 'TCS', href: '/company/TCS' },
@@ -264,7 +300,8 @@ export default function HomePage() {
           <h2 className="serif-title" style={{ margin: '0 0 16px', fontSize: 24 }}>Research Tools</h2>
           <div className="grid-4">
             {TOOLS.map((t) => (
-              <Card key={t.title} surface className="feature-card">
+              <Card key={t.title} surface className={`feature-card ${t.theme}`}>
+                <CardMotif kind={t.motif} />
                 <div>
                   <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>{t.title}</h3>
                   <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55 }}>{t.desc}</p>
@@ -290,13 +327,16 @@ export default function HomePage() {
             <ErrorState message={sectorsQ.error.message} onRetry={() => sectorsQ.refetch()} />
           ) : (
             <div className="grid-4">
-              {(sectorsQ.data || []).slice(0, 12).map((s) => (
+              {(sectorsQ.data || []).slice(0, 12).map((s) => {
+                const { theme, motif } = getSectorThemeAndMotif(s.sector);
+                return (
                 <Link
                   key={s.sector}
                   href={`/sectors/${s.slug || sectorToSlug(s.sector)}`}
-                  className="card card-surface feature-card"
+                  className={`card card-surface feature-card ${theme}`}
                   style={{ textDecoration: 'none', color: 'inherit' }}
                 >
+                  <CardMotif kind={motif} />
                   <div>
                     <div style={{ fontWeight: 700, fontSize: 16, lineHeight: 1.35, marginBottom: 8 }}>{s.sector}</div>
                     <div className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>
@@ -309,7 +349,8 @@ export default function HomePage() {
                     <span style={{ color: 'var(--accent)', fontWeight: 700 }}>Study →</span>
                   </div>
                 </Link>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -18,6 +18,16 @@ export default function BlogArticlePage() {
   const params = useParams<{ slug: string }>();
   const slug = String(params?.slug || '');
   const fallback = RESEARCH_ARTICLES.find((a) => a.slug === slug);
+  const [readPct, setReadPct] = useState(0);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const docH = document.documentElement.scrollHeight - window.innerHeight;
+      if (docH > 0) setReadPct(Math.min(100, Math.max(0, Math.round((window.scrollY / docH) * 100))));
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const q = useQuery({
     queryKey: ['research-article', slug],
@@ -64,8 +74,22 @@ export default function BlogArticlePage() {
     : 1;
 
   return (
-    <div className="container" style={{ paddingTop: 32, paddingBottom: 48, maxWidth: 880 }}>
-      <Link href="/blog" style={{ fontSize: 13, color: 'var(--accent)', textDecoration: 'none' }}>
+    <>
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          height: 3,
+          width: `${readPct}%`,
+          background: 'var(--accent)',
+          zIndex: 999,
+          transition: 'width 120ms linear',
+        }}
+      />
+      <div className="container" style={{ paddingTop: 32, paddingBottom: 48, maxWidth: 880 }}>
+      <Link href="/blog" className="link-accent" style={{ fontSize: 13 }}>
         ← All Research Articles
       </Link>
 
@@ -119,9 +143,24 @@ export default function BlogArticlePage() {
         </ul>
       </Card>
 
+      {article.sections.length > 1 && (
+        <Card surface className="section-gap">
+          <strong style={{ fontSize: 12, textTransform: 'uppercase', color: 'var(--muted)', display: 'block', marginBottom: 8 }}>
+            In This Playbook
+          </strong>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {article.sections.map((sec, idx) => (
+              <a key={sec.heading} href={`#sec-${idx}`} className="btn-chip" style={{ textDecoration: 'none' }}>
+                {sec.heading}
+              </a>
+            ))}
+          </div>
+        </Card>
+      )}
+
       <div style={{ display: 'grid', gap: 18, marginTop: 20 }}>
-        {article.sections.map((sec) => (
-          <Card key={sec.heading}>
+        {article.sections.map((sec, idx) => (
+          <Card key={sec.heading} id={`sec-${idx}`}>
             <h2 className="serif-title" style={{ margin: '0 0 10px', fontSize: 20 }}>
               {sec.heading}
             </h2>
@@ -150,5 +189,6 @@ export default function BlogArticlePage() {
         </Card>
       </div>
     </div>
+    </>
   );
 }

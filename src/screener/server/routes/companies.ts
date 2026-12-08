@@ -374,8 +374,18 @@ companiesRouter.get('/sectors/:slug', async (req: Request, res: Response) => {
   const page = Math.max(1, parseInt(String(req.query.page || '1'), 10) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit || '50'), 10) || 50));
   const offset = (page - 1) * limit;
+  const industryFilter = String(req.query.industry || '').trim();
 
-  const [summaryRes, companiesRes] = await Promise.all([
+  const whereParts = ['sector = $1'];
+  const compParams: unknown[] = [match.sector];
+  if (industryFilter && industryFilter !== 'ALL') {
+    whereParts.push(`industry = $2`);
+    compParams.push(industryFilter);
+  }
+  const limitIdx = compParams.length + 1;
+  const offsetIdx = compParams.length + 2;
+
+  const [summaryRes, companiesRes, marketBenchRes, subIndRes, peBucketsRes, filteredCountRes] = await Promise.all([
     pool.query(
       `SELECT
          sector,
@@ -396,14 +406,49 @@ companiesRouter.get('/sectors/:slug', async (req: Request, res: Response) => {
     pool.query(
       `SELECT symbol, name, industry, current_price, market_cap, pe_ratio, price_to_book, roe, roce, dividend_yield, opm_percent, sales_growth_5yr, profit_growth_5yr
        FROM mv_company_ttm_ratios
-       WHERE sector = $1
+       WHERE ${whereParts.join(' AND ')}
        ORDER BY market_cap DESC NULLS LAST
-       LIMIT $2 OFFSET $3`,
-      [match.sector, limit, offset],
+       LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+      [...compParams, limit, offset],
+    ),
+    pool.query(
+      `SELECT
+         ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY pe_ratio) FILTER (WHERE pe_ratio > 0 AND pe_ratio <= 250))::numeric, 2) as median_pe,
+         ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY price_to_book) FILTER (WHERE price_to_book > 0 AND price_to_book <= 50))::numeric, 2) as median_pb,
+         ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY roe) FILTER (WHERE roe BETWEEN -100 AND 150))::numeric, 2) as median_roe,
+         ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY roce) FILTER (WHERE roce BETWEEN -100 AND 150))::numeric, 2) as median_roce
+       FROM mv_company_ttm_ratios`,
+    ),
+    pool.query(
+      `SELECT
+         industry,
+         COUNT(*)::int as company_count,
+         ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY pe_ratio) FILTER (WHERE pe_ratio > 0 AND pe_ratio <= 250))::numeric, 2) as median_pe,
+         ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY roe) FILTER (WHERE roe BETWEEN -100 AND 150))::numeric, 2) as median_roe
+       FROM mv_company_ttm_ratios
+       WHERE sector = $1 AND industry IS NOT NULL AND industry <> ''
+       GROUP BY industry
+       ORDER BY company_count DESC
+       LIMIT 12`,
+      [match.sector],
+    ),
+    pool.query(
+      `SELECT
+         COUNT(*) FILTER (WHERE pe_ratio > 0 AND pe_ratio < 15)::int as under15,
+         COUNT(*) FILTER (WHERE pe_ratio >= 15 AND pe_ratio < 25)::int as from15to25,
+         COUNT(*) FILTER (WHERE pe_ratio >= 25 AND pe_ratio < 40)::int as from25to40,
+         COUNT(*) FILTER (WHERE pe_ratio >= 40 AND pe_ratio <= 250)::int as above40
+       FROM mv_company_ttm_ratios
+       WHERE sector = $1`,
+      [match.sector],
+    ),
+    pool.query<{ cnt: number }>(
+      `SELECT COUNT(*)::int AS cnt FROM mv_company_ttm_ratios WHERE ${whereParts.join(' AND ')}`,
+      compParams,
     ),
   ]);
 
-  const totalCompanies = Number(summaryRes.rows[0]?.company_count || 0);
+  const totalCompanies = Number(filteredCountRes.rows[0]?.cnt ?? summaryRes.rows[0]?.company_count ?? 0);
   const totalPages = Math.max(1, Math.ceil(totalCompanies / limit));
 
   res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
@@ -415,6 +460,10 @@ companiesRouter.get('/sectors/:slug', async (req: Request, res: Response) => {
     totalCompanies,
     totalPages,
     summary: summaryRes.rows[0] || null,
+    marketBenchmark: marketBenchRes.rows[0] || null,
+    subIndustries: subIndRes.rows,
+    peBuckets: peBucketsRes.rows[0] || null,
+    allSectors: allSectors.rows.map((r) => ({ sector: r.sector, slug: sectorToSlug(String(r.sector)) })).sort((a, b) => a.sector.localeCompare(b.sector)),
     companies: companiesRes.rows,
   });
 });

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Banner, Card, ErrorState, PageHeroBand, Skeleton, Tag } from '@/components/Primitives';
+import { getForumVisualTheme } from '@/lib/visualThemes';
 
 interface ForumThread {
   id: number;
@@ -176,6 +177,19 @@ export default function CommunityForumPage() {
             <button type="button" className={`btn-chip ${sort === 'top' ? 'active' : ''}`} onClick={() => setSort('top')}>Top</button>
           </div>
         </div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10, alignItems: 'center' }}>
+          <span style={{ fontSize: 12, color: 'var(--muted)' }}>Popular Tickers:</span>
+          {['', 'SBIN', 'TCS', 'HDFCBANK', 'RELIANCE', 'INFY', 'LT'].map((sym) => (
+            <button
+              key={sym || 'ALL'}
+              type="button"
+              className={`btn-chip mono ${symbolFilter.toUpperCase() === sym ? 'active' : ''}`}
+              onClick={() => setSymbolFilter(sym)}
+            >
+              {sym ? `$${sym}` : 'All Tickers'}
+            </button>
+          ))}
+        </div>
       </Card>
 
       {threadsQ.isLoading ? (
@@ -189,9 +203,11 @@ export default function CommunityForumPage() {
           </p>
         </Card>
       ) : (
-        <div style={{ display: 'grid', gap: 10, marginTop: 14 }}>
-          {(threadsQ.data || []).map((t) => (
-            <Card key={t.id} surface>
+        <div style={{ display: 'grid', gap: 12, marginTop: 14 }}>
+          {(threadsQ.data || []).map((t) => {
+            const { theme, motif } = getForumVisualTheme(t.category);
+            return (
+            <Card key={t.id} surface theme={theme} motif={motif}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
                 <div style={{ flex: 1 }}>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }}>
@@ -220,7 +236,8 @@ export default function CommunityForumPage() {
                 </div>
               </div>
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

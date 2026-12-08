@@ -7,7 +7,8 @@ import { api } from '@/lib/api';
 import { useAppSettings } from '@/components/Providers';
 import { formatNumber } from '@/lib/format';
 import { Card, CardMotif, ErrorState, SearchBox, Skeleton, Tag } from '@/components/Primitives';
-import { getSectorVisualTheme } from '@/lib/visualThemes';
+import { getArticleVisualTheme, getForumVisualTheme, getSectorVisualTheme } from '@/lib/visualThemes';
+import { RESEARCH_ARTICLES } from '@/content/articles';
 
 const TOOLS = [
   { title: 'Formula Screener', desc: 'Query 4,900+ companies with AST-validated financial formulas.', href: '/screens', cta: 'Run a screen →', theme: 'card-theme-emerald', motif: 'filter' },
@@ -47,18 +48,18 @@ export default function HomePage() {
   const articlesQ = useQuery({
     queryKey: ['home-articles'],
     queryFn: async () => {
-      const r = await fetch('/api/v1/feed/articles?limit=3');
+      const r = await fetch('/api/v1/feed/articles?limit=8');
       if (!r.ok) return [];
-      return r.json() as Promise<Array<{ slug: string; title: string; category: string; mood?: string; read_time?: string }>>;
+      return r.json() as Promise<Array<{ slug: string; title: string; category: string; mood?: string; read_time?: string; summary?: string; is_daily_mood?: boolean }>>;
     },
   });
   const forumQ = useQuery({
     queryKey: ['home-forum'],
     queryFn: async () => {
-      const r = await fetch('/api/v1/forum/threads?limit=3');
+      const r = await fetch('/api/v1/forum/threads?sort=top&limit=6');
       if (!r.ok) return [];
-      const d = (await r.json()) as { threads?: Array<{ id: number; title: string; category: string; symbol?: string; reply_count: number; upvotes: number }> };
-      return d.threads || [];
+      const d = (await r.json()) as Array<{ id: number; title: string; category: string; symbol?: string; reply_count: number; upvotes: number }> | { threads?: Array<{ id: number; title: string; category: string; symbol?: string; reply_count: number; upvotes: number }> };
+      return Array.isArray(d) ? d : (d.threads || []);
     },
   });
 
@@ -320,55 +321,144 @@ export default function HomePage() {
           )}
         </section>
 
-        {/* Research Playbooks & Community Spotlight */}
-        <section className="section-gap" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
-          <Card>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h2 className="serif-title" style={{ margin: 0, fontSize: 22 }}>Research Blog &amp; Market Mood</h2>
-              <Link href="/blog" className="link-accent" style={{ fontSize: 13 }}>All 25+ articles →</Link>
+        {/* Research Blog & Market Mood (Expanded Full-Width Showcase) */}
+        <section className="section-gap card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <h2 className="serif-title" style={{ margin: '0 0 4px', fontSize: 26 }}>Research Blog &amp; Daily Market Mood</h2>
+              <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
+                50+ pictorial equity playbooks and daily market breadth intelligence from NSE &amp; BSE filings.
+              </p>
             </div>
-            <div style={{ display: 'grid', gap: 10 }}>
-              {(articlesQ.data || []).slice(0, 3).map((a) => (
-                <Link key={a.slug} href={`/blog/${a.slug}`} style={{ textDecoration: 'none', color: 'inherit', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 4 }}>
-                    <Tag>{a.category}</Tag>
-                    {a.read_time && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{a.read_time}</span>}
-                  </div>
-                  <div style={{ fontWeight: 600, fontSize: 14 }}>{a.title}</div>
-                </Link>
-              ))}
-            </div>
-          </Card>
+            <Link href="/blog" className="btn btn-primary btn-sm" style={{ textDecoration: 'none' }}>
+              Explore all 50+ articles →
+            </Link>
+          </div>
 
-          <Card>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h2 className="serif-title" style={{ margin: 0, fontSize: 22 }}>Community Discussions</h2>
-              <Link href="/community" className="link-accent" style={{ fontSize: 13 }}>Open forum →</Link>
-            </div>
-            <div style={{ display: 'grid', gap: 10 }}>
-              {(forumQ.data || []).length === 0 ? (
-                <div className="empty-state" style={{ padding: 18 }}>
-                  <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--muted)' }}>
-                    No public threads yet. Start a fundamental thesis, earnings breakdown, or valuation Q&amp;A.
-                  </p>
-                  <Link href="/community" className="btn btn-sm btn-primary" style={{ textDecoration: 'none' }}>
-                    Start a discussion →
-                  </Link>
-                </div>
-              ) : (
-                (forumQ.data || []).slice(0, 3).map((t) => (
-                  <Link key={t.id} href={`/community/${t.id}`} style={{ textDecoration: 'none', color: 'inherit', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-                    <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 4 }}>
-                      <Tag>{t.category}</Tag>
-                      {t.symbol && <span className="mono" style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>${t.symbol}</span>}
-                      <span style={{ fontSize: 11, color: 'var(--muted)' }}>▲ {t.upvotes} · {t.reply_count} replies</span>
+          {(() => {
+            const liveArts = articlesQ.data && articlesQ.data.length > 0 ? articlesQ.data : RESEARCH_ARTICLES.map((a) => ({
+              slug: a.slug,
+              title: a.title,
+              category: a.category,
+              mood: a.mood,
+              read_time: a.readTime,
+              summary: a.summary,
+              is_daily_mood: a.isDailyMood,
+            }));
+            const moodArticle = liveArts.find((a) => a.is_daily_mood) || liveArts[0];
+            const playbooks = liveArts.filter((a) => a.slug !== moodArticle?.slug).slice(0, 6);
+            return (
+              <div style={{ display: 'grid', gap: 16 }}>
+                {moodArticle && (
+                  <Card surface theme="card-theme-emerald" motif="pulse">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
+                      <div style={{ flex: '1 1 520px' }}>
+                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
+                          <Tag tone="good">Daily Market Mood</Tag>
+                          {moodArticle.mood && <Tag>{moodArticle.mood}</Tag>}
+                          {moodArticle.read_time && <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{moodArticle.read_time}</span>}
+                        </div>
+                        <h3 className="serif-title" style={{ margin: '0 0 6px', fontSize: 21 }}>
+                          <Link href={`/blog/${moodArticle.slug}`} style={{ color: 'inherit', textDecoration: 'none' }}>
+                            {moodArticle.title}
+                          </Link>
+                        </h3>
+                        {moodArticle.summary && (
+                          <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+                            {moodArticle.summary}
+                          </p>
+                        )}
+                      </div>
+                      <Link href={`/blog/${moodArticle.slug}`} className="btn btn-primary" style={{ textDecoration: 'none' }}>
+                        Read Today&apos;s Pulse →
+                      </Link>
                     </div>
-                    <div style={{ fontWeight: 600, fontSize: 14 }}>{t.title}</div>
-                  </Link>
-                ))
-              )}
+                  </Card>
+                )}
+
+                <div className="grid-3">
+                  {playbooks.map((a) => {
+                    const { theme, motif } = getArticleVisualTheme(a.category);
+                    return (
+                      <Link
+                        key={a.slug}
+                        href={`/blog/${a.slug}`}
+                        className={`card card-surface feature-card ${theme}`}
+                        style={{ textDecoration: 'none', color: 'inherit' }}
+                      >
+                        <CardMotif kind={motif} />
+                        <div>
+                          <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
+                            <Tag>{a.category}</Tag>
+                            {a.read_time && <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{a.read_time}</span>}
+                          </div>
+                          <h3 className="serif-title" style={{ margin: '0 0 6px', fontSize: 16, lineHeight: 1.35 }}>{a.title}</h3>
+                          {a.summary && (
+                            <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{a.summary}</p>
+                          )}
+                        </div>
+                        <span className="link-accent" style={{ fontSize: 12 }}>Read Playbook →</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+        </section>
+
+        {/* Community Research Discussions (Directly Under Blog & Mood) */}
+        <section className="section-gap card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <h2 className="serif-title" style={{ margin: '0 0 4px', fontSize: 24 }}>Community Research Discussions</h2>
+              <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
+                Ticker-tagged fundamental theses, earnings reviews, and valuation debates.
+              </p>
             </div>
-          </Card>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+              <Link href="/community" className="btn btn-sm btn-primary" style={{ textDecoration: 'none' }}>
+                Join Forum ({(forumQ.data || []).length > 0 ? '30+ threads' : 'Open'}) →
+              </Link>
+            </div>
+          </div>
+          {(forumQ.data || []).length === 0 ? (
+            <div className="empty-state" style={{ padding: 20 }}>
+              <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--muted)' }}>
+                Start a fundamental thesis, earnings breakdown, or valuation Q&amp;A.
+              </p>
+              <Link href="/community" className="btn btn-sm btn-primary" style={{ textDecoration: 'none' }}>
+                Open Community Forum →
+              </Link>
+            </div>
+          ) : (
+            <div className="grid-3">
+              {(forumQ.data || []).slice(0, 6).map((t) => {
+                const { theme, motif } = getForumVisualTheme(t.category);
+                return (
+                  <Link
+                    key={t.id}
+                    href={`/community/${t.id}`}
+                    className={`card card-surface feature-card ${theme}`}
+                    style={{ textDecoration: 'none', color: 'inherit' }}
+                  >
+                    <CardMotif kind={motif} />
+                    <div>
+                      <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
+                        <Tag>{t.category}</Tag>
+                        {t.symbol && <span className="mono" style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>${t.symbol}</span>}
+                      </div>
+                      <h3 className="serif-title" style={{ margin: 0, fontSize: 16, lineHeight: 1.35 }}>{t.title}</h3>
+                    </div>
+                    <div className="mono" style={{ fontSize: 12, color: 'var(--muted)', display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 10 }}>
+                      <span>▲ {t.upvotes} upvotes</span>
+                      <span>{t.reply_count} replies →</span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
         </section>
       </div>
 

@@ -50,6 +50,17 @@ export default function ForumThreadPage() {
     },
   });
 
+  const sym = q.data?.thread?.symbol;
+  const stockQ = useQuery({
+    queryKey: ['forum-thread-stock', sym],
+    enabled: Boolean(sym),
+    queryFn: async () => {
+      const r = await fetch(`/api/v1/companies/${encodeURIComponent(sym!)}`);
+      if (!r.ok) return null;
+      return r.json() as Promise<{ company?: { current_price?: number; market_cap?: number; name?: string }; ttmRatios?: { pe_ratio?: number; roe?: number } }>;
+    },
+  });
+
   const handleReply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token || !replyBody.trim()) return;
@@ -121,6 +132,28 @@ export default function ForumThreadPage() {
       </Link>
 
       <div style={{ marginTop: 12 }}>
+        {sym && stockQ.data?.company && (
+          <Card surface className="section-gap" >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
+                <strong className="mono" style={{ color: 'var(--accent)' }}>${sym}</strong>
+                <span>{stockQ.data.company.name}</span>
+                {stockQ.data.company.current_price != null && (
+                  <span className="mono">Price: <strong>₹{Number(stockQ.data.company.current_price).toLocaleString('en-IN')}</strong></span>
+                )}
+                {stockQ.data.ttmRatios?.pe_ratio != null && (
+                  <span className="mono">P/E: <strong>{Number(stockQ.data.ttmRatios.pe_ratio).toFixed(1)}</strong></span>
+                )}
+                {stockQ.data.ttmRatios?.roe != null && (
+                  <span className="mono">ROE: <strong>{Number(stockQ.data.ttmRatios.roe).toFixed(1)}%</strong></span>
+                )}
+              </div>
+              <Link href={`/company/${sym}`} className="link-accent" style={{ fontSize: 12 }}>
+                Open Company Terminal →
+              </Link>
+            </div>
+          </Card>
+        )}
         <Card>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
             <div>

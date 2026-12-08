@@ -2,9 +2,21 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Banner, Card, Tag } from '@/components/Primitives';
+import { Banner, Card, PageHeroBand, Tag } from '@/components/Primitives';
+import type { CardTheme, MotifKind } from '@/lib/visualThemes';
 
-const PLANS = [
+const PLANS: Array<{
+  id: string;
+  name: string;
+  price: string;
+  desc: string;
+  features: string[];
+  cta: string;
+  href: string;
+  paid: boolean;
+  theme: CardTheme;
+  motif: MotifKind;
+}> = [
   {
     id: 'free',
     name: 'Free Account',
@@ -19,6 +31,8 @@ const PLANS = [
     cta: 'Browse equities',
     href: '/companies',
     paid: false,
+    theme: 'card-theme-emerald',
+    motif: 'filter',
   },
   {
     id: 'pro_monthly',
@@ -34,6 +48,8 @@ const PLANS = [
     cta: 'Upgrade to Pro',
     href: '/login',
     paid: true,
+    theme: 'card-theme-sapphire',
+    motif: 'shield',
   },
   {
     id: 'institutional_annual',
@@ -49,6 +65,8 @@ const PLANS = [
     cta: 'Get Quant API Access',
     href: '/account',
     paid: true,
+    theme: 'card-theme-gold',
+    motif: 'vault',
   },
 ];
 
@@ -87,11 +105,13 @@ export default function PricingPage() {
   };
 
   return (
-    <div className="container" style={{ paddingTop: 32, paddingBottom: 48 }}>
-      <h1 className="serif-title" style={{ fontSize: 32, margin: '0 0 8px' }}>Plans &amp; Entitlements</h1>
-      <p style={{ color: 'var(--muted)', margin: '0 0 20px' }}>
-        Transparent tier limits defined in <code>config/entitlements.yaml</code> and enforced server-side.
-      </p>
+    <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
+      <PageHeroBand
+        title="Plans & Entitlements"
+        subtitle="Transparent tier limits defined in config/entitlements.yaml and enforced server-side."
+        pills={['Free Forever', 'Pro Research', 'Quant API Keys']}
+        motif="vault"
+      />
 
       <div style={{ marginBottom: 20 }}>
         <Banner tone={billingEnabled ? 'info' : 'warn'}>
@@ -113,7 +133,7 @@ export default function PricingPage() {
 
       <div className="grid-3">
         {PLANS.map((plan) => (
-          <Card key={plan.id} surface className="pricing-card">
+          <Card key={plan.id} surface theme={plan.theme} motif={plan.motif} className="pricing-card">
             <div>
               <Tag>{plan.name}</Tag>
               <div className="mono" style={{ fontSize: 24, fontWeight: 700, margin: '10px 0 6px' }}>{plan.price}</div>

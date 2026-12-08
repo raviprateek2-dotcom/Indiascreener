@@ -4,7 +4,8 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { RESEARCH_ARTICLES, type ResearchArticle } from '@/content/articles';
-import { Card, Skeleton, Tag } from '@/components/Primitives';
+import { Card, PageHeroBand, Skeleton, Tag } from '@/components/Primitives';
+import { getArticleVisualTheme } from '@/lib/visualThemes';
 
 const CATS = ['All', 'Daily Market Mood', 'Sector Playbooks', 'Forensics', 'Valuation', 'Technicals', 'Platform Guides'] as const;
 
@@ -43,16 +44,16 @@ export default function BlogIndexPage() {
   );
 
   return (
-    <div className="container" style={{ paddingTop: 32, paddingBottom: 48 }}>
-      <h1 className="serif-title" style={{ fontSize: 32, margin: '0 0 8px' }}>
-        Research Articles &amp; Daily Market Mood ({allArticles.length})
-      </h1>
-      <p style={{ color: 'var(--muted)', margin: '0 0 18px' }}>
-        25+ pictorial equity research playbooks plus an automated daily Market Mood brief driven by live NSE/BSE breadth &amp; sector medians.
-      </p>
+    <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
+      <PageHeroBand
+        title={`Research Articles & Daily Market Mood (${allArticles.length})`}
+        subtitle="25+ pictorial equity research playbooks plus an automated daily Market Mood brief driven by live NSE/BSE breadth & sector medians."
+        pills={['25+ Playbooks', 'Daily Market Mood', 'SEBI Educational']}
+        motif="pulse"
+      />
 
       {dailyMood && (
-        <Card surface className="section-gap">
+        <Card surface theme="card-theme-emerald" motif="pulse" className="section-gap">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
             <div style={{ flex: '1 1 520px' }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
@@ -91,27 +92,32 @@ export default function BlogIndexPage() {
         <Skeleton height={240} />
       ) : (
         <div className="grid-2">
-          {items.map((art) => (
-            <Card key={art.slug} surface>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                <Tag tone={art.isDailyMood ? 'good' : 'neutral'}>{art.category}</Tag>
-                <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
-                  {art.readTime} · {art.publishedAt}
-                </span>
+          {items.map((art) => {
+            const { theme, motif } = getArticleVisualTheme(art.category);
+            return (
+            <Card key={art.slug} surface theme={theme} motif={motif}>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                  <Tag tone={art.isDailyMood ? 'good' : 'neutral'}>{art.category}</Tag>
+                  <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
+                    {art.readTime} · {art.publishedAt}
+                  </span>
+                </div>
+                <h2 className="serif-title" style={{ margin: '0 0 8px', fontSize: 19, lineHeight: 1.3 }}>
+                  <Link href={`/blog/${art.slug}`} style={{ color: 'inherit', textDecoration: 'none' }}>
+                    {art.title}
+                  </Link>
+                </h2>
+                <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.55 }}>
+                  {art.summary}
+                </p>
               </div>
-              <h2 className="serif-title" style={{ margin: '0 0 8px', fontSize: 19, lineHeight: 1.3 }}>
-                <Link href={`/blog/${art.slug}`} style={{ color: 'inherit', textDecoration: 'none' }}>
-                  {art.title}
-                </Link>
-              </h2>
-              <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 12px', lineHeight: 1.55 }}>
-                {art.summary}
-              </p>
-              <Link href={`/blog/${art.slug}`} style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)', textDecoration: 'none' }}>
+              <Link href={`/blog/${art.slug}`} className="link-accent" style={{ fontSize: 13 }}>
                 Read Pictorial Guide →
               </Link>
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

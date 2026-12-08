@@ -6,7 +6,8 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAppSettings } from '@/components/Providers';
 import { formatNumber } from '@/lib/format';
-import { Card, ErrorState, SearchBox, Skeleton, Tag } from '@/components/Primitives';
+import { Card, CardMotif, ErrorState, SearchBox, Skeleton, Tag } from '@/components/Primitives';
+import { getSectorVisualTheme } from '@/lib/visualThemes';
 
 const TOOLS = [
   { title: 'Formula Screener', desc: 'Query 4,900+ companies with AST-validated financial formulas.', href: '/screens', cta: 'Run a screen →', theme: 'card-theme-emerald', motif: 'filter' },
@@ -18,42 +19,6 @@ const TOOLS = [
   { title: 'Bulk & Block Deals', desc: 'Track exchange-reported large trades with client names and prices.', href: '/markets', cta: 'View deals →', theme: 'card-theme-magenta', motif: 'bolt' },
   { title: 'Excel & CSV Export', desc: 'Download 5-tab financial models and underlying chart data.', href: '/companies', cta: 'Browse equities →', theme: 'card-theme-gold', motif: 'grid' },
 ];
-
-function getSectorThemeAndMotif(sector: string): { theme: string; motif: string } {
-  const s = sector.toLowerCase();
-  if (s.includes('financ')) return { theme: 'card-theme-sapphire', motif: 'vault' };
-  if (s.includes('energy') || s.includes('power')) return { theme: 'card-theme-amber', motif: 'bolt' };
-  if (s.includes('infra') || s.includes('capital')) return { theme: 'card-theme-gold', motif: 'layers' };
-  if (s.includes('tech') || s.includes('it')) return { theme: 'card-theme-cyan', motif: 'chip' };
-  if (s.includes('consumer') || s.includes('retail')) return { theme: 'card-theme-magenta', motif: 'pie' };
-  if (s.includes('health') || s.includes('pharma')) return { theme: 'card-theme-emerald', motif: 'pulse' };
-  if (s.includes('auto')) return { theme: 'card-theme-crimson', motif: 'trend' };
-  if (s.includes('media') || s.includes('telecom')) return { theme: 'card-theme-violet', motif: 'signal' };
-  if (s.includes('metal') || s.includes('mining')) return { theme: 'card-theme-gold', motif: 'shield' };
-  if (s.includes('chemical')) return { theme: 'card-theme-emerald', motif: 'filter' };
-  if (s.includes('textile')) return { theme: 'card-theme-magenta', motif: 'grid' };
-  if (s.includes('logistic')) return { theme: 'card-theme-cyan', motif: 'trend' };
-  return { theme: 'card-theme-sapphire', motif: 'layers' };
-}
-
-function CardMotif({ kind }: { kind: string }) {
-  return (
-    <svg className="feature-card-motif" viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-      {kind === 'filter' && <path d="M10 16h44L38 34v14l-12 6V34L10 16z" strokeLinejoin="round" />}
-      {kind === 'shield' && <path d="M32 8l20 8v14c0 13-8.5 22-20 26-11.5-4-20-13-20-26V16l20-8z" />}
-      {kind === 'trend' && <><path d="M10 46l14-14 10 8 20-22" strokeLinecap="round" strokeLinejoin="round" /><path d="M42 18h12v12" strokeLinecap="round" strokeLinejoin="round" /></>}
-      {kind === 'layers' && <><path d="M32 10l22 11-22 11-22-11 22-11z" /><path d="M10 33l22 11 22-11M10 44l22 11 22-11" /></>}
-      {kind === 'pie' && <><circle cx="32" cy="32" r="20" /><path d="M32 12v20h20" /></>}
-      {kind === 'table' && <><rect x="10" y="14" width="44" height="36" rx="4" /><path d="M10 26h44M26 26v24M40 26v24" /></>}
-      {kind === 'bolt' && <path d="M36 8L16 36h14l-4 20 22-28H34l2-20z" strokeLinejoin="round" />}
-      {kind === 'grid' && <><rect x="12" y="12" width="16" height="16" rx="3" /><rect x="36" y="12" width="16" height="16" rx="3" /><rect x="12" y="36" width="16" height="16" rx="3" /><rect x="36" y="36" width="16" height="16" rx="3" /></>}
-      {kind === 'vault' && <><rect x="12" y="14" width="40" height="36" rx="4" /><circle cx="32" cy="32" r="9" /><path d="M32 23v18M23 32h18" /></>}
-      {kind === 'chip' && <><rect x="18" y="18" width="28" height="28" rx="4" /><path d="M26 10v8M38 10v8M26 46v8M38 46v8M10 26h8M10 38h8M46 26h8M46 38h8" /></>}
-      {kind === 'pulse' && <path d="M8 34h12l6-16 10 28 6-12h14" strokeLinecap="round" strokeLinejoin="round" />}
-      {kind === 'signal' && <><circle cx="32" cy="44" r="4" fill="currentColor" /><path d="M20 34a17 17 0 0124 0M12 24a28 28 0 0140 0" strokeLinecap="round" /></>}
-    </svg>
-  );
-}
 
 const HERO_PILLS = [
   { label: 'TCS', href: '/company/TCS' },
@@ -328,7 +293,7 @@ export default function HomePage() {
           ) : (
             <div className="grid-4">
               {(sectorsQ.data || []).slice(0, 12).map((s) => {
-                const { theme, motif } = getSectorThemeAndMotif(s.sector);
+                const { theme, motif } = getSectorVisualTheme(s.sector);
                 return (
                 <Link
                   key={s.sector}

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { Banner, Card, ErrorState, Skeleton, Tag } from '@/components/Primitives';
+import { Banner, Card, ErrorState, PageHeroBand, Skeleton, Tag } from '@/components/Primitives';
 
 interface ForumThread {
   id: number;
@@ -84,16 +84,14 @@ export default function CommunityForumPage() {
   };
 
   return (
-    <div className="container" style={{ paddingTop: 32, paddingBottom: 48 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
-        <div>
-          <h1 className="serif-title" style={{ fontSize: 32, margin: '0 0 6px' }}>
-            Community Research Forum
-          </h1>
-          <p style={{ color: 'var(--muted)', margin: 0 }}>
-            Ticker-tagged fundamental theses, earnings notes, and valuation Q&amp;A.
-          </p>
-        </div>
+    <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
+      <PageHeroBand
+        title="Community Research Forum"
+        subtitle="Ticker-tagged fundamental theses, earnings notes, and valuation Q&A."
+        pills={['Fundamental Theses', 'Earnings Breakdown', 'SEBI Non-Advisory']}
+        motif="signal"
+      />
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 14 }}>
         {token ? (
           <button type="button" className="btn btn-primary" onClick={() => setShowForm((v) => !v)}>
             {showForm ? 'Cancel' : '+ New Discussion'}

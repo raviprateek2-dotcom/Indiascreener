@@ -12,9 +12,75 @@ import {
 import { api } from '@/lib/api';
 import { buildCsv, formatSignedDelta } from '@/lib/format';
 import { normalizeSearchQuery } from '@/lib/screenerHelpers';
+import type { CardTheme, MotifKind } from '@/lib/visualThemes';
 
-export function Card({ children, surface = false, className = '', id }: { children: React.ReactNode; surface?: boolean; className?: string; id?: string }) {
-  return <div id={id} className={`card ${surface ? 'card-surface' : ''} ${className}`}>{children}</div>;
+export function CardMotif({ kind }: { kind: MotifKind | string }) {
+  return (
+    <svg className="feature-card-motif" viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+      {kind === 'filter' && <path d="M10 16h44L38 34v14l-12 6V34L10 16z" strokeLinejoin="round" />}
+      {kind === 'shield' && <path d="M32 8l20 8v14c0 13-8.5 22-20 26-11.5-4-20-13-20-26V16l20-8z" />}
+      {kind === 'trend' && <><path d="M10 46l14-14 10 8 20-22" strokeLinecap="round" strokeLinejoin="round" /><path d="M42 18h12v12" strokeLinecap="round" strokeLinejoin="round" /></>}
+      {kind === 'layers' && <><path d="M32 10l22 11-22 11-22-11 22-11z" /><path d="M10 33l22 11 22-11M10 44l22 11 22-11" /></>}
+      {kind === 'pie' && <><circle cx="32" cy="32" r="20" /><path d="M32 12v20h20" /></>}
+      {kind === 'table' && <><rect x="10" y="14" width="44" height="36" rx="4" /><path d="M10 26h44M26 26v24M40 26v24" /></>}
+      {kind === 'bolt' && <path d="M36 8L16 36h14l-4 20 22-28H34l2-20z" strokeLinejoin="round" />}
+      {kind === 'grid' && <><rect x="12" y="12" width="16" height="16" rx="3" /><rect x="36" y="12" width="16" height="16" rx="3" /><rect x="12" y="36" width="16" height="16" rx="3" /><rect x="36" y="36" width="16" height="16" rx="3" /></>}
+      {kind === 'vault' && <><rect x="12" y="14" width="40" height="36" rx="4" /><circle cx="32" cy="32" r="9" /><path d="M32 23v18M23 32h18" /></>}
+      {kind === 'chip' && <><rect x="18" y="18" width="28" height="28" rx="4" /><path d="M26 10v8M38 10v8M26 46v8M38 46v8M10 26h8M10 38h8M46 26h8M46 38h8" /></>}
+      {kind === 'pulse' && <path d="M8 34h12l6-16 10 28 6-12h14" strokeLinecap="round" strokeLinejoin="round" />}
+      {kind === 'signal' && <><circle cx="32" cy="44" r="4" fill="currentColor" /><path d="M20 34a17 17 0 0124 0M12 24a28 28 0 0140 0" strokeLinecap="round" /></>}
+    </svg>
+  );
+}
+
+export function PageHeroBand({
+  title,
+  subtitle,
+  pills = [],
+  motif = 'layers',
+}: {
+  title: string;
+  subtitle: string;
+  pills?: string[];
+  motif?: MotifKind;
+}) {
+  return (
+    <section className="page-hero-band">
+      <CardMotif kind={motif} />
+      <h1 className="serif-title">{title}</h1>
+      <p>{subtitle}</p>
+      {pills.length > 0 && (
+        <div className="page-hero-pills">
+          {pills.map((p) => (
+            <span key={p} className="page-hero-pill">{p}</span>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function Card({
+  children,
+  surface = false,
+  className = '',
+  id,
+  theme,
+  motif,
+}: {
+  children: React.ReactNode;
+  surface?: boolean;
+  className?: string;
+  id?: string;
+  theme?: CardTheme;
+  motif?: MotifKind;
+}) {
+  return (
+    <div id={id} className={`card ${surface ? 'card-surface' : ''} ${theme ? `feature-card ${theme}` : ''} ${className}`}>
+      {motif && <CardMotif kind={motif} />}
+      {children}
+    </div>
+  );
 }
 
 export function Tag({ children, tone, title }: { children: React.ReactNode; tone?: string; title?: string }) {
@@ -58,7 +124,7 @@ export function MetricTile({
 }) {
   const d = delta !== undefined ? formatSignedDelta(delta) : null;
   return (
-    <div className="card card-surface metric-tile" style={{ padding: 14 }}>
+    <div className="card card-surface metric-tile metric-tile-sheen" style={{ padding: 14 }}>
       <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 4 }}>{label}</div>
       <div className="mono" style={{ fontSize: 20, fontWeight: 700, display: 'flex', gap: 8, alignItems: 'baseline' }}>
         <span>{value}</span>

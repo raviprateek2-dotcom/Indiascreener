@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { useAppSettings } from '@/components/Providers';
-import { Card, EmptyState, Skeleton } from '@/components/Primitives';
+import { Card, EmptyState, PageHeroBand, Skeleton } from '@/components/Primitives';
 import { formatNumber } from '@/lib/format';
 
 export default function WatchlistPage() {
@@ -77,9 +77,13 @@ export default function WatchlistPage() {
   };
 
   return (
-    <div className="container" style={{ paddingTop: 32, paddingBottom: 48 }}>
-      <h1 className="serif-title" style={{ fontSize: 32, margin: '0 0 8px' }}>My Watchlists</h1>
-      <p style={{ color: 'var(--muted)', margin: '0 0 20px' }}>Track NSE/BSE equities with live EOD prices, P/E, ROE, and ROCE.</p>
+    <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
+      <PageHeroBand
+        title="My Watchlists"
+        subtitle="Track NSE/BSE equities with live EOD prices, P/E, ROE, and ROCE."
+        pills={['Synced EOD', 'Custom Notes', 'Alert Ready']}
+        motif="pie"
+      />
 
       {!token ? (
         localSymbols.length > 0 ? (

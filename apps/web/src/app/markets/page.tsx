@@ -6,7 +6,8 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAppSettings } from '@/components/Providers';
 import { formatNumber } from '@/lib/format';
-import { Card, DataTable, ErrorState, Skeleton, Tag } from '@/components/Primitives';
+import { Card, DataTable, ErrorState, PageHeroBand, Skeleton, Tag } from '@/components/Primitives';
+import { getSectorVisualTheme } from '@/lib/visualThemes';
 
 function normalizeClientName(name: string): string {
   return name.replace(/\s+\.\s*/g, '. ').replace(/\s+/g, ' ').trim();
@@ -57,9 +58,13 @@ export default function MarketsPage() {
   );
 
   return (
-    <div className="container" style={{ paddingTop: 32, paddingBottom: 48 }}>
-      <h1 className="serif-title" style={{ fontSize: 32, margin: '0 0 8px' }}>Markets: Sectors, Disclosures &amp; Bulk Deals</h1>
-      <p style={{ color: 'var(--muted)', margin: '0 0 18px' }}>Sector valuation snapshot, dated end-of-day filings, and exchange bulk/block deals.</p>
+    <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
+      <PageHeroBand
+        title="Markets: Sectors, Disclosures & Bulk Deals"
+        subtitle="Sector valuation snapshot, dated end-of-day filings, and exchange bulk/block deals."
+        pills={['NSE / BSE EOD', 'Bulk & Block Deals', 'Sector Medians']}
+        motif="bolt"
+      />
 
       {sectorsQ.data && sectorsQ.data.length > 0 && (
         <section className="section-gap">
@@ -70,8 +75,10 @@ export default function MarketsPage() {
             </Link>
           </div>
           <div className="grid-3">
-            {sectorsQ.data.slice(0, 6).map((sec) => (
-              <Card key={sec.sector} surface>
+            {sectorsQ.data.slice(0, 6).map((sec) => {
+              const { theme, motif } = getSectorVisualTheme(sec.sector);
+              return (
+              <Card key={sec.sector} surface theme={theme} motif={motif}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
                   <strong style={{ fontSize: 14 }}>{sec.sector}</strong>
                   <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{sec.company_count} cos</span>
@@ -90,7 +97,8 @@ export default function MarketsPage() {
                   </div>
                 )}
               </Card>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}

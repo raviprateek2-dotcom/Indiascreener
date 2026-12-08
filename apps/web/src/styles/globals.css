@@ -314,6 +314,7 @@ main .utility-link:hover { opacity: 0.85; }
 @media (max-width: 1024px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .grid-4 { grid-template-columns: 1fr; } }
 .tool-card { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; height: 100%; }
+/* Unified CSS-Variable Frosted Jewel Card Backgrounds */
 .feature-card {
   position: relative;
   overflow: hidden;
@@ -324,11 +325,12 @@ main .utility-link:hover { opacity: 0.85; }
   flex-direction: column;
   justify-content: space-between;
   gap: 12px;
+  background-image: linear-gradient(135deg, var(--card-g1, rgba(236, 253, 245, 0.90)) 0%, var(--card-g2, rgba(167, 243, 208, 0.78)) 55%, var(--card-g3, rgba(110, 231, 183, 0.82)) 100%), var(--card-photo, url('/assets/sector-watermark.jpg'));
   background-size: 118% auto;
   background-position: center;
-  border: 1px solid rgba(15, 118, 110, 0.22);
+  border: 1px solid var(--card-border, rgba(15, 118, 110, 0.24));
   box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.75);
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 240ms ease, background-position 420ms ease;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 240ms ease;
 }
 .feature-card::after {
   content: '';
@@ -365,11 +367,10 @@ main .utility-link:hover { opacity: 0.85; }
 .feature-card:hover {
   transform: translateY(-5px);
   border-color: var(--accent);
-  background-position: 56% 44%;
   box-shadow: 0 16px 32px rgba(15, 118, 110, 0.18), 0 0 0 1px rgba(45, 212, 191, 0.25);
 }
 [data-theme="dark"] .feature-card {
-  border-color: rgba(148, 163, 184, 0.24);
+  border-color: var(--card-border, rgba(148, 163, 184, 0.24));
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 [data-theme="dark"] .feature-card::after {
@@ -379,64 +380,92 @@ main .utility-link:hover { opacity: 0.85; }
   box-shadow: 0 16px 34px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(45, 212, 191, 0.4);
 }
 
-/* Semantic Colourful Card Backgrounds (High-Contrast Frosted Jewel Blends) */
 .card-theme-emerald {
-  background-image: linear-gradient(135deg, rgba(236, 253, 245, 0.90) 0%, rgba(167, 243, 208, 0.78) 55%, rgba(110, 231, 183, 0.82) 100%), url('/assets/sector-watermark.jpg');
-  color: #064E3B;
+  --card-g1: rgba(236, 253, 245, 0.90); --card-g2: rgba(167, 243, 208, 0.78); --card-g3: rgba(110, 231, 183, 0.82);
+  --card-photo: url('/assets/sector-watermark.jpg'); --card-border: rgba(15, 118, 110, 0.24);
 }
 .card-theme-crimson {
-  background-image: linear-gradient(135deg, rgba(255, 241, 242, 0.90) 0%, rgba(254, 205, 211, 0.78) 55%, rgba(253, 164, 175, 0.82) 100%), url('/assets/filings-watermark.jpg');
-  border-color: rgba(225, 29, 72, 0.25);
+  --card-g1: rgba(255, 241, 242, 0.90); --card-g2: rgba(254, 205, 211, 0.78); --card-g3: rgba(253, 164, 175, 0.82);
+  --card-photo: url('/assets/filings-watermark.jpg'); --card-border: rgba(225, 29, 72, 0.25);
 }
 .card-theme-sapphire {
-  background-image: linear-gradient(135deg, rgba(239, 246, 255, 0.92) 0%, rgba(219, 234, 254, 0.84) 55%, rgba(191, 219, 254, 0.88) 100%), url('/assets/hero-market-bg.jpg');
-  border-color: rgba(37, 99, 235, 0.25);
+  --card-g1: rgba(239, 246, 255, 0.92); --card-g2: rgba(219, 234, 254, 0.84); --card-g3: rgba(191, 219, 254, 0.88);
+  --card-photo: url('/assets/hero-market-bg.jpg'); --card-border: rgba(37, 99, 235, 0.25);
 }
 .card-theme-violet {
-  background-image: linear-gradient(135deg, rgba(245, 243, 255, 0.92) 0%, rgba(237, 233, 254, 0.84) 55%, rgba(221, 214, 254, 0.88) 100%), url('/assets/promise-band-bg.jpg');
-  border-color: rgba(124, 58, 237, 0.25);
+  --card-g1: rgba(245, 243, 255, 0.92); --card-g2: rgba(237, 233, 254, 0.84); --card-g3: rgba(221, 214, 254, 0.88);
+  --card-photo: url('/assets/promise-band-bg.jpg'); --card-border: rgba(124, 58, 237, 0.25);
 }
 .card-theme-amber {
-  background-image: linear-gradient(135deg, rgba(255, 251, 235, 0.90) 0%, rgba(254, 243, 199, 0.80) 55%, rgba(253, 230, 138, 0.84) 100%), url('/assets/filings-watermark.jpg');
-  border-color: rgba(217, 119, 6, 0.26);
+  --card-g1: rgba(255, 251, 235, 0.90); --card-g2: rgba(254, 243, 199, 0.80); --card-g3: rgba(253, 230, 138, 0.84);
+  --card-photo: url('/assets/filings-watermark.jpg'); --card-border: rgba(217, 119, 6, 0.26);
 }
 .card-theme-cyan {
-  background-image: linear-gradient(135deg, rgba(236, 254, 255, 0.90) 0%, rgba(207, 250, 254, 0.80) 55%, rgba(165, 243, 252, 0.84) 100%), url('/assets/sector-watermark.jpg');
-  border-color: rgba(8, 145, 178, 0.25);
+  --card-g1: rgba(236, 254, 255, 0.90); --card-g2: rgba(207, 250, 254, 0.80); --card-g3: rgba(165, 243, 252, 0.84);
+  --card-photo: url('/assets/sector-watermark.jpg'); --card-border: rgba(8, 145, 178, 0.25);
 }
 .card-theme-magenta {
-  background-image: linear-gradient(135deg, rgba(253, 242, 248, 0.92) 0%, rgba(252, 231, 243, 0.84) 55%, rgba(251, 207, 232, 0.88) 100%), url('/assets/promise-band-bg.jpg');
-  border-color: rgba(219, 39, 119, 0.25);
+  --card-g1: rgba(253, 242, 248, 0.92); --card-g2: rgba(252, 231, 243, 0.84); --card-g3: rgba(251, 207, 232, 0.88);
+  --card-photo: url('/assets/promise-band-bg.jpg'); --card-border: rgba(219, 39, 119, 0.25);
 }
 .card-theme-gold {
-  background-image: linear-gradient(135deg, rgba(255, 247, 237, 0.92) 0%, rgba(254, 235, 200, 0.84) 55%, rgba(254, 215, 170, 0.88) 100%), url('/assets/hero-market-bg.jpg');
-  border-color: rgba(234, 88, 12, 0.25);
+  --card-g1: rgba(255, 247, 237, 0.92); --card-g2: rgba(254, 235, 200, 0.84); --card-g3: rgba(254, 215, 170, 0.88);
+  --card-photo: url('/assets/hero-market-bg.jpg'); --card-border: rgba(234, 88, 12, 0.25);
 }
 
 [data-theme="dark"] .card-theme-emerald {
-  background-image: linear-gradient(135deg, rgba(6, 78, 59, 0.88) 0%, rgba(17, 26, 46, 0.90) 55%, rgba(6, 95, 70, 0.86) 100%), url('/assets/sector-watermark.jpg');
-  color: var(--text);
+  --card-g1: rgba(6, 78, 59, 0.88); --card-g2: rgba(17, 26, 46, 0.90); --card-g3: rgba(6, 95, 70, 0.86);
 }
 [data-theme="dark"] .card-theme-crimson {
-  background-image: linear-gradient(135deg, rgba(136, 19, 55, 0.84) 0%, rgba(17, 26, 46, 0.90) 55%, rgba(159, 18, 57, 0.84) 100%), url('/assets/filings-watermark.jpg');
+  --card-g1: rgba(136, 19, 55, 0.84); --card-g2: rgba(17, 26, 46, 0.90); --card-g3: rgba(159, 18, 57, 0.84);
 }
 [data-theme="dark"] .card-theme-sapphire {
-  background-image: linear-gradient(135deg, rgba(30, 58, 138, 0.84) 0%, rgba(17, 26, 46, 0.90) 55%, rgba(29, 78, 216, 0.82) 100%), url('/assets/hero-market-bg.jpg');
+  --card-g1: rgba(30, 58, 138, 0.84); --card-g2: rgba(17, 26, 46, 0.90); --card-g3: rgba(29, 78, 216, 0.82);
 }
 [data-theme="dark"] .card-theme-violet {
-  background-image: linear-gradient(135deg, rgba(76, 29, 149, 0.84) 0%, rgba(17, 26, 46, 0.90) 55%, rgba(91, 33, 182, 0.82) 100%), url('/assets/promise-band-bg.jpg');
+  --card-g1: rgba(76, 29, 149, 0.84); --card-g2: rgba(17, 26, 46, 0.90); --card-g3: rgba(91, 33, 182, 0.82);
 }
 [data-theme="dark"] .card-theme-amber {
-  background-image: linear-gradient(135deg, rgba(120, 53, 15, 0.84) 0%, rgba(17, 26, 46, 0.90) 55%, rgba(146, 64, 14, 0.84) 100%), url('/assets/filings-watermark.jpg');
+  --card-g1: rgba(120, 53, 15, 0.84); --card-g2: rgba(17, 26, 46, 0.90); --card-g3: rgba(146, 64, 14, 0.84);
 }
 [data-theme="dark"] .card-theme-cyan {
-  background-image: linear-gradient(135deg, rgba(22, 78, 99, 0.86) 0%, rgba(17, 26, 46, 0.90) 55%, rgba(14, 116, 144, 0.84) 100%), url('/assets/sector-watermark.jpg');
+  --card-g1: rgba(22, 78, 99, 0.86); --card-g2: rgba(17, 26, 46, 0.90); --card-g3: rgba(14, 116, 144, 0.84);
 }
 [data-theme="dark"] .card-theme-magenta {
-  background-image: linear-gradient(135deg, rgba(131, 24, 67, 0.84) 0%, rgba(17, 26, 46, 0.90) 55%, rgba(157, 23, 77, 0.82) 100%), url('/assets/promise-band-bg.jpg');
+  --card-g1: rgba(131, 24, 67, 0.84); --card-g2: rgba(17, 26, 46, 0.90); --card-g3: rgba(157, 23, 77, 0.82);
 }
 [data-theme="dark"] .card-theme-gold {
-  background-image: linear-gradient(135deg, rgba(124, 45, 18, 0.84) 0%, rgba(17, 26, 46, 0.90) 55%, rgba(154, 52, 18, 0.82) 100%), url('/assets/hero-market-bg.jpg');
+  --card-g1: rgba(124, 45, 18, 0.84); --card-g2: rgba(17, 26, 46, 0.90); --card-g3: rgba(154, 52, 18, 0.82);
+}
+
+/* Hub Page Emerald Header Band & Verdict Sheen */
+.page-hero-band {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  padding: 28px 28px;
+  margin-bottom: 24px;
+  color: #FFFFFF;
+  background: linear-gradient(125deg, rgba(11, 18, 32, 0.92) 0%, rgba(15, 118, 110, 0.84) 100%), url('/assets/promise-band-bg.jpg') center / 114% auto no-repeat;
+  border: 1px solid rgba(45, 212, 191, 0.32);
+  animation: emeraldPatternDrift 26s ease-in-out infinite alternate;
+}
+.page-hero-band h1 { color: #FFFFFF; margin: 0 0 6px; font-size: clamp(24px, 3.2vw, 32px); }
+.page-hero-band p { color: #E2E8F0; margin: 0; max-width: 720px; font-size: 14px; }
+.page-hero-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.page-hero-pill {
+  padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  background: rgba(11, 18, 32, 0.50); color: #99F6E4; border: 1px solid rgba(45, 212, 191, 0.30);
+}
+.metric-tile-sheen {
+  position: relative;
+  overflow: hidden;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+.metric-tile-sheen:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: 0 8px 20px rgba(15, 118, 110, 0.12);
 }
 .link-accent { color: var(--accent); text-decoration: none; font-weight: 600; }
 .link-accent:hover { text-decoration: underline; }
@@ -515,11 +544,14 @@ main .utility-link:hover { opacity: 0.85; }
 .btn-chip.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 
 .company-hero-card {
-  background: var(--bg);
+  background:
+    radial-gradient(circle at 92% 14%, color-mix(in srgb, var(--company-accent, var(--accent)) 14%, transparent) 0%, transparent 55%),
+    var(--bg);
   border: 1px solid var(--border);
+  border-top: 3px solid var(--company-accent, var(--accent));
   border-radius: var(--radius-card);
   padding: 22px 24px;
-  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
 }
 .verdict-strip-card {
   background: linear-gradient(135deg, var(--accent-tint) 0%, var(--surface) 100%);
@@ -529,7 +561,19 @@ main .utility-link:hover { opacity: 0.85; }
 }
 .verdict-strip-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .verdict-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
-.verdict-tile { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; min-width: 0; }
+.verdict-tile {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  min-width: 0;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.verdict-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--company-accent, var(--accent));
+  box-shadow: 0 6px 16px rgba(15, 118, 110, 0.10);
+}
 .verdict-label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 .verdict-val { font-size: 15px; font-weight: 800; margin-top: 3px; }
 .verdict-sub { font-size: 12px; color: var(--text-secondary); margin-top: 3px; }

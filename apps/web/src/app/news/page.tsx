@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { Card, ErrorState, Skeleton, Tag } from '@/components/Primitives';
+import { Card, ErrorState, PageHeroBand, Skeleton, Tag } from '@/components/Primitives';
 
 interface NewsItem {
   id: number;
@@ -50,13 +50,13 @@ export default function NewsPage() {
   }, [newsQ.data, query]);
 
   return (
-    <div className="container" style={{ paddingTop: 32, paddingBottom: 48 }}>
-      <h1 className="serif-title" style={{ fontSize: 32, margin: '0 0 8px' }}>
-        Indian Equity News &amp; Company Updates
-      </h1>
-      <p style={{ color: 'var(--muted)', margin: '0 0 18px' }}>
-        Curated market and company-specific news indexed separately from statutory NSE/BSE filings.
-      </p>
+    <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
+      <PageHeroBand
+        title="Indian Equity News & Company Updates"
+        subtitle="Curated market and company-specific news indexed separately from statutory NSE/BSE filings."
+        pills={['Earnings', 'Corporate Actions', 'Market & Macro']}
+        motif="trend"
+      />
 
       <Card className="section-gap">
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>

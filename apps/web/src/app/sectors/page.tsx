@@ -4,7 +4,8 @@ import React from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { useAppSettings } from '@/components/Providers';
-import { Card, ChartFrame, ErrorState, Skeleton } from '@/components/Primitives';
+import { Card, CardMotif, ChartFrame, ErrorState, PageHeroBand, Skeleton } from '@/components/Primitives';
+import { getSectorVisualTheme } from '@/lib/visualThemes';
 import { formatCurrencyCr } from '@/lib/format';
 
 interface SectorRow {
@@ -42,13 +43,13 @@ export default function SectorsPage() {
   const rows = sectorsQ.data || [];
 
   return (
-    <div className="container" style={{ paddingTop: 32, paddingBottom: 48 }}>
-      <h1 className="serif-title" style={{ fontSize: 32, margin: '0 0 8px' }}>
-        Sectoral Heatmaps &amp; Valuation Study
-      </h1>
-      <p style={{ color: 'var(--muted)', margin: '0 0 20px' }}>
-        Outlier-filtered sector medians (`PERCENTILE_CONT(0.5)`) sized by Market Cap share and shaded by Median ROE.
-      </p>
+    <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
+      <PageHeroBand
+        title="Sectoral Heatmaps & Valuation Study"
+        subtitle="Outlier-filtered sector medians (PERCENTILE_CONT(0.5)) sized by Market Cap share and shaded by Median ROE."
+        pills={['13 Canonical Sectors', 'Outlier-Filtered Medians', 'CSV Export']}
+        motif="layers"
+      />
 
       {sectorsQ.isLoading ? (
         <Skeleton height={340} />
@@ -79,25 +80,22 @@ export default function SectorsPage() {
                 const roe = sec.median_roe != null ? Number(sec.median_roe) : null;
                 const pe = sec.median_pe != null ? Number(sec.median_pe) : null;
                 const tone = heatColor(roe);
+                const { theme, motif } = getSectorVisualTheme(sec.sector);
                 const flexGrow = Math.max(1, Math.round(sec.mcap_share_pct || 1));
                 return (
                   <Link
                     key={sec.slug}
                     href={`/sectors/${encodeURIComponent(sec.slug)}`}
+                    className={`card feature-card ${theme}`}
                     style={{
-                      flex: `${flexGrow} 1 210px`,
+                      flex: `${flexGrow} 1 220px`,
+                      minHeight: 120,
                       textDecoration: 'none',
                       color: 'inherit',
-                      background: tone.bg,
-                      border: `1.5px solid ${tone.border}`,
-                      borderRadius: 10,
-                      padding: 14,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                      gap: 8,
+                      borderColor: tone.border,
                     }}
                   >
+                    <CardMotif kind={motif} />
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
                       <strong style={{ fontSize: 15 }}>{sec.sector}</strong>
                       <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>

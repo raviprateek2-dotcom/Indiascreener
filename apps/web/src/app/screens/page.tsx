@@ -8,7 +8,8 @@ import { api } from '@/lib/api';
 import { useAppSettings } from '@/components/Providers';
 import { buildCsv, formatNumber } from '@/lib/format';
 import { relaxFormulaThreshold, validateFormulaSyntax } from '@/lib/screenerHelpers';
-import { Card, DataTable, EmptyState, ErrorState, Skeleton, Tag } from '@/components/Primitives';
+import { Card, CardMotif, DataTable, EmptyState, ErrorState, PageHeroBand, Skeleton, Tag } from '@/components/Primitives';
+import { getScreenVisualTheme } from '@/lib/visualThemes';
 
 const DEFAULT_FORMULA = 'Market Capitalization > 5000 AND Return on capital employed > 15';
 const FORMULA_FIELDS = [
@@ -65,11 +66,13 @@ function ScreensInner() {
   };
 
   return (
-    <div className="container" style={{ paddingTop: 32, paddingBottom: 48 }}>
-      <h1 className="serif-title" style={{ fontSize: 32, margin: '0 0 8px' }}>Formula Stock Screener</h1>
-      <p style={{ color: 'var(--muted)', margin: '0 0 20px' }}>
-        URL-first AST screener. Share any query directly via its URL.
-      </p>
+    <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
+      <PageHeroBand
+        title="Formula Stock Screener"
+        subtitle="Query 4,900+ NSE & BSE equities with URL-first AST-validated financial formulas and exact NUMERIC ratios."
+        pills={['4,972 Equities', 'AST Formula Engine', 'CSV Export']}
+        motif="filter"
+      />
 
       <Card className="section-gap">
         <form onSubmit={handleRun} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -126,18 +129,25 @@ function ScreensInner() {
         <section className="section-gap">
           <h2 className="serif-title" style={{ fontSize: 20, marginBottom: 12 }}>Saved Screens</h2>
           <div className="grid-3">
-            {savedQ.data.slice(0, 6).map((s) => (
-              <Link
-                key={s.id}
-                href={`/screens/${s.id}`}
-                className="card card-surface"
-                style={{ textDecoration: 'none', color: 'inherit' }}
-              >
-                <Tag>Saved Screen</Tag>
-                <h3 style={{ margin: '8px 0 4px', fontSize: 15 }}>{s.name}</h3>
-                <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)' }}>{s.description || s.formula}</p>
-              </Link>
-            ))}
+            {savedQ.data.slice(0, 6).map((s) => {
+              const { theme, motif } = getScreenVisualTheme(s.name);
+              return (
+                <Link
+                  key={s.id}
+                  href={`/screens/${s.id}`}
+                  className={`card card-surface feature-card ${theme}`}
+                  style={{ textDecoration: 'none', color: 'inherit' }}
+                >
+                  <CardMotif kind={motif} />
+                  <div>
+                    <Tag>Saved Screen</Tag>
+                    <h3 style={{ margin: '10px 0 6px', fontSize: 16 }}>{s.name}</h3>
+                    <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)' }}>{s.description || s.formula}</p>
+                  </div>
+                  <span className="link-accent" style={{ fontSize: 12 }}>Run screen →</span>
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}

@@ -7,7 +7,7 @@ import { useQueries } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAppSettings } from '@/components/Providers';
 import { formatCurrencyCr, formatNumber } from '@/lib/format';
-import { Card, EmptyState, Skeleton, Tag } from '@/components/Primitives';
+import { Card, EmptyState, PageHeroBand, Skeleton, Tag } from '@/components/Primitives';
 
 const METRIC_ROWS: Array<{
   label: string;
@@ -50,11 +50,13 @@ function CompareInner() {
   const loaded = queries.map((q, i) => ({ sym: symbols[i]!, data: q.data, isLoading: q.isLoading }));
 
   return (
-    <div className="container" style={{ paddingTop: 32, paddingBottom: 48 }}>
-      <h1 className="serif-title" style={{ fontSize: 32, margin: '0 0 8px' }}>Side-by-Side Peer Compare</h1>
-      <p style={{ color: 'var(--muted)', margin: '0 0 16px' }}>
-        Compare 2–4 companies as columns with best and worst values highlighted per metric.
-      </p>
+    <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
+      <PageHeroBand
+        title="Side-by-Side Peer Compare"
+        subtitle="Compare 2–4 companies as columns with best and worst values highlighted per metric."
+        pills={['Up to 4 Equities', 'Best / Worst Highlights', 'Visual Metric Bars']}
+        motif="grid"
+      />
 
       <Card className="section-gap">
         <form

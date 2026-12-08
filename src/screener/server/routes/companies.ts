@@ -672,6 +672,7 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
   const cacheKey = `company:reported-cash-flow:${symbol}:${reportingType}`;
   const cachedData = await cache.get(cacheKey);
   if (cachedData) {
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
     return res.json({ ...cachedData, fromCache: true });
   }
 
@@ -1078,5 +1079,6 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
   // Cache in Redis for 5 minutes
   await cache.set(cacheKey, responsePayload, 300);
 
+  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
   return res.json(responsePayload);
 });

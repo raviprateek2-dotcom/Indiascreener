@@ -78,7 +78,7 @@ function CompareInner() {
             type="text"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            style={{ height: 44, padding: '0 12px', border: '1px solid var(--border-strong)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text)', minWidth: 260 }}
+            style={{ height: 44, padding: '0 12px', border: '1px solid var(--border-strong)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text)', minWidth: 340, flex: '1 1 340px' }}
           />
           <button type="submit" className="btn btn-primary">Compare</button>
         </form>

@@ -6,7 +6,7 @@ export const feedRouter = Router();
 
 // Feed: corporate announcements, quarterly results, insider trades
 feedRouter.get('/', async (req: Request, res: Response) => {
-  const limit = parseInt(req.query.limit as string || '30', 10);
+  const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit || '30'), 10) || 30));
 
   // 1. Fetch recent filings / announcements
   const filingsPromise = pool.query(
@@ -36,6 +36,7 @@ feedRouter.get('/', async (req: Request, res: Response) => {
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
     .slice(0, limit);
 
+  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
   return res.json(combined);
 });
 

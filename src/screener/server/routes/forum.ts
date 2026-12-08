@@ -160,12 +160,29 @@ forumRouter.post('/replies/:id/vote', async (req: Request, res: Response) => {
   const id = parseInt(String(req.params.id || ''), 10);
   if (!Number.isFinite(id) || id <= 0) return res.status(400).json({ error: 'Invalid reply ID' });
 
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS forum_reply_votes (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      reply_id INTEGER NOT NULL REFERENCES forum_replies(id) ON DELETE CASCADE,
+      UNIQUE(user_id, reply_id)
+    )
+  `);
+
+  const existing = await pool.query(`SELECT id FROM forum_reply_votes WHERE user_id = $1 AND reply_id = $2`, [userId, id]);
+  if (existing.rows.length > 0) {
+    await pool.query(`DELETE FROM forum_reply_votes WHERE user_id = $1 AND reply_id = $2`, [userId, id]);
+    const upd = await pool.query(`UPDATE forum_replies SET upvotes = GREATEST(0, upvotes - 1) WHERE id = $1 RETURNING upvotes`, [id]);
+    if (upd.rows.length === 0) return res.status(404).json({ error: 'Reply not found' });
+    return res.json({ voted: false, upvotes: Number(upd.rows[0].upvotes) });
+  }
+  await pool.query(`INSERT INTO forum_reply_votes (user_id, reply_id) VALUES ($1, $2)`, [userId, id]);
   const { rows } = await pool.query(
     `UPDATE forum_replies SET upvotes = upvotes + 1 WHERE id = $1 RETURNING upvotes`,
     [id],
   );
   if (rows.length === 0) return res.status(404).json({ error: 'Reply not found' });
-  return res.json({ upvotes: Number(rows[0].upvotes) });
+  return res.json({ voted: true, upvotes: Number(rows[0].upvotes) });
 });
 
 forumRouter.get('/moderation', async (req: Request, res: Response) => {

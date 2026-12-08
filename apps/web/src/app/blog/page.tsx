@@ -47,8 +47,8 @@ export default function BlogIndexPage() {
     <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
       <PageHeroBand
         title={`Research Articles & Daily Market Mood (${allArticles.length})`}
-        subtitle="25+ pictorial equity research playbooks plus an automated daily Market Mood brief driven by live NSE/BSE breadth & sector medians."
-        pills={['25+ Playbooks', 'Daily Market Mood', 'SEBI Educational']}
+        subtitle="50+ pictorial equity research playbooks plus an automated daily Market Mood brief driven by live NSE/BSE breadth & sector medians."
+        pills={[`${allArticles.length} Playbooks`, 'Daily Market Mood', 'SEBI Educational']}
         motif="pulse"
       />
 

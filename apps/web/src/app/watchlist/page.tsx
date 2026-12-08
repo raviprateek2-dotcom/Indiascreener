@@ -62,10 +62,10 @@ export default function WatchlistPage() {
     e.preventDefault();
     if (!token || !newSymbol.trim()) return;
     setStatusMsg('');
-    const r = await fetch(`/api/v1/watchlists/${watchlistId}/items`, {
+    const r = await fetch(`/api/v1/watchlists/items`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ symbol: newSymbol.trim().toUpperCase() }),
+      body: JSON.stringify({ watchlistId, companySymbol: newSymbol.trim().toUpperCase() }),
     });
     if (r.ok) {
       setNewSymbol('');

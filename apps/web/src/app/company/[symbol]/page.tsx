@@ -1,23 +1,38 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Banner, Card, ErrorState, Skeleton, Tag } from '@/components/Primitives';
-import { OperatingMarginAndDupont, ReverseDcfInteractive } from '@/components/CompanyCharts';
 import { CompanyHero } from '@/components/company/CompanyHero';
 import { CompanySubNav } from '@/components/company/CompanySubNav';
 import { CompanyVerdictStrip } from '@/components/company/CompanyVerdictStrip';
-import { CompanyPriceChart } from '@/components/company/CompanyPriceChart';
 import { CompanyFundamentals } from '@/components/company/CompanyFundamentals';
 import { CompanyPeers } from '@/components/company/CompanyPeers';
 import { CompanyScorecardAndInsights } from '@/components/company/CompanyScorecardAndInsights';
 import { CompanyTechnicals } from '@/components/company/CompanyTechnicals';
 import { CompanyGrowth } from '@/components/company/CompanyGrowth';
-import { CompanyFinancials } from '@/components/company/CompanyFinancials';
 import { CompanyShareholding } from '@/components/company/CompanyShareholding';
 import { CompanyDocumentsAndInfo } from '@/components/company/CompanyDocumentsAndInfo';
+
+const CompanyPriceChart = dynamic(
+  () => import('@/components/company/CompanyPriceChart').then((m) => m.CompanyPriceChart),
+  { ssr: false, loading: () => <Skeleton height={340} /> },
+);
+const CompanyFinancials = dynamic(
+  () => import('@/components/company/CompanyFinancials').then((m) => m.CompanyFinancials),
+  { ssr: false, loading: () => <Skeleton height={300} /> },
+);
+const ReverseDcfInteractive = dynamic(
+  () => import('@/components/CompanyCharts').then((m) => m.ReverseDcfInteractive),
+  { ssr: false, loading: () => <Skeleton height={220} /> },
+);
+const OperatingMarginAndDupont = dynamic(
+  () => import('@/components/CompanyCharts').then((m) => m.OperatingMarginAndDupont),
+  { ssr: false, loading: () => <Skeleton height={220} /> },
+);
 
 export default function CompanyDetailPage() {
   const params = useParams<{ symbol: string }>();

@@ -8,7 +8,6 @@ import { useAppSettings } from '@/components/Providers';
 import { formatNumber } from '@/lib/format';
 import { Card, CardMotif, ErrorState, SearchBox, Skeleton, Tag } from '@/components/Primitives';
 import { getArticleVisualTheme, getForumVisualTheme, getSectorVisualTheme } from '@/lib/visualThemes';
-import { RESEARCH_ARTICLES } from '@/content/articles';
 
 const TOOLS = [
   { title: 'Formula Screener', desc: 'Query 4,900+ companies with AST-validated financial formulas.', href: '/screens', cta: 'Run a screen →', theme: 'card-theme-emerald', motif: 'filter' },
@@ -336,17 +335,10 @@ export default function HomePage() {
           </div>
 
           {(() => {
-            const liveArts = articlesQ.data && articlesQ.data.length > 0 ? articlesQ.data : RESEARCH_ARTICLES.map((a) => ({
-              slug: a.slug,
-              title: a.title,
-              category: a.category,
-              mood: a.mood,
-              read_time: a.readTime,
-              summary: a.summary,
-              is_daily_mood: a.isDailyMood,
-            }));
+            const liveArts = articlesQ.data && articlesQ.data.length > 0 ? articlesQ.data : [];
             const moodArticle = liveArts.find((a) => a.is_daily_mood) || liveArts[0];
             const playbooks = liveArts.filter((a) => a.slug !== moodArticle?.slug).slice(0, 6);
+            if (articlesQ.isLoading && liveArts.length === 0) return <Skeleton height={220} />;
             return (
               <div style={{ display: 'grid', gap: 16 }}>
                 {moodArticle && (

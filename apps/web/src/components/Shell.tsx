@@ -81,7 +81,7 @@ const MEGA_MENUS = [
     ],
     featured: {
       tag: 'Research & Mood',
-      title: '25+ Pictorial Playbooks & Daily Mood',
+      title: '50+ Pictorial Playbooks & Daily Mood',
       desc: 'Daily market breadth pulse plus sector, forensic, and valuation breakdowns.',
       href: '/blog',
       cta: 'Read articles →',

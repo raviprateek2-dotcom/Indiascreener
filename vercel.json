@@ -75,6 +75,8 @@
     { "source": "/design", "destination": "https://web-ten-weld-19.vercel.app/design" },
     { "source": "/learn", "destination": "https://web-ten-weld-19.vercel.app/learn" },
     { "source": "/methodology", "destination": "https://web-ten-weld-19.vercel.app/methodology" },
+    { "source": "/sitemap.xml", "destination": "https://web-ten-weld-19.vercel.app/sitemap.xml" },
+    { "source": "/robots.txt", "destination": "https://web-ten-weld-19.vercel.app/robots.txt" },
     { "source": "/", "destination": "https://web-ten-weld-19.vercel.app/" }
   ]
 }

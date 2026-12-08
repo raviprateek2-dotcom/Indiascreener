@@ -72,6 +72,7 @@ const PLANS: Array<{
 
 export default function PricingPage() {
   const [billingEnabled, setBillingEnabled] = useState(false);
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly');
   const [token, setToken] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
 
@@ -131,12 +132,26 @@ export default function PricingPage() {
         </div>
       )}
 
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 18 }}>
+        <button type="button" className={`btn-chip ${billingCycle === 'monthly' ? 'active' : ''}`} onClick={() => setBillingCycle('monthly')}>
+          Monthly Billing
+        </button>
+        <button type="button" className={`btn-chip ${billingCycle === 'annual' ? 'active' : ''}`} onClick={() => setBillingCycle('annual')}>
+          Annual Billing (Save 17%)
+        </button>
+      </div>
+
       <div className="grid-3">
-        {PLANS.map((plan) => (
+        {PLANS.map((plan) => {
+          const displayPrice =
+            plan.id === 'pro_monthly' && billingCycle === 'annual' ? '₹ 4,999 / year' : plan.price;
+          const checkoutId =
+            plan.id === 'pro_monthly' && billingCycle === 'annual' ? 'pro_annual' : plan.id;
+          return (
           <Card key={plan.id} surface theme={plan.theme} motif={plan.motif} className="pricing-card">
             <div>
               <Tag>{plan.name}</Tag>
-              <div className="mono" style={{ fontSize: 24, fontWeight: 700, margin: '10px 0 6px' }}>{plan.price}</div>
+              <div className="mono" style={{ fontSize: 24, fontWeight: 700, margin: '10px 0 6px' }}>{displayPrice}</div>
               <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 14px' }}>{plan.desc}</p>
               <ul style={{ paddingLeft: 18, margin: '0 0 16px', fontSize: 13, lineHeight: 1.7 }}>
                 {plan.features.map((f) => (
@@ -146,7 +161,7 @@ export default function PricingPage() {
             </div>
             <div>
               {plan.paid && billingEnabled ? (
-                <button type="button" className="btn btn-primary" onClick={() => handleCheckout(plan.id)}>
+                <button type="button" className="btn btn-primary" onClick={() => handleCheckout(checkoutId)}>
                   {plan.cta} →
                 </button>
               ) : (
@@ -154,7 +169,8 @@ export default function PricingPage() {
               )}
             </div>
           </Card>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

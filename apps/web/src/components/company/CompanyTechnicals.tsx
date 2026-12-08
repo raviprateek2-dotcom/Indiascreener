@@ -168,7 +168,24 @@ export function CompanyTechnicals({ technicals }: { technicals?: Record<string, 
           </div>
 
           {pivots && (
-            <div className="table-wrap">
+            <div style={{ display: 'grid', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6, textAlign: 'center' }}>
+                {[
+                  { lbl: 'S3', val: pivots.s3, tone: 'var(--negative)' },
+                  { lbl: 'S2', val: pivots.s2, tone: 'var(--negative)' },
+                  { lbl: 'S1', val: pivots.s1, tone: 'var(--negative)' },
+                  { lbl: 'Pivot', val: pivots.pivot, tone: 'var(--accent)' },
+                  { lbl: 'R1', val: pivots.r1, tone: 'var(--positive)' },
+                  { lbl: 'R2', val: pivots.r2, tone: 'var(--positive)' },
+                  { lbl: 'R3', val: pivots.r3, tone: 'var(--positive)' },
+                ].map((lv) => (
+                  <div key={lv.lbl} style={{ padding: '8px 4px', borderRadius: 6, background: 'var(--surface)', border: '1px solid var(--border)', borderTop: `3px solid ${lv.tone}` }}>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: lv.tone }}>{lv.lbl}</div>
+                    <div className="mono num" style={{ fontSize: 12, fontWeight: 700, marginTop: 2 }}>{lv.val}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="table-wrap">
               <table className="data-table">
                 <thead>
                   <tr>
@@ -195,6 +212,7 @@ export function CompanyTechnicals({ technicals }: { technicals?: Record<string, 
                   </tr>
                 </tbody>
               </table>
+              </div>
             </div>
           )}
         </div>

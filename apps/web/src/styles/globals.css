@@ -360,6 +360,13 @@ main .utility-link:hover { opacity: 0.85; }
   z-index: 1;
   transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease;
 }
+.heatmap-tile .feature-card-motif {
+  width: 44px;
+  height: 44px;
+  bottom: 12px;
+  right: 12px;
+  opacity: 0.14;
+}
 .feature-card:hover .feature-card-motif {
   opacity: 0.28;
   transform: scale(1.1) rotate(-4deg);

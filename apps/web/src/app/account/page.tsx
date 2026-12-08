@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Card, EmptyState, Tag } from '@/components/Primitives';
+import { Card, EmptyState, PageHeroBand, Tag } from '@/components/Primitives';
 
 interface NotificationRow {
   id: number;
@@ -139,13 +139,13 @@ export default function AccountPage() {
   };
 
   return (
-    <div className="container" style={{ paddingTop: 32, paddingBottom: 48, maxWidth: 740 }}>
-      <h1 className="serif-title" style={{ fontSize: 32, margin: '0 0 8px' }}>
-        Account, API Keys &amp; DPDP Controls
-      </h1>
-      <p style={{ color: 'var(--muted)', margin: '0 0 20px' }}>
-        Manage your profile, alert inbox, Quant API keys, DPDP Act 2023 data export (§11), and erasure (§12).
-      </p>
+    <div className="container" style={{ paddingTop: 24, paddingBottom: 48, maxWidth: 820 }}>
+      <PageHeroBand
+        title="Account, API Keys & DPDP Controls"
+        subtitle="Manage your profile, alert digest inbox, Quant API keys, DPDP Act 2023 data export (§11), and erasure (§12)."
+        pills={['Alert Digest Inbox', 'Quant API Keys', 'DPDP §11 & §12']}
+        motif="shield"
+      />
 
       {!token ? (
         <EmptyState

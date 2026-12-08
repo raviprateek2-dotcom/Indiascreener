@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAppSettings } from '@/components/Providers';
 import { buildCsv, formatNumber } from '@/lib/format';
-import { DataTable, EmptyState, ErrorState, Skeleton, Tag } from '@/components/Primitives';
+import { DataTable, EmptyState, ErrorState, PageHeroBand, Skeleton, Tag } from '@/components/Primitives';
 
 export default function SavedScreenDetailPage() {
   const params = useParams<{ id: string }>();
@@ -59,13 +59,15 @@ export default function SavedScreenDetailPage() {
   }
 
   return (
-    <div className="container" style={{ paddingTop: 32, paddingBottom: 48 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
-        <div>
-          <Tag>Saved Screen #{screen.id}</Tag>
-          <h1 className="serif-title" style={{ fontSize: 32, margin: '8px 0' }}>{screen.name}</h1>
-          <p className="mono" style={{ fontSize: 13, color: 'var(--muted)', margin: 0 }}>{screen.formula}</p>
-        </div>
+    <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
+      <PageHeroBand
+        title={screen.name}
+        subtitle={screen.formula}
+        pills={[`Saved Screen #${screen.id}`, runQ.data ? `${runQ.data.total ?? runQ.data.results.length} Matches` : 'AST Screener']}
+        motif="filter"
+      />
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
+        <Tag>Saved Screen #{screen.id}</Tag>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <Link href={`/screens?formula=${encodeURIComponent(screen.formula)}`} className="btn btn-primary btn-sm">
             Edit in Screener →

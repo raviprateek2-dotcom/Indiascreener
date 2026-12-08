@@ -1,9 +1,15 @@
 import React from 'react';
-import { Banner, Card, Tag } from '@/components/Primitives';
+import { Banner, Card, PageHeroBand, Tag } from '@/components/Primitives';
 
 export default function LegalPage() {
   return (
-    <div className="container" style={{ paddingTop: 32, paddingBottom: 48 }}>
+    <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
+      <PageHeroBand
+        title="Legal, DPDP & Compliance Disclosures"
+        subtitle="SEBI non-advisory boundaries, DPDP Act 2023 data principal rights, and RBI e-mandate terms."
+        pills={['SEBI Non-Advisory', 'DPDP Act 2023', 'WCAG 2.1 AA']}
+        motif="shield"
+      />
       <div style={{ marginBottom: 16 }}>
         <Banner tone="warn">
           <span>
@@ -11,8 +17,6 @@ export default function LegalPage() {
           </span>
         </Banner>
       </div>
-
-      <h1 className="serif-title" style={{ fontSize: 32, margin: '0 0 20px' }}>Legal, DPDP &amp; Compliance Disclosures</h1>
 
       <div className="grid-auto">
         <Card>

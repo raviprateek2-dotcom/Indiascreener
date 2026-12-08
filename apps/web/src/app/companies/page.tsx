@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAppSettings } from '@/components/Providers';
 import { formatNumber } from '@/lib/format';
-import { DataTable, EmptyState, ErrorState, Skeleton } from '@/components/Primitives';
+import { DataTable, EmptyState, ErrorState, PageHeroBand, Skeleton } from '@/components/Primitives';
 
 function CompaniesDirectoryInner() {
   const router = useRouter();
@@ -48,11 +48,30 @@ function CompaniesDirectoryInner() {
   };
 
   return (
-    <div className="container" style={{ paddingTop: 32, paddingBottom: 48 }}>
-      <h1 className="serif-title" style={{ fontSize: 32, margin: '0 0 8px' }}>Indian Equities Directory</h1>
-      <p style={{ color: 'var(--muted)', margin: '0 0 20px' }}>
-        URL-first directory across NSE &amp; BSE listed equities.
-      </p>
+    <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
+      <PageHeroBand
+        title="Indian Equities Directory"
+        subtitle="Filter, sort, and inspect 4,972 NSE & BSE listed companies by sector, market cap tier, and valuation."
+        pills={['4,972 Listed Equities', '13 Sectors', 'Real-Time URL Filters']}
+        motif="grid"
+      />
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+        {[
+          { id: 'all', label: 'All Caps' },
+          { id: 'large', label: 'Large Cap (>₹20k Cr)' },
+          { id: 'mid', label: 'Mid Cap (₹5k–20k Cr)' },
+          { id: 'small', label: 'Small Cap (<₹5k Cr)' },
+        ].map((tier) => (
+          <button
+            key={tier.id}
+            type="button"
+            className={`btn-chip ${capTier === tier.id ? 'active' : ''}`}
+            onClick={() => updateParam('capTier', tier.id)}
+          >
+            {tier.label}
+          </button>
+        ))}
+      </div>
 
       <div className="card" style={{ marginBottom: 16, display: 'grid', gap: 12 }}>
         <form

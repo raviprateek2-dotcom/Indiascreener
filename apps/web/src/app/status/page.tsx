@@ -3,7 +3,7 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { Banner, DataTable, ErrorState, FreshnessBadge, Skeleton } from '@/components/Primitives';
+import { Banner, DataTable, ErrorState, FreshnessBadge, PageHeroBand, Skeleton } from '@/components/Primitives';
 
 export default function StatusPage() {
   const q = useQuery({ queryKey: ['global-status'], queryFn: api.getStatus, refetchInterval: 60_000 });
@@ -25,9 +25,14 @@ export default function StatusPage() {
   const isStale = q.data.overall_status !== 'FRESH';
 
   return (
-    <div className="container" style={{ paddingTop: 32, paddingBottom: 48 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
-        <h1 className="serif-title" style={{ fontSize: 32, margin: 0 }}>Pipeline &amp; Dataset Freshness</h1>
+    <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
+      <PageHeroBand
+        title="Pipeline & Dataset Freshness"
+        subtitle="Live end-of-day sync status across NSE Bhavcopy, BSE Filings, XBRL statements, and 4 Neon database shards."
+        pills={[`Status: ${q.data.overall_status}`, `As of ${q.data.generated_at.slice(0, 10)}`, '16:15 IST Mon–Fri']}
+        motif="pulse"
+      />
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 14 }}>
         <FreshnessBadge status={q.data.overall_status} asOf={q.data.generated_at.slice(0, 10)} />
       </div>
       {isStale && (

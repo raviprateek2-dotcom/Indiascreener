@@ -192,7 +192,7 @@ export function ReverseDcfInteractive({
           <input type="range" min={3} max={7} step={0.5} value={terminalG} onChange={(e) => setTerminalG(Number(e.target.value))} />
         </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
-          <span>Explicit Forecast Horizon: <strong className="mono">{years} yrs</strong></span>
+          <span>Horizon: <strong className="mono">{years} yrs</strong></span>
           <input type="range" min={5} max={15} step={1} value={years} onChange={(e) => setYears(Number(e.target.value))} />
         </label>
       </div>

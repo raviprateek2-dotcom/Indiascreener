@@ -41,8 +41,26 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="container" style={{ paddingTop: 40, paddingBottom: 60, maxWidth: 460 }}>
-      <Card>
+    <div className="container" style={{ paddingTop: 32, paddingBottom: 60, maxWidth: 960 }}>
+      <div className="grid-2" style={{ alignItems: 'stretch' }}>
+        <div className="page-hero-band" style={{ marginBottom: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div>
+            <span className="page-hero-pill" style={{ display: 'inline-block', marginBottom: 14 }}>NSE &amp; BSE Research Terminal</span>
+            <h2 className="serif-title" style={{ color: '#FFFFFF', fontSize: 28, margin: '0 0 10px' }}>
+              Audit-grade Indian equity research in one place.
+            </h2>
+            <p style={{ color: '#E2E8F0', fontSize: 14, lineHeight: 1.6, margin: 0 }}>
+              Sync custom watchlists, receive daily screen alert digests, generate scoped Quant API keys, and participate in the moderated fundamental forum.
+            </p>
+          </div>
+          <div className="page-hero-pills" style={{ marginTop: 24 }}>
+            <span className="page-hero-pill">4,972 Equities</span>
+            <span className="page-hero-pill">10Y XBRL History</span>
+            <span className="page-hero-pill">DPDP Act §11–12</span>
+          </div>
+        </div>
+
+        <Card>
         <h1 className="serif-title" style={{ margin: '0 0 8px', fontSize: 28 }}>
           {mode === 'login' ? 'Sign In to Indiscreener' : 'Create Free Account'}
         </h1>
@@ -99,6 +117,7 @@ export default function LoginPage() {
           </button>
         </form>
       </Card>
+      </div>
     </div>
   );
 }

@@ -82,6 +82,27 @@ function CompareInner() {
           />
           <button type="submit" className="btn btn-primary">Compare</button>
         </form>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 12, alignItems: 'center' }}>
+          <span style={{ fontSize: 12, color: 'var(--muted)' }}>Preset Baskets:</span>
+          {[
+            { label: 'IT Leaders', syms: 'TCS,INFY,HCLTECH,WIPRO' },
+            { label: 'Banking Titans', syms: 'SBIN,HDFCBANK,ICICIBANK,AXISBANK' },
+            { label: 'Energy & Infra', syms: 'RELIANCE,NTPC,LT,ONGC' },
+            { label: 'Auto Majors', syms: 'MARUTI,M&M,BAJAJ-AUTO,EICHERMOT' },
+          ].map((b) => (
+            <button
+              key={b.label}
+              type="button"
+              className="btn-chip"
+              onClick={() => {
+                setDraft(b.syms);
+                router.push(`/compare?symbols=${encodeURIComponent(b.syms)}`);
+              }}
+            >
+              {b.label}
+            </button>
+          ))}
+        </div>
       </Card>
 
       {symbols.length === 0 ? (

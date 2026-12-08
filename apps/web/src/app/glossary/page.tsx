@@ -1,5 +1,7 @@
-import React from 'react';
-import { Card, Tag } from '@/components/Primitives';
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import { Card, PageHeroBand, Tag } from '@/components/Primitives';
 
 const METRICS = [
   { name: 'Price-to-Earnings (P/E)', formula: 'Current Price / TTM Diluted EPS', note: 'Displayed as N/M when EPS <= 0.' },
@@ -13,15 +15,48 @@ const METRICS = [
 ];
 
 export default function GlossaryPage() {
+  const [query, setQuery] = useState('');
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return METRICS;
+    return METRICS.filter(
+      (m) =>
+        m.name.toLowerCase().includes(q) ||
+        m.formula.toLowerCase().includes(q) ||
+        m.note.toLowerCase().includes(q),
+    );
+  }, [query]);
+
   return (
-    <div className="container" style={{ paddingTop: 32, paddingBottom: 48 }}>
-      <h1 className="serif-title" style={{ fontSize: 32, margin: '0 0 8px' }}>Metric &amp; Formula Glossary</h1>
-      <p style={{ color: 'var(--muted)', margin: '0 0 20px' }}>
-        Every ratio is computed with Decimal.js / PostgreSQL NUMERIC following Indian April–March fiscal years (FY26 = year ended March 2026).
-      </p>
+    <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
+      <PageHeroBand
+        title="Metric & Formula Glossary"
+        subtitle="Every ratio is computed with Decimal.js / PostgreSQL NUMERIC following Indian April–March fiscal years (FY26 = year ended March 2026)."
+        pills={['April–March FY', 'Exact Arithmetic', `${METRICS.length} Core Definitions`]}
+        motif="filter"
+      />
+      <div style={{ marginBottom: 18 }}>
+        <input
+          type="search"
+          aria-label="Filter glossary metrics"
+          placeholder="Search metrics (e.g. ROCE, Beneish, P/B)..."
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          style={{
+            width: '100%',
+            maxWidth: 420,
+            height: 42,
+            padding: '0 14px',
+            borderRadius: 6,
+            border: '1px solid var(--border-strong)',
+            background: 'var(--bg)',
+            color: 'var(--text)',
+          }}
+        />
+      </div>
       <div className="grid-auto">
-        {METRICS.map((m) => (
-          <Card key={m.name} surface>
+        {filtered.map((m) => (
+          <Card key={m.name} surface className="metric-tile-sheen">
             <Tag>Formula</Tag>
             <h2 style={{ fontSize: 16, margin: '8px 0 6px', overflowWrap: 'normal' }}>{m.name}</h2>
             <p className="mono" style={{ fontSize: 12, margin: '0 0 8px' }}>{m.formula}</p>

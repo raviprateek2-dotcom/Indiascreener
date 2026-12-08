@@ -1,12 +1,16 @@
 import React from 'react';
 import Link from 'next/link';
-import { Card, Tag } from '@/components/Primitives';
+import { Card, PageHeroBand } from '@/components/Primitives';
 
 export default function MethodologyPage() {
   return (
-    <div className="container" style={{ paddingTop: 32, paddingBottom: 48 }}>
-      <Tag>Methodology &amp; Governance</Tag>
-      <h1 className="serif-title" style={{ fontSize: 32, margin: '8px 0 16px' }}>How We Calculate</h1>
+    <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
+      <PageHeroBand
+        title="How We Calculate"
+        subtitle="Audit-grade financial arithmetic, exchange provenance, and SEBI non-advisory governance."
+        pills={['Decimal.js', 'PostgreSQL NUMERIC', 'NSE / BSE XBRL']}
+        motif="shield"
+      />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <Card>
           <h2 style={{ margin: '0 0 8px', fontSize: 18 }}>Exact Financial Arithmetic</h2>
@@ -17,7 +21,7 @@ export default function MethodologyPage() {
         <Card>
           <h2 style={{ margin: '0 0 8px', fontSize: 18 }}>Exchange Provenance &amp; Freshness</h2>
           <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
-            End-of-day prices derive from NSE UDiFF Bhavcopy and BSE Bhavcopy; quarterly &amp; annual financials from NSE Integrated Filing Ind-AS XBRL; ownership from NSE Shareholding Patterns. Verify live dataset timestamps on <Link href="/status">/status</Link>.
+            End-of-day prices derive from NSE UDiFF Bhavcopy and BSE Bhavcopy; quarterly &amp; annual financials from NSE Integrated Filing Ind-AS XBRL; ownership from NSE Shareholding Patterns. Verify live dataset timestamps on <Link href="/status" className="link-accent">/status</Link>.
           </p>
         </Card>
         <Card>

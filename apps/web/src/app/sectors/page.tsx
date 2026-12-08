@@ -86,7 +86,7 @@ export default function SectorsPage() {
                   <Link
                     key={sec.slug}
                     href={`/sectors/${encodeURIComponent(sec.slug)}`}
-                    className={`card feature-card ${theme}`}
+                    className={`card feature-card heatmap-tile ${theme}`}
                     style={{
                       flex: `${flexGrow} 1 220px`,
                       minHeight: 120,
@@ -98,11 +98,11 @@ export default function SectorsPage() {
                     <CardMotif kind={motif} />
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
                       <strong style={{ fontSize: 15 }}>{sec.sector}</strong>
-                      <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
+                      <span className="mono" style={{ fontSize: 11, color: 'var(--muted)', flexShrink: 0 }}>
                         {sec.mcap_share_pct.toFixed(1)}%
                       </span>
                     </div>
-                    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12 }}>
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'nowrap', fontSize: 12, whiteSpace: 'nowrap' }}>
                       <span>P/E <strong className="mono">{pe !== null ? pe.toFixed(1) : '—'}</strong></span>
                       <span>ROE <strong className="mono">{roe !== null ? `${roe.toFixed(1)}%` : '—'}</strong></span>
                       <span style={{ color: 'var(--muted)' }}>{sec.company_count} cos</span>

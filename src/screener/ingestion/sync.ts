@@ -108,15 +108,16 @@ export async function runIngestionSync(
 
     for (const [targetPool, indices] of byPool.entries()) {
       await targetPool.query(
-        `INSERT INTO price_history (company_id, date, open, high, low, close, volume, delivery_volume, delivery_percentage)
-         SELECT * FROM UNNEST($1::int[], $2::date[], $3::numeric[], $4::numeric[], $5::numeric[], $6::numeric[], $7::bigint[], $8::bigint[], $9::numeric[])
+        `INSERT INTO price_history (company_id, date, open, high, low, close, volume, delivery_volume, delivery_percentage, source)
+         SELECT *, $10::varchar FROM UNNEST($1::int[], $2::date[], $3::numeric[], $4::numeric[], $5::numeric[], $6::numeric[], $7::bigint[], $8::bigint[], $9::numeric[])
          ON CONFLICT (company_id, date) DO UPDATE SET
            close = EXCLUDED.close,
            high = EXCLUDED.high,
            low = EXCLUDED.low,
            volume = EXCLUDED.volume,
            delivery_volume = EXCLUDED.delivery_volume,
-           delivery_percentage = EXCLUDED.delivery_percentage`,
+           delivery_percentage = EXCLUDED.delivery_percentage,
+           source = EXCLUDED.source`,
         [
           indices.map((k) => ids[k]!),
           indices.map((k) => tradeDates[k]!),
@@ -127,6 +128,7 @@ export async function runIngestionSync(
           indices.map((k) => volumes[k]!),
           indices.map((k) => delVolumes[k]!),
           indices.map((k) => delPercents[k]!),
+          adapter.name,
         ],
       );
     }

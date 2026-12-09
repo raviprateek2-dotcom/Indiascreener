@@ -11,6 +11,7 @@ export interface IndianApiSyncResult {
   annualsUpserted: number;
   quarterliesUpserted: number;
   shareholdingUpserted: number;
+  corporateActionsUpserted?: number;
   documentsInserted: number;
   priceBarsUpserted?: number;
   companyUpdated: boolean;
@@ -62,6 +63,13 @@ export interface ParsedIndianApiData {
   about: string | null;
   industry: string | null;
   website: string | null;
+  bseCode: string | null;
+  nseSymbol: string | null;
+  currentPrice: number | null;
+  high52w: number | null;
+  low52w: number | null;
+  marketCap: number | null;
+  sharesOutstanding: number | null;
   annuals: Array<Record<string, any>>;
   quarterlies: Array<Record<string, any>>;
   shareholding: Array<{
@@ -72,6 +80,12 @@ export interface ParsedIndianApiData {
     dii: number;
     govt: number;
     pub: number;
+  }>;
+  corporateActions: Array<{
+    actionType: 'BONUS' | 'DIVIDEND' | 'RIGHTS' | 'SPLIT';
+    exDate: string;
+    recordDate: string | null;
+    description: string;
   }>;
   news: Array<{ title: string; date: string; url: string }>;
   sampleFinancialKeys: string[];
@@ -97,6 +111,21 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
   const rawSite = profile.website || profile.companyWebsite || payload.website || null;
   const website = typeof rawSite === 'string' && rawSite.trim().length > 4 ? rawSite.trim() : null;
 
+  const bseCode = typeof profile.exchangeCodeBse === 'string' && profile.exchangeCodeBse.trim()
+    ? profile.exchangeCodeBse.trim()
+    : null;
+  const nseSymbol = typeof profile.exchangeCodeNse === 'string' && profile.exchangeCodeNse.trim()
+    ? profile.exchangeCodeNse.trim().toUpperCase()
+    : null;
+
+  const reusable = (payload.stockDetailsReusableData || {}) as Record<string, any>;
+  const curPriceObj = (payload.currentPrice || {}) as Record<string, any>;
+  const currentPrice = toNum(curPriceObj.NSE ?? curPriceObj.BSE ?? payload.currentPrice ?? reusable.price);
+  const high52w = toNum(payload.yearHigh ?? reusable.yhigh);
+  const low52w = toNum(payload.yearLow ?? reusable.ylow);
+  const marketCap = toNum(reusable.marketCap);
+  let sharesOutstanding: number | null = null;
+
   const annuals: Array<Record<string, any>> = [];
   const quarterlies: Array<Record<string, any>> = [];
   const rawFinancials = Array.isArray(payload.financials) ? payload.financials : [];
@@ -113,6 +142,8 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
 
     let sales: number | null = null;
     let expenses: number | null = null;
+    let materialCost: number | null = null;
+    let otherExpenses: number | null = null;
     let operatingProfit: number | null = null;
     let otherIncome: number | null = null;
     let interest: number | null = null;
@@ -143,9 +174,11 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
       sales = pickLineItem(inc, [/^Total\s*Revenue$/i, /^Interest\s*Income\s*Bank$/i, /^Net\s*Interest\s*Income$/i, /^Revenue$/i, /^Sales$/i]);
       expenses = pickLineItem(inc, [/^Total\s*Operating\s*Expense$/i, /^Non.?Interest\s*Expense\s*Bank$/i, /^Operating\s*Expense$/i, /^Expenses$/i]);
       if (expenses !== null && expenses < 0) expenses = Math.abs(expenses);
+      materialCost = pickLineItem(inc, [/^Cost\s*of\s*Revenue/i, /^Material\s*Cost/i]);
+      otherExpenses = pickLineItem(inc, [/^Selling\/General\/Admin/i, /^Other\s*Operating\s*Expenses/i]);
       operatingProfit = pickLineItem(inc, [/^Operating\s*Income$/i, /^Operating\s*Profit$/i, /^Net\s*Interest\s*Inc\s*After\s*Loan\s*Loss\s*Prov$/i, /^EBITDA$/i]);
       otherIncome = pickLineItem(inc, [/^Non.?Interest\s*Income\s*Bank$/i, /^Other\s*Income$/i]);
-      interest = pickLineItem(inc, [/^Total\s*Interest\s*Expense$/i, /^Interest\s*Expense$/i, /^Interest$/i]);
+      interest = pickLineItem(inc, [/^Total\s*Interest\s*Expense$/i, /^Interest\s*Expense$/i, /^InterestInc\(Exp\)Net/i, /^Interest$/i]);
       if (interest !== null && interest < 0) interest = Math.abs(interest);
       depreciation = pickLineItem(inc, [/Depreciation/i]);
       pbt = pickLineItem(inc, [/Net\s*Income\s*Before\s*Taxes/i, /Income\s*Before\s*Tax/i, /Profit\s*Before\s*Tax/i, /^PBT$/i]);
@@ -163,6 +196,10 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
       fixedAssets = pickLineItem(bal, [/Property\/Plant\/Equipment/i, /Fixed\s*Assets/i]);
       investments = pickLineItem(bal, [/Long\s*Term\s*Investments/i, /^Investments$/i]);
       totalAssets = pickLineItem(bal, [/^Total\s*Assets$/i]);
+      if (sharesOutstanding === null) {
+        const sh = pickLineItem(bal, [/Total\s*Common\s*Shares\s*Outstanding/i, /Diluted\s*Weighted\s*Average\s*Shares/i]);
+        if (sh !== null && sh > 0) sharesOutstanding = sh;
+      }
       if (totalEquity !== null && totalEquity > (reserves ?? 0)) {
         reserves = Math.round((totalEquity - (equityCapital ?? 0)) * 100) / 100;
       }
@@ -229,6 +266,8 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
       periodName: toPeriodName(periodEnd),
       sales: sales ?? 0,
       expenses: expenses ?? 0,
+      materialCost: materialCost ?? 0,
+      otherExpenses: otherExpenses ?? 0,
       operatingProfit: operatingProfit ?? 0,
       opmPercent,
       otherIncome: otherIncome ?? 0,
@@ -299,13 +338,45 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
       url: String(n.url || n.link || ''),
     }));
 
+  const rawCorp = (payload.stockCorporateActionData || {}) as Record<string, any>;
+  const corporateActions: ParsedIndianApiData['corporateActions'] = [];
+  const corpTypes: Array<{ key: string; type: 'BONUS' | 'DIVIDEND' | 'RIGHTS' | 'SPLIT'; dateKeys: string[] }> = [
+    { key: 'bonus', type: 'BONUS', dateKeys: ['xbDate', 'sortDate', 'recordDate'] },
+    { key: 'dividend', type: 'DIVIDEND', dateKeys: ['xdDate', 'sortDate', 'recordDate'] },
+    { key: 'rights', type: 'RIGHTS', dateKeys: ['xrDate', 'exDate', 'sortDate', 'recordDate'] },
+    { key: 'splits', type: 'SPLIT', dateKeys: ['xsDate', 'exDate', 'sortDate', 'recordDate'] },
+  ];
+  for (const ct of corpTypes) {
+    const list = Array.isArray(rawCorp[ct.key]) ? rawCorp[ct.key] : [];
+    for (const item of list.slice(0, 20)) {
+      if (!item || typeof item !== 'object') continue;
+      let exDate: string | null = null;
+      for (const dk of ct.dateKeys) {
+        exDate = toIsoDate(item[dk]);
+        if (exDate) break;
+      }
+      if (!exDate) continue;
+      const recordDate = toIsoDate(item.recordDate);
+      const description = String(item.remarks || item.interimOrFinal || ct.type).trim().slice(0, 500);
+      corporateActions.push({ actionType: ct.type, exDate, recordDate, description });
+    }
+  }
+
   return {
     about,
     industry,
     website,
+    bseCode,
+    nseSymbol,
+    currentPrice,
+    high52w,
+    low52w,
+    marketCap,
+    sharesOutstanding,
     annuals,
     quarterlies,
     shareholding,
+    corporateActions,
     news,
     sampleFinancialKeys,
     sampleShareholdingKeys,
@@ -377,16 +448,48 @@ export async function syncCompanyFromIndianApi(
 
   let companyUpdated = false;
   const resolvedSector = resolveCanonicalSector(company.sector, parsed.industry || company.industry);
-  if (parsed.about || parsed.industry || parsed.website || resolvedSector !== company.sector) {
+  if (
+    parsed.about ||
+    parsed.industry ||
+    parsed.website ||
+    parsed.bseCode ||
+    parsed.nseSymbol ||
+    (parsed.currentPrice !== null && parsed.currentPrice > 0) ||
+    (parsed.high52w !== null && parsed.high52w > 0) ||
+    (parsed.low52w !== null && parsed.low52w > 0) ||
+    (parsed.marketCap !== null && parsed.marketCap > 0) ||
+    (parsed.sharesOutstanding !== null && parsed.sharesOutstanding > 0) ||
+    resolvedSector !== company.sector
+  ) {
     await pool.query(
       `UPDATE companies
        SET about = COALESCE($2, about),
            industry = CASE WHEN industry IS NULL OR industry = 'Diversified' THEN COALESCE($3, industry) ELSE industry END,
            sector = $4,
            website = CASE WHEN website IS NULL OR website = '' THEN COALESCE($5, website) ELSE website END,
+           bse_code = COALESCE(NULLIF(bse_code, ''), $6, bse_code),
+           nse_symbol = COALESCE(NULLIF(nse_symbol, ''), $7, nse_symbol),
+           current_price = CASE WHEN $8::numeric > 0 THEN $8::numeric ELSE current_price END,
+           high_52w = CASE WHEN $9::numeric > 0 THEN GREATEST(high_52w, $9::numeric) ELSE high_52w END,
+           low_52w = CASE WHEN $10::numeric > 0 AND (low_52w <= 0 OR $10::numeric < low_52w) THEN $10::numeric ELSE low_52w END,
+           market_cap = CASE WHEN $11::numeric > 0 AND (market_cap IS NULL OR market_cap <= 0) THEN $11::numeric ELSE market_cap END,
+           shares_outstanding = CASE WHEN $12::numeric > 0 AND (shares_outstanding IS NULL OR shares_outstanding <= 0) THEN $12::numeric ELSE shares_outstanding END,
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $1`,
-      [company.id, parsed.about, parsed.industry, resolvedSector, parsed.website],
+      [
+        company.id,
+        parsed.about,
+        parsed.industry,
+        resolvedSector,
+        parsed.website,
+        parsed.bseCode,
+        parsed.nseSymbol,
+        parsed.currentPrice,
+        parsed.high52w,
+        parsed.low52w,
+        parsed.marketCap,
+        parsed.sharesOutstanding,
+      ],
     );
     companyUpdated = true;
   }
@@ -397,22 +500,24 @@ export async function syncCompanyFromIndianApi(
       await pool.query(
         `INSERT INTO financial_statements (
            company_id, statement_type, reporting_type, fiscal_year, period_end, period_name,
-           sales, expenses, operating_profit, opm_percent, other_income, interest, depreciation,
+           sales, expenses, material_cost, other_expenses, operating_profit, opm_percent, other_income, interest, depreciation,
            profit_before_tax, tax_amount, tax_percent, net_profit, eps, dividend_payout_percent,
            equity_capital, reserves, borrowings, other_liabilities, total_liabilities,
            fixed_assets, investments, other_assets, total_assets,
            cf_operating, cf_investing, cf_financing, cf_net, source
          ) VALUES (
            $1, $2, 'consolidated', $3, $4::date, $5,
-           $6, $7, $8, $9, $10, $11, $12,
-           $13, $14, $15, $16, $17, $18,
-           $19, $20, $21, $22, $23,
-           $24, $25, $26, $27,
-           $28, $29, $30, $31, 'INDIAN_API'
+           $6, $7, $8, $9, $10, $11, $12, $13, $14,
+           $15, $16, $17, $18, $19, $20,
+           $21, $22, $23, $24, $25,
+           $26, $27, $28, $29,
+           $30, $31, $32, $33, 'INDIAN_API'
          )
          ON CONFLICT (company_id, statement_type, reporting_type, period_end) DO UPDATE SET
            sales = CASE WHEN EXCLUDED.sales <> 0 THEN EXCLUDED.sales ELSE financial_statements.sales END,
            expenses = CASE WHEN EXCLUDED.expenses <> 0 THEN EXCLUDED.expenses ELSE financial_statements.expenses END,
+           material_cost = CASE WHEN EXCLUDED.material_cost <> 0 THEN EXCLUDED.material_cost ELSE financial_statements.material_cost END,
+           other_expenses = CASE WHEN EXCLUDED.other_expenses <> 0 THEN EXCLUDED.other_expenses ELSE financial_statements.other_expenses END,
            operating_profit = CASE WHEN EXCLUDED.operating_profit <> 0 THEN EXCLUDED.operating_profit ELSE financial_statements.operating_profit END,
            opm_percent = CASE WHEN EXCLUDED.opm_percent <> 0 THEN EXCLUDED.opm_percent ELSE financial_statements.opm_percent END,
            other_income = CASE WHEN EXCLUDED.other_income <> 0 THEN EXCLUDED.other_income ELSE financial_statements.other_income END,
@@ -446,6 +551,8 @@ export async function syncCompanyFromIndianApi(
           r.periodName,
           r.sales,
           r.expenses,
+          r.materialCost ?? 0,
+          r.otherExpenses ?? 0,
           r.operatingProfit,
           r.opmPercent,
           r.otherIncome,
@@ -518,6 +625,27 @@ export async function syncCompanyFromIndianApi(
     if ((ins.rowCount ?? 0) > 0) documentsInserted++;
   }
 
+  let corporateActionsUpserted = 0;
+  for (const ca of parsed.corporateActions) {
+    const existingCa = await pool.query<{ id: number }>(
+      `SELECT id FROM corporate_actions WHERE company_id = $1 AND action_type = $2 AND ex_date = $3::date LIMIT 1`,
+      [company.id, ca.actionType, ca.exDate],
+    );
+    if (existingCa.rows.length > 0) {
+      await pool.query(
+        `UPDATE corporate_actions SET record_date = COALESCE($1::date, record_date), description = COALESCE(NULLIF($2, ''), description) WHERE id = $3`,
+        [ca.recordDate, ca.description, existingCa.rows[0]!.id],
+      );
+    } else {
+      await pool.query(
+        `INSERT INTO corporate_actions (company_id, action_type, ex_date, record_date, description)
+         VALUES ($1, $2, $3::date, $4::date, $5)`,
+        [company.id, ca.actionType, ca.exDate, ca.recordDate, ca.description],
+      );
+    }
+    corporateActionsUpserted++;
+  }
+
   // Backfill up to 5Y daily historical price series and remove synthetic SEED_FIXTURE gaps
   let priceBarsUpserted = 0;
   try {
@@ -530,23 +658,34 @@ export async function syncCompanyFromIndianApi(
       const datasets = Array.isArray(histJson.datasets) ? histJson.datasets : [];
       const priceDs = datasets.find((d: any) => /price/i.test(String(d.metric || d.label || ''))) || datasets[0];
       const volDs = datasets.find((d: any) => /volume/i.test(String(d.metric || d.label || '')));
-      const volByDate = new Map<string, number>();
+      const volByDate = new Map<string, { volume: number; deliveryPct: number }>();
       if (Array.isArray(volDs?.values)) {
         for (const pair of volDs.values) {
           if (!Array.isArray(pair) || pair.length < 2) continue;
           const dStr = toIsoDate(pair[0]);
           const v = toNum(pair[1]);
-          if (dStr && v !== null && v >= 0) volByDate.set(dStr, Math.round(v));
+          const meta = pair[2] && typeof pair[2] === 'object' ? (pair[2] as Record<string, any>) : null;
+          const delPct = toNum(meta?.delivery);
+          if (dStr && v !== null && v >= 0) {
+            volByDate.set(dStr, {
+              volume: Math.round(v),
+              deliveryPct: delPct !== null && delPct >= 0 && delPct <= 100 ? delPct : 0,
+            });
+          }
         }
       }
       const rawValues: Array<[string, number | string]> = Array.isArray(priceDs?.values) ? priceDs.values : [];
-      const parsedBars: Array<{ date: string; close: number; volume: number }> = [];
+      const parsedBars: Array<{ date: string; close: number; volume: number; delVol: number; delPct: number }> = [];
       for (const pair of rawValues) {
         if (!Array.isArray(pair) || pair.length < 2) continue;
         const dStr = toIsoDate(pair[0]);
         const closeVal = toNum(pair[1]);
         if (dStr && closeVal !== null && closeVal > 0) {
-          parsedBars.push({ date: dStr, close: closeVal, volume: volByDate.get(dStr) ?? 0 });
+          const vm = volByDate.get(dStr);
+          const vol = vm?.volume ?? 0;
+          const delPct = vm?.deliveryPct ?? 0;
+          const delVol = vol > 0 && delPct > 0 ? Math.round(vol * (delPct / 100)) : 0;
+          parsedBars.push({ date: dStr, close: closeVal, volume: vol, delVol, delPct });
         }
       }
       if (parsedBars.length > 20) {
@@ -556,12 +695,21 @@ export async function syncCompanyFromIndianApi(
         for (let i = 0; i < parsedBars.length; i += BATCH) {
           const chunk = parsedBars.slice(i, i + BATCH);
           await pricePool.query(
-            `INSERT INTO price_history (company_id, date, open, high, low, close, volume, source)
-             SELECT $1, u.d, u.c, u.c, u.c, u.c, u.v, 'INDIAN_API'
-             FROM UNNEST($2::date[], $3::numeric[], $4::bigint[]) AS u(d, c, v)
+            `INSERT INTO price_history (company_id, date, open, high, low, close, volume, delivery_volume, delivery_percentage, source)
+             SELECT $1, u.d, u.c, u.c, u.c, u.c, u.v, u.dv, u.dp, 'INDIAN_API'
+             FROM UNNEST($2::date[], $3::numeric[], $4::bigint[], $5::bigint[], $6::numeric[]) AS u(d, c, v, dv, dp)
              ON CONFLICT (company_id, date) DO UPDATE SET
-               volume = CASE WHEN price_history.volume = 0 AND EXCLUDED.volume > 0 THEN EXCLUDED.volume ELSE price_history.volume END`,
-            [company.id, chunk.map((b) => b.date), chunk.map((b) => b.close), chunk.map((b) => b.volume)],
+               volume = CASE WHEN price_history.volume = 0 AND EXCLUDED.volume > 0 THEN EXCLUDED.volume ELSE price_history.volume END,
+               delivery_volume = CASE WHEN COALESCE(price_history.delivery_volume, 0) = 0 AND EXCLUDED.delivery_volume > 0 THEN EXCLUDED.delivery_volume ELSE price_history.delivery_volume END,
+               delivery_percentage = CASE WHEN COALESCE(price_history.delivery_percentage, 0) = 0 AND EXCLUDED.delivery_percentage > 0 THEN EXCLUDED.delivery_percentage ELSE price_history.delivery_percentage END`,
+            [
+              company.id,
+              chunk.map((b) => b.date),
+              chunk.map((b) => b.close),
+              chunk.map((b) => b.volume),
+              chunk.map((b) => b.delVol),
+              chunk.map((b) => b.delPct),
+            ],
           );
           priceBarsUpserted += chunk.length;
         }
@@ -583,6 +731,7 @@ export async function syncCompanyFromIndianApi(
     annualsUpserted,
     quarterliesUpserted,
     shareholdingUpserted,
+    corporateActionsUpserted,
     documentsInserted,
     priceBarsUpserted,
     companyUpdated,

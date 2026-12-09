@@ -7,15 +7,26 @@ import { api } from '@/lib/api';
 import { useAppSettings } from '@/components/Providers';
 import { formatNumber } from '@/lib/format';
 import { Card, CardMotif, ErrorState, SearchBox, Skeleton, Tag } from '@/components/Primitives';
+import { ToolPickerModal, type ToolPickerTarget } from '@/components/ToolPickerModal';
 import { getArticleVisualTheme, getForumVisualTheme, getSectorVisualTheme } from '@/lib/visualThemes';
 
-const TOOLS = [
+type ResearchTool = {
+  title: string;
+  desc: string;
+  href?: string;
+  toolHash?: string;
+  cta: string;
+  theme: string;
+  motif: string;
+};
+
+const TOOLS: ResearchTool[] = [
   { title: 'Formula Screener', desc: 'Query 4,900+ companies with AST-validated financial formulas.', href: '/screens', cta: 'Run a screen →', theme: 'card-theme-emerald', motif: 'filter' },
-  { title: 'Forensic Scores', desc: 'Beneish 8-component M-Score, Altman Z, and Piotroski F-Score.', href: '/company/TCS#forensics', cta: 'Inspect scores →', theme: 'card-theme-crimson', motif: 'shield' },
-  { title: 'Reverse DCF', desc: 'See what 10-year growth rate the current share price implies.', href: '/company/TCS#forensics', cta: 'Open valuation →', theme: 'card-theme-sapphire', motif: 'trend' },
-  { title: 'Peer Comparison', desc: 'Compare sector peers against pinned industry median rows.', href: '/company/TCS#peers', cta: 'Compare peers →', theme: 'card-theme-violet', motif: 'layers' },
-  { title: 'Shareholding', desc: 'Quarterly NSE promoter and public ownership trends.', href: '/company/TCS#ownership', cta: 'View ownership →', theme: 'card-theme-amber', motif: 'pie' },
-  { title: '10-Year Financials', desc: 'Quarterly and annual P&L, Balance Sheet, and Cash Flow tables.', href: '/company/TCS#financials', cta: 'Read statements →', theme: 'card-theme-cyan', motif: 'table' },
+  { title: 'Forensic Scores', desc: 'Beneish 8-component M-Score, Altman Z, and Piotroski F-Score.', toolHash: 'score', cta: 'Inspect scores →', theme: 'card-theme-crimson', motif: 'shield' },
+  { title: 'Reverse DCF', desc: 'See what 10-year growth rate the current share price implies.', toolHash: 'forensics', cta: 'Open valuation →', theme: 'card-theme-sapphire', motif: 'trend' },
+  { title: 'Peer Comparison', desc: 'Compare sector peers against pinned industry median rows.', href: '/compare', cta: 'Compare peers →', theme: 'card-theme-violet', motif: 'layers' },
+  { title: 'Shareholding', desc: 'Quarterly NSE promoter and public ownership trends.', toolHash: 'shareholding', cta: 'View ownership →', theme: 'card-theme-amber', motif: 'pie' },
+  { title: '10-Year Financials', desc: 'Quarterly and annual P&L, Balance Sheet, and Cash Flow tables.', toolHash: 'financials', cta: 'Read statements →', theme: 'card-theme-cyan', motif: 'table' },
   { title: 'Bulk & Block Deals', desc: 'Track exchange-reported large trades with client names and prices.', href: '/markets', cta: 'View deals →', theme: 'card-theme-magenta', motif: 'bolt' },
   { title: 'Excel & CSV Export', desc: 'Download 5-tab financial models and underlying chart data.', href: '/companies', cta: 'Browse equities →', theme: 'card-theme-gold', motif: 'grid' },
 ];
@@ -38,6 +49,7 @@ export default function HomePage() {
   const [digestEmail, setDigestEmail] = useState('');
   const [digestMsg, setDigestMsg] = useState('');
   const [feedFilter, setFeedFilter] = useState<'All' | 'Result' | 'Filing' | 'Bulk deal'>('All');
+  const [toolPicker, setToolPicker] = useState<ToolPickerTarget | null>(null);
 
   const statusQ = useQuery({ queryKey: ['global-status'], queryFn: api.getStatus, refetchInterval: 60_000 });
   const overviewQ = useQuery({ queryKey: ['market-overview'], queryFn: api.getMarketOverview, refetchInterval: 60_000 });
@@ -271,10 +283,31 @@ export default function HomePage() {
                   <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>{t.title}</h3>
                   <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55 }}>{t.desc}</p>
                 </div>
-                <Link href={t.href} className="link-accent" style={{ fontSize: 13 }}>{t.cta}</Link>
+                {t.href ? (
+                  <Link href={t.href} className="link-accent" style={{ fontSize: 13 }}>{t.cta}</Link>
+                ) : (
+                  <button
+                    type="button"
+                    className="link-accent"
+                    onClick={() => setToolPicker({ title: t.title, desc: t.desc, hash: t.toolHash! })}
+                    style={{
+                      fontSize: 13,
+                      background: 'none',
+                      border: 'none',
+                      padding: 0,
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                      font: 'inherit',
+                      fontWeight: 600,
+                    }}
+                  >
+                    {t.cta}
+                  </button>
+                )}
               </Card>
             ))}
           </div>
+          <ToolPickerModal target={toolPicker} onClose={() => setToolPicker(null)} />
         </section>
 
         {/* Sectors & Medians */}
@@ -472,7 +505,7 @@ export default function HomePage() {
                   Tracking quarterly NSE shareholding pledge disclosures alongside interest coverage.
                 </p>
               </div>
-              <Link href="/company/TCS?study=pledge#ownership" style={{ color: '#2DD4BF', fontWeight: 600, textDecoration: 'none' }}>
+              <Link href="/company/TCS?study=pledge#shareholding" style={{ color: '#2DD4BF', fontWeight: 600, textDecoration: 'none' }}>
                 Try ownership tracker on TCS →
               </Link>
             </div>

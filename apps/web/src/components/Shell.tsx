@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAppSettings } from './Providers';
 import { FreshnessBadge, SearchBox } from './Primitives';
+import { ToolPickerModal, type ToolPickerTarget } from './ToolPickerModal';
 
 const MEGA_MENUS = [
   {
@@ -43,8 +44,8 @@ const MEGA_MENUS = [
   {
     label: 'Forensics',
     links: [
-      { label: 'Beneish M-Score Scorecard', href: '/company/TCS#forensics' },
-      { label: 'Reverse DCF Sensitivity', href: '/company/TCS#forensics' },
+      { label: 'Beneish M-Score Scorecard', toolHash: 'score', desc: 'Beneish 8-component M-Score, Altman Z, and Piotroski F-Score.' },
+      { label: 'Reverse DCF Sensitivity', toolHash: 'forensics', desc: 'See what 10-year growth rate the current share price implies.' },
       { label: 'Case Files', href: '/#case-files' },
     ],
     featured: {
@@ -94,6 +95,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [consentOpen, setConsentOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [toolPicker, setToolPicker] = useState<ToolPickerTarget | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -146,11 +148,34 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   </button>
                   <div className="mega-panel">
                     <div className="mega-links">
-                      {menu.links.map((lnk) => (
-                        <Link key={lnk.label} href={lnk.href} onClick={() => setMobileOpen(false)}>
-                          {lnk.label}
-                        </Link>
-                      ))}
+                      {menu.links.map((lnk) =>
+                        'toolHash' in lnk && lnk.toolHash ? (
+                          <button
+                            key={lnk.label}
+                            type="button"
+                            onClick={() => {
+                              setMobileOpen(false);
+                              setToolPicker({ title: lnk.label, desc: lnk.desc, hash: lnk.toolHash });
+                            }}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              padding: '6px 0',
+                              textAlign: 'left',
+                              cursor: 'pointer',
+                              color: 'inherit',
+                              font: 'inherit',
+                              width: '100%',
+                            }}
+                          >
+                            {lnk.label}
+                          </button>
+                        ) : (
+                          <Link key={lnk.label} href={lnk.href!} onClick={() => setMobileOpen(false)}>
+                            {lnk.label}
+                          </Link>
+                        ),
+                      )}
                     </div>
                     <div className="mega-featured">
                       <span className="tag">{menu.featured.tag}</span>
@@ -301,6 +326,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         )}
       </div>
+
+      <ToolPickerModal target={toolPicker} onClose={() => setToolPicker(null)} />
 
       <div className="sebi-banner-bottom">
         <div className="container">

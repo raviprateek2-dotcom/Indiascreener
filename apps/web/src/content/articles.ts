@@ -1175,7 +1175,7 @@ export const RESEARCH_ARTICLES: ResearchArticle[] = [
       ],
     },
     sections: [{ heading: '1. Inspecting Shareholding Deltas', paragraphs: ['Indiscreener highlights quarter-over-quarter percentage-point deltas on every company’s Shareholding tab.'] }],
-    ctaLinks: [{ label: 'Inspect TCS Ownership →', href: '/company/TCS#ownership' }],
+    ctaLinks: [{ label: 'Inspect TCS Ownership →', href: '/company/TCS#shareholding' }],
   },
   {
     slug: 'dupont-three-factor-roe-mastery',

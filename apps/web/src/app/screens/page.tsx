@@ -9,6 +9,7 @@ import { useAppSettings } from '@/components/Providers';
 import { buildCsv, formatNumber } from '@/lib/format';
 import { relaxFormulaThreshold, validateFormulaSyntax } from '@/lib/screenerHelpers';
 import { Card, CardMotif, DataTable, EmptyState, ErrorState, PageHeroBand, Skeleton, Tag } from '@/components/Primitives';
+import { DeeperScreenPanel } from '@/components/DeeperScreenPanel';
 import { getScreenVisualTheme } from '@/lib/visualThemes';
 
 const DEFAULT_FORMULA = 'Market Capitalization > 5000 AND Return on capital employed > 15';
@@ -27,6 +28,7 @@ function ScreensInner() {
   const { grouping } = useAppSettings();
   const urlFormula = sp.get('formula') || DEFAULT_FORMULA;
   const [draft, setDraft] = useState(urlFormula);
+  const [cohortFilter, setCohortFilter] = useState('');
   const syntaxWarning = validateFormulaSyntax(draft);
 
   const savedQ = useQuery({ queryKey: ['saved-screens'], queryFn: api.getSavedScreens });
@@ -179,9 +181,29 @@ function ScreensInner() {
             }
           />
         ) : (
-          <DataTable
-            data={runQ.data.results}
-            columns={[
+          <>
+            <DeeperScreenPanel
+              formula={urlFormula}
+              results={runQ.data.results}
+              totalMatches={runQ.data.total}
+              onApplyFormula={(next) => {
+                setDraft(next);
+                router.push(`/screens?formula=${encodeURIComponent(next)}`);
+              }}
+              cohortFilter={cohortFilter}
+              onCohortFilterChange={setCohortFilter}
+            />
+            <DataTable
+              data={
+                cohortFilter.trim()
+                  ? runQ.data.results.filter(
+                      (r) =>
+                        r.symbol.toLowerCase().includes(cohortFilter.trim().toLowerCase()) ||
+                        r.name.toLowerCase().includes(cohortFilter.trim().toLowerCase()),
+                    )
+                  : runQ.data.results
+              }
+              columns={[
               {
                 header: 'Symbol',
                 accessorKey: 'symbol',
@@ -194,6 +216,7 @@ function ScreensInner() {
               { header: 'ROCE %', accessorKey: 'roce', cell: (i) => <div className="mono num" style={{ textAlign: 'right' }}>{i.getValue() != null ? `${Number(i.getValue()).toFixed(1)}%` : '—'}</div> },
             ]}
           />
+          </>
         )}
       </section>
     </div>

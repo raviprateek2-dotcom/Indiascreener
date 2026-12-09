@@ -19,6 +19,7 @@ function CompaniesDirectoryInner() {
   const capTier = sp.get('capTier') || 'all';
   const letter = sp.get('letter') || '';
   const page = Number(sp.get('page') || '1');
+  const limit = Math.min(100, Math.max(25, Number(sp.get('limit') || '25') || 25));
   const activeOnly = sp.get('activeOnly') !== 'false';
   const sortBy = sp.get('sortBy') || 'market_cap';
   const sortOrder = sp.get('sortOrder') || 'DESC';
@@ -27,9 +28,9 @@ function CompaniesDirectoryInner() {
   const sectorsQ = useQuery({ queryKey: ['sectors-all'], queryFn: api.getSectors });
 
   const dirQ = useQuery({
-    queryKey: ['directory', q, sector, capTier, letter, page, activeOnly, sortBy, sortOrder],
+    queryKey: ['directory', q, sector, capTier, letter, page, limit, activeOnly, sortBy, sortOrder],
     queryFn: () => {
-      const p = new URLSearchParams({ page: String(page), limit: '25', sortBy, sortOrder });
+      const p = new URLSearchParams({ page: String(page), limit: String(limit), sortBy, sortOrder });
       if (q) p.set('q', q);
       if (sector !== 'all') p.set('sector', sector);
       if (capTier !== 'all') p.set('capTier', capTier);
@@ -151,9 +152,21 @@ function CompaniesDirectoryInner() {
           </label>
 
           {dirQ.data && (
-            <span className="mono" style={{ marginLeft: 'auto', fontSize: 13 }}>
-              {formatNumber(dirQ.data.total, grouping)} {dirQ.data.total === 1 ? 'company' : 'companies'}
-            </span>
+            <div style={{ marginLeft: 'auto', display: 'flex', gap: 10, alignItems: 'center' }}>
+              <select
+                aria-label="Rows per page"
+                value={String(limit)}
+                onChange={(e) => updateParam('limit', e.target.value)}
+                style={{ height: 34, padding: '0 8px', border: '1px solid var(--border-strong)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text)', fontSize: 12 }}
+              >
+                <option value="25">25 / page</option>
+                <option value="50">50 / page</option>
+                <option value="100">100 / page</option>
+              </select>
+              <span className="mono" style={{ fontSize: 13 }}>
+                Showing {dirQ.data.total === 0 ? 0 : (page - 1) * limit + 1}–{Math.min(page * limit, dirQ.data.total)} of {formatNumber(dirQ.data.total, grouping)}
+              </span>
+            </div>
           )}
         </form>
 

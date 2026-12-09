@@ -2,13 +2,14 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAppSettings } from '@/components/Providers';
 import { formatNumber } from '@/lib/format';
 import { Card, CardMotif, ErrorState, SearchBox, Skeleton, Tag } from '@/components/Primitives';
 import { ToolPickerModal, type ToolPickerTarget } from '@/components/ToolPickerModal';
-import { getArticleVisualTheme, getForumVisualTheme, getSectorVisualTheme } from '@/lib/visualThemes';
+import { getSectorVisualTheme } from '@/lib/visualThemes';
 
 type ResearchTool = {
   title: string;
@@ -45,6 +46,7 @@ function sectorToSlug(sector: string): string {
 }
 
 export default function HomePage() {
+  const router = useRouter();
   const { grouping } = useAppSettings();
   const [digestEmail, setDigestEmail] = useState('');
   const [digestMsg, setDigestMsg] = useState('');
@@ -277,34 +279,31 @@ export default function HomePage() {
           <h2 className="serif-title" style={{ margin: '0 0 16px', fontSize: 24 }}>Research Tools</h2>
           <div className="grid-4">
             {TOOLS.map((t) => (
-              <Card key={t.title} surface className={`feature-card ${t.theme}`}>
+              <div
+                key={t.title}
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  if (t.href) router.push(t.href);
+                  else setToolPicker({ title: t.title, desc: t.desc, hash: t.toolHash! });
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    if (t.href) router.push(t.href);
+                    else setToolPicker({ title: t.title, desc: t.desc, hash: t.toolHash! });
+                  }
+                }}
+                className={`card card-surface feature-card ${t.theme}`}
+                style={{ cursor: 'pointer' }}
+              >
                 <CardMotif kind={t.motif} />
                 <div>
                   <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>{t.title}</h3>
                   <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55 }}>{t.desc}</p>
                 </div>
-                {t.href ? (
-                  <Link href={t.href} className="link-accent" style={{ fontSize: 13 }}>{t.cta}</Link>
-                ) : (
-                  <button
-                    type="button"
-                    className="link-accent"
-                    onClick={() => setToolPicker({ title: t.title, desc: t.desc, hash: t.toolHash! })}
-                    style={{
-                      fontSize: 13,
-                      background: 'none',
-                      border: 'none',
-                      padding: 0,
-                      textAlign: 'left',
-                      cursor: 'pointer',
-                      font: 'inherit',
-                      fontWeight: 600,
-                    }}
-                  >
-                    {t.cta}
-                  </button>
-                )}
-              </Card>
+                <span className="link-accent" style={{ fontSize: 13, fontWeight: 600 }}>{t.cta}</span>
+              </div>
             ))}
           </div>
           <ToolPickerModal target={toolPicker} onClose={() => setToolPicker(null)} />
@@ -375,7 +374,7 @@ export default function HomePage() {
             return (
               <div style={{ display: 'grid', gap: 16 }}>
                 {moodArticle && (
-                  <Card surface theme="card-theme-emerald" motif="pulse">
+                  <Card surface style={{ borderLeft: '3px solid var(--accent)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
                       <div style={{ flex: '1 1 520px' }}>
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
@@ -402,30 +401,27 @@ export default function HomePage() {
                 )}
 
                 <div className="grid-3">
-                  {playbooks.map((a) => {
-                    const { theme, motif } = getArticleVisualTheme(a.category);
-                    return (
-                      <Link
-                        key={a.slug}
-                        href={`/blog/${a.slug}`}
-                        className={`card card-surface feature-card ${theme}`}
-                        style={{ textDecoration: 'none', color: 'inherit' }}
-                      >
-                        <CardMotif kind={motif} />
-                        <div>
-                          <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
-                            <Tag>{a.category}</Tag>
-                            {a.read_time && <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{a.read_time}</span>}
-                          </div>
-                          <h3 className="serif-title" style={{ margin: '0 0 6px', fontSize: 16, lineHeight: 1.35 }}>{a.title}</h3>
-                          {a.summary && (
-                            <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{a.summary}</p>
-                          )}
+                  {playbooks.map((a) => (
+                    <Link
+                      key={a.slug}
+                      href={`/blog/${a.slug}`}
+                      className="card card-surface feature-card"
+                      style={{ textDecoration: 'none', color: 'inherit' }}
+                    >
+                      <div>
+                        <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
+                          <Tag>{a.category}</Tag>
+                          <span className="mono" style={{ fontSize: 10, color: 'var(--accent)', fontWeight: 700 }}>OABC</span>
+                          {a.read_time && <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{a.read_time}</span>}
                         </div>
-                        <span className="link-accent" style={{ fontSize: 12 }}>Read Playbook →</span>
-                      </Link>
-                    );
-                  })}
+                        <h3 className="serif-title" style={{ margin: '0 0 6px', fontSize: 16, lineHeight: 1.35 }}>{a.title}</h3>
+                        {a.summary && (
+                          <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{a.summary}</p>
+                        )}
+                      </div>
+                      <span className="link-accent" style={{ fontSize: 12 }}>Read OABC Playbook →</span>
+                    </Link>
+                  ))}
                 </div>
               </div>
             );
@@ -447,7 +443,9 @@ export default function HomePage() {
               </Link>
             </div>
           </div>
-          {(forumQ.data || []).length === 0 ? (
+          {forumQ.isLoading ? (
+            <Skeleton height={160} />
+          ) : (forumQ.data || []).length === 0 ? (
             <div className="empty-state" style={{ padding: 20 }}>
               <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--muted)' }}>
                 Start a fundamental thesis, earnings breakdown, or valuation Q&amp;A.
@@ -458,30 +456,31 @@ export default function HomePage() {
             </div>
           ) : (
             <div className="grid-3">
-              {(forumQ.data || []).slice(0, 6).map((t) => {
-                const { theme, motif } = getForumVisualTheme(t.category);
-                return (
-                  <Link
-                    key={t.id}
-                    href={`/community/${t.id}`}
-                    className={`card card-surface feature-card ${theme}`}
-                    style={{ textDecoration: 'none', color: 'inherit' }}
-                  >
-                    <CardMotif kind={motif} />
-                    <div>
-                      <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
-                        <Tag>{t.category}</Tag>
-                        {t.symbol && <span className="mono" style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>${t.symbol}</span>}
-                      </div>
-                      <h3 className="serif-title" style={{ margin: 0, fontSize: 16, lineHeight: 1.35 }}>{t.title}</h3>
+              {(forumQ.data || []).slice(0, 6).map((t) => (
+                <Link
+                  key={t.id}
+                  href={`/community/${t.id}`}
+                  className="card card-surface feature-card"
+                  style={{ textDecoration: 'none', color: 'inherit' }}
+                >
+                  <div>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
+                      <Tag>{t.category}</Tag>
+                      {t.symbol && <span className="mono" style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>${t.symbol}</span>}
                     </div>
-                    <div className="mono" style={{ fontSize: 12, color: 'var(--muted)', display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 10 }}>
-                      <span>▲ {t.upvotes} upvotes</span>
-                      <span>{t.reply_count} replies →</span>
-                    </div>
-                  </Link>
-                );
-              })}
+                    <h3 className="serif-title" style={{ margin: '0 0 6px', fontSize: 16, lineHeight: 1.35 }}>{t.title}</h3>
+                    {(t as { body?: string }).body && (
+                      <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                        {(t as { body?: string }).body}
+                      </p>
+                    )}
+                  </div>
+                  <div className="mono" style={{ fontSize: 12, color: 'var(--muted)', display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 10 }}>
+                    <span>▲ {t.upvotes} upvotes</span>
+                    <span>{t.reply_count} replies →</span>
+                  </div>
+                </Link>
+              ))}
             </div>
           )}
         </section>

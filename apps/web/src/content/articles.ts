@@ -12,6 +12,7 @@ export interface ResearchArticle {
   readTime: string;
   publishedAt: string;
   summary: string;
+  learningOutcome?: string;
   keyTakeaways: string[];
   sections: Array<{ heading: string; paragraphs: string[] }>;
   chartData?: {
@@ -31,6 +32,7 @@ export const RESEARCH_ARTICLES: ResearchArticle[] = [
     readTime: '5 min read',
     publishedAt: '2026-12-07',
     summary: 'Why standard corporate metrics like ROCE and Debt-to-Equity distort lenders—and how to benchmark banks using P/B, ROE, and Equity-to-Assets.',
+    learningOutcome: 'Evaluate any Indian bank or NBFC using Price-to-Book relative to sustainable ROE and Equity-to-Assets, rather than misapplying Debt-to-Equity or EV/EBITDA.',
     keyTakeaways: [
       'Customer deposits are raw material for banks, making Debt-to-Equity and EV/EBITDA not meaningful.',
       'High-ROE banks (>15%) historically command higher Price-to-Book multiples than low-ROE peers.',
@@ -48,15 +50,27 @@ export const RESEARCH_ARTICLES: ResearchArticle[] = [
     },
     sections: [
       {
-        heading: '1. Why Non-Financial Ratios Break on Banks',
+        heading: 'Observation: Standard Manufacturing Ratios Break on Lenders',
         paragraphs: [
-          'Customer deposits and wholesale borrowings fund loan books, so operating cash flow swings with credit demand rather than earnings quality. Indiscreener explicitly marks ROCE, Debt-to-Equity, and Altman Z-Score as Not Meaningful (n/m) on financial lenders.',
+          'Open any bank XBRL balance sheet and Debt-to-Equity appears 8x–12x while Operating Cash Flow swings wildly year to year. Applying industrial screener filters immediately eliminates healthy Tier-1 banks.',
         ],
       },
       {
-        heading: '2. Benchmarking P/B Against Sustainable ROE',
+        heading: 'Analysis: Deposits Are Inventory, Not Financial Leverage',
         paragraphs: [
-          'Compare peers side-by-side on Price-to-Book, ROE, and Dividend Yield rather than P/E alone. A lender compounding ROE above 15% with 7%+ Equity-to-Assets creates book-value compounding every year.',
+          'Customer deposits and wholesale borrowings fund loan books, so interest expense is cost of goods sold and credit-demand swings move cash flow. Indiscreener explicitly marks ROCE, Debt-to-Equity, and Altman Z-Score as Not Meaningful (n/m) on financial lenders.',
+        ],
+      },
+      {
+        heading: 'Benchmark & Evidence: P/B vs. Sustainable ROE Tiers',
+        paragraphs: [
+          'Across Indian private and PSU banks, 15%+ sustainable ROE with 7%+ Equity-to-Assets consistently separates 2.0x+ P/B compounders from sub-1.0x P/B balance-sheet turnarounds.',
+        ],
+      },
+      {
+        heading: 'Conclusion & Learning Outcome: How to Screen Banks Cleanly',
+        paragraphs: [
+          'Compare peers side-by-side in /compare on Price-to-Book, ROE, Net Margin, and Equity-to-Assets. You now know how to avoid false red flags on bank debt ratios and benchmark valuation against return on equity.',
         ],
       },
     ],
@@ -72,6 +86,7 @@ export const RESEARCH_ARTICLES: ResearchArticle[] = [
     readTime: '6 min read',
     publishedAt: '2026-12-07',
     summary: 'Combine 5-year CFO/PAT cash conversion, Beneish M-Score, and promoter pledge checks before trusting headline profit growth.',
+    learningOutcome: 'Cross-verify headline EPS growth against 5-year CFO/PAT cash conversion, Beneish M-Score (-2.22 threshold), and Piotroski F-Score before sizing a position.',
     keyTakeaways: [
       'Cumulative 5Y Operating Cash Flow / Net Profit below 0.8x signals aggressive working-capital build-up.',
       'Beneish M-Score above -2.22 flags potential accrual manipulation for deeper footnote review.',
@@ -89,9 +104,27 @@ export const RESEARCH_ARTICLES: ResearchArticle[] = [
     },
     sections: [
       {
-        heading: '1. Paper Profits vs. Cash Conversion',
+        heading: 'Observation: Rising Net Profit With Flat Cash From Operations',
         paragraphs: [
-          'Accounting profit can rise for quarters while cash stays locked in receivables or inventory. Checking 5-year cumulative CFO / PAT smooths single-year tax and working-capital swings.',
+          'In distressed Indian mid-caps, reported PAT often expands for 3–5 consecutive years even while Operating Cash Flow lags far behind or turns negative.',
+        ],
+      },
+      {
+        heading: 'Analysis: How Accruals & Working Capital Mask Cash Burn',
+        paragraphs: [
+          'Aggressive revenue recognition inflates trade receivables and inventory while deferring write-downs. Checking 5-year cumulative CFO / PAT smooths single-year tax and working-capital swings to expose persistent cash leakage.',
+        ],
+      },
+      {
+        heading: 'Benchmark & Evidence: Quantitative Forensic Guardrails',
+        paragraphs: [
+          'Indiscreener pairs 5Y CFO/PAT (>= 0.80x healthy) with the 8-component Beneish M-Score (<-2.22 safe zone) and Piotroski F-Score (7–9 high quality) inside every company #forensics and #score tab.',
+        ],
+      },
+      {
+        heading: 'Conclusion & Learning Outcome: Running a 3-Check Forensic Gate',
+        paragraphs: [
+          'Before trusting a low P/E multiple, verify 5Y CFO/PAT >= 0.80x, Beneish M-Score < -2.22, and stable promoter pledge %. You can now filter out accrual-driven value traps in under two minutes.',
         ],
       },
     ],

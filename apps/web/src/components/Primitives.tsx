@@ -67,6 +67,7 @@ export function Card({
   id,
   theme,
   motif,
+  style,
 }: {
   children: React.ReactNode;
   surface?: boolean;
@@ -74,9 +75,10 @@ export function Card({
   id?: string;
   theme?: CardTheme;
   motif?: MotifKind;
+  style?: React.CSSProperties;
 }) {
   return (
-    <div id={id} className={`card ${surface ? 'card-surface' : ''} ${theme ? `feature-card ${theme}` : ''} ${className}`}>
+    <div id={id} style={style} className={`card ${surface ? 'card-surface' : ''} ${theme ? `feature-card ${theme}` : ''} ${className}`}>
       {motif && <CardMotif kind={motif} />}
       {children}
     </div>

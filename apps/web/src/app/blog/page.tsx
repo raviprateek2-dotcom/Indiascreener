@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { RESEARCH_ARTICLES, type ResearchArticle } from '@/content/articles';
 import { Card, PageHeroBand, Skeleton, Tag } from '@/components/Primitives';
-import { getArticleVisualTheme } from '@/lib/visualThemes';
 
 const CATS = ['All', 'Daily Market Mood', 'Sector Playbooks', 'Forensics', 'Valuation', 'Technicals', 'Platform Guides'] as const;
 
@@ -53,7 +52,7 @@ export default function BlogIndexPage() {
       />
 
       {dailyMood && (
-        <Card surface theme="card-theme-emerald" motif="pulse" className="section-gap">
+        <Card surface className="section-gap" style={{ borderLeft: '3px solid var(--accent)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
             <div style={{ flex: '1 1 520px' }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
@@ -92,13 +91,14 @@ export default function BlogIndexPage() {
         <Skeleton height={240} />
       ) : (
         <div className="grid-2">
-          {items.map((art) => {
-            const { theme, motif } = getArticleVisualTheme(art.category);
-            return (
-            <Card key={art.slug} surface theme={theme} motif={motif}>
+          {items.map((art) => (
+            <Card key={art.slug} surface>
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                  <Tag tone={art.isDailyMood ? 'good' : 'neutral'}>{art.category}</Tag>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <Tag tone={art.isDailyMood ? 'good' : 'neutral'}>{art.category}</Tag>
+                    <span className="mono" style={{ fontSize: 10, color: 'var(--accent)', fontWeight: 700 }}>OABC</span>
+                  </div>
                   <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
                     {art.readTime} · {art.publishedAt}
                   </span>
@@ -113,11 +113,10 @@ export default function BlogIndexPage() {
                 </p>
               </div>
               <Link href={`/blog/${art.slug}`} className="link-accent" style={{ fontSize: 13 }}>
-                Read Pictorial Guide →
+                Read OABC Guide →
               </Link>
             </Card>
-            );
-          })}
+          ))}
         </div>
       )}
     </div>

@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Banner, Card, ErrorState, PageHeroBand, Skeleton, Tag } from '@/components/Primitives';
-import { getForumVisualTheme } from '@/lib/visualThemes';
 
 interface ForumThread {
   id: number;
@@ -139,9 +138,25 @@ export default function CommunityForumPage() {
                 required
                 style={{ height: 40, padding: '0 12px', border: '1px solid var(--border-strong)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text)' }}
               />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <span style={{ fontSize: 12, color: 'var(--muted)' }}>
+                  Recommended format: <strong>OABC</strong> (Observation → Analysis → Benchmark → Conclusion &amp; Learning Outcome)
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() =>
+                    setBody(
+                      'Observation: What do the latest XBRL filings, margins, or multiples show?\n\nAnalysis: What operational or accounting driver explains this?\n\nBenchmark: How does it compare to sector peers or 5Y historical medians?\n\nConclusion & Learning Outcome: Key takeaway and what this teaches for similar stocks.',
+                    )
+                  }
+                >
+                  Insert OABC Template
+                </button>
+              </div>
               <textarea
-                rows={4}
-                placeholder="Share your fundamental reasoning, XBRL observations, or question..."
+                rows={6}
+                placeholder="Share your OABC fundamental reasoning (Observation, Analysis, Benchmark, Conclusion & Learning Outcome)..."
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
                 required
@@ -204,10 +219,8 @@ export default function CommunityForumPage() {
         </Card>
       ) : (
         <div style={{ display: 'grid', gap: 12, marginTop: 14 }}>
-          {(threadsQ.data || []).map((t) => {
-            const { theme, motif } = getForumVisualTheme(t.category);
-            return (
-            <Card key={t.id} surface theme={theme} motif={motif}>
+          {(threadsQ.data || []).map((t) => (
+            <Card key={t.id} surface>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
                 <div style={{ flex: 1 }}>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }}>
@@ -226,7 +239,7 @@ export default function CommunityForumPage() {
                       {t.title}
                     </Link>
                   </h2>
-                  <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55 }}>{t.body}</p>
+                  <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55, whiteSpace: 'pre-line' }}>{t.body}</p>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
                   <button type="button" className="btn-chip mono" onClick={() => handleVote(t.id)}>
@@ -236,8 +249,7 @@ export default function CommunityForumPage() {
                 </div>
               </div>
             </Card>
-            );
-          })}
+          ))}
         </div>
       )}
     </div>

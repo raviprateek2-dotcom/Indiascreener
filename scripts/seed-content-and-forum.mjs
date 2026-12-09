@@ -37,6 +37,16 @@ const SEED_THREADS = [
   { symbol: 'INDIGO', sector: 'Logistics & Shipping', category: 'VALUATION', upvotes: 8, title: 'InterGlobe Aviation (IndiGo) 60%+ Domestic Share & International Widebody Expansion', body: 'Evaluating P&W engine grounding compensation, RASK-CASK spreads, and lease-adjusted leverage.' },
 ];
 
+function toOabcBody(t) {
+  if (/Observation:/i.test(t.body) && /Learning Outcome:/i.test(t.body)) return t.body;
+  return [
+    `Observation: ${t.body}`,
+    `Analysis: Evaluating ${t.symbol} within ${t.sector} requires cross-checking XBRL quarterly margins, working-capital intensity, and capital allocation discipline rather than relying on single-quarter headline growth.`,
+    `Benchmark: Compare ${t.symbol} side-by-side against ${t.sector} sector medians on P/E, P/B, ROCE %, ROE %, and 5-year CFO/PAT cash conversion in Indiscreener.`,
+    `Conclusion & Learning Outcome: Separate cyclical multiple expansion from durable return-on-capital compounding; after reviewing ${t.symbol}, verify peer valuation spreads in /compare before drawing conclusions.`,
+  ].join('\n\n');
+}
+
 async function main() {
   const userRes = await pool.query(`SELECT id FROM users ORDER BY id ASC LIMIT 1`);
   let authorId = userRes.rows[0]?.id;
@@ -50,14 +60,20 @@ async function main() {
   }
 
   let inserted = 0;
+  let updated = 0;
   for (const t of SEED_THREADS) {
+    const oabcBody = toOabcBody(t);
     const exists = await pool.query(`SELECT id FROM forum_threads WHERE title = $1 LIMIT 1`, [t.title]);
-    if (exists.rows.length > 0) continue;
+    if (exists.rows.length > 0) {
+      await pool.query(`UPDATE forum_threads SET body = $1 WHERE id = $2`, [oabcBody, exists.rows[0].id]);
+      updated++;
+      continue;
+    }
     const thRes = await pool.query(
       `INSERT INTO forum_threads (author_id, symbol, sector, category, title, body, upvotes, reply_count)
        VALUES ($1, $2, $3, $4, $5, $6, $7, 1)
        RETURNING id`,
-      [authorId, t.symbol, t.sector, t.category, t.title, t.body, t.upvotes],
+      [authorId, t.symbol, t.sector, t.category, t.title, oabcBody, t.upvotes],
     );
     const threadId = thRes.rows[0].id;
     await pool.query(
@@ -66,13 +82,13 @@ async function main() {
       [
         threadId,
         authorId,
-        `Key check on $${t.symbol}: compare 5Y ROE/ROCE and CFO/PAT in the Pro Deep Dive tab alongside peer medians before drawing valuation conclusions.`,
+        `Key check on $${t.symbol}: compare 5Y ROE/ROCE and CFO/PAT in the #forensics and #financials tabs alongside peer medians before drawing valuation conclusions.`,
         Math.max(2, Math.floor(t.upvotes / 3)),
       ],
     );
     inserted++;
   }
-  console.log(`Seeded ${inserted} new forum threads (30 total target).`);
+  console.log(`Seeded ${inserted} new and updated ${updated} OABC forum threads.`);
   await pool.end();
 }
 

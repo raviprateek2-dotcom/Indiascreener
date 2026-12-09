@@ -177,9 +177,46 @@ export default function ForumThreadPage() {
               </button>
             </div>
           </div>
-          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.7, color: 'var(--text-secondary)', whiteSpace: 'pre-wrap' }}>
-            {thread.body}
-          </p>
+          {(() => {
+            const parts = thread.body
+              .split(/\n{2,}/)
+              .map((p) => p.trim())
+              .filter(Boolean);
+            const hasOabc = parts.some((p) => /^(Observation|Analysis|Benchmark|Conclusion|Learning Outcome)\b/i.test(p));
+            if (!hasOabc) {
+              return (
+                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.7, color: 'var(--text-secondary)', whiteSpace: 'pre-wrap' }}>
+                  {thread.body}
+                </p>
+              );
+            }
+            return (
+              <div style={{ display: 'grid', gap: 12, marginTop: 8 }}>
+                {parts.map((part, idx) => {
+                  const m = part.match(/^([^:]{3,40}):\s*([\s\S]+)$/);
+                  const label = m ? m[1] : `Point ${idx + 1}`;
+                  const content = m ? m[2] : part;
+                  return (
+                    <div
+                      key={idx}
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: 6,
+                        background: 'var(--surface)',
+                        border: '1px solid var(--border)',
+                        borderLeft: /Learning Outcome|Conclusion/i.test(label) ? '3px solid var(--accent)' : undefined,
+                      }}
+                    >
+                      <div className="mono" style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', textTransform: 'uppercase', marginBottom: 4 }}>
+                        {label}
+                      </div>
+                      <div style={{ fontSize: 14, lineHeight: 1.65, color: 'var(--text-secondary)' }}>{content}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </Card>
       </div>
 

@@ -134,8 +134,19 @@ export default function BlogArticlePage() {
         </Card>
       )}
 
-      <Card surface className="section-gap">
-        <strong style={{ fontSize: 13, display: 'block', marginBottom: 8 }}>Key Takeaways</strong>
+      <Card surface className="section-gap" style={{ borderLeft: '3px solid var(--accent)' }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
+          <span className="mono" style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            Learning Outcome · OABC Framework
+          </span>
+        </div>
+        <p style={{ margin: '0 0 12px', fontSize: 14, fontWeight: 600, lineHeight: 1.55 }}>
+          {article.learningOutcome ||
+            `After completing this OABC brief, you will be able to apply ${article.category.toLowerCase()} filing checks directly on NSE/BSE companies in Indiscreener.`}
+        </p>
+        <strong style={{ fontSize: 12, textTransform: 'uppercase', color: 'var(--muted)', display: 'block', marginBottom: 6 }}>
+          Key Takeaways
+        </strong>
         <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 14, lineHeight: 1.55 }}>
           {article.keyTakeaways.map((kt, i) => (
             <li key={i}>{kt}</li>
@@ -159,18 +170,25 @@ export default function BlogArticlePage() {
       )}
 
       <div style={{ display: 'grid', gap: 18, marginTop: 20 }}>
-        {article.sections.map((sec, idx) => (
-          <Card key={sec.heading} id={`sec-${idx}`}>
-            <h2 className="serif-title" style={{ margin: '0 0 10px', fontSize: 20 }}>
-              {sec.heading}
-            </h2>
-            {sec.paragraphs.map((p, i) => (
-              <p key={i} style={{ margin: i === 0 ? 0 : '10px 0 0', fontSize: 14, lineHeight: 1.7, color: 'var(--text-secondary)' }}>
-                {p}
-              </p>
-            ))}
-          </Card>
-        ))}
+        {article.sections.map((sec, idx) => {
+          const oabcLabels = ['O · Observation', 'A · Analysis', 'B · Benchmark & Evidence', 'C · Conclusion & Learning Outcome'];
+          const oabcTag = oabcLabels[idx] || `Section ${idx + 1}`;
+          return (
+            <Card key={sec.heading} id={`sec-${idx}`}>
+              <div className="mono" style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 700, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                {oabcTag}
+              </div>
+              <h2 className="serif-title" style={{ margin: '0 0 10px', fontSize: 20 }}>
+                {sec.heading}
+              </h2>
+              {sec.paragraphs.map((p, i) => (
+                <p key={i} style={{ margin: i === 0 ? 0 : '10px 0 0', fontSize: 14, lineHeight: 1.7, color: 'var(--text-secondary)' }}>
+                  {p}
+                </p>
+              ))}
+            </Card>
+          );
+        })}
       </div>
 
       <div style={{ marginTop: 20 }}>

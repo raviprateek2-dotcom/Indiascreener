@@ -584,7 +584,7 @@ companiesRouter.get('/', async (req: Request, res: Response) => {
   }
 
   if (letter && /^[A-Z]$/.test(letter)) {
-    whereClauses.push(`m.name ILIKE $${paramIdx}`);
+    whereClauses.push(`(m.name ILIKE $${paramIdx} OR m.symbol ILIKE $${paramIdx})`);
     params.push(`${letter}%`);
     paramIdx++;
   }

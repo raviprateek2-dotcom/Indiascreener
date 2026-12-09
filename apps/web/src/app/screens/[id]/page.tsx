@@ -1,17 +1,20 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAppSettings } from '@/components/Providers';
 import { buildCsv, formatNumber } from '@/lib/format';
 import { DataTable, EmptyState, ErrorState, PageHeroBand, Skeleton, Tag } from '@/components/Primitives';
+import { DeeperScreenPanel } from '@/components/DeeperScreenPanel';
 
 export default function SavedScreenDetailPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const { grouping } = useAppSettings();
+  const [cohortFilter, setCohortFilter] = useState('');
   const savedQ = useQuery({ queryKey: ['saved-screens'], queryFn: api.getSavedScreens });
   const screen = (savedQ.data || []).find((s) => String(s.id) === params.id);
 
@@ -97,9 +100,26 @@ export default function SavedScreenDetailPage() {
       ) : !runQ.data || runQ.data.results.length === 0 ? (
         <EmptyState title="No matching equities" message="No companies currently pass this saved screen." />
       ) : (
-        <DataTable
-          data={runQ.data.results}
-          columns={[
+        <>
+          <DeeperScreenPanel
+            formula={screen.formula}
+            results={runQ.data.results}
+            totalMatches={runQ.data.total}
+            onApplyFormula={(next) => router.push(`/screens?formula=${encodeURIComponent(next)}`)}
+            cohortFilter={cohortFilter}
+            onCohortFilterChange={setCohortFilter}
+          />
+          <DataTable
+            data={
+              cohortFilter.trim()
+                ? runQ.data.results.filter(
+                    (r) =>
+                      r.symbol.toLowerCase().includes(cohortFilter.trim().toLowerCase()) ||
+                      r.name.toLowerCase().includes(cohortFilter.trim().toLowerCase()),
+                  )
+                : runQ.data.results
+            }
+            columns={[
             { header: 'Symbol', accessorKey: 'symbol', cell: (i) => <Link href={`/company/${String(i.getValue())}`} className="mono" style={{ fontWeight: 700 }}>{String(i.getValue())}</Link> },
             { header: 'Company', accessorKey: 'name' },
             { header: 'Price ₹', accessorKey: 'current_price', cell: (i) => <span className="mono">{formatNumber(i.getValue() as number, grouping)}</span> },
@@ -108,6 +128,7 @@ export default function SavedScreenDetailPage() {
             { header: 'ROCE %', accessorKey: 'roce', cell: (i) => <span className="mono">{String(i.getValue() ?? '—')}</span> },
           ]}
         />
+        </>
       )}
     </div>
   );

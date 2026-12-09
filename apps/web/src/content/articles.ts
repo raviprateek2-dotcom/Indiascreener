@@ -31,7 +31,7 @@ export const RESEARCH_ARTICLES: ResearchArticle[] = [
     category: 'Sector Playbooks',
     readTime: '5 min read',
     publishedAt: '2026-12-07',
-    summary: 'Why standard corporate metrics like ROCE and Debt-to-Equity distort lenders—and how to benchmark banks using P/B, ROE, and Equity-to-Assets.',
+    summary: 'Why standard corporate metrics like ROCE and Debt-to-Equity distort lender, nd how to benchmark banks using P/B, ROE, and Equity-to-Assets.',
     learningOutcome: 'Evaluate any Indian bank or NBFC using Price-to-Book relative to sustainable ROE and Equity-to-Assets, rather than misapplying Debt-to-Equity or EV/EBITDA.',
     keyTakeaways: [
       'Customer deposits are raw material for banks, making Debt-to-Equity and EV/EBITDA not meaningful.',
@@ -139,7 +139,7 @@ export const RESEARCH_ARTICLES: ResearchArticle[] = [
     category: 'Valuation',
     readTime: '4 min read',
     publishedAt: '2026-12-07',
-    summary: 'Two companies can both report 18% ROE—one via high margins and asset turnover, the other via debt. DuPont exposes the difference.',
+    summary: 'Two companies can both report 18% RO, ne via high margins and asset turnover, the other via debt. DuPont exposes the difference.',
     keyTakeaways: [
       'Implied ROE = Net Profit Margin × Asset Turnover × Equity Multiplier (Leverage).',
       'Margin-led and turnover-led ROE compound more resiliently through interest-rate cycles.',
@@ -295,7 +295,7 @@ export const RESEARCH_ARTICLES: ResearchArticle[] = [
     category: 'Sector Playbooks',
     readTime: '4 min read',
     publishedAt: '2026-12-07',
-    summary: 'Understanding why high-ROE FMCG & retail compounders trade at premium P/E multiples—and when growth slows.',
+    summary: 'Understanding why high-ROE FMCG & retail compounders trade at premium P/E multiple, nd when growth slows.',
     keyTakeaways: ['365 companies in Consumer & Retail account for ~9.9% of market cap.', 'Track 5Y Sales CAGR vs. P/E (PEG discipline) to avoid overpaying for decelerating volume growth.'],
     chartData: {
       title: 'Consumer & Retail Sector Medians',
@@ -477,7 +477,7 @@ export const RESEARCH_ARTICLES: ResearchArticle[] = [
         { label: 'Operating Efficiency (2 checks)', value: 2, tone: 'good' },
       ],
     },
-    sections: [{ heading: '1. Why Trend Matters More Than Static Snapshot', paragraphs: ['Piotroski rewards year-over-year improvement—rising ROA, falling debt-to-assets, and no equity dilution—making it ideal for turnaround detection.'] }],
+    sections: [{ heading: '1. Why Trend Matters More Than Static Snapshot', paragraphs: ['Piotroski rewards year-over-year improvemen, ising ROA, falling debt-to-assets, and no equity dilutio, aking it ideal for turnaround detection.'] }],
     ctaLinks: [{ label: 'Run Piotroski High Quality Screen →', href: '/screens/3' }],
   },
   {
@@ -486,7 +486,7 @@ export const RESEARCH_ARTICLES: ResearchArticle[] = [
     category: 'Forensics',
     readTime: '4 min read',
     publishedAt: '2026-12-07',
-    summary: 'Understanding Safe (>2.6), Grey (1.1–2.6), and Distress (<1.1) zones—and why lenders are excluded.',
+    summary: 'Understanding Safe (>2.6), Grey (1.1–2.6), and Distress (<1.1) zone, nd why lenders are excluded.',
     keyTakeaways: ['Combines Working Capital, Retained Earnings, EBIT, Market Cap/Liabilities, and Asset Turnover.', 'Always check Interest Coverage alongside Altman Z-Score.'],
     chartData: {
       title: 'Altman Z-Score Risk Zones',
@@ -748,7 +748,7 @@ export const RESEARCH_ARTICLES: ResearchArticle[] = [
         { label: 'Merchant Power Exposure', value: 9.2, tone: 'warn' },
       ],
     },
-    sections: [{ heading: '1. Tracking CWIP Commissioning', paragraphs: ['Every gigawatt moving from CWIP to Gross Block unlocks regulated earnings and cash flow.'] }],
+    sections: [{ heading: '1. Tracking CWIP Commissioning', paragraphs: ['Every gigawatt moving from CWIP to Gross Block generates regulated earnings and cash flow.'] }],
     ctaLinks: [{ label: 'Open Energy & Power Study →', href: '/sectors/energy-and-power' }],
   },
   {
@@ -771,7 +771,7 @@ export const RESEARCH_ARTICLES: ResearchArticle[] = [
         { label: 'Regional Commoditized Foods', value: 12.0, tone: 'warn' },
       ],
     },
-    sections: [{ heading: '1. Separating Price from Volume', paragraphs: ['When raw material costs fall, price cuts can mask healthy volume recovery—read management commentary alongside revenue growth.'] }],
+    sections: [{ heading: '1. Separating Price from Volume', paragraphs: ['When raw material costs fall, price cuts can mask healthy volume recover, ead management commentary alongside revenue growth.'] }],
     ctaLinks: [{ label: 'Open Consumer & Retail Study →', href: '/sectors/consumer-and-retail' }],
   },
   {
@@ -872,7 +872,7 @@ export const RESEARCH_ARTICLES: ResearchArticle[] = [
     category: 'Valuation',
     readTime: '5 min read',
     publishedAt: '2026-12-08',
-    summary: 'Why P/E misleads on leveraged or high-depreciation cyclical businesses—and how EV/EBITDA normalizes capital structure.',
+    summary: 'Why P/E misleads on leveraged or high-depreciation cyclical businesse, nd how EV/EBITDA normalizes capital structure.',
     keyTakeaways: [
       'Enterprise Value accounts for Net Debt, preventing cheap-looking P/E traps on heavily indebted firms.',
       'Compare EV/EBITDA at mid-cycle margins rather than peak commodity cycles.',
@@ -1184,7 +1184,7 @@ export const RESEARCH_ARTICLES: ResearchArticle[] = [
         { label: 'Micro Cap (<₹500 Cr)', value: 2.4, tone: 'bad' },
       ],
     },
-    sections: [{ heading: '1. Quality Over Illiquidity Discount', paragraphs: ['Illiquidity is a risk, not a free lunch—demand higher ROE and cleaner governance in small caps.'] }],
+    sections: [{ heading: '1. Quality Over Illiquidity Discount', paragraphs: ['Illiquidity is a risk, not a free lunc, emand higher ROE and cleaner governance in small caps.'] }],
     ctaLinks: [{ label: 'Filter by Cap Tier →', href: '/companies?capTier=mid' }],
   },
   {

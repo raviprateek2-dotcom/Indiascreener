@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { useAppSettings } from '@/components/Providers';
 import { Card, EmptyState, PageHeroBand, Skeleton } from '@/components/Primitives';
-import { formatNumber } from '@/lib/format';
+import { buildCsv, formatCurrencyCr, formatNumber } from '@/lib/format';
 
 export default function WatchlistPage() {
   const { grouping } = useAppSettings();
@@ -36,6 +36,9 @@ export default function WatchlistPage() {
             symbol: sym,
             name: d.company?.name || sym,
             current_price: d.company?.current_price,
+            market_cap: d.company?.market_cap,
+            low_52w: d.company?.low_52w,
+            high_52w: d.company?.high_52w,
             pe_ratio: d.ttmRatios?.pe_ratio,
             roe: d.ttmRatios?.roe,
             roce: d.ttmRatios?.roce,
@@ -76,6 +79,28 @@ export default function WatchlistPage() {
     }
   };
 
+  const removeLocalSymbol = (sym: string) => {
+    const next = localSymbols.filter((s) => s !== sym);
+    setLocalSymbols(next);
+    try {
+      localStorage.setItem('indiscreener_watchlist', JSON.stringify(next));
+    } catch {}
+  };
+
+  const exportWatchlistCsv = (items: Array<Record<string, any>>, filename: string) => {
+    const csv = buildCsv(
+      ['Symbol', 'Company', 'Price INR', 'Market Cap Cr', 'P/E', 'ROE %', 'ROCE %'],
+      items.map((it) => [it.symbol, it.name, it.current_price ?? '', it.market_cap ?? '', it.pe_ratio ?? '', it.roe ?? '', it.roce ?? '']),
+    );
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
       <PageHeroBand
@@ -90,7 +115,27 @@ export default function WatchlistPage() {
           <Card>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
               <h2 className="serif-title" style={{ margin: 0, fontSize: 20 }}>Saved Watchlist ({localSymbols.length})</h2>
-              <Link href="/login" className="btn-chip" style={{ textDecoration: 'none' }}>Sign in to sync across devices →</Link>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                {localSymbols.length >= 2 && (
+                  <Link
+                    href={`/compare?symbols=${encodeURIComponent(localSymbols.slice(0, 4).join(','))}`}
+                    className="btn-chip"
+                    style={{ textDecoration: 'none' }}
+                  >
+                    Compare Top {Math.min(4, localSymbols.length)} →
+                  </Link>
+                )}
+                {(localQ.data?.length ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    className="btn-chip"
+                    onClick={() => exportWatchlistCsv(localQ.data || [], 'indiscreener-watchlist.csv')}
+                  >
+                    Export CSV
+                  </button>
+                )}
+                <Link href="/login" className="btn-chip" style={{ textDecoration: 'none' }}>Sign in to sync across devices →</Link>
+              </div>
             </div>
             {localQ.isLoading ? (
               <Skeleton height={160} />
@@ -102,9 +147,11 @@ export default function WatchlistPage() {
                       <th>Symbol</th>
                       <th>Company</th>
                       <th className="num">Price ₹</th>
+                      <th className="num">Mkt Cap</th>
                       <th className="num">P/E</th>
                       <th className="num">ROE %</th>
                       <th className="num">ROCE %</th>
+                      <th></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -113,9 +160,21 @@ export default function WatchlistPage() {
                         <td><Link href={`/company/${it.symbol}`} className="mono" style={{ fontWeight: 700, color: 'var(--accent)' }}>{it.symbol}</Link></td>
                         <td>{it.name}</td>
                         <td className="num mono">{formatNumber(it.current_price, grouping, 2)}</td>
+                        <td className="num mono">{formatCurrencyCr(Number(it.market_cap) || null, grouping)}</td>
                         <td className="num mono">{it.pe_ratio != null ? Number(it.pe_ratio).toFixed(1) : '—'}</td>
                         <td className="num mono">{it.roe != null ? `${Number(it.roe).toFixed(1)}%` : '—'}</td>
                         <td className="num mono">{it.roce != null ? `${Number(it.roce).toFixed(1)}%` : '—'}</td>
+                        <td>
+                          <button
+                            type="button"
+                            className="btn-chip"
+                            style={{ padding: '2px 7px', fontSize: 11 }}
+                            aria-label={`Remove ${it.symbol} from watchlist`}
+                            onClick={() => removeLocalSymbol(it.symbol)}
+                          >
+                            ×
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>

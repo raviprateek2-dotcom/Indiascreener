@@ -115,7 +115,7 @@ export default function HomePage() {
               numbers<span className="tagline-glyph" aria-hidden="true"> ▼</span>.
             </span>
           </h1>
-          <p>Forensic scores, reverse DCF, and 10 years of Indian filings — end-of-day data from NSE and BSE.</p>
+          <p>Forensic scores, reverse DCF, and 10 years of Indian filings with end-of-day data from NSE and BSE.</p>
           <SearchBox />
           <div className="hero-pills" aria-label="Quick research shortcuts">
             {HERO_PILLS.map((pill) => (

@@ -13,6 +13,13 @@ interface Bar {
   low?: number | string | null;
   close?: number | string | null;
   volume?: number | string | null;
+  delivery_percentage?: number | string | null;
+}
+
+interface CorpAction {
+  action_type?: string;
+  ex_date?: string;
+  description?: string;
 }
 
 type RangeKey = '1M' | '3M' | '6M' | '1Y' | '5Y' | 'MAX';
@@ -76,11 +83,13 @@ function computeRollingRsi(
 export function CompanyPriceChart({
   symbol,
   priceHistory,
+  corporateActions = [],
   source,
   asOf,
 }: {
   symbol: string;
   priceHistory: Bar[];
+  corporateActions?: CorpAction[];
   source: string;
   asOf: string;
 }) {
@@ -91,11 +100,12 @@ export function CompanyPriceChart({
   const [showSma50, setShowSma50] = useState(false);
   const [showSma200, setShowSma200] = useState(false);
   const [showRsi14, setShowRsi14] = useState(false);
+  const [showMarkers, setShowMarkers] = useState(true);
 
   const allBars = useMemo(() => {
     const byDate = new Map<
       string,
-      { time: string; open: number; high: number; low: number; close: number; volume: number }
+      { time: string; open: number; high: number; low: number; close: number; volume: number; deliveryPct: number | null }
     >();
     for (const p of priceHistory || []) {
       const time = String(p.date || '').slice(0, 10);
@@ -107,7 +117,16 @@ export function CompanyPriceChart({
       const open = Number.isFinite(o) && o > 0 ? o : close;
       const high = Number.isFinite(h) && h > 0 ? Math.max(h, open, close) : Math.max(open, close);
       const low = Number.isFinite(l) && l > 0 ? Math.min(l, open, close) : Math.min(open, close);
-      byDate.set(time, { time, open, high, low, close, volume: Math.max(0, Number(p.volume) || 0) });
+      const dp = p.delivery_percentage !== null && p.delivery_percentage !== undefined ? Number(p.delivery_percentage) : null;
+      byDate.set(time, {
+        time,
+        open,
+        high,
+        low,
+        close,
+        volume: Math.max(0, Number(p.volume) || 0),
+        deliveryPct: dp !== null && Number.isFinite(dp) && dp > 0 ? dp : null,
+      });
     }
     return Array.from(byDate.values()).sort((a, b) => a.time.localeCompare(b.time));
   }, [priceHistory]);
@@ -137,7 +156,10 @@ export function CompanyPriceChart({
     const last = bars[bars.length - 1]!;
     const diff = last.close - first.close;
     const pct = first.close > 0 ? (diff / first.close) * 100 : 0;
-    return { startPrice: first.close, endPrice: last.close, endDate: last.time, diff, pct };
+    const delVals = bars.map((b) => b.deliveryPct).filter((v): v is number => v !== null);
+    const avgDelivery = delVals.length > 0 ? delVals.reduce((a, b) => a + b, 0) / delVals.length : null;
+    const latestDelivery = last.deliveryPct ?? (delVals.length > 0 ? delVals[delVals.length - 1]! : null);
+    return { startPrice: first.close, endPrice: last.close, endDate: last.time, diff, pct, avgDelivery, latestDelivery };
   }, [bars]);
 
   const takeaway = useMemo(() => {
@@ -167,28 +189,57 @@ export function CompanyPriceChart({
       timeScale: { borderVisible: false },
     });
 
+    const mainSeries =
+      mode === 'area'
+        ? chart.addBaselineSeries({
+            baseValue: { type: 'price', price: bars[0]!.close },
+            topLineColor: isDark ? '#4ADE80' : '#0F766E',
+            topFillColor1: isDark ? 'rgba(74, 222, 128, 0.28)' : 'rgba(15, 118, 110, 0.22)',
+            topFillColor2: isDark ? 'rgba(74, 222, 128, 0.02)' : 'rgba(15, 118, 110, 0.02)',
+            bottomLineColor: isDark ? '#F87171' : '#B91C1C',
+            bottomFillColor1: isDark ? 'rgba(248, 113, 113, 0.02)' : 'rgba(185, 28, 28, 0.02)',
+            bottomFillColor2: isDark ? 'rgba(248, 113, 113, 0.25)' : 'rgba(185, 28, 28, 0.20)',
+            lineWidth: 2,
+          })
+        : chart.addCandlestickSeries({
+            upColor: '#15803D',
+            downColor: '#B91C1C',
+            borderVisible: false,
+            wickUpColor: '#15803D',
+            wickDownColor: '#B91C1C',
+          });
+
     if (mode === 'area') {
-      const startPrice = bars[0]!.close;
-      const baseline = chart.addBaselineSeries({
-        baseValue: { type: 'price', price: startPrice },
-        topLineColor: isDark ? '#4ADE80' : '#0F766E',
-        topFillColor1: isDark ? 'rgba(74, 222, 128, 0.28)' : 'rgba(15, 118, 110, 0.22)',
-        topFillColor2: isDark ? 'rgba(74, 222, 128, 0.02)' : 'rgba(15, 118, 110, 0.02)',
-        bottomLineColor: isDark ? '#F87171' : '#B91C1C',
-        bottomFillColor1: isDark ? 'rgba(248, 113, 113, 0.02)' : 'rgba(185, 28, 28, 0.02)',
-        bottomFillColor2: isDark ? 'rgba(248, 113, 113, 0.25)' : 'rgba(185, 28, 28, 0.20)',
-        lineWidth: 2,
-      });
-      baseline.setData(bars.map((b) => ({ time: b.time, value: b.close })));
+      mainSeries.setData(bars.map((b) => ({ time: b.time, value: b.close })));
     } else {
-      const candles = chart.addCandlestickSeries({
-        upColor: '#15803D',
-        downColor: '#B91C1C',
-        borderVisible: false,
-        wickUpColor: '#15803D',
-        wickDownColor: '#B91C1C',
-      });
-      candles.setData(bars.map(({ time, open, high, low, close }) => ({ time, open, high, low, close })));
+      mainSeries.setData(bars.map(({ time, open, high, low, close }) => ({ time, open, high, low, close })));
+    }
+
+    if (showMarkers && corporateActions.length > 0) {
+      const barDates = new Set(bars.map((b) => b.time));
+      const minDate = bars[0]!.time;
+      const maxDate = bars[bars.length - 1]!.time;
+      const markers = corporateActions
+        .map((ca) => {
+          const dt = String(ca.ex_date || '').slice(0, 10);
+          if (!dt || dt < minDate || dt > maxDate) return null;
+          const snapped = barDates.has(dt) ? dt : bars.find((b) => b.time >= dt)?.time;
+          if (!snapped) return null;
+          const type = String(ca.action_type || '').toUpperCase();
+          const code = type === 'BONUS' ? 'B' : type === 'SPLIT' ? 'S' : type === 'RIGHTS' ? 'R' : 'D';
+          return {
+            time: snapped as any,
+            position: 'aboveBar' as const,
+            color: code === 'B' || code === 'S' ? '#E69F00' : '#0072B2',
+            shape: 'circle' as const,
+            text: code,
+          };
+        })
+        .filter((m): m is NonNullable<typeof m> => m !== null)
+        .sort((a, b) => String(a.time).localeCompare(String(b.time)));
+      if (markers.length > 0) {
+        mainSeries.setMarkers(markers);
+      }
     }
 
     const visibleStart = bars[0]!.time;
@@ -249,7 +300,7 @@ export function CompanyPriceChart({
       obs.disconnect();
       chart.remove();
     };
-  }, [bars, allBars, theme, mode, showSma50, showSma200, showRsi14]);
+  }, [bars, allBars, corporateActions, theme, mode, showSma50, showSma200, showRsi14, showMarkers]);
 
   return (
     <ChartFrame
@@ -258,8 +309,8 @@ export function CompanyPriceChart({
       source={source}
       asOf={asOf}
       csvFilename={`${symbol}_eod_${range}.csv`}
-      headers={['Date', 'Open', 'High', 'Low', 'Close', 'Volume']}
-      rows={[...bars].reverse().map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume])}
+      headers={['Date', 'Open', 'High', 'Low', 'Close', 'Volume', 'Delivery %']}
+      rows={[...bars].reverse().map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume, b.deliveryPct ?? ''])}
     >
       <div className="company-chart-toolbar">
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -303,6 +354,12 @@ export function CompanyPriceChart({
             <input type="checkbox" checked={showRsi14} onChange={(e) => setShowRsi14(e.target.checked)} />
             RSI 14
           </label>
+          {corporateActions.length > 0 && (
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, cursor: 'pointer' }}>
+              <input type="checkbox" checked={showMarkers} onChange={(e) => setShowMarkers(e.target.checked)} />
+              Events
+            </label>
+          )}
         </div>
 
         {stats && (
@@ -312,6 +369,11 @@ export function CompanyPriceChart({
             <span style={{ color: stats.diff >= 0 ? 'var(--positive)' : 'var(--negative)', fontWeight: 700 }}>
               {range} {stats.diff >= 0 ? '+' : ''}{stats.diff.toFixed(2)} ({stats.pct >= 0 ? '+' : ''}{stats.pct.toFixed(2)}%)
             </span>
+            {stats.latestDelivery !== null && (
+              <span style={{ color: 'var(--muted)' }}>
+                Del {stats.latestDelivery.toFixed(0)}%{stats.avgDelivery !== null ? ` (Avg ${stats.avgDelivery.toFixed(0)}%)` : ''}
+              </span>
+            )}
           </div>
         )}
       </div>

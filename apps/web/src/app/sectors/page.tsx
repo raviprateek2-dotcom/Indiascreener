@@ -115,6 +115,70 @@ export default function SectorsPage() {
 
           <div style={{ marginTop: 20 }}>
             <Card className="section-gap">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                <div>
+                  <h2 className="serif-title" style={{ margin: 0, fontSize: 20 }}>
+                    Sector Valuation vs. Quality Quadrant (Median P/E vs. Median ROE)
+                  </h2>
+                  <div style={{ fontSize: 12, color: 'var(--muted)' }}>
+                    Top-left quadrant = high ROE at lower P/E multiples; bubble size reflects market-cap share.
+                  </div>
+                </div>
+              </div>
+              {(() => {
+                const pts = rows
+                  .filter((s) => s.median_pe != null && s.median_roe != null && Number(s.median_pe) > 0)
+                  .map((s) => ({
+                    slug: s.slug,
+                    label: s.sector.split('&')[0]!.trim(),
+                    pe: Number(s.median_pe),
+                    roe: Number(s.median_roe),
+                    share: Math.max(1, s.mcap_share_pct || 1),
+                  }));
+                if (pts.length < 2) return null;
+                const minPe = Math.min(...pts.map((p) => p.pe)) * 0.9;
+                const maxPe = Math.max(...pts.map((p) => p.pe)) * 1.08;
+                const minRoe = Math.min(...pts.map((p) => p.roe), 5);
+                const maxRoe = Math.max(...pts.map((p) => p.roe)) * 1.1;
+                const W = 720;
+                const H = 240;
+                const padL = 44;
+                const padB = 28;
+                const padT = 16;
+                const padR = 20;
+                const xFor = (pe: number) => padL + ((pe - minPe) / Math.max(1, maxPe - minPe)) * (W - padL - padR);
+                const yFor = (roe: number) => H - padB - ((roe - minRoe) / Math.max(1, maxRoe - minRoe)) * (H - padT - padB);
+                const midX = xFor((minPe + maxPe) / 2);
+                const midY = yFor((minRoe + maxRoe) / 2);
+                return (
+                  <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 250, display: 'block' }} role="img" aria-label="Sector Median P/E vs Median ROE scatter">
+                    <line x1={padL} y1={midY} x2={W - padR} y2={midY} stroke="var(--border)" strokeDasharray="4 4" />
+                    <line x1={midX} y1={padT} x2={midX} y2={H - padB} stroke="var(--border)" strokeDasharray="4 4" />
+                    <text x={padL} y={H - 8} fontSize={10} fill="var(--muted)">Low P/E ({minPe.toFixed(0)}x)</text>
+                    <text x={W - padR - 70} y={H - 8} fontSize={10} fill="var(--muted)">High P/E ({maxPe.toFixed(0)}x)</text>
+                    <text x={4} y={padT + 10} fontSize={10} fill="var(--muted)">{maxRoe.toFixed(0)}% ROE</text>
+                    {pts.map((p) => {
+                      const cx = xFor(p.pe);
+                      const cy = yFor(p.roe);
+                      const r = Math.max(5, Math.min(18, Math.sqrt(p.share) * 3.5));
+                      const color = p.roe >= 15 ? '#0F766E' : p.roe >= 10 ? '#0072B2' : '#E69F00';
+                      return (
+                        <g key={p.slug}>
+                          <circle cx={cx} cy={cy} r={r} fill={color} fillOpacity={0.25} stroke={color} strokeWidth={1.6} />
+                          <text x={cx} y={cy - r - 3} textAnchor="middle" fontSize={10} fill="var(--text-secondary)">
+                            {p.label}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                );
+              })()}
+            </Card>
+          </div>
+
+          <div style={{ marginTop: 20 }}>
+            <Card className="section-gap">
             <h2 className="serif-title" style={{ margin: '0 0 12px', fontSize: 20 }}>
               Sector Medians &amp; Leaders ({rows.length} sectors)
             </h2>

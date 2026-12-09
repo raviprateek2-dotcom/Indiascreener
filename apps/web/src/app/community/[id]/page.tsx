@@ -222,7 +222,7 @@ export default function ForumThreadPage() {
 
       <div style={{ marginTop: 16 }}>
         <Banner tone="info">
-          Educational research &amp; XBRL analysis only — buy/sell tips and promotional links are blocked.
+          Educational research &amp; XBRL analysis only; buy/sell tips and promotional links are blocked.
         </Banner>
       </div>
 

@@ -202,7 +202,7 @@ export default function BlogArticlePage() {
             ))}
           </div>
           <p style={{ fontSize: 11, color: 'var(--muted)', marginTop: 12, marginBottom: 0 }}>
-            Educational content only — not investment advice or a SEBI-registered recommendation.
+            Educational content only; not investment advice or a SEBI-registered recommendation.
           </p>
         </Card>
       </div>

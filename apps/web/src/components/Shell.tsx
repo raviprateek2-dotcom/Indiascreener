@@ -116,6 +116,27 @@ export function Shell({ children }: { children: React.ReactNode }) {
     queryFn: api.getStatus,
   });
 
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      setAuthToken(localStorage.getItem('indiscreener_token'));
+    } catch {}
+  }, []);
+
+  const unreadQ = useQuery({
+    queryKey: ['header-unread-notifications', authToken],
+    enabled: Boolean(authToken),
+    queryFn: async () => {
+      const r = await fetch('/api/v1/user/notifications', {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (!r.ok) return 0;
+      const j = (await r.json()) as { notifications?: Array<{ is_read?: boolean }> };
+      return (j.notifications || []).filter((n) => !n.is_read).length;
+    },
+  });
+  const unreadCount = unreadQ.data ?? 0;
+
   const asOf = statusData?.datasets?.prices?.as_of || 'Syncing';
   const overall = statusData?.overall_status || 'FRESH';
 
@@ -207,9 +228,24 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link
               href="/account"
               className="btn btn-sm header-action-desktop"
-              style={{ background: 'rgba(11,18,32,0.45)', color: '#E2E8F0', borderColor: 'rgba(255,255,255,0.22)', textDecoration: 'none' }}
+              style={{ background: 'rgba(11,18,32,0.45)', color: '#E2E8F0', borderColor: 'rgba(255,255,255,0.22)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
             >
               Account
+              {unreadCount > 0 && (
+                <span
+                  className="mono"
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    padding: '1px 5px',
+                    borderRadius: 999,
+                    background: '#2DD4BF',
+                    color: '#0B1220',
+                  }}
+                >
+                  {unreadCount}
+                </span>
+              )}
             </Link>
             <Link
               href="/login"
@@ -260,6 +296,26 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
             <SearchBox autoFocus onNavigate={() => setCmdOpen(false)} />
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+              {[
+                { label: 'Formula Screener', href: '/screens' },
+                { label: 'All Companies', href: '/companies' },
+                { label: 'Sector Heatmaps', href: '/sectors' },
+                { label: 'Peer Compare', href: '/compare' },
+                { label: 'Market Feed', href: '/markets' },
+                { label: 'Watchlist', href: '/watchlist' },
+                { label: 'Data Status', href: '/status' },
+              ].map((q) => (
+                <Link
+                  key={q.href}
+                  href={q.href}
+                  className="btn-chip"
+                  onClick={() => setCmdOpen(false)}
+                >
+                  {q.label}
+                </Link>
+              ))}
+            </div>
           </div>
         </div>
       )}

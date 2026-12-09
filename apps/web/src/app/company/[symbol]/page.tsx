@@ -135,6 +135,7 @@ export default function CompanyDetailPage() {
       <CompanyPriceChart
         symbol={symbol}
         priceHistory={data.priceHistory || []}
+        corporateActions={data.corporateActions || []}
         source={c.data_source || 'NSE / BSE EOD Bhavcopy'}
         asOf={asOf}
       />
@@ -241,6 +242,7 @@ export default function CompanyDetailPage() {
         company={c}
         ttmRatios={ttm}
         documents={data.documents || []}
+        corporateActions={data.corporateActions || []}
         peers={data.peers || []}
       />
 

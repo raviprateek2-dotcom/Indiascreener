@@ -20,6 +20,11 @@ const FORMULA_FIELDS = [
   'Debt to Equity',
   'Return on equity',
   'Sales growth 5yr',
+  'Profit growth 5yr',
+  'OPM',
+  'Dividend Yield',
+  'Price to book value',
+  'Promoter holding',
 ];
 
 function ScreensInner() {
@@ -29,7 +34,26 @@ function ScreensInner() {
   const urlFormula = sp.get('formula') || DEFAULT_FORMULA;
   const [draft, setDraft] = useState(urlFormula);
   const [cohortFilter, setCohortFilter] = useState('');
+  const [selectedSymbols, setSelectedSymbols] = useState<string[]>([]);
+  const [showAllMetrics, setShowAllMetrics] = useState(false);
+  const [metricQuery, setMetricQuery] = useState('');
   const syntaxWarning = validateFormulaSyntax(draft);
+
+  const metricsCatalogQ = useQuery({
+    queryKey: ['screener-metrics-catalog'],
+    enabled: showAllMetrics,
+    queryFn: async () => {
+      const r = await fetch('/api/v1/screener/metrics');
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json() as Promise<Array<{ alias: string; displayName: string; description: string; unit: string; dataType: string }>>;
+    },
+  });
+
+  const toggleCompareSymbol = (sym: string) => {
+    setSelectedSymbols((prev) =>
+      prev.includes(sym) ? prev.filter((s) => s !== sym) : prev.length < 4 ? [...prev, sym] : prev,
+    );
+  };
 
   const savedQ = useQuery({ queryKey: ['saved-screens'], queryFn: api.getSavedScreens });
   const runQ = useQuery({
@@ -107,7 +131,44 @@ function ScreensInner() {
                 + {field}
               </button>
             ))}
+            <button
+              type="button"
+              className="btn-chip"
+              onClick={() => setShowAllMetrics((v) => !v)}
+            >
+              {showAllMetrics ? 'Hide Metric Catalog' : 'Browse All Metrics ▾'}
+            </button>
           </div>
+          {showAllMetrics && (
+            <div style={{ padding: 10, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)' }}>
+              <input
+                type="text"
+                placeholder="Filter supported formula metrics (e.g. ROCE, Debt, Sales, Pledge)..."
+                value={metricQuery}
+                onChange={(e) => setMetricQuery(e.target.value)}
+                style={{ width: '100%', maxWidth: 360, height: 32, padding: '0 10px', marginBottom: 8, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)', fontSize: 12 }}
+              />
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', maxHeight: 160, overflowY: 'auto' }}>
+                {(metricsCatalogQ.data || [])
+                  .filter((m) => {
+                    const q = metricQuery.trim().toLowerCase();
+                    if (!q) return true;
+                    return m.displayName.toLowerCase().includes(q) || m.alias.toLowerCase().includes(q) || m.description.toLowerCase().includes(q);
+                  })
+                  .map((m) => (
+                    <button
+                      key={m.alias}
+                      type="button"
+                      className="btn-chip"
+                      title={`${m.description}${m.unit ? ` (${m.unit})` : ''}`}
+                      onClick={() => setDraft((prev) => (prev.trim() ? `${prev.trim()} AND ${m.displayName} > 0` : `${m.displayName} > 0`))}
+                    >
+                      + {m.displayName}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          )}
           {syntaxWarning && (
             <div style={{ fontSize: 12, color: 'var(--warning)', fontWeight: 600 }}>
               Syntax hint: {syntaxWarning}
@@ -155,17 +216,33 @@ function ScreensInner() {
       )}
 
       <section className="section-gap">
-        <h2 className="serif-title" style={{ fontSize: 20, marginBottom: 12 }}>
-          Results{' '}
-          {runQ.data
-            ? `(${runQ.data.results.length}${runQ.data.total && runQ.data.total > runQ.data.results.length ? ` of ${runQ.data.total} matches` : ''})`
-            : ''}
-          {runQ.data?.excludedCount ? (
-            <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--muted)', marginLeft: 10 }}>
-              ({runQ.data.excludedCount} inactive/limited-data companies excluded)
-            </span>
-          ) : null}
-        </h2>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+          <h2 className="serif-title" style={{ fontSize: 20, margin: 0 }}>
+            Results{' '}
+            {runQ.data
+              ? `(${runQ.data.results.length}${runQ.data.total && runQ.data.total > runQ.data.results.length ? ` of ${runQ.data.total} matches` : ''})`
+              : ''}
+            {runQ.data?.excludedCount ? (
+              <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--muted)', marginLeft: 10 }}>
+                ({runQ.data.excludedCount} inactive/limited-data companies excluded)
+              </span>
+            ) : null}
+          </h2>
+          {selectedSymbols.length >= 2 && (
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <Link
+                href={`/compare?symbols=${encodeURIComponent(selectedSymbols.join(','))}`}
+                className="btn btn-primary btn-sm"
+                style={{ textDecoration: 'none' }}
+              >
+                Compare Selected ({selectedSymbols.length}) →
+              </Link>
+              <button type="button" className="btn btn-sm" onClick={() => setSelectedSymbols([])}>
+                Clear
+              </button>
+            </div>
+          )}
+        </div>
         {runQ.isLoading ? (
           <Skeleton height={240} />
         ) : runQ.isError ? (
@@ -204,6 +281,23 @@ function ScreensInner() {
                   : runQ.data.results
               }
               columns={[
+              {
+                header: 'Compare',
+                accessorKey: 'symbol',
+                cell: (i) => {
+                  const sym = String(i.getValue());
+                  const checked = selectedSymbols.includes(sym);
+                  return (
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={!checked && selectedSymbols.length >= 4}
+                      aria-label={`Select ${sym} for comparison`}
+                      onChange={() => toggleCompareSymbol(sym)}
+                    />
+                  );
+                },
+              },
               {
                 header: 'Symbol',
                 accessorKey: 'symbol',

@@ -17,10 +17,26 @@ export default function MarketsPage() {
   const { grouping } = useAppSettings();
   const [query, setQuery] = useState('');
   const [dealSide, setDealSide] = useState<'ALL' | 'BUY' | 'SELL'>('ALL');
-  const [sectionView, setSectionView] = useState<'all' | 'filings' | 'deals'>('all');
+  const [sectionView, setSectionView] = useState<'all' | 'filings' | 'deals' | 'investors'>('all');
 
   const feedQ = useQuery({ queryKey: ['markets-feed'], queryFn: () => api.getFeed(20) });
   const dealsQ = useQuery({ queryKey: ['markets-deals'], queryFn: api.getBulkDeals });
+  const investorsQ = useQuery({
+    queryKey: ['super-investors'],
+    queryFn: async () => {
+      const r = await fetch('/api/v1/companies/intel/super-investors');
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json() as Promise<Array<{
+        id: number;
+        name: string;
+        portfolio_value_cr: string | number;
+        num_stocks: number;
+        style?: string;
+        description?: string;
+        holdings: Array<{ symbol: string; name: string; holding_percent: string | number; value_cr: string | number }>;
+      }>>;
+    },
+  });
   const sectorsQ = useQuery({
     queryKey: ['markets-sectors'],
     queryFn: async () => {
@@ -113,10 +129,10 @@ export default function MarketsPage() {
             onChange={(e) => setQuery(e.target.value)}
             style={{ height: 38, padding: '0 12px', border: '1px solid var(--border-strong)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text)', minWidth: 220, flex: '1 1 220px' }}
           />
-          <div style={{ display: 'flex', gap: 6 }}>
-            {(['all', 'filings', 'deals'] as const).map((s) => (
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {(['all', 'filings', 'deals', 'investors'] as const).map((s) => (
               <button key={s} type="button" className={`btn-chip ${sectionView === s ? 'active' : ''}`} onClick={() => setSectionView(s)}>
-                {s === 'all' ? 'All Sections' : s === 'filings' ? 'Filings' : 'Bulk Deals'}
+                {s === 'all' ? 'All Sections' : s === 'filings' ? 'Filings' : s === 'deals' ? 'Bulk Deals' : 'Super-Investors'}
               </button>
             ))}
           </div>
@@ -172,6 +188,47 @@ export default function MarketsPage() {
                 { header: 'Value Cr', accessorKey: 'value_cr', cell: (i) => <div className="mono num" style={{ textAlign: 'right' }}>{formatNumber(i.getValue() as number, grouping, 2)}</div> },
               ]}
             />
+          )}
+        </section>
+      )}
+      {(sectionView === 'all' || sectionView === 'investors') && (
+        <section className="section-gap">
+          <h2 className="serif-title" style={{ fontSize: 22, marginBottom: 12 }}>
+            Super-Investors Smart Money ({investorsQ.data?.length ?? 0})
+          </h2>
+          {investorsQ.isLoading ? (
+            <Skeleton height={160} />
+          ) : investorsQ.isError ? (
+            <ErrorState message={(investorsQ.error as Error).message} />
+          ) : (
+            <div className="grid-2">
+              {(investorsQ.data || []).slice(0, 8).map((inv) => (
+                <Card key={inv.id}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
+                    <strong style={{ fontSize: 16 }}>{inv.name}</strong>
+                    <span className="mono" style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 700 }}>
+                      ₹{formatNumber(Number(inv.portfolio_value_cr || 0), grouping, 0)} Cr
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>
+                    {inv.style || 'Public Equity Portfolio'} · {inv.num_stocks || inv.holdings.length} disclosed holdings
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {inv.holdings.slice(0, 6).map((h) => (
+                      <Link
+                        key={h.symbol}
+                        href={`/company/${encodeURIComponent(h.symbol)}`}
+                        className="btn-chip mono"
+                        style={{ textDecoration: 'none', fontSize: 11 }}
+                        title={`${h.name} (${Number(h.holding_percent || 0).toFixed(2)}%)`}
+                      >
+                        {h.symbol} {Number(h.holding_percent || 0).toFixed(1)}%
+                      </Link>
+                    ))}
+                  </div>
+                </Card>
+              ))}
+            </div>
           )}
         </section>
       )}

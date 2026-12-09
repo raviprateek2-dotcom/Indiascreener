@@ -148,10 +148,29 @@ export function CompanyHero({
             <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-secondary)', marginTop: 4 }}>
               {company.name}
             </div>
-            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2, display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
               <span>NSE: <strong className="mono">{company.nse_symbol || symbol}</strong></span>
               {company.bse_code && <span>BSE: <strong className="mono">{company.bse_code}</strong></span>}
               {company.isin && <span>ISIN: <strong className="mono">{company.isin}</strong></span>}
+              {company.website ? (
+                <a
+                  href={String(company.website).startsWith('http') ? company.website : `https://${company.website}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="link-accent"
+                >
+                  Website ↗
+                </a>
+              ) : (
+                <a
+                  href={`https://www.nseindia.com/get-quotes/equity?symbol=${encodeURIComponent(company.nse_symbol || symbol)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="link-accent"
+                >
+                  NSE Quote ↗
+                </a>
+              )}
               <FreshnessBadge status="FRESH" asOf={asOf} />
             </div>
           </div>
@@ -189,6 +208,23 @@ export function CompanyHero({
               <span className="hero-mini-label">P/E (TTM)</span>
               <span className="hero-mini-val mono num">{formatNumber(pe, grouping, 2)}</span>
             </div>
+            {Number(company.high_52w) > Number(company.low_52w) && priceNum > 0 && (() => {
+              const lo = Number(company.low_52w);
+              const hi = Number(company.high_52w);
+              const pos = Math.max(0, Math.min(100, ((priceNum - lo) / (hi - lo)) * 100));
+              return (
+                <div style={{ minWidth: 150 }}>
+                  <span className="hero-mini-label">52W Range ({Math.round(pos)}%)</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
+                    <span className="mono" style={{ fontSize: 10, color: 'var(--muted)' }}>₹{formatNumber(lo, grouping, 0)}</span>
+                    <div style={{ position: 'relative', flex: 1, height: 6, borderRadius: 3, background: 'var(--border)' }}>
+                      <div style={{ width: `${pos}%`, height: '100%', borderRadius: 3, background: 'var(--accent)' }} />
+                    </div>
+                    <span className="mono" style={{ fontSize: 10, color: 'var(--muted)' }}>₹{formatNumber(hi, grouping, 0)}</span>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       </div>

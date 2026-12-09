@@ -219,15 +219,30 @@ export function CompanyFinancials({
     { label: 'Working Capital Days', key: 'workingCapitalDays' },
   ];
 
+  const hasAnyStatements = (quarterlyStatements?.length || 0) > 0 || (annualStatements?.length || 0) > 0;
+
   return (
     <section id="financials" style={{ display: 'grid', gap: 16 }}>
       <h2 className="serif-title" style={{ margin: 0, fontSize: 22 }}>
         Financial Statements
       </h2>
-      <StatementTable title="Quarterly Results" statements={quarterlyStatements} rows={plRows} symbol={symbol} includeTtm />
-      <StatementTable title="Profit & Loss" statements={annualStatements} rows={plRows} symbol={symbol} includeTtm />
-      <StatementTable title="Balance Sheet" statements={annualStatements} rows={bsRows} symbol={symbol} />
-      <StatementTable title="Cash Flow" statements={annualStatements} rows={cfRows} symbol={symbol} />
+      {!hasAnyStatements ? (
+        <Card>
+          <div className="state-box" style={{ margin: 0 }}>
+            <strong>No XBRL or standardized financial statements indexed for {symbol} yet.</strong>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
+              This typically occurs for newly listed, suspended, or BSE-only SME issuers without recent standardized exchange filings.
+            </div>
+          </div>
+        </Card>
+      ) : (
+        <>
+          <StatementTable title="Quarterly Results" statements={quarterlyStatements} rows={plRows} symbol={symbol} includeTtm />
+          <StatementTable title="Profit & Loss" statements={annualStatements} rows={plRows} symbol={symbol} includeTtm />
+          <StatementTable title="Balance Sheet" statements={annualStatements} rows={bsRows} symbol={symbol} />
+          <StatementTable title="Cash Flow" statements={annualStatements} rows={cfRows} symbol={symbol} />
+        </>
+      )}
       {cashFlowPeriods && (
         <StatementTable title="Reported Cash Flow Periods" statements={cashFlowPeriods}
           rows={cfRows} symbol={symbol} showReportedPeriods />

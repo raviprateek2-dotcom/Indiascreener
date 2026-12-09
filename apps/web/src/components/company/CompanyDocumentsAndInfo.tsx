@@ -13,12 +13,14 @@ export function CompanyDocumentsAndInfo({
   company,
   ttmRatios,
   documents,
+  corporateActions = [],
   peers = [],
 }: {
   symbol: string;
   company: Record<string, any>;
   ttmRatios: Record<string, any>;
   documents: Array<Record<string, any>>;
+  corporateActions?: Array<Record<string, any>>;
   peers?: Array<Record<string, any>>;
 }) {
   const { grouping } = useAppSettings();
@@ -75,6 +77,65 @@ export function CompanyDocumentsAndInfo({
 
   return (
     <>
+      {/* Corporate Actions Timeline */}
+      {corporateActions.length > 0 && (
+        <Card id="corporate-actions">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 8, flexWrap: 'wrap' }}>
+            <h2 className="serif-title" style={{ margin: 0, fontSize: 22 }}>
+              Corporate Actions ({corporateActions.length})
+            </h2>
+            <span style={{ fontSize: 12, color: 'var(--muted)' }}>Dividends, Splits, Bonuses &amp; Rights</span>
+          </div>
+          <div style={{ display: 'grid', gap: 8 }}>
+            {corporateActions.slice(0, 12).map((ca, idx) => {
+              const type = String(ca.action_type || 'ACTION').toUpperCase();
+              const toneColor =
+                type === 'BONUS' || type === 'SPLIT'
+                  ? '#B45309'
+                  : type === 'DIVIDEND'
+                    ? '#0F766E'
+                    : '#1D4ED8';
+              return (
+                <div
+                  key={`${type}-${ca.ex_date}-${idx}`}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 12,
+                    padding: '8px 10px',
+                    borderRadius: 8,
+                    border: '1px solid var(--border)',
+                    fontSize: 13,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                    <span
+                      className="mono"
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 700,
+                        padding: '2px 7px',
+                        borderRadius: 999,
+                        border: `1px solid ${toneColor}`,
+                        color: toneColor,
+                      }}
+                    >
+                      {type}
+                    </span>
+                    <span style={{ color: 'var(--text-primary)' }}>{ca.description || `${type} announcement`}</span>
+                  </div>
+                  <span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>
+                    Ex: {String(ca.ex_date || '—').slice(0, 10)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+
       {/* Tabbed Documents */}
       <Card id="documents">
         <h2 className="serif-title" style={{ margin: 0, fontSize: 22, marginBottom: 14 }}>

@@ -149,7 +149,9 @@ function ScreensInner() {
                 style={{ width: '100%', maxWidth: 360, height: 32, padding: '0 10px', marginBottom: 8, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)', fontSize: 12 }}
               />
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', maxHeight: 160, overflowY: 'auto' }}>
-                {(metricsCatalogQ.data || [])
+                {Array.from(
+                  new Map((metricsCatalogQ.data || []).map((m) => [m.displayName, m])).values(),
+                )
                   .filter((m) => {
                     const q = metricQuery.trim().toLowerCase();
                     if (!q) return true;

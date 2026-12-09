@@ -157,15 +157,18 @@ export default function SectorsPage() {
                     <text x={padL} y={H - 8} fontSize={10} fill="var(--muted)">Low P/E ({minPe.toFixed(0)}x)</text>
                     <text x={W - padR - 70} y={H - 8} fontSize={10} fill="var(--muted)">High P/E ({maxPe.toFixed(0)}x)</text>
                     <text x={4} y={padT + 10} fontSize={10} fill="var(--muted)">{maxRoe.toFixed(0)}% ROE</text>
-                    {pts.map((p) => {
+                    {pts.map((p, idx) => {
                       const cx = xFor(p.pe);
                       const cy = yFor(p.roe);
                       const r = Math.max(5, Math.min(18, Math.sqrt(p.share) * 3.5));
                       const color = p.roe >= 15 ? '#0F766E' : p.roe >= 10 ? '#0072B2' : '#E69F00';
+                      const placeBelow = idx % 2 === 1;
+                      const labelY = placeBelow ? cy + r + 11 : cy - r - 4;
                       return (
                         <g key={p.slug}>
+                          <title>{`${p.label}: Median P/E ${p.pe.toFixed(1)}x, Median ROE ${p.roe.toFixed(1)}%, MCap Share ${p.share.toFixed(1)}%`}</title>
                           <circle cx={cx} cy={cy} r={r} fill={color} fillOpacity={0.25} stroke={color} strokeWidth={1.6} />
-                          <text x={cx} y={cy - r - 3} textAnchor="middle" fontSize={10} fill="var(--text-secondary)">
+                          <text x={cx} y={labelY} textAnchor="middle" fontSize={9.5} fill="var(--text-secondary)">
                             {p.label}
                           </text>
                         </g>
@@ -207,7 +210,7 @@ export default function SectorsPage() {
                       </td>
                       <td className="num mono">{s.company_count}</td>
                       <td className="num mono">{s.mcap_share_pct.toFixed(1)}%</td>
-                      <td className="num mono">{formatCurrencyCr(Number(s.total_market_cap || 0), grouping)}</td>
+                      <td className="num mono" style={{ whiteSpace: 'nowrap' }}>{formatCurrencyCr(Number(s.total_market_cap || 0), grouping)}</td>
                       <td className="num mono">{s.median_pe != null ? Number(s.median_pe).toFixed(1) : '—'}</td>
                       <td className="num mono">{s.median_pb != null ? Number(s.median_pb).toFixed(2) : '—'}</td>
                       <td className="num mono">{s.median_roe != null ? `${Number(s.median_roe).toFixed(1)}%` : '—'}</td>

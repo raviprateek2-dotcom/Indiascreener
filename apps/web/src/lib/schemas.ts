@@ -147,6 +147,8 @@ export const CompanyDetailResponseSchema = z.object({
     low: numStr,
     close: numStr,
     volume: numStr,
+    delivery_volume: numStr,
+    delivery_percentage: numStr,
     pe_ratio: numStr,
   })).default([]),
   forensicScorecard: z.record(z.string(), z.any()).optional(),

@@ -214,17 +214,23 @@ export default function MarketsPage() {
                     {inv.style || 'Public Equity Portfolio'} · {inv.num_stocks || inv.holdings.length} disclosed holdings
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    {inv.holdings.slice(0, 6).map((h) => (
-                      <Link
-                        key={h.symbol}
-                        href={`/company/${encodeURIComponent(h.symbol)}`}
-                        className="btn-chip mono"
-                        style={{ textDecoration: 'none', fontSize: 11 }}
-                        title={`${h.name} (${Number(h.holding_percent || 0).toFixed(2)}%)`}
-                      >
-                        {h.symbol} {Number(h.holding_percent || 0).toFixed(1)}%
-                      </Link>
-                    ))}
+                    {inv.holdings.length > 0 ? (
+                      inv.holdings.slice(0, 6).map((h) => (
+                        <Link
+                          key={h.symbol}
+                          href={`/company/${encodeURIComponent(h.symbol)}`}
+                          className="btn-chip mono"
+                          style={{ textDecoration: 'none', fontSize: 11 }}
+                          title={`${h.name} (${Number(h.holding_percent || 0).toFixed(2)}%)`}
+                        >
+                          {h.symbol} {Number(h.holding_percent || 0).toFixed(1)}%
+                        </Link>
+                      ))
+                    ) : (
+                      <span style={{ fontSize: 12, color: 'var(--muted)' }}>
+                        {inv.description || 'Holdings breakdown syncing from quarterly SHP filings.'}
+                      </span>
+                    )}
                   </div>
                 </Card>
               ))}

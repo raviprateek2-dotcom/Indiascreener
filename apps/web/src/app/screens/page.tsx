@@ -212,30 +212,63 @@ function ScreensInner() {
   };
 
   const primaryExitRule = activeProfile.exitRules[0] || 'Monitor quarterly filings';
+  const EXPERTISE_META: Record<AudienceModeId, { level: string; audience: string }> = {
+    mature_investor: { level: 'Advanced · Fundamental', audience: 'Long-term compounder & valuation analysts' },
+    mf_migrator: { level: 'Intermediate · Transition', audience: 'Mutual fund investors building direct equity' },
+    mature_trader: { level: 'Advanced · Tactical', audience: 'Active swing/positional EOD participants' },
+    first_time: { level: 'Beginner · Guarded', audience: 'New market participants learning safely' },
+  };
+
+  const SCREENER_TOOLS_GUIDE = [
+    {
+      name: '1. Audience Expertise Cards & AST Formula',
+      usage: 'Pick your experience level above to load a 2–3 question preset, or expand "+ More Filters" to write custom SQL-safe formulas across 4,972 stocks.',
+      href: '#formulaInput',
+    },
+    {
+      name: '2. Rules & Sizing Slide-Over Drawer',
+      usage: 'Click "Rules & Sizing →" to compute bounded position sizes (Portfolio ₹, Risk %, Stop %, Max Cap %) and inspect your exit checklist.',
+      action: () => setDrawerOpen(true),
+    },
+    {
+      name: '3. Peer Compare Basket',
+      usage: 'Tick 2–4 checkboxes in the results table and click "Compare Selected" to view normalized 1Y charts and best/worst ratio highlights.',
+      href: '/compare',
+    },
+    {
+      name: '4. Save Screen & 20:00 IST Alerts',
+      usage: 'Click "Save & Alert" to store any formula and receive daily 20:00 IST notifications when new companies match your criteria.',
+      action: () => setSaveOpen(true),
+    },
+    {
+      name: '5. Broker Holdings CSV Review',
+      usage: 'Import your Zerodha, Groww, Upstox, Dhan, or CDSL CSV on Watchlist to run a Step-5 thesis health audit on real holdings.',
+      href: '/watchlist',
+    },
+    {
+      name: '6. Remote MCP (/mcp) BYO-LLM',
+      usage: 'Copy the MCP prompt from the Rules & Sizing drawer into Claude or any MCP client to query 11 live fundamental & sizing tools.',
+      action: () => setDrawerOpen(true),
+    },
+  ];
 
   return (
     <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
       <PageHeroBand
         title="4-Question Formula Screener"
-        subtitle="Filter 4,972 NSE & BSE equities through audience-tuned 2–3 question lenses, deterministic sizing guardrails, and Remote MCP (/mcp)."
-        pills={['4,972 Equities', '2–3 Questions / Mode', 'WCAG AA+ Dual Theme']}
+        subtitle="Choose your expertise level to load a tailored 2–3 question workflow, deterministic sizing guardrails, exit rules, and Remote MCP (/mcp)."
+        pills={['4 Expertise Cards', '2–3 Questions / Mode', 'WCAG AA+ Dual Theme']}
         motif="filter"
       />
 
-      {/* ZONE 1 & 2: Header Preset Bar + Active 4-Question Strip */}
+      {/* ZONE 1 & 2: Elaborative Expertise Cards + Active 4-Question Strip */}
       <Card className="section-gap">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            {SCREENER_4Q_PROFILES.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className={`btn-chip ${audienceMode === p.id ? 'active' : ''}`}
-                onClick={() => selectAudienceMode(p.id)}
-              >
-                {p.label}
-              </button>
-            ))}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+          <div>
+            <strong style={{ fontSize: 15 }}>Step 1: Choose Your Expertise Level &amp; Decision Lens</strong>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+              Each card answers 3 of the 4 core investing questions so you never get stuck in analysis paralysis.
+            </div>
           </div>
 
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -259,6 +292,61 @@ function ScreensInner() {
           </div>
         </div>
 
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 10, marginBottom: 12 }}>
+          {SCREENER_4Q_PROFILES.map((p) => {
+            const active = audienceMode === p.id;
+            const meta = EXPERTISE_META[p.id];
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => selectAudienceMode(p.id)}
+                aria-pressed={active}
+                style={{
+                  textAlign: 'left',
+                  padding: 14,
+                  borderRadius: 10,
+                  border: active ? '2px solid var(--accent)' : '1px solid var(--border)',
+                  background: active ? 'rgba(15, 118, 110, 0.08)' : 'var(--surface)',
+                  color: 'inherit',
+                  cursor: 'pointer',
+                  display: 'grid',
+                  gap: 8,
+                  alignContent: 'space-between',
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span className="mono" style={{ fontSize: 10, fontWeight: 700, color: 'var(--accent)', textTransform: 'uppercase' }}>
+                      {meta.level}
+                    </span>
+                    <span style={{ fontSize: 10, color: 'var(--muted)' }}>{active ? '✓ Active' : p.fitTier}</span>
+                  </div>
+                  <div style={{ fontSize: 15, fontWeight: 700, marginTop: 4 }}>{p.label}</div>
+                  <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{meta.audience}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 6, lineHeight: 1.45 }}>{p.summary}</div>
+                </div>
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', paddingTop: 6, borderTop: '1px solid var(--border)' }}>
+                  {p.questionsAnswered.map((q) => (
+                    <span
+                      key={q}
+                      style={{
+                        fontSize: 10,
+                        padding: '2px 6px',
+                        borderRadius: 999,
+                        border: '1px solid var(--border-strong)',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      {QUESTION_LABELS[q]}
+                    </span>
+                  ))}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
         {/* Zone 2: Active 2-3 Questions Strip */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -267,7 +355,7 @@ function ScreensInner() {
               <Tag key={q} tone="good">{QUESTION_LABELS[q]}</Tag>
             ))}
           </div>
-          <span style={{ fontSize: 12, color: 'var(--muted)' }}>{activeProfile.summary}</span>
+          <span style={{ fontSize: 12, color: 'var(--muted)' }}>{activeProfile.edgeCaseNote}</span>
         </div>
       </Card>
 
@@ -560,6 +648,25 @@ function ScreensInner() {
 
       {savedQ.data && savedQ.data.length > 0 && (
         <section className="section-gap">
+          <h2 className="serif-title" style={{ fontSize: 20, marginBottom: 12 }}>Screener Tools &amp; How to Use Each</h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10, marginBottom: 24 }}>
+            {SCREENER_TOOLS_GUIDE.map((tool) => (
+              <Card key={tool.name}>
+                <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>{tool.name}</div>
+                <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{tool.usage}</p>
+                {tool.href ? (
+                  <Link href={tool.href} className="link-accent" style={{ fontSize: 12, fontWeight: 600 }}>
+                    Open tool →
+                  </Link>
+                ) : (
+                  <button type="button" className="btn-chip" onClick={tool.action}>
+                    Launch tool →
+                  </button>
+                )}
+              </Card>
+            ))}
+          </div>
+
           <h2 className="serif-title" style={{ fontSize: 20, marginBottom: 12 }}>Prebuilt Screens</h2>
           <div className="grid-3">
             {savedQ.data.slice(0, 6).map((s) => {

@@ -212,42 +212,111 @@ function ScreensInner() {
   };
 
   const primaryExitRule = activeProfile.exitRules[0] || 'Monitor quarterly filings';
-  const EXPERTISE_META: Record<AudienceModeId, { level: string; audience: string }> = {
-    mature_investor: { level: 'Advanced · Fundamental', audience: 'Long-term compounder & valuation analysts' },
-    mf_migrator: { level: 'Intermediate · Transition', audience: 'Mutual fund investors building direct equity' },
-    mature_trader: { level: 'Advanced · Tactical', audience: 'Active swing/positional EOD participants' },
-    first_time: { level: 'Beginner · Guarded', audience: 'New market participants learning safely' },
+  const EXPERTISE_META: Record<
+    AudienceModeId,
+    { level: string; audience: string; keyFilters: string; guardrail: string; avoidNote: string }
+  > = {
+    mature_investor: {
+      level: 'Advanced · Fundamental',
+      audience: 'Long-term compounder & valuation analysts',
+      keyFilters: 'ROCE > 15% · D/E < 0.8 · MCap > ₹5,000 Cr · 0 < P/E < 35',
+      guardrail: 'Exit on M-Score > -1.78, CFO < 70% PAT, or >200 bps OPM drop',
+      avoidNote: 'Not for intraday trading; banks/NBFCs use ROE & P/B instead of ROCE',
+    },
+    mf_migrator: {
+      level: 'Intermediate · Transition',
+      audience: 'Mutual fund investors building a direct equity core',
+      keyFilters: 'MCap > ₹25,000 Cr · ROE > 14% · D/E < 0.5 · Div Yield > 0.5%',
+      guardrail: 'Max 5% per stock (20% sector cap) · Deploy in 3 staggered tranches',
+      avoidNote: 'Trims automatically if a single winner grows past 8% portfolio weight',
+    },
+    mature_trader: {
+      level: 'Advanced · Tactical',
+      audience: 'Active swing & positional EOD participants',
+      keyFilters: 'MCap > ₹2,000 Cr · Price > ₹50 · ROCE > 10% · Delivery >= 45%',
+      guardrail: '1.0% portfolio risk/trade · -8% hard stop or 50-DMA breakdown',
+      avoidNote: 'Uses EOD Bhavcopy & Delivery %; not an intraday tick/scalping terminal',
+    },
+    first_time: {
+      level: 'Beginner · Guarded',
+      audience: 'New market participants learning safely without noise',
+      keyFilters: 'Mega-cap > ₹50,000 Cr · D/E < 0.3 · ROE > 15% · 0 < P/E < 40',
+      guardrail: 'Strict 3% max per stock · Keep >= 70% in diversified index/MF funds',
+      avoidNote: 'Blocks micro-caps, high-leverage firms, and loss-making companies',
+    },
   };
 
   const SCREENER_TOOLS_GUIDE = [
     {
       name: '1. Audience Expertise Cards & AST Formula',
-      usage: 'Pick your experience level above to load a 2–3 question preset, or expand "+ More Filters" to write custom SQL-safe formulas across 4,972 stocks.',
+      tag: 'Step 1 · Discovery',
+      bestFor: 'All Levels',
+      whatItSolves: 'Eliminates blank-screen paralysis by pre-loading a 2–3 question filter set tuned to your skill level.',
+      steps: [
+        'Pick one of the 4 expertise cards above to auto-load its formula.',
+        'Click "+ More Filters" to inspect or edit the SQL-safe AST formula.',
+        'Use "Browse All Metrics ▾" to insert any of the 24 whitelisted ratios.',
+      ],
       href: '#formulaInput',
     },
     {
       name: '2. Rules & Sizing Slide-Over Drawer',
-      usage: 'Click "Rules & Sizing →" to compute bounded position sizes (Portfolio ₹, Risk %, Stop %, Max Cap %) and inspect your exit checklist.',
+      tag: 'Steps 2–4 · Risk & Exits',
+      bestFor: 'MF Migrators & Traders',
+      whatItSolves: 'Turns a raw list of matching stocks into exact rupee allocations, tranche sizes, and exit rules.',
+      steps: [
+        'Click "Rules & Sizing →" in the top bar.',
+        'Enter your Portfolio (₹), Max Cap %, Risk Budget %, and Stop Distance %.',
+        'Review the calculated Max Position ₹ and pre-committed Exit Checklist.',
+      ],
       action: () => setDrawerOpen(true),
     },
     {
       name: '3. Peer Compare Basket',
-      usage: 'Tick 2–4 checkboxes in the results table and click "Compare Selected" to view normalized 1Y charts and best/worst ratio highlights.',
+      tag: 'Valuation Context',
+      bestFor: 'Mature Investors',
+      whatItSolves: 'Prevents buying an expensive laggard when a sector peer offers higher ROCE at a lower P/E.',
+      steps: [
+        'Tick 2–4 checkboxes in the "Compare" column of the results table.',
+        'Click "Compare Selected →" to open the side-by-side matrix.',
+        'Inspect Best/Worst metric tags and the normalized 1Y price chart.',
+      ],
       href: '/compare',
     },
     {
       name: '4. Save Screen & 20:00 IST Alerts',
-      usage: 'Click "Save & Alert" to store any formula and receive daily 20:00 IST notifications when new companies match your criteria.',
+      tag: 'Automation',
+      bestFor: 'Busy Investors',
+      whatItSolves: 'Stops daily chart-watching by monitoring your formula automatically after market close.',
+      steps: [
+        'Click "Save & Alert" under the filter bar and name your screen.',
+        'Keep "Enable 20:00 IST daily alert" checked and save.',
+        'Receive in-app and email digests whenever new stocks qualify.',
+      ],
       action: () => setSaveOpen(true),
     },
     {
       name: '5. Broker Holdings CSV Review',
-      usage: 'Import your Zerodha, Groww, Upstox, Dhan, or CDSL CSV on Watchlist to run a Step-5 thesis health audit on real holdings.',
+      tag: 'Step 5 · Course-Correct',
+      bestFor: 'Existing Equity Holders',
+      whatItSolves: 'Audits your actual demat holdings against thesis-break rules without sharing broker passwords.',
+      steps: [
+        'Open Watchlist and select your broker (Zerodha, Groww, Upstox, Dhan, CDSL).',
+        'Upload your exported Holdings CSV locally in the browser.',
+        'Review Healthy vs. Review vs. Thesis Risk tags across every holding.',
+      ],
       href: '/watchlist',
     },
     {
       name: '6. Remote MCP (/mcp) BYO-LLM',
-      usage: 'Copy the MCP prompt from the Rules & Sizing drawer into Claude or any MCP client to query 11 live fundamental & sizing tools.',
+      tag: 'AI / Agentic',
+      bestFor: 'Claude & Power Users',
+      whatItSolves: 'Lets your own AI assistant query 11 deterministic fundamental, filing, and sizing tools with provenance.',
+      steps: [
+        'Open "Rules & Sizing →" and click "Copy MCP Prompt".',
+        'Connect Claude or your MCP client to https://indiscreener.vercel.app/mcp.',
+        'Run follow-ups using get_company_snapshot, compare_peers, and explain_metric_formula.',
+      ],
       action: () => setDrawerOpen(true),
     },
   ];
@@ -292,7 +361,7 @@ function ScreensInner() {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 10, marginBottom: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 12, marginBottom: 12 }}>
           {SCREENER_4Q_PROFILES.map((p) => {
             const active = audienceMode === p.id;
             const meta = EXPERTISE_META[p.id];
@@ -304,7 +373,7 @@ function ScreensInner() {
                 aria-pressed={active}
                 style={{
                   textAlign: 'left',
-                  padding: 14,
+                  padding: 15,
                   borderRadius: 10,
                   border: active ? '2px solid var(--accent)' : '1px solid var(--border)',
                   background: active ? 'rgba(15, 118, 110, 0.08)' : 'var(--surface)',
@@ -315,16 +384,25 @@ function ScreensInner() {
                   alignContent: 'space-between',
                 }}
               >
-                <div>
+                <div style={{ display: 'grid', gap: 5 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <span className="mono" style={{ fontSize: 10, fontWeight: 700, color: 'var(--accent)', textTransform: 'uppercase' }}>
                       {meta.level}
                     </span>
-                    <span style={{ fontSize: 10, color: 'var(--muted)' }}>{active ? '✓ Active' : p.fitTier}</span>
+                    <span className="mono" style={{ fontSize: 10, fontWeight: active ? 700 : 400, color: active ? 'var(--accent)' : 'var(--muted)' }}>
+                      {active ? '✓ Active Lens' : p.fitTier}
+                    </span>
                   </div>
-                  <div style={{ fontSize: 15, fontWeight: 700, marginTop: 4 }}>{p.label}</div>
-                  <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{meta.audience}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 6, lineHeight: 1.45 }}>{p.summary}</div>
+                  <div style={{ fontSize: 16, fontWeight: 700 }}>{p.label}</div>
+                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>
+                    <strong>Best for:</strong> {meta.audience}
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.45 }}>{p.summary}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', padding: '6px 8px', borderRadius: 6, background: 'var(--bg)', border: '1px solid var(--border)' }}>
+                    <div><strong>Filters:</strong> <span className="mono">{meta.keyFilters}</span></div>
+                    <div style={{ marginTop: 3 }}><strong>Guardrail:</strong> {meta.guardrail}</div>
+                    <div style={{ marginTop: 3, color: 'var(--muted)' }}><strong>Scope:</strong> {meta.avoidNote}</div>
+                  </div>
                 </div>
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', paddingTop: 6, borderTop: '1px solid var(--border)' }}>
                   {p.questionsAnswered.map((q) => (
@@ -649,11 +727,20 @@ function ScreensInner() {
       {savedQ.data && savedQ.data.length > 0 && (
         <section className="section-gap">
           <h2 className="serif-title" style={{ fontSize: 20, marginBottom: 12 }}>Screener Tools &amp; How to Use Each</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10, marginBottom: 24 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12, marginBottom: 24 }}>
             {SCREENER_TOOLS_GUIDE.map((tool) => (
               <Card key={tool.name}>
-                <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>{tool.name}</div>
-                <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{tool.usage}</p>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
+                  <Tag tone="good">{tool.tag}</Tag>
+                  <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tool.bestFor}</span>
+                </div>
+                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 6 }}>{tool.name}</div>
+                <p style={{ margin: '0 0 8px', fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{tool.whatItSolves}</p>
+                <ol style={{ margin: '0 0 12px', paddingLeft: 18, fontSize: 12, color: 'var(--muted)', display: 'grid', gap: 3 }}>
+                  {tool.steps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
                 {tool.href ? (
                   <Link href={tool.href} className="link-accent" style={{ fontSize: 12, fontWeight: 600 }}>
                     Open tool →

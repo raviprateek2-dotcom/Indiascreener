@@ -23,6 +23,57 @@ export default function WatchlistPage() {
   const [localSymbols, setLocalSymbols] = useState<string[]>([]);
   const [newSymbol, setNewSymbol] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
+  const [brokerMsg, setBrokerMsg] = useState('');
+  const [selectedBroker, setSelectedBroker] = useState('Zerodha Kite');
+
+  const BROKERS = [
+    { name: 'Zerodha Kite', hint: 'Console → Portfolio → Holdings → Download CSV' },
+    { name: 'Groww', hint: 'Reports → Holdings Statement → Export CSV' },
+    { name: 'Upstox', hint: 'Portfolio → Holdings → Export CSV' },
+    { name: 'Angel One', hint: 'Portfolio → Equity Holdings → Download CSV' },
+    { name: 'ICICI Direct', hint: 'Portfolio → Equity → Export to CSV' },
+    { name: 'Dhan', hint: 'Portfolio → Holdings → Export CSV' },
+    { name: '5paisa', hint: 'Portfolio → Holdings → Download CSV' },
+    { name: 'CDSL / NSDL CAS', hint: 'Upload CSV with Symbol / Trading Symbol / Instrument column' },
+  ];
+
+  const parseBrokerCsv = (csvText: string) => {
+    const lines = csvText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (lines.length === 0) return [];
+    const headerCols = lines[0]!.split(',').map((h) => h.replace(/^"|"$/g, '').trim().toLowerCase());
+    const symIdx = headerCols.findIndex((h) =>
+      ['symbol', 'tradingsymbol', 'trading symbol', 'instrument', 'scrip', 'ticker', 'nse symbol', 'company symbol'].includes(h),
+    );
+    const extracted = new Set<string>();
+    const startRow = symIdx >= 0 ? 1 : 0;
+    const col = symIdx >= 0 ? symIdx : 0;
+    for (let i = startRow; i < lines.length; i++) {
+      const cells = lines[i]!.split(',').map((c) => c.replace(/^"|"$/g, '').trim().toUpperCase());
+      const raw = (cells[col] || '').replace(/-EQ$|-BE$/i, '').replace(/[^A-Z0-9._&-]/g, '');
+      if (raw && raw.length >= 2 && raw.length <= 20 && !/^(TOTAL|SYMBOL|INSTRUMENT)$/.test(raw)) {
+        extracted.add(raw);
+      }
+    }
+    return Array.from(extracted).slice(0, 50);
+  };
+
+  const handleBrokerFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    const syms = parseBrokerCsv(text);
+    if (syms.length === 0) {
+      setBrokerMsg('No valid NSE/BSE symbols found in CSV. Ensure a Symbol or Instrument column is present.');
+      return;
+    }
+    const merged = Array.from(new Set([...localSymbols, ...syms]));
+    setLocalSymbols(merged);
+    try {
+      localStorage.setItem('indiscreener_watchlist', JSON.stringify(merged));
+    } catch {}
+    setBrokerMsg(`Imported ${syms.length} holdings from ${selectedBroker} CSV into your Step-5 Review Watchlist.`);
+    e.target.value = '';
+  };
 
   useEffect(() => {
     setToken(localStorage.getItem('indiscreener_token'));
@@ -114,11 +165,61 @@ export default function WatchlistPage() {
   return (
     <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
       <PageHeroBand
-        title="My Watchlists"
-        subtitle="Track NSE/BSE equities with live EOD prices, P/E, ROE, and ROCE."
-        pills={['Synced EOD', 'Custom Notes', 'Alert Ready']}
+        title="My Watchlists & Step-5 Portfolio Review"
+        subtitle="Connect your broker holdings CSV (Zerodha, Groww, Upstox, Angel One, Dhan, ICICI Direct, 5paisa, CDSL) to audit thesis health and course-correct."
+        pills={['8+ Broker CSVs', 'Thesis Health Audit', 'Zero Credential Risk']}
         motif="pie"
       />
+
+      {/* Broker Holdings Connection & Step-5 Review Panel */}
+      <Card className="section-gap">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
+          <div>
+            <strong style={{ fontSize: 15 }}>Connect Stock Broker Holdings (Step 5: Review &amp; Course-Correct)</strong>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+              Import your holdings CSV locally in your browser—no broker password or OAuth token stored.
+            </div>
+          </div>
+          <label className="btn btn-primary btn-sm" style={{ cursor: 'pointer' }}>
+            Upload {selectedBroker} CSV
+            <input type="file" accept=".csv,text/csv" onChange={handleBrokerFile} style={{ display: 'none' }} />
+          </label>
+        </div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+          {BROKERS.map((b) => (
+            <button
+              key={b.name}
+              type="button"
+              className={`btn-chip ${selectedBroker === b.name ? 'active' : ''}`}
+              onClick={() => setSelectedBroker(b.name)}
+            >
+              {b.name}
+            </button>
+          ))}
+        </div>
+        <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+          <strong>How to export from {selectedBroker}:</strong>{' '}
+          {BROKERS.find((b) => b.name === selectedBroker)?.hint}
+        </div>
+        {brokerMsg && (
+          <div style={{ marginTop: 8, fontSize: 12, fontWeight: 600, color: brokerMsg.startsWith('Imported') ? 'var(--positive)' : 'var(--negative)' }}>
+            {brokerMsg}
+          </div>
+        )}
+        {(localQ.data?.length ?? 0) > 0 && (() => {
+          const items = localQ.data || [];
+          const healthy = items.filter((it) => getWatchlistHealth(it).tone === 'good').length;
+          const review = items.filter((it) => getWatchlistHealth(it).tone === 'warn').length;
+          const risk = items.filter((it) => getWatchlistHealth(it).tone === 'bad').length;
+          return (
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)', fontSize: 12 }}>
+              <Tag tone="good">Healthy: {healthy}</Tag>
+              <Tag tone="warn">Review: {review}</Tag>
+              <Tag tone="bad">Thesis Risk: {risk}</Tag>
+            </div>
+          );
+        })()}
+      </Card>
 
       {!token ? (
         localSymbols.length > 0 ? (

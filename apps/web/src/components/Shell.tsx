@@ -420,6 +420,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/pricing">Plans &amp; Entitlements</Link>
             <Link href="/legal">Legal, DPDP &amp; SEBI Disclosure</Link>
             <a href="mailto:grievance@indiscreener.in">Grievance Contact</a>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
+              <a href="https://x.com/indiscreener" target="_blank" rel="noopener noreferrer" aria-label="Indiscreener on X (Twitter)">X / Twitter</a>
+              <a href="https://youtube.com/@indiscreener" target="_blank" rel="noopener noreferrer" aria-label="Indiscreener on YouTube">YouTube</a>
+              <a href="https://linkedin.com/company/indiscreener" target="_blank" rel="noopener noreferrer" aria-label="Indiscreener on LinkedIn">LinkedIn</a>
+              <a href="https://t.me/indiscreener" target="_blank" rel="noopener noreferrer" aria-label="Indiscreener on Telegram">Telegram</a>
+            </div>
           </div>
         </div>
         <div className="footer-meta">

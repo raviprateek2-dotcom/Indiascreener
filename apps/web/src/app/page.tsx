@@ -22,13 +22,13 @@ type ResearchTool = {
 };
 
 const TOOLS: ResearchTool[] = [
-  { title: 'Formula Screener', desc: 'Query 4,900+ companies with AST-validated financial formulas.', href: '/screens', cta: 'Run a screen →', theme: 'card-theme-emerald', motif: 'filter' },
+  { title: '4-Question Screener', desc: 'Audience-tuned 2–3 question presets with sizing caps and exit rules.', href: '/screens', cta: 'Run a screen →', theme: 'card-theme-emerald', motif: 'filter' },
   { title: 'Forensic Scores', desc: 'Beneish 8-component M-Score, Altman Z, and Piotroski F-Score.', toolHash: 'score', cta: 'Inspect scores →', theme: 'card-theme-crimson', motif: 'shield' },
   { title: 'Reverse DCF', desc: 'See what 10-year growth rate the current share price implies.', toolHash: 'forensics', cta: 'Open valuation →', theme: 'card-theme-sapphire', motif: 'trend' },
   { title: 'Peer Comparison', desc: 'Compare sector peers against pinned industry median rows.', href: '/compare', cta: 'Compare peers →', theme: 'card-theme-violet', motif: 'layers' },
-  { title: 'Shareholding', desc: 'Quarterly NSE promoter and public ownership trends.', toolHash: 'shareholding', cta: 'View ownership →', theme: 'card-theme-amber', motif: 'pie' },
+  { title: 'Broker Holdings Audit', desc: 'Import Zerodha, Groww, Upstox, Dhan, or CDSL CSVs to audit thesis health.', href: '/watchlist', cta: 'Connect holdings →', theme: 'card-theme-amber', motif: 'pie' },
   { title: '10-Year Financials', desc: 'Quarterly and annual P&L, Balance Sheet, and Cash Flow tables.', toolHash: 'financials', cta: 'Read statements →', theme: 'card-theme-cyan', motif: 'table' },
-  { title: 'Bulk & Block Deals', desc: 'Track exchange-reported large trades with client names and prices.', href: '/markets', cta: 'View deals →', theme: 'card-theme-magenta', motif: 'bolt' },
+  { title: 'Remote MCP (/mcp)', desc: 'Connect Claude or BYO-LLM directly to 11 read-only Indian equity tools.', href: '/screens', cta: 'Copy MCP prompt →', theme: 'card-theme-magenta', motif: 'bolt' },
   { title: 'Excel & CSV Export', desc: 'Download 5-tab financial models and underlying chart data.', href: '/companies', cta: 'Browse equities →', theme: 'card-theme-gold', motif: 'grid' },
 ];
 
@@ -106,18 +106,26 @@ export default function HomePage() {
       <section className="band-full band-hero">
         <div className="container">
           <h1>
-            Read the{' '}
+            End{' '}
             <span className="tagline-word tagline-word-1">
-              numbers<span className="tagline-glyph" aria-hidden="true"> ▲</span>
+              analysis paralysis<span className="tagline-glyph" aria-hidden="true"> ▲</span>
             </span>{' '}
-            behind the{' '}
+            and{' '}
             <span className="tagline-word tagline-word-2">
-              numbers<span className="tagline-glyph" aria-hidden="true"> ▼</span>.
+              over-trading<span className="tagline-glyph" aria-hidden="true"> ▼</span>.
             </span>
           </h1>
-          <p>Forensic scores, reverse DCF, and 10 years of Indian filings with end-of-day data from NSE and BSE.</p>
+          <p>
+            Too many stocks, books, and finfluencers create inaction or noise. Screen 4,972 NSE/BSE companies with explicit rules for what to buy, risk to mitigate, sizing, exits, and portfolio review.
+          </p>
           <SearchBox />
           <div className="hero-pills" aria-label="Quick research shortcuts">
+            <Link href="/screens" className="hero-pill" style={{ background: '#0F766E', borderColor: '#2DD4BF', fontWeight: 700 }}>
+              Open 4-Question Screener →
+            </Link>
+            <Link href="/watchlist" className="hero-pill">
+              Connect Broker Holdings →
+            </Link>
             {HERO_PILLS.map((pill) => (
               <Link key={pill.label} href={pill.href} className="hero-pill">
                 {pill.label}
@@ -174,6 +182,70 @@ export default function HomePage() {
               </div>
             </div>
           )}
+        </section>
+
+        {/* 5-Step Closed-Loop Decision System */}
+        <section className="section-gap card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+            <div>
+              <h2 className="serif-title" style={{ margin: 0, fontSize: 22 }}>
+                From Screener Paralysis to a 5-Step Repeatable System
+              </h2>
+              <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>
+                A screener alone is not a strategy. Every preset on Indiscreener closes the full 5-step loop:
+              </p>
+            </div>
+            <Link href="/screens" className="btn btn-primary btn-sm" style={{ textDecoration: 'none' }}>
+              Launch 4Q Screener →
+            </Link>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 10 }}>
+            {[
+              {
+                step: '1. What to Screen',
+                desc: 'Audience-tuned presets (Mature Investor, MF → Stocks, Trader, First-Time) filter 4,972 stocks.',
+                href: '/screens',
+                cta: 'Pick a preset →',
+              },
+              {
+                step: '2. Risk to Mitigate',
+                desc: 'Catch accounting & debt traps early with Beneish M-Score, CFO/PAT lag, and D/E caps.',
+                href: '/company/TCS#forensics',
+                cta: 'See forensics →',
+              },
+              {
+                step: '3. How to Action',
+                desc: 'Bounded position-sizing caps (3%–10%) and staggered 3-tranche deployment rules.',
+                href: '/screens',
+                cta: 'Open sizing →',
+              },
+              {
+                step: '4. When to Exit',
+                desc: 'Pre-committed thesis-break triggers: margin erosion, promoter exit, or hard stop-loss.',
+                href: '/watchlist',
+                cta: 'Set exit watch →',
+              },
+              {
+                step: '5. Review & Correct',
+                desc: 'Import your Zerodha, Groww, Upstox, or CDSL holdings CSV to audit portfolio health.',
+                href: '/watchlist',
+                cta: 'Audit holdings →',
+              },
+            ].map((item) => (
+              <Link
+                key={item.step}
+                href={item.href}
+                className="card card-surface"
+                style={{ textDecoration: 'none', color: 'inherit', padding: 14, display: 'grid', gap: 6, alignContent: 'space-between' }}
+              >
+                <div>
+                  <div className="mono" style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>{item.step}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>{item.desc}</div>
+                </div>
+                <span className="link-accent" style={{ fontSize: 12, fontWeight: 600 }}>{item.cta}</span>
+              </Link>
+            ))}
+          </div>
         </section>
 
         {/* Browse by Alphabet */}

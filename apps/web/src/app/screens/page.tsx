@@ -295,44 +295,42 @@ function ScreensInner() {
               </p>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 14 }}>
-              {SCREENER_4Q_PROFILES.map((p) => {
+            <div className="role-journey-grid">
+              {SCREENER_4Q_PROFILES.map((p, idx) => {
                 const meta = EXPERTISE_META[p.id];
+                const roleBgMap = [
+                  "url('/assets/sector-watermark.jpg')",
+                  "url('/assets/promise-band-bg.jpg')",
+                  "url('/assets/filings-watermark.jpg')",
+                  "url('/assets/hero-market-bg.jpg')",
+                ];
                 return (
                   <button
                     key={p.id}
                     type="button"
                     onClick={() => selectAudienceMode(p.id)}
-                    style={{
-                      textAlign: 'left',
-                      padding: 18,
-                      borderRadius: 12,
-                      border: '1px solid rgba(255, 255, 255, 0.22)',
-                      background: 'rgba(11, 18, 32, 0.78)',
-                      backdropFilter: 'blur(8px)',
-                      color: '#FFFFFF',
-                      cursor: 'pointer',
-                      display: 'grid',
-                      gap: 10,
-                      alignContent: 'space-between',
-                    }}
+                    className="role-journey-card"
+                    style={{ '--role-bg': roleBgMap[idx % roleBgMap.length] } as React.CSSProperties}
                   >
                     <div style={{ display: 'grid', gap: 6 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                        <span className="mono" style={{ fontSize: 10, fontWeight: 700, color: '#2DD4BF', textTransform: 'uppercase' }}>
-                          {meta.level}
-                        </span>
-                        <span style={{ fontSize: 10, color: '#94A3B8' }}>{p.fitTier}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span className="role-journey-node" aria-hidden="true">0{idx + 1}</span>
+                          <span className="mono" style={{ fontSize: 10, fontWeight: 700, color: '#2DD4BF', textTransform: 'uppercase' }}>
+                            {meta.level}
+                          </span>
+                        </div>
+                        <span style={{ fontSize: 10, color: '#CBD5E1' }}>{p.fitTier}</span>
                       </div>
-                      <div style={{ fontSize: 18, fontWeight: 700 }}>{p.label}</div>
+                      <div style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}>{p.label}</div>
                       <div style={{ fontSize: 12, color: '#CBD5E1' }}>{meta.audience}</div>
-                      <div style={{ fontSize: 12, color: '#E2E8F0', lineHeight: 1.45 }}>{p.summary}</div>
-                      <div style={{ fontSize: 11, color: '#CBD5E1', padding: '8px 10px', borderRadius: 8, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)' }}>
+                      <div style={{ fontSize: 12.5, color: '#E2E8F0', lineHeight: 1.5 }}>{p.summary}</div>
+                      <div style={{ fontSize: 11, color: '#CBD5E1', padding: '8px 10px', borderRadius: 8, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', marginTop: 2 }}>
                         <div><strong>Filters:</strong> <span className="mono">{meta.keyFilters}</span></div>
                         <div style={{ marginTop: 3 }}><strong>Guardrail:</strong> {meta.guardrail}</div>
                       </div>
                     </div>
-                    <div>
+                    <div style={{ paddingTop: 10, borderTop: '1px dashed rgba(255, 255, 255, 0.16)' }}>
                       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 10 }}>
                         {p.questionsAnswered.map((q) => (
                           <span
@@ -343,13 +341,14 @@ function ScreensInner() {
                               borderRadius: 999,
                               border: '1px solid rgba(45, 212, 191, 0.45)',
                               color: '#99F6E4',
+                              background: 'rgba(15, 118, 110, 0.18)',
                             }}
                           >
                             {QUESTION_LABELS[q]}
                           </span>
                         ))}
                       </div>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: '#2DD4BF' }}>
+                      <div className="role-journey-cta">
                         Start as {p.label} →
                       </div>
                     </div>

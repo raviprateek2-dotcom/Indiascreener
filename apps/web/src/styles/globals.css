@@ -883,6 +883,7 @@ main .utility-link:hover { opacity: 0.85; }
 .journey-step-card {
   position: relative;
   z-index: 1;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -890,17 +891,35 @@ main .utility-link:hover { opacity: 0.85; }
   padding: 14px 14px 15px;
   border-radius: 10px;
   border: 1px solid var(--border);
-  background: var(--surface);
+  background-color: var(--surface);
+  background-image:
+    linear-gradient(155deg, rgba(248, 250, 252, 0.92) 0%, rgba(248, 250, 252, 0.84) 55%, rgba(240, 253, 250, 0.88) 100%),
+    var(--journey-bg, url('/assets/sector-watermark.jpg'));
+  background-size: cover;
+  background-position: center;
   text-decoration: none;
   color: inherit;
-  transition: transform 180ms ease, border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, background-image 180ms ease;
+}
+[data-theme="dark"] .journey-step-card {
+  background-image:
+    linear-gradient(155deg, rgba(17, 26, 46, 0.90) 0%, rgba(17, 26, 46, 0.82) 58%, rgba(15, 118, 110, 0.24) 100%),
+    var(--journey-bg, url('/assets/sector-watermark.jpg'));
 }
 .journey-step-card:hover,
 .journey-step-card:focus-visible {
   transform: translateY(-2px);
   border-color: var(--accent);
-  background: var(--bg);
-  box-shadow: 0 10px 24px -16px rgba(15, 118, 110, 0.35);
+  background-image:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(240, 253, 250, 0.78) 60%, rgba(204, 251, 241, 0.84) 100%),
+    var(--journey-bg, url('/assets/sector-watermark.jpg'));
+  box-shadow: 0 12px 26px -16px rgba(15, 118, 110, 0.40);
+}
+[data-theme="dark"] .journey-step-card:hover,
+[data-theme="dark"] .journey-step-card:focus-visible {
+  background-image:
+    linear-gradient(155deg, rgba(11, 18, 32, 0.84) 0%, rgba(17, 26, 46, 0.76) 55%, rgba(15, 118, 110, 0.34) 100%),
+    var(--journey-bg, url('/assets/sector-watermark.jpg'));
 }
 .journey-step-head {
   display: flex;
@@ -1018,4 +1037,72 @@ main .utility-link:hover { opacity: 0.85; }
     height: auto;
     background: linear-gradient(180deg, var(--accent) 0%, var(--border-strong) 50%, var(--accent) 100%);
   }
+}
+
+/* Stage-0 Role Selection Journey Cards (/screens) */
+.role-journey-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 14px;
+}
+.role-journey-card {
+  position: relative;
+  overflow: hidden;
+  text-align: left;
+  padding: 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background-color: rgba(11, 18, 32, 0.88);
+  background-image:
+    linear-gradient(155deg, rgba(11, 18, 32, 0.88) 0%, rgba(11, 18, 32, 0.78) 58%, rgba(15, 118, 110, 0.34) 100%),
+    var(--role-bg, url('/assets/hero-market-bg.jpg'));
+  background-size: cover;
+  background-position: center;
+  color: #FFFFFF;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, background-image 180ms ease;
+}
+.role-journey-card:hover,
+.role-journey-card:focus-visible {
+  transform: translateY(-2px);
+  border-color: #2DD4BF;
+  background-image:
+    linear-gradient(155deg, rgba(11, 18, 32, 0.82) 0%, rgba(15, 118, 110, 0.42) 60%, rgba(11, 18, 32, 0.78) 100%),
+    var(--role-bg, url('/assets/hero-market-bg.jpg'));
+  box-shadow: 0 14px 30px -16px rgba(45, 212, 191, 0.45);
+}
+.role-journey-node {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: rgba(11, 18, 32, 0.75);
+  color: #2DD4BF;
+  border: 1.5px solid #2DD4BF;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+.role-journey-card:hover .role-journey-node,
+.role-journey-card:focus-visible .role-journey-node {
+  background: #2DD4BF;
+  color: #0B1220;
+}
+.role-journey-cta {
+  font-size: 13px;
+  font-weight: 700;
+  color: #2DD4BF;
+}
+.role-journey-card:hover .role-journey-cta {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

@@ -214,6 +214,7 @@ export default function HomePage() {
                 proof: '4 Profiles · 4,972 Stocks',
                 href: '/screens',
                 cta: 'Pick a preset →',
+                bg: "url('/assets/sector-watermark.jpg')",
               },
               {
                 num: '02',
@@ -223,6 +224,7 @@ export default function HomePage() {
                 proof: 'M-Score · CFO/PAT · D/E',
                 href: '/company/TCS#forensics',
                 cta: 'Inspect forensics →',
+                bg: "url('/assets/filings-watermark.jpg')",
               },
               {
                 num: '03',
@@ -232,6 +234,7 @@ export default function HomePage() {
                 proof: '3%–10% Caps · 3 Tranches',
                 href: '/screens',
                 cta: 'Calculate sizing →',
+                bg: "url('/assets/promise-band-bg.jpg')",
               },
               {
                 num: '04',
@@ -241,6 +244,7 @@ export default function HomePage() {
                 proof: 'Rule-Based Exit Watch',
                 href: '/watchlist',
                 cta: 'Set exit rules →',
+                bg: "url('/assets/hero-market-bg.jpg')",
               },
               {
                 num: '05',
@@ -250,9 +254,15 @@ export default function HomePage() {
                 proof: 'CSV Audit · Closed Loop',
                 href: '/watchlist',
                 cta: 'Audit holdings →',
+                bg: "url('/assets/sector-watermark.jpg')",
               },
             ].map((item) => (
-              <Link key={item.num} href={item.href} className="journey-step-card">
+              <Link
+                key={item.num}
+                href={item.href}
+                className="journey-step-card"
+                style={{ '--journey-bg': item.bg } as React.CSSProperties}
+              >
                 <div>
                   <div className="journey-step-head">
                     <span className="journey-node" aria-hidden="true">{item.num}</span>

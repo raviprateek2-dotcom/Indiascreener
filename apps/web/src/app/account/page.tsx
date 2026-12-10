@@ -125,6 +125,7 @@ export default function AccountPage() {
     if (r.ok) {
       localStorage.removeItem('indiscreener_token');
       localStorage.removeItem('indiscreener_user');
+      window.dispatchEvent(new Event('indiscreener-auth-changed'));
       router.push('/');
     } else {
       setStatusMsg('Failed to erase account.');
@@ -134,6 +135,7 @@ export default function AccountPage() {
   const handleSignOut = () => {
     localStorage.removeItem('indiscreener_token');
     localStorage.removeItem('indiscreener_user');
+    window.dispatchEvent(new Event('indiscreener-auth-changed'));
     setToken(null);
     setUser(null);
   };

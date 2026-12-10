@@ -91,6 +91,14 @@ function ScreensInner() {
   const [roleSelected, setRoleSelected] = useState<boolean>(hasUrlFormula);
   const [stepIdx, setStepIdx] = useState<number>(0);
   const [audienceMode, setAudienceMode] = useState<AudienceModeId>('mature_investor');
+  const [lastRole, setLastRole] = useState<AudienceModeId | null>(null);
+
+  React.useEffect(() => {
+    try {
+      const saved = localStorage.getItem('indiscreener_4q_role') as AudienceModeId | null;
+      if (saved) setLastRole(saved);
+    } catch {}
+  }, []);
   const [draft, setDraft] = useState(urlFormula);
   const [cohortFilter, setCohortFilter] = useState('');
   const [selectedSymbols, setSelectedSymbols] = useState<string[]>([]);
@@ -128,6 +136,10 @@ function ScreensInner() {
     const prof = SCREENER_4Q_PROFILES.find((p) => p.id === id);
     if (!prof) return;
     setAudienceMode(id);
+    setLastRole(id);
+    try {
+      localStorage.setItem('indiscreener_4q_role', id);
+    } catch {}
     setRiskPct(prof.sizingDefaults.riskPerTradePct);
     setStopPct(prof.sizingDefaults.defaultStopPct);
     setMaxCapPct(prof.sizingDefaults.maxPositionPct);
@@ -320,7 +332,9 @@ function ScreensInner() {
                             {meta.level}
                           </span>
                         </div>
-                        <span style={{ fontSize: 10, color: '#CBD5E1' }}>{p.fitTier}</span>
+                        <span style={{ fontSize: 10, color: lastRole === p.id ? '#2DD4BF' : '#CBD5E1', fontWeight: lastRole === p.id ? 700 : 400 }}>
+                          {lastRole === p.id ? '★ Last Used' : p.fitTier}
+                        </span>
                       </div>
                       <div style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}>{p.label}</div>
                       <div style={{ fontSize: 12, color: '#CBD5E1' }}>{meta.audience}</div>

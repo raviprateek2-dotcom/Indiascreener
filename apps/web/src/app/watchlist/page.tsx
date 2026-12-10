@@ -17,61 +17,126 @@ function getWatchlistHealth(it: Record<string, any>): { label: string; tone: 'go
   return { label: 'Review', tone: 'warn' };
 }
 
+type ParsedPosition = {
+  symbol: string;
+  qty?: number;
+  avgPrice?: number;
+  currentValue?: number;
+};
+
+const SAMPLE_PORTFOLIO: ParsedPosition[] = [
+  { symbol: 'TCS', qty: 24, avgPrice: 3650 },
+  { symbol: 'HDFCBANK', qty: 65, avgPrice: 1580 },
+  { symbol: 'INFY', qty: 50, avgPrice: 1490 },
+  { symbol: 'ITC', qty: 180, avgPrice: 435 },
+  { symbol: 'RELIANCE', qty: 30, avgPrice: 2710 },
+];
+
 export default function WatchlistPage() {
   const { grouping } = useAppSettings();
   const [token, setToken] = useState<string | null>(null);
   const [localSymbols, setLocalSymbols] = useState<string[]>([]);
+  const [positionsBySymbol, setPositionsBySymbol] = useState<Record<string, ParsedPosition>>({});
   const [newSymbol, setNewSymbol] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
   const [brokerMsg, setBrokerMsg] = useState('');
+  const [syncingBroker, setSyncingBroker] = useState(false);
   const [selectedBroker, setSelectedBroker] = useState('Zerodha Kite');
 
   const BROKERS = [
-    { name: 'Zerodha Kite', hint: 'Console → Portfolio → Holdings → Download CSV' },
+    { name: 'Zerodha Kite', hint: 'Console → Portfolio → Holdings → Download CSV (Symbol, Qty, Avg. cost)' },
     { name: 'Groww', hint: 'Reports → Holdings Statement → Export CSV' },
     { name: 'Upstox', hint: 'Portfolio → Holdings → Export CSV' },
     { name: 'Angel One', hint: 'Portfolio → Equity Holdings → Download CSV' },
     { name: 'ICICI Direct', hint: 'Portfolio → Equity → Export to CSV' },
     { name: 'Dhan', hint: 'Portfolio → Holdings → Export CSV' },
     { name: '5paisa', hint: 'Portfolio → Holdings → Download CSV' },
-    { name: 'CDSL / NSDL CAS', hint: 'Upload CSV with Symbol / Trading Symbol / Instrument column' },
+    { name: 'CDSL / NSDL CAS', hint: 'Upload CSV with Symbol / Instrument and optional Qty / Avg Price columns' },
   ];
 
-  const parseBrokerCsv = (csvText: string) => {
+  const parseBrokerCsv = (csvText: string): ParsedPosition[] => {
     const lines = csvText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     if (lines.length === 0) return [];
     const headerCols = lines[0]!.split(',').map((h) => h.replace(/^"|"$/g, '').trim().toLowerCase());
     const symIdx = headerCols.findIndex((h) =>
       ['symbol', 'tradingsymbol', 'trading symbol', 'instrument', 'scrip', 'ticker', 'nse symbol', 'company symbol'].includes(h),
     );
-    const extracted = new Set<string>();
+    const qtyIdx = headerCols.findIndex((h) => ['qty', 'qty.', 'quantity', 'net qty', 'balance', 'units'].includes(h));
+    const avgIdx = headerCols.findIndex((h) => ['avg. cost', 'avg cost', 'avg price', 'average price', 'buy price', 'cost price'].includes(h));
+    const valIdx = headerCols.findIndex((h) => ['cur. val', 'current value', 'present value', 'market value', 'value'].includes(h));
+
+    const map = new Map<string, ParsedPosition>();
     const startRow = symIdx >= 0 ? 1 : 0;
     const col = symIdx >= 0 ? symIdx : 0;
+    const toNum = (v?: string) => {
+      if (!v) return undefined;
+      const n = Number(v.replace(/[₹,\s]/g, ''));
+      return Number.isFinite(n) && n > 0 ? n : undefined;
+    };
+
     for (let i = startRow; i < lines.length; i++) {
-      const cells = lines[i]!.split(',').map((c) => c.replace(/^"|"$/g, '').trim().toUpperCase());
-      const raw = (cells[col] || '').replace(/-EQ$|-BE$/i, '').replace(/[^A-Z0-9._&-]/g, '');
+      const cells = lines[i]!.split(',').map((c) => c.replace(/^"|"$/g, '').trim());
+      const raw = (cells[col] || '').toUpperCase().replace(/-EQ$|-BE$/i, '').replace(/[^A-Z0-9._&-]/g, '');
       if (raw && raw.length >= 2 && raw.length <= 20 && !/^(TOTAL|SYMBOL|INSTRUMENT)$/.test(raw)) {
-        extracted.add(raw);
+        const qty = qtyIdx >= 0 ? toNum(cells[qtyIdx]) : undefined;
+        const avgPrice = avgIdx >= 0 ? toNum(cells[avgIdx]) : undefined;
+        const currentValue = valIdx >= 0 ? toNum(cells[valIdx]) : undefined;
+        map.set(raw, { symbol: raw, qty, avgPrice, currentValue });
       }
     }
-    return Array.from(extracted).slice(0, 50);
+    return Array.from(map.values()).slice(0, 50);
+  };
+
+  const applyImportedPositions = async (positions: ParsedPosition[], sourceLabel: string) => {
+    const syms = positions.map((p) => p.symbol);
+    const nextMap: Record<string, ParsedPosition> = { ...positionsBySymbol };
+    for (const p of positions) nextMap[p.symbol] = p;
+    setPositionsBySymbol(nextMap);
+
+    const merged = Array.from(new Set([...localSymbols, ...syms]));
+    setLocalSymbols(merged);
+    try {
+      localStorage.setItem('indiscreener_watchlist', JSON.stringify(merged));
+      localStorage.setItem('indiscreener_broker_positions', JSON.stringify(nextMap));
+    } catch {}
+
+    const activeToken = token || (typeof window !== 'undefined' ? localStorage.getItem('indiscreener_token') : null);
+    if (activeToken && wlQ.data && wlQ.data.length > 0) {
+      setSyncingBroker(true);
+      try {
+        const targetWl = wlQ.data[0]!;
+        const existing = new Set(targetWl.items.map((it) => String(it.symbol).toUpperCase()));
+        const toSync = syms.filter((s) => !existing.has(s));
+        await Promise.all(
+          toSync.map((sym) =>
+            fetch('/api/v1/watchlists/items', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${activeToken}` },
+              body: JSON.stringify({ watchlistId: targetWl.id, companySymbol: sym }),
+            }).catch(() => null),
+          ),
+        );
+        await wlQ.refetch();
+        setBrokerMsg(`Imported ${syms.length} holdings from ${sourceLabel} and synced to "${targetWl.name}".`);
+      } finally {
+        setSyncingBroker(false);
+      }
+      return;
+    }
+
+    setBrokerMsg(`Imported ${syms.length} holdings from ${sourceLabel} into your Step-5 Review Watchlist.`);
   };
 
   const handleBrokerFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const text = await file.text();
-    const syms = parseBrokerCsv(text);
-    if (syms.length === 0) {
+    const positions = parseBrokerCsv(text);
+    if (positions.length === 0) {
       setBrokerMsg('No valid NSE/BSE symbols found in CSV. Ensure a Symbol or Instrument column is present.');
       return;
     }
-    const merged = Array.from(new Set([...localSymbols, ...syms]));
-    setLocalSymbols(merged);
-    try {
-      localStorage.setItem('indiscreener_watchlist', JSON.stringify(merged));
-    } catch {}
-    setBrokerMsg(`Imported ${syms.length} holdings from ${selectedBroker} CSV into your Step-5 Review Watchlist.`);
+    await applyImportedPositions(positions, `${selectedBroker} CSV`);
     e.target.value = '';
   };
 
@@ -81,6 +146,11 @@ export default function WatchlistPage() {
       const raw = localStorage.getItem('indiscreener_watchlist');
       const arr = raw ? JSON.parse(raw) : [];
       if (Array.isArray(arr)) setLocalSymbols(arr);
+      const rawPos = localStorage.getItem('indiscreener_broker_positions');
+      if (rawPos) {
+        const parsedPos = JSON.parse(rawPos);
+        if (parsedPos && typeof parsedPos === 'object') setPositionsBySymbol(parsedPos);
+      }
     } catch {}
   }, []);
 
@@ -177,13 +247,23 @@ export default function WatchlistPage() {
           <div>
             <strong style={{ fontSize: 15 }}>Connect Stock Broker Holdings (Step 5: Review &amp; Course-Correct)</strong>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-              Import your holdings CSV locally in your browser—no broker password or OAuth token stored.
+              Import your holdings CSV locally in your browser—no broker password or order-execution token stored.
             </div>
           </div>
-          <label className="btn btn-primary btn-sm" style={{ cursor: 'pointer' }}>
-            Upload {selectedBroker} CSV
-            <input type="file" accept=".csv,text/csv" onChange={handleBrokerFile} style={{ display: 'none' }} />
-          </label>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={syncingBroker}
+              onClick={() => applyImportedPositions(SAMPLE_PORTFOLIO, 'Sample 5-Stock Portfolio')}
+            >
+              Try Sample Portfolio
+            </button>
+            <label className="btn btn-primary btn-sm" style={{ cursor: 'pointer' }}>
+              {syncingBroker ? 'Syncing…' : `Upload ${selectedBroker} CSV`}
+              <input type="file" accept=".csv,text/csv" onChange={handleBrokerFile} style={{ display: 'none' }} />
+            </label>
+          </div>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
           {BROKERS.map((b) => (
@@ -206,16 +286,32 @@ export default function WatchlistPage() {
             {brokerMsg}
           </div>
         )}
-        {(localQ.data?.length ?? 0) > 0 && (() => {
-          const items = localQ.data || [];
+        {(() => {
+          const items = token ? (wlQ.data?.[0]?.items || []) : (localQ.data || []);
+          if (items.length === 0) return null;
           const healthy = items.filter((it) => getWatchlistHealth(it).tone === 'good').length;
           const review = items.filter((it) => getWatchlistHealth(it).tone === 'warn').length;
           const risk = items.filter((it) => getWatchlistHealth(it).tone === 'bad').length;
+          const totalVal = items.reduce((acc, it) => {
+            const pos = positionsBySymbol[String(it.symbol).toUpperCase()];
+            const val = pos?.currentValue ?? (pos?.qty && it.current_price ? pos.qty * Number(it.current_price) : 0);
+            return acc + val;
+          }, 0);
+          const overweightCount = totalVal > 0
+            ? items.filter((it) => {
+                const pos = positionsBySymbol[String(it.symbol).toUpperCase()];
+                const val = pos?.currentValue ?? (pos?.qty && it.current_price ? pos.qty * Number(it.current_price) : 0);
+                return (val / totalVal) * 100 > 10;
+              }).length
+            : 0;
           return (
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)', fontSize: 12 }}>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)', fontSize: 12, alignItems: 'center' }}>
               <Tag tone="good">Healthy: {healthy}</Tag>
               <Tag tone="warn">Review: {review}</Tag>
               <Tag tone="bad">Thesis Risk: {risk}</Tag>
+              {overweightCount > 0 && (
+                <Tag tone="warn">Concentration &gt;10%: {overweightCount}</Tag>
+              )}
             </div>
           );
         })()}
@@ -245,12 +341,19 @@ export default function WatchlistPage() {
                     Export CSV
                   </button>
                 )}
-                <Link href="/login" className="btn-chip" style={{ textDecoration: 'none' }}>Sign in to sync across devices →</Link>
+                <Link href="/login?redirect=/watchlist" className="btn-chip" style={{ textDecoration: 'none' }}>Sign in to sync across devices →</Link>
               </div>
             </div>
             {localQ.isLoading ? (
               <Skeleton height={160} />
-            ) : (
+            ) : (() => {
+              const items = localQ.data || [];
+              const totalVal = items.reduce((acc, it) => {
+                const pos = positionsBySymbol[String(it.symbol).toUpperCase()];
+                const val = pos?.currentValue ?? (pos?.qty && it.current_price ? pos.qty * Number(it.current_price) : 0);
+                return acc + val;
+              }, 0);
+              return (
               <div className="table-wrap">
                 <table className="data-table">
                   <thead>
@@ -258,6 +361,7 @@ export default function WatchlistPage() {
                       <th>Symbol</th>
                       <th>Company</th>
                       <th className="num">Price ₹</th>
+                      <th className="num">Weight %</th>
                       <th className="num">Mkt Cap</th>
                       <th className="num">P/E</th>
                       <th className="num">ROE %</th>
@@ -267,13 +371,19 @@ export default function WatchlistPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {(localQ.data || []).map((it) => {
+                    {items.map((it) => {
                       const health = getWatchlistHealth(it);
+                      const pos = positionsBySymbol[String(it.symbol).toUpperCase()];
+                      const val = pos?.currentValue ?? (pos?.qty && it.current_price ? pos.qty * Number(it.current_price) : 0);
+                      const weightPct = totalVal > 0 && val > 0 ? (val / totalVal) * 100 : null;
                       return (
                       <tr key={it.symbol}>
                         <td><Link href={`/company/${it.symbol}`} className="mono" style={{ fontWeight: 700, color: 'var(--accent)' }}>{it.symbol}</Link></td>
                         <td>{it.name}</td>
                         <td className="num mono">{formatNumber(it.current_price, grouping, 2)}</td>
+                        <td className="num mono" style={{ color: weightPct !== null && weightPct > 10 ? 'var(--warning)' : undefined, fontWeight: weightPct !== null && weightPct > 10 ? 700 : undefined }}>
+                          {weightPct !== null ? `${weightPct.toFixed(1)}%` : '—'}
+                        </td>
                         <td className="num mono">{formatCurrencyCr(Number(it.market_cap) || null, grouping)}</td>
                         <td className="num mono">{it.pe_ratio != null ? Number(it.pe_ratio).toFixed(1) : '—'}</td>
                         <td className="num mono">{it.roe != null ? `${Number(it.roe).toFixed(1)}%` : '—'}</td>
@@ -296,13 +406,14 @@ export default function WatchlistPage() {
                   </tbody>
                 </table>
               </div>
-            )}
+              );
+            })()}
           </Card>
         ) : (
           <EmptyState
             title="Your Watchlist is empty"
-            message="Click ★ Watchlist on any company page or sign in to save stocks across sessions."
-            action={<Link href="/login" className="btn btn-primary" style={{ textDecoration: 'none' }}>Sign In / Register →</Link>}
+            message="Upload a broker CSV, try the sample portfolio above, or sign in to sync stocks across sessions."
+            action={<Link href="/login?redirect=/watchlist" className="btn btn-primary" style={{ textDecoration: 'none' }}>Sign In / Register →</Link>}
           />
         )
       ) : wlQ.isLoading ? (
@@ -315,20 +426,46 @@ export default function WatchlistPage() {
               message="Your default watchlist will be created when you add your first stock."
             />
           ) : (
-            (wlQ.data || []).map((wl) => (
+            (wlQ.data || []).map((wl) => {
+              const totalVal = wl.items.reduce((acc, it) => {
+                const pos = positionsBySymbol[String(it.symbol).toUpperCase()];
+                const val = pos?.currentValue ?? (pos?.qty && it.current_price ? pos.qty * Number(it.current_price) : 0);
+                return acc + val;
+              }, 0);
+              return (
               <Card key={wl.id}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
                   <h2 className="serif-title" style={{ margin: 0, fontSize: 20 }}>{wl.name} ({wl.items.length})</h2>
-                  <form onSubmit={(e) => handleAdd(wl.id, e)} style={{ display: 'flex', gap: 6 }}>
-                    <input
-                      type="text"
-                      placeholder="Add symbol (e.g. SBIN)"
-                      value={newSymbol}
-                      onChange={(e) => setNewSymbol(e.target.value)}
-                      style={{ height: 34, padding: '0 10px', border: '1px solid var(--border-strong)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text)' }}
-                    />
-                    <button type="submit" className="btn btn-primary">Add</button>
-                  </form>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    {wl.items.length >= 2 && (
+                      <Link
+                        href={`/compare?symbols=${encodeURIComponent(wl.items.slice(0, 4).map((i) => i.symbol).join(','))}`}
+                        className="btn-chip"
+                        style={{ textDecoration: 'none' }}
+                      >
+                        Compare Top {Math.min(4, wl.items.length)} →
+                      </Link>
+                    )}
+                    {wl.items.length > 0 && (
+                      <button
+                        type="button"
+                        className="btn-chip"
+                        onClick={() => exportWatchlistCsv(wl.items, `${wl.name.toLowerCase().replace(/\s+/g, '-')}.csv`)}
+                      >
+                        Export CSV
+                      </button>
+                    )}
+                    <form onSubmit={(e) => handleAdd(wl.id, e)} style={{ display: 'flex', gap: 6 }}>
+                      <input
+                        type="text"
+                        placeholder="Add symbol (e.g. SBIN)"
+                        value={newSymbol}
+                        onChange={(e) => setNewSymbol(e.target.value)}
+                        style={{ height: 34, padding: '0 10px', border: '1px solid var(--border-strong)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text)' }}
+                      />
+                      <button type="submit" className="btn btn-primary">Add</button>
+                    </form>
+                  </div>
                 </div>
                 {statusMsg && <p style={{ color: 'var(--negative)', fontSize: 12 }}>{statusMsg}</p>}
                 <div className="table-wrap">
@@ -338,27 +475,40 @@ export default function WatchlistPage() {
                         <th>Symbol</th>
                         <th>Company</th>
                         <th className="num">Price ₹</th>
+                        <th className="num">Weight %</th>
                         <th className="num">P/E</th>
                         <th className="num">ROE %</th>
                         <th className="num">ROCE %</th>
+                        <th>Thesis Health</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {wl.items.map((it) => (
+                      {wl.items.map((it) => {
+                        const health = getWatchlistHealth(it);
+                        const pos = positionsBySymbol[String(it.symbol).toUpperCase()];
+                        const val = pos?.currentValue ?? (pos?.qty && it.current_price ? pos.qty * Number(it.current_price) : 0);
+                        const weightPct = totalVal > 0 && val > 0 ? (val / totalVal) * 100 : null;
+                        return (
                         <tr key={it.symbol}>
                           <td><Link href={`/company/${it.symbol}`} className="mono" style={{ fontWeight: 700, color: 'var(--accent)' }}>{it.symbol}</Link></td>
                           <td>{it.name}</td>
                           <td className="num mono">{formatNumber(it.current_price, grouping, 2)}</td>
+                          <td className="num mono" style={{ color: weightPct !== null && weightPct > 10 ? 'var(--warning)' : undefined, fontWeight: weightPct !== null && weightPct > 10 ? 700 : undefined }}>
+                            {weightPct !== null ? `${weightPct.toFixed(1)}%` : '—'}
+                          </td>
                           <td className="num mono">{it.pe_ratio != null ? Number(it.pe_ratio).toFixed(1) : '—'}</td>
                           <td className="num mono">{it.roe != null ? `${Number(it.roe).toFixed(1)}%` : '—'}</td>
                           <td className="num mono">{it.roce != null ? `${Number(it.roce).toFixed(1)}%` : '—'}</td>
+                          <td><Tag tone={health.tone}>{health.label}</Tag></td>
                         </tr>
-                      ))}
+                      );
+                      })}
                     </tbody>
                   </table>
                 </div>
               </Card>
-            ))
+            );
+            })
           )}
         </div>
       )}

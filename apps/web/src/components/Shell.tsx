@@ -118,9 +118,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const [authToken, setAuthToken] = useState<string | null>(null);
   useEffect(() => {
-    try {
-      setAuthToken(localStorage.getItem('indiscreener_token'));
-    } catch {}
+    const syncAuth = () => {
+      try {
+        setAuthToken(localStorage.getItem('indiscreener_token'));
+      } catch {}
+    };
+    syncAuth();
+    window.addEventListener('indiscreener-auth-changed', syncAuth);
+    window.addEventListener('storage', syncAuth);
+    return () => {
+      window.removeEventListener('indiscreener-auth-changed', syncAuth);
+      window.removeEventListener('storage', syncAuth);
+    };
   }, []);
 
   const unreadQ = useQuery({

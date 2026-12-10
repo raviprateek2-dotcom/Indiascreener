@@ -31,7 +31,11 @@ export default function LoginPage() {
       } else {
         if (j.token) localStorage.setItem('indiscreener_token', j.token);
         if (j.user) localStorage.setItem('indiscreener_user', JSON.stringify(j.user));
-        router.push('/community');
+        window.dispatchEvent(new Event('indiscreener-auth-changed'));
+        const params = new URLSearchParams(window.location.search);
+        const rawRedirect = params.get('redirect') || '/watchlist';
+        const safeRedirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/watchlist';
+        router.push(safeRedirect);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Network error');

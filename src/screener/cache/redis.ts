@@ -8,6 +8,7 @@ const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
 class CacheService {
   private client: Redis | null = null;
   private isConnected = false;
+  private memRateMap = new Map<string, { count: number; resetAt: number }>();
 
   constructor() {
     try {
@@ -75,6 +76,43 @@ class CacheService {
     } catch {
       // Graceful fallback
     }
+  }
+
+  async checkRateLimit(
+    key: string,
+    maxRequests: number,
+    windowSeconds: number,
+  ): Promise<{ allowed: boolean; remaining: number; retryAfterSeconds: number }> {
+    if (this.isConnected && this.client) {
+      try {
+        const count = await this.client.incr(key);
+        if (count === 1) {
+          await this.client.expire(key, windowSeconds);
+        }
+        const ttl = await this.client.ttl(key);
+        const retryAfterSeconds = ttl > 0 ? ttl : windowSeconds;
+        return {
+          allowed: count <= maxRequests,
+          remaining: Math.max(0, maxRequests - count),
+          retryAfterSeconds,
+        };
+      } catch {
+        // Fall through to in-memory limiter
+      }
+    }
+
+    const now = Date.now();
+    const cur = this.memRateMap.get(key);
+    if (!cur || now >= cur.resetAt) {
+      this.memRateMap.set(key, { count: 1, resetAt: now + windowSeconds * 1000 });
+      return { allowed: true, remaining: maxRequests - 1, retryAfterSeconds: windowSeconds };
+    }
+    cur.count += 1;
+    return {
+      allowed: cur.count <= maxRequests,
+      remaining: Math.max(0, maxRequests - cur.count),
+      retryAfterSeconds: Math.max(1, Math.ceil((cur.resetAt - now) / 1000)),
+    };
   }
 
   async checkHealth(): Promise<boolean> {

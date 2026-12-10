@@ -101,27 +101,31 @@ export default function WatchlistPage() {
     } catch {}
 
     const activeToken = token || (typeof window !== 'undefined' ? localStorage.getItem('indiscreener_token') : null);
-    if (activeToken && wlQ.data && wlQ.data.length > 0) {
+    if (activeToken) {
       setSyncingBroker(true);
       try {
-        const targetWl = wlQ.data[0]!;
-        const existing = new Set(targetWl.items.map((it) => String(it.symbol).toUpperCase()));
-        const toSync = syms.filter((s) => !existing.has(s));
-        await Promise.all(
-          toSync.map((sym) =>
-            fetch('/api/v1/watchlists/items', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${activeToken}` },
-              body: JSON.stringify({ watchlistId: targetWl.id, companySymbol: sym }),
-            }).catch(() => null),
-          ),
-        );
-        await wlQ.refetch();
-        setBrokerMsg(`Imported ${syms.length} holdings from ${sourceLabel} and synced to "${targetWl.name}".`);
+        const res = await fetch('/api/v1/watchlists/import-positions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${activeToken}` },
+          body: JSON.stringify({
+            watchlistId: wlQ.data?.[0]?.id,
+            positions: positions.map((p) => ({
+              symbol: p.symbol,
+              qty: p.qty,
+              avgPrice: p.avgPrice,
+              sourceBroker: sourceLabel,
+            })),
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { importedCount?: number };
+          await wlQ.refetch();
+          setBrokerMsg(`Imported ${data.importedCount ?? syms.length} holdings from ${sourceLabel} and synced to your account.`);
+          return;
+        }
       } finally {
         setSyncingBroker(false);
       }
-      return;
     }
 
     setBrokerMsg(`Imported ${syms.length} holdings from ${sourceLabel} into your Step-5 Review Watchlist.`);
@@ -294,23 +298,45 @@ export default function WatchlistPage() {
           const risk = items.filter((it) => getWatchlistHealth(it).tone === 'bad').length;
           const totalVal = items.reduce((acc, it) => {
             const pos = positionsBySymbol[String(it.symbol).toUpperCase()];
-            const val = pos?.currentValue ?? (pos?.qty && it.current_price ? pos.qty * Number(it.current_price) : 0);
+            const qty = it.qty != null ? Number(it.qty) : pos?.qty;
+            const val = pos?.currentValue ?? (qty && it.current_price ? qty * Number(it.current_price) : 0);
             return acc + val;
           }, 0);
           const overweightCount = totalVal > 0
             ? items.filter((it) => {
                 const pos = positionsBySymbol[String(it.symbol).toUpperCase()];
-                const val = pos?.currentValue ?? (pos?.qty && it.current_price ? pos.qty * Number(it.current_price) : 0);
+                const qty = it.qty != null ? Number(it.qty) : pos?.qty;
+                const val = pos?.currentValue ?? (qty && it.current_price ? qty * Number(it.current_price) : 0);
                 return (val / totalVal) * 100 > 10;
               }).length
             : 0;
           return (
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)', fontSize: 12, alignItems: 'center' }}>
-              <Tag tone="good">Healthy: {healthy}</Tag>
-              <Tag tone="warn">Review: {review}</Tag>
-              <Tag tone="bad">Thesis Risk: {risk}</Tag>
-              {overweightCount > 0 && (
-                <Tag tone="warn">Concentration &gt;10%: {overweightCount}</Tag>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)', fontSize: 12, alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                <Tag tone="good">Healthy: {healthy}</Tag>
+                <Tag tone="warn">Review: {review}</Tag>
+                <Tag tone="bad">Thesis Risk: {risk}</Tag>
+                {overweightCount > 0 && (
+                  <Tag tone="warn">Concentration &gt;10%: {overweightCount}</Tag>
+                )}
+              </div>
+              {token && (
+                <button
+                  type="button"
+                  className="btn-chip"
+                  onClick={async () => {
+                    const r = await fetch('/api/v1/user/notifications/evaluate-exit-rules', {
+                      method: 'POST',
+                      headers: { Authorization: `Bearer ${token}` },
+                    });
+                    if (r.ok) {
+                      const d = (await r.json()) as { evaluatedCount?: number; alertsCreated?: number };
+                      setBrokerMsg(`Imported/audited ${d.evaluatedCount ?? 0} holdings — ${d.alertsCreated ?? 0} exit-rule alert(s) saved to your Account Inbox.`);
+                    }
+                  }}
+                >
+                  Run Exit-Rule Audit →
+                </button>
               )}
             </div>
           );
@@ -429,7 +455,8 @@ export default function WatchlistPage() {
             (wlQ.data || []).map((wl) => {
               const totalVal = wl.items.reduce((acc, it) => {
                 const pos = positionsBySymbol[String(it.symbol).toUpperCase()];
-                const val = pos?.currentValue ?? (pos?.qty && it.current_price ? pos.qty * Number(it.current_price) : 0);
+                const qty = it.qty != null ? Number(it.qty) : pos?.qty;
+                const val = pos?.currentValue ?? (qty && it.current_price ? qty * Number(it.current_price) : 0);
                 return acc + val;
               }, 0);
               return (
@@ -486,7 +513,8 @@ export default function WatchlistPage() {
                       {wl.items.map((it) => {
                         const health = getWatchlistHealth(it);
                         const pos = positionsBySymbol[String(it.symbol).toUpperCase()];
-                        const val = pos?.currentValue ?? (pos?.qty && it.current_price ? pos.qty * Number(it.current_price) : 0);
+                        const qty = it.qty != null ? Number(it.qty) : pos?.qty;
+                        const val = pos?.currentValue ?? (qty && it.current_price ? qty * Number(it.current_price) : 0);
                         const weightPct = totalVal > 0 && val > 0 ? (val / totalVal) * 100 : null;
                         return (
                         <tr key={it.symbol}>

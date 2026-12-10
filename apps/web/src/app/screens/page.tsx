@@ -97,6 +97,17 @@ function ScreensInner() {
     try {
       const saved = localStorage.getItem('indiscreener_4q_role') as AudienceModeId | null;
       if (saved) setLastRole(saved);
+      const tok = localStorage.getItem('indiscreener_token');
+      if (tok) {
+        fetch('/api/v1/user/preferences', { headers: { Authorization: `Bearer ${tok}` } })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((pref) => {
+            if (!pref) return;
+            if (pref.audienceMode) setLastRole(pref.audienceMode as AudienceModeId);
+            if (Number(pref.defaultCapitalInr) > 0) setPortfolioInr(Number(pref.defaultCapitalInr));
+          })
+          .catch(() => {});
+      }
     } catch {}
   }, []);
   const [draft, setDraft] = useState(urlFormula);
@@ -139,6 +150,19 @@ function ScreensInner() {
     setLastRole(id);
     try {
       localStorage.setItem('indiscreener_4q_role', id);
+      const tok = localStorage.getItem('indiscreener_token');
+      if (tok) {
+        fetch('/api/v1/user/preferences', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` },
+          body: JSON.stringify({
+            audienceMode: id,
+            defaultCapitalInr: portfolioInr,
+            riskPerTradePct: prof.sizingDefaults.riskPerTradePct,
+            maxPositionPct: prof.sizingDefaults.maxPositionPct,
+          }),
+        }).catch(() => {});
+      }
     } catch {}
     setRiskPct(prof.sizingDefaults.riskPerTradePct);
     setStopPct(prof.sizingDefaults.defaultStopPct);

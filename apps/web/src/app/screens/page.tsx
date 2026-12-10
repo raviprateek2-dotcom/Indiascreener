@@ -316,6 +316,7 @@ function ScreensInner() {
                   "url('/assets/filings-watermark.jpg')",
                   "url('/assets/hero-market-bg.jpg')",
                 ];
+                const motifMap = ['shield', 'layers', 'trend', 'bolt'];
                 return (
                   <button
                     key={p.id}
@@ -324,47 +325,58 @@ function ScreensInner() {
                     className="role-journey-card"
                     style={{ '--role-bg': roleBgMap[idx % roleBgMap.length] } as React.CSSProperties}
                   >
-                    <div style={{ display: 'grid', gap: 6 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div style={{ display: 'grid', gap: 10 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                           <span className="role-journey-node" aria-hidden="true">0{idx + 1}</span>
-                          <span className="mono" style={{ fontSize: 10, fontWeight: 700, color: '#2DD4BF', textTransform: 'uppercase' }}>
-                            {meta.level}
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#2DD4BF' }}>
+                            <CardMotif kind={motifMap[idx % motifMap.length]!} />
+                            <span className="mono" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                              {meta.level}
+                            </span>
                           </span>
                         </div>
-                        <span style={{ fontSize: 10, color: lastRole === p.id ? '#2DD4BF' : '#CBD5E1', fontWeight: lastRole === p.id ? 700 : 400 }}>
+                        <span
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: 700,
+                            padding: '2px 8px',
+                            borderRadius: 999,
+                            background: lastRole === p.id ? 'rgba(45, 212, 191, 0.20)' : 'rgba(255, 255, 255, 0.08)',
+                            border: lastRole === p.id ? '1px solid rgba(45, 212, 191, 0.55)' : '1px solid rgba(255, 255, 255, 0.14)',
+                            color: lastRole === p.id ? '#5EEAD4' : '#CBD5E1',
+                          }}
+                        >
                           {lastRole === p.id ? '★ Last Used' : p.fitTier}
                         </span>
                       </div>
-                      <div style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}>{p.label}</div>
-                      <div style={{ fontSize: 12, color: '#CBD5E1' }}>{meta.audience}</div>
-                      <div style={{ fontSize: 12.5, color: '#E2E8F0', lineHeight: 1.5 }}>{p.summary}</div>
-                      <div style={{ fontSize: 11, color: '#CBD5E1', padding: '8px 10px', borderRadius: 8, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', marginTop: 2 }}>
-                        <div><strong>Filters:</strong> <span className="mono">{meta.keyFilters}</span></div>
-                        <div style={{ marginTop: 3 }}><strong>Guardrail:</strong> {meta.guardrail}</div>
+
+                      <div>
+                        <div style={{ fontSize: 21, fontWeight: 700, lineHeight: 1.2 }}>{p.label}</div>
+                        <div style={{ fontSize: 13.5, color: '#E2E8F0', marginTop: 4, lineHeight: 1.5 }}>{meta.audience}</div>
                       </div>
-                    </div>
-                    <div style={{ paddingTop: 10, borderTop: '1px dashed rgba(255, 255, 255, 0.16)' }}>
-                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 10 }}>
-                        {p.questionsAnswered.map((q) => (
-                          <span
-                            key={q}
-                            style={{
-                              fontSize: 10,
-                              padding: '2px 7px',
-                              borderRadius: 999,
-                              border: '1px solid rgba(45, 212, 191, 0.45)',
-                              color: '#99F6E4',
-                              background: 'rgba(15, 118, 110, 0.18)',
-                            }}
-                          >
-                            {QUESTION_LABELS[q]}
-                          </span>
+
+                      <div className="role-journey-path" aria-label="3-step question path">
+                        {p.questionsAnswered.map((q, qIdx) => (
+                          <React.Fragment key={q}>
+                            <span className="role-journey-step-pill">
+                              {qIdx + 1}. {QUESTION_LABELS[q]}
+                            </span>
+                            {qIdx < p.questionsAnswered.length - 1 && (
+                              <span className="role-journey-arrow" aria-hidden="true">→</span>
+                            )}
+                          </React.Fragment>
                         ))}
                       </div>
-                      <div className="role-journey-cta">
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, paddingTop: 12, borderTop: '1px dashed rgba(255, 255, 255, 0.16)' }}>
+                      <span style={{ fontSize: 12, color: '#CBD5E1' }}>
+                        <strong style={{ color: '#FFFFFF' }}>Guardrail:</strong> {meta.guardrail}
+                      </span>
+                      <span className="role-journey-cta" style={{ flexShrink: 0 }}>
                         Start as {p.label} →
-                      </div>
+                      </span>
                     </div>
                   </button>
                 );

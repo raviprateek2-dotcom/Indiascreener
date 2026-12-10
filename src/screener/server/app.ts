@@ -21,6 +21,7 @@ import { dpdpRouter } from './routes/dpdp.js';
 import { systemRouter } from './routes/system.js';
 import { forumRouter } from './routes/forum.js';
 import { billingRouter } from './routes/billing.js';
+import { mcpRouter } from './routes/mcp.js';
 import { pool } from '../db/pool.js';
 import { logStructuredJson } from './middleware.js';
 
@@ -56,6 +57,7 @@ export function createApp() {
   app.use('/api/v1/user', dpdpRouter);
   app.use('/api/v1/forum', forumRouter);
   app.use('/api/v1/billing', billingRouter);
+  app.use('/mcp', mcpRouter);
 
   // Static Frontend Client Serving
   const clientDir = path.join(__dirname, '../client');

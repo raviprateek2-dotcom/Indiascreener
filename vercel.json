@@ -48,6 +48,7 @@
   },
   "rewrites": [
     { "source": "/api/v1/(.*)", "destination": "/api/index.ts" },
+    { "source": "/mcp", "destination": "/api/index.ts" },
     { "source": "/health", "destination": "/api/index.ts" },
     { "source": "/ready", "destination": "/api/index.ts" },
     { "source": "/metrics", "destination": "/api/index.ts" },

@@ -51,7 +51,51 @@ function ScreensInner() {
   const [riskPct, setRiskPct] = useState(1.0);
   const [stopPct, setStopPct] = useState(10);
   const [maxCapPct, setMaxCapPct] = useState(5);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [saveName, setSaveName] = useState('');
+  const [saveAlert, setSaveAlert] = useState(true);
+  const [saveStatus, setSaveStatus] = useState<{ tone: 'ok' | 'err'; msg: string; id?: number } | null>(null);
+  const [saving, setSaving] = useState(false);
   const syntaxWarning = validateFormulaSyntax(draft);
+
+  const handleSaveScreen = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const token = typeof window !== 'undefined' ? localStorage.getItem('indiscreener_token') : null;
+    if (!token) {
+      setSaveStatus({ tone: 'err', msg: 'Sign in first to save screens and enable 20:00 IST alerts.' });
+      return;
+    }
+    const name = (saveName || `${activeProfile.label} Screen`).trim();
+    setSaving(true);
+    setSaveStatus(null);
+    try {
+      const r = await fetch('/api/v1/screener/saved', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          name,
+          description: activeProfile.summary,
+          formula: draft.trim(),
+          alertsEnabled: saveAlert,
+        }),
+      });
+      const j = (await r.json().catch(() => ({}))) as { id?: number; error?: string };
+      if (!r.ok) {
+        setSaveStatus({ tone: 'err', msg: j.error || `Failed to save (HTTP ${r.status})` });
+      } else {
+        setSaveStatus({
+          tone: 'ok',
+          msg: `Saved "${name}"${saveAlert ? ' with 20:00 IST daily alerts enabled' : ''}.`,
+          id: j.id,
+        });
+        setSaveName('');
+      }
+    } catch {
+      setSaveStatus({ tone: 'err', msg: 'Network error while saving screen.' });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const activeProfile = SCREENER_4Q_PROFILES.find((p) => p.id === audienceMode) ?? SCREENER_4Q_PROFILES[0]!;
   const sizingPreview = calculatePositionSizing({
@@ -344,7 +388,41 @@ function ScreensInner() {
                 Download CSV
               </button>
             )}
+            <button type="button" className="btn" onClick={() => setSaveOpen((v) => !v)}>
+              {saveOpen ? 'Close Save' : 'Save & Alert'}
+            </button>
           </div>
+          {saveOpen && (
+            <div style={{ padding: 12, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', display: 'grid', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <input
+                  type="text"
+                  placeholder={`${activeProfile.label} Screen`}
+                  value={saveName}
+                  onChange={(e) => setSaveName(e.target.value)}
+                  style={{ height: 34, padding: '0 10px', borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)', minWidth: 220, flex: '1 1 220px' }}
+                />
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+                  <input type="checkbox" checked={saveAlert} onChange={(e) => setSaveAlert(e.target.checked)} />
+                  Enable 20:00 IST daily alert
+                </label>
+                <button type="button" className="btn btn-primary btn-sm" disabled={saving || Boolean(syntaxWarning)} onClick={handleSaveScreen}>
+                  {saving ? 'Saving...' : 'Save Screen'}
+                </button>
+              </div>
+              {saveStatus && (
+                <div style={{ fontSize: 12, color: saveStatus.tone === 'ok' ? 'var(--positive)' : 'var(--negative)' }}>
+                  {saveStatus.msg}{' '}
+                  {saveStatus.tone === 'err' && saveStatus.msg.includes('Sign in') && (
+                    <Link href="/login" className="link-accent">Sign in →</Link>
+                  )}
+                  {saveStatus.id && (
+                    <Link href={`/screens/${saveStatus.id}`} className="link-accent">Open screen →</Link>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </form>
       </Card>
 

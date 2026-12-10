@@ -45,15 +45,36 @@ export default function CompanyDetailPage() {
     queryFn: () => api.getCompany(symbol, reporting),
   });
 
+  const liveQuoteQ = useQuery({
+    queryKey: ['company-live-quote', symbol],
+    enabled: Boolean(symbol),
+    queryFn: async () => {
+      const r = await fetch(`/api/v1/companies/${encodeURIComponent(symbol)}/live-quote`);
+      if (!r.ok) return null;
+      return r.json() as Promise<{
+        symbol: string;
+        price: number;
+        prevClose: number | null;
+        changePct: number | null;
+        marketOpen: boolean;
+        marketState: string;
+        updatedAt: string;
+        source: string;
+      }>;
+    },
+    refetchInterval: (q) => (q.state.data?.marketOpen ? 15_000 : 60_000),
+  });
+
   const dayPct = useMemo(() => {
+    if (liveQuoteQ.data?.changePct != null) return liveQuoteQ.data.changePct;
     const bars = [...(data?.priceHistory || [])]
       .filter((b) => Number(b.close) > 0)
       .sort((a, b) => String(a.date).localeCompare(String(b.date)));
     if (bars.length < 2) return null;
     const prev = Number(bars[bars.length - 2]!.close);
-    const cur = Number(data?.company?.current_price || bars[bars.length - 1]!.close);
+    const cur = Number(liveQuoteQ.data?.price || data?.company?.current_price || bars[bars.length - 1]!.close);
     return prev > 0 ? ((cur - prev) / prev) * 100 : null;
-  }, [data]);
+  }, [data, liveQuoteQ.data]);
 
   if (isLoading) {
     return (
@@ -83,7 +104,9 @@ export default function CompanyDetailPage() {
   const isFinancialSector =
     Boolean(data.sectorProfile?.isFinancialSector) ||
     /bank|nbfc|financ|insur/i.test(String(c.sector || ''));
-  const priceNum = Number(c.current_price || 0) || null;
+  const priceNum = (liveQuoteQ.data?.price && liveQuoteQ.data.price > 0)
+    ? liveQuoteQ.data.price
+    : (Number(c.current_price || 0) || null);
   const asOf = String(c.as_of || 'EOD').slice(0, 10);
 
   return (
@@ -107,6 +130,7 @@ export default function CompanyDetailPage() {
         reporting={reporting}
         onReportingChange={setReporting}
         isFinancialSector={isFinancialSector}
+        liveQuote={liveQuoteQ.data}
       />
 
       {/* 2. Sticky Scroll-Spy Section SubNav */}
@@ -138,8 +162,9 @@ export default function CompanyDetailPage() {
         symbol={symbol}
         priceHistory={data.priceHistory || []}
         corporateActions={data.corporateActions || []}
-        source={c.data_source || 'NSE / BSE EOD Bhavcopy'}
+        source={liveQuoteQ.data?.marketOpen ? (liveQuoteQ.data.source || c.data_source || 'NSE Live Quote') : (c.data_source || 'NSE / BSE EOD Bhavcopy')}
         asOf={asOf}
+        liveQuote={liveQuoteQ.data}
       />
 
       {/* 4. Sector-Aware Key Fundamentals */}

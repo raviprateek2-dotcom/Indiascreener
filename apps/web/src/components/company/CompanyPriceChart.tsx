@@ -86,12 +86,14 @@ export function CompanyPriceChart({
   corporateActions = [],
   source,
   asOf,
+  liveQuote,
 }: {
   symbol: string;
   priceHistory: Bar[];
   corporateActions?: CorpAction[];
   source: string;
   asOf: string;
+  liveQuote?: { price?: number; marketOpen?: boolean; updatedAt?: string; source?: string } | null;
 }) {
   const { theme, grouping } = useAppSettings();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -128,8 +130,29 @@ export function CompanyPriceChart({
         deliveryPct: dp !== null && Number.isFinite(dp) && dp > 0 ? dp : null,
       });
     }
-    return Array.from(byDate.values()).sort((a, b) => a.time.localeCompare(b.time));
-  }, [priceHistory]);
+    const sorted = Array.from(byDate.values()).sort((a, b) => a.time.localeCompare(b.time));
+    if (liveQuote?.price && liveQuote.price > 0) {
+      const todayIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+      const livePx = Number(liveQuote.price);
+      const last = sorted[sorted.length - 1];
+      if (last && last.time === todayIst) {
+        last.close = livePx;
+        last.high = Math.max(last.high, livePx);
+        last.low = Math.min(last.low, livePx);
+      } else if (!last || todayIst > last.time) {
+        sorted.push({
+          time: todayIst,
+          open: last ? last.close : livePx,
+          high: livePx,
+          low: livePx,
+          close: livePx,
+          volume: 0,
+          deliveryPct: null,
+        });
+      }
+    }
+    return sorted;
+  }, [priceHistory, liveQuote]);
 
   const bars = useMemo(() => {
     if (allBars.length === 0) return allBars;

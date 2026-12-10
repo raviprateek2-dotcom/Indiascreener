@@ -7,6 +7,15 @@ import { CompanyBrandBadge } from '@/components/CompanyCharts';
 import { FreshnessBadge, Tag } from '@/components/Primitives';
 import { buildCsv, formatCurrencyCr, formatNumber, formatPercent } from '@/lib/format';
 
+interface LiveQuoteInfo {
+  price?: number;
+  prevClose?: number | null;
+  changePct?: number | null;
+  marketOpen?: boolean;
+  updatedAt?: string;
+  source?: string;
+}
+
 interface CompanyHeroProps {
   company: Record<string, any>;
   ttmRatios: Record<string, any>;
@@ -16,6 +25,7 @@ interface CompanyHeroProps {
   reporting: 'consolidated' | 'standalone';
   onReportingChange: (r: 'consolidated' | 'standalone') => void;
   isFinancialSector: boolean;
+  liveQuote?: LiveQuoteInfo | null;
 }
 
 export function CompanyHero({
@@ -27,6 +37,7 @@ export function CompanyHero({
   reporting,
   onReportingChange,
   isFinancialSector,
+  liveQuote,
 }: CompanyHeroProps) {
   const { grouping } = useAppSettings();
   const [copiedMd, setCopiedMd] = useState(false);
@@ -62,10 +73,14 @@ export function CompanyHero({
   const latestBar = sortedBars[sortedBars.length - 1];
   const prevBar = sortedBars[sortedBars.length - 2];
 
-  const priceNum = Number(company.current_price || latestBar?.close || 0);
-  const prevClose = prevBar ? Number(prevBar.close) : null;
+  const hasLivePrice = Boolean(liveQuote?.price && liveQuote.price > 0);
+  const priceNum = hasLivePrice ? Number(liveQuote!.price) : Number(company.current_price || latestBar?.close || 0);
+  const prevClose = hasLivePrice && liveQuote?.prevClose ? Number(liveQuote.prevClose) : (prevBar ? Number(prevBar.close) : null);
   const dayDelta = prevClose && prevClose > 0 && priceNum > 0 ? priceNum - prevClose : null;
-  const dayPct = dayDelta !== null && prevClose ? (dayDelta / prevClose) * 100 : null;
+  const dayPct = hasLivePrice && liveQuote?.changePct != null
+    ? Number(liveQuote.changePct)
+    : (dayDelta !== null && prevClose ? (dayDelta / prevClose) * 100 : null);
+  const isLiveSession = Boolean(liveQuote?.marketOpen && hasLivePrice);
   const asOf = String(company.as_of || latestBar?.date || '').slice(0, 10) || 'EOD';
 
   const mcapCr = company.market_cap ? Number(company.market_cap) : null;
@@ -192,7 +207,10 @@ export function CompanyHero({
                 }}
               >
                 {dayDelta >= 0 ? '▲ +' : '▼ '}
-                {dayDelta.toFixed(2)} ({dayPct >= 0 ? '+' : ''}{dayPct.toFixed(2)}%) EOD
+                {dayDelta.toFixed(2)} ({dayPct >= 0 ? '+' : ''}{dayPct.toFixed(2)}%){' '}
+                <span style={{ color: isLiveSession ? 'var(--positive)' : 'var(--muted)' }}>
+                  {isLiveSession ? '● LIVE · 15s' : 'EOD'}
+                </span>
               </div>
             ) : (
               <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>Close as of {asOf}</div>

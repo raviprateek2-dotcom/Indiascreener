@@ -42,6 +42,8 @@ export default function WatchlistPage() {
   const [brokerMsg, setBrokerMsg] = useState('');
   const [syncingBroker, setSyncingBroker] = useState(false);
   const [selectedBroker, setSelectedBroker] = useState('Zerodha Kite');
+  const [showPasteBox, setShowPasteBox] = useState(false);
+  const [pasteText, setPasteText] = useState('');
 
   const BROKERS = [
     { name: 'Zerodha Kite', hint: 'Console → Portfolio → Holdings → Download CSV (Symbol, Qty, Avg. cost)' },
@@ -263,12 +265,52 @@ export default function WatchlistPage() {
             >
               Try Sample Portfolio
             </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setShowPasteBox((v) => !v)}
+            >
+              {showPasteBox ? 'Hide Paste Box' : 'Paste Holdings / eCAS'}
+            </button>
             <label className="btn btn-primary btn-sm" style={{ cursor: 'pointer' }}>
               {syncingBroker ? 'Syncing…' : `Upload ${selectedBroker} CSV`}
               <input type="file" accept=".csv,text/csv" onChange={handleBrokerFile} style={{ display: 'none' }} />
             </label>
           </div>
         </div>
+        {showPasteBox && (
+          <div style={{ marginBottom: 12, padding: 12, borderRadius: 8, background: 'var(--surface)', border: '1px solid var(--border)' }}>
+            <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
+              Paste holdings from CDSL MyEasi, NSDL CAS, or broker table (Symbol, Qty, Avg Price — comma or tab separated):
+            </div>
+            <textarea
+              rows={3}
+              value={pasteText}
+              onChange={(e) => setPasteText(e.target.value)}
+              placeholder={'Symbol,Qty,Avg Cost\nTCS,24,3650\nHDFCBANK,65,1580'}
+              style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)', fontFamily: 'var(--font-mono)', fontSize: 12 }}
+            />
+            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={async () => {
+                  const normalized = pasteText.replace(/\t/g, ',');
+                  const parsed = parseBrokerCsv(normalized);
+                  if (parsed.length === 0) {
+                    setBrokerMsg('No valid NSE/BSE symbols detected in pasted rows.');
+                    return;
+                  }
+                  await applyImportedPositions(parsed, `${selectedBroker} Paste`);
+                  setPasteText('');
+                  setShowPasteBox(false);
+                }}
+              >
+                Import Pasted Holdings
+              </button>
+            </div>
+          </div>
+        )}
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
           {BROKERS.map((b) => (
             <button

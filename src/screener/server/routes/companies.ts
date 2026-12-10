@@ -661,6 +661,110 @@ function queryCompanyPriceHistory(companyId: number) {
   );
 }
 
+function isIndianMarketOpenNow(): boolean {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date());
+  const weekday = parts.find((p) => p.type === 'weekday')?.value || '';
+  const hour = Number(parts.find((p) => p.type === 'hour')?.value || '0');
+  const minute = Number(parts.find((p) => p.type === 'minute')?.value || '0');
+  if (weekday === 'Sat' || weekday === 'Sun') return false;
+  const mins = hour * 60 + minute;
+  return mins >= 9 * 60 + 15 && mins <= 15 * 60 + 30;
+}
+
+companiesRouter.get('/:symbol/live-quote', async (req: Request, res: Response) => {
+  const rawSymbol = String(req.params.symbol || '').trim().toUpperCase();
+  if (!/^[A-Z0-9._-]{1,20}$/.test(rawSymbol)) {
+    return res.status(400).json({ error: 'Valid company symbol is required.' });
+  }
+
+  const marketOpen = isIndianMarketOpenNow();
+  const cacheKey = `live_quote:v1:${rawSymbol}`;
+  const cached = await cache.get(cacheKey);
+  if (cached) {
+    res.setHeader('Cache-Control', marketOpen ? 'public, s-maxage=10, stale-while-revalidate=20' : 'public, s-maxage=120');
+    return res.json(cached);
+  }
+
+  const fetchYahoo = async (ticker: string) => {
+    const r = await fetch(
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=1d&interval=5m`,
+      { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(4000) },
+    );
+    if (!r.ok) return null;
+    const j = (await r.json()) as {
+      chart?: {
+        result?: Array<{
+          meta?: { regularMarketPrice?: number; chartPreviousClose?: number; marketState?: string };
+          timestamp?: number[];
+          indicators?: { quote?: Array<{ close?: Array<number | null>; volume?: Array<number | null> }> };
+        }>;
+      };
+    };
+    const res0 = j.chart?.result?.[0];
+    if (!res0?.meta?.regularMarketPrice) return null;
+    const price = Number(res0.meta.regularMarketPrice);
+    const prevClose = Number(res0.meta.chartPreviousClose || 0) || null;
+    const ts = res0.timestamp || [];
+    const closes = res0.indicators?.quote?.[0]?.close || [];
+    const vols = res0.indicators?.quote?.[0]?.volume || [];
+    const intradayBars = ts
+      .map((t, i) => {
+        const c = closes[i];
+        if (c == null || !Number.isFinite(c) || c <= 0) return null;
+        return {
+          time: t,
+          close: Math.round(c * 100) / 100,
+          volume: Number(vols[i] || 0),
+        };
+      })
+      .filter((b): b is { time: number; close: number; volume: number } => b !== null);
+
+    return {
+      symbol: rawSymbol,
+      price: Math.round(price * 100) / 100,
+      prevClose: prevClose ? Math.round(prevClose * 100) / 100 : null,
+      changePct: prevClose ? Math.round(((price - prevClose) / prevClose) * 10000) / 100 : null,
+      marketOpen,
+      marketState: res0.meta.marketState || (marketOpen ? 'REGULAR' : 'CLOSED'),
+      updatedAt: new Date().toISOString(),
+      source: ticker.endsWith('.NS') ? 'NSE Live Quote (Yahoo 5m)' : 'BSE Live Quote (Yahoo 5m)',
+      intradayBars,
+    };
+  };
+
+  let quote = await fetchYahoo(`${rawSymbol}.NS`).catch(() => null);
+  if (!quote) quote = await fetchYahoo(`${rawSymbol}.BO`).catch(() => null);
+
+  if (!quote) {
+    const dbRes = await pool.query<{ current_price: string | null }>(
+      `SELECT current_price FROM companies WHERE symbol = $1`,
+      [rawSymbol],
+    );
+    const dbPrice = dbRes.rows[0]?.current_price != null ? Number(dbRes.rows[0].current_price) : null;
+    quote = {
+      symbol: rawSymbol,
+      price: dbPrice ?? 0,
+      prevClose: null,
+      changePct: null,
+      marketOpen,
+      marketState: marketOpen ? 'REGULAR' : 'CLOSED',
+      updatedAt: new Date().toISOString(),
+      source: 'DB EOD Fallback',
+      intradayBars: [],
+    };
+  }
+
+  await cache.set(cacheKey, quote, marketOpen ? 15 : 300);
+  res.setHeader('Cache-Control', marketOpen ? 'public, s-maxage=10, stale-while-revalidate=20' : 'public, s-maxage=120');
+  return res.json(quote);
+});
+
 companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
   const rawSymbol = req.params.symbol;
   if (!rawSymbol || typeof rawSymbol !== 'string') {

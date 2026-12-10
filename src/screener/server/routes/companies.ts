@@ -765,6 +765,57 @@ companiesRouter.get('/:symbol/live-quote', async (req: Request, res: Response) =
   return res.json(quote);
 });
 
+companiesRouter.get('/:symbol/stream', async (req: Request, res: Response) => {
+  const rawSymbol = String(req.params.symbol || '').trim().toUpperCase();
+  if (!/^[A-Z0-9._-]{1,20}$/.test(rawSymbol)) {
+    return res.status(400).json({ error: 'Valid company symbol is required.' });
+  }
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  let closed = false;
+  req.on('close', () => {
+    closed = true;
+  });
+
+  const pushTick = async () => {
+    if (closed) return;
+    const marketOpen = isIndianMarketOpenNow();
+    const cacheKey = `live_quote:v1:${rawSymbol}`;
+    const cached = await cache.get(cacheKey);
+    if (cached) {
+      res.write(`event: quote\ndata: ${JSON.stringify(cached)}\n\n`);
+      return;
+    }
+    const dbRes = await pool.query<{ current_price: string | null }>(
+      `SELECT current_price FROM companies WHERE symbol = $1`,
+      [rawSymbol],
+    );
+    const price = dbRes.rows[0]?.current_price != null ? Number(dbRes.rows[0].current_price) : 0;
+    res.write(`event: quote\ndata: ${JSON.stringify({ symbol: rawSymbol, price, marketOpen, updatedAt: new Date().toISOString(), source: 'SSE Stream' })}\n\n`);
+  };
+
+  await pushTick();
+  const interval = setInterval(() => {
+    pushTick().catch(() => {});
+  }, 5000);
+
+  // Close cleanly within serverless window so client EventSource reconnects automatically
+  const maxTimer = setTimeout(() => {
+    clearInterval(interval);
+    if (!closed) res.end();
+  }, 45_000);
+
+  req.on('close', () => {
+    clearInterval(interval);
+    clearTimeout(maxTimer);
+  });
+  return undefined;
+});
+
 companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
   const rawSymbol = req.params.symbol;
   if (!rawSymbol || typeof rawSymbol !== 'string') {

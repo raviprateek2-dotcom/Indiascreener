@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const apiOrigin = process.env.INDISCREENER_API_ORIGIN || 'https://rea-screener.vercel.app';
+const apiOrigin = process.env.INDISCREENER_API_ORIGIN || 'https://indiscreener-api.vercel.app';
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {

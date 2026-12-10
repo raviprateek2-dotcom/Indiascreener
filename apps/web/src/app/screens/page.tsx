@@ -8,7 +8,7 @@ import { api } from '@/lib/api';
 import { useAppSettings } from '@/components/Providers';
 import { buildCsv, formatNumber } from '@/lib/format';
 import { relaxFormulaThreshold, validateFormulaSyntax } from '@/lib/screenerHelpers';
-import { Card, CardMotif, DataTable, EmptyState, ErrorState, PageHeroBand, Skeleton, Tag } from '@/components/Primitives';
+import { Card, CardMotif, DataTable, EmptyState, ErrorState, Skeleton, Tag } from '@/components/Primitives';
 import { DeeperScreenPanel } from '@/components/DeeperScreenPanel';
 import { getScreenVisualTheme } from '@/lib/visualThemes';
 import {
@@ -18,6 +18,7 @@ import {
   calculatePositionSizing,
   evaluateScreenerRowSafety,
   type AudienceModeId,
+  type ScreenerQuestionId,
 } from '@/lib/screener4q';
 
 const DEFAULT_FORMULA = SCREENER_4Q_PROFILES[0]!.defaultFormula;
@@ -34,35 +35,87 @@ const FORMULA_FIELDS = [
   'Price to Book',
 ];
 
+const EXPERTISE_META: Record<
+  AudienceModeId,
+  { level: string; audience: string; keyFilters: string; guardrail: string; avoidNote: string }
+> = {
+  first_time: {
+    level: 'Beginner · Guarded',
+    audience: 'New market participants learning safely without noise',
+    keyFilters: 'Mega-cap > ₹50,000 Cr · D/E < 0.3 · ROE > 15% · 0 < P/E < 40',
+    guardrail: 'Strict 3% max per stock · Keep >= 70% in diversified index/MF funds',
+    avoidNote: 'Blocks micro-caps, high-leverage firms, and loss-making companies',
+  },
+  mf_migrator: {
+    level: 'Intermediate · Transition',
+    audience: 'Mutual fund investors building a direct equity core',
+    keyFilters: 'MCap > ₹25,000 Cr · ROE > 14% · D/E < 0.5 · Div Yield > 0.5%',
+    guardrail: 'Max 5% per stock (20% sector cap) · Deploy in 3 staggered tranches',
+    avoidNote: 'Trims automatically if a single winner grows past 8% portfolio weight',
+  },
+  mature_investor: {
+    level: 'Advanced · Fundamental',
+    audience: 'Long-term compounder & valuation analysts',
+    keyFilters: 'ROCE > 15% · D/E < 0.8 · MCap > ₹5,000 Cr · 0 < P/E < 35',
+    guardrail: 'Exit on M-Score > -1.78, CFO < 70% PAT, or >200 bps OPM drop',
+    avoidNote: 'Not for intraday trading; banks/NBFCs use ROE & P/B instead of ROCE',
+  },
+  mature_trader: {
+    level: 'Advanced · Tactical',
+    audience: 'Active swing & positional EOD participants',
+    keyFilters: 'MCap > ₹2,000 Cr · Price > ₹50 · ROCE > 10% · Delivery >= 45%',
+    guardrail: '1.0% portfolio risk/trade · -8% hard stop or 50-DMA breakdown',
+    avoidNote: 'Uses EOD Bhavcopy & Delivery %; not an intraday tick/scalping terminal',
+  },
+};
+
+const STEP_BACKGROUNDS: Record<string, string> = {
+  role: "linear-gradient(135deg, rgba(11, 18, 32, 0.88) 0%, rgba(15, 118, 110, 0.78) 100%), url('/assets/hero-market-bg.jpg') center / cover no-repeat",
+  IDENTIFY: "linear-gradient(135deg, rgba(11, 18, 32, 0.90) 0%, rgba(15, 118, 110, 0.80) 100%), url('/assets/sector-watermark.jpg') center / cover no-repeat",
+  WHEN_TO_BUY: "linear-gradient(135deg, rgba(11, 18, 32, 0.90) 0%, rgba(0, 114, 178, 0.78) 100%), url('/assets/promise-band-bg.jpg') center / cover no-repeat",
+  HOW_MUCH: "linear-gradient(135deg, rgba(8, 51, 46, 0.92) 0%, rgba(11, 18, 32, 0.86) 100%), url('/assets/promise-band-bg.jpg') center / cover no-repeat",
+  WHEN_TO_SELL: "linear-gradient(135deg, rgba(17, 24, 39, 0.92) 0%, rgba(127, 29, 29, 0.74) 100%), url('/assets/filings-watermark.jpg') center / cover no-repeat",
+  REVIEW: "linear-gradient(135deg, rgba(11, 18, 32, 0.90) 0%, rgba(15, 118, 110, 0.82) 100%), url('/assets/filings-watermark.jpg') center / cover no-repeat",
+};
+
 type SortKey = 'market_cap' | 'pe_ratio' | 'roce' | 'current_price';
 
 function ScreensInner() {
   const router = useRouter();
   const sp = useSearchParams();
   const { grouping } = useAppSettings();
+  const hasUrlFormula = Boolean(sp.get('formula'));
   const urlFormula = sp.get('formula') || DEFAULT_FORMULA;
+
+  // Stage: null = Step 0 ("Who are you?"), 0..2 = answering active 3 questions one by one, 3 = Action & Review
+  const [roleSelected, setRoleSelected] = useState<boolean>(hasUrlFormula);
+  const [stepIdx, setStepIdx] = useState<number>(0);
+  const [audienceMode, setAudienceMode] = useState<AudienceModeId>('mature_investor');
   const [draft, setDraft] = useState(urlFormula);
   const [cohortFilter, setCohortFilter] = useState('');
   const [selectedSymbols, setSelectedSymbols] = useState<string[]>([]);
   const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [showAllMetrics, setShowAllMetrics] = useState(false);
   const [metricQuery, setMetricQuery] = useState('');
-  const [audienceMode, setAudienceMode] = useState<AudienceModeId>('mature_investor');
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [sortBy, setSortBy] = useState<SortKey>('market_cap');
   const [portfolioInr, setPortfolioInr] = useState(500_000);
   const [riskPct, setRiskPct] = useState(1.0);
   const [stopPct, setStopPct] = useState(10);
   const [maxCapPct, setMaxCapPct] = useState(5);
   const [copiedMcp, setCopiedMcp] = useState(false);
+  const [showHniNote, setShowHniNote] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveName, setSaveName] = useState('');
   const [saveAlert, setSaveAlert] = useState(true);
   const [saveStatus, setSaveStatus] = useState<{ tone: 'ok' | 'err'; msg: string; id?: number } | null>(null);
   const [saving, setSaving] = useState(false);
-  const syntaxWarning = validateFormulaSyntax(draft);
 
+  const syntaxWarning = validateFormulaSyntax(draft);
   const activeProfile = SCREENER_4Q_PROFILES.find((p) => p.id === audienceMode) ?? SCREENER_4Q_PROFILES[0]!;
+  const activeQuestions = activeProfile.questionsAnswered; // 3 questions
+  const currentQuestion: ScreenerQuestionId | 'REVIEW' =
+    stepIdx < activeQuestions.length ? activeQuestions[stepIdx]! : 'REVIEW';
+
   const sizingPreview = calculatePositionSizing({
     portfolioValueInr: portfolioInr,
     riskPct,
@@ -70,16 +123,6 @@ function ScreensInner() {
     maxPositionPct: maxCapPct,
     tranches: activeProfile.sizingDefaults.tranches,
   });
-
-  const mcpPromptText = `Use Indiscreener MCP (/mcp) with tool run_stock_screener for ${activeProfile.label} mode (${activeProfile.questionsAnswered.map((q) => QUESTION_LABELS[q]).join(', ')}).\nFormula: ${urlFormula}\nSizing cap: ${sizingPreview.allocationPctOfPortfolio}% (₹${sizingPreview.recommendedAllocationInr.toLocaleString('en-IN')}).\nApply exit checks: ${activeProfile.exitRules.join(' | ')}`;
-
-  const handleCopyMcpPrompt = async () => {
-    try {
-      await navigator.clipboard.writeText(mcpPromptText);
-      setCopiedMcp(true);
-      setTimeout(() => setCopiedMcp(false), 1800);
-    } catch {}
-  };
 
   const selectAudienceMode = (id: AudienceModeId) => {
     const prof = SCREENER_4Q_PROFILES.find((p) => p.id === id);
@@ -89,7 +132,19 @@ function ScreensInner() {
     setStopPct(prof.sizingDefaults.defaultStopPct);
     setMaxCapPct(prof.sizingDefaults.maxPositionPct);
     setDraft(prof.defaultFormula);
+    setRoleSelected(true);
+    setStepIdx(0);
     router.push(`/screens?formula=${encodeURIComponent(prof.defaultFormula)}`);
+  };
+
+  const mcpPromptText = `Use Indiscreener MCP (/mcp) with tool run_stock_screener for ${activeProfile.label} mode (${activeQuestions.map((q) => QUESTION_LABELS[q]).join(', ')}).\nFormula: ${urlFormula}\nSizing cap: ${sizingPreview.allocationPctOfPortfolio}% (₹${sizingPreview.recommendedAllocationInr.toLocaleString('en-IN')}).\nApply exit checks: ${activeProfile.exitRules.join(' | ')}`;
+
+  const handleCopyMcpPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(mcpPromptText);
+      setCopiedMcp(true);
+      setTimeout(() => setCopiedMcp(false), 1800);
+    } catch {}
   };
 
   const handleSaveScreen = async (e: React.FormEvent) => {
@@ -141,12 +196,6 @@ function ScreensInner() {
     },
   });
 
-  const toggleCompareSymbol = (sym: string) => {
-    setSelectedSymbols((prev) =>
-      prev.includes(sym) ? prev.filter((s) => s !== sym) : prev.length < 4 ? [...prev, sym] : prev,
-    );
-  };
-
   const savedQ = useQuery({ queryKey: ['saved-screens'], queryFn: api.getSavedScreens });
   const runQ = useQuery({
     queryKey: ['screen-run', urlFormula],
@@ -173,6 +222,12 @@ function ScreensInner() {
       return (Number.isFinite(bv) ? bv : -Infinity) - (Number.isFinite(av) ? av : -Infinity);
     });
   }, [runQ.data, cohortFilter, sortBy]);
+
+  const toggleCompareSymbol = (sym: string) => {
+    setSelectedSymbols((prev) =>
+      prev.includes(sym) ? prev.filter((s) => s !== sym) : prev.length < 4 ? [...prev, sym] : prev,
+    );
+  };
 
   const handleRun = (e: React.FormEvent) => {
     e.preventDefault();
@@ -212,671 +267,619 @@ function ScreensInner() {
   };
 
   const primaryExitRule = activeProfile.exitRules[0] || 'Monitor quarterly filings';
-  const EXPERTISE_META: Record<
-    AudienceModeId,
-    { level: string; audience: string; keyFilters: string; guardrail: string; avoidNote: string }
-  > = {
-    mature_investor: {
-      level: 'Advanced · Fundamental',
-      audience: 'Long-term compounder & valuation analysts',
-      keyFilters: 'ROCE > 15% · D/E < 0.8 · MCap > ₹5,000 Cr · 0 < P/E < 35',
-      guardrail: 'Exit on M-Score > -1.78, CFO < 70% PAT, or >200 bps OPM drop',
-      avoidNote: 'Not for intraday trading; banks/NBFCs use ROE & P/B instead of ROCE',
-    },
-    mf_migrator: {
-      level: 'Intermediate · Transition',
-      audience: 'Mutual fund investors building a direct equity core',
-      keyFilters: 'MCap > ₹25,000 Cr · ROE > 14% · D/E < 0.5 · Div Yield > 0.5%',
-      guardrail: 'Max 5% per stock (20% sector cap) · Deploy in 3 staggered tranches',
-      avoidNote: 'Trims automatically if a single winner grows past 8% portfolio weight',
-    },
-    mature_trader: {
-      level: 'Advanced · Tactical',
-      audience: 'Active swing & positional EOD participants',
-      keyFilters: 'MCap > ₹2,000 Cr · Price > ₹50 · ROCE > 10% · Delivery >= 45%',
-      guardrail: '1.0% portfolio risk/trade · -8% hard stop or 50-DMA breakdown',
-      avoidNote: 'Uses EOD Bhavcopy & Delivery %; not an intraday tick/scalping terminal',
-    },
-    first_time: {
-      level: 'Beginner · Guarded',
-      audience: 'New market participants learning safely without noise',
-      keyFilters: 'Mega-cap > ₹50,000 Cr · D/E < 0.3 · ROE > 15% · 0 < P/E < 40',
-      guardrail: 'Strict 3% max per stock · Keep >= 70% in diversified index/MF funds',
-      avoidNote: 'Blocks micro-caps, high-leverage firms, and loss-making companies',
-    },
-  };
 
-  const SCREENER_TOOLS_GUIDE = [
-    {
-      name: '1. Audience Expertise Cards & AST Formula',
-      tag: 'Step 1 · Discovery',
-      bestFor: 'All Levels',
-      whatItSolves: 'Eliminates blank-screen paralysis by pre-loading a 2–3 question filter set tuned to your skill level.',
-      steps: [
-        'Pick one of the 4 expertise cards above to auto-load its formula.',
-        'Click "+ More Filters" to inspect or edit the SQL-safe AST formula.',
-        'Use "Browse All Metrics ▾" to insert any of the 24 whitelisted ratios.',
-      ],
-      href: '#formulaInput',
-    },
-    {
-      name: '2. Rules & Sizing Slide-Over Drawer',
-      tag: 'Steps 2–4 · Risk & Exits',
-      bestFor: 'MF Migrators & Traders',
-      whatItSolves: 'Turns a raw list of matching stocks into exact rupee allocations, tranche sizes, and exit rules.',
-      steps: [
-        'Click "Rules & Sizing →" in the top bar.',
-        'Enter your Portfolio (₹), Max Cap %, Risk Budget %, and Stop Distance %.',
-        'Review the calculated Max Position ₹ and pre-committed Exit Checklist.',
-      ],
-      action: () => setDrawerOpen(true),
-    },
-    {
-      name: '3. Peer Compare Basket',
-      tag: 'Valuation Context',
-      bestFor: 'Mature Investors',
-      whatItSolves: 'Prevents buying an expensive laggard when a sector peer offers higher ROCE at a lower P/E.',
-      steps: [
-        'Tick 2–4 checkboxes in the "Compare" column of the results table.',
-        'Click "Compare Selected →" to open the side-by-side matrix.',
-        'Inspect Best/Worst metric tags and the normalized 1Y price chart.',
-      ],
-      href: '/compare',
-    },
-    {
-      name: '4. Save Screen & 20:00 IST Alerts',
-      tag: 'Automation',
-      bestFor: 'Busy Investors',
-      whatItSolves: 'Stops daily chart-watching by monitoring your formula automatically after market close.',
-      steps: [
-        'Click "Save & Alert" under the filter bar and name your screen.',
-        'Keep "Enable 20:00 IST daily alert" checked and save.',
-        'Receive in-app and email digests whenever new stocks qualify.',
-      ],
-      action: () => setSaveOpen(true),
-    },
-    {
-      name: '5. Broker Holdings CSV Review',
-      tag: 'Step 5 · Course-Correct',
-      bestFor: 'Existing Equity Holders',
-      whatItSolves: 'Audits your actual demat holdings against thesis-break rules without sharing broker passwords.',
-      steps: [
-        'Open Watchlist and select your broker (Zerodha, Groww, Upstox, Dhan, CDSL).',
-        'Upload your exported Holdings CSV locally in the browser.',
-        'Review Healthy vs. Review vs. Thesis Risk tags across every holding.',
-      ],
-      href: '/watchlist',
-    },
-    {
-      name: '6. Remote MCP (/mcp) BYO-LLM',
-      tag: 'AI / Agentic',
-      bestFor: 'Claude & Power Users',
-      whatItSolves: 'Lets your own AI assistant query 11 deterministic fundamental, filing, and sizing tools with provenance.',
-      steps: [
-        'Open "Rules & Sizing →" and click "Copy MCP Prompt".',
-        'Connect Claude or your MCP client to https://indiscreener.vercel.app/mcp.',
-        'Run follow-ups using get_company_snapshot, compare_peers, and explain_metric_formula.',
-      ],
-      action: () => setDrawerOpen(true),
-    },
-  ];
+  // ============================================================
+  // STAGE 0: "WHO ARE YOU?" AUDIENCE SELECTION HERO WITH BG IMAGE
+  // ============================================================
+  if (!roleSelected) {
+    return (
+      <div>
+        <section
+          style={{
+            background: STEP_BACKGROUNDS.role,
+            color: '#FFFFFF',
+            padding: '52px 0 44px',
+            borderBottom: '3px solid var(--accent)',
+          }}
+        >
+          <div className="container">
+            <div style={{ maxWidth: 760, marginBottom: 24 }}>
+              <span className="mono" style={{ fontSize: 12, fontWeight: 700, color: '#2DD4BF', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                Step 0 · Choose Who You Are
+              </span>
+              <h1 className="serif-title" style={{ margin: '8px 0 10px', fontSize: 'clamp(28px, 4vw, 42px)', color: '#FFFFFF', lineHeight: 1.15 }}>
+                First, tell us how you invest. We&apos;ll guide you one question at a time.
+              </h1>
+              <p style={{ margin: 0, fontSize: 15, color: '#E2E8F0', lineHeight: 1.55 }}>
+                Pick the profile closest to your experience level. Each workflow answers only the 3 questions you need—so you go from 4,972 NSE/BSE stocks to an actionable plan without noise.
+              </p>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 14 }}>
+              {SCREENER_4Q_PROFILES.map((p) => {
+                const meta = EXPERTISE_META[p.id];
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => selectAudienceMode(p.id)}
+                    style={{
+                      textAlign: 'left',
+                      padding: 18,
+                      borderRadius: 12,
+                      border: '1px solid rgba(255, 255, 255, 0.22)',
+                      background: 'rgba(11, 18, 32, 0.78)',
+                      backdropFilter: 'blur(8px)',
+                      color: '#FFFFFF',
+                      cursor: 'pointer',
+                      display: 'grid',
+                      gap: 10,
+                      alignContent: 'space-between',
+                    }}
+                  >
+                    <div style={{ display: 'grid', gap: 6 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                        <span className="mono" style={{ fontSize: 10, fontWeight: 700, color: '#2DD4BF', textTransform: 'uppercase' }}>
+                          {meta.level}
+                        </span>
+                        <span style={{ fontSize: 10, color: '#94A3B8' }}>{p.fitTier}</span>
+                      </div>
+                      <div style={{ fontSize: 18, fontWeight: 700 }}>{p.label}</div>
+                      <div style={{ fontSize: 12, color: '#CBD5E1' }}>{meta.audience}</div>
+                      <div style={{ fontSize: 12, color: '#E2E8F0', lineHeight: 1.45 }}>{p.summary}</div>
+                      <div style={{ fontSize: 11, color: '#CBD5E1', padding: '8px 10px', borderRadius: 8, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)' }}>
+                        <div><strong>Filters:</strong> <span className="mono">{meta.keyFilters}</span></div>
+                        <div style={{ marginTop: 3 }}><strong>Guardrail:</strong> {meta.guardrail}</div>
+                      </div>
+                    </div>
+                    <div>
+                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 10 }}>
+                        {p.questionsAnswered.map((q) => (
+                          <span
+                            key={q}
+                            style={{
+                              fontSize: 10,
+                              padding: '2px 7px',
+                              borderRadius: 999,
+                              border: '1px solid rgba(45, 212, 191, 0.45)',
+                              color: '#99F6E4',
+                            }}
+                          >
+                            {QUESTION_LABELS[q]}
+                          </span>
+                        ))}
+                      </div>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: '#2DD4BF' }}>
+                        Start as {p.label} →
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginTop: 20 }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ background: 'rgba(255,255,255,0.12)', color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.28)' }}
+                onClick={() => setShowHniNote((v) => !v)}
+              >
+                {showHniNote ? 'Hide HNI Note' : 'Time-Poor HNI? Read Boundary'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ background: 'rgba(255,255,255,0.12)', color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.28)' }}
+                onClick={() => {
+                  setRoleSelected(true);
+                  setStepIdx(0);
+                }}
+              >
+                Skip to Full Formula Screener →
+              </button>
+            </div>
+
+            {showHniNote && (
+              <div style={{ marginTop: 12, padding: '10px 14px', borderRadius: 8, background: 'rgba(11, 18, 32, 0.86)', border: '1px solid rgba(255,255,255,0.2)', fontSize: 12, color: '#E2E8F0' }}>
+                <strong>{HNI_COUNTER_GUIDANCE.segment} ({HNI_COUNTER_GUIDANCE.stance}):</strong> {HNI_COUNTER_GUIDANCE.message}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {savedQ.data && savedQ.data.length > 0 && (
+          <div className="container" style={{ paddingTop: 28, paddingBottom: 48 }}>
+            <h2 className="serif-title" style={{ fontSize: 20, marginBottom: 12 }}>Or Jump Straight to a Prebuilt Screen</h2>
+            <div className="grid-3">
+              {savedQ.data.slice(0, 6).map((s) => {
+                const { theme, motif } = getScreenVisualTheme(s.name);
+                return (
+                  <Link key={s.id} href={`/screens/${s.id}`} className={`card card-surface feature-card ${theme}`} style={{ textDecoration: 'none', color: 'inherit' }}>
+                    <CardMotif kind={motif} />
+                    <div>
+                      <Tag>Saved Screen</Tag>
+                      <h3 style={{ margin: '10px 0 6px', fontSize: 16 }}>{s.name}</h3>
+                      <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)' }}>{s.description || s.formula}</p>
+                    </div>
+                    <span className="link-accent" style={{ fontSize: 12 }}>Run screen →</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ============================================================
+  // STAGES 1..4: GUIDED ONE-BY-ONE QUESTION FLOW WITH BACKGROUNDS
+  // ============================================================
+  const activeRuleText =
+    currentQuestion === 'REVIEW'
+      ? 'Review your screened candidates, sizing cap, exit rules, and export or audit your broker holdings.'
+      : activeProfile.questionRules.find((r) => r.question === currentQuestion)?.rule || activeProfile.summary;
+
+  const stepHeading =
+    currentQuestion === 'REVIEW'
+      ? 'Step 4 · Action Plan & Portfolio Review'
+      : `Step ${stepIdx + 1} of ${activeQuestions.length} · ${QUESTION_LABELS[currentQuestion]}`;
 
   return (
-    <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
-      <PageHeroBand
-        title="4-Question Formula Screener"
-        subtitle="Choose your expertise level to load a tailored 2–3 question workflow, deterministic sizing guardrails, exit rules, and Remote MCP (/mcp)."
-        pills={['4 Expertise Cards', '2–3 Questions / Mode', 'WCAG AA+ Dual Theme']}
-        motif="filter"
-      />
+    <div>
+      {/* Contextual Visual Banner for the Current Question */}
+      <section
+        style={{
+          background: STEP_BACKGROUNDS[currentQuestion] || STEP_BACKGROUNDS.role,
+          color: '#FFFFFF',
+          padding: '28px 0 24px',
+          borderBottom: '3px solid var(--accent)',
+        }}
+      >
+        <div className="container">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span className="mono" style={{ fontSize: 12, fontWeight: 700, color: '#2DD4BF' }}>
+                {EXPERTISE_META[audienceMode].level} · {activeProfile.label}
+              </span>
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ background: 'rgba(255,255,255,0.12)', color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.28)', fontSize: 11 }}
+                onClick={() => setRoleSelected(false)}
+              >
+                Change Role
+              </button>
+            </div>
 
-      {/* ZONE 1 & 2: Elaborative Expertise Cards + Active 4-Question Strip */}
-      <Card className="section-gap">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
-          <div>
-            <strong style={{ fontSize: 15 }}>Step 1: Choose Your Expertise Level &amp; Decision Lens</strong>
-            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-              Each card answers 3 of the 4 core investing questions so you never get stuck in analysis paralysis.
+            {/* Stepper Progress Pills */}
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {activeQuestions.map((q, idx) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => setStepIdx(idx)}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: 999,
+                    fontSize: 11,
+                    fontWeight: stepIdx === idx ? 700 : 500,
+                    cursor: 'pointer',
+                    border: stepIdx === idx ? '1px solid #2DD4BF' : '1px solid rgba(255,255,255,0.25)',
+                    background: stepIdx === idx ? '#0F766E' : 'rgba(11,18,32,0.5)',
+                    color: '#FFFFFF',
+                  }}
+                >
+                  {idx + 1}. {QUESTION_LABELS[q].replace(/^\d+\.\s*/, '')}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setStepIdx(activeQuestions.length)}
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: 999,
+                  fontSize: 11,
+                  fontWeight: stepIdx === activeQuestions.length ? 700 : 500,
+                  cursor: 'pointer',
+                  border: stepIdx === activeQuestions.length ? '1px solid #2DD4BF' : '1px solid rgba(255,255,255,0.25)',
+                  background: stepIdx === activeQuestions.length ? '#0F766E' : 'rgba(11,18,32,0.5)',
+                  color: '#FFFFFF',
+                }}
+              >
+                4. Action &amp; Review
+              </button>
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>
-              {runQ.data ? `${sortedResults.length} / ${runQ.data.total} matches` : 'Loading...'}
+          <h1 className="serif-title" style={{ margin: '0 0 6px', fontSize: 'clamp(22px, 3vw, 32px)', color: '#FFFFFF' }}>
+            {stepHeading}
+          </h1>
+          <p style={{ margin: '0 0 14px', fontSize: 14, color: '#E2E8F0', maxWidth: 760 }}>
+            {activeRuleText}
+          </p>
+
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            {stepIdx > 0 && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ background: 'rgba(255,255,255,0.12)', color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.3)' }}
+                onClick={() => setStepIdx((s) => Math.max(0, s - 1))}
+              >
+                ← Previous Question
+              </button>
+            )}
+            {stepIdx < activeQuestions.length && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => setStepIdx((s) => Math.min(activeQuestions.length, s + 1))}
+              >
+                {stepIdx + 1 < activeQuestions.length
+                  ? `Next: ${QUESTION_LABELS[activeQuestions[stepIdx + 1]!]} →`
+                  : 'Next: Action & Review →'}
+              </button>
+            )}
+            <span className="mono" style={{ fontSize: 12, color: '#99F6E4' }}>
+              {runQ.data ? `${sortedResults.length} / ${runQ.data.total} matching stocks` : 'Loading matches...'}
             </span>
-            <select
-              aria-label="Sort results by"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortKey)}
-              style={{ height: 32, padding: '0 8px', borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)', fontSize: 12 }}
-            >
-              <option value="market_cap">Sort: Market Cap</option>
-              <option value="pe_ratio">Sort: Lowest P/E</option>
-              <option value="roce">Sort: Highest ROCE</option>
-              <option value="current_price">Sort: Price</option>
-            </select>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setDrawerOpen(true)}>
-              Rules &amp; Sizing →
-            </button>
           </div>
         </div>
+      </section>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 12, marginBottom: 12 }}>
-          {SCREENER_4Q_PROFILES.map((p) => {
-            const active = audienceMode === p.id;
-            const meta = EXPERTISE_META[p.id];
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => selectAudienceMode(p.id)}
-                aria-pressed={active}
-                style={{
-                  textAlign: 'left',
-                  padding: 15,
-                  borderRadius: 10,
-                  border: active ? '2px solid var(--accent)' : '1px solid var(--border)',
-                  background: active ? 'rgba(15, 118, 110, 0.08)' : 'var(--surface)',
-                  color: 'inherit',
-                  cursor: 'pointer',
-                  display: 'grid',
-                  gap: 8,
-                  alignContent: 'space-between',
-                }}
-              >
-                <div style={{ display: 'grid', gap: 5 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <span className="mono" style={{ fontSize: 10, fontWeight: 700, color: 'var(--accent)', textTransform: 'uppercase' }}>
-                      {meta.level}
-                    </span>
-                    <span className="mono" style={{ fontSize: 10, fontWeight: active ? 700 : 400, color: active ? 'var(--accent)' : 'var(--muted)' }}>
-                      {active ? '✓ Active Lens' : p.fitTier}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: 16, fontWeight: 700 }}>{p.label}</div>
-                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                    <strong>Best for:</strong> {meta.audience}
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.45 }}>{p.summary}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', padding: '6px 8px', borderRadius: 6, background: 'var(--bg)', border: '1px solid var(--border)' }}>
-                    <div><strong>Filters:</strong> <span className="mono">{meta.keyFilters}</span></div>
-                    <div style={{ marginTop: 3 }}><strong>Guardrail:</strong> {meta.guardrail}</div>
-                    <div style={{ marginTop: 3, color: 'var(--muted)' }}><strong>Scope:</strong> {meta.avoidNote}</div>
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', paddingTop: 6, borderTop: '1px solid var(--border)' }}>
-                  {p.questionsAnswered.map((q) => (
-                    <span
-                      key={q}
-                      style={{
-                        fontSize: 10,
-                        padding: '2px 6px',
-                        borderRadius: 999,
-                        border: '1px solid var(--border-strong)',
-                        color: 'var(--text-secondary)',
-                      }}
+      <div className="container" style={{ paddingTop: 24, paddingBottom: 48, display: 'grid', gap: 18 }}>
+        {/* QUESTION-SPECIFIC INTERACTIVE WORKSPACE */}
+        {(currentQuestion === 'IDENTIFY' || currentQuestion === 'WHEN_TO_BUY') && (
+          <Card>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
+              <div>
+                <strong style={{ fontSize: 15 }}>
+                  {currentQuestion === 'IDENTIFY' ? 'Universe Selection & Quality Filters' : 'Valuation Comfort & Entry Timing'}
+                </strong>
+                <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{activeProfile.edgeCaseNote}</div>
+              </div>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <select
+                  aria-label="Sort results by"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortKey)}
+                  style={{ height: 32, padding: '0 8px', borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)', fontSize: 12 }}
+                >
+                  <option value="market_cap">Sort: Market Cap</option>
+                  <option value="pe_ratio">Sort: Lowest P/E</option>
+                  <option value="roce">Sort: Highest ROCE</option>
+                  <option value="current_price">Sort: Price</option>
+                </select>
+                <button type="button" className="btn-chip" onClick={() => setShowMoreFilters((v) => !v)}>
+                  {showMoreFilters ? '− Hide Formula Editor' : '+ Customize Formula'}
+                </button>
+              </div>
+            </div>
+
+            {showMoreFilters && (
+              <form onSubmit={handleRun} style={{ display: 'grid', gap: 10, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+                <textarea
+                  id="formulaInput"
+                  aria-label="Screening Formula"
+                  rows={3}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: 12,
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: 13,
+                    borderRadius: 6,
+                    border: '1px solid var(--border-strong)',
+                    background: 'var(--bg)',
+                    color: 'var(--text)',
+                  }}
+                />
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span style={{ fontSize: 12, color: 'var(--muted)' }}>Insert field:</span>
+                  {FORMULA_FIELDS.map((field) => (
+                    <button
+                      key={field}
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setDraft((prev) => (prev.trim() ? `${prev.trim()} AND ${field} > 10` : `${field} > 10`))}
                     >
-                      {QUESTION_LABELS[q]}
-                    </span>
+                      + {field}
+                    </button>
                   ))}
+                  <button type="button" className="btn-chip" onClick={() => setShowAllMetrics((v) => !v)}>
+                    {showAllMetrics ? 'Hide Metric Catalog' : 'Browse All Metrics ▾'}
+                  </button>
                 </div>
-              </button>
-            );
-          })}
-        </div>
+                {showAllMetrics && (
+                  <div style={{ padding: 10, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)' }}>
+                    <input
+                      type="text"
+                      placeholder="Filter supported formula metrics (e.g. ROCE, Debt, Sales)..."
+                      value={metricQuery}
+                      onChange={(e) => setMetricQuery(e.target.value)}
+                      style={{ width: '100%', maxWidth: 360, height: 32, padding: '0 10px', marginBottom: 8, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)', fontSize: 12 }}
+                    />
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', maxHeight: 150, overflowY: 'auto' }}>
+                      {Array.from(new Map((metricsCatalogQ.data || []).map((m) => [m.displayName, m])).values())
+                        .filter((m) => {
+                          const q = metricQuery.trim().toLowerCase();
+                          return !q || m.displayName.toLowerCase().includes(q) || m.alias.toLowerCase().includes(q);
+                        })
+                        .map((m) => (
+                          <button
+                            key={m.alias}
+                            type="button"
+                            className="btn-chip"
+                            onClick={() => setDraft((prev) => (prev.trim() ? `${prev.trim()} AND ${m.displayName} > 0` : `${m.displayName} > 0`))}
+                          >
+                            + {m.displayName}
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+                )}
+                {syntaxWarning && <div style={{ fontSize: 12, color: 'var(--warning)', fontWeight: 600 }}>Syntax hint: {syntaxWarning}</div>}
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={Boolean(syntaxWarning)}>Apply Formula</button>
+                  <button type="button" className="btn btn-sm" onClick={() => { setDraft(activeProfile.defaultFormula); router.push(`/screens?formula=${encodeURIComponent(activeProfile.defaultFormula)}`); }}>
+                    Reset Role Default
+                  </button>
+                </div>
+              </form>
+            )}
+          </Card>
+        )}
 
-        {/* Zone 2: Active 2-3 Questions Strip */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span style={{ fontSize: 12, fontWeight: 600 }}>Active Questions:</span>
-            {activeProfile.questionsAnswered.map((q) => (
-              <Tag key={q} tone="good">{QUESTION_LABELS[q]}</Tag>
-            ))}
-          </div>
-          <span style={{ fontSize: 12, color: 'var(--muted)' }}>{activeProfile.edgeCaseNote}</span>
-        </div>
-      </Card>
+        {currentQuestion === 'HOW_MUCH' && (
+          <Card>
+            <strong style={{ fontSize: 16 }}>3. How Much to Buy · Bounded Position Sizing</strong>
+            <p style={{ margin: '4px 0 12px', fontSize: 13, color: 'var(--muted)' }}>{activeProfile.sizingDefaults.guidance}</p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12 }}>
+              <label style={{ fontSize: 12 }}>
+                Portfolio Value (₹)
+                <input type="number" min={1000} step={10000} value={portfolioInr} onChange={(e) => setPortfolioInr(Number(e.target.value) || 0)} style={{ width: '100%', height: 36, padding: '0 10px', marginTop: 4, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)' }} />
+              </label>
+              <label style={{ fontSize: 12 }}>
+                Max Position Cap (%)
+                <input type="number" min={1} max={25} step={0.5} value={maxCapPct} onChange={(e) => setMaxCapPct(Number(e.target.value) || 1)} style={{ width: '100%', height: 36, padding: '0 10px', marginTop: 4, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)' }} />
+              </label>
+              <label style={{ fontSize: 12 }}>
+                Risk Budget (%)
+                <input type="number" min={0.1} max={5} step={0.1} value={riskPct} onChange={(e) => setRiskPct(Number(e.target.value) || 0.5)} style={{ width: '100%', height: 36, padding: '0 10px', marginTop: 4, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)' }} />
+              </label>
+              <label style={{ fontSize: 12 }}>
+                Stop Distance (%)
+                <input type="number" min={1} max={50} step={1} value={stopPct} onChange={(e) => setStopPct(Number(e.target.value) || 5)} style={{ width: '100%', height: 36, padding: '0 10px', marginTop: 4, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)' }} />
+              </label>
+            </div>
+            <div className="mono" style={{ marginTop: 14, padding: 12, borderRadius: 8, background: 'var(--surface)', border: '1px solid var(--border)', fontSize: 14, fontWeight: 700 }}>
+              Recommended Cap: ₹{formatNumber(sizingPreview.recommendedAllocationInr, grouping, 0)} ({sizingPreview.allocationPctOfPortfolio}% of portfolio)
+              {activeProfile.sizingDefaults.tranches > 1 ? ` · ₹${formatNumber(sizingPreview.perTrancheInr, grouping, 0)} per tranche (${activeProfile.sizingDefaults.tranches}x)` : ''}
+            </div>
+          </Card>
+        )}
 
-      {/* ZONE 3: Primary Filter Bar (+ More Filters progressive disclosure) */}
-      <Card className="section-gap">
-        <form onSubmit={handleRun} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span style={{ fontSize: 12, color: 'var(--muted)' }}>Quick Presets:</span>
-            {[
-              { label: 'Blue-Chip Compounders', f: 'Market Capitalization > 25000 AND Return on capital employed > 18 AND Debt to equity < 0.5' },
-              { label: 'Zero-Debt Dividend', f: 'Debt to equity < 0.1 AND Dividend Yield > 2 AND Return on equity > 12' },
-              { label: 'GARP Quality', f: 'Price to Earning > 0 AND Price to Earning < 25 AND Return on capital employed > 15 AND Sales growth 5yr > 12' },
-            ].map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                className="btn-chip"
-                onClick={() => {
-                  setDraft(p.f);
-                  router.push(`/screens?formula=${encodeURIComponent(p.f)}`);
-                }}
-              >
-                {p.label}
+        {currentQuestion === 'WHEN_TO_SELL' && (
+          <Card>
+            <strong style={{ fontSize: 16 }}>4. When to Sell · Pre-Committed Exit &amp; Thesis-Break Rules</strong>
+            <p style={{ margin: '4px 0 12px', fontSize: 13, color: 'var(--muted)' }}>
+              Commit to objective exit rules before entering a stock, and save this screen for 20:00 IST daily monitoring.
+            </p>
+            <ul style={{ margin: '0 0 14px', paddingLeft: 20, fontSize: 13, display: 'grid', gap: 6, color: 'var(--text-secondary)' }}>
+              {activeProfile.exitRules.map((rule) => (
+                <li key={rule}>{rule}</li>
+              ))}
+            </ul>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => setSaveOpen((v) => !v)}>
+                {saveOpen ? 'Close Save & Alert' : 'Save Screen & Enable 20:00 IST Alert'}
               </button>
-            ))}
-            <button type="button" className="btn-chip" onClick={() => setShowMoreFilters((v) => !v)}>
-              {showMoreFilters ? '− Less Filters' : '+ More Filters'}
-            </button>
-            <button type="button" className="btn-chip" onClick={() => setSaveOpen((v) => !v)}>
-              {saveOpen ? 'Close Save' : 'Save & Alert'}
-            </button>
-            {sortedResults.length > 0 && (
-              <button type="button" className="btn-chip" onClick={exportCsv}>
-                CSV
-              </button>
+            </div>
+            {saveOpen && (
+              <div style={{ marginTop: 12, padding: 12, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', display: 'grid', gap: 8 }}>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    placeholder={`${activeProfile.label} Screen`}
+                    value={saveName}
+                    onChange={(e) => setSaveName(e.target.value)}
+                    style={{ height: 34, padding: '0 10px', borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)', minWidth: 220, flex: '1 1 220px' }}
+                  />
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+                    <input type="checkbox" checked={saveAlert} onChange={(e) => setSaveAlert(e.target.checked)} />
+                    Enable 20:00 IST daily alert
+                  </label>
+                  <button type="button" className="btn btn-primary btn-sm" disabled={saving || Boolean(syntaxWarning)} onClick={handleSaveScreen}>
+                    {saving ? 'Saving...' : 'Save Screen'}
+                  </button>
+                </div>
+                {saveStatus && (
+                  <div style={{ fontSize: 12, color: saveStatus.tone === 'ok' ? 'var(--positive)' : 'var(--negative)' }}>
+                    {saveStatus.msg}{' '}
+                    {saveStatus.tone === 'err' && saveStatus.msg.includes('Sign in') && <Link href="/login" className="link-accent">Sign in →</Link>}
+                    {saveStatus.id && <Link href={`/screens/${saveStatus.id}`} className="link-accent">Open screen →</Link>}
+                  </div>
+                )}
+              </div>
+            )}
+          </Card>
+        )}
+
+        {currentQuestion === 'REVIEW' && (
+          <Card>
+            <strong style={{ fontSize: 16 }}>Step 4 · Action Plan, Broker Audit &amp; Remote MCP</strong>
+            <p style={{ margin: '4px 0 14px', fontSize: 13, color: 'var(--muted)' }}>
+              You have completed all 3 questions for <strong>{activeProfile.label}</strong>. Use these tools to execute, compare, or audit your holdings:
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+              <div style={{ padding: 12, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)' }}>
+                <strong style={{ fontSize: 13 }}>Compare Top Picks</strong>
+                <div style={{ fontSize: 12, color: 'var(--muted)', margin: '4px 0 8px' }}>Tick 2–4 stocks below to compare ratios &amp; 1Y relative price.</div>
+                {selectedSymbols.length >= 2 ? (
+                  <Link href={`/compare?symbols=${encodeURIComponent(selectedSymbols.join(','))}`} className="btn btn-primary btn-sm" style={{ textDecoration: 'none' }}>
+                    Compare ({selectedSymbols.length}) →
+                  </Link>
+                ) : (
+                  <Link href="/compare" className="link-accent" style={{ fontSize: 12 }}>Open Compare →</Link>
+                )}
+              </div>
+              <div style={{ padding: 12, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)' }}>
+                <strong style={{ fontSize: 13 }}>Step 5 · Broker Holdings Audit</strong>
+                <div style={{ fontSize: 12, color: 'var(--muted)', margin: '4px 0 8px' }}>Import Zerodha, Groww, Upstox, Dhan, or CDSL CSV to check thesis health.</div>
+                <Link href="/watchlist" className="btn btn-primary btn-sm" style={{ textDecoration: 'none' }}>Audit Holdings →</Link>
+              </div>
+              <div style={{ padding: 12, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)' }}>
+                <strong style={{ fontSize: 13 }}>BYO-LLM · Remote MCP (/mcp)</strong>
+                <div style={{ fontSize: 12, color: 'var(--muted)', margin: '4px 0 8px' }}>Copy this prompt into Claude or any MCP client connected to /mcp.</div>
+                <button type="button" className="btn btn-sm" onClick={handleCopyMcpPrompt}>
+                  {copiedMcp ? '✓ Copied MCP Prompt' : 'Copy MCP Prompt'}
+                </button>
+              </div>
+              <div style={{ padding: 12, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)' }}>
+                <strong style={{ fontSize: 13 }}>Export Screened List</strong>
+                <div style={{ fontSize: 12, color: 'var(--muted)', margin: '4px 0 8px' }}>Download all {sortedResults.length} matches with Suggested Cap %.</div>
+                <button type="button" className="btn btn-sm" onClick={exportCsv} disabled={sortedResults.length === 0}>
+                  Download CSV
+                </button>
+              </div>
+            </div>
+          </Card>
+        )}
+
+        {/* LIVE MATCHING EQUITIES TABLE (ALWAYS ACCESSIBLE BELOW THE CURRENT QUESTION) */}
+        <section>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
+            <h2 className="serif-title" style={{ fontSize: 20, margin: 0 }}>
+              Matching Equities ({sortedResults.length})
+            </h2>
+            {selectedSymbols.length >= 2 && (
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <Link href={`/compare?symbols=${encodeURIComponent(selectedSymbols.join(','))}`} className="btn btn-primary btn-sm" style={{ textDecoration: 'none' }}>
+                  Compare Selected ({selectedSymbols.length}) →
+                </Link>
+                <button type="button" className="btn btn-sm" onClick={() => setSelectedSymbols([])}>Clear</button>
+              </div>
             )}
           </div>
 
-          {showMoreFilters && (
+          {runQ.isLoading ? (
+            <Skeleton height={240} />
+          ) : runQ.isError ? (
+            <ErrorState title="Query Error" message={runQ.error.message} onRetry={() => runQ.refetch()} />
+          ) : !runQ.data || sortedResults.length === 0 ? (
+            <EmptyState
+              title="No equities matched"
+              message="Your formula returned zero matches. Relax a numeric threshold or switch audience mode."
+              action={<button type="button" className="btn btn-primary" onClick={relaxFormula}>Relax threshold automatically</button>}
+            />
+          ) : (
             <>
-              <textarea
-                id="formulaInput"
-                aria-label="Screening Formula"
-                rows={3}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: 12,
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 13,
-                  borderRadius: 6,
-                  border: '1px solid var(--border-strong)',
-                  background: 'var(--bg)',
-                  color: 'var(--text)',
+              <DeeperScreenPanel
+                formula={urlFormula}
+                results={sortedResults}
+                totalMatches={runQ.data.total}
+                onApplyFormula={(next) => {
+                  setDraft(next);
+                  router.push(`/screens?formula=${encodeURIComponent(next)}`);
                 }}
+                cohortFilter={cohortFilter}
+                onCohortFilterChange={setCohortFilter}
               />
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                <span style={{ fontSize: 12, color: 'var(--muted)' }}>Insert field:</span>
-                {FORMULA_FIELDS.map((field) => (
-                  <button
-                    key={field}
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => setDraft((prev) => (prev.trim() ? `${prev.trim()} AND ${field} > 10` : `${field} > 10`))}
-                  >
-                    + {field}
-                  </button>
-                ))}
-                <button type="button" className="btn-chip" onClick={() => setShowAllMetrics((v) => !v)}>
-                  {showAllMetrics ? 'Hide Metric Catalog' : 'Browse All Metrics ▾'}
-                </button>
-              </div>
-              {showAllMetrics && (
-                <div style={{ padding: 10, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)' }}>
-                  <input
-                    type="text"
-                    placeholder="Filter supported formula metrics (e.g. ROCE, Debt, Sales)..."
-                    value={metricQuery}
-                    onChange={(e) => setMetricQuery(e.target.value)}
-                    style={{ width: '100%', maxWidth: 360, height: 32, padding: '0 10px', marginBottom: 8, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)', fontSize: 12 }}
-                  />
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', maxHeight: 160, overflowY: 'auto' }}>
-                    {Array.from(
-                      new Map((metricsCatalogQ.data || []).map((m) => [m.displayName, m])).values(),
-                    )
-                      .filter((m) => {
-                        const q = metricQuery.trim().toLowerCase();
-                        if (!q) return true;
-                        return m.displayName.toLowerCase().includes(q) || m.alias.toLowerCase().includes(q) || m.description.toLowerCase().includes(q);
-                      })
-                      .map((m) => (
-                        <button
-                          key={m.alias}
-                          type="button"
-                          className="btn-chip"
-                          title={`${m.description}${m.unit ? ` (${m.unit})` : ''}`}
-                          onClick={() => setDraft((prev) => (prev.trim() ? `${prev.trim()} AND ${m.displayName} > 0` : `${m.displayName} > 0`))}
-                        >
-                          + {m.displayName}
-                        </button>
-                      ))}
-                  </div>
-                </div>
-              )}
-              {syntaxWarning && (
-                <div style={{ fontSize: 12, color: 'var(--warning)', fontWeight: 600 }}>
-                  Syntax hint: {syntaxWarning}
-                </div>
-              )}
-              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                <button type="submit" className="btn btn-primary btn-sm" disabled={Boolean(syntaxWarning)}>Run Query</button>
-                <button type="button" className="btn btn-sm" onClick={() => { setDraft(DEFAULT_FORMULA); router.push(`/screens?formula=${encodeURIComponent(DEFAULT_FORMULA)}`); }}>
-                  Reset Default
-                </button>
-              </div>
+              <DataTable
+                data={sortedResults}
+                columns={[
+                  {
+                    header: 'Compare',
+                    accessorKey: 'symbol',
+                    cell: (i) => {
+                      const sym = String(i.getValue());
+                      const checked = selectedSymbols.includes(sym);
+                      return (
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={!checked && selectedSymbols.length >= 4}
+                          aria-label={`Select ${sym} for comparison`}
+                          onChange={() => toggleCompareSymbol(sym)}
+                        />
+                      );
+                    },
+                  },
+                  {
+                    header: 'Company',
+                    accessorKey: 'symbol',
+                    cell: (i) => {
+                      const row = i.row.original as Record<string, any>;
+                      return (
+                        <div>
+                          <Link href={`/company/${String(i.getValue())}`} className="mono" style={{ fontWeight: 700 }}>
+                            {String(i.getValue())}
+                          </Link>
+                          <div style={{ fontSize: 11, color: 'var(--muted)' }}>{row.name}</div>
+                        </div>
+                      );
+                    },
+                  },
+                  {
+                    header: 'Price ₹',
+                    accessorKey: 'current_price',
+                    cell: (i) => <div className="mono num" style={{ textAlign: 'right' }}>{formatNumber(i.getValue() as number, grouping, 2)}</div>,
+                  },
+                  {
+                    header: 'P/E',
+                    accessorKey: 'pe_ratio',
+                    cell: (i) => {
+                      const safety = evaluateScreenerRowSafety(i.row.original as Record<string, any>);
+                      return (
+                        <div className="mono num" style={{ textAlign: 'right', color: safety.isNegativeOrNullPe ? 'var(--muted)' : undefined }}>
+                          {safety.isNegativeOrNullPe ? 'N/M' : formatNumber(Number(i.getValue()), grouping, 2)}
+                        </div>
+                      );
+                    },
+                  },
+                  {
+                    header: 'ROCE %',
+                    accessorKey: 'roce',
+                    cell: (i) => {
+                      const safety = evaluateScreenerRowSafety(i.row.original as Record<string, any>);
+                      return (
+                        <div className="mono num" style={{ textAlign: 'right', color: safety.isLender ? 'var(--muted)' : undefined }}>
+                          {safety.roceDisplay}
+                        </div>
+                      );
+                    },
+                  },
+                  {
+                    header: 'Suggested Cap',
+                    accessorKey: 'market_cap',
+                    cell: () => (
+                      <div className="mono num" style={{ textAlign: 'right' }}>
+                        {activeQuestions.includes('HOW_MUCH') ? `≤ ${sizingPreview.allocationPctOfPortfolio}%` : '—'}
+                      </div>
+                    ),
+                  },
+                  {
+                    header: 'Exit / Watch Rule',
+                    accessorKey: 'sector',
+                    cell: () => (
+                      <span style={{ fontSize: 11, color: 'var(--text-secondary)' }} title={primaryExitRule}>
+                        {primaryExitRule.slice(0, 48)}…
+                      </span>
+                    ),
+                  },
+                ]}
+              />
             </>
           )}
-
-          {saveOpen && (
-            <div style={{ padding: 12, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', display: 'grid', gap: 8 }}>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <input
-                  type="text"
-                  placeholder={`${activeProfile.label} Screen`}
-                  value={saveName}
-                  onChange={(e) => setSaveName(e.target.value)}
-                  style={{ height: 34, padding: '0 10px', borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)', minWidth: 220, flex: '1 1 220px' }}
-                />
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
-                  <input type="checkbox" checked={saveAlert} onChange={(e) => setSaveAlert(e.target.checked)} />
-                  Enable 20:00 IST daily alert
-                </label>
-                <button type="button" className="btn btn-primary btn-sm" disabled={saving || Boolean(syntaxWarning)} onClick={handleSaveScreen}>
-                  {saving ? 'Saving...' : 'Save Screen'}
-                </button>
-              </div>
-              {saveStatus && (
-                <div style={{ fontSize: 12, color: saveStatus.tone === 'ok' ? 'var(--positive)' : 'var(--negative)' }}>
-                  {saveStatus.msg}{' '}
-                  {saveStatus.tone === 'err' && saveStatus.msg.includes('Sign in') && (
-                    <Link href="/login" className="link-accent">Sign in →</Link>
-                  )}
-                  {saveStatus.id && (
-                    <Link href={`/screens/${saveStatus.id}`} className="link-accent">Open screen →</Link>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-        </form>
-      </Card>
-
-      {/* ZONE 4: Clean 7-Column Results Table */}
-      <section className="section-gap">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
-          <h2 className="serif-title" style={{ fontSize: 20, margin: 0 }}>
-            Results ({sortedResults.length})
-          </h2>
-          {selectedSymbols.length >= 2 && (
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <Link
-                href={`/compare?symbols=${encodeURIComponent(selectedSymbols.join(','))}`}
-                className="btn btn-primary btn-sm"
-                style={{ textDecoration: 'none' }}
-              >
-                Compare Selected ({selectedSymbols.length}) →
-              </Link>
-              <button type="button" className="btn btn-sm" onClick={() => setSelectedSymbols([])}>
-                Clear
-              </button>
-            </div>
-          )}
-        </div>
-
-        {runQ.isLoading ? (
-          <Skeleton height={240} />
-        ) : runQ.isError ? (
-          <ErrorState title="Query Error" message={runQ.error.message} onRetry={() => runQ.refetch()} />
-        ) : !runQ.data || sortedResults.length === 0 ? (
-          <EmptyState
-            title="No equities matched"
-            message="Your formula returned zero matches. Relax a numeric threshold or switch audience mode."
-            action={
-              <button type="button" className="btn btn-primary" onClick={relaxFormula}>
-                Relax threshold automatically
-              </button>
-            }
-          />
-        ) : (
-          <>
-            <DeeperScreenPanel
-              formula={urlFormula}
-              results={sortedResults}
-              totalMatches={runQ.data.total}
-              onApplyFormula={(next) => {
-                setDraft(next);
-                router.push(`/screens?formula=${encodeURIComponent(next)}`);
-              }}
-              cohortFilter={cohortFilter}
-              onCohortFilterChange={setCohortFilter}
-            />
-            <DataTable
-              data={sortedResults}
-              columns={[
-                {
-                  header: 'Compare',
-                  accessorKey: 'symbol',
-                  cell: (i) => {
-                    const sym = String(i.getValue());
-                    const checked = selectedSymbols.includes(sym);
-                    return (
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        disabled={!checked && selectedSymbols.length >= 4}
-                        aria-label={`Select ${sym} for comparison`}
-                        onChange={() => toggleCompareSymbol(sym)}
-                      />
-                    );
-                  },
-                },
-                {
-                  header: 'Company',
-                  accessorKey: 'symbol',
-                  cell: (i) => {
-                    const row = i.row.original as Record<string, any>;
-                    return (
-                      <div>
-                        <Link href={`/company/${String(i.getValue())}`} className="mono" style={{ fontWeight: 700 }}>
-                          {String(i.getValue())}
-                        </Link>
-                        <div style={{ fontSize: 11, color: 'var(--muted)' }}>{row.name}</div>
-                      </div>
-                    );
-                  },
-                },
-                {
-                  header: 'Price ₹',
-                  accessorKey: 'current_price',
-                  cell: (i) => <div className="mono num" style={{ textAlign: 'right' }}>{formatNumber(i.getValue() as number, grouping, 2)}</div>,
-                },
-                {
-                  header: 'P/E',
-                  accessorKey: 'pe_ratio',
-                  cell: (i) => {
-                    const safety = evaluateScreenerRowSafety(i.row.original as Record<string, any>);
-                    return (
-                      <div className="mono num" style={{ textAlign: 'right', color: safety.isNegativeOrNullPe ? 'var(--muted)' : undefined }}>
-                        {safety.isNegativeOrNullPe ? 'N/M' : formatNumber(Number(i.getValue()), grouping, 2)}
-                      </div>
-                    );
-                  },
-                },
-                {
-                  header: 'ROCE %',
-                  accessorKey: 'roce',
-                  cell: (i) => {
-                    const safety = evaluateScreenerRowSafety(i.row.original as Record<string, any>);
-                    return (
-                      <div className="mono num" style={{ textAlign: 'right', color: safety.isLender ? 'var(--muted)' : undefined }}>
-                        {safety.roceDisplay}
-                      </div>
-                    );
-                  },
-                },
-                {
-                  header: 'Suggested Cap',
-                  accessorKey: 'market_cap',
-                  cell: () => (
-                    <div className="mono num" style={{ textAlign: 'right' }}>
-                      {activeProfile.questionsAnswered.includes('HOW_MUCH') ? `≤ ${sizingPreview.allocationPctOfPortfolio}%` : '—'}
-                    </div>
-                  ),
-                },
-                {
-                  header: 'Exit / Watch Rule',
-                  accessorKey: 'sector',
-                  cell: () => (
-                    <span style={{ fontSize: 11, color: 'var(--text-secondary)' }} title={primaryExitRule}>
-                      {primaryExitRule.slice(0, 48)}…
-                    </span>
-                  ),
-                },
-              ]}
-            />
-          </>
-        )}
-      </section>
-
-      {savedQ.data && savedQ.data.length > 0 && (
-        <section className="section-gap">
-          <h2 className="serif-title" style={{ fontSize: 20, marginBottom: 12 }}>Screener Tools &amp; How to Use Each</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12, marginBottom: 24 }}>
-            {SCREENER_TOOLS_GUIDE.map((tool) => (
-              <Card key={tool.name}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
-                  <Tag tone="good">{tool.tag}</Tag>
-                  <span style={{ fontSize: 11, color: 'var(--muted)' }}>{tool.bestFor}</span>
-                </div>
-                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 6 }}>{tool.name}</div>
-                <p style={{ margin: '0 0 8px', fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{tool.whatItSolves}</p>
-                <ol style={{ margin: '0 0 12px', paddingLeft: 18, fontSize: 12, color: 'var(--muted)', display: 'grid', gap: 3 }}>
-                  {tool.steps.map((step) => (
-                    <li key={step}>{step}</li>
-                  ))}
-                </ol>
-                {tool.href ? (
-                  <Link href={tool.href} className="link-accent" style={{ fontSize: 12, fontWeight: 600 }}>
-                    Open tool →
-                  </Link>
-                ) : (
-                  <button type="button" className="btn-chip" onClick={tool.action}>
-                    Launch tool →
-                  </button>
-                )}
-              </Card>
-            ))}
-          </div>
-
-          <h2 className="serif-title" style={{ fontSize: 20, marginBottom: 12 }}>Prebuilt Screens</h2>
-          <div className="grid-3">
-            {savedQ.data.slice(0, 6).map((s) => {
-              const { theme, motif } = getScreenVisualTheme(s.name);
-              return (
-                <Link
-                  key={s.id}
-                  href={`/screens/${s.id}`}
-                  className={`card card-surface feature-card ${theme}`}
-                  style={{ textDecoration: 'none', color: 'inherit' }}
-                >
-                  <CardMotif kind={motif} />
-                  <div>
-                    <Tag>Saved Screen</Tag>
-                    <h3 style={{ margin: '10px 0 6px', fontSize: 16 }}>{s.name}</h3>
-                    <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)' }}>{s.description || s.formula}</p>
-                  </div>
-                  <span className="link-accent" style={{ fontSize: 12 }}>Run screen →</span>
-                </Link>
-              );
-            })}
-          </div>
         </section>
-      )}
 
-      {/* Slide-Over Rules, Sizing & MCP Drawer */}
-      {drawerOpen && (
-        <div
-          className="cmd-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Decision Rules, Sizing and MCP Prompt"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setDrawerOpen(false);
-          }}
-        >
-          <div
-            className="card"
-            style={{
-              position: 'fixed',
-              top: 0,
-              right: 0,
-              bottom: 0,
-              width: 'min(440px, 100vw)',
-              overflowY: 'auto',
-              borderRadius: 0,
-              padding: 20,
-              display: 'grid',
-              gap: 16,
-              alignContent: 'start',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <strong className="serif-title" style={{ fontSize: 19 }}>{activeProfile.label} · Rules &amp; Sizing</strong>
-              <button type="button" className="btn btn-sm" onClick={() => setDrawerOpen(false)}>Esc</button>
-            </div>
-
-            <div>
-              <strong style={{ fontSize: 13 }}>Question Rule Mapping ({activeProfile.questionsAnswered.length}/4 Answered)</strong>
-              <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 12, display: 'grid', gap: 6, color: 'var(--text-secondary)' }}>
-                {activeProfile.questionRules.map((qr) => (
-                  <li key={qr.question}>
-                    <strong>{QUESTION_LABELS[qr.question]}:</strong> {qr.rule}
-                  </li>
-                ))}
-              </ul>
-              <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>{activeProfile.edgeCaseNote}</div>
-            </div>
-
-            <div style={{ paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-              <strong style={{ fontSize: 13 }}>3. How Much to Buy · Sizing Guardrails</strong>
-              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>{activeProfile.sizingDefaults.guidance}</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, marginTop: 8 }}>
-                <label style={{ fontSize: 11 }}>
-                  Portfolio (₹)
-                  <input type="number" min={1000} step={10000} value={portfolioInr} onChange={(e) => setPortfolioInr(Number(e.target.value) || 0)} style={{ width: '100%', height: 32, padding: '0 8px', marginTop: 2, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)' }} />
-                </label>
-                <label style={{ fontSize: 11 }}>
-                  Max Cap (%)
-                  <input type="number" min={1} max={25} step={0.5} value={maxCapPct} onChange={(e) => setMaxCapPct(Number(e.target.value) || 1)} style={{ width: '100%', height: 32, padding: '0 8px', marginTop: 2, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)' }} />
-                </label>
-                <label style={{ fontSize: 11 }}>
-                  Risk Budget (%)
-                  <input type="number" min={0.1} max={5} step={0.1} value={riskPct} onChange={(e) => setRiskPct(Number(e.target.value) || 0.5)} style={{ width: '100%', height: 32, padding: '0 8px', marginTop: 2, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)' }} />
-                </label>
-                <label style={{ fontSize: 11 }}>
-                  Stop Distance (%)
-                  <input type="number" min={1} max={50} step={1} value={stopPct} onChange={(e) => setStopPct(Number(e.target.value) || 5)} style={{ width: '100%', height: 32, padding: '0 8px', marginTop: 2, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)' }} />
-                </label>
-              </div>
-              <div className="mono" style={{ fontSize: 12, marginTop: 8, fontWeight: 700 }}>
-                Max Position: ₹{formatNumber(sizingPreview.recommendedAllocationInr, grouping, 0)} ({sizingPreview.allocationPctOfPortfolio}%){activeProfile.sizingDefaults.tranches > 1 ? ` · ₹${formatNumber(sizingPreview.perTrancheInr, grouping, 0)}/tranche (${activeProfile.sizingDefaults.tranches}x)` : ''}
-              </div>
-            </div>
-
-            <div style={{ paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-              <strong style={{ fontSize: 13 }}>4. When to Sell · Exit &amp; Review Rules</strong>
-              <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 12, display: 'grid', gap: 4, color: 'var(--text-secondary)' }}>
-                {activeProfile.exitRules.map((rule) => (
-                  <li key={rule}>{rule}</li>
-                ))}
-              </ul>
-            </div>
-
-            <div style={{ paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-              <strong style={{ fontSize: 13 }}>BYO-LLM / Remote MCP (/mcp)</strong>
-              <p style={{ margin: '4px 0 8px', fontSize: 12, color: 'var(--muted)' }}>
-                Copy this prompt into Claude or any MCP client connected to <code className="mono">/mcp</code>:
-              </p>
-              <button type="button" className="btn btn-primary btn-sm" onClick={handleCopyMcpPrompt}>
-                {copiedMcp ? '✓ Copied MCP Prompt' : 'Copy MCP Prompt'}
-              </button>
-            </div>
-
-            <div style={{ padding: 10, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', fontSize: 11, color: 'var(--text-secondary)' }}>
-              <strong>{HNI_COUNTER_GUIDANCE.segment} ({HNI_COUNTER_GUIDANCE.stance}):</strong> {HNI_COUNTER_GUIDANCE.message}
-              <div style={{ marginTop: 6, color: 'var(--muted)' }}>
-                Analytical &amp; educational rules only — not personalized investment advice under SEBI (RA) Regulations, 2014.
-              </div>
-            </div>
-          </div>
+        <div style={{ fontSize: 11, color: 'var(--muted)', paddingTop: 8, borderTop: '1px solid var(--border)' }}>
+          <strong>{HNI_COUNTER_GUIDANCE.segment}:</strong> {HNI_COUNTER_GUIDANCE.message} Analytical &amp; educational rules only — not personalized investment advice under SEBI (RA) Regulations, 2014.
         </div>
-      )}
+      </div>
     </div>
   );
 }

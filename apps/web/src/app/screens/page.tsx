@@ -11,20 +11,27 @@ import { relaxFormulaThreshold, validateFormulaSyntax } from '@/lib/screenerHelp
 import { Card, CardMotif, DataTable, EmptyState, ErrorState, PageHeroBand, Skeleton, Tag } from '@/components/Primitives';
 import { DeeperScreenPanel } from '@/components/DeeperScreenPanel';
 import { getScreenVisualTheme } from '@/lib/visualThemes';
+import {
+  HNI_COUNTER_GUIDANCE,
+  QUESTION_LABELS,
+  SCREENER_4Q_PROFILES,
+  calculatePositionSizing,
+  evaluateScreenerRowSafety,
+  type AudienceModeId,
+} from '@/lib/screener4q';
 
-const DEFAULT_FORMULA = 'Market Capitalization > 5000 AND Return on capital employed > 15';
+const DEFAULT_FORMULA = SCREENER_4Q_PROFILES[0]!.defaultFormula;
 const FORMULA_FIELDS = [
   'Market Capitalization',
   'Return on capital employed',
   'Price to Earning',
-  'Debt to Equity',
+  'Debt to equity',
   'Return on equity',
   'Sales growth 5yr',
   'Profit growth 5yr',
-  'OPM',
+  'Operating Margin',
   'Dividend Yield',
-  'Price to book value',
-  'Promoter holding',
+  'Price to Book',
 ];
 
 function ScreensInner() {
@@ -37,7 +44,34 @@ function ScreensInner() {
   const [selectedSymbols, setSelectedSymbols] = useState<string[]>([]);
   const [showAllMetrics, setShowAllMetrics] = useState(false);
   const [metricQuery, setMetricQuery] = useState('');
+  const [audienceMode, setAudienceMode] = useState<AudienceModeId>('mature_investor');
+  const [showDecisionRules, setShowDecisionRules] = useState(false);
+  const [showHniNote, setShowHniNote] = useState(false);
+  const [portfolioInr, setPortfolioInr] = useState(500_000);
+  const [riskPct, setRiskPct] = useState(1.0);
+  const [stopPct, setStopPct] = useState(10);
+  const [maxCapPct, setMaxCapPct] = useState(5);
   const syntaxWarning = validateFormulaSyntax(draft);
+
+  const activeProfile = SCREENER_4Q_PROFILES.find((p) => p.id === audienceMode) ?? SCREENER_4Q_PROFILES[0]!;
+  const sizingPreview = calculatePositionSizing({
+    portfolioValueInr: portfolioInr,
+    riskPct,
+    stopLossPct: stopPct,
+    maxPositionPct: maxCapPct,
+    tranches: activeProfile.sizingDefaults.tranches,
+  });
+
+  const selectAudienceMode = (id: AudienceModeId) => {
+    const prof = SCREENER_4Q_PROFILES.find((p) => p.id === id);
+    if (!prof) return;
+    setAudienceMode(id);
+    setRiskPct(prof.sizingDefaults.riskPerTradePct);
+    setStopPct(prof.sizingDefaults.defaultStopPct);
+    setMaxCapPct(prof.sizingDefaults.maxPositionPct);
+    setDraft(prof.defaultFormula);
+    router.push(`/screens?formula=${encodeURIComponent(prof.defaultFormula)}`);
+  };
 
   const metricsCatalogQ = useQuery({
     queryKey: ['screener-metrics-catalog'],
@@ -95,10 +129,114 @@ function ScreensInner() {
     <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
       <PageHeroBand
         title="Formula Stock Screener"
-        subtitle="Query 4,900+ NSE & BSE equities with URL-first AST-validated financial formulas and exact NUMERIC ratios."
-        pills={['4,972 Equities', 'AST Formula Engine', 'CSV Export']}
+        subtitle="Query 4,900+ NSE & BSE equities with audience-tuned 2–3 question lenses, AST-validated formulas, and exact NUMERIC ratios."
+        pills={['4,972 Equities', '2–3 Question Lenses', 'Non-Advisory Rules']}
         motif="filter"
       />
+
+      {/* Audience Lens Selector (2-3 of 4 Core Questions) */}
+      <Card className="section-gap">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
+          <div>
+            <strong style={{ fontSize: 14 }}>Decision Lens (Select Your Workflow)</strong>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{activeProfile.summary}</div>
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            {activeProfile.questionsAnswered.map((q) => (
+              <Tag key={q} tone="good">{QUESTION_LABELS[q]}</Tag>
+            ))}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
+          {SCREENER_4Q_PROFILES.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className={`btn-chip ${audienceMode === p.id ? 'active' : ''}`}
+              onClick={() => selectAudienceMode(p.id)}
+            >
+              {p.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="btn-chip"
+            onClick={() => setShowDecisionRules((v) => !v)}
+          >
+            {showDecisionRules ? 'Hide Sizing & Exit Rules ▴' : 'Sizing & Exit Rules ▾'}
+          </button>
+          <button
+            type="button"
+            className="btn-chip"
+            onClick={() => setShowHniNote((v) => !v)}
+          >
+            HNI / No Time?
+          </button>
+        </div>
+
+        {showHniNote && (
+          <div style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', fontSize: 12, color: 'var(--text-secondary)', marginBottom: 10 }}>
+            <strong>{HNI_COUNTER_GUIDANCE.segment} ({HNI_COUNTER_GUIDANCE.stance}):</strong> {HNI_COUNTER_GUIDANCE.message}
+          </div>
+        )}
+
+        {showDecisionRules && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+            <div>
+              <strong style={{ fontSize: 13 }}>Question Rule Mapping ({activeProfile.questionsAnswered.length}/4 Answered)</strong>
+              <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 12, display: 'grid', gap: 4, color: 'var(--text-secondary)' }}>
+                {activeProfile.questionRules.map((qr) => (
+                  <li key={qr.question}>
+                    <strong>{QUESTION_LABELS[qr.question]}:</strong> {qr.rule}
+                  </li>
+                ))}
+              </ul>
+              <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>
+                <strong>Edge-case handling:</strong> {activeProfile.edgeCaseNote}
+              </div>
+            </div>
+
+            <div>
+              <strong style={{ fontSize: 13 }}>3. How Much to Buy · Sizing Guardrails</strong>
+              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>{activeProfile.sizingDefaults.guidance}</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, marginTop: 8 }}>
+                <label style={{ fontSize: 11 }}>
+                  Portfolio (₹)
+                  <input type="number" min={1000} step={10000} value={portfolioInr} onChange={(e) => setPortfolioInr(Number(e.target.value) || 0)} style={{ width: '100%', height: 30, padding: '0 8px', marginTop: 2, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)' }} />
+                </label>
+                <label style={{ fontSize: 11 }}>
+                  Max Cap (%)
+                  <input type="number" min={1} max={25} step={0.5} value={maxCapPct} onChange={(e) => setMaxCapPct(Number(e.target.value) || 1)} style={{ width: '100%', height: 30, padding: '0 8px', marginTop: 2, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)' }} />
+                </label>
+                <label style={{ fontSize: 11 }}>
+                  Risk Budget (%)
+                  <input type="number" min={0.1} max={5} step={0.1} value={riskPct} onChange={(e) => setRiskPct(Number(e.target.value) || 0.5)} style={{ width: '100%', height: 30, padding: '0 8px', marginTop: 2, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)' }} />
+                </label>
+                <label style={{ fontSize: 11 }}>
+                  Stop Distance (%)
+                  <input type="number" min={1} max={50} step={1} value={stopPct} onChange={(e) => setStopPct(Number(e.target.value) || 5)} style={{ width: '100%', height: 30, padding: '0 8px', marginTop: 2, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)' }} />
+                </label>
+              </div>
+              <div className="mono" style={{ fontSize: 12, marginTop: 8, fontWeight: 700 }}>
+                Max Position: ₹{formatNumber(sizingPreview.recommendedAllocationInr, grouping, 0)} ({sizingPreview.allocationPctOfPortfolio}%){activeProfile.sizingDefaults.tranches > 1 ? ` · ₹${formatNumber(sizingPreview.perTrancheInr, grouping, 0)}/tranche (${activeProfile.sizingDefaults.tranches}x)` : ''}
+              </div>
+            </div>
+
+            <div>
+              <strong style={{ fontSize: 13 }}>4. When to Sell · Exit &amp; Review Rules</strong>
+              <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 12, display: 'grid', gap: 4, color: 'var(--text-secondary)' }}>
+                {activeProfile.exitRules.map((rule) => (
+                  <li key={rule}>{rule}</li>
+                ))}
+              </ul>
+              <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>
+                Educational &amp; analytical rules only — not personalized SEBI investment advice.
+              </div>
+            </div>
+          </div>
+        )}
+      </Card>
 
       <Card className="section-gap">
         <form onSubmit={handleRun} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -328,8 +466,32 @@ function ScreensInner() {
               { header: 'Company', accessorKey: 'name' },
               { header: 'Price ₹', accessorKey: 'current_price', cell: (i) => <div className="mono num" style={{ textAlign: 'right' }}>{formatNumber(i.getValue() as number, grouping, 2)}</div> },
               { header: 'Mkt Cap Cr', accessorKey: 'market_cap', cell: (i) => <div className="mono num" style={{ textAlign: 'right' }}>{formatNumber(i.getValue() as number, grouping, 0)}</div> },
-              { header: 'P/E', accessorKey: 'pe_ratio', cell: (i) => <div className="mono num" style={{ textAlign: 'right' }}>{i.getValue() != null ? formatNumber(Number(i.getValue()), grouping, 2) : '—'}</div> },
-              { header: 'ROCE %', accessorKey: 'roce', cell: (i) => <div className="mono num" style={{ textAlign: 'right' }}>{i.getValue() != null ? `${Number(i.getValue()).toFixed(1)}%` : '—'}</div> },
+              {
+                header: 'P/E',
+                accessorKey: 'pe_ratio',
+                cell: (i) => {
+                  const row = i.row.original as Record<string, any>;
+                  const safety = evaluateScreenerRowSafety(row);
+                  return (
+                    <div className="mono num" style={{ textAlign: 'right', color: safety.isNegativeOrNullPe ? 'var(--muted)' : undefined }}>
+                      {safety.isNegativeOrNullPe ? 'N/M' : formatNumber(Number(i.getValue()), grouping, 2)}
+                    </div>
+                  );
+                },
+              },
+              {
+                header: 'ROCE %',
+                accessorKey: 'roce',
+                cell: (i) => {
+                  const row = i.row.original as Record<string, any>;
+                  const safety = evaluateScreenerRowSafety(row);
+                  return (
+                    <div className="mono num" style={{ textAlign: 'right', color: safety.isLender ? 'var(--muted)' : undefined }}>
+                      {safety.roceDisplay}
+                    </div>
+                  );
+                },
+              },
             ]}
           />
           </>

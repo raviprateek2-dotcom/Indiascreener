@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { pool } from '../../db/pool.js';
 import { compileFormulaToSQL } from '../../formula/compiler.js';
 import { METRIC_WHITELIST } from '../../formula/metrics.js';
+import { HNI_COUNTER_GUIDANCE, SCREENER_4Q_PROFILES } from '../../domain/screener4q.js';
 import { logAuditEvent } from '../middleware.js';
 
 export const screenerRouter = Router();
@@ -82,6 +83,14 @@ screenerRouter.get('/metrics', (_req: Request, res: Response) => {
     dataType: def.dataType,
   }));
   return res.json(catalog);
+});
+
+// 2b. 4-Question Audience Screener Profiles & Guardrails
+screenerRouter.get('/profiles', (_req: Request, res: Response) => {
+  return res.json({
+    profiles: SCREENER_4Q_PROFILES,
+    counterSegment: HNI_COUNTER_GUIDANCE,
+  });
 });
 
 // 3. Pre-built Screens Library

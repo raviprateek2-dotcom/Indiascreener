@@ -129,6 +129,8 @@ export default function CompanyDetailPage() {
         scorecard={data.scorecard}
         technicals={data.technicals}
         growth={data.growth}
+        reverseDcf={data.reverseDcf}
+        forensicScorecard={data.forensicScorecard}
       />
 
       {/* 3. Full-Width Interactive Price & Volume Chart */}

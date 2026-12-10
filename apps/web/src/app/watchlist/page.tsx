@@ -4,8 +4,18 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { useAppSettings } from '@/components/Providers';
-import { Card, EmptyState, PageHeroBand, Skeleton } from '@/components/Primitives';
+import { Card, EmptyState, PageHeroBand, Skeleton, Tag } from '@/components/Primitives';
 import { buildCsv, formatCurrencyCr, formatNumber } from '@/lib/format';
+
+function getWatchlistHealth(it: Record<string, any>): { label: string; tone: 'good' | 'warn' | 'bad' } {
+  const roe = it.roe != null ? Number(it.roe) : null;
+  const roce = it.roce != null ? Number(it.roce) : null;
+  const pe = it.pe_ratio != null ? Number(it.pe_ratio) : null;
+  if (roe !== null && roe < 5) return { label: 'Weak ROE', tone: 'bad' };
+  if (pe !== null && pe > 60) return { label: 'Rich P/E', tone: 'warn' };
+  if ((roe !== null && roe >= 15) || (roce !== null && roce >= 15)) return { label: 'Healthy', tone: 'good' };
+  return { label: 'Review', tone: 'warn' };
+}
 
 export default function WatchlistPage() {
   const { grouping } = useAppSettings();
@@ -151,11 +161,14 @@ export default function WatchlistPage() {
                       <th className="num">P/E</th>
                       <th className="num">ROE %</th>
                       <th className="num">ROCE %</th>
+                      <th>Thesis Health</th>
                       <th></th>
                     </tr>
                   </thead>
                   <tbody>
-                    {(localQ.data || []).map((it) => (
+                    {(localQ.data || []).map((it) => {
+                      const health = getWatchlistHealth(it);
+                      return (
                       <tr key={it.symbol}>
                         <td><Link href={`/company/${it.symbol}`} className="mono" style={{ fontWeight: 700, color: 'var(--accent)' }}>{it.symbol}</Link></td>
                         <td>{it.name}</td>
@@ -164,6 +177,7 @@ export default function WatchlistPage() {
                         <td className="num mono">{it.pe_ratio != null ? Number(it.pe_ratio).toFixed(1) : '—'}</td>
                         <td className="num mono">{it.roe != null ? `${Number(it.roe).toFixed(1)}%` : '—'}</td>
                         <td className="num mono">{it.roce != null ? `${Number(it.roce).toFixed(1)}%` : '—'}</td>
+                        <td><Tag tone={health.tone}>{health.label}</Tag></td>
                         <td>
                           <button
                             type="button"
@@ -176,7 +190,8 @@ export default function WatchlistPage() {
                           </button>
                         </td>
                       </tr>
-                    ))}
+                    );
+                    })}
                   </tbody>
                 </table>
               </div>

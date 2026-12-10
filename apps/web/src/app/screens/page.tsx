@@ -120,6 +120,26 @@ function ScreensInner() {
             }}
           />
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontSize: 12, color: 'var(--muted)' }}>Starter Presets:</span>
+            {[
+              { label: 'Blue-Chip Compounders', f: 'Market Capitalization > 25000 AND Return on capital employed > 18 AND Debt to Equity < 0.5' },
+              { label: 'Zero-Debt Dividend', f: 'Debt to Equity < 0.1 AND Dividend Yield > 2 AND Return on equity > 12' },
+              { label: 'GARP Quality', f: 'Price to Earning < 25 AND Return on capital employed > 15 AND Sales growth 5yr > 12' },
+            ].map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                className="btn-chip"
+                onClick={() => {
+                  setDraft(p.f);
+                  router.push(`/screens?formula=${encodeURIComponent(p.f)}`);
+                }}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             <span style={{ fontSize: 12, color: 'var(--muted)' }}>Insert field:</span>
             {FORMULA_FIELDS.map((field) => (
               <button

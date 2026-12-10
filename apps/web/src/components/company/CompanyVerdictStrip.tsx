@@ -22,6 +22,8 @@ export function CompanyVerdictStrip({
   scorecard,
   technicals,
   growth,
+  reverseDcf,
+  forensicScorecard,
 }: {
   symbol: string;
   ttmRatios: Record<string, any>;
@@ -32,6 +34,8 @@ export function CompanyVerdictStrip({
   scorecard?: Record<string, any>;
   technicals?: Record<string, any>;
   growth?: Record<string, any>;
+  reverseDcf?: Record<string, any>;
+  forensicScorecard?: Record<string, any>;
 }) {
   const { grouping } = useAppSettings();
 
@@ -84,6 +88,41 @@ export function CompanyVerdictStrip({
   const overallScore = typeof scorecard?.overallScore === 'number' ? scorecard.overallScore : null;
   const overallRating = scorecard?.overallRating || '—';
   const techVerdict = technicals?.overall?.verdict || '—';
+
+  // 1. What to Buy: Cash-conversion consistency across last 5 annual statements
+  const recent5Ann = sortedAnn.slice(-5);
+  const cashConsistentYears = recent5Ann.filter(
+    (a) => Number(a.net_profit) > 0 && Number(a.cf_operating) >= Number(a.net_profit),
+  ).length;
+  const debtToEq = ttmRatios.debt_to_equity != null ? Number(ttmRatios.debt_to_equity) : null;
+
+  // 2. When to Buy: Reverse DCF Expectation Gap
+  const impliedGrowth =
+    reverseDcf?.implied5YrCagrPercent != null ? Number(reverseDcf.implied5YrCagrPercent) : null;
+  const expectationGap =
+    impliedGrowth !== null && cagr5yNp !== null ? impliedGrowth - cagr5yNp : null;
+
+  // 3. When to Watch / Thesis-Break Flags
+  const thesisFlags: string[] = [];
+  const mScore = forensicScorecard?.beneishMScore != null ? Number(forensicScorecard.beneishMScore) : null;
+  if (mScore !== null && mScore > -1.78) {
+    thesisFlags.push(`Beneish M-Score ${mScore.toFixed(2)} (> -1.78)`);
+  }
+  if (latestAnn && Number(latestAnn.net_profit) > 0 && Number(latestAnn.cf_operating) < Number(latestAnn.net_profit) * 0.7) {
+    thesisFlags.push('Operating cash flow < 70% of Net Profit');
+  }
+  const promoterDelta =
+    latestShp && prevShp && Number(latestShp.promoter_holding) > 0 && Number(prevShp.promoter_holding) > 0
+      ? Number(latestShp.promoter_holding) - Number(prevShp.promoter_holding)
+      : null;
+  if (promoterDelta !== null && promoterDelta <= -1.5) {
+    thesisFlags.push(`Promoter stake ${promoterDelta.toFixed(1)}pp QoQ`);
+  }
+  const latestOpm = latestQtr?.opm_percent != null ? Number(latestQtr.opm_percent) : null;
+  const yoyOpm = yoyQtr?.opm_percent != null ? Number(yoyQtr.opm_percent) : null;
+  if (latestOpm !== null && yoyOpm !== null && latestOpm - yoyOpm <= -2.0) {
+    thesisFlags.push(`OPM compressed ${(latestOpm - yoyOpm).toFixed(1)}pp YoY`);
+  }
 
   const storyParts: string[] = [];
   if (Number.isFinite(peNum) && peNum > 0 && peDiscountPct !== null && peerMedianPe !== null) {
@@ -182,6 +221,83 @@ export function CompanyVerdictStrip({
           </div>
           <div className="verdict-sub">
             Score: <strong>{overallScore !== null ? `${overallScore}/100 (${overallRating})` : '—'}</strong> · {techVerdict}
+          </div>
+        </div>
+      </div>
+
+      {/* 3-Question Decision Framework: What to Buy · When to Buy · Thesis-Break Watch */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+          gap: 10,
+          marginTop: 12,
+          paddingTop: 12,
+          borderTop: '1px solid var(--border)',
+        }}
+      >
+        <div style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)' }}>
+          <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--accent)' }}>
+            1. What to Buy · Quality &amp; Consistency
+          </div>
+          <div style={{ fontSize: 13, fontWeight: 600, marginTop: 4 }}>
+            {recent5Ann.length > 0
+              ? `Cash-backed profits in ${cashConsistentYears}/${recent5Ann.length} yrs`
+              : 'Awaiting multi-year cash flow history'}
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+            {debtToEq !== null ? `Debt/Eq ${debtToEq.toFixed(2)}` : 'Leverage n/m'} · Score {overallScore !== null ? `${overallScore}/100` : '—'}
+          </div>
+        </div>
+
+        <div style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)' }}>
+          <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#0072B2' }}>
+            2. When to Buy · Priced-In Growth
+          </div>
+          <div style={{ fontSize: 13, fontWeight: 600, marginTop: 4 }}>
+            {impliedGrowth !== null
+              ? `Market prices in ${impliedGrowth.toFixed(1)}% 10Y growth`
+              : peDiscountPct !== null
+                ? `P/E ${peDiscountPct <= 0 ? `${Math.abs(peDiscountPct).toFixed(0)}% below` : `${peDiscountPct.toFixed(0)}% above`} peers`
+                : 'See Reverse DCF & Valuation bands'}
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+            {expectationGap !== null && cagr5yNp !== null
+              ? expectationGap <= 0
+                ? `Delivered ${cagr5yNp.toFixed(1)}% 5Y CAGR (margin of safety)`
+                : `Requires acceleration over ${cagr5yNp.toFixed(1)}% 5Y CAGR`
+              : peerMedianPe !== null
+                ? `Peer median P/E: ${peerMedianPe.toFixed(1)}x`
+                : 'Check 52W range & Delivery %'}
+          </div>
+        </div>
+
+        <div
+          style={{
+            padding: '10px 12px',
+            borderRadius: 8,
+            border: `1px solid ${thesisFlags.length > 0 ? 'rgba(185, 28, 28, 0.35)' : 'var(--border)'}`,
+            background: thesisFlags.length > 0 ? 'rgba(185, 28, 28, 0.06)' : 'var(--surface)',
+          }}
+        >
+          <div
+            style={{
+              fontSize: 11,
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.04em',
+              color: thesisFlags.length > 0 ? 'var(--negative)' : 'var(--positive)',
+            }}
+          >
+            3. Thesis-Break Watch
+          </div>
+          <div style={{ fontSize: 13, fontWeight: 600, marginTop: 4 }}>
+            {thesisFlags.length === 0 ? 'No active fundamental red flags' : `${thesisFlags.length} review signal${thesisFlags.length > 1 ? 's' : ''} detected`}
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+            {thesisFlags.length === 0
+              ? 'M-Score, cash conversion & margins intact'
+              : thesisFlags.slice(0, 2).join(' · ')}
           </div>
         </div>
       </div>

@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useParams } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Banner, Card, ErrorState, Skeleton, Tag } from '@/components/Primitives';
 import { CompanyHero } from '@/components/company/CompanyHero';
@@ -40,6 +40,7 @@ export default function CompanyDetailPage() {
   const [reporting, setReporting] = useState<'consolidated' | 'standalone'>('consolidated');
   const [viewMode, setViewMode] = useState<'simple' | 'pro'>('pro');
 
+  const queryClient = useQueryClient();
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['company', symbol, reporting],
     queryFn: () => api.getCompany(symbol, reporting),
@@ -60,10 +61,28 @@ export default function CompanyDetailPage() {
         marketState: string;
         updatedAt: string;
         source: string;
+        intradayBars?: Array<{ time: number; close: number; volume: number }>;
       }>;
     },
     refetchInterval: (q) => (q.state.data?.marketOpen ? 15_000 : 60_000),
   });
+
+  useEffect(() => {
+    if (!symbol || !liveQuoteQ.data?.marketOpen || typeof EventSource === 'undefined') return;
+    const es = new EventSource(`/api/v1/companies/${encodeURIComponent(symbol)}/stream`);
+    es.addEventListener('quote', (ev) => {
+      try {
+        const next = JSON.parse((ev as MessageEvent).data);
+        if (next && typeof next.price === 'number' && next.price > 0) {
+          queryClient.setQueryData(['company-live-quote', symbol], (prev: Record<string, any> | undefined) => ({
+            ...(prev || {}),
+            ...next,
+          }));
+        }
+      } catch {}
+    });
+    return () => es.close();
+  }, [symbol, liveQuoteQ.data?.marketOpen, queryClient]);
 
   const dayPct = useMemo(() => {
     if (liveQuoteQ.data?.changePct != null) return liveQuoteQ.data.changePct;

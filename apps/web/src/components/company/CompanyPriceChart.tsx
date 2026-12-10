@@ -22,10 +22,11 @@ interface CorpAction {
   description?: string;
 }
 
-type RangeKey = '1M' | '3M' | '6M' | '1Y' | '5Y' | 'MAX';
+type RangeKey = '1D' | '1M' | '3M' | '6M' | '1Y' | '5Y' | 'MAX';
 type ChartMode = 'area' | 'candles';
 
 const RANGE_DAYS: Record<RangeKey, number | null> = {
+  '1D': 1,
   '1M': 22,
   '3M': 65,
   '6M': 126,
@@ -93,7 +94,13 @@ export function CompanyPriceChart({
   corporateActions?: CorpAction[];
   source: string;
   asOf: string;
-  liveQuote?: { price?: number; marketOpen?: boolean; updatedAt?: string; source?: string } | null;
+  liveQuote?: {
+    price?: number;
+    marketOpen?: boolean;
+    updatedAt?: string;
+    source?: string;
+    intradayBars?: Array<{ time: number; close: number; volume: number }>;
+  } | null;
 }) {
   const { theme, grouping } = useAppSettings();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -154,9 +161,30 @@ export function CompanyPriceChart({
     return sorted;
   }, [priceHistory, liveQuote]);
 
+  const intradayBars = useMemo(() => {
+    const raw = liveQuote?.intradayBars || [];
+    const byTs = new Map<number, { time: any; open: number; high: number; low: number; close: number; volume: number; deliveryPct: number | null }>();
+    for (const b of raw) {
+      if (!Number.isFinite(b.time) || !Number.isFinite(b.close) || b.close <= 0) continue;
+      const istTs = Math.floor(b.time) + 19800; // display IST wall-clock time on Lightweight Charts axis
+      byTs.set(istTs, {
+        time: istTs as any,
+        open: b.close,
+        high: b.close,
+        low: b.close,
+        close: b.close,
+        volume: Math.max(0, Number(b.volume) || 0),
+        deliveryPct: null,
+      });
+    }
+    return Array.from(byTs.values()).sort((a, b) => Number(a.time) - Number(b.time));
+  }, [liveQuote]);
+
   const bars = useMemo(() => {
+    if (range === '1D' && intradayBars.length > 0) return intradayBars;
     if (allBars.length === 0) return allBars;
     const calDays: Record<RangeKey, number | null> = {
+      '1D': 1,
       '1M': 31,
       '3M': 92,
       '6M': 183,
@@ -209,7 +237,7 @@ export function CompanyPriceChart({
       },
       crosshair: { mode: CrosshairMode.Normal },
       rightPriceScale: { borderVisible: false },
-      timeScale: { borderVisible: false },
+      timeScale: { borderVisible: false, timeVisible: range === '1D', secondsVisible: false },
     });
 
     const mainSeries =
@@ -238,7 +266,7 @@ export function CompanyPriceChart({
       mainSeries.setData(bars.map(({ time, open, high, low, close }) => ({ time, open, high, low, close })));
     }
 
-    if (showMarkers && corporateActions.length > 0) {
+    if (range !== '1D' && showMarkers && corporateActions.length > 0) {
       const barDates = new Set(bars.map((b) => b.time));
       const minDate = bars[0]!.time;
       const maxDate = bars[bars.length - 1]!.time;
@@ -266,21 +294,21 @@ export function CompanyPriceChart({
     }
 
     const visibleStart = bars[0]!.time;
-    if (showSma50) {
+    if (range !== '1D' && showSma50) {
       const sma50 = computeRollingSma(allBars, 50).filter((p) => p.time >= visibleStart);
       if (sma50.length > 0) {
         const s50 = chart.addLineSeries({ color: '#0072B2', lineWidth: 2, title: 'SMA 50' });
         s50.setData(sma50);
       }
     }
-    if (showSma200) {
+    if (range !== '1D' && showSma200) {
       const sma200 = computeRollingSma(allBars, 200).filter((p) => p.time >= visibleStart);
       if (sma200.length > 0) {
         const s200 = chart.addLineSeries({ color: '#E69F00', lineWidth: 2, title: 'SMA 200' });
         s200.setData(sma200);
       }
     }
-    if (showRsi14) {
+    if (range !== '1D' && showRsi14) {
       const rsi14 = computeRollingRsi(allBars, 14).filter((p) => p.time >= visibleStart);
       if (rsi14.length > 0) {
         const rsiSeries = chart.addLineSeries({
@@ -323,7 +351,7 @@ export function CompanyPriceChart({
       obs.disconnect();
       chart.remove();
     };
-  }, [bars, allBars, corporateActions, theme, mode, showSma50, showSma200, showRsi14, showMarkers]);
+  }, [bars, allBars, corporateActions, theme, mode, range, showSma50, showSma200, showRsi14, showMarkers]);
 
   return (
     <ChartFrame
@@ -338,14 +366,16 @@ export function CompanyPriceChart({
       <div className="company-chart-toolbar">
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           <div style={{ display: 'flex', gap: 4 }}>
-            {(Object.keys(RANGE_DAYS) as RangeKey[]).map((r) => (
+            {(Object.keys(RANGE_DAYS) as RangeKey[])
+              .filter((r) => r !== '1D' || intradayBars.length > 0)
+              .map((r) => (
               <button
                 key={r}
                 type="button"
                 className={`btn-chip ${range === r ? 'active' : ''}`}
                 onClick={() => setRange(r)}
               >
-                {r}
+                {r === '1D' ? '1D Live' : r}
               </button>
             ))}
           </div>

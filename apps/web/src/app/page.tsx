@@ -185,66 +185,98 @@ export default function HomePage() {
         </section>
 
         {/* 5-Step Closed-Loop Decision System */}
-        <section className="section-gap card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
-            <div>
-              <h2 className="serif-title" style={{ margin: 0, fontSize: 22 }}>
+        <section className="section-gap journey-shell" aria-labelledby="journey-heading">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 14 }}>
+            <div style={{ maxWidth: 680 }}>
+              <div className="journey-kicker">
+                <span className="journey-kicker-dot" aria-hidden="true" />
+                <span>Closed-Loop Decision System</span>
+              </div>
+              <h2 id="journey-heading" className="serif-title" style={{ margin: 0, fontSize: 25, lineHeight: 1.2 }}>
                 From Screener Paralysis to a 5-Step Repeatable System
               </h2>
-              <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>
-                A screener alone is not a strategy. Every preset on Indiscreener closes the full 5-step loop:
+              <p style={{ margin: '6px 0 0', fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+                A screener alone creates either inaction or over-trading. Follow one quiet sequence from discovery to portfolio review:
               </p>
             </div>
-            <Link href="/screens" className="btn btn-primary btn-sm" style={{ textDecoration: 'none' }}>
-              Launch 4Q Screener →
+            <Link href="/screens" className="btn btn-primary btn-sm" style={{ textDecoration: 'none', flexShrink: 0 }}>
+              Start Step 01 in 4Q Screener →
             </Link>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 10 }}>
+
+          <div className="journey-grid">
             {[
               {
-                step: '1. What to Screen',
-                desc: 'Audience-tuned presets (Mature Investor, MF → Stocks, Trader, First-Time) filter 4,972 stocks.',
+                num: '01',
+                phase: 'Discover',
+                title: 'What to Screen',
+                desc: 'Choose your investor profile first so 4,972 NSE/BSE stocks narrow to an audience-matched shortlist.',
+                proof: '4 Profiles · 4,972 Stocks',
                 href: '/screens',
                 cta: 'Pick a preset →',
               },
               {
-                step: '2. Risk to Mitigate',
-                desc: 'Catch accounting & debt traps early with Beneish M-Score, CFO/PAT lag, and D/E caps.',
+                num: '02',
+                phase: 'Verify',
+                title: 'Risk to Mitigate',
+                desc: 'Flag accounting & leverage traps before conviction builds using Beneish M-Score, CFO/PAT lag, and D/E caps.',
+                proof: 'M-Score · CFO/PAT · D/E',
                 href: '/company/TCS#forensics',
-                cta: 'See forensics →',
+                cta: 'Inspect forensics →',
               },
               {
-                step: '3. How to Action',
-                desc: 'Bounded position-sizing caps (3%–10%) and staggered 3-tranche deployment rules.',
+                num: '03',
+                phase: 'Size',
+                title: 'How to Action',
+                desc: 'Translate conviction into bounded 3%–10% portfolio caps and staggered 3-tranche deployment rules.',
+                proof: '3%–10% Caps · 3 Tranches',
                 href: '/screens',
-                cta: 'Open sizing →',
+                cta: 'Calculate sizing →',
               },
               {
-                step: '4. When to Exit',
-                desc: 'Pre-committed thesis-break triggers: margin erosion, promoter exit, or hard stop-loss.',
+                num: '04',
+                phase: 'Protect',
+                title: 'When to Exit',
+                desc: 'Pre-commit objective thesis-break triggers—margin erosion, promoter pledge spikes, or valuation stretch.',
+                proof: 'Rule-Based Exit Watch',
                 href: '/watchlist',
-                cta: 'Set exit watch →',
+                cta: 'Set exit rules →',
               },
               {
-                step: '5. Review & Correct',
-                desc: 'Import your Zerodha, Groww, Upstox, or CDSL holdings CSV to audit portfolio health.',
+                num: '05',
+                phase: 'Audit',
+                title: 'Review & Correct',
+                desc: 'Upload Zerodha, Groww, Upstox, Dhan, or CDSL holdings CSVs to audit drift and feed learnings back to Step 01.',
+                proof: 'CSV Audit · Closed Loop',
                 href: '/watchlist',
                 cta: 'Audit holdings →',
               },
             ].map((item) => (
-              <Link
-                key={item.step}
-                href={item.href}
-                className="card card-surface"
-                style={{ textDecoration: 'none', color: 'inherit', padding: 14, display: 'grid', gap: 6, alignContent: 'space-between' }}
-              >
+              <Link key={item.num} href={item.href} className="journey-step-card">
                 <div>
-                  <div className="mono" style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)' }}>{item.step}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>{item.desc}</div>
+                  <div className="journey-step-head">
+                    <span className="journey-node" aria-hidden="true">{item.num}</span>
+                    <span className="journey-phase">{item.phase}</span>
+                  </div>
+                  <h3 className="journey-step-title">{item.title}</h3>
+                  <p className="journey-step-desc">{item.desc}</p>
                 </div>
-                <span className="link-accent" style={{ fontSize: 12, fontWeight: 600 }}>{item.cta}</span>
+                <div className="journey-step-foot">
+                  <span className="journey-proof">{item.proof}</span>
+                  <span className="journey-cta">{item.cta}</span>
+                </div>
               </Link>
             ))}
+          </div>
+
+          <div className="journey-loop-bar">
+            <span>
+              <strong style={{ color: 'var(--text)' }}>Repeatable cadence:</strong>{' '}
+              Screen once → Verify forensics → Size in tranches → Pre-commit exits → Audit quarterly ↺
+            </span>
+            <Link href="/methodology" className="link-accent" style={{ fontWeight: 600 }}>
+              Read scoring methodology →
+            </Link>
           </div>
         </section>
 

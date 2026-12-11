@@ -210,7 +210,11 @@ export function CompanyPriceChart({
     const delVals = bars.map((b) => b.deliveryPct).filter((v): v is number => v !== null);
     const avgDelivery = delVals.length > 0 ? delVals.reduce((a, b) => a + b, 0) / delVals.length : null;
     const latestDelivery = last.deliveryPct ?? (delVals.length > 0 ? delVals[delVals.length - 1]! : null);
-    return { startPrice: first.close, endPrice: last.close, endDate: last.time, diff, pct, avgDelivery, latestDelivery };
+    const endDate =
+      range === '1D' && typeof last.time === 'number'
+        ? `${new Date((last.time - 19800) * 1000).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false })} IST`
+        : String(last.time);
+    return { startPrice: first.close, endPrice: last.close, endDate, diff, pct, avgDelivery, latestDelivery };
   }, [bars]);
 
   const takeaway = useMemo(() => {
@@ -355,7 +359,7 @@ export function CompanyPriceChart({
 
   return (
     <ChartFrame
-      title={`${symbol} EOD Price & Volume`}
+      title={`${symbol} ${range === '1D' ? '1D Live' : 'EOD'} Price & Volume`}
       takeaway={takeaway}
       source={source}
       asOf={asOf}

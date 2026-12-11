@@ -76,10 +76,15 @@ export function CompanyHero({
   const hasLivePrice = Boolean(liveQuote?.price && liveQuote.price > 0);
   const priceNum = hasLivePrice ? Number(liveQuote!.price) : Number(company.current_price || latestBar?.close || 0);
   const prevClose = hasLivePrice && liveQuote?.prevClose ? Number(liveQuote.prevClose) : (prevBar ? Number(prevBar.close) : null);
-  const dayDelta = prevClose && prevClose > 0 && priceNum > 0 ? priceNum - prevClose : null;
+  const rawDelta = prevClose && prevClose > 0 && priceNum > 0 ? priceNum - prevClose : null;
   const dayPct = hasLivePrice && liveQuote?.changePct != null
     ? Number(liveQuote.changePct)
-    : (dayDelta !== null && prevClose ? (dayDelta / prevClose) * 100 : null);
+    : (rawDelta !== null && prevClose ? (rawDelta / prevClose) * 100 : null);
+  const dayDelta =
+    rawDelta !== null && (rawDelta !== 0 || !dayPct)
+      ? rawDelta
+      : (dayPct !== null && priceNum > 0 ? (priceNum * dayPct) / (100 + dayPct) : null);
+  const isUp = (dayPct ?? dayDelta ?? 0) >= 0;
   const isLiveSession = Boolean(liveQuote?.marketOpen && hasLivePrice);
   const asOf = String(company.as_of || latestBar?.date || '').slice(0, 10) || 'EOD';
 
@@ -203,11 +208,11 @@ export function CompanyHero({
                   fontSize: 13,
                   fontWeight: 700,
                   marginTop: 4,
-                  color: dayDelta >= 0 ? 'var(--positive)' : 'var(--negative)',
+                  color: isUp ? 'var(--positive)' : 'var(--negative)',
                 }}
               >
-                {dayDelta >= 0 ? '▲ +' : '▼ '}
-                {dayDelta.toFixed(2)} ({dayPct >= 0 ? '+' : ''}{dayPct.toFixed(2)}%){' '}
+                {isUp ? '▲ +' : '▼ '}
+                {Math.abs(dayDelta).toFixed(2)} ({dayPct >= 0 ? '+' : ''}{dayPct.toFixed(2)}%){' '}
                 <span style={{ color: isLiveSession ? 'var(--positive)' : 'var(--muted)' }}>
                   {isLiveSession ? '● LIVE · 15s' : 'EOD'}
                 </span>

@@ -384,7 +384,7 @@ function ScreensInner() {
                         {p.questionsAnswered.map((q, qIdx) => (
                           <React.Fragment key={q}>
                             <span className="role-journey-step-pill">
-                              {qIdx + 1}. {QUESTION_LABELS[q]}
+                              {QUESTION_LABELS[q]}
                             </span>
                             {qIdx < p.questionsAnswered.length - 1 && (
                               <span className="role-journey-arrow" aria-hidden="true">→</span>

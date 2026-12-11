@@ -42,7 +42,10 @@ export default function MarketsPage() {
     queryFn: async () => {
       const r = await fetch('/api/v1/companies/market/indices');
       if (!r.ok) return [];
-      return r.json() as Promise<Array<{ symbol: string; name: string; value: number; change_points: number; change_percent: number }>>;
+      const j = (await r.json()) as
+        | Array<{ symbol: string; name: string; value: number; change?: number; percentChange?: number; change_points?: number; change_percent?: number }>
+        | { indices?: Array<{ symbol: string; name: string; value: number; change?: number; percentChange?: number }>; allIndices?: Array<{ symbol: string; name: string; value: number; change?: number; percentChange?: number }> };
+      return Array.isArray(j) ? j : (j.indices || j.allIndices || []);
     },
     refetchInterval: 30_000,
   });
@@ -99,9 +102,9 @@ export default function MarketsPage() {
             <span className="mono" style={{ fontSize: 11, color: 'var(--positive)', fontWeight: 700 }}>● Auto-refresh 30s</span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
-            {indicesQ.data.slice(0, 6).map((idx) => {
-              const chg = Number(idx.change_percent || 0);
-              const pts = Number(idx.change_points || 0);
+            {indicesQ.data.slice(0, 6).map((idx: any) => {
+              const chg = Number(idx.percentChange ?? idx.change_percent ?? 0);
+              const pts = Number(idx.change ?? idx.change_points ?? 0);
               return (
                 <Card key={idx.symbol} surface>
                   <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{idx.name || idx.symbol}</div>

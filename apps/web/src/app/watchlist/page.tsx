@@ -269,6 +269,7 @@ export default function WatchlistPage() {
       />
 
       {/* Broker Holdings Connection & Step-5 Review Panel */}
+      <div id="broker-connect" style={{ scrollMarginTop: 80 }}>
       <Card className="section-gap">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
           <div>
@@ -408,6 +409,7 @@ export default function WatchlistPage() {
           );
         })()}
       </Card>
+      </div>
 
       {!token ? (
         localSymbols.length > 0 ? (

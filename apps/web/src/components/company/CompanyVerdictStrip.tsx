@@ -229,76 +229,171 @@ export function CompanyVerdictStrip({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-          gap: 10,
-          marginTop: 12,
-          paddingTop: 12,
+          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+          gap: 12,
+          marginTop: 14,
+          paddingTop: 14,
           borderTop: '1px solid var(--border)',
         }}
       >
-        <div style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--accent)' }}>
-            1. What to Buy · Quality &amp; Consistency
+        <div
+          style={{
+            padding: '14px 15px',
+            borderRadius: 10,
+            border: '1px solid var(--border)',
+            borderTop: '3px solid var(--accent)',
+            background: 'var(--surface)',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            gap: 10,
+          }}
+        >
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--accent)' }}>
+                1. What to Buy · Quality Moat
+              </span>
+              <span
+                className="mono"
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  padding: '2px 7px',
+                  borderRadius: 999,
+                  background: cashConsistentYears >= 4 || (Number.isFinite(roeNum) && roeNum >= 15) ? 'var(--positive-tint)' : 'var(--warning-tint)',
+                  color: cashConsistentYears >= 4 || (Number.isFinite(roeNum) && roeNum >= 15) ? 'var(--positive)' : 'var(--warning)',
+                }}
+              >
+                {cashConsistentYears >= 4 || (Number.isFinite(roeNum) && roeNum >= 15) ? 'HIGH QUALITY' : 'MIXED'}
+              </span>
+            </div>
+            <div style={{ fontSize: 14.5, fontWeight: 700, marginTop: 6, color: 'var(--text)' }}>
+              {recent5Ann.length > 0
+                ? `Cash-backed profits in ${cashConsistentYears}/${recent5Ann.length} yrs`
+                : 'Multi-year cash conversion check'}
+            </div>
+            <ul style={{ margin: '8px 0 0', paddingLeft: 16, fontSize: 12, color: 'var(--text-secondary)', display: 'grid', gap: 4 }}>
+              <li>ROE: <strong className="mono">{Number.isFinite(roeNum) ? `${roeNum.toFixed(1)}%` : '—'}</strong> · Score: <strong className="mono">{overallScore !== null ? `${overallScore}/100 (${overallRating})` : '—'}</strong></li>
+              <li>5Y Profit CAGR: <strong className="mono">{cagr5yNp !== null ? `${cagr5yNp.toFixed(1)}%` : '—'}</strong> · D/E: <strong className="mono">{debtToEq !== null ? debtToEq.toFixed(2) : 'n/m'}</strong></li>
+            </ul>
           </div>
-          <div style={{ fontSize: 13, fontWeight: 600, marginTop: 4 }}>
-            {recent5Ann.length > 0
-              ? `Cash-backed profits in ${cashConsistentYears}/${recent5Ann.length} yrs`
-              : 'Awaiting multi-year cash flow history'}
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-            {debtToEq !== null ? `Debt/Eq ${debtToEq.toFixed(2)}` : 'Leverage n/m'} · Score {overallScore !== null ? `${overallScore}/100` : '—'}
-          </div>
+          <a href="#financials" className="link-accent" style={{ fontSize: 12, fontWeight: 600 }}>
+            Inspect 10Y cash &amp; margins →
+          </a>
         </div>
 
-        <div style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#0072B2' }}>
-            2. When to Buy · Priced-In Growth
+        <div
+          style={{
+            padding: '14px 15px',
+            borderRadius: 10,
+            border: '1px solid var(--border)',
+            borderTop: '3px solid #0072B2',
+            background: 'var(--surface)',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            gap: 10,
+          }}
+        >
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#0072B2' }}>
+                2. When to Buy · Valuation Edge
+              </span>
+              <span
+                className="mono"
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  padding: '2px 7px',
+                  borderRadius: 999,
+                  background: (peDiscountPct !== null && peDiscountPct <= 0) || (expectationGap !== null && expectationGap <= 0) ? 'var(--positive-tint)' : 'var(--info-tint)',
+                  color: (peDiscountPct !== null && peDiscountPct <= 0) || (expectationGap !== null && expectationGap <= 0) ? 'var(--positive)' : 'var(--info)',
+                }}
+              >
+                {(peDiscountPct !== null && peDiscountPct <= 0) || (expectationGap !== null && expectationGap <= 0) ? 'FAIR / DISCOUNT' : 'PRICED FOR GROWTH'}
+              </span>
+            </div>
+            <div style={{ fontSize: 14.5, fontWeight: 700, marginTop: 6, color: 'var(--text)' }}>
+              {impliedGrowth !== null
+                ? `Market prices in ${impliedGrowth.toFixed(1)}% 10Y growth`
+                : peDiscountPct !== null
+                  ? `P/E ${peDiscountPct <= 0 ? `${Math.abs(peDiscountPct).toFixed(0)}% below` : `${peDiscountPct.toFixed(0)}% above`} peers`
+                  : 'Compare Reverse DCF & peer P/E'}
+            </div>
+            <ul style={{ margin: '8px 0 0', paddingLeft: 16, fontSize: 12, color: 'var(--text-secondary)', display: 'grid', gap: 4 }}>
+              <li>
+                {expectationGap !== null && cagr5yNp !== null
+                  ? expectationGap <= 0
+                    ? `Margin of safety: 5Y CAGR (${cagr5yNp.toFixed(1)}%) beats implied`
+                    : `Needs acceleration vs ${cagr5yNp.toFixed(1)}% 5Y CAGR`
+                  : `Peer median P/E: ${peerMedianPe !== null ? `${peerMedianPe.toFixed(1)}x` : '—'}`}
+              </li>
+              <li>Technicals: <strong className="mono">{techVerdict}</strong> · QTR YoY: <strong className="mono">{qtrYoyPct !== null ? `${qtrYoyPct >= 0 ? '+' : ''}${qtrYoyPct.toFixed(1)}%` : '—'}</strong></li>
+            </ul>
           </div>
-          <div style={{ fontSize: 13, fontWeight: 600, marginTop: 4 }}>
-            {impliedGrowth !== null
-              ? `Market prices in ${impliedGrowth.toFixed(1)}% 10Y growth`
-              : peDiscountPct !== null
-                ? `P/E ${peDiscountPct <= 0 ? `${Math.abs(peDiscountPct).toFixed(0)}% below` : `${peDiscountPct.toFixed(0)}% above`} peers`
-                : 'See Reverse DCF & Valuation bands'}
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-            {expectationGap !== null && cagr5yNp !== null
-              ? expectationGap <= 0
-                ? `Delivered ${cagr5yNp.toFixed(1)}% 5Y CAGR (margin of safety)`
-                : `Requires acceleration over ${cagr5yNp.toFixed(1)}% 5Y CAGR`
-              : peerMedianPe !== null
-                ? `Peer median P/E: ${peerMedianPe.toFixed(1)}x`
-                : 'Check 52W range & Delivery %'}
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <a href="#valuation" className="link-accent" style={{ fontSize: 12, fontWeight: 600 }}>Open Reverse DCF →</a>
+            <Link href={`/compare?symbols=${encodeURIComponent(peerCompareList)}`} className="link-accent" style={{ fontSize: 12, fontWeight: 600 }}>Compare peers →</Link>
           </div>
         </div>
 
         <div
           style={{
-            padding: '10px 12px',
-            borderRadius: 8,
+            padding: '14px 15px',
+            borderRadius: 10,
             border: `1px solid ${thesisFlags.length > 0 ? 'rgba(185, 28, 28, 0.35)' : 'var(--border)'}`,
+            borderTop: `3px solid ${thesisFlags.length > 0 ? 'var(--negative)' : 'var(--positive)'}`,
             background: thesisFlags.length > 0 ? 'rgba(185, 28, 28, 0.06)' : 'var(--surface)',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            gap: 10,
           }}
         >
-          <div
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              letterSpacing: '0.04em',
-              color: thesisFlags.length > 0 ? 'var(--negative)' : 'var(--positive)',
-            }}
-          >
-            3. Thesis-Break Watch
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  color: thesisFlags.length > 0 ? 'var(--negative)' : 'var(--positive)',
+                }}
+              >
+                3. Thesis-Break Watch
+              </span>
+              <span
+                className="mono"
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  padding: '2px 7px',
+                  borderRadius: 999,
+                  background: thesisFlags.length > 0 ? 'var(--negative-tint)' : 'var(--positive-tint)',
+                  color: thesisFlags.length > 0 ? 'var(--negative)' : 'var(--positive)',
+                }}
+              >
+                {thesisFlags.length > 0 ? `${thesisFlags.length} ALERT` : 'CLEAN'}
+              </span>
+            </div>
+            <div style={{ fontSize: 14.5, fontWeight: 700, marginTop: 6, color: 'var(--text)' }}>
+              {thesisFlags.length === 0 ? 'No active fundamental red flags' : `${thesisFlags.length} review signal${thesisFlags.length > 1 ? 's' : ''} detected`}
+            </div>
+            <ul style={{ margin: '8px 0 0', paddingLeft: 16, fontSize: 12, color: 'var(--text-secondary)', display: 'grid', gap: 4 }}>
+              <li>{thesisFlags.length === 0 ? 'Beneish M-Score & CFO/PAT conversion intact' : thesisFlags[0]}</li>
+              <li>
+                {fiiDelta !== null && diiDelta !== null
+                  ? `Smart money QoQ: FII ${fiiDelta >= 0 ? '+' : ''}${fiiDelta.toFixed(2)}pp · DII ${diiDelta >= 0 ? '+' : ''}${diiDelta.toFixed(2)}pp`
+                  : (thesisFlags[1] || 'Watch promoter pledge & margin compression')}
+              </li>
+            </ul>
           </div>
-          <div style={{ fontSize: 13, fontWeight: 600, marginTop: 4 }}>
-            {thesisFlags.length === 0 ? 'No active fundamental red flags' : `${thesisFlags.length} review signal${thesisFlags.length > 1 ? 's' : ''} detected`}
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-            {thesisFlags.length === 0
-              ? 'M-Score, cash conversion & margins intact'
-              : thesisFlags.slice(0, 2).join(' · ')}
-          </div>
+          <a href="#forensics" className="link-accent" style={{ fontSize: 12, fontWeight: 600 }}>
+            Inspect forensic scorecard →
+          </a>
         </div>
       </div>
     </section>

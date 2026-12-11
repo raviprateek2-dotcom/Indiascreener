@@ -210,51 +210,61 @@ export default function HomePage() {
                 num: '01',
                 phase: 'Discover',
                 title: 'What to Screen',
+                outcome: 'Filter 4,972 stocks in 1 click',
                 desc: 'Choose your investor profile first so 4,972 NSE/BSE stocks narrow to an audience-matched shortlist.',
                 proof: '4 Profiles · 4,972 Stocks',
                 href: '/screens',
                 cta: 'Pick a preset →',
                 bg: "url('/assets/sector-watermark.jpg')",
+                motif: 'filter',
               },
               {
                 num: '02',
                 phase: 'Verify',
                 title: 'Risk to Mitigate',
+                outcome: 'Catch traps before buying',
                 desc: 'Flag accounting & leverage traps before conviction builds using Beneish M-Score, CFO/PAT lag, and D/E caps.',
                 proof: 'M-Score · CFO/PAT · D/E',
                 href: '/company/TCS#forensics',
                 cta: 'Inspect forensics →',
                 bg: "url('/assets/filings-watermark.jpg')",
+                motif: 'shield',
               },
               {
                 num: '03',
                 phase: 'Size',
                 title: 'How to Action',
+                outcome: 'Cap risk at 3%–10% per stock',
                 desc: 'Translate conviction into bounded 3%–10% portfolio caps and staggered 3-tranche deployment rules.',
                 proof: '3%–10% Caps · 3 Tranches',
-                href: '/screens',
-                cta: 'Calculate sizing →',
+                href: '/screens?mode=mf_migrator&step=1',
+                cta: 'Open sizing calculator →',
                 bg: "url('/assets/promise-band-bg.jpg')",
+                motif: 'pie',
               },
               {
                 num: '04',
                 phase: 'Protect',
                 title: 'When to Exit',
-                desc: 'Pre-commit objective thesis-break triggers—margin erosion, promoter pledge spikes, or valuation stretch.',
+                outcome: 'Pre-commit objective exits',
+                desc: 'Set non-emotional thesis-break triggers—margin erosion, promoter pledge spikes, or valuation stretch.',
                 proof: 'Rule-Based Exit Watch',
-                href: '/watchlist',
-                cta: 'Set exit rules →',
+                href: '/screens?mode=mature_investor&step=2',
+                cta: 'Open exit triggers →',
                 bg: "url('/assets/hero-market-bg.jpg')",
+                motif: 'bolt',
               },
               {
                 num: '05',
                 phase: 'Audit',
                 title: 'Review & Correct',
-                desc: 'Upload Zerodha, Groww, Upstox, Dhan, or CDSL holdings CSVs to audit drift and feed learnings back to Step 01.',
-                proof: 'CSV Audit · Closed Loop',
-                href: '/watchlist',
+                outcome: 'Audit holdings & drift',
+                desc: 'Upload or paste Zerodha, Groww, Upstox, Dhan, or CDSL holdings to audit concentration and feed back to Step 01.',
+                proof: 'CSV & eCAS · Closed Loop',
+                href: '/watchlist#broker-connect',
                 cta: 'Audit holdings →',
                 bg: "url('/assets/sector-watermark.jpg')",
+                motif: 'layers',
               },
             ].map((item) => (
               <Link
@@ -266,9 +276,13 @@ export default function HomePage() {
                 <div>
                   <div className="journey-step-head">
                     <span className="journey-node" aria-hidden="true">{item.num}</span>
-                    <span className="journey-phase">{item.phase}</span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--accent)' }}>
+                      <CardMotif kind={item.motif} />
+                      <span className="journey-phase">{item.phase}</span>
+                    </span>
                   </div>
                   <h3 className="journey-step-title">{item.title}</h3>
+                  <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--accent)', marginTop: 3 }}>{item.outcome}</div>
                   <p className="journey-step-desc">{item.desc}</p>
                 </div>
                 <div className="journey-step-foot">

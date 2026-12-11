@@ -78,19 +78,196 @@ const STEP_BACKGROUNDS: Record<string, string> = {
   REVIEW: "linear-gradient(135deg, rgba(11, 18, 32, 0.90) 0%, rgba(15, 118, 110, 0.82) 100%), url('/assets/filings-watermark.jpg') center / cover no-repeat",
 };
 
+type StepPlaybook = {
+  headline: string;
+  checkpoints: string[];
+  avoid: string;
+};
+
+const PERSONA_STEP_PLAYBOOKS: Record<AudienceModeId, Partial<Record<ScreenerQuestionId | 'REVIEW', StepPlaybook>>> = {
+  first_time: {
+    IDENTIFY: {
+      headline: 'Stick to resilient mega-cap leaders with clean balance sheets',
+      checkpoints: [
+        'Market Cap > ₹50,000 Cr ensures institutional coverage & high liquidity.',
+        'Debt/Equity < 0.3 keeps interest-rate & insolvency risk near zero.',
+        'ROE > 15% confirms proven capital efficiency over business cycles.',
+      ],
+      avoid: 'Avoid micro-caps, tip-driven turnaround stories, and loss-making firms.',
+    },
+    HOW_MUCH: {
+      headline: 'Protect beginner capital with strict 3% single-stock caps',
+      checkpoints: [
+        'Keep >= 70% of your equity allocation in diversified Nifty/Index mutual funds.',
+        'Cap any single direct stock at 3% of total portfolio (₹15,000 on ₹5L).',
+        'Build positions gradually rather than deploying lump sums on day one.',
+      ],
+      avoid: 'Never average down blindly into a falling stock exceeding 5% weight.',
+    },
+    WHEN_TO_SELL: {
+      headline: 'Simple, non-emotional safety exits',
+      checkpoints: [
+        'Exit if ROE drops below 10% for two consecutive annual filings.',
+        'Review immediately if Debt/Equity climbs above 0.8 or promoter pledge spikes.',
+        'Trim back to 3%–5% if one winner balloons past 8% of your portfolio.',
+      ],
+      avoid: 'Do not panic-sell on 5% market-wide dips if fundamentals remain intact.',
+    },
+    REVIEW: {
+      headline: 'Review quarterly against index benchmarks—ignore daily noise',
+      checkpoints: [
+        'Compare top 2–4 candidates side by side before buying your first share.',
+        'Import your broker CSV in Step 5 once a quarter to check portfolio weight.',
+        'Export the shortlist to track thesis health over the next 4 quarters.',
+      ],
+      avoid: 'Checking prices every hour leads to over-trading and higher STT/slippage.',
+    },
+  },
+  mf_migrator: {
+    IDENTIFY: {
+      headline: 'Bridge from mutual funds to 10–15 high-conviction direct compounders',
+      checkpoints: [
+        'Focus on ₹25,000 Cr+ cash-generative franchises with ROE > 14%.',
+        'Dividend Yield > 0.5% + D/E < 0.5 filters out cash-burning growth traps.',
+        'Verify 5Y sales & profit consistency on each candidate’s teardown page.',
+      ],
+      avoid: 'Do not replicate a 60-stock mutual fund—over-diversification dilutes alpha.',
+    },
+    HOW_MUCH: {
+      headline: 'Core-vs-Satellite sizing with 3 staggered tranches',
+      checkpoints: [
+        'Cap each stock at 5% (₹25,000 on ₹5L) and any single sector at 20%.',
+        'Deploy in 3 equal tranches (1/3 on shortlist, 1/3 post-earnings, 1/3 on dip).',
+        'Keep satellite bets under 15% of total direct equity capital.',
+      ],
+      avoid: 'Deploying 100% of a stock’s allocation in a single order before earnings.',
+    },
+    WHEN_TO_SELL: {
+      headline: 'Rebalance winners & exit thesis deterioration early',
+      checkpoints: [
+        'Trim back toward 5% if a single winner grows past 8% portfolio weight.',
+        'Exit if Beneish M-Score > -1.78 or CFO falls below 70% of Net Profit.',
+        'Replace laggards whose 3Y ROCE slips below your MF benchmark.',
+      ],
+      avoid: 'Holding broken stories just to "break even" on your buy price.',
+    },
+    REVIEW: {
+      headline: 'Audit overlap with your existing mutual fund holdings',
+      checkpoints: [
+        'Use Compare to verify you aren’t holding two identical sector peers.',
+        'Upload Zerodha/Groww/CDSL holdings in Step 5 to flag >10% concentration.',
+        'Run the Exit-Rule Audit after every quarterly results season.',
+      ],
+      avoid: 'Letting direct stocks silently overlap 30%+ with your flexi-cap MF.',
+    },
+  },
+  mature_investor: {
+    IDENTIFY: {
+      headline: 'Screen for high-ROCE capital allocators with clean cash conversion',
+      checkpoints: [
+        'ROCE > 15% + D/E < 0.8 isolates moat businesses compounding without leverage.',
+        'MCap > ₹5,000 Cr gives mid-cap growth runway with institutional liquidity.',
+        'For Banks/NBFCs, switch lens to ROE & Price/Book rather than ROCE.',
+      ],
+      avoid: 'Ignoring working-capital bloat or negative free cash flow behind PAT growth.',
+    },
+    WHEN_TO_BUY: {
+      headline: 'Demand valuation comfort & Reverse DCF margin of safety',
+      checkpoints: [
+        '0 < P/E < 35 avoids paying extreme multiples for mature growth.',
+        'Check Reverse DCF on each company page: implied 10Y growth <= 5Y historical CAGR.',
+        'Look for P/E at or below peer median during temporary sector drawdowns.',
+      ],
+      avoid: 'Chasing 60x+ P/E momentum without verifying earnings acceleration.',
+    },
+    WHEN_TO_SELL: {
+      headline: 'Pre-committed forensic & valuation-stretch exit rules',
+      checkpoints: [
+        'Exit if Beneish M-Score > -1.78 or CFO/PAT drops below 0.7x.',
+        'Flag if Operating Margin contracts >200 bps YoY without capacity expansion.',
+        'Trim when Reverse DCF implied growth exceeds realistic sector TAM.',
+      ],
+      avoid: 'Shifting goalposts from "value buy" to "long-term hold" after a thesis break.',
+    },
+    REVIEW: {
+      headline: 'Deep fundamental teardown, peer benchmarking & MCP synthesis',
+      checkpoints: [
+        'Inspect 10-Year Financials & Forensic Scorecard on top 3 matches.',
+        'Copy the Remote MCP prompt to cross-check filings & concalls in Claude.',
+        'Run Step 5 Broker Audit to ensure top-5 holdings stay aligned with ROCE quality.',
+      ],
+      avoid: 'Skipping peer median comparison before sizing a new core position.',
+    },
+  },
+  mature_trader: {
+    IDENTIFY: {
+      headline: 'Filter liquid, institutionally backed stocks for tactical setups',
+      checkpoints: [
+        'MCap > ₹2,000 Cr & Price > ₹50 filters out illiquid penny-stock noise.',
+        'ROCE > 10% provides a fundamental floor against sudden blow-ups.',
+        'Delivery % >= 45% confirms genuine accumulation over intraday churn.',
+      ],
+      avoid: 'Trading low-float illiquid scrips with wide bid-ask spreads.',
+    },
+    WHEN_TO_BUY: {
+      headline: 'Align EOD trend structure & volume confirmation',
+      checkpoints: [
+        'Prefer price trading above 50-DMA & 200-DMA with RSI(14) in 50–70 zone.',
+        'Check 1D Live & 6M charts for clean higher-low base breakouts.',
+        'Avoid entering right ahead of binary quarterly earnings surprises.',
+      ],
+      avoid: 'Catching falling knives below declining 200-DMA without base formation.',
+    },
+    HOW_MUCH: {
+      headline: 'Risk-normalized sizing: 1.0% max portfolio risk per trade',
+      checkpoints: [
+        'Position Size = (Portfolio × 1.0% Risk) ÷ Stop Distance %.',
+        'With an 8% stop-loss, max allocation caps near 10%–12.5% (bounded at 10%).',
+        'Split entries into 2 tranches: initial breakout + follow-through confirmation.',
+      ],
+      avoid: 'Sizing up on lower-conviction setups or widening stops after entry.',
+    },
+    WHEN_TO_SELL: {
+      headline: 'Non-negotiable hard stops & trend invalidation',
+      checkpoints: [
+        'Respect -8% hard stop-loss or decisive daily close below 50-DMA.',
+        'Scale out 50% at 2R–3R reward-to-risk and trail the rest.',
+        'Exit immediately if delivery % collapses on heavy distribution volume.',
+      ],
+      avoid: 'Turning a failed short-term swing trade into an unintended "long-term investment".',
+    },
+    REVIEW: {
+      headline: 'Audit win-rate, risk caps, and active exposure',
+      checkpoints: [
+        'Download the CSV with Suggested Cap % to log entry & stop levels.',
+        'Use Compare to pick the strongest relative-strength leader in a sector.',
+        'Audit open positions in /watchlist to ensure total portfolio heat stays bounded.',
+      ],
+      avoid: 'Running 5 correlated stocks in the same sector as separate 1% bets.',
+    },
+  },
+};
+
 type SortKey = 'market_cap' | 'pe_ratio' | 'roce' | 'current_price';
 
 function ScreensInner() {
   const router = useRouter();
   const sp = useSearchParams();
   const { grouping } = useAppSettings();
+  const urlModeParam = sp.get('mode') as AudienceModeId | null;
+  const validUrlMode = SCREENER_4Q_PROFILES.some((p) => p.id === urlModeParam) ? urlModeParam : null;
+  const urlStepParam = Number(sp.get('step'));
   const hasUrlFormula = Boolean(sp.get('formula'));
-  const urlFormula = sp.get('formula') || DEFAULT_FORMULA;
+  const initialMode: AudienceModeId = validUrlMode || 'mature_investor';
+  const initialProfile = SCREENER_4Q_PROFILES.find((p) => p.id === initialMode) ?? SCREENER_4Q_PROFILES[0]!;
+  const urlFormula = sp.get('formula') || (validUrlMode ? initialProfile.defaultFormula : DEFAULT_FORMULA);
 
   // Stage: null = Step 0 ("Who are you?"), 0..2 = answering active 3 questions one by one, 3 = Action & Review
-  const [roleSelected, setRoleSelected] = useState<boolean>(hasUrlFormula);
-  const [stepIdx, setStepIdx] = useState<number>(0);
-  const [audienceMode, setAudienceMode] = useState<AudienceModeId>('mature_investor');
+  const [roleSelected, setRoleSelected] = useState<boolean>(hasUrlFormula || Boolean(validUrlMode));
+  const [stepIdx, setStepIdx] = useState<number>(
+    Number.isFinite(urlStepParam) && urlStepParam >= 0 && urlStepParam <= 3 ? urlStepParam : 0,
+  );
+  const [audienceMode, setAudienceMode] = useState<AudienceModeId>(initialMode);
   const [lastRole, setLastRole] = useState<AudienceModeId | null>(null);
 
   React.useEffect(() => {
@@ -579,6 +756,36 @@ function ScreensInner() {
       </section>
 
       <div className="container" style={{ paddingTop: 24, paddingBottom: 48, display: 'grid', gap: 18 }}>
+        {/* PERSONA-TAILORED STEP PLAYBOOK */}
+        {(() => {
+          const playbook = PERSONA_STEP_PLAYBOOKS[audienceMode]?.[currentQuestion];
+          if (!playbook) return null;
+          return (
+            <Card surface>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                <div>
+                  <span className="mono" style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                    {activeProfile.label} Playbook
+                  </span>
+                  <h2 style={{ margin: '2px 0 0', fontSize: 16, fontWeight: 700 }}>{playbook.headline}</h2>
+                </div>
+                <Tag tone="neutral">{EXPERTISE_META[audienceMode].level}</Tag>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                {playbook.checkpoints.map((cp, i) => (
+                  <div key={i} style={{ padding: '10px 12px', borderRadius: 8, background: 'var(--bg)', border: '1px solid var(--border)', fontSize: 12.5, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
+                    <span className="mono" style={{ fontWeight: 700, color: 'var(--positive)', marginRight: 6 }}>✓</span>
+                    {cp}
+                  </div>
+                ))}
+              </div>
+              <div style={{ marginTop: 10, padding: '8px 12px', borderRadius: 8, background: 'rgba(180, 83, 9, 0.08)', border: '1px solid rgba(180, 83, 9, 0.25)', fontSize: 12, color: 'var(--text-secondary)' }}>
+                <strong style={{ color: 'var(--warning)' }}>Trap to avoid:</strong> {playbook.avoid}
+              </div>
+            </Card>
+          );
+        })()}
+
         {/* QUESTION-SPECIFIC INTERACTIVE WORKSPACE */}
         {(currentQuestion === 'IDENTIFY' || currentQuestion === 'WHEN_TO_BUY') && (
           <Card>
@@ -605,6 +812,28 @@ function ScreensInner() {
                   {showMoreFilters ? '− Hide Formula Editor' : '+ Customize Formula'}
                 </button>
               </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 6 }}>
+              <span style={{ fontSize: 11.5, color: 'var(--muted)', fontWeight: 600 }}>Quick focus:</span>
+              {[
+                { label: 'Low Debt (D/E < 0.2)', clause: 'Debt to equity < 0.2' },
+                { label: 'Value Comfort (P/E < 25)', clause: 'Price to Earning < 25' },
+                { label: 'High ROCE (> 20%)', clause: 'Return on capital employed > 20' },
+              ].map((tweak) => (
+                <button
+                  key={tweak.label}
+                  type="button"
+                  className="btn-chip"
+                  onClick={() => {
+                    const next = draft.includes(tweak.clause) ? draft : `${draft.trim()} AND ${tweak.clause}`;
+                    setDraft(next);
+                    router.push(`/screens?mode=${audienceMode}&step=${stepIdx}&formula=${encodeURIComponent(next)}`);
+                  }}
+                >
+                  + {tweak.label}
+                </button>
+              ))}
             </div>
 
             {showMoreFilters && (

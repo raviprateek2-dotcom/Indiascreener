@@ -97,7 +97,7 @@ export default function CommunityForumPage() {
             {showForm ? 'Cancel' : '+ New Discussion'}
           </button>
         ) : (
-          <Link href="/login" className="btn btn-primary" style={{ textDecoration: 'none' }}>
+          <Link href="/login?redirect=/community" className="btn btn-primary" style={{ textDecoration: 'none' }}>
             Sign In to Post →
           </Link>
         )}

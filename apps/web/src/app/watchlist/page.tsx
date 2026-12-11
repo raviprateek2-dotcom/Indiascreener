@@ -198,6 +198,27 @@ export default function WatchlistPage() {
     },
   });
 
+  const activeWatchSymbols = React.useMemo(() => {
+    if (token && wlQ.data) {
+      return Array.from(new Set(wlQ.data.flatMap((wl) => wl.items.map((it) => String(it.symbol).toUpperCase())))).slice(0, 30);
+    }
+    return localSymbols.slice(0, 30);
+  }, [token, wlQ.data, localSymbols]);
+
+  const liveQuotesQ = useQuery({
+    queryKey: ['watchlist-live-quotes', activeWatchSymbols.join(',')],
+    enabled: activeWatchSymbols.length > 0,
+    queryFn: async () => {
+      const r = await fetch(`/api/v1/companies/live-quotes?symbols=${encodeURIComponent(activeWatchSymbols.join(','))}`);
+      if (!r.ok) return null;
+      return r.json() as Promise<{
+        marketOpen: boolean;
+        quotes: Record<string, { price: number; changePct: number | null }>;
+      }>;
+    },
+    refetchInterval: (q) => (q.state.data?.marketOpen ? 15_000 : 60_000),
+  });
+
   const handleAdd = async (watchlistId: number, e: React.FormEvent) => {
     e.preventDefault();
     if (!token || !newSymbol.trim()) return;
@@ -361,6 +382,9 @@ export default function WatchlistPage() {
                 {overweightCount > 0 && (
                   <Tag tone="warn">Concentration &gt;10%: {overweightCount}</Tag>
                 )}
+                {liveQuotesQ.data?.marketOpen && (
+                  <Tag tone="good">● LIVE · 15s</Tag>
+                )}
               </div>
               {token && (
                 <button
@@ -441,14 +465,17 @@ export default function WatchlistPage() {
                   <tbody>
                     {items.map((it) => {
                       const health = getWatchlistHealth(it);
-                      const pos = positionsBySymbol[String(it.symbol).toUpperCase()];
-                      const val = pos?.currentValue ?? (pos?.qty && it.current_price ? pos.qty * Number(it.current_price) : 0);
+                      const sym = String(it.symbol).toUpperCase();
+                      const livePrice = liveQuotesQ.data?.quotes?.[sym]?.price;
+                      const effectivePrice = livePrice && livePrice > 0 ? livePrice : it.current_price;
+                      const pos = positionsBySymbol[sym];
+                      const val = pos?.currentValue ?? (pos?.qty && effectivePrice ? pos.qty * Number(effectivePrice) : 0);
                       const weightPct = totalVal > 0 && val > 0 ? (val / totalVal) * 100 : null;
                       return (
                       <tr key={it.symbol}>
                         <td><Link href={`/company/${it.symbol}`} className="mono" style={{ fontWeight: 700, color: 'var(--accent)' }}>{it.symbol}</Link></td>
                         <td>{it.name}</td>
-                        <td className="num mono">{formatNumber(it.current_price, grouping, 2)}</td>
+                        <td className="num mono">{formatNumber(effectivePrice, grouping, 2)}</td>
                         <td className="num mono" style={{ color: weightPct !== null && weightPct > 10 ? 'var(--warning)' : undefined, fontWeight: weightPct !== null && weightPct > 10 ? 700 : undefined }}>
                           {weightPct !== null ? `${weightPct.toFixed(1)}%` : '—'}
                         </td>
@@ -554,15 +581,18 @@ export default function WatchlistPage() {
                     <tbody>
                       {wl.items.map((it) => {
                         const health = getWatchlistHealth(it);
-                        const pos = positionsBySymbol[String(it.symbol).toUpperCase()];
+                        const sym = String(it.symbol).toUpperCase();
+                        const livePrice = liveQuotesQ.data?.quotes?.[sym]?.price;
+                        const effectivePrice = livePrice && livePrice > 0 ? livePrice : it.current_price;
+                        const pos = positionsBySymbol[sym];
                         const qty = it.qty != null ? Number(it.qty) : pos?.qty;
-                        const val = pos?.currentValue ?? (qty && it.current_price ? qty * Number(it.current_price) : 0);
+                        const val = pos?.currentValue ?? (qty && effectivePrice ? qty * Number(effectivePrice) : 0);
                         const weightPct = totalVal > 0 && val > 0 ? (val / totalVal) * 100 : null;
                         return (
                         <tr key={it.symbol}>
                           <td><Link href={`/company/${it.symbol}`} className="mono" style={{ fontWeight: 700, color: 'var(--accent)' }}>{it.symbol}</Link></td>
                           <td>{it.name}</td>
-                          <td className="num mono">{formatNumber(it.current_price, grouping, 2)}</td>
+                          <td className="num mono">{formatNumber(effectivePrice, grouping, 2)}</td>
                           <td className="num mono" style={{ color: weightPct !== null && weightPct > 10 ? 'var(--warning)' : undefined, fontWeight: weightPct !== null && weightPct > 10 ? 700 : undefined }}>
                             {weightPct !== null ? `${weightPct.toFixed(1)}%` : '—'}
                           </td>

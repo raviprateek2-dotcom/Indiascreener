@@ -153,7 +153,7 @@ export default function AccountPage() {
         <EmptyState
           title="Not signed in"
           message="Sign in to view your account details, alert inbox, Quant API keys, or DPDP data controls."
-          action={<Link href="/login" className="btn btn-primary" style={{ textDecoration: 'none' }}>Sign In / Register →</Link>}
+          action={<Link href="/login?redirect=/account" className="btn btn-primary" style={{ textDecoration: 'none' }}>Sign In / Register →</Link>}
         />
       ) : (
         <div style={{ display: 'grid', gap: 16 }}>

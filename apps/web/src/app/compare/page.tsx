@@ -65,6 +65,20 @@ function CompareInner() {
 
   const loaded = queries.map((q, i) => ({ sym: symbols[i]!, data: q.data, isLoading: q.isLoading }));
 
+  const liveQuotesQ = useQuery({
+    queryKey: ['compare-live-quotes', symbols.join(',')],
+    enabled: symbols.length > 0,
+    queryFn: async () => {
+      const r = await fetch(`/api/v1/companies/live-quotes?symbols=${encodeURIComponent(symbols.join(','))}`);
+      if (!r.ok) return null;
+      return r.json() as Promise<{
+        marketOpen: boolean;
+        quotes: Record<string, { price: number; changePct: number | null }>;
+      }>;
+    },
+    refetchInterval: (q) => (q.state.data?.marketOpen ? 15_000 : 60_000),
+  });
+
   const exportCsv = () => {
     const headers = ['Metric', ...symbols];
     const rows = METRIC_ROWS.map((row) => [
@@ -111,6 +125,33 @@ function CompareInner() {
         pills={['Up to 4 Equities', 'Best / Worst Highlights', 'Visual Metric Bars']}
         motif="grid"
       />
+
+      {liveQuotesQ.data && symbols.length > 0 && (
+        <div className="section-gap" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+          {symbols.map((sym) => {
+            const lq = liveQuotesQ.data?.quotes?.[sym];
+            const chg = lq?.changePct ?? null;
+            return (
+              <Card key={sym} surface>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Link href={`/company/${sym}`} className="mono" style={{ fontWeight: 700, color: 'var(--accent)', textDecoration: 'none' }}>{sym}</Link>
+                  <span className="mono" style={{ fontSize: 10, fontWeight: 700, color: liveQuotesQ.data?.marketOpen ? 'var(--positive)' : 'var(--muted)' }}>
+                    {liveQuotesQ.data?.marketOpen ? '● LIVE' : 'EOD'}
+                  </span>
+                </div>
+                <div className="mono num" style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>
+                  {lq?.price ? `₹${formatNumber(lq.price, grouping, 2)}` : '—'}
+                </div>
+                {chg !== null && (
+                  <div className="mono num" style={{ fontSize: 12, fontWeight: 700, color: chg >= 0 ? 'var(--positive)' : 'var(--negative)' }}>
+                    {chg >= 0 ? '▲ +' : '▼ '}{chg.toFixed(2)}%
+                  </div>
+                )}
+              </Card>
+            );
+          })}
+        </div>
+      )}
 
       <Card className="section-gap">
         <form

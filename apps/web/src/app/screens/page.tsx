@@ -748,7 +748,7 @@ function ScreensInner() {
                 {saveStatus && (
                   <div style={{ fontSize: 12, color: saveStatus.tone === 'ok' ? 'var(--positive)' : 'var(--negative)' }}>
                     {saveStatus.msg}{' '}
-                    {saveStatus.tone === 'err' && saveStatus.msg.includes('Sign in') && <Link href="/login" className="link-accent">Sign in →</Link>}
+                    {saveStatus.tone === 'err' && saveStatus.msg.includes('Sign in') && <Link href="/login?redirect=/screens" className="link-accent">Sign in →</Link>}
                     {saveStatus.id && <Link href={`/screens/${saveStatus.id}`} className="link-accent">Open screen →</Link>}
                   </div>
                 )}

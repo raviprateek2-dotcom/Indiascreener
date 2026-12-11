@@ -273,7 +273,7 @@ export default function ForumThreadPage() {
           </Card>
         ) : (
           <Card surface>
-            <Link href="/login" className="btn btn-primary" style={{ textDecoration: 'none' }}>
+            <Link href={`/login?redirect=${encodeURIComponent(`/community/${id}`)}`} className="btn btn-primary" style={{ textDecoration: 'none' }}>
               Sign In to Reply →
             </Link>
           </Card>

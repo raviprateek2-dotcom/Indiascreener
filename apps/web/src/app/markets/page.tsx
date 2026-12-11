@@ -37,6 +37,16 @@ export default function MarketsPage() {
       }>>;
     },
   });
+  const indicesQ = useQuery({
+    queryKey: ['markets-indices'],
+    queryFn: async () => {
+      const r = await fetch('/api/v1/companies/market/indices');
+      if (!r.ok) return [];
+      return r.json() as Promise<Array<{ symbol: string; name: string; value: number; change_points: number; change_percent: number }>>;
+    },
+    refetchInterval: 30_000,
+  });
+
   const sectorsQ = useQuery({
     queryKey: ['markets-sectors'],
     queryFn: async () => {
@@ -77,10 +87,37 @@ export default function MarketsPage() {
     <div className="container" style={{ paddingTop: 24, paddingBottom: 48 }}>
       <PageHeroBand
         title="Markets: Sectors, Disclosures & Bulk Deals"
-        subtitle="Sector valuation snapshot, dated end-of-day filings, and exchange bulk/block deals."
-        pills={['NSE / BSE EOD', 'Bulk & Block Deals', 'Sector Medians']}
+        subtitle="Live market indices, sector valuation snapshot, dated end-of-day filings, and exchange bulk/block deals."
+        pills={['Live Indices', 'NSE / BSE EOD', 'Bulk & Block Deals', 'Sector Medians']}
         motif="bolt"
       />
+
+      {indicesQ.data && indicesQ.data.length > 0 && (
+        <section className="section-gap">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
+            <h2 className="serif-title" style={{ fontSize: 20, margin: 0 }}>Market Indices</h2>
+            <span className="mono" style={{ fontSize: 11, color: 'var(--positive)', fontWeight: 700 }}>● Auto-refresh 30s</span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+            {indicesQ.data.slice(0, 6).map((idx) => {
+              const chg = Number(idx.change_percent || 0);
+              const pts = Number(idx.change_points || 0);
+              return (
+                <Card key={idx.symbol} surface>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{idx.name || idx.symbol}</div>
+                  <div className="mono num" style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>
+                    {formatNumber(idx.value, grouping, 2)}
+                  </div>
+                  <div className="mono num" style={{ fontSize: 12, fontWeight: 700, marginTop: 2, color: chg >= 0 ? 'var(--positive)' : 'var(--negative)' }}>
+                    {chg >= 0 ? '▲ +' : '▼ '}
+                    {pts.toFixed(2)} ({chg >= 0 ? '+' : ''}{chg.toFixed(2)}%)
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {sectorsQ.data && sectorsQ.data.length > 0 && (
         <section className="section-gap">

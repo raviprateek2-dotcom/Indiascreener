@@ -46,7 +46,7 @@ const PLANS: Array<{
       'Unlimited saved screens & daily alert digests',
     ],
     cta: 'Upgrade to Pro',
-    href: '/login',
+    href: '/login?redirect=/pricing',
     paid: true,
     theme: 'card-theme-sapphire',
     motif: 'shield',

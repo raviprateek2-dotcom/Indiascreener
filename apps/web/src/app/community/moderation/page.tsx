@@ -76,7 +76,7 @@ export default function CommunityModerationPage() {
         <EmptyState
           title="Sign in required"
           message="Sign in with a moderator account to review flagged community threads."
-          action={<Link href="/login" className="btn btn-primary" style={{ textDecoration: 'none' }}>Sign In →</Link>}
+          action={<Link href="/login?redirect=/community/moderation" className="btn btn-primary" style={{ textDecoration: 'none' }}>Sign In →</Link>}
         />
       ) : q.isLoading ? (
         <Skeleton height={220} />

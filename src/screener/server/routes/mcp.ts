@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { LATEST_PROTOCOL_VERSION, PROTOCOL_VERSION_META_KEY } from '@modelcontextprotocol/server';
+import { classifyInboundRequest, SUPPORTED_PROTOCOL_VERSIONS, isJsonContentType } from '@modelcontextprotocol/server';
 import { MCP_TOOLS } from './mcpToolCatalog.js';
 import { createModernMcpRoute } from './modernMcp.js';
 import type { Request, Response } from 'express';
@@ -33,7 +33,10 @@ async function meteredTool(name: McpToolName, args: Record<string, unknown>, pri
 
 const serveModernMcp = createModernMcpRoute(MCP_TOOLS, meteredTool);
 
-mcpRouter.get('/', (_req: Request, res: Response) => {
+mcpRouter.get('/', (req: Request, res: Response) => {
+  if (req.accepts('text/event-stream') && req.get('accept')?.includes('text/event-stream')) {
+    return res.set('Allow', 'POST').status(405).end();
+  }
   return res.json({
     protocol: 'mcp',
     transport: 'streamable-http-jsonrpc',
@@ -46,11 +49,18 @@ mcpRouter.post('/', async (req: Request, res: Response) => {
   const body = (req.body || {}) as { id?: string | number | null; method?: string; params?: Record<string, any> };
   const id = body.id ?? null;
   const method = body.method || '';
-  const metadata = body.params?._meta;
-  if (method === 'server/discover' || req.get('mcp-method') !== undefined ||
-      req.get('mcp-name') !== undefined || req.get('mcp-protocol-version') === LATEST_PROTOCOL_VERSION ||
-      (metadata && typeof metadata === 'object' && PROTOCOL_VERSION_META_KEY in metadata)) {
-    return serveModernMcp(req, res, req.body);
+  const protocolVersionHeader = req.get('mcp-protocol-version');
+  const mcpMethodHeader = req.get('mcp-method');
+  const mcpNameHeader = req.get('mcp-name');
+  const classification = classifyInboundRequest({
+    httpMethod: req.method, body: req.body,
+    ...(protocolVersionHeader !== undefined && { protocolVersionHeader }),
+    ...(mcpMethodHeader !== undefined && { mcpMethodHeader }),
+    ...(mcpNameHeader !== undefined && { mcpNameHeader }),
+  });
+  if (classification.kind !== 'legacy') return serveModernMcp(req, res, req.body);
+  if (!isJsonContentType(req.get('content-type') ?? null)) {
+    return res.status(415).json({ jsonrpc: '2.0', id, error: { code: -32600, message: 'Content-Type must be application/json.' } });
   }
 
   const reply = (result: unknown) => res.json({ jsonrpc: '2.0', id, result });
@@ -61,8 +71,10 @@ mcpRouter.post('/', async (req: Request, res: Response) => {
   if (method === 'ping') return reply({});
 
   if (method === 'initialize') {
+    const requested = body.params?.protocolVersion;
+    const protocolVersion = SUPPORTED_PROTOCOL_VERSIONS.find(version => version === requested) ?? SUPPORTED_PROTOCOL_VERSIONS[0];
     return reply({
-      protocolVersion: '2024-11-05',
+      protocolVersion,
       capabilities: { tools: {} },
       serverInfo: { name: 'indiscreener-mcp', version: '2.0.0' },
     });

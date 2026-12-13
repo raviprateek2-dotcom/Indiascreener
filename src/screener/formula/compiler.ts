@@ -69,10 +69,7 @@ export class ParameterizedSQLCompiler implements ASTVisitor<string> {
       throw new Error(`Security validation failure: Unauthorized column '${node.canonicalColumn}'`);
     }
 
-    // Wrap in COALESCE for numeric comparisons against null
-    if (node.dataType === 'numeric') {
-      return `COALESCE(${node.canonicalColumn}, 0)`;
-    }
+    // SQL comparisons preserve unknown values instead of treating missing metrics as zero.
     return node.canonicalColumn;
   }
 

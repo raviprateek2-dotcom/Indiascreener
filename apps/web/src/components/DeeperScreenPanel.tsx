@@ -36,8 +36,12 @@ const CUSTOM_METRICS = [
   'Market Capitalization',
 ];
 
-function medianOf(nums: number[]): number | null {
-  const valid = nums.filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
+function medianOf(values: readonly (number | string | null | undefined)[], positiveOnly = false): number | null {
+  const valid = values.flatMap(value => {
+    if (value == null || (typeof value === 'string' && value.trim() === '')) return [];
+    const number = Number(value);
+    return Number.isFinite(number) && (!positiveOnly || number > 0) ? [number] : [];
+  }).sort((a, b) => a - b);
   if (valid.length === 0) return null;
   const mid = Math.floor(valid.length / 2);
   return valid.length % 2 === 1 ? valid[mid] : (valid[mid - 1] + valid[mid]) / 2;
@@ -65,13 +69,10 @@ export function DeeperScreenPanel({
   const [val, setVal] = useState('15');
 
   const stats = useMemo(() => {
-    const pes = results.map((r) => Number(r.pe_ratio)).filter((n) => Number.isFinite(n) && n > 0);
-    const roces = results.map((r) => Number(r.roce)).filter((n) => Number.isFinite(n));
-    const mcaps = results.map((r) => Number(r.market_cap)).filter((n) => Number.isFinite(n) && n > 0);
     return {
-      medianPe: medianOf(pes),
-      medianRoce: medianOf(roces),
-      medianMcap: medianOf(mcaps),
+      medianPe: medianOf(results.map(row => row.pe_ratio), true),
+      medianRoce: medianOf(results.map(row => row.roce)),
+      medianMcap: medianOf(results.map(row => row.market_cap), true),
     };
   }, [results]);
 
@@ -85,7 +86,7 @@ export function DeeperScreenPanel({
   };
 
   return (
-    <Card surface className="section-gap" style={{ padding: 16, display: 'grid', gap: 14 }}>
+    <Card surface className="section-gap" style={{ animation: 'none', padding: 16, display: 'grid', gap: 14 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
         <div>
           <strong style={{ fontSize: 15 }}>Screen Deeper &amp; Drill Down</strong>

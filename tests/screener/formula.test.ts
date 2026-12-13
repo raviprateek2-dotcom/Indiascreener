@@ -19,15 +19,20 @@ describe('Screener Formula Lexer & Parser', () => {
   it('parses multi-clause financial expressions with correct AST precedence', () => {
     const formula = 'ROCE > 20 AND Return on equity > 15 OR Debt to equity < 0.2';
     const query = compileFormulaToSQL(formula);
-    expect(query.whereClause).toBe('(((COALESCE(roce, 0) > $1) AND (COALESCE(roe, 0) > $2)) OR (COALESCE(debt_to_equity, 0) < $3))');
+    expect(query.whereClause).toBe('(((roce > $1) AND (roe > $2)) OR (debt_to_equity < $3))');
     expect(query.params.slice(0, 3)).toEqual([20, 15, 0.2]);
   });
 
   it('compiles formulas with parentheses for grouping', () => {
     const formula = '(ROCE > 20 OR Return on equity > 18) AND Debt to equity < 0.5';
     const query = compileFormulaToSQL(formula);
-    expect(query.whereClause).toBe('(((COALESCE(roce, 0) > $1) OR (COALESCE(roe, 0) > $2)) AND (COALESCE(debt_to_equity, 0) < $3))');
+    expect(query.whereClause).toBe('(((roce > $1) OR (roe > $2)) AND (debt_to_equity < $3))');
     expect(query.params.slice(0, 3)).toEqual([20, 18, 0.5]);
+  });
+
+  it('leaves unavailable numeric facts unknown under comparisons and negation', () => {
+    const { whereClause } = compileFormulaToSQL('NOT (Return on equity > 10) AND Debt to equity < 0.5');
+    expect(whereClause).toBe('((NOT (roe > $1)) AND (debt_to_equity < $2))');
   });
 
   it('rejects unknown financial metrics to prevent arbitrary column access', () => {

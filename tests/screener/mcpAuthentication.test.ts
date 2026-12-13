@@ -64,6 +64,22 @@ describe('Screener MCP HTTP authentication', () => {
     expect((await list('Bearer ' + token)).status).toBe(401);
   });
 
+  it('negotiates the 2025 streamable HTTP handshake even when a client sends a method header', async () => {
+    query.mockResolvedValueOnce({ rowCount: 1, rows: [principal] });
+    const response = await fetch(baseUrl + '/mcp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json', Authorization: 'Bearer ' + token,
+        'MCP-Protocol-Version': '2025-11-25', 'Mcp-Method': 'initialize',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {
+        protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'legacy-client', version: '1.0.0' },
+      } }),
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ result: { protocolVersion: '2025-11-25' } });
+  });
+
   it('fails closed if the credential lookup is unavailable and rejects MCP keys on user routes', async () => {
     query.mockRejectedValueOnce(new Error('test lookup failure'));
     expect((await list('Bearer ' + token)).status).toBe(503);

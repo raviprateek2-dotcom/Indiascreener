@@ -49,19 +49,23 @@ screenerRouter.post('/run', async (req: Request, res: Response) => {
     if (req.body.includeDailyMove === true && rows.length > 0) {
       const moves = await pool.query<{ id: number; price_date: string; prior_date: string | null; daily_change_pct: number | null }>(
         `SELECT c.id, latest.date::text AS price_date, previous.date::text AS prior_date,
-          CASE WHEN latest.close = c.current_price AND previous.close > 0 AND NOT EXISTS (
+          CASE WHEN latest.close = c.current_price AND latest.valid_bar AND previous.valid_bar AND NOT EXISTS (
             SELECT 1 FROM corporate_actions a WHERE a.company_id = c.id
               AND a.ex_date > previous.date AND a.ex_date <= latest.date
               AND upper(a.action_type) IN ('SPLIT', 'BONUS', 'RIGHTS', 'DEMERGER', 'CONSOLIDATION')
           ) THEN ((latest.close / previous.close - 1) * 100)::double precision END AS daily_change_pct
         FROM companies c
         JOIN LATERAL (
-          SELECT p.date, p.close, to_jsonb(p)->>'source' AS source FROM price_history p
+          SELECT p.date, p.close, to_jsonb(p)->>'source' AS source,
+                 p.low > 0 AND p.open BETWEEN p.low AND p.high AND p.close BETWEEN p.low AND p.high AS valid_bar
+          FROM price_history p
           WHERE p.company_id = c.id
           ORDER BY p.date DESC LIMIT 1
         ) latest ON latest.source IN ('NSE_BHAVCOPY', 'BSE_BHAVCOPY')
         LEFT JOIN LATERAL (
-          SELECT p.date, p.close, to_jsonb(p)->>'source' AS source FROM price_history p
+          SELECT p.date, p.close, to_jsonb(p)->>'source' AS source,
+                 p.low > 0 AND p.open BETWEEN p.low AND p.high AND p.close BETWEEN p.low AND p.high AS valid_bar
+          FROM price_history p
           WHERE p.company_id = c.id AND p.date < latest.date
           ORDER BY p.date DESC LIMIT 1
         ) previous ON previous.source = latest.source

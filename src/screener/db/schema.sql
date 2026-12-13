@@ -190,6 +190,17 @@ CREATE TABLE IF NOT EXISTS research_articles (
 
 CREATE INDEX IF NOT EXISTS idx_research_articles_pub ON research_articles(published_at DESC, id DESC);
 
+-- 8. Users & RBAC
+CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    tier VARCHAR(20) NOT NULL DEFAULT 'FREE', -- 'FREE' | 'PREMIUM'
+    full_name VARCHAR(255),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
 -- 6d. Moderated Community Discussion Forum
 CREATE TABLE IF NOT EXISTS forum_threads (
     id SERIAL PRIMARY KEY,
@@ -250,17 +261,6 @@ CREATE TABLE IF NOT EXISTS insider_trades (
 );
 
 CREATE INDEX IF NOT EXISTS idx_insider_trades_company ON insider_trades(company_id, date DESC);
-
--- 8. Users & RBAC
-CREATE TABLE IF NOT EXISTS users (
-    id SERIAL PRIMARY KEY,
-    email VARCHAR(255) UNIQUE NOT NULL,
-    password_hash VARCHAR(255) NOT NULL,
-    tier VARCHAR(20) NOT NULL DEFAULT 'FREE', -- 'FREE' | 'PREMIUM'
-    full_name VARCHAR(255),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
 
 -- 9. Watchlists & Watchlist Items
 CREATE TABLE IF NOT EXISTS watchlists (

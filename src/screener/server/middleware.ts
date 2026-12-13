@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { pool } from '../db/pool.js';
+import { MCP_TOKEN_PREFIX } from '../domain/mcpPolicy.js';
 
 let cachedDevJwtSecret: string | null = null;
 
@@ -29,6 +30,7 @@ declare global {
   namespace Express {
     interface Request {
       user?: AuthenticatedUser;
+      authMethod?: 'session' | 'apiKey';
       correlationId?: string;
     }
   }
@@ -104,9 +106,14 @@ export function securityHeadersMiddleware(_req: Request, res: Response, next: Ne
 }
 
 // 3. JWT & API-Key Authentication Middleware
-export async function authMiddleware(req: Request, _res: Response, next: NextFunction) {
+export async function authMiddleware(req: Request, res: Response, next: NextFunction) {
   const apiKeyHeader = typeof req.headers['x-api-key'] === 'string' ? req.headers['x-api-key'].trim() : '';
   const authHeader = req.headers.authorization;
+  const mcpBearer = /^Bearer[ \t]+(\S+)/i.exec(authHeader ?? '')?.[1];
+  if (mcpBearer?.startsWith(MCP_TOKEN_PREFIX) || apiKeyHeader.startsWith(MCP_TOKEN_PREFIX)) {
+    res.status(403).json({ error: 'MCP tokens can only access /mcp.' });
+    return;
+  }
   const bearerToken = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1]?.trim() || '' : '';
   const candidateApiKey = apiKeyHeader || (bearerToken.startsWith('indis_live_') ? bearerToken : '');
 
@@ -124,6 +131,7 @@ export async function authMiddleware(req: Request, _res: Response, next: NextFun
       if (res.rows.length > 0) {
         const row = res.rows[0]!;
         req.user = { id: row.id, email: row.email, tier: row.tier };
+        req.authMethod = 'apiKey';
         pool.query(`UPDATE user_api_keys SET last_used_at = NOW() WHERE id = $1`, [row.key_id]).catch(() => {});
         return next();
       }
@@ -139,6 +147,7 @@ export async function authMiddleware(req: Request, _res: Response, next: NextFun
   try {
     const decoded = jwt.verify(bearerToken, getJwtSecret()) as unknown as AuthenticatedUser;
     req.user = decoded;
+    req.authMethod = 'session';
   } catch {
     // Invalid token, proceed unauthenticated
   }

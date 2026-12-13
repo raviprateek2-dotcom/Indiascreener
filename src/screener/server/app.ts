@@ -25,6 +25,7 @@ import { billingRouter } from './routes/billing.js';
 import { mcpRouter } from './routes/mcp.js';
 import { mcpTokensRouter } from './routes/mcpTokens.js';
 import { requireMcpToken } from './mcpAuthentication.js';
+import { mountPreviewMcpOAuth } from './mcpOAuth.js';
 import { pool } from '../db/pool.js';
 import { logStructuredJson } from './middleware.js';
 
@@ -43,7 +44,8 @@ export function createApp() {
   app.use(observabilityMiddleware);
   app.use(securityHeadersMiddleware);
   app.use(sebiComplianceMiddleware);
-  app.use('/mcp', rateLimiter(200), requireMcpToken, express.json({ limit: '2mb' }), mcpRouter);
+  const mcpOAuth = mountPreviewMcpOAuth(app);
+  app.use('/mcp', rateLimiter(200), requireMcpToken(mcpOAuth), express.json({ limit: '2mb' }), mcpRouter);
   app.use(express.json({ limit: '2mb' }));
   app.use(authMiddleware);
   app.use(rateLimiter(200));

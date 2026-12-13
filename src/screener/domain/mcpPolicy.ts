@@ -31,7 +31,7 @@ export function mcpPeriods(now: number) {
 }
 
 export interface McpPrincipal {
-  id: number;
+  id: number | string;
   userId: number;
   tier: string;
 }

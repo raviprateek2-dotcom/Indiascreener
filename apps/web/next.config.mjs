@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const apiOrigin = process.env.INDISCREENER_API_ORIGIN || 'https://indiscreener-api.vercel.app';
+const useTrustedPreview = process.env.VERCEL_ENV === 'preview' && process.env.INDISCREENER_TRUSTED_PREVIEW === '1';
+const destination = (path) => useTrustedPreview ? '/api/screener-preview' + path : apiOrigin + path;
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -22,10 +24,10 @@ const nextConfig = {
   },
   async rewrites() {
     return [
-      { source: '/api/v1/:path*', destination: `${apiOrigin}/api/v1/:path*` },
-      { source: '/health', destination: `${apiOrigin}/health` },
-      { source: '/ready', destination: `${apiOrigin}/ready` },
-      { source: '/metrics', destination: `${apiOrigin}/metrics` },
+      { source: '/api/v1/:path*', destination: destination('/api/v1/:path*') },
+      { source: '/health', destination: destination('/health') },
+      { source: '/ready', destination: destination('/ready') },
+      { source: '/metrics', destination: destination('/metrics') },
     ];
   },
 };

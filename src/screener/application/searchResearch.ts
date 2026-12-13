@@ -99,14 +99,24 @@ export class ResearchModelHttpError extends Error {
   }
 }
 
-const Selection = z.strictObject({ factIds: z.array(z.string()).min(1).max(5) });
-const Completion = z.object({ choices: z.array(z.object({ message: z.object({ content: z.string() }) })).min(1) });
+const MAX_SELECTED_FACTS = 5;
+const Selection = z.strictObject({ factIds: z.array(z.string()).min(1) });
+const Completion = z.object({ choices: z.array(z.object({
+  finish_reason: z.string().optional(),
+  message: z.object({ content: z.string().nullable() }),
+})).min(1) });
+
+export class ResearchModelOutputError extends Error {
+  constructor(readonly reason: 'truncated_completion' | 'empty_completion' | 'invalid_selection') {
+    super('Invalid evidence selection');
+  }
+}
 
 export async function selectResearchFacts(model: string, facts: readonly ResearchFact[], fetcher = fetch) {
   const config = researchProvider();
   if (!config?.models.includes(model)) throw Error('Research model unavailable');
   const limits = config.provider === 'groq'
-    ? { max_completion_tokens: 512, reasoning_effort: model === 'openai/gpt-oss-120b' ? 'low' : 'none' }
+    ? { max_completion_tokens: 768, temperature: 0, reasoning_effort: model === 'openai/gpt-oss-120b' ? 'low' : 'none' }
     : { max_tokens: 256 };
   const response = await fetcher(config.endpoint, {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
@@ -119,17 +129,21 @@ export async function selectResearchFacts(model: string, facts: readonly Researc
       ],
       response_format: { type: 'json_schema', json_schema: {
         name: 'evidence_selection', strict: true, schema: { type: 'object', additionalProperties: false,
-          required: ['factIds'], properties: { factIds: { type: 'array', items: { type: 'string' } } },
+          required: ['factIds'], properties: { factIds: {
+          type: 'array', items: { type: 'string', enum: facts.map(fact => fact.id) },
+        } },
         },
       } },
     }),
   });
   if (!response.ok) throw new ResearchModelHttpError(response.status);
   const completion = Completion.parse(await response.json());
-  const { factIds } = Selection.parse(JSON.parse(completion.choices[0]!.message.content));
+  const choice = completion.choices[0]!;
+  if (choice.finish_reason === 'length') throw new ResearchModelOutputError('truncated_completion');
+  if (!choice.message.content?.trim()) throw new ResearchModelOutputError('empty_completion');
+  const { factIds } = Selection.parse(JSON.parse(choice.message.content));
   const byId = new Map(facts.map(fact => [fact.id, fact]));
-  if (new Set(factIds).size !== factIds.length || factIds.some(id => !byId.has(id))) {
-    throw Error('Invalid evidence selection');
-  }
-  return factIds.map(id => byId.get(id)!);
+  if (factIds.some(id => !byId.has(id))) throw new ResearchModelOutputError('invalid_selection');
+  const orderedUniqueIds = [...new Set(factIds)].slice(0, MAX_SELECTED_FACTS);
+  return orderedUniqueIds.map(id => byId.get(id)!);
 }

@@ -21,13 +21,15 @@ it('does not enable a hosted LLM without an explicit catalog and credential', ()
   expect(configuredResearchModels()).toEqual(['openai/gpt-5.4']);
 });
 
-it('returns the original evidence and rejects invented or duplicate fact IDs', async () => {
+it('preserves selected evidence, bounds redundant selections, and rejects invented IDs', async () => {
   const fakeProvider = (factIds: string[]) => vi.fn(async () => Response.json({
     choices: [{ message: { content: JSON.stringify({ factIds }) } }],
   }));
   expect(await selectResearchFacts('fixture/model', [fact], fakeProvider(['F1']))).toEqual([fact]);
   await expect(selectResearchFacts('fixture/model', [fact], fakeProvider(['F99']))).rejects.toThrow('Invalid evidence selection');
-  await expect(selectResearchFacts('fixture/model', [fact], fakeProvider(['F1', 'F1']))).rejects.toThrow('Invalid evidence selection');
+  expect(await selectResearchFacts('fixture/model', [fact], fakeProvider(['F1', 'F1']))).toEqual([fact]);
+  const facts = Array.from({ length: 6 }, (_, index) => ({ ...fact, id: `F${index + 1}` }));
+  expect(await selectResearchFacts('fixture/model', facts, fakeProvider(facts.map(item => item.id)))).toEqual(facts.slice(0, 5));
 });
 
 it('normalizes the Gateway credential and preserves upstream HTTP status for logs', async () => {
@@ -68,8 +70,10 @@ it.each([
     expect(url).toBe('https://api.groq.com/openai/v1/chat/completions');
     expect(new Headers(options?.headers).get('Authorization')).toBe('Bearer groq-test-only');
     expect(JSON.parse(String(options?.body))).toMatchObject({
-      model, max_completion_tokens: 512, reasoning_effort: effort,
-      response_format: { type: 'json_schema', json_schema: { strict: true } },
+      model, max_completion_tokens: 768, temperature: 0, reasoning_effort: effort,
+      response_format: { type: 'json_schema', json_schema: { strict: true, schema: { properties: {
+        factIds: { items: { enum: ['F1'] } },
+      } } } },
     });
     return Response.json({ choices: [{ message: { content: '{"factIds":["F1"]}' } }] });
   });

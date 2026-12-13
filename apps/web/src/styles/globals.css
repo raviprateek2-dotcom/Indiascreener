@@ -481,6 +481,10 @@ main .utility-link:hover { opacity: 0.85; }
 .trust-strip-5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
 .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
 .section-gap { margin: 44px 0; animation: sectionFadeIn 320ms ease-out both; }
+.screener-drill-down.section-gap { animation: none; }
+.screener-flow { --border-strong: #64748B; }
+.screener-question-banner :focus-visible { outline-color: #FFFFFF; }
+
 @keyframes sectionFadeIn {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }

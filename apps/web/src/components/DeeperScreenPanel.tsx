@@ -86,7 +86,7 @@ export function DeeperScreenPanel({
   };
 
   return (
-    <Card surface className="section-gap" style={{ animation: 'none', padding: 16, display: 'grid', gap: 14 }}>
+    <Card surface className="section-gap screener-drill-down" style={{ padding: 16, display: 'grid', gap: 14 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
         <div>
           <strong style={{ fontSize: 15 }}>Screen Deeper &amp; Drill Down</strong>

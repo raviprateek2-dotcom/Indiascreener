@@ -489,7 +489,7 @@ function ScreensInner() {
   // ============================================================
   if (!roleSelected) {
     return (
-      <div>
+      <div className="screener-flow">
         <section
           style={{
             background: STEP_BACKGROUNDS.role,
@@ -656,9 +656,9 @@ function ScreensInner() {
       : `Step ${stepIdx + 1} of ${activeQuestions.length} · ${QUESTION_LABELS[currentQuestion]}`;
 
   return (
-    <div>
+    <div className="screener-flow">
       {/* Contextual Visual Banner for the Current Question */}
-      <section
+      <section className="screener-question-banner"
         style={{
           background: STEP_BACKGROUNDS[currentQuestion] || STEP_BACKGROUNDS.role,
           color: '#FFFFFF',

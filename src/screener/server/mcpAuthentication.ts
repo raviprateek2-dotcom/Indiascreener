@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { pool } from '../db/pool.js';
-import { hashMcpToken, MCP_TOKEN_PREFIX } from '../domain/mcpPolicy.js';
+import { takeMcpBurst } from '../cache/mcpRedis.js';
+import { hashMcpToken, MCP_TOKEN_PREFIX, type McpPrincipal } from '../domain/mcpPolicy.js';
 
 export async function requireMcpToken(req: Request, res: Response, next: NextFunction) {
   res.set('Cache-Control', 'no-store');
@@ -18,11 +19,21 @@ export async function requireMcpToken(req: Request, res: Response, next: NextFun
   }
 
   try {
-    const { rowCount } = await pool.query(
-      'SELECT 1 FROM mcp_tokens WHERE token_hash = $1 AND revoked_at IS NULL',
+    const { rows } = await pool.query<McpPrincipal>(
+      'SELECT t.id, t.user_id AS "userId", u.tier FROM mcp_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = $1 AND t.revoked_at IS NULL',
       [hashMcpToken(token)],
     );
-    if (rowCount !== 1) return unauthorized();
+    const principal = rows[0];
+    if (!principal) return unauthorized();
+    const retry = await takeMcpBurst(principal);
+    if (retry) {
+      return res.set('Retry-After', String(retry)).status(429).json({
+        jsonrpc: '2.0', id: null,
+        error: { code: -32029, message: 'MCP burst limit exceeded.', data: { retry_after_seconds: retry } },
+      });
+    }
+    res.locals.mcpPrincipal = principal;
+    Object.assign(req, { auth: { token, clientId: String(principal.id), scopes: ['mcp:read'], extra: { principal } } });
   } catch {
     return res.status(503).json({
       jsonrpc: '2.0', id: null,

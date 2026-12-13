@@ -66,3 +66,11 @@ Implemented in `src/screener/domain/screener4q.ts`:
 - **Active Question Badges:** Immediately below the mode bar, show the **2–3 answered questions** as crisp `Tag` pills (`1. Identify`, `2. When to Buy`, `4. When to Sell`, etc.).
 - **Progressive Disclosure Panel:** Collapsible **"Sizing & Exit Rules"** drawer (closed by default on mobile, 1-click toggle on desktop) containing the interactive `How much to buy` calculator and `When to sell` checklist—keeping the main Screener `DataTable` uncluttered.
 - **SEBI Non-Advisory Banner:** Always visible at the bottom of the decision drawer and page footer.
+
+## Guided web and MCP Preview
+
+- The four preset question mappings are shared with the API. After editing the domain source, run npm run screener:sync-profiles. The screener test gate detects drift.
+- The match denominator is the number of records in the screener view. Browsing is sorted on the server; the text refinement applies to the displayed slice. A daily return is displayed only from comparable exchange EOD bars for consecutive trading sessions.
+- MCP accepts stateless Streamable HTTP from modern clients and retains the legacy initialization and tool calls. Quotas fail closed when Redis is unavailable. The token drawer includes a Claude Desktop local bridge and direct Claude Code, Cursor and Gemini CLI instructions. Verify the versions you advertise on the intended endpoint. OAuth web connector sign-in still requires a trusted issuer and a tested authorization flow.
+- Search-Bar AI is disabled without AI_GATEWAY_API_KEY and comma-separated INDISCREENER_AI_MODELS. Configure and budget model access in the intended environment. The API sends bounded public facts to the approved model, then displays the original facts chosen by ID with their metadata. Eligible signed-in users have distinct daily AI limits of 3 or 30 depending on tier. A submitted model attempt consumes an AI credit even if the provider fails. MCP calls have separate quotas.
+- Filing text results require source-backed chunks in mcp_filing_chunks. Responses explicitly distinguish text excerpts from title-only matches. Indexed metadata does not establish text or transcript coverage.

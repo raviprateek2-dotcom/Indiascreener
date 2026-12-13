@@ -69,13 +69,9 @@ class CacheService {
     }
   }
 
-  async invalidateAll(): Promise<void> {
-    if (!this.isConnected || !this.client) return;
-    try {
-      await this.client.flushdb();
-    } catch {
-      // Graceful fallback
-    }
+  async runQuotaScript(script: string, keys: string[], args: (number | string)[]): Promise<unknown> {
+    if (!this.isConnected || !this.client) throw new Error('Quota storage unavailable');
+    return this.client.eval(script, keys.length, ...keys, ...args);
   }
 
   async checkRateLimit(

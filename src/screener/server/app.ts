@@ -12,6 +12,7 @@ import {
   rateLimiter,
 } from './middleware.js';
 import { companiesRouter } from './routes/companies.js';
+import { searchResearchRouter } from './routes/searchResearch.js';
 import { screenerRouter } from './routes/screener.js';
 import { watchlistsRouter } from './routes/watchlists.js';
 import { feedRouter } from './routes/feed.js';
@@ -53,6 +54,7 @@ export function createApp() {
   // Mount API V1 Routes
   app.use('/api/v1/companies', companiesRouter);
   app.use('/api/v1/screener', screenerRouter);
+  app.use('/api/v1/research-ai', searchResearchRouter);
   app.use('/api/v1/watchlists', watchlistsRouter);
   app.use('/api/v1/feed', feedRouter);
   app.use('/api/v1/export', exportRouter);

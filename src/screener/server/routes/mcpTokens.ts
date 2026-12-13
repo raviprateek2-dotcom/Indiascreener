@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
+import { getMcpUsage } from '../../cache/mcpRedis.js';
+import type { McpPrincipal } from '../../domain/mcpPolicy.js';
 import { pool } from '../../db/pool.js';
 import { hashMcpToken, MCP_TOKEN_PREFIX } from '../../domain/mcpPolicy.js';
 
-interface TokenRow {
-  id: number;
+interface TokenRow extends McpPrincipal {
   token_prefix: string;
   label: string;
   created_at: string;
@@ -22,14 +23,16 @@ mcpTokensRouter.use((req, res, next) => {
 
 mcpTokensRouter.get('/', async (req, res) => {
   const { rows } = await pool.query<TokenRow>(`
-    SELECT t.id, t.token_prefix, t.label, t.created_at::text AS created_at
-    FROM mcp_tokens t
+    SELECT t.id, t.token_prefix, t.label, t.created_at::text AS created_at, t.user_id AS "userId", u.tier
+    FROM mcp_tokens t JOIN users u ON u.id = t.user_id
     WHERE t.user_id = $1 AND t.revoked_at IS NULL
     ORDER BY t.id DESC
   `, [req.user!.id]);
-  return res.json({ tokens: rows.map(row => ({
-    id: row.id, label: row.label, prefix: row.token_prefix, createdAt: row.created_at, usage: null,
-  })) });
+  const tokens = await Promise.all(rows.map(async row => ({
+    id: row.id, label: row.label, prefix: row.token_prefix, createdAt: row.created_at,
+    usage: await getMcpUsage(row).catch(() => null),
+  })));
+  return res.json({ tokens });
 });
 
 mcpTokensRouter.post('/', async (req, res) => {

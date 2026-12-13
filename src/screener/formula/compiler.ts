@@ -136,7 +136,7 @@ export function compileFormulaToSQL(formula: string, options: CompileOptions = {
       ev_to_ebitda, peg_ratio, ttm_sales, ttm_net_profit, ttm_eps
     FROM mv_company_ttm_ratios
     WHERE ${whereClause}
-    ORDER BY ${sortCol} ${sortOrder} NULLS LAST
+    ORDER BY ${sortCol} ${sortOrder} NULLS LAST, symbol ASC
     LIMIT $${limitParamIdx} OFFSET $${offsetParamIdx};
   `;
 

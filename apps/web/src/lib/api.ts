@@ -57,10 +57,10 @@ export const api = {
   getFeed: (limit = 6) => fetchValidated(`/api/v1/feed?limit=${limit}`, z.array(FeedItemSchema)),
   getBulkDeals: () => fetchValidated('/api/v1/companies/intel/bulk-deals', z.array(BulkDealSchema)),
   getSavedScreens: () => fetchValidated('/api/v1/screener/prebuilt', z.array(SavedScreenSchema)),
-  runScreenQuery: (formula: string) =>
+  runScreenQuery: (formula: string, options?: { sortBy: string; sortOrder: "ASC" | "DESC"; includeDailyMove: boolean }) =>
     fetchValidated('/api/v1/screener/run', ScreenerQueryResponseSchema, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ formula, limit: 50 }),
+      body: JSON.stringify({ formula, limit: 50, ...options }),
     }),
 };

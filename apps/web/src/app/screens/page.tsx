@@ -9,11 +9,15 @@ import { useAppSettings } from '@/components/Providers';
 import { buildCsv, formatNumber } from '@/lib/format';
 import { relaxFormulaThreshold, validateFormulaSyntax } from '@/lib/screenerHelpers';
 import { Card, CardMotif, DataTable, EmptyState, ErrorState, Skeleton, Tag } from '@/components/Primitives';
+import { ConnectAi } from '@/components/ConnectAi';
+import { ResearchModelPicker } from '@/components/ResearchModelPicker';
+import { ScreenerReviewDrawer } from '@/components/ScreenerReviewDrawer';
 import { DeeperScreenPanel } from '@/components/DeeperScreenPanel';
 import { getScreenVisualTheme } from '@/lib/visualThemes';
 import {
   HNI_COUNTER_GUIDANCE,
   QUESTION_LABELS,
+  PRIMARY_SCREEN_FILTERS,
   SCREENER_4Q_PROFILES,
   calculatePositionSizing,
   evaluateScreenerRowSafety,
@@ -269,12 +273,16 @@ function ScreensInner() {
   );
   const [audienceMode, setAudienceMode] = useState<AudienceModeId>(initialMode);
   const [lastRole, setLastRole] = useState<AudienceModeId | null>(null);
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const reviewDialog = React.useRef<HTMLDialogElement>(null);
+  const [reviewRow, setReviewRow] = useState<React.ComponentProps<typeof ScreenerReviewDrawer>['row']>(null);
 
   React.useEffect(() => {
     try {
       const saved = localStorage.getItem('indiscreener_4q_role') as AudienceModeId | null;
       if (saved) setLastRole(saved);
       const tok = localStorage.getItem('indiscreener_token');
+      setSessionToken(tok);
       if (tok) {
         fetch('/api/v1/user/preferences', { headers: { Authorization: `Bearer ${tok}` } })
           .then((r) => (r.ok ? r.json() : null))
@@ -295,9 +303,10 @@ function ScreensInner() {
   const [metricQuery, setMetricQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortKey>('market_cap');
   const [portfolioInr, setPortfolioInr] = useState(500_000);
-  const [riskPct, setRiskPct] = useState(1.0);
-  const [stopPct, setStopPct] = useState(10);
-  const [maxCapPct, setMaxCapPct] = useState(5);
+  const [riskPct, setRiskPct] = useState(initialProfile.sizingDefaults.riskPerTradePct);
+  const [stopPct, setStopPct] = useState(initialProfile.sizingDefaults.defaultStopPct);
+  const [maxCapPct, setMaxCapPct] = useState(initialProfile.sizingDefaults.maxPositionPct);
+  const [allocationSleeve, setAllocationSleeve] = useState<'core' | 'satellite'>('core');
   const [copiedMcp, setCopiedMcp] = useState(false);
   const [showHniNote, setShowHniNote] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
@@ -312,11 +321,13 @@ function ScreensInner() {
   const currentQuestion: ScreenerQuestionId | 'REVIEW' =
     stepIdx < activeQuestions.length ? activeQuestions[stepIdx]! : 'REVIEW';
 
+  const sleeveCaps = activeProfile.sizingDefaults.allocationCaps;
+  const limitPct = sleeveCaps ? sleeveCaps[allocationSleeve] : activeProfile.sizingDefaults.maxPositionPct;
   const sizingPreview = calculatePositionSizing({
     portfolioValueInr: portfolioInr,
     riskPct,
     stopLossPct: stopPct,
-    maxPositionPct: maxCapPct,
+    maxPositionPct: Math.min(maxCapPct, limitPct),
     tranches: activeProfile.sizingDefaults.tranches,
   });
 
@@ -324,6 +335,7 @@ function ScreensInner() {
     const prof = SCREENER_4Q_PROFILES.find((p) => p.id === id);
     if (!prof) return;
     setAudienceMode(id);
+    setAllocationSleeve('core');
     setLastRole(id);
     try {
       localStorage.setItem('indiscreener_4q_role', id);
@@ -411,8 +423,8 @@ function ScreensInner() {
 
   const savedQ = useQuery({ queryKey: ['saved-screens'], queryFn: api.getSavedScreens });
   const runQ = useQuery({
-    queryKey: ['screen-run', urlFormula],
-    queryFn: () => api.runScreenQuery(urlFormula),
+    queryKey: ['screen-run', urlFormula, sortBy],
+    queryFn: () => api.runScreenQuery(urlFormula, { sortBy, sortOrder: sortBy === 'pe_ratio' ? 'ASC' : 'DESC', includeDailyMove: true }),
     retry: false,
   });
 
@@ -424,17 +436,8 @@ function ScreensInner() {
             r.name.toLowerCase().includes(cohortFilter.trim().toLowerCase()),
         )
       : [...(runQ.data?.results || [])];
-    return base.sort((a, b) => {
-      const av = Number(a[sortBy] ?? -Infinity);
-      const bv = Number(b[sortBy] ?? -Infinity);
-      if (sortBy === 'pe_ratio') {
-        const ap = Number.isFinite(av) && av > 0 ? av : Infinity;
-        const bp = Number.isFinite(bv) && bv > 0 ? bv : Infinity;
-        return ap - bp;
-      }
-      return (Number.isFinite(bv) ? bv : -Infinity) - (Number.isFinite(av) ? av : -Infinity);
-    });
-  }, [runQ.data, cohortFilter, sortBy]);
+    return base;
+  }, [runQ.data, cohortFilter]);
 
   const toggleCompareSymbol = (sym: string) => {
     setSelectedSymbols((prev) =>
@@ -504,7 +507,7 @@ function ScreensInner() {
                 First, tell us how you invest. We&apos;ll guide you one question at a time.
               </h1>
               <p style={{ margin: 0, fontSize: 15, color: '#E2E8F0', lineHeight: 1.55 }}>
-                Pick the profile closest to your experience level. Each workflow answers only the 3 questions you need—so you go from 4,972 NSE/BSE stocks to an actionable plan without noise.
+                Pick the profile closest to your experience level. Each workflow guides you through three decisions for screening NSE/BSE companies.
               </p>
             </div>
 
@@ -677,6 +680,9 @@ function ScreensInner() {
               >
                 Change Role
               </button>
+              <button type="button" className="btn btn-sm" onClick={() => { setReviewRow(null); reviewDialog.current?.showModal(); }}>Rules &amp; Sizing</button>
+              <ConnectAi sessionToken={sessionToken} />
+              <ResearchModelPicker target={runQ.data?.total ? { kind: "screen", formula: urlFormula } : null} />
             </div>
 
             {/* Stepper Progress Pills */}
@@ -749,7 +755,9 @@ function ScreensInner() {
               </button>
             )}
             <span className="mono" style={{ fontSize: 12, color: '#99F6E4' }}>
-              {runQ.data ? `${sortedResults.length} / ${runQ.data.total} matching stocks` : 'Loading matches...'}
+              {runQ.data ? (runQ.data.universeTotal !== undefined && runQ.data.total !== undefined
+                ? `${formatNumber(runQ.data.total, grouping, 0)} of ${formatNumber(runQ.data.universeTotal, grouping, 0)} stocks matched`
+                : `${formatNumber(runQ.data.total ?? sortedResults.length, grouping, 0)} stocks matched`) : 'Loading matches…'}
             </span>
           </div>
         </div>
@@ -809,24 +817,21 @@ function ScreensInner() {
                   <option value="current_price">Sort: Price</option>
                 </select>
                 <button type="button" className="btn-chip" onClick={() => setShowMoreFilters((v) => !v)}>
-                  {showMoreFilters ? '− Hide Formula Editor' : '+ Customize Formula'}
+                  {showMoreFilters ? 'Hide more filters' : '+ More Filters'}
                 </button>
               </div>
             </div>
 
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 6 }}>
               <span style={{ fontSize: 11.5, color: 'var(--muted)', fontWeight: 600 }}>Quick focus:</span>
-              {[
-                { label: 'Low Debt (D/E < 0.2)', clause: 'Debt to equity < 0.2' },
-                { label: 'Value Comfort (P/E < 25)', clause: 'Price to Earning < 25' },
-                { label: 'High ROCE (> 20%)', clause: 'Return on capital employed > 20' },
-              ].map((tweak) => (
+              {PRIMARY_SCREEN_FILTERS[audienceMode].map((tweak) => (
                 <button
                   key={tweak.label}
                   type="button"
                   className="btn-chip"
                   onClick={() => {
-                    const next = draft.includes(tweak.clause) ? draft : `${draft.trim()} AND ${tweak.clause}`;
+                    const clause = `(${tweak.clause})`;
+                    const next = draft.includes(clause) ? draft : draft.trim() ? `(${draft.trim()}) AND ${clause}` : clause;
                     setDraft(next);
                     router.push(`/screens?mode=${audienceMode}&step=${stepIdx}&formula=${encodeURIComponent(next)}`);
                   }}
@@ -915,6 +920,14 @@ function ScreensInner() {
           <Card>
             <strong style={{ fontSize: 16 }}>3. How Much to Buy · Bounded Position Sizing</strong>
             <p style={{ margin: '4px 0 12px', fontSize: 13, color: 'var(--muted)' }}>{activeProfile.sizingDefaults.guidance}</p>
+            {sleeveCaps && <label>Allocation <select value={allocationSleeve} onChange={(e) => {
+              const sleeve = e.target.value === 'satellite' ? 'satellite' : 'core';
+              setAllocationSleeve(sleeve);
+              setMaxCapPct(sleeveCaps[sleeve]);
+            }}>
+              <option value="core">Core (max {sleeveCaps.core}%)</option>
+              <option value="satellite">Satellite (max {sleeveCaps.satellite}%)</option>
+            </select></label>}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12 }}>
               <label style={{ fontSize: 12 }}>
                 Portfolio Value (₹)
@@ -922,7 +935,7 @@ function ScreensInner() {
               </label>
               <label style={{ fontSize: 12 }}>
                 Max Position Cap (%)
-                <input type="number" min={1} max={25} step={0.5} value={maxCapPct} onChange={(e) => setMaxCapPct(Number(e.target.value) || 1)} style={{ width: '100%', height: 36, padding: '0 10px', marginTop: 4, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)' }} />
+                <input type="number" min={1} max={limitPct} step={0.5} value={maxCapPct} onChange={(e) => setMaxCapPct(Number(e.target.value) || 1)} style={{ width: '100%', height: 36, padding: '0 10px', marginTop: 4, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)' }} />
               </label>
               <label style={{ fontSize: 12 }}>
                 Risk Budget (%)
@@ -1031,7 +1044,7 @@ function ScreensInner() {
         <section>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
             <h2 className="serif-title" style={{ fontSize: 20, margin: 0 }}>
-              Matching Equities ({sortedResults.length})
+              Matching Equities ({sortedResults.length} shown)
             </h2>
             {selectedSymbols.length >= 2 && (
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -1049,9 +1062,9 @@ function ScreensInner() {
             <ErrorState title="Query Error" message={runQ.error.message} onRetry={() => runQ.refetch()} />
           ) : !runQ.data || sortedResults.length === 0 ? (
             <EmptyState
-              title="No equities matched"
-              message="Your formula returned zero matches. Relax a numeric threshold or switch audience mode."
-              action={<button type="button" className="btn btn-primary" onClick={relaxFormula}>Relax threshold automatically</button>}
+              title={cohortFilter.trim() && runQ.data?.results.length ? "No displayed equities match this search" : "No equities matched"}
+              message={cohortFilter.trim() && runQ.data?.results.length ? "Clear the search to see the formula results." : "Your formula returned zero matches. Relax a numeric threshold or switch audience mode."}
+              action={<button type="button" className="btn btn-primary" onClick={cohortFilter.trim() && runQ.data?.results.length ? () => setCohortFilter('') : relaxFormula}>{cohortFilter.trim() && runQ.data?.results.length ? 'Clear search' : 'Relax threshold automatically'}</button>}
             />
           ) : (
             <>
@@ -1070,89 +1083,76 @@ function ScreensInner() {
                 data={sortedResults}
                 columns={[
                   {
-                    header: 'Compare',
-                    accessorKey: 'symbol',
-                    cell: (i) => {
-                      const sym = String(i.getValue());
-                      const checked = selectedSymbols.includes(sym);
-                      return (
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          disabled={!checked && selectedSymbols.length >= 4}
-                          aria-label={`Select ${sym} for comparison`}
-                          onChange={() => toggleCompareSymbol(sym)}
-                        />
-                      );
-                    },
-                  },
-                  {
                     header: 'Company',
                     accessorKey: 'symbol',
                     cell: (i) => {
-                      const row = i.row.original as Record<string, any>;
-                      return (
-                        <div>
-                          <Link href={`/company/${String(i.getValue())}`} className="mono" style={{ fontWeight: 700 }}>
-                            {String(i.getValue())}
-                          </Link>
-                          <div style={{ fontSize: 11, color: 'var(--muted)' }}>{row.name}</div>
-                        </div>
-                      );
+                      const symbol = String(i.getValue());
+                      const selected = selectedSymbols.includes(symbol);
+                      return <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <input type="checkbox" checked={selected} disabled={!selected && selectedSymbols.length >= 4}
+                          aria-label={`Select ${symbol} for comparison`} onChange={() => toggleCompareSymbol(symbol)} />
+                        <div><Link href={`/company/${encodeURIComponent(symbol)}`} className="mono">{symbol}</Link>
+                          <div style={{ fontSize: 11, color: 'var(--muted)' }}>{i.row.original.name}</div></div>
+                      </div>;
                     },
                   },
                   {
-                    header: 'Price ₹',
+                    header: 'Price / 1D',
                     accessorKey: 'current_price',
-                    cell: (i) => <div className="mono num" style={{ textAlign: 'right' }}>{formatNumber(i.getValue() as number, grouping, 2)}</div>,
-                  },
-                  {
-                    header: 'P/E',
-                    accessorKey: 'pe_ratio',
                     cell: (i) => {
-                      const safety = evaluateScreenerRowSafety(i.row.original as Record<string, any>);
-                      return (
-                        <div className="mono num" style={{ textAlign: 'right', color: safety.isNegativeOrNullPe ? 'var(--muted)' : undefined }}>
-                          {safety.isNegativeOrNullPe ? 'N/M' : formatNumber(Number(i.getValue()), grouping, 2)}
-                        </div>
-                      );
+                      const row = i.row.original;
+                      const move = row.daily_change_pct;
+                      const change = typeof move === 'number' && Number.isFinite(move)
+                        ? `${move > 0 ? '+' : ''}${formatNumber(move, grouping)}%` : '—';
+                      return <div className="mono num" title={row.price_date ?? undefined}>
+                        {formatNumber(i.getValue() as number | string | null, grouping)} <span aria-label={`1-day change ${change}`}>{change}</span>
+                      </div>;
                     },
                   },
                   {
-                    header: 'ROCE %',
+                    header: audienceMode === 'mature_trader' ? 'Market cap ₹Cr' : 'P/E',
+                    accessorKey: 'pe_ratio',
+                    cell: (i) => <span className="mono num">{audienceMode === 'mature_trader'
+                      ? formatNumber(i.row.original.market_cap, grouping, 0)
+                      : evaluateScreenerRowSafety(i.row.original).isNegativeOrNullPe ? '—' : formatNumber(i.row.original.pe_ratio, grouping)}</span>,
+                  },
+                  {
+                    header: audienceMode === 'mature_trader' ? 'Profit growth 3Y (%)' : 'ROCE / ROE (%)',
                     accessorKey: 'roce',
                     cell: (i) => {
-                      const safety = evaluateScreenerRowSafety(i.row.original as Record<string, any>);
-                      return (
-                        <div className="mono num" style={{ textAlign: 'right', color: safety.isLender ? 'var(--muted)' : undefined }}>
-                          {safety.roceDisplay}
-                        </div>
-                      );
+                      const row = i.row.original;
+                      const safety = evaluateScreenerRowSafety(row);
+                      return <span className="mono num">{audienceMode === 'mature_trader'
+                        ? formatNumber(row.profit_growth_3yr, grouping)
+                        : safety.isLender ? `ROE ${formatNumber(row.roe, grouping)}` : formatNumber(row.roce, grouping)}</span>;
                     },
                   },
                   {
-                    header: 'Suggested Cap',
+                    header: 'Illustrative Cap',
                     accessorKey: 'market_cap',
-                    cell: () => (
-                      <div className="mono num" style={{ textAlign: 'right' }}>
-                        {activeQuestions.includes('HOW_MUCH') ? `≤ ${sizingPreview.allocationPctOfPortfolio}%` : '—'}
-                      </div>
-                    ),
+                    cell: () => <span className="mono num">{activeQuestions.includes('HOW_MUCH') ? `≤ ${sizingPreview.allocationPctOfPortfolio}%` : '—'}</span>,
                   },
                   {
                     header: 'Exit / Watch Rule',
                     accessorKey: 'sector',
-                    cell: () => (
-                      <span style={{ fontSize: 11, color: 'var(--text-secondary)' }} title={primaryExitRule}>
-                        {primaryExitRule.slice(0, 48)}…
-                      </span>
-                    ),
+                    cell: () => <span title={primaryExitRule}>{primaryExitRule.length > 48 ? primaryExitRule.slice(0, 48) + '…' : primaryExitRule}</span>,
+                  },
+                  {
+                    header: 'Inspect',
+                    accessorKey: 'name',
+                    cell: (i) => <button type="button" className="btn btn-sm" aria-label={`Inspect ${i.row.original.symbol}`} onClick={() => {
+                      setReviewRow(i.row.original as React.ComponentProps<typeof ScreenerReviewDrawer>['row']);
+                      reviewDialog.current?.showModal();
+                    }}>Inspect</button>,
                   },
                 ]}
               />
             </>
           )}
         </section>
+
+        <ScreenerReviewDrawer dialog={reviewDialog} row={reviewRow} profile={activeProfile} sizing={sizingPreview}
+          grouping={grouping} prompt={mcpPromptText} onClose={() => setReviewRow(null)} />
 
         <div style={{ fontSize: 11, color: 'var(--muted)', paddingTop: 8, borderTop: '1px solid var(--border)' }}>
           <strong>{HNI_COUNTER_GUIDANCE.segment}:</strong> {HNI_COUNTER_GUIDANCE.message} Analytical &amp; educational rules only — not personalized investment advice under SEBI (RA) Regulations, 2014.

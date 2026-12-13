@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { compileFormulaToSQL } from '../../src/screener/formula/compiler.js';
 import {
   HNI_COUNTER_GUIDANCE,
+  PRIMARY_SCREEN_FILTERS,
   SCREENER_4Q_PROFILES,
   calculatePositionSizing,
   evaluateScreenerRowSafety,
@@ -14,6 +15,9 @@ describe('4-Question Screener Profiles & Guardrails', () => {
       expect(profile.questionsAnswered.length).toBeGreaterThanOrEqual(2);
       expect(profile.questionsAnswered.length).toBeLessThanOrEqual(3);
       expect(profile.exitRules.length).toBeGreaterThan(0);
+      const filters = PRIMARY_SCREEN_FILTERS[profile.id];
+      expect(filters).toHaveLength(4);
+      for (const filter of filters) expect(() => compileFormulaToSQL('(' + profile.defaultFormula + ') AND (' + filter.clause + ')')).not.toThrow();
       const compiled = compileFormulaToSQL(profile.defaultFormula);
       expect(compiled.sql).toContain('FROM mv_company_ttm_ratios');
     }

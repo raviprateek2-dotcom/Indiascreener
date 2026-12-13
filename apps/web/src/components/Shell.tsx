@@ -198,7 +198,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 padding: '2px 7px',
                 borderRadius: 999,
                 background: marketOpenNow ? 'rgba(21, 128, 61, 0.25)' : 'rgba(148, 163, 184, 0.16)',
-                color: marketOpenNow ? '#4ADE80' : '#CBD5E1',
+                color: marketOpenNow ? '#86EFAC' : '#F1F5F9',
                 border: marketOpenNow ? '1px solid rgba(74, 222, 128, 0.45)' : '1px solid rgba(148, 163, 184, 0.28)',
               }}
             >

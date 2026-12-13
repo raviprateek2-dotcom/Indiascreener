@@ -46,8 +46,8 @@ async function fetchValidated<T>(path: string, schema: z.ZodType<T>, init?: Requ
 
 export const api = {
   getStatus: () => fetchValidated('/api/v1/status', StatusResponseSchema),
-  searchCompanies: (q: string) =>
-    fetchValidated(`/api/v1/companies/search?q=${encodeURIComponent(q)}`, z.array(CompanySearchItemSchema)),
+  searchCompanies: (q: string, signal?: AbortSignal) =>
+    fetchValidated(`/api/v1/companies/search?q=${encodeURIComponent(q)}`, z.array(CompanySearchItemSchema), signal ? { signal } : undefined),
   getMarketOverview: () => fetchValidated('/api/v1/companies/market/indices', MarketIndicesResponseSchema),
   getSectors: () => fetchValidated('/api/v1/companies/sectors/all', z.array(SectorSummarySchema)),
   getDirectory: (params: URLSearchParams) =>

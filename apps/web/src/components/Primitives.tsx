@@ -533,17 +533,22 @@ export function SearchBox({
       return;
     }
     const normalized = normalizeSearchQuery(trimmed);
+    const request = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const items = await api.searchCompanies(normalized);
+        const items = await api.searchCompanies(normalized, request.signal);
+        if (request.signal.aborted) return;
         setResults(items);
         setOpen(true);
         setActiveIndex(-1);
       } catch {
-        setResults([]);
+        if (!request.signal.aborted) setResults([]);
       }
     }, 150);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      request.abort();
+    };
   }, [query]);
 
   const trimmed = query.trim();

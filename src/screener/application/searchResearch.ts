@@ -67,13 +67,19 @@ export async function collectResearchFacts(target: Target): Promise<ResearchFact
   return facts;
 }
 
+export class ResearchModelHttpError extends Error {
+  constructor(readonly status: number) {
+    super('Research model unavailable');
+  }
+}
+
 const Selection = z.strictObject({ factIds: z.array(z.string()).min(1).max(5) });
 const Completion = z.object({ choices: z.array(z.object({ message: z.object({ content: z.string() }) })).min(1) });
 
 export async function selectResearchFacts(model: string, facts: readonly ResearchFact[], fetcher = fetch) {
   const response = await fetcher('https://ai-gateway.vercel.sh/v1/chat/completions', {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.AI_GATEWAY_API_KEY },
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.AI_GATEWAY_API_KEY?.trim() },
     body: JSON.stringify({
       model, max_tokens: 256,
       messages: [
@@ -87,7 +93,7 @@ export async function selectResearchFacts(model: string, facts: readonly Researc
       } },
     }),
   });
-  if (!response.ok) throw Error('Research model unavailable');
+  if (!response.ok) throw new ResearchModelHttpError(response.status);
   const completion = Completion.parse(await response.json());
   const { factIds } = Selection.parse(JSON.parse(completion.choices[0]!.message.content));
   const byId = new Map(facts.map(fact => [fact.id, fact]));

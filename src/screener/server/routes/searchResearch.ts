@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { pool } from '../../db/pool.js';
 import { cache } from '../../cache/redis.js';
 import { mcpPeriods } from '../../domain/mcpPolicy.js';
-import { collectResearchFacts, configuredResearchModels, ResearchTarget, selectResearchFacts } from '../../application/searchResearch.js';
+import { collectResearchFacts, configuredResearchModels, ResearchModelHttpError, ResearchTarget, selectResearchFacts } from '../../application/searchResearch.js';
+import { logStructuredJson } from '../middleware.js';
 
 const Analyze = z.object({ target: ResearchTarget, model: z.string().min(1).max(120), requestId: z.uuid() });
 export const searchResearchRouter = Router();
@@ -46,7 +47,11 @@ searchResearchRouter.post('/analyze', async (req, res) => {
     try {
       const selected = await selectResearchFacts(model, facts);
       return res.json({ model, facts: selected, credits: { used: charge, limit } });
-    } catch {
+    } catch (error) {
+      const failure = error instanceof ResearchModelHttpError
+        ? { providerStatus: error.status }
+        : { reason: error instanceof TypeError ? 'transport' : 'unusable_completion' };
+      logStructuredJson('warn', 'research_model_failed', { model, ...failure });
       return res.status(502).json({ error: 'The model could not finish. Search and the screener are still available.', credits: { used: charge, limit } });
     }
   } catch {

@@ -24,3 +24,12 @@ it('returns the original evidence and rejects invented or duplicate fact IDs', a
   await expect(selectResearchFacts('fixture/model', [fact], fakeProvider(['F99']))).rejects.toThrow('Invalid evidence selection');
   await expect(selectResearchFacts('fixture/model', [fact], fakeProvider(['F1', 'F1']))).rejects.toThrow('Invalid evidence selection');
 });
+
+it('normalizes the Gateway credential and preserves upstream HTTP status for logs', async () => {
+  vi.stubEnv('AI_GATEWAY_API_KEY', 'test-only\r\n');
+  const fakeProvider = vi.fn(async (_url: Parameters<typeof fetch>[0], options?: RequestInit) => {
+    expect(new Headers(options?.headers).get('Authorization')).toBe('Bearer test-only');
+    return new Response(null, { status: 403 });
+  });
+  await expect(selectResearchFacts('fixture/model', [fact], fakeProvider)).rejects.toMatchObject({ status: 403 });
+});

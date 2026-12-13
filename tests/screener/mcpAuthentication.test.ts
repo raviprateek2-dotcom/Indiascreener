@@ -2,17 +2,20 @@ import { once } from 'node:events';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { pool } from '../../src/screener/db/pool.js';
 import { hashMcpToken } from '../../src/screener/domain/mcpPolicy.js';
 import { createApp } from '../../src/screener/server/app.js';
 
-const { query } = vi.hoisted(() => ({ query: vi.fn() }));
-vi.mock('../../src/screener/db/pool.js', () => ({ pool: { query } }));
+const authPool: { query(sql: string, params: unknown[]): Promise<{ rowCount: number | null }> } = pool;
+const watchQuery = () => vi.spyOn(authPool, 'query');
+let query: ReturnType<typeof watchQuery>;
 
 const token = 'indis_mcp_' + 'a'.repeat(43);
 let server: Server;
 let baseUrl: string;
 
 beforeAll(async () => {
+  query = watchQuery();
   server = createApp().listen(0, '127.0.0.1');
   await once(server, 'listening');
   baseUrl = 'http://127.0.0.1:' + (server.address() as AddressInfo).port;
@@ -22,6 +25,7 @@ afterAll(async () => {
   const closed = once(server, 'close');
   server.close();
   await closed;
+  query.mockRestore();
 });
 
 function list(authorization?: string, body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })) {
@@ -58,5 +62,22 @@ describe('Screener MCP HTTP authentication', () => {
     expect((await list('Bearer ' + token)).status).toBe(503);
     const privateRoute = await fetch(baseUrl + '/api/v1/user/mcp-tokens', { headers: { Authorization: 'Bearer ' + token } });
     expect(privateRoute.status).toBe(403);
+  });
+
+  it('does not create an account when deployment signing is unavailable', async () => {
+    query.mockClear();
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('JWT_SECRET', '');
+    try {
+      const response = await fetch(baseUrl + '/api/v1/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'mcp-signing-test@example.com', password: 'fixture-password' }),
+      });
+      expect(response.status).toBe(500);
+      expect(query).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

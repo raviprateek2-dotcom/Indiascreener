@@ -484,6 +484,7 @@ main .utility-link:hover { opacity: 0.85; }
 .screener-drill-down.section-gap { animation: none; }
 .screener-flow { --border-strong: #64748B; }
 .screener-question-banner :focus-visible { outline-color: #FFFFFF; }
+.screener-match-count { min-inline-size: min(28ch, 100%); font-size: 12px; color: #99F6E4; }
 
 @keyframes sectionFadeIn {
   from { opacity: 0; transform: translateY(6px); }

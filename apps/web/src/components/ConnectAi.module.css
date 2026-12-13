@@ -17,6 +17,7 @@
 
 .panel::backdrop { background: rgb(0 0 0 / 60%); }
 .panel :focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+.panel a { color: inherit; text-decoration: underline; }
 .panel h2, .panel h3, .panel h4 { margin: 0; }
 .panel section { margin-block: 1.25rem; }
 

@@ -1,15 +1,10 @@
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
-import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cache } from '../../src/screener/cache/redis.js';
 import { pool } from '../../src/screener/db/pool.js';
 import { createApp } from '../../src/screener/server/app.js';
-
-vi.mock('jose', async importOriginal => {
-  const library = await importOriginal<typeof import('jose')>();
-  return { ...library, createRemoteJWKSet: vi.fn() };
-});
 
 const issuer = 'https://indiscreener-test.authkit.app';
 const resource = 'https://indiscreener-preview.example.com/mcp';
@@ -80,11 +75,11 @@ it('accepts a signed scoped token only for its configured MCP audience and expli
   configure('preview');
   const { privateKey, publicKey } = await generateKeyPair('RS256', { extractable: true });
   const key = { ...await exportJWK(publicKey), alg: 'RS256', kid: 'fixture' };
-  const { createRemoteJWKSet } = await import('jose');
-  const readKey = createLocalJWKSet({ keys: [key] });
-  vi.mocked(createRemoteJWKSet).mockReturnValue(Object.assign((...args: Parameters<typeof readKey>) => readKey(...args), {
-    coolingDown: false, fresh: true, reloading: false, async reload() {}, jwks: () => ({ keys: [key] }),
-  }));
+  const fetchKeys = vi.fn(async (url: string | URL | Request) => {
+    expect(String(url)).toBe(jwks);
+    return Response.json({ keys: [key] });
+  });
+  vi.stubGlobal('fetch', fetchKeys);
   const query = vi.spyOn(testPool, 'query').mockResolvedValue({ rows: [{ id: 42, tier: 'FREE' }] });
   const quota = vi.spyOn(cache, 'runQuotaScript').mockResolvedValue(0);
   function signed(options: { audience?: string; tokenIssuer?: string; user?: string; scope?: string; expires?: string; agent?: boolean } = {}) {
@@ -108,6 +103,7 @@ it('accepts a signed scoped token only for its configured MCP audience and expli
     const catalog = await accepted.json() as { result: { tools: unknown[] } };
     expect(catalog.result.tools).toHaveLength(11);
     expect(query).toHaveBeenCalledWith('SELECT id, tier FROM users WHERE id = $1', [42]);
+    expect(fetchKeys).toHaveBeenCalledTimes(1);
     expect(quota.mock.calls[0]?.[1][0]).toMatch(/^mcp:rl:burst:oauth:[a-f0-9]{64}:/);
     const privateResponse = await browserFetch(url + '/api/v1/user/export-data', { headers: { Authorization: 'Bearer ' + token } });
     expect(privateResponse.status).toBe(401);

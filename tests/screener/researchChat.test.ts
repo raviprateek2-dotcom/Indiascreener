@@ -103,7 +103,7 @@ describe('Conversational Research Planner & Evidence Engine', () => {
       return {
         ok: true,
         tool,
-        data: { annual_statements: [{ fiscal_year: 2026, period_end: '2026-03-31', sales: 348615, operating_profit: 110000, interest: 140000, source: 'BSE_XBRL' }] },
+        data: { statements: [{ fiscal_year: 2026, period_end: '2026-03-31', sales: 348615, operating_profit: 110000, interest: 140000, source: 'BSE_XBRL' }] },
         provenance: {
           as_of_date: '2026-03-31',
           fiscal_basis: 'FY',

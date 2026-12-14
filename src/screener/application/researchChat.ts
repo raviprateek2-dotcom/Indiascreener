@@ -305,7 +305,7 @@ export function resolvePeriodAndBasis(
   if (/\broe\b|return on equity/i.test(q)) metrics.push('roe');
   if (/\broce\b|return on capital/i.test(q)) metrics.push('roce');
   if (/\b(valuation|p\/e|pe|p\/b|pb|price|multiple|ev\/ebitda|market cap)\b/i.test(q)) metrics.push('valuation');
-  if (/\b(net interest margin|nim)\b/i.test(q)) metrics.push('nim');
+  if (/\b(net interest margins?|nim)\b/i.test(q)) metrics.push('nim');
   if (/\b(margin|opm|operating profit)\b/i.test(q)) metrics.push('margins');
   if (/\b(growth|cagr|revenue|sales|profit)\b/i.test(q)) metrics.push('growth');
   if (/\b(debt|leverage|borrowing|interest coverage)\b/i.test(q)) metrics.push('debt');
@@ -361,12 +361,14 @@ async function gatherEvidenceAndVisuals(
         const fin = await executeMcpTool('get_financial_statements', {
           symbol: entity.symbol,
           basis,
+          statement: 'pl',
           years: Math.max(period.years, 5),
         });
         if (fin.ok && fin.data && typeof fin.data === 'object') {
-          const d = fin.data as { annual_statements?: Array<Record<string, unknown>> };
-          if (Array.isArray(d.annual_statements)) {
-            financialsBySym.set(entity.symbol, d.annual_statements);
+          const d = fin.data as { statements?: Array<Record<string, unknown>>; annual_statements?: Array<Record<string, unknown>> };
+          const rows = d.statements ?? d.annual_statements;
+          if (Array.isArray(rows)) {
+            financialsBySym.set(entity.symbol, rows);
             finProvenance.set(entity.symbol, fin.provenance);
           }
         }
@@ -375,9 +377,10 @@ async function gatherEvidenceAndVisuals(
       if (period.kind === 'MULTI_YEAR' || metrics.includes('roe') || metrics.includes('roce') || metrics.includes('margins')) {
         const rt = await executeMcpTool('get_ratio_trends', { symbol: entity.symbol, years: period.years });
         if (rt.ok && rt.data && typeof rt.data === 'object') {
-          const d = rt.data as { annual_ratios?: Array<Record<string, unknown>> };
-          if (Array.isArray(d.annual_ratios)) {
-            ratiosBySym.set(entity.symbol, d.annual_ratios);
+          const d = rt.data as { ratios?: Array<Record<string, unknown>>; annual_ratios?: Array<Record<string, unknown>> };
+          const rows = d.ratios ?? d.annual_ratios;
+          if (Array.isArray(rows)) {
+            ratiosBySym.set(entity.symbol, rows);
             ratioProvenance.set(entity.symbol, rt.provenance);
           }
         }
@@ -543,7 +546,13 @@ async function gatherEvidenceAndVisuals(
       const prov = ratioProvenance.get(ent.symbol);
       const map = new Map<string, { val: number | null; eid: string | null }>();
       for (const r of rows) {
-        const fy = r.fiscal_year ? `FY${r.fiscal_year}` : null;
+        const fy = r.fiscal_year
+          ? `FY${r.fiscal_year}`
+          : typeof r.period_end === 'string' && r.period_end.length >= 4
+            ? `FY${r.period_end.slice(0, 4)}`
+            : typeof r.period_name === 'string'
+              ? r.period_name
+              : null;
         if (!fy) continue;
         allYears.add(fy);
         const raw = r[chartMetric.key];

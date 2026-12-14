@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseIndianApiPayload } from '../../src/screener/ingestion/indianApiSync.js';
+import { parseIndianApiPayload, verifyIndianApiIdentity } from '../../src/screener/ingestion/indianApiSync.js';
 
 describe('IndianAPI payload parser', () => {
   it('parses INC/BAL/CAS financial maps, shareholding split, and recentNews', () => {
@@ -92,5 +92,39 @@ describe('IndianAPI payload parser', () => {
     const parsed = parseIndianApiPayload({ financials: [statement, { ...statement, Unit: 'million' }] });
     expect(parsed.annuals[0]).toMatchObject({ writableBasis: 'standalone', periodProfit: 35, netProfit: 30 });
     expect(parsed.annuals[1]!.writableBasis).toBeNull();
+  });
+
+  it('validates NSE, BSE-only, and ISIN identity and rejects mismatches', () => {
+    expect(() =>
+      verifyIndianApiIdentity(
+        { nse_symbol: 'TCS', bse_code: '532540', isin: 'INE467B01029' },
+        'TCS',
+        { companyProfile: { exchangeCodeNse: 'TCS', exchangeCodeBse: '532540', isInId: 'INE467B01029' } },
+      ),
+    ).not.toThrow();
+
+    expect(() =>
+      verifyIndianApiIdentity(
+        { nse_symbol: null, bse_code: '506854', isin: 'INE639B01023' },
+        'TANFACIND',
+        { companyProfile: { exchangeCodeNse: null, exchangeCodeBse: '506854', isInId: 'INE639B01023' } },
+      ),
+    ).not.toThrow();
+
+    expect(() =>
+      verifyIndianApiIdentity(
+        { nse_symbol: null, bse_code: '506854', isin: 'INE639B01023' },
+        'TANFACIND',
+        { companyProfile: { exchangeCodeNse: null, exchangeCodeBse: '999999', isInId: 'INE639B01023' } },
+      ),
+    ).toThrow(/BSE code/);
+
+    expect(() =>
+      verifyIndianApiIdentity(
+        { nse_symbol: 'TCS', bse_code: '532540', isin: 'INE467B01029' },
+        'TCS',
+        { companyProfile: { exchangeCodeNse: 'TCS', isInId: 'INE000000000' } },
+      ),
+    ).toThrow(/ISIN/);
   });
 });

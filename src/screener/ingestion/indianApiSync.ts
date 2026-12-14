@@ -403,6 +403,37 @@ const INDIAN_API_SYMBOL_ALIASES: Record<string, string> = {
   ZOMATO: 'ETERNAL',
 };
 
+export function verifyIndianApiIdentity(
+  company: { nse_symbol: string | null; bse_code: string | null; isin: string | null },
+  apiSym: string,
+  payload: Record<string, unknown>,
+): void {
+  const profile = (payload.companyProfile && typeof payload.companyProfile === 'object'
+    ? payload.companyProfile
+    : null) as Record<string, unknown> | null;
+  const providerNse = profile ? String(profile.exchangeCodeNse ?? '').trim().toUpperCase() : '';
+  const providerBse = profile ? String(profile.exchangeCodeBse ?? '').trim() : '';
+  const providerIsin = profile ? String(profile.isInId ?? profile.isin ?? '').trim().toUpperCase() : '';
+  const expectedNse = company.nse_symbol ? company.nse_symbol.trim().toUpperCase() : '';
+  const expectedBse = company.bse_code ? company.bse_code.trim() : '';
+  const expectedIsin = company.isin ? company.isin.trim().toUpperCase() : '';
+
+  if (expectedNse) {
+    if (providerNse !== apiSym && providerNse !== expectedNse) {
+      throw new Error('IndianAPI did not confirm the requested NSE symbol.');
+    }
+  } else if (expectedBse) {
+    if (providerBse !== expectedBse) {
+      throw new Error('IndianAPI did not confirm the requested BSE code.');
+    }
+  } else {
+    throw new Error('Company has neither NSE symbol nor BSE code for identity verification.');
+  }
+  if (expectedIsin && providerIsin && providerIsin !== expectedIsin) {
+    throw new Error('IndianAPI ISIN did not match company ISIN.');
+  }
+}
+
 export async function syncCompanyFromIndianApi(
   symbol: string,
   options: { probeOnly?: boolean; skipMvRefresh?: boolean } = {},
@@ -414,8 +445,17 @@ export async function syncCompanyFromIndianApi(
 
   const cleanSym = symbol.trim().toUpperCase();
   const apiSym = INDIAN_API_SYMBOL_ALIASES[cleanSym] || cleanSym;
-  const compRes = await pool.query<{ id: number; symbol: string; about: string | null; industry: string; sector: string }>(
-    `SELECT id, symbol, about, industry, sector FROM companies WHERE symbol = $1`,
+  const compRes = await pool.query<{
+    id: number;
+    symbol: string;
+    about: string | null;
+    industry: string;
+    sector: string;
+    nse_symbol: string | null;
+    bse_code: string | null;
+    isin: string | null;
+  }>(
+    `SELECT id, symbol, about, industry, sector, nse_symbol, bse_code, isin FROM companies WHERE symbol = $1`,
     [cleanSym],
   );
   if (compRes.rows.length === 0) {
@@ -438,10 +478,7 @@ export async function syncCompanyFromIndianApi(
     throw new Error('IndianAPI did not return company data.');
   }
   const payload = result as Record<string, unknown>;
-  const profile = payload.companyProfile;
-  const providerSymbol = profile && typeof profile === 'object' && 'exchangeCodeNse' in profile
-    ? String(profile.exchangeCodeNse ?? '').trim().toUpperCase() : '';
-  if (providerSymbol !== apiSym) throw new Error('IndianAPI did not confirm the requested NSE symbol.');
+  verifyIndianApiIdentity(company, apiSym, payload);
   const topKeys = Object.keys(payload);
   const parsed = parseIndianApiPayload(payload);
 
@@ -495,7 +532,7 @@ export async function syncCompanyFromIndianApi(
            website = CASE WHEN website IS NULL OR website = '' THEN COALESCE($5, website) ELSE website END,
            bse_code = COALESCE(NULLIF(bse_code, ''), $6, bse_code),
            nse_symbol = COALESCE(NULLIF(nse_symbol, ''), $7, nse_symbol),
-           current_price = CASE WHEN $8::numeric > 0 THEN $8::numeric ELSE current_price END,
+           current_price = CASE WHEN (current_price IS NULL OR current_price <= 0) AND $8::numeric > 0 THEN $8::numeric ELSE current_price END,
            high_52w = CASE WHEN $9::numeric > 0 THEN GREATEST(high_52w, $9::numeric) ELSE high_52w END,
            low_52w = CASE WHEN $10::numeric > 0 AND (low_52w <= 0 OR $10::numeric < low_52w) THEN $10::numeric ELSE low_52w END,
            market_cap = CASE WHEN $11::numeric > 0 AND (market_cap IS NULL OR market_cap <= 0) THEN $11::numeric ELSE market_cap END,
@@ -638,20 +675,25 @@ export async function syncCompanyFromIndianApi(
   let documentsInserted = 0;
   // Remove any previously inserted relative-path URLs that cannot resolve externally
   await pool.query(`DELETE FROM documents_and_filings WHERE company_id = $1 AND url NOT LIKE 'http%'`, [company.id]);
-  for (const n of parsed.news) {
-    if (!n.url || !/^https?:\/\//i.test(n.url)) continue;
-    const cat = /result|q[1-4]|quarter|earnings|profit|revenue/i.test(n.title)
-      ? 'EARNINGS'
-      : /dividend|split|bonus|buyback|board|agm|merger|acquir/i.test(n.title)
-        ? 'CORPORATE_ACTION'
-        : 'MARKET';
-    const ins = await pool.query(
-      `INSERT INTO market_news (company_id, symbol, category, title, source_name, published_at, url)
-       VALUES ($1, $2, $3, $4, 'INDIAN_API', $5::date, $6)
-       ON CONFLICT (url) DO NOTHING`,
-      [company.id, cleanSym, cat, n.title.slice(0, 290), n.date, n.url],
-    );
-    if ((ins.rowCount ?? 0) > 0) documentsInserted++;
+  const hasMarketNews = Boolean(
+    (await pool.query<{ ok: boolean }>(`SELECT to_regclass('public.market_news') IS NOT NULL AS ok`)).rows[0]?.ok,
+  );
+  if (hasMarketNews) {
+    for (const n of parsed.news) {
+      if (!n.url || !/^https?:\/\//i.test(n.url)) continue;
+      const cat = /result|q[1-4]|quarter|earnings|profit|revenue/i.test(n.title)
+        ? 'EARNINGS'
+        : /dividend|split|bonus|buyback|board|agm|merger|acquir/i.test(n.title)
+          ? 'CORPORATE_ACTION'
+          : 'MARKET';
+      const ins = await pool.query(
+        `INSERT INTO market_news (company_id, symbol, category, title, source_name, published_at, url)
+         VALUES ($1, $2, $3, $4, 'INDIAN_API', $5::date, $6)
+         ON CONFLICT (url) DO NOTHING`,
+        [company.id, cleanSym, cat, n.title.slice(0, 290), n.date, n.url],
+      );
+      if ((ins.rowCount ?? 0) > 0) documentsInserted++;
+    }
   }
 
   let corporateActionsUpserted = 0;

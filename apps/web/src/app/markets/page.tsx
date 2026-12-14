@@ -21,6 +21,26 @@ export default function MarketsPage() {
   const [selectedIndex, setSelectedIndex] = useState<'NIFTY 50' | 'NIFTY BANK'>('NIFTY 50');
   const [asOfDate, setAsOfDate] = useState<string>('');
 
+  const iposQ = useQuery({
+    queryKey: ['markets-ipos'],
+    queryFn: async () => {
+      const r = await fetch('/api/v1/companies/market/ipos');
+      if (!r.ok) return [];
+      const j = (await r.json()) as { ipos?: Array<{ slug: string; company_name: string; symbol: string | null; status: string; open_date: string | null; close_date: string | null; listing_date: string | null; price_band_low: string | null; price_band_high: string | null; issue_size_cr: string | null; qib_sub_x: string | null; nii_sub_x: string | null; retail_sub_x: string | null; total_sub_x: string | null; source: string; as_of: string }> };
+      return j.ipos || [];
+    },
+  });
+
+  const mfQ = useQuery({
+    queryKey: ['markets-mfs'],
+    queryFn: async () => {
+      const r = await fetch('/api/v1/companies/market/mutual-funds');
+      if (!r.ok) return [];
+      const j = (await r.json()) as { schemes?: Array<{ scheme_code: string; scheme_name: string; amc_name: string; category: string; plan_type: string; option_type: string; nav: string; nav_date: string; return_1y_pct: string | null; return_3y_pct: string | null; expense_ratio_pct: string | null; aum_cr: string | null; source: string }> };
+      return j.schemes || [];
+    },
+  });
+
   const contextQ = useQuery({
     queryKey: ['markets-context', selectedIndex, asOfDate],
     queryFn: async () => {
@@ -443,6 +463,51 @@ export default function MarketsPage() {
           </Card>
         </section>
       )}
+      {(iposQ.data?.length || mfQ.data?.length) ? (
+        <section className="section-gap grid-2" aria-label="IPO Tracker and Mutual Fund Research">
+          {iposQ.data && iposQ.data.length > 0 && (
+            <Card>
+              <strong style={{ fontSize: 15 }}>IPO Tracker ({iposQ.data.length})</strong>
+              <div style={{ display: 'grid', gap: 8, marginTop: 8, fontSize: 12.5 }}>
+                {iposQ.data.slice(0, 6).map((ipo) => (
+                  <div key={ipo.slug} style={{ borderBottom: '1px solid var(--border)', paddingBottom: 6 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                      <strong>{ipo.company_name}{ipo.symbol ? ` (${ipo.symbol})` : ''}</strong>
+                      <Tag tone={ipo.status === 'OPEN' ? 'pos' : ipo.status === 'LISTED' ? 'info' : 'neutral'}>{ipo.status}</Tag>
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
+                      Band: ₹{ipo.price_band_low ?? '—'}–{ipo.price_band_high ?? '—'} · Issue: ₹{ipo.issue_size_cr ?? '—'} Cr · Open: {ipo.open_date ?? '—'} · Close: {ipo.close_date ?? '—'}
+                    </div>
+                    {ipo.total_sub_x != null && (
+                      <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+                        Sub: Total {ipo.total_sub_x}x (QIB {ipo.qib_sub_x ?? '—'}x · NII {ipo.nii_sub_x ?? '—'}x · Retail {ipo.retail_sub_x ?? '—'}x) · As of {ipo.as_of}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+          {mfQ.data && mfQ.data.length > 0 && (
+            <Card>
+              <strong style={{ fontSize: 15 }}>Mutual Fund Research ({mfQ.data.length})</strong>
+              <div style={{ display: 'grid', gap: 8, marginTop: 8, fontSize: 12.5 }}>
+                {mfQ.data.slice(0, 6).map((mf) => (
+                  <div key={mf.scheme_code} style={{ borderBottom: '1px solid var(--border)', paddingBottom: 6 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+                      <strong>{mf.scheme_name}</strong>
+                      <Tag tone={mf.plan_type === 'Direct' ? 'pos' : 'neutral'}>{mf.plan_type} · {mf.option_type}</Tag>
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
+                      {mf.category} · NAV ₹{mf.nav} ({mf.nav_date}) · 1Y: {mf.return_1y_pct ?? '—'}% · 3Y: {mf.return_3y_pct ?? '—'}% · TER: {mf.expense_ratio_pct ?? '—'}%
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+        </section>
+      ) : null}
     </div>
   );
 }

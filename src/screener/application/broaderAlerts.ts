@@ -104,8 +104,8 @@ export async function evaluateBroaderAlertsForUser(userId: number): Promise<{
   }
 
   if (prefs.corporateActionAlerts) {
-    const actions = await pool.query<{ id: number; symbol: string; action_type: string; ex_date: string; details: string | null }>(
-      `SELECT DISTINCT ca.id, c.symbol, ca.action_type, ca.ex_date::text AS ex_date_str, ca.details
+    const actions = await pool.query<{ id: number; symbol: string; action_type: string; ex_date: string; description: string | null }>(
+      `SELECT DISTINCT ca.id, c.symbol, ca.action_type, ca.ex_date::text AS ex_date_str, ca.description
        FROM watchlists w
        JOIN watchlist_items wi ON wi.watchlist_id = w.id
        JOIN companies c ON c.id = wi.company_id
@@ -123,7 +123,7 @@ export async function evaluateBroaderAlertsForUser(userId: number): Promise<{
          VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (user_id, dedup_key) WHERE dedup_key IS NOT NULL DO NOTHING
          RETURNING id`,
-        [userId, `${ca.symbol} ${ca.action_type} (${(ca as { ex_date_str?: string }).ex_date_str ?? ca.ex_date})`, ca.details || `${ca.action_type} scheduled`, `/company/${ca.symbol}`, dedupKey],
+        [userId, `${ca.symbol} ${ca.action_type} (${(ca as { ex_date_str?: string }).ex_date_str ?? ca.ex_date})`, ca.description || `${ca.action_type} scheduled`, `/company/${ca.symbol}`, dedupKey],
       );
       if (r.rowCount && r.rowCount > 0) inserted += r.rowCount;
     }

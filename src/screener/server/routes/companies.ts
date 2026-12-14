@@ -969,7 +969,7 @@ companiesRouter.get('/:symbol/markdown', async (req: Request, res: Response) => 
       [c.id],
     ),
     pool.query(
-      `SELECT action_type, ex_date::text, details FROM corporate_actions WHERE company_id = $1 ORDER BY ex_date DESC LIMIT 5`,
+      `SELECT action_type, ex_date::text, description FROM corporate_actions WHERE company_id = $1 ORDER BY ex_date DESC LIMIT 5`,
       [c.id],
     ),
   ]);
@@ -1000,7 +1000,7 @@ companiesRouter.get('/:symbol/markdown', async (req: Request, res: Response) => 
     lines.push('', '## Recent Filings & Transcripts', ...docRes.rows.map((d: Record<string, unknown>) => `- [${d.date}] (${d.category}) [${d.title}](${d.url})`));
   }
   if (caRes.rows.length > 0) {
-    lines.push('', '## Corporate Actions', ...caRes.rows.map((ca: Record<string, unknown>) => `- [${ca.ex_date}] ${ca.action_type}: ${ca.details || ''}`));
+    lines.push('', '## Corporate Actions', ...caRes.rows.map((ca: Record<string, unknown>) => `- [${ca.ex_date}] ${ca.action_type}: ${ca.description || ''}`));
   }
   lines.push('', '---', 'Educational & factual public data only. Not SEBI investment advice.');
 

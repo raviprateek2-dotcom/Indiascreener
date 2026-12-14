@@ -134,6 +134,12 @@ export function AskAiPanel({
 
   useEffect(() => {
     textareaRef.current?.focus();
+    let savedModel = '';
+    try {
+      savedModel = localStorage.getItem('indiscreener_ask_model') || '';
+    } catch {
+      // Ignore storage access failures
+    }
     const controller = new AbortController();
     fetch('/api/v1/research-ai/models', { signal: controller.signal })
       .then(async (r) => {
@@ -142,11 +148,12 @@ export function AskAiPanel({
         if (controller.signal.aborted) return;
         setModels(data.models);
         setModel((prev) => {
-          if (prev && !data.models.includes(prev)) {
-            setModelStaleNotice(`Previously selected model (${prev}) is unavailable; select an active model.`);
+          const candidate = prev || savedModel;
+          if (candidate && !data.models.includes(candidate)) {
+            setModelStaleNotice(`Previously selected model (${candidate}) is unavailable; select an active model.`);
             return '';
           }
-          return prev || data.models[0] || '';
+          return candidate || data.models[0] || '';
         });
       })
       .catch(() => {
@@ -154,6 +161,15 @@ export function AskAiPanel({
       });
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    if (!model) return;
+    try {
+      localStorage.setItem('indiscreener_ask_model', model);
+    } catch {
+      // Ignore storage access failures
+    }
+  }, [model]);
 
   useEffect(() => () => inflightRef.current?.abort(), []);
 

@@ -401,24 +401,65 @@ export async function executeMcpTool(
          WHERE c.symbol = $1 AND (chunks.filing_id IS NOT NULL OR strpos(lower(df.title), lower($2)) > 0)
          ORDER BY (chunks.filing_id IS NOT NULL) DESC, df.date DESC, df.id DESC, chunks.ordinal ASC
          LIMIT $3`,
-        [sym, q, limit],
+        [sym, q, limit * 2],
       );
-      const filings = res.rows.map(row => ({
-        category: row.category,
-        title: sanitizeFilingText(sourceText(row.title) ?? ''),
-        date: row.date,
-        url: publicCitationUrl(row.url),
-        match_kind: row.ordinal === null ? 'title' : 'text',
-        excerpt: typeof row.snippet === 'string' ? sanitizeFilingText(row.snippet.replace(/\[\[\/?match\]\]/g, '')) : null,
-        citation: { url: publicCitationUrl(row.url), chunk: row.ordinal, source: row.source, as_of_date: row.as_of },
-        untrusted_source_text: true,
-      }));
+      const covRes = await queryResearch<{ total_documents: number; indexed_documents: number }>(
+        `SELECT COUNT(DISTINCT df.id)::int AS total_documents,
+                COUNT(DISTINCT chunks.filing_id)::int AS indexed_documents
+         FROM documents_and_filings df
+         JOIN companies c ON c.id = df.company_id
+         LEFT JOIN mcp_filing_chunks chunks ON chunks.filing_id = df.id
+         WHERE c.symbol = $1`,
+        [sym],
+      );
+      const covRow = covRes.rows[0] ?? { total_documents: 0, indexed_documents: 0 };
+      const seenKeys = new Set<string>();
+      const filings: Array<{
+        category: unknown;
+        title: string;
+        date: unknown;
+        url: string | null;
+        match_kind: 'text' | 'title';
+        excerpt: string | null;
+        citation: { url: string | null; chunk: unknown; source: unknown; as_of_date: unknown };
+        untrusted_source_text: true;
+      }> = [];
+      for (const row of res.rows) {
+        const cleanTitle = sanitizeFilingText(sourceText(row.title) ?? '');
+        const cleanUrl = publicCitationUrl(row.url);
+        const dedupKey = `${String(row.category ?? '')}|${String(row.date ?? '')}|${cleanUrl ?? cleanTitle.toLowerCase()}`;
+        if (seenKeys.has(dedupKey)) continue;
+        seenKeys.add(dedupKey);
+        filings.push({
+          category: row.category,
+          title: cleanTitle,
+          date: row.date,
+          url: cleanUrl,
+          match_kind: row.ordinal === null ? 'title' : 'text',
+          excerpt: typeof row.snippet === 'string' ? sanitizeFilingText(row.snippet.replace(/\[\[\/?match\]\]/g, '')) : null,
+          citation: { url: cleanUrl, chunk: row.ordinal, source: row.source, as_of_date: row.as_of },
+          untrusted_source_text: true,
+        });
+        if (filings.length >= limit) break;
+      }
       if (filings.some(row => row.match_kind === 'title')) {
         warnings.push({ code: 'TITLE_ONLY', message: 'A title matched without a matching indexed text excerpt.' });
       }
+      if (filings.length === 0) {
+        warnings.push({ code: 'NO_FILING_MATCH', message: 'No indexed text or title matched; metadata-only records may still exist.' });
+      }
       return okResult(
         toolName,
-        { symbol: sym, query: q, filings },
+        {
+          symbol: sym,
+          query: q,
+          filings,
+          coverage: {
+            total_documents: Number(covRow.total_documents ?? 0),
+            indexed_documents: Number(covRow.indexed_documents ?? 0),
+            metadata_only_documents: Math.max(0, Number(covRow.total_documents ?? 0) - Number(covRow.indexed_documents ?? 0)),
+          },
+        },
         makeProvenance({ unit: 'COUNT', as_of_date: sourceText(filings[0]?.citation.as_of_date) }),
         warnings,
       );

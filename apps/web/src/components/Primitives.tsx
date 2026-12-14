@@ -512,8 +512,35 @@ export function SearchBox({
   const [barMode, setBarMode] = useState<'search' | 'ask'>('search');
   const [askDraft, setAskDraft] = useState('');
 
+  useEffect(() => {
+    try {
+      const savedDraft = sessionStorage.getItem('indiscreener_ask_draft');
+      if (savedDraft) setAskDraft(savedDraft);
+    } catch {
+      // Ignore storage access failures
+    }
+  }, []);
+
+  const handleAskDraftChange = (value: string) => {
+    setAskDraft(value);
+    try {
+      if (value) sessionStorage.setItem('indiscreener_ask_draft', value);
+      else sessionStorage.removeItem('indiscreener_ask_draft');
+    } catch {
+      // Ignore storage access failures
+    }
+  };
+
   const switchToAsk = () => {
-    setAskDraft((prev) => (prev.trim() ? prev : query));
+    setAskDraft((prev) => {
+      const next = prev.trim() ? prev : query;
+      try {
+        if (next) sessionStorage.setItem('indiscreener_ask_draft', next);
+      } catch {
+        // Ignore storage access failures
+      }
+      return next;
+    });
     setOpen(false);
     setBarMode('ask');
   };
@@ -697,7 +724,7 @@ export function SearchBox({
       </div>
 
       {barMode === 'ask' ? (
-        <AskAiPanel draft={askDraft} onDraftChange={setAskDraft} onCloseToSearch={switchToSearch} />
+        <AskAiPanel draft={askDraft} onDraftChange={handleAskDraftChange} onCloseToSearch={switchToSearch} />
       ) : (
         <>
           <form className="search-row" onSubmit={submitSearch}>

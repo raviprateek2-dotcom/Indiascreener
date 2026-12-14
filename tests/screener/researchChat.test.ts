@@ -143,3 +143,112 @@ describe('Conversational Research Planner & Evidence Engine', () => {
     expect(res.citations.length).toBeGreaterThan(0);
   });
 });
+
+describe('Conversational Research Clarification & Filing Citations', () => {
+  it('asks for clarification when an ambiguous company name matches multiple listings', async () => {
+    vi.stubEnv('INDISCREENER_AI_PROVIDER', 'groq');
+    vi.stubEnv('GROQ_API_KEY', 'test-key');
+    vi.stubEnv('INDISCREENER_AI_MODELS', 'openai/gpt-oss-120b');
+
+    vi.spyOn(dbPool, 'queryResearch').mockImplementation((async (sql: string) => {
+      if (sql.includes('LIKE')) {
+        return {
+          rows: [
+            { symbol: 'TCS', name: 'Tata Consultancy Services Ltd' },
+            { symbol: 'TATAMOTORS', name: 'Tata Motors Ltd' },
+          ],
+        };
+      }
+      return { rows: [] };
+    }) as never);
+
+    const res = await runConversationalResearch(
+      7,
+      { question: 'Analyze Tata', model: 'openai/gpt-oss-120b', requestId: randomUUID() },
+    );
+
+    expect(res.needsClarification).toBe(true);
+    expect(res.clarificationPrompt).toContain('TATA');
+    expect(res.suggestedQueries.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('extracts filing-backed text and title-only citations from search_filings_and_concalls', async () => {
+    vi.stubEnv('INDISCREENER_AI_PROVIDER', 'groq');
+    vi.stubEnv('GROQ_API_KEY', 'test-key');
+    vi.stubEnv('INDISCREENER_AI_MODELS', 'openai/gpt-oss-120b');
+
+    vi.spyOn(dbPool, 'queryResearch').mockResolvedValueOnce({
+      rows: [{ symbol: 'TCS', name: 'Tata Consultancy Services Ltd', sector: 'Information Technology', industry: 'IT' }],
+    } as never);
+
+    vi.spyOn(researchTools, 'executeMcpTool').mockImplementation(async (tool) => {
+      if (tool === 'get_company_snapshot') {
+        return {
+          ok: true,
+          tool,
+          data: { symbol: 'TCS', pe_ratio: 18.5, roe: 48.3 },
+          provenance: { as_of_date: '2026-12-11', fiscal_basis: 'TTM', accounting_basis: 'CONSOLIDATED', unit: 'INR', exchange: 'BOTH', source: 'NSE_BHAVCOPY', is_provisional: false },
+        } as never;
+      }
+      if (tool === 'search_filings_and_concalls') {
+        return {
+          ok: true,
+          tool,
+          data: {
+            symbol: 'TCS',
+            query: 'margins',
+            filings: [
+              {
+                category: 'CONCALL_TRANSCRIPT',
+                title: 'TCS Q2 FY2027 earnings call transcript',
+                date: '2026-10-08',
+                url: 'https://www.tcs.com/ir/q2.pdf',
+                match_kind: 'text',
+                excerpt: 'Operating margins expanded 40 bps sequentially.',
+                citation: { url: 'https://www.tcs.com/ir/q2.pdf', chunk: 2, source: 'ISSUER', as_of_date: '2026-10-08' },
+              },
+              {
+                category: 'ANNOUNCEMENT',
+                title: 'TCS Board Meeting Notice',
+                date: '2026-10-01',
+                url: 'https://www.bseindia.com/notice.pdf',
+                match_kind: 'title',
+                excerpt: null,
+                citation: { url: 'https://www.bseindia.com/notice.pdf', chunk: null, source: 'BSE', as_of_date: '2026-10-01' },
+              },
+            ],
+          },
+          provenance: { as_of_date: '2026-10-08', fiscal_basis: 'QTR', accounting_basis: 'CONSOLIDATED', unit: 'COUNT', exchange: 'BOTH', source: 'FILINGS', is_provisional: false },
+        } as never;
+      }
+      return { ok: true, tool, data: {}, provenance: { as_of_date: '2026-12-11', fiscal_basis: 'TTM', accounting_basis: 'CONSOLIDATED', unit: 'INR', exchange: 'BOTH', source: 'TEST', is_provisional: false } } as never;
+    });
+
+    const fetcher = vi.fn(async () => Response.json({
+      choices: [{
+        finish_reason: 'stop',
+        message: {
+          content: JSON.stringify({
+            answer: 'TCS Q2 FY2027 transcript notes operating margin expansion [E3].',
+            citedEvidenceIds: ['E3', 'E4'],
+            followUpSuggestions: ['Show TCS 5-year ROE trend'],
+          }),
+        },
+      }],
+    }));
+
+    const res = await runConversationalResearch(
+      7,
+      { question: 'What did TCS concall filings say about margins?', model: 'openai/gpt-oss-120b', requestId: randomUUID() },
+      undefined,
+      fetcher as unknown as typeof fetch,
+    );
+
+    const textFiling = res.citations.find(c => c.metric === 'filing' && !c.isTitleOnly);
+    const titleFiling = res.citations.find(c => c.metric === 'filing' && c.isTitleOnly);
+    expect(textFiling?.chunkOrdinal).toBe(2);
+    expect(textFiling?.sourceUrl).toBe('https://www.tcs.com/ir/q2.pdf');
+    expect(titleFiling?.chunkOrdinal).toBeNull();
+    expect(titleFiling?.isTitleOnly).toBe(true);
+  });
+});

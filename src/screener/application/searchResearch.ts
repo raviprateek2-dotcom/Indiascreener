@@ -35,7 +35,7 @@ function researchProvider() {
   const ids = (process.env.INDISCREENER_AI_MODELS || '').split(',').map(model => model.trim());
   const models = [...new Set(ids.filter(id => /^[a-z0-9-]+\/[a-z0-9][a-z0-9.-]{0,95}$/i.test(id)))];
 
-  if (provider === 'groq' && process.env.VERCEL_ENV === 'preview') {
+  if (provider === 'groq') {
     const apiKey = process.env.GROQ_API_KEY?.trim();
     if (apiKey) return {
       provider,

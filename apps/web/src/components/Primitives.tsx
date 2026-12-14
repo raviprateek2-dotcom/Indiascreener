@@ -10,6 +10,7 @@ import {
   type ColumnDef,
 } from '@tanstack/react-table';
 import { api } from '@/lib/api';
+import { ResearchModelPicker } from './ResearchModelPicker';
 import { buildCsv, formatSignedDelta } from '@/lib/format';
 import { normalizeSearchQuery } from '@/lib/screenerHelpers';
 import type { CardTheme, MotifKind } from '@/lib/visualThemes';
@@ -532,17 +533,22 @@ export function SearchBox({
       return;
     }
     const normalized = normalizeSearchQuery(trimmed);
+    const request = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const items = await api.searchCompanies(normalized);
+        const items = await api.searchCompanies(normalized, request.signal);
+        if (request.signal.aborted) return;
         setResults(items);
         setOpen(true);
         setActiveIndex(-1);
       } catch {
-        setResults([]);
+        if (!request.signal.aborted) setResults([]);
       }
     }, 150);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      request.abort();
+    };
   }, [query]);
 
   const trimmed = query.trim();
@@ -642,6 +648,9 @@ export function SearchBox({
 
   const matchCount = trimmed.length > 0 ? results.slice(0, 8).length : 0;
   const quickCount = sectorMatches.length + screenMatches.length;
+  const researchMatch = trimmed && results.find(company =>
+    company.symbol.toLowerCase() === trimmed.toLowerCase() || company.name.toLowerCase() === trimmed.toLowerCase(),
+  );
 
   return (
     <div className="search-wrap" ref={wrapRef}>
@@ -670,6 +679,7 @@ export function SearchBox({
             <line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
         </button>
+        <ResearchModelPicker target={researchMatch ? { kind: "company", symbol: researchMatch.symbol } : null} onOpen={() => setOpen(false)} />
       </form>
       <div className="sr-only" aria-live="polite">
         {trimmed ? `${results.length} matching companies found.` : ''}

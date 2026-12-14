@@ -4,9 +4,21 @@ import { pool } from '../../db/pool.js';
 import { compileFormulaToSQL } from '../../formula/compiler.js';
 import { METRIC_WHITELIST } from '../../formula/metrics.js';
 import { HNI_COUNTER_GUIDANCE, SCREENER_4Q_PROFILES } from '../../domain/screener4q.js';
+import { isKnownNonTradingDay } from '../../ingestion/marketCalendar.js';
 import { logAuditEvent } from '../middleware.js';
 
 export const screenerRouter = Router();
+
+function precedingTradingDay(session: string): string | null {
+  const date = new Date(session + 'T12:00:00Z');
+  for (let days = 0; days < 10; days++) {
+    date.setUTCDate(date.getUTCDate() - 1);
+    const iso = date.toISOString().slice(0, 10);
+    const weekday = date.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' });
+    if (!isKnownNonTradingDay(iso, weekday)) return iso;
+  }
+  return null;
+}
 
 // 1. Execute Custom Formula Query
 screenerRouter.post('/run', async (req: Request, res: Response) => {
@@ -27,17 +39,54 @@ screenerRouter.post('/run', async (req: Request, res: Response) => {
     const [dataResult, countResult, excludedRes] = await Promise.all([
       pool.query(compiled.sql, compiled.params),
       pool.query(compiled.countSql, compiled.params.slice(0, -2)), // exclude limit and offset for count
-      pool.query(`SELECT COUNT(*)::text AS cnt FROM companies WHERE current_price <= 0 OR market_cap <= 0`),
+      pool.query(`SELECT COUNT(*) FILTER (WHERE current_price <= 0 OR market_cap <= 0)::int AS excluded,
+        (SELECT COUNT(*)::int FROM mv_company_ttm_ratios) AS universe FROM companies`),
     ]);
 
     const total = parseInt(countResult.rows[0]?.total || '0', 10);
-    const excludedCount = parseInt(excludedRes.rows[0]?.cnt || '0', 10);
+    const { excluded: excludedCount, universe: universeTotal } = excludedRes.rows[0];
+    const rows = dataResult.rows;
+    if (req.body.includeDailyMove === true && rows.length > 0) {
+      const moves = await pool.query<{ id: number; price_date: string; prior_date: string | null; daily_change_pct: number | null }>(
+        `SELECT c.id, latest.date::text AS price_date, previous.date::text AS prior_date,
+          CASE WHEN latest.close = c.current_price AND latest.valid_bar AND previous.valid_bar AND NOT EXISTS (
+            SELECT 1 FROM corporate_actions a WHERE a.company_id = c.id
+              AND a.ex_date > previous.date AND a.ex_date <= latest.date
+              AND upper(a.action_type) IN ('SPLIT', 'BONUS', 'RIGHTS', 'DEMERGER', 'CONSOLIDATION')
+          ) THEN ((latest.close / previous.close - 1) * 100)::double precision END AS daily_change_pct
+        FROM companies c
+        JOIN LATERAL (
+          SELECT p.date, p.close, to_jsonb(p)->>'source' AS source,
+                 p.low > 0 AND p.open BETWEEN p.low AND p.high AND p.close BETWEEN p.low AND p.high AS valid_bar
+          FROM price_history p
+          WHERE p.company_id = c.id
+          ORDER BY p.date DESC LIMIT 1
+        ) latest ON latest.source IN ('NSE_BHAVCOPY', 'BSE_BHAVCOPY')
+        LEFT JOIN LATERAL (
+          SELECT p.date, p.close, to_jsonb(p)->>'source' AS source,
+                 p.low > 0 AND p.open BETWEEN p.low AND p.high AND p.close BETWEEN p.low AND p.high AS valid_bar
+          FROM price_history p
+          WHERE p.company_id = c.id AND p.date < latest.date
+          ORDER BY p.date DESC LIMIT 1
+        ) previous ON previous.source = latest.source
+        WHERE c.id = ANY($1::int[])`,
+        [rows.map(row => row.company_id)],
+      );
+      const byCompany = new Map(moves.rows.map(row => [row.id, row]));
+      for (const row of rows) {
+        const move = byCompany.get(row.company_id);
+        row.daily_change_pct = move?.prior_date && move.prior_date === precedingTradingDay(move.price_date)
+          ? move.daily_change_pct : null;
+        row.price_date = move?.price_date ?? null;
+      }
+    }
 
     return res.json({
       formula,
       whereClause: compiled.whereClause,
       total,
       excludedCount,
+      universeTotal,
       limit: Number(limit),
       offset: Number(offset),
       results: dataResult.rows,

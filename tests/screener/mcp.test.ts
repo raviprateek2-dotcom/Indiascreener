@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MCP_TOOL_NAMES, sanitizeFilingText } from '../../src/screener/domain/mcpContracts.js';
-import { executeMcpTool } from '../../src/screener/server/routes/mcp.js';
+import { executeMcpTool } from '../../src/screener/application/researchTools.js';
 
 describe('Remote MCP (/mcp) Contracts, Sanitization & Deterministic Tools', () => {
   it('defines all 11 required MCP tool names', () => {

@@ -69,10 +69,7 @@ export class ParameterizedSQLCompiler implements ASTVisitor<string> {
       throw new Error(`Security validation failure: Unauthorized column '${node.canonicalColumn}'`);
     }
 
-    // Wrap in COALESCE for numeric comparisons against null
-    if (node.dataType === 'numeric') {
-      return `COALESCE(${node.canonicalColumn}, 0)`;
-    }
+    // SQL comparisons preserve unknown values instead of treating missing metrics as zero.
     return node.canonicalColumn;
   }
 
@@ -136,7 +133,7 @@ export function compileFormulaToSQL(formula: string, options: CompileOptions = {
       ev_to_ebitda, peg_ratio, ttm_sales, ttm_net_profit, ttm_eps
     FROM mv_company_ttm_ratios
     WHERE ${whereClause}
-    ORDER BY ${sortCol} ${sortOrder} NULLS LAST
+    ORDER BY ${sortCol} ${sortOrder} NULLS LAST, symbol ASC
     LIMIT $${limitParamIdx} OFFSET $${offsetParamIdx};
   `;
 

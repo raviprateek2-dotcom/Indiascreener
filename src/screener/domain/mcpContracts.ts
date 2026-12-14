@@ -3,12 +3,13 @@ export type MetricUnit = 'INR_CR' | 'RATIO' | 'PERCENT' | 'COUNT' | 'INR';
 export type ExchangeCode = 'NSE' | 'BSE' | 'BOTH';
 
 export interface ProvenanceMeta {
-  as_of_date: string; // ISO-8601 date of latest underlying data ingestion
-  fiscal_basis: FiscalBasis;
-  unit: MetricUnit;
-  exchange: ExchangeCode;
+  as_of_date: string | null; // Observed data date, when known
+  fiscal_basis: FiscalBasis | null;
+  accounting_basis: 'CONSOLIDATED' | 'STANDALONE' | null;
+  unit: MetricUnit | null;
+  exchange: ExchangeCode | null;
   source: string; // e.g., "NSE/BSE Filings & Normalized Screener DB"
-  is_provisional?: boolean; // True when latest period is unaudited/interim
+  is_provisional: boolean | null; // Null when audit or publication status is unknown
 }
 
 export interface McpToolWarning {

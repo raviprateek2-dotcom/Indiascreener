@@ -1,6 +1,34 @@
+// Generated from src/screener/domain/screener4q.ts. Run npm run screener:sync-profiles.
 export type ScreenerQuestionId = 'IDENTIFY' | 'WHEN_TO_BUY' | 'HOW_MUCH' | 'WHEN_TO_SELL';
 
 export type AudienceModeId = 'mature_investor' | 'mf_migrator' | 'mature_trader' | 'first_time';
+
+export const PRIMARY_SCREEN_FILTERS = {
+  mature_investor: [
+    { label: 'ROCE above 20%', clause: 'Return on capital employed > 20' },
+    { label: 'P/E between 0 and 25', clause: 'Price to Earning > 0 AND Price to Earning < 25' },
+    { label: 'Sales growth above 10%', clause: 'Sales growth 5yr > 10' },
+    { label: 'Debt/equity below 0.5', clause: 'Debt to equity < 0.5' },
+  ],
+  mf_migrator: [
+    { label: 'Market cap above ₹50,000 cr', clause: 'Market Capitalization > 50000' },
+    { label: 'ROE above 17%', clause: 'Return on equity > 17' },
+    { label: 'Profit growth above 10%', clause: 'Profit growth 5yr > 10' },
+    { label: 'Dividend yield above 1%', clause: 'Dividend Yield > 1' },
+  ],
+  mature_trader: [
+    { label: 'Market cap above ₹5,000 cr', clause: 'Market Capitalization > 5000' },
+    { label: 'Price above ₹100', clause: 'Current Price > 100' },
+    { label: 'ROE above 12%', clause: 'Return on equity > 12' },
+    { label: 'Profit growth above 10%', clause: 'Profit growth 3yr > 10' },
+  ],
+  first_time: [
+    { label: 'Market cap above ₹1 lakh cr', clause: 'Market Capitalization > 100000' },
+    { label: 'ROE above 18%', clause: 'Return on equity > 18' },
+    { label: 'Debt/equity below 0.2', clause: 'Debt to equity < 0.2' },
+    { label: 'P/E between 0 and 25', clause: 'Price to Earning > 0 AND Price to Earning < 25' },
+  ],
+} satisfies Record<AudienceModeId, { label: string; clause: string }[]>;
 
 export interface QuestionRuleTag {
   question: ScreenerQuestionId;
@@ -14,6 +42,7 @@ export interface SizingDefaults {
   defaultStopPct: number;
   tranches: number;
   guidance: string;
+  allocationCaps?: { core: number; satellite: number };
 }
 
 export interface AudienceScreenerProfile {
@@ -83,7 +112,7 @@ export const SCREENER_4Q_PROFILES: AudienceScreenerProfile[] = [
       'Market Capitalization > 25000 AND Return on equity > 14 AND Debt to equity < 0.5 AND Dividend Yield > 0.5',
     questionRules: [
       { question: 'IDENTIFY', rule: 'Large-cap stability (MCap > ₹25,000 Cr), ROE > 14%, D/E < 0.5' },
-      { question: 'HOW_MUCH', rule: 'Cap single stock at 5% of equity portfolio; enter in 3 staggered tranches' },
+      { question: 'HOW_MUCH', rule: 'Core cap 5%, Satellite cap 2%; use three staggered tranches' },
       { question: 'WHEN_TO_SELL', rule: 'Trim if position > 8% weight; review/exit if ROE < 10% for 2 quarters' },
     ],
     sizingDefaults: {
@@ -92,7 +121,8 @@ export const SCREENER_4Q_PROFILES: AudienceScreenerProfile[] = [
       riskPerTradePct: 1.0,
       defaultStopPct: 20,
       tranches: 3,
-      guidance: 'Cap each direct equity at 5% of portfolio (max 20% per sector) and deploy in 3 tranches.',
+      allocationCaps: { core: 5, satellite: 2 },
+      guidance: 'Illustrative caps of 5% for Core and 2% for Satellite, subject to a 20% sector cap.',
     },
     exitRules: [
       'Concentration trim: Rebalance if a single stock grows beyond 8% of your equity portfolio.',
@@ -158,13 +188,30 @@ export const SCREENER_4Q_PROFILES: AudienceScreenerProfile[] = [
   },
 ];
 
-export function calculatePositionSizing(input: {
+export interface PositionSizingInput {
   portfolioValueInr: number;
   riskPct: number;
   stopLossPct: number;
   maxPositionPct: number;
+  currentPrice?: number | null;
   tranches?: number;
-}) {
+}
+
+export interface PositionSizingResult {
+  riskBudgetInr: number;
+  riskBasedAllocationInr: number;
+  maxCapAllocationInr: number;
+  recommendedAllocationInr: number;
+  allocationPctOfPortfolio: number;
+  estimatedShares: number | null;
+  perTrancheInr: number;
+  cappedByMaxLimit: boolean;
+}
+
+/**
+ * Computes deterministic, non-advisory position sizing bounded by both risk budget and max position cap.
+ */
+export function calculatePositionSizing(input: PositionSizingInput): PositionSizingResult {
   const portfolio = Number.isFinite(input.portfolioValueInr) && input.portfolioValueInr > 0 ? input.portfolioValueInr : 0;
   const riskPct = Math.min(5, Math.max(0.1, Number.isFinite(input.riskPct) ? input.riskPct : 1));
   const stopPct = Math.min(50, Math.max(1, Number.isFinite(input.stopLossPct) ? input.stopLossPct : 10));
@@ -175,20 +222,40 @@ export function calculatePositionSizing(input: {
   const riskBasedAllocationInr = Math.round(riskBudgetInr / (stopPct / 100));
   const maxCapAllocationInr = Math.round(portfolio * (maxPct / 100));
   const recommendedAllocationInr = Math.min(riskBasedAllocationInr, maxCapAllocationInr);
+  const cappedByMaxLimit = riskBasedAllocationInr > maxCapAllocationInr;
   const allocationPctOfPortfolio = portfolio > 0 ? Math.round((recommendedAllocationInr / portfolio) * 1000) / 10 : 0;
 
+  const price = input.currentPrice != null && Number.isFinite(input.currentPrice) && input.currentPrice > 0 ? input.currentPrice : null;
+  const estimatedShares = price ? Math.floor(recommendedAllocationInr / price) : null;
+  const perTrancheInr = Math.round(recommendedAllocationInr / tranches);
+
   return {
+    riskBudgetInr,
+    riskBasedAllocationInr,
+    maxCapAllocationInr,
     recommendedAllocationInr,
     allocationPctOfPortfolio,
-    perTrancheInr: Math.round(recommendedAllocationInr / tranches),
+    estimatedShares,
+    perTrancheInr,
+    cappedByMaxLimit,
   };
 }
 
+export interface ScreenerRowSafety {
+  isNegativeOrNullPe: boolean;
+  isLender: boolean;
+  peDisplay: string;
+  roceDisplay: string;
+}
+
+/**
+ * Normalizes display & edge-case flags for negative earnings and banking/NBFC rows.
+ */
 export function evaluateScreenerRowSafety(row: {
   pe_ratio?: number | string | null;
   roce?: number | string | null;
   sector?: string | null;
-}) {
+}): ScreenerRowSafety {
   const pe = row.pe_ratio !== null && row.pe_ratio !== undefined && row.pe_ratio !== '' ? Number(row.pe_ratio) : null;
   const roce = row.roce !== null && row.roce !== undefined && row.roce !== '' ? Number(row.roce) : null;
   const isLender = /bank|nbfc|financ|insur/i.test(String(row.sector || ''));
@@ -197,6 +264,7 @@ export function evaluateScreenerRowSafety(row: {
   return {
     isNegativeOrNullPe,
     isLender,
+    peDisplay: isNegativeOrNullPe ? 'N/M' : pe.toFixed(2),
     roceDisplay: isLender ? 'n/m' : roce !== null && Number.isFinite(roce) ? `${roce.toFixed(1)}%` : '—',
   };
 }

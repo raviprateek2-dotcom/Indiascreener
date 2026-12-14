@@ -40,3 +40,24 @@ export async function checkDatabaseHealth(): Promise<boolean> {
     return false;
   }
 }
+
+export async function queryResearch<T extends pg.QueryResultRow = Record<string, unknown>>(sql: string, params: unknown[] = []) {
+  const client = await pool.connect();
+  let broken = false;
+  try {
+    await client.query('BEGIN READ ONLY');
+    await client.query("SET LOCAL statement_timeout = '5000ms'");
+    const result = await client.query<T>(sql, params);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      broken = true;
+    }
+    throw error;
+  } finally {
+    client.release(broken);
+  }
+}

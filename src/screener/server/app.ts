@@ -12,6 +12,7 @@ import {
   rateLimiter,
 } from './middleware.js';
 import { companiesRouter } from './routes/companies.js';
+import { searchResearchRouter } from './routes/searchResearch.js';
 import { screenerRouter } from './routes/screener.js';
 import { watchlistsRouter } from './routes/watchlists.js';
 import { feedRouter } from './routes/feed.js';
@@ -22,6 +23,9 @@ import { systemRouter } from './routes/system.js';
 import { forumRouter } from './routes/forum.js';
 import { billingRouter } from './routes/billing.js';
 import { mcpRouter } from './routes/mcp.js';
+import { mcpTokensRouter } from './routes/mcpTokens.js';
+import { requireMcpToken } from './mcpAuthentication.js';
+import { mountPreviewMcpOAuth } from './mcpOAuth.js';
 import { pool } from '../db/pool.js';
 import { logStructuredJson } from './middleware.js';
 
@@ -34,13 +38,15 @@ export function createApp() {
   // Basic middleware
   const allowedOrigins = process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((s) => s.trim()) : true;
   app.use(cors({ origin: allowedOrigins, credentials: true }));
-  app.use(express.json({ limit: '2mb' }));
 
   // Custom enterprise middleware
   app.use(correlationIdMiddleware);
   app.use(observabilityMiddleware);
   app.use(securityHeadersMiddleware);
   app.use(sebiComplianceMiddleware);
+  const mcpOAuth = mountPreviewMcpOAuth(app);
+  app.use('/mcp', rateLimiter(200), requireMcpToken(mcpOAuth), express.json({ limit: '2mb' }), mcpRouter);
+  app.use(express.json({ limit: '2mb' }));
   app.use(authMiddleware);
   app.use(rateLimiter(200));
 
@@ -50,14 +56,15 @@ export function createApp() {
   // Mount API V1 Routes
   app.use('/api/v1/companies', companiesRouter);
   app.use('/api/v1/screener', screenerRouter);
+  app.use('/api/v1/research-ai', searchResearchRouter);
   app.use('/api/v1/watchlists', watchlistsRouter);
   app.use('/api/v1/feed', feedRouter);
   app.use('/api/v1/export', exportRouter);
   app.use('/api/v1/auth', authRouter);
+  app.use('/api/v1/user/mcp-tokens', mcpTokensRouter);
   app.use('/api/v1/user', dpdpRouter);
   app.use('/api/v1/forum', forumRouter);
   app.use('/api/v1/billing', billingRouter);
-  app.use('/mcp', mcpRouter);
 
   // Static Frontend Client Serving
   const clientDir = path.join(__dirname, '../client');

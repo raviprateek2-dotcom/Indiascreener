@@ -351,17 +351,23 @@ function fmtNum(v: number | null, suffix = ''): string {
 }
 
 function extractFilingQuery(question: string, entities: ResolvedEntity[]): string {
+  const qLower = question.toLowerCase();
+  const priorityTerms = ['margin', 'revenue', 'growth', 'guidance', 'demand', 'dividend', 'profit', 'ai', 'deal', 'nim', 'asset'];
+  for (const term of priorityTerms) {
+    if (qLower.includes(term)) return term;
+  }
   const stop = new Set([
     ...STOP_WORDS,
     ...entities.map(e => e.symbol.toUpperCase()),
-    'FILING', 'FILINGS', 'CONCALL', 'CONCALLS', 'TRANSCRIPT', 'TRANSCRIPTS', 'REPORT', 'REPORTS', 'QUARTER', 'LATEST', 'SHOW', 'WHAT', 'SAID',
+    'FILING', 'FILINGS', 'CONCALL', 'CONCALLS', 'TRANSCRIPT', 'TRANSCRIPTS', 'REPORT', 'REPORTS',
+    'QUARTER', 'LATEST', 'SHOW', 'WHAT', 'SAID', 'DID', 'SAY', 'SAYS', 'DOES', 'MENTION', 'DISCUSS',
   ]);
   const words = question
     .replace(/[^a-zA-Z0-9\s]/g, ' ')
     .split(/\s+/)
     .map(w => w.trim())
     .filter(w => w.length >= 3 && !stop.has(w.toUpperCase()));
-  return words.slice(0, 3).join(' ') || 'revenue';
+  return words[0] ?? 'revenue';
 }
 
 async function gatherEvidenceAndVisuals(

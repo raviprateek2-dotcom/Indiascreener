@@ -41,6 +41,21 @@ export default function MarketsPage() {
     },
   });
 
+  const derivQ = useQuery({
+    queryKey: ['markets-derivatives'],
+    queryFn: async () => {
+      const r = await fetch('/api/v1/companies/market/derivatives?index=NIFTY');
+      if (!r.ok) return null;
+      return r.json() as Promise<{
+        optionChain: { indexSymbol: string; expiryDate: string | null; snapshotTime: string | null; pcrOi: number | null; contracts: Array<{ strike_price: string; option_type: string; ltp: string | null; open_interest: string | null; implied_vol_pct: string | null; delta: string | null }> };
+        fnoBanList: Array<{ exchange_date: string; symbol: string; mwpl_pct: string | null; status: string; source: string }>;
+        mtfEligibility: Array<{ effective_date: string; symbol: string; exchange: string; eligible: boolean; haircut_pct: string | null }>;
+        slbData: Array<{ obs_date: string; venue: string; instrument: string; tenor: string; lending_fee_pct: string | null; volume_shares: string | null; units: string }>;
+        commodities: Array<{ exchange: string; contract_symbol: string; expiry_date: string; ltp: string; unit: string; open_interest: string | null; obs_time: string }>;
+      }>;
+    },
+  });
+
   const contextQ = useQuery({
     queryKey: ['markets-context', selectedIndex, asOfDate],
     queryFn: async () => {
@@ -508,6 +523,58 @@ export default function MarketsPage() {
           )}
         </section>
       ) : null}
+      {derivQ.data && (
+        <section className="section-gap grid-2" aria-label="Derivatives, F&O Ban, MTF, SLB and Commodities">
+          <Card>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <strong style={{ fontSize: 15 }}>
+                {derivQ.data.optionChain.indexSymbol} Option Chain ({derivQ.data.optionChain.expiryDate ?? '—'})
+              </strong>
+              {derivQ.data.optionChain.pcrOi != null && <Tag tone="info">PCR (OI): {derivQ.data.optionChain.pcrOi}</Tag>}
+            </div>
+            <div style={{ display: 'grid', gap: 4, fontSize: 12 }}>
+              {derivQ.data.optionChain.contracts.slice(0, 6).map((c, idx) => (
+                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 3 }}>
+                  <span className="mono">{c.strike_price} {c.option_type}</span>
+                  <span className="mono">LTP ₹{c.ltp ?? '—'} · OI {c.open_interest ?? '—'} · IV {c.implied_vol_pct ?? '—'}% · Δ {c.delta ?? '—'}</span>
+                </div>
+              ))}
+            </div>
+            {derivQ.data.fnoBanList.length > 0 && (
+              <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--border)', fontSize: 12 }}>
+                <strong>F&amp;O Ban List ({derivQ.data.fnoBanList[0]?.exchange_date})</strong>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+                  {derivQ.data.fnoBanList.map((b) => (
+                    <Tag key={b.symbol} tone={b.status === 'BAN' ? 'warn' : 'neutral'}>{b.symbol} ({b.mwpl_pct ?? '—'}%)</Tag>
+                  ))}
+                </div>
+              </div>
+            )}
+          </Card>
+
+          <Card>
+            <strong style={{ fontSize: 15 }}>Commodities, MTF &amp; SLB</strong>
+            <div style={{ display: 'grid', gap: 6, marginTop: 8, fontSize: 12 }}>
+              {derivQ.data.commodities.slice(0, 4).map((cm) => (
+                <div key={`${cm.contract_symbol}-${cm.expiry_date}`} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: 3 }}>
+                  <span><strong>{cm.contract_symbol}</strong> ({cm.exchange} · Exp {cm.expiry_date})</span>
+                  <span className="mono">₹{cm.ltp} / {cm.unit}</span>
+                </div>
+              ))}
+              {derivQ.data.mtfEligibility.length > 0 && (
+                <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+                  MTF Eligible ({derivQ.data.mtfEligibility[0]?.effective_date}): {derivQ.data.mtfEligibility.filter(m => m.eligible).map(m => `${m.symbol} (${m.haircut_pct}%)`).join(', ')}
+                </div>
+              )}
+              {derivQ.data.slbData.length > 0 && (
+                <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+                  SLB ({derivQ.data.slbData[0]?.obs_date}): {derivQ.data.slbData.slice(0, 3).map(s => `${s.instrument} ${s.tenor} @ ${s.lending_fee_pct}%`).join(' · ')}
+                </div>
+              )}
+            </div>
+          </Card>
+        </section>
+      )}
     </div>
   );
 }

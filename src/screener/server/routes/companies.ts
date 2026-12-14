@@ -4,6 +4,8 @@ import { pool } from '../../db/pool.js';
 import { getPricePool } from '../../db/pricePool.js';
 import { cache } from '../../cache/redis.js';
 import { getMarketContext } from '../../application/marketContext.js';
+import { getDerivativesAndCommodities } from '../../application/derivativesAndCommodities.js';
+import { runBacktestForSymbol } from '../../application/strategyBacktest.js';
 import { generateProsAndCons } from '../../analytics/prosCons.js';
 import {
   calculatePiotroskiScore,
@@ -186,6 +188,33 @@ companiesRouter.get('/market/mutual-funds', async (req: Request, res: Response) 
   ).catch(() => ({ rows: [] }));
   res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=240');
   return res.json({ schemes: rowsRes.rows });
+});
+
+// Index Options, F&O Ban, MTF, SLB & Commodities (M11-M15)
+companiesRouter.get('/market/derivatives', async (req: Request, res: Response) => {
+  const indexSymbol = typeof req.query.index === 'string' && req.query.index.trim() ? req.query.index.trim() : 'NIFTY';
+  const expiryDate = typeof req.query.expiry === 'string' && req.query.expiry.trim() ? req.query.expiry.trim() : null;
+  const data = await getDerivativesAndCommodities({ indexSymbol, expiryDate });
+  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120');
+  return res.json(data);
+});
+
+// Deterministic Read-Only Strategy Backtest (M16)
+companiesRouter.post('/market/backtest', async (req: Request, res: Response) => {
+  const symbol = typeof req.body?.symbol === 'string' ? req.body.symbol.trim().toUpperCase() : '';
+  if (!symbol || !/^[A-Z0-9&-]{1,20}$/.test(symbol)) {
+    return res.status(400).json({ error: 'Valid company symbol is required.' });
+  }
+  const result = await runBacktestForSymbol({
+    symbol,
+    fromDate: typeof req.body?.fromDate === 'string' ? req.body.fromDate : null,
+    toDate: typeof req.body?.toDate === 'string' ? req.body.toDate : null,
+    fastPeriod: typeof req.body?.fastPeriod === 'number' ? req.body.fastPeriod : undefined,
+    slowPeriod: typeof req.body?.slowPeriod === 'number' ? req.body.slowPeriod : undefined,
+    costBpsRoundTrip: typeof req.body?.costBpsRoundTrip === 'number' ? req.body.costBpsRoundTrip : undefined,
+  });
+  res.set('Cache-Control', 'no-store');
+  return res.json(result);
 });
 
 // All 25+ Broad & Sectoral Indices Hub

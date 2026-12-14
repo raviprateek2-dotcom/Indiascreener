@@ -43,7 +43,7 @@ it('normalizes the Gateway credential and preserves upstream HTTP status for log
 
 const groqModels = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b'] as const;
 
-it('only advertises the approved Groq models with a Groq credential in Preview', async () => {
+it('only advertises the approved Groq models when a Groq credential is configured', async () => {
   vi.stubEnv('INDISCREENER_AI_PROVIDER', 'groq');
   vi.stubEnv('INDISCREENER_AI_MODELS', ['google/gemini-3.1-flash-lite', ...groqModels].join(','));
   vi.stubEnv('GROQ_API_KEY', '');
@@ -55,7 +55,7 @@ it('only advertises the approved Groq models with a Groq credential in Preview',
   vi.stubEnv('GROQ_API_KEY', 'groq-test-only');
   expect(configuredResearchModels()).toEqual(groqModels);
   vi.stubEnv('VERCEL_ENV', 'production');
-  expect(configuredResearchModels()).toEqual([]);
+  expect(configuredResearchModels()).toEqual(groqModels);
 });
 
 it.each([

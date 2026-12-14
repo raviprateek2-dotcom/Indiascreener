@@ -30,7 +30,7 @@ const DISPLAY_METRICS = [
 
 const GROQ_PREVIEW_MODELS = new Set(['openai/gpt-oss-120b', 'qwen/qwen3.8-27b']);
 
-function researchProvider() {
+export function researchProviderConfig() {
   const provider = process.env.INDISCREENER_AI_PROVIDER?.trim() || 'gateway';
   const ids = (process.env.INDISCREENER_AI_MODELS || '').split(',').map(model => model.trim());
   const models = [...new Set(ids.filter(id => /^[a-z0-9-]+\/[a-z0-9][a-z0-9.-]{0,95}$/i.test(id)))];
@@ -57,7 +57,7 @@ function researchProvider() {
 }
 
 export function configuredResearchModels() {
-  return researchProvider()?.models ?? [];
+  return researchProviderConfig()?.models ?? [];
 }
 
 function record(value: unknown): Record<string, unknown> | undefined {
@@ -113,7 +113,7 @@ export class ResearchModelOutputError extends Error {
 }
 
 export async function selectResearchFacts(model: string, facts: readonly ResearchFact[], fetcher = fetch) {
-  const config = researchProvider();
+  const config = researchProviderConfig();
   if (!config?.models.includes(model)) throw Error('Research model unavailable');
   const limits = config.provider === 'groq'
     ? { max_completion_tokens: 768, temperature: 0, reasoning_effort: model === 'openai/gpt-oss-120b' ? 'low' : 'none' }

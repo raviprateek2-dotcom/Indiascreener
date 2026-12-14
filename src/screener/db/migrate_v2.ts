@@ -85,6 +85,16 @@ export async function runV2Migration(): Promise<void> {
     );
     CREATE INDEX IF NOT EXISTS idx_bulk_deals_date ON bulk_block_deals(deal_date DESC);
     CREATE INDEX IF NOT EXISTS idx_bulk_deals_company ON bulk_block_deals(company_id);
+
+    CREATE TABLE IF NOT EXISTS mcp_oauth_links (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        issuer TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        revoked_at TIMESTAMPTZ,
+        UNIQUE (issuer, subject)
+    );
   `);
 
   console.log('[Migration V2]: Successfully migrated database schema to V2!');

@@ -26,15 +26,28 @@ function httpsUrl(raw: string) {
   return url;
 }
 
+export function resolveConfiguredOAuthIssuer(): URL | null {
+  if (process.env.MCP_OAUTH_ENABLED !== '1') return null;
+  if (process.env.VERCEL_ENV === 'production' && process.env.MCP_OAUTH_PRODUCTION_ENABLED !== '1') return null;
+  const raw = process.env.MCP_WORKOS_ISSUER ?? '';
+  if (!raw) return null;
+  const issuer = httpsUrl(raw);
+  if (!/^[a-z0-9-]+\.authkit\.app$/.test(issuer.hostname) || issuer.pathname !== '/') {
+    throw new Error('Invalid MCP OAuth issuer');
+  }
+  return issuer;
+}
+
 function createPreviewOAuth() {
-  if (process.env.VERCEL_ENV !== 'preview' || process.env.MCP_OAUTH_ENABLED !== '1') return;
+  if (process.env.MCP_OAUTH_ENABLED !== '1') return;
+  if (process.env.VERCEL_ENV === 'production' && process.env.MCP_OAUTH_PRODUCTION_ENABLED !== '1') return;
   const issuer = httpsUrl(process.env.MCP_WORKOS_ISSUER ?? '');
   const resource = httpsUrl(process.env.MCP_OAUTH_RESOURCE ?? '');
   if (!/^[a-z0-9-]+\.authkit\.app$/.test(issuer.hostname) || issuer.pathname !== '/' || resource.pathname !== '/mcp') {
     throw new Error('Invalid Preview issuer or MCP resource');
   }
-  const links = new Map(Object.entries(Links.parse(JSON.parse(process.env.MCP_OAUTH_LINKS ?? '{}'))));
-  if (!links.size) throw new Error('Preview OAuth requires an explicit test-account link');
+  const rawLinks = (process.env.MCP_OAUTH_LINKS ?? '').trim();
+  const links = new Map(Object.entries(rawLinks ? Links.parse(JSON.parse(rawLinks)) : {}));
   const jwksUrl = new URL('/oauth2/jwks', issuer);
   const keys = createRemoteJWKSet(jwksUrl, { timeoutDuration: 3500 });
 
@@ -77,13 +90,29 @@ function createPreviewOAuth() {
       });
       if (!payload || payload.sub_profile === 'ai_agent' || typeof payload.sid !== 'string' || !payload.sid ||
           typeof payload.client_id !== 'string' || !payload.client_id) return { state: 'invalid' };
-      const userId = links.get(payload.sub ?? '');
-      if (!userId) return { state: 'invalid' };
       if (typeof payload.scope !== 'string' || !payload.scope.split(' ').includes(scope)) {
         return { state: 'insufficient_scope' };
       }
-      const { rows } = await pool.query<{ id: number; tier: string }>('SELECT id, tier FROM users WHERE id = $1', [userId]);
-      const user = rows[0];
+      const sub = payload.sub ?? '';
+      let user: { id: number; tier: string } | undefined;
+      const staticUserId = links.get(sub);
+      if (staticUserId) {
+        const { rows } = await pool.query<{ id: number; tier: string }>('SELECT id, tier FROM users WHERE id = $1', [staticUserId]);
+        user = rows[0];
+      } else if (links.size === 0 && sub) {
+        try {
+          const { rows } = await pool.query<{ id: number; tier: string }>(
+            `SELECT u.id, u.tier
+             FROM mcp_oauth_links l
+             JOIN users u ON u.id = l.user_id
+             WHERE l.issuer = $1 AND l.subject = $2 AND l.revoked_at IS NULL`,
+            [issuer.origin, sub],
+          );
+          user = rows[0];
+        } catch (err) {
+          if ((err as { code?: string })?.code !== '42P01') throw err;
+        }
+      }
       if (!user) return { state: 'invalid' };
       const clientId = payload.client_id;
       const id = 'oauth:' + hashMcpToken(JSON.stringify([issuer.origin, user.id, clientId]));

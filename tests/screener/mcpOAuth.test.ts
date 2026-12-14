@@ -80,7 +80,11 @@ it('accepts a signed scoped token only for its configured MCP audience and expli
     return Response.json({ keys: [key] });
   });
   vi.stubGlobal('fetch', fetchKeys);
-  const query = vi.spyOn(testPool, 'query').mockResolvedValue({ rows: [{ id: 42, tier: 'FREE' }] });
+  const query = vi.spyOn(testPool, 'query').mockImplementation(async (sql, params) => {
+    if (String(sql).includes('FROM mcp_oauth_links')) return { rows: [] };
+    if (params[0] === 42) return { rows: [{ id: 42, tier: 'FREE' }] };
+    return { rows: [] };
+  });
   const quota = vi.spyOn(cache, 'runQuotaScript').mockResolvedValue(0);
   function signed(options: { audience?: string; tokenIssuer?: string; user?: string; scope?: string; expires?: string; agent?: boolean } = {}) {
     return new SignJWT({ ...claims, scope: options.scope ?? claims.scope, ...(options.agent ? { sub_profile: 'ai_agent' } : {}) })
@@ -109,5 +113,41 @@ it('accepts a signed scoped token only for its configured MCP audience and expli
     expect(privateResponse.status).toBe(401);
     query.mockResolvedValueOnce({ rows: [] });
     expect((await call(url, token)).status).toBe(401);
+  });
+});
+
+it('enables production OAuth only with MCP_OAUTH_PRODUCTION_ENABLED=1 and resolves DB-linked accounts', async () => {
+  configure('production');
+  vi.stubEnv('MCP_OAUTH_PRODUCTION_ENABLED', '1');
+  vi.stubEnv('MCP_OAUTH_LINKS', '');
+  const { privateKey, publicKey } = await generateKeyPair('RS256', { extractable: true });
+  const key = { ...await exportJWK(publicKey), alg: 'RS256', kid: 'prod-fixture' };
+  vi.stubGlobal('fetch', vi.fn(async (url: string | URL | Request) => {
+    if (String(url) === jwks) return Response.json({ keys: [key] });
+    return Response.json({
+      issuer, jwks_uri: jwks, authorization_endpoint: issuer + '/oauth2/authorize', token_endpoint: issuer + '/oauth2/token',
+      code_challenge_methods_supported: ['S256'], client_id_metadata_document_supported: true,
+    });
+  }));
+  const query = vi.spyOn(testPool, 'query').mockResolvedValue({ rows: [{ id: 99, tier: 'PRO' }] });
+  vi.spyOn(cache, 'runQuotaScript').mockResolvedValue(0);
+
+  const token = await new SignJWT({ ...claims })
+    .setProtectedHeader({ alg: 'RS256', kid: 'prod-fixture' })
+    .setIssuedAt()
+    .setExpirationTime('5 minutes')
+    .setSubject('user_prodLinked')
+    .setIssuer(issuer)
+    .setAudience(resource)
+    .sign(privateKey);
+
+  await withPreview(async url => {
+    expect((await browserFetch(url + '/.well-known/oauth-protected-resource/mcp')).status).toBe(200);
+    const accepted = await call(url, token);
+    expect(accepted.status).toBe(200);
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('FROM mcp_oauth_links l'),
+      [issuer, 'user_prodLinked'],
+    );
   });
 });

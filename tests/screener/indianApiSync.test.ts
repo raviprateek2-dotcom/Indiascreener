@@ -68,6 +68,8 @@ describe('IndianAPI payload parser', () => {
     expect(parsed.annuals).toHaveLength(1);
     expect(parsed.annuals[0]!.sales).toBe(514933);
     expect(parsed.annuals[0]!.netProfit).toBe(85168);
+    expect(parsed.annuals[0]!.writableBasis).toBeNull();
+    expect(parsed.annuals[0]!.periodProfit).toBeNull();
     expect(parsed.annuals[0]!.totalAssets).toBe(8321176);
     expect(parsed.quarterlies).toHaveLength(1);
     expect(parsed.quarterlies[0]!.periodEnd).toBe('2026-09-30');
@@ -75,5 +77,20 @@ describe('IndianAPI payload parser', () => {
     expect(parsed.shareholding[0]!.fii).toBe(11.07);
     expect(parsed.shareholding[0]!.dii).toBe(26.34);
     expect(parsed.news).toHaveLength(1);
+  });
+
+  it('requires a declared basis, INR-crore units and total period profit before a statement can be written', () => {
+    const statement = {
+      Type: 'Annual', EndDate: '2026-03-31', ReportingType: 'Standalone', Currency: 'INR', Unit: 'crore',
+      stockFinancialMap: { INC: [
+        { key: 'TotalRevenue', value: 100 }, { key: 'OperatingExpense', value: 50 },
+        { key: 'OperatingProfit', value: 50 }, { key: 'PBT', value: 45 },
+        { key: 'NetIncome', value: 30 }, { key: 'ProfitLossForPeriod', value: 35 },
+        { key: 'EPS', value: 2 },
+      ] },
+    };
+    const parsed = parseIndianApiPayload({ financials: [statement, { ...statement, Unit: 'million' }] });
+    expect(parsed.annuals[0]).toMatchObject({ writableBasis: 'standalone', periodProfit: 35, netProfit: 30 });
+    expect(parsed.annuals[1]!.writableBasis).toBeNull();
   });
 });

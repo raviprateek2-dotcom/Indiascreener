@@ -1,5 +1,4 @@
 import { pool, refreshMaterializedView } from '../db/pool.js';
-import { getPricePool } from '../db/pricePool.js';
 import { cache } from '../cache/redis.js';
 import { resolveCanonicalSector } from '../analytics/sectors.js';
 
@@ -260,7 +259,19 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
         ? Math.min(100, Math.round((dps / eps) * 10000) / 100)
         : 0;
 
+    const basis = String(f.ReportingType ?? f.Basis ?? '').trim().toLowerCase();
+    const currency = String(f.Currency ?? '').trim().toUpperCase();
+    const unit = String(f.Unit ?? '').trim().toLowerCase();
+    const periodProfit = map && Array.isArray(map.INC)
+      ? pickLineItem(map.INC, [/^Profit\s*Loss\s*For\s*Period$/i, /^Total\s*Profit\s*For\s*The\s*Period$/i])
+      : null;
+    const writableBasis = (basis === 'consolidated' || basis === 'standalone') &&
+      currency === 'INR' && /^(crores?|cr)$/.test(unit) && periodProfit !== null &&
+      [sales, expenses, operatingProfit, pbt, eps].every(value => value !== null)
+      ? basis : null;
     const row = {
+      writableBasis,
+      periodProfit,
       fiscalYear: Number.isFinite(fiscalYear) ? fiscalYear : Number(periodEnd.slice(0, 4)),
       periodEnd,
       periodName: toPeriodName(periodEnd),
@@ -383,6 +394,11 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
   };
 }
 
+const indianApiOrigins = new Set([
+  'https://stock.indianapi.in', 'https://dev.indianapi.in',
+  'https://analyst.indianapi.in', 'https://pro.indianapi.in',
+]);
+
 const INDIAN_API_SYMBOL_ALIASES: Record<string, string> = {
   ZOMATO: 'ETERNAL',
 };
@@ -407,15 +423,25 @@ export async function syncCompanyFromIndianApi(
   }
   const company = compRes.rows[0]!;
 
-  const res = await fetch(`https://stock.indianapi.in/stock?name=${encodeURIComponent(apiSym)}`, {
+  const origin = (process.env.INDIAN_API_BASE_URL || 'https://stock.indianapi.in').trim().replace(/\/$/, '');
+  if (!indianApiOrigins.has(origin)) throw new Error('IndianAPI origin is not an approved plan host.');
+  const url = new URL('/stock', origin);
+  url.searchParams.set('symbol', apiSym);
+  const res = await fetch(url, {
     headers: { 'X-Api-Key': apiKey, Accept: 'application/json' },
+    redirect: 'error',
+    signal: AbortSignal.timeout(12000),
   });
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`IndianAPI HTTP ${res.status}: ${errText.slice(0, 200)}`);
+  if (!res.ok) throw new Error(`IndianAPI HTTP ${res.status}`);
+  const result: unknown = await res.json();
+  if (!result || typeof result !== 'object' || Array.isArray(result) || 'error' in result) {
+    throw new Error('IndianAPI did not return company data.');
   }
-
-  const payload = (await res.json()) as Record<string, any>;
+  const payload = result as Record<string, unknown>;
+  const profile = payload.companyProfile;
+  const providerSymbol = profile && typeof profile === 'object' && 'exchangeCodeNse' in profile
+    ? String(profile.exchangeCodeNse ?? '').trim().toUpperCase() : '';
+  if (providerSymbol !== apiSym) throw new Error('IndianAPI did not confirm the requested NSE symbol.');
   const topKeys = Object.keys(payload);
   const parsed = parseIndianApiPayload(payload);
 
@@ -497,7 +523,8 @@ export async function syncCompanyFromIndianApi(
   const upsertStatements = async (rows: Array<Record<string, any>>, stmtType: 'annual' | 'quarterly') => {
     let count = 0;
     for (const r of rows) {
-      await pool.query(
+      if (!r.writableBasis) continue;
+      const upserted = await pool.query(
         `INSERT INTO financial_statements (
            company_id, statement_type, reporting_type, fiscal_year, period_end, period_name,
            sales, expenses, material_cost, other_expenses, operating_profit, opm_percent, other_income, interest, depreciation,
@@ -506,7 +533,7 @@ export async function syncCompanyFromIndianApi(
            fixed_assets, investments, other_assets, total_assets,
            cf_operating, cf_investing, cf_financing, cf_net, source
          ) VALUES (
-           $1, $2, 'consolidated', $3, $4::date, $5,
+           $1, $2, $34, $3, $4::date, $5,
            $6, $7, $8, $9, $10, $11, $12, $13, $14,
            $15, $16, $17, $18, $19, $20,
            $21, $22, $23, $24, $25,
@@ -542,7 +569,8 @@ export async function syncCompanyFromIndianApi(
            cf_investing = CASE WHEN EXCLUDED.cf_investing <> 0 THEN EXCLUDED.cf_investing ELSE financial_statements.cf_investing END,
            cf_financing = CASE WHEN EXCLUDED.cf_financing <> 0 THEN EXCLUDED.cf_financing ELSE financial_statements.cf_financing END,
            cf_net = CASE WHEN EXCLUDED.cf_net <> 0 THEN EXCLUDED.cf_net ELSE financial_statements.cf_net END,
-           updated_at = CURRENT_TIMESTAMP`,
+           updated_at = CURRENT_TIMESTAMP
+         WHERE financial_statements.source = 'INDIAN_API'`,
         [
           company.id,
           stmtType,
@@ -561,7 +589,7 @@ export async function syncCompanyFromIndianApi(
           r.pbt,
           r.taxAmount,
           r.taxPercent,
-          r.netProfit,
+          r.periodProfit,
           r.eps,
           r.dividendPayoutPercent,
           r.equityCapital,
@@ -577,9 +605,10 @@ export async function syncCompanyFromIndianApi(
           r.cfInvesting,
           r.cfFinancing,
           r.cfNet,
+          r.writableBasis,
         ],
       );
-      count++;
+      count += upserted.rowCount ?? 0;
     }
     return count;
   };
@@ -646,79 +675,6 @@ export async function syncCompanyFromIndianApi(
     corporateActionsUpserted++;
   }
 
-  // Backfill up to 5Y daily historical price series and remove synthetic SEED_FIXTURE gaps
-  let priceBarsUpserted = 0;
-  try {
-    const histRes = await fetch(
-      `https://stock.indianapi.in/historical_data?stock_name=${encodeURIComponent(apiSym)}&period=5yr&filter=default`,
-      { headers: { 'X-Api-Key': apiKey, Accept: 'application/json' } },
-    );
-    if (histRes.ok) {
-      const histJson = (await histRes.json()) as Record<string, any>;
-      const datasets = Array.isArray(histJson.datasets) ? histJson.datasets : [];
-      const priceDs = datasets.find((d: any) => /price/i.test(String(d.metric || d.label || ''))) || datasets[0];
-      const volDs = datasets.find((d: any) => /volume/i.test(String(d.metric || d.label || '')));
-      const volByDate = new Map<string, { volume: number; deliveryPct: number }>();
-      if (Array.isArray(volDs?.values)) {
-        for (const pair of volDs.values) {
-          if (!Array.isArray(pair) || pair.length < 2) continue;
-          const dStr = toIsoDate(pair[0]);
-          const v = toNum(pair[1]);
-          const meta = pair[2] && typeof pair[2] === 'object' ? (pair[2] as Record<string, any>) : null;
-          const delPct = toNum(meta?.delivery);
-          if (dStr && v !== null && v >= 0) {
-            volByDate.set(dStr, {
-              volume: Math.round(v),
-              deliveryPct: delPct !== null && delPct >= 0 && delPct <= 100 ? delPct : 0,
-            });
-          }
-        }
-      }
-      const rawValues: Array<[string, number | string]> = Array.isArray(priceDs?.values) ? priceDs.values : [];
-      const parsedBars: Array<{ date: string; close: number; volume: number; delVol: number; delPct: number }> = [];
-      for (const pair of rawValues) {
-        if (!Array.isArray(pair) || pair.length < 2) continue;
-        const dStr = toIsoDate(pair[0]);
-        const closeVal = toNum(pair[1]);
-        if (dStr && closeVal !== null && closeVal > 0) {
-          const vm = volByDate.get(dStr);
-          const vol = vm?.volume ?? 0;
-          const delPct = vm?.deliveryPct ?? 0;
-          const delVol = vol > 0 && delPct > 0 ? Math.round(vol * (delPct / 100)) : 0;
-          parsedBars.push({ date: dStr, close: closeVal, volume: vol, delVol, delPct });
-        }
-      }
-      if (parsedBars.length > 20) {
-        const pricePool = getPricePool(company.id);
-        await pricePool.query(`DELETE FROM price_history WHERE company_id = $1 AND source = 'SEED_FIXTURE'`, [company.id]);
-        const BATCH = 400;
-        for (let i = 0; i < parsedBars.length; i += BATCH) {
-          const chunk = parsedBars.slice(i, i + BATCH);
-          await pricePool.query(
-            `INSERT INTO price_history (company_id, date, open, high, low, close, volume, delivery_volume, delivery_percentage, source)
-             SELECT $1, u.d, u.c, u.c, u.c, u.c, u.v, u.dv, u.dp, 'INDIAN_API'
-             FROM UNNEST($2::date[], $3::numeric[], $4::bigint[], $5::bigint[], $6::numeric[]) AS u(d, c, v, dv, dp)
-             ON CONFLICT (company_id, date) DO UPDATE SET
-               volume = CASE WHEN price_history.volume = 0 AND EXCLUDED.volume > 0 THEN EXCLUDED.volume ELSE price_history.volume END,
-               delivery_volume = CASE WHEN COALESCE(price_history.delivery_volume, 0) = 0 AND EXCLUDED.delivery_volume > 0 THEN EXCLUDED.delivery_volume ELSE price_history.delivery_volume END,
-               delivery_percentage = CASE WHEN COALESCE(price_history.delivery_percentage, 0) = 0 AND EXCLUDED.delivery_percentage > 0 THEN EXCLUDED.delivery_percentage ELSE price_history.delivery_percentage END`,
-            [
-              company.id,
-              chunk.map((b) => b.date),
-              chunk.map((b) => b.close),
-              chunk.map((b) => b.volume),
-              chunk.map((b) => b.delVol),
-              chunk.map((b) => b.delPct),
-            ],
-          );
-          priceBarsUpserted += chunk.length;
-        }
-      }
-    }
-  } catch {
-    // Non-fatal: keep existing EOD Bhavcopy bars if historical_data fails
-  }
-
   if (!options.skipMvRefresh) {
     await refreshMaterializedView().catch(() => {});
   }
@@ -733,7 +689,7 @@ export async function syncCompanyFromIndianApi(
     shareholdingUpserted,
     corporateActionsUpserted,
     documentsInserted,
-    priceBarsUpserted,
+    priceBarsUpserted: 0,
     companyUpdated,
     sampleFinancialKeys: parsed.sampleFinancialKeys,
     sampleShareholdingKeys: parsed.sampleShareholdingKeys,

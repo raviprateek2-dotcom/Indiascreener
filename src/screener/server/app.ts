@@ -24,6 +24,7 @@ import { forumRouter } from './routes/forum.js';
 import { billingRouter } from './routes/billing.js';
 import { mcpRouter } from './routes/mcp.js';
 import { mcpTokensRouter } from './routes/mcpTokens.js';
+import { mcpOAuthLinksRouter } from './routes/mcpOAuthLinks.js';
 import { requireMcpToken } from './mcpAuthentication.js';
 import { mountPreviewMcpOAuth } from './mcpOAuth.js';
 import { pool } from '../db/pool.js';
@@ -62,6 +63,7 @@ export function createApp() {
   app.use('/api/v1/export', exportRouter);
   app.use('/api/v1/auth', authRouter);
   app.use('/api/v1/user/mcp-tokens', mcpTokensRouter);
+  app.use('/api/v1/user/mcp-oauth', mcpOAuthLinksRouter);
   app.use('/api/v1/user', dpdpRouter);
   app.use('/api/v1/forum', forumRouter);
   app.use('/api/v1/billing', billingRouter);

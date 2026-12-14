@@ -79,13 +79,13 @@ export async function evaluateBroaderAlertsForUser(userId: number): Promise<{
 
   if (prefs.filingAlerts) {
     const filings = await pool.query<{ id: number; symbol: string; title: string; date: string }>(
-      `SELECT DISTINCT df.id, c.symbol, df.title, df.date::text
+      `SELECT DISTINCT df.id, c.symbol, df.title, df.date::text AS date_str
        FROM watchlists w
        JOIN watchlist_items wi ON wi.watchlist_id = w.id
        JOIN companies c ON c.id = wi.company_id
        JOIN documents_and_filings df ON df.company_id = c.id
        WHERE w.user_id = $1
-       ORDER BY df.date DESC, df.id DESC
+       ORDER BY date_str DESC, df.id DESC
        LIMIT 5`,
       [userId],
     ).catch(() => ({ rows: [] }));
@@ -97,7 +97,7 @@ export async function evaluateBroaderAlertsForUser(userId: number): Promise<{
          VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (user_id, dedup_key) WHERE dedup_key IS NOT NULL DO NOTHING
          RETURNING id`,
-        [userId, `${f.symbol} filing (${f.date})`, f.title, `/company/${f.symbol}`, dedupKey],
+        [userId, `${f.symbol} filing (${(f as { date_str?: string }).date_str ?? f.date})`, f.title, `/company/${f.symbol}`, dedupKey],
       );
       if (r.rowCount && r.rowCount > 0) inserted += r.rowCount;
     }
@@ -105,13 +105,13 @@ export async function evaluateBroaderAlertsForUser(userId: number): Promise<{
 
   if (prefs.corporateActionAlerts) {
     const actions = await pool.query<{ id: number; symbol: string; action_type: string; ex_date: string; details: string | null }>(
-      `SELECT DISTINCT ca.id, c.symbol, ca.action_type, ca.ex_date::text, ca.details
+      `SELECT DISTINCT ca.id, c.symbol, ca.action_type, ca.ex_date::text AS ex_date_str, ca.details
        FROM watchlists w
        JOIN watchlist_items wi ON wi.watchlist_id = w.id
        JOIN companies c ON c.id = wi.company_id
        JOIN corporate_actions ca ON ca.company_id = c.id
        WHERE w.user_id = $1
-       ORDER BY ca.ex_date DESC, ca.id DESC
+       ORDER BY ex_date_str DESC, ca.id DESC
        LIMIT 5`,
       [userId],
     ).catch(() => ({ rows: [] }));
@@ -123,7 +123,7 @@ export async function evaluateBroaderAlertsForUser(userId: number): Promise<{
          VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (user_id, dedup_key) WHERE dedup_key IS NOT NULL DO NOTHING
          RETURNING id`,
-        [userId, `${ca.symbol} ${ca.action_type} (${ca.ex_date})`, ca.details || `${ca.action_type} scheduled`, `/company/${ca.symbol}`, dedupKey],
+        [userId, `${ca.symbol} ${ca.action_type} (${(ca as { ex_date_str?: string }).ex_date_str ?? ca.ex_date})`, ca.details || `${ca.action_type} scheduled`, `/company/${ca.symbol}`, dedupKey],
       );
       if (r.rowCount && r.rowCount > 0) inserted += r.rowCount;
     }

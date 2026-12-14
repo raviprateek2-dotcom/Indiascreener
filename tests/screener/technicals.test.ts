@@ -99,4 +99,26 @@ describe('technicals, scorecard & growth analytics', () => {
     expect(growth.operatingCashFlow.status).toBe('not_meaningful_lender');
     expect(growth.operatingCashFlow.cagr5Y).toBeNull();
   });
+
+  it('distinguishes adjusted vs raw unadjusted price series across a 1:2 stock split', () => {
+    const rawBars = buildUptrendBars(60, 1000).map((b, idx) =>
+      idx >= 30
+        ? {
+            ...b,
+            open: Number(b.open ?? b.close) / 2,
+            high: Number(b.high ?? b.close) / 2,
+            low: Number(b.low ?? b.close) / 2,
+            close: Number(b.close ?? 0) / 2,
+          }
+        : b,
+    );
+    const adjustedBars = buildUptrendBars(60, 500);
+
+    const rawTech = computeTechnicalSummary(rawBars);
+    const adjTech = computeTechnicalSummary(adjustedBars);
+
+    expect(adjTech.keyReadings.rsi14.value).toBe(100);
+    expect(rawTech.keyReadings.rsi14.value).toBeLessThan(80);
+    expect(adjTech.keyReadings.sma50.value).not.toBeNull();
+  });
 });

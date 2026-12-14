@@ -154,9 +154,9 @@ export async function executeMcpTool(
       if (cached) return cached;
 
       const res = await queryResearch(
-        `SELECT c.symbol, c.name, c.isin, c.bse_code, c.nse_symbol, c.sector, c.industry,
+        `SELECT c.id, c.symbol, c.name, c.isin, c.bse_code, c.nse_symbol, c.sector, c.industry,
                 c.current_price, c.high_52w, c.low_52w, c.market_cap, c.as_of::text, c.data_source,
-                mv.pe_ratio, mv.price_to_book, mv.roe, mv.roce, mv.debt_to_equity, mv.opm_percent, mv.dividend_yield
+                mv.pe_ratio, mv.price_to_book, mv.roe, mv.roce, mv.debt_to_equity, mv.opm_percent, mv.dividend_yield, mv.ttm_eps
          FROM companies c
          LEFT JOIN mv_company_ttm_ratios mv ON mv.company_id = c.id
          WHERE c.symbol = $1
@@ -165,6 +165,21 @@ export async function executeMcpTool(
       );
       const row = res.rows[0];
       if (!row) return errResult(toolName, 'NOT_FOUND', `Company '${sym}' not found.`);
+
+      const [consensusRes, ratingRes] = await Promise.all([
+        queryResearch(
+          `SELECT source, estimate_date::text AS estimate_date, coverage_count, mean_rating_score, consensus_label,
+                  strong_buy_count, buy_count, hold_count, sell_count, strong_sell_count, revisions_json, fiscal_basis, is_estimate
+           FROM analyst_consensus WHERE company_id = $1 LIMIT 1`,
+          [row.id],
+        ).catch(() => ({ rows: [] })),
+        queryResearch(
+          `SELECT agency, instrument, rating_scope, action, old_grade, new_grade, outlook,
+                  effective_date::text AS effective_date, publication_title, publication_url, source, as_of::text AS as_of
+           FROM credit_rating_actions WHERE company_id = $1 ORDER BY effective_date DESC LIMIT 5`,
+          [row.id],
+        ).catch(() => ({ rows: [] })),
+      ]);
 
       const safety = evaluateScreenerRowSafety(row);
       if (safety.isNegativeOrNullPe) {
@@ -176,7 +191,13 @@ export async function executeMcpTool(
       const exchange: ExchangeCode = row.nse_symbol && row.bse_code ? 'BOTH' : row.bse_code ? 'BSE' : 'NSE';
       const out = okResult(
         toolName,
-        { ...row, pe_display: safety.peDisplay, roce_display: safety.roceDisplay },
+        {
+          ...row,
+          pe_display: safety.peDisplay,
+          roce_display: safety.roceDisplay,
+          analyst_consensus: consensusRes.rows[0] ?? null,
+          credit_ratings: ratingRes.rows ?? [],
+        },
         makeProvenance({ as_of_date: sourceText(row.as_of), exchange, source: sourceText(row.data_source) ?? 'Indiscreener normalized data' }),
         warnings,
       );

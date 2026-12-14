@@ -900,6 +900,8 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
     priceRes,
     peersRes,
     kpisRes,
+    analystConsensusRes,
+    creditRatingsRes,
   ] = await Promise.all([
     pool.query(`SELECT * FROM mv_company_ttm_ratios WHERE symbol = $1`, [symbol]),
     pool.query(
@@ -973,6 +975,23 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
        ORDER BY id ASC`,
       [company.id]
     ),
+    pool.query(
+      `SELECT source, estimate_date::text AS estimate_date, coverage_count, mean_rating_score,
+              consensus_label, strong_buy_count, buy_count, hold_count, sell_count, strong_sell_count,
+              revisions_json, fiscal_basis, is_estimate
+       FROM analyst_consensus
+       WHERE company_id = $1`,
+      [company.id]
+    ).catch(() => ({ rows: [] })),
+    pool.query(
+      `SELECT agency, instrument, rating_scope, action, old_grade, new_grade, outlook,
+              effective_date::text AS effective_date, publication_title, publication_url, source, as_of::text AS as_of
+       FROM credit_rating_actions
+       WHERE company_id = $1
+       ORDER BY effective_date DESC
+       LIMIT 12`,
+      [company.id]
+    ).catch(() => ({ rows: [] })),
   ]);
 
   const ttmRatios = ratioRes.rows[0] || {};
@@ -1274,6 +1293,8 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
     scorecard,
     growth,
     reportingType,
+    analystConsensus: analystConsensusRes.rows[0] || null,
+    creditRatings: creditRatingsRes.rows || [],
   };
 
   // Cache in Redis for 5 minutes

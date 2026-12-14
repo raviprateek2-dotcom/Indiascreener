@@ -282,6 +282,65 @@ export default function CompanyDetailPage() {
       {/* 11. Shareholding Pattern (pp deltas + Line Chart / Table) */}
       <CompanyShareholding symbol={symbol} shareholding={data.shareholding || []} />
 
+      {/* 11b. Analyst Consensus (M02) & Credit Rating Actions (M03) */}
+      {(data.analystConsensus || (data.creditRatings && data.creditRatings.length > 0)) && (
+        <section className="grid-2" aria-label="Analyst Consensus and Credit Ratings">
+          {data.analystConsensus && (
+            <Card>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
+                <strong style={{ fontSize: 15 }}>Analyst Consensus</strong>
+                <Tag tone="info">Estimate · {String(data.analystConsensus.fiscal_basis || 'CONSOLIDATED')}</Tag>
+              </div>
+              <div style={{ fontSize: 13, marginBottom: 8 }}>
+                <span>Label: <strong>{String(data.analystConsensus.consensus_label || 'N/A')}</strong></span>
+                {data.analystConsensus.mean_rating_score != null && (
+                  <span> · Mean score: <strong className="mono">{Number(data.analystConsensus.mean_rating_score).toFixed(2)}/5</strong></span>
+                )}
+                {data.analystConsensus.coverage_count != null && (
+                  <span> · Coverage: <strong className="mono">{String(data.analystConsensus.coverage_count)}</strong> analysts</span>
+                )}
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>
+                Strong Buy: {String(data.analystConsensus.strong_buy_count ?? 0)} · Buy: {String(data.analystConsensus.buy_count ?? 0)} · Hold: {String(data.analystConsensus.hold_count ?? 0)} · Sell: {String(data.analystConsensus.sell_count ?? 0)} · Strong Sell: {String(data.analystConsensus.strong_sell_count ?? 0)}
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+                Reported actuals ({reporting}): TTM EPS {ttm.ttm_eps != null ? `₹${String(ttm.ttm_eps)}` : '—'} · P/E {ttm.pe_ratio != null ? `${String(ttm.pe_ratio)}x` : 'N/M'} · Estimate date: {String(data.analystConsensus.estimate_date || asOf)} · Source: {String(data.analystConsensus.source || 'INDIAN_API')}
+              </div>
+            </Card>
+          )}
+          {data.creditRatings && data.creditRatings.length > 0 && (
+            <Card>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
+                <strong style={{ fontSize: 15 }}>Credit Rating Actions</strong>
+                <Tag tone="neutral">{data.creditRatings.length} records</Tag>
+              </div>
+              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6, fontSize: 12.5 }}>
+                {data.creditRatings.slice(0, 5).map((r: Record<string, unknown>, idx: number) => (
+                  <li key={idx} style={{ borderBottom: '1px solid var(--border)', paddingBottom: 5 }}>
+                    <div>
+                      <strong>{String(r.agency || 'Agency')}</strong> · <span>{String(r.rating_scope || 'unknown')}</span>
+                      {r.instrument ? <span> ({String(r.instrument)})</span> : null} · <span>{String(r.action || 'Rating update')}</span>
+                      {r.new_grade ? <span> · Grade: <strong className="mono">{String(r.new_grade)}</strong></span> : null}
+                      {r.outlook ? <span> ({String(r.outlook)})</span> : null}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+                      Effective: {String(r.effective_date || '—')} ·{' '}
+                      {r.publication_url ? (
+                        <a href={String(r.publication_url)} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'underline' }}>
+                          {String(r.publication_title || 'Rationale')}
+                        </a>
+                      ) : (
+                        <span>{String(r.publication_title || 'Rationale')}</span>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </section>
+      )}
+
       {/* 12. Tabbed Documents, Dynamic FAQs, Next-Stock Discovery & Explore More */}
       <CompanyDocumentsAndInfo
         symbol={symbol}

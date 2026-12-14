@@ -63,4 +63,12 @@ describe('Screener Formula Lexer & Parser', () => {
     expect(compiled.whereClause).toContain('profit_growth_3yr');
     expect(compiled.whereClause).toContain('roce');
   });
+
+  it('compiles technical screening metrics joined from company_technicals', () => {
+    const compiled = compileFormulaToSQL('RSI14 > 50 AND SMA50 > 0 AND Technical History Days >= 50');
+    expect(compiled.whereClause).toContain('ct.rsi_14');
+    expect(compiled.whereClause).toContain('ct.sma_50');
+    expect(compiled.whereClause).toContain('ct.session_count');
+    expect(compiled.sql).toContain('LEFT JOIN company_technicals ct');
+  });
 });

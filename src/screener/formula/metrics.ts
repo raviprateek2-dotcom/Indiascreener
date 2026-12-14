@@ -57,6 +57,17 @@ export const METRIC_WHITELIST: Record<string, MetricDefinition> = {
   'eps': { canonicalColumn: 'ttm_eps', displayName: 'EPS', description: 'Trailing 12-month earnings per share', unit: '₹', dataType: 'numeric' },
   'ttm eps': { canonicalColumn: 'ttm_eps', displayName: 'EPS', description: 'Trailing 12-month earnings per share', unit: '₹', dataType: 'numeric' },
 
+  // Technical Indicators (computed from verified exchange OHLC)
+  'rsi14': { canonicalColumn: 'ct.rsi_14', displayName: 'RSI14', description: '14-session Wilder RSI (requires >= 15 sessions)', unit: '', dataType: 'numeric' },
+  'rsi': { canonicalColumn: 'ct.rsi_14', displayName: 'RSI14', description: '14-session Wilder RSI', unit: '', dataType: 'numeric' },
+  'sma50': { canonicalColumn: 'ct.sma_50', displayName: 'SMA50', description: '50-session Simple Moving Average (requires >= 50 sessions)', unit: '₹', dataType: 'numeric' },
+  'sma200': { canonicalColumn: 'ct.sma_200', displayName: 'SMA200', description: '200-session Simple Moving Average (requires >= 200 sessions)', unit: '₹', dataType: 'numeric' },
+  '1d return': { canonicalColumn: 'ct.return_1d_pct', displayName: '1D Return', description: 'Latest verified session return %', unit: '%', dataType: 'numeric' },
+  'return 1d': { canonicalColumn: 'ct.return_1d_pct', displayName: '1D Return', description: 'Latest verified session return %', unit: '%', dataType: 'numeric' },
+  '1m return': { canonicalColumn: 'ct.return_1m_pct', displayName: '1M Return', description: '20-session price return %', unit: '%', dataType: 'numeric' },
+  'return 1m': { canonicalColumn: 'ct.return_1m_pct', displayName: '1M Return', description: '20-session price return %', unit: '%', dataType: 'numeric' },
+  'technical history days': { canonicalColumn: 'ct.session_count', displayName: 'Technical History Days', description: 'Verified exchange OHLC sessions available', unit: 'days', dataType: 'numeric' },
+
   // Categorical Filters
   'sector': { canonicalColumn: 'sector', displayName: 'Sector', description: 'Economic sector', unit: '', dataType: 'text' },
   'industry': { canonicalColumn: 'industry', displayName: 'Industry', description: 'Specific industry classification', unit: '', dataType: 'text' },

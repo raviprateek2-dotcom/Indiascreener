@@ -17,10 +17,12 @@ const API_BASE =
     ? process.env.INDISCREENER_API_ORIGIN || 'https://rea-screener.vercel.app'
     : '';
 
-async function fetchValidated<T>(path: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+async function fetchValidated<T>(path: string, schema: z.ZodType<T>, init?: RequestInit, base = API_BASE): Promise<T> {
+  const headers = new Headers(init?.headers);
+  if (!headers.has('Accept')) headers.set('Accept', 'application/json');
+  const res = await fetch(`${base}${path}`, {
     ...init,
-    headers: { Accept: 'application/json', ...(init?.headers || {}) },
+    headers,
   });
   if (!res.ok) {
     if (res.status === 429) {
@@ -44,6 +46,8 @@ async function fetchValidated<T>(path: string, schema: z.ZodType<T>, init?: Requ
   return parsed.data;
 }
 
+export const defaultScreenSort = 'market_cap';
+
 export const api = {
   getStatus: () => fetchValidated('/api/v1/status', StatusResponseSchema),
   searchCompanies: (q: string, signal?: AbortSignal) =>
@@ -57,10 +61,18 @@ export const api = {
   getFeed: (limit = 6) => fetchValidated(`/api/v1/feed?limit=${limit}`, z.array(FeedItemSchema)),
   getBulkDeals: () => fetchValidated('/api/v1/companies/intel/bulk-deals', z.array(BulkDealSchema)),
   getSavedScreens: () => fetchValidated('/api/v1/screener/prebuilt', z.array(SavedScreenSchema)),
-  runScreenQuery: (formula: string, options?: { sortBy: string; sortOrder: "ASC" | "DESC"; includeDailyMove: boolean }) =>
-    fetchValidated('/api/v1/screener/run', ScreenerQueryResponseSchema, {
+  runScreenQuery: (formula: string, sortBy: string = defaultScreenSort, request?: {
+    base?: string; headers?: HeadersInit; signal?: AbortSignal;
+  }) => {
+    const headers = new Headers(request?.headers);
+    headers.set('Content-Type', 'application/json');
+    return fetchValidated('/api/v1/screener/run', ScreenerQueryResponseSchema, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ formula, limit: 50, ...options }),
-    }),
+      headers,
+      cache: 'no-store',
+      redirect: request?.base ? 'error' : undefined,
+      signal: request?.signal,
+      body: JSON.stringify({ formula, limit: 50, sortBy, sortOrder: sortBy === 'pe_ratio' ? 'ASC' : 'DESC', includeDailyMove: true }),
+    }, request?.base);
+  },
 };

@@ -2,12 +2,12 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { api, defaultScreenSort } from '@/lib/api';
 import { useAppSettings } from '@/components/Providers';
 import { buildCsv, formatNumber } from '@/lib/format';
-import { relaxFormulaThreshold, validateFormulaSyntax } from '@/lib/screenerHelpers';
+import { relaxFormulaThreshold, screenerSelection, validateFormulaSyntax } from '@/lib/screenerHelpers';
 import { Card, CardMotif, DataTable, EmptyState, ErrorState, Skeleton, Tag } from '@/components/Primitives';
 import { ConnectAi } from '@/components/ConnectAi';
 import { ResearchModelPicker } from '@/components/ResearchModelPicker';
@@ -25,7 +25,6 @@ import {
   type ScreenerQuestionId,
 } from '@/lib/screener4q';
 
-const DEFAULT_FORMULA = SCREENER_4Q_PROFILES[0]!.defaultFormula;
 const FORMULA_FIELDS = [
   'Market Capitalization',
   'Return on capital employed',
@@ -254,24 +253,33 @@ const PERSONA_STEP_PLAYBOOKS: Record<AudienceModeId, Partial<Record<ScreenerQues
 
 type SortKey = 'market_cap' | 'pe_ratio' | 'roce' | 'current_price';
 
-export default function ScreensClient() {
-  const router = useRouter();
+function navigateScreen(formula: string, position?: { mode: AudienceModeId; step: number }) {
+  const query = new URLSearchParams({ formula });
+  if (position) {
+    query.set('mode', position.mode);
+    query.set('step', String(position.step));
+  }
+  window.history.pushState(null, '', `/screens?${query}`);
+}
+
+type InitialResults = {
+  formula: string;
+  data: Awaited<ReturnType<typeof api.runScreenQuery>>;
+  fetchedAt: number;
+};
+
+export default function ScreensClient({ initialResults }: { initialResults?: InitialResults }) {
   const sp = useSearchParams();
   const { grouping } = useAppSettings();
-  const urlModeParam = sp.get('mode') as AudienceModeId | null;
-  const validUrlMode = SCREENER_4Q_PROFILES.some((p) => p.id === urlModeParam) ? urlModeParam : null;
+  const { profile: initialProfile, formula: urlFormula, hasSelection } = screenerSelection(sp.get('mode'), sp.get('formula'));
   const urlStepParam = Number(sp.get('step'));
-  const hasUrlFormula = Boolean(sp.get('formula'));
-  const initialMode: AudienceModeId = validUrlMode || 'mature_investor';
-  const initialProfile = SCREENER_4Q_PROFILES.find((p) => p.id === initialMode) ?? SCREENER_4Q_PROFILES[0]!;
-  const urlFormula = sp.get('formula') || (validUrlMode ? initialProfile.defaultFormula : DEFAULT_FORMULA);
 
   // Stage: null = Step 0 ("Who are you?"), 0..2 = answering active 3 questions one by one, 3 = Action & Review
-  const [roleSelected, setRoleSelected] = useState<boolean>(hasUrlFormula || Boolean(validUrlMode));
+  const [roleSelected, setRoleSelected] = useState(hasSelection);
   const [stepIdx, setStepIdx] = useState<number>(
     Number.isFinite(urlStepParam) && urlStepParam >= 0 && urlStepParam <= 3 ? urlStepParam : 0,
   );
-  const [audienceMode, setAudienceMode] = useState<AudienceModeId>(initialMode);
+  const [audienceMode, setAudienceMode] = useState<AudienceModeId>(initialProfile.id);
   const [lastRole, setLastRole] = useState<AudienceModeId | null>(null);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const reviewDialog = React.useRef<HTMLDialogElement>(null);
@@ -301,7 +309,7 @@ export default function ScreensClient() {
   const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [showAllMetrics, setShowAllMetrics] = useState(false);
   const [metricQuery, setMetricQuery] = useState('');
-  const [sortBy, setSortBy] = useState<SortKey>('market_cap');
+  const [sortBy, setSortBy] = useState<SortKey>(defaultScreenSort);
   const [portfolioInr, setPortfolioInr] = useState(500_000);
   const [riskPct, setRiskPct] = useState(initialProfile.sizingDefaults.riskPerTradePct);
   const [stopPct, setStopPct] = useState(initialProfile.sizingDefaults.defaultStopPct);
@@ -359,7 +367,7 @@ export default function ScreensClient() {
     setDraft(prof.defaultFormula);
     setRoleSelected(true);
     setStepIdx(0);
-    router.push(`/screens?formula=${encodeURIComponent(prof.defaultFormula)}`);
+    navigateScreen(prof.defaultFormula);
   };
 
   const mcpPromptText = `Use Indiscreener MCP (/mcp) with tool run_stock_screener for ${activeProfile.label} mode (${activeQuestions.map((q) => QUESTION_LABELS[q]).join(', ')}).\nFormula: ${urlFormula}\nSizing cap: ${sizingPreview.allocationPctOfPortfolio}% (₹${sizingPreview.recommendedAllocationInr.toLocaleString('en-IN')}).\nApply exit checks: ${activeProfile.exitRules.join(' | ')}`;
@@ -422,9 +430,13 @@ export default function ScreensClient() {
   });
 
   const savedQ = useQuery({ queryKey: ['saved-screens'], queryFn: api.getSavedScreens });
+  const seed = initialResults?.formula === urlFormula && sortBy === defaultScreenSort ? initialResults : undefined;
   const runQ = useQuery({
     queryKey: ['screen-run', urlFormula, sortBy],
-    queryFn: () => api.runScreenQuery(urlFormula, { sortBy, sortOrder: sortBy === 'pe_ratio' ? 'ASC' : 'DESC', includeDailyMove: true }),
+    queryFn: ({ signal }) => api.runScreenQuery(urlFormula, sortBy, { signal }),
+    enabled: roleSelected,
+    initialData: seed?.data,
+    initialDataUpdatedAt: seed?.fetchedAt,
     retry: false,
   });
 
@@ -449,14 +461,14 @@ export default function ScreensClient() {
     e.preventDefault();
     const f = draft.trim();
     if (!f || validateFormulaSyntax(f)) return;
-    router.push(`/screens?formula=${encodeURIComponent(f)}`);
+    navigateScreen(f);
   };
 
   const relaxFormula = () => {
     const next = relaxFormulaThreshold(urlFormula);
     if (next === urlFormula) return;
     setDraft(next);
-    router.push(`/screens?formula=${encodeURIComponent(next)}`);
+    navigateScreen(next);
   };
 
   const exportCsv = () => {
@@ -833,7 +845,7 @@ export default function ScreensClient() {
                     const clause = `(${tweak.clause})`;
                     const next = draft.includes(clause) ? draft : draft.trim() ? `(${draft.trim()}) AND ${clause}` : clause;
                     setDraft(next);
-                    router.push(`/screens?mode=${audienceMode}&step=${stepIdx}&formula=${encodeURIComponent(next)}`);
+                    navigateScreen(next, { mode: audienceMode, step: stepIdx });
                   }}
                 >
                   + {tweak.label}
@@ -907,7 +919,7 @@ export default function ScreensClient() {
                 {syntaxWarning && <div style={{ fontSize: 12, color: 'var(--warning)', fontWeight: 600 }}>Syntax hint: {syntaxWarning}</div>}
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button type="submit" className="btn btn-primary btn-sm" disabled={Boolean(syntaxWarning)}>Apply Formula</button>
-                  <button type="button" className="btn btn-sm" onClick={() => { setDraft(activeProfile.defaultFormula); router.push(`/screens?formula=${encodeURIComponent(activeProfile.defaultFormula)}`); }}>
+                  <button type="button" className="btn btn-sm" onClick={() => { setDraft(activeProfile.defaultFormula); navigateScreen(activeProfile.defaultFormula); }}>
                     Reset Role Default
                   </button>
                 </div>
@@ -1074,7 +1086,7 @@ export default function ScreensClient() {
                 totalMatches={runQ.data.total}
                 onApplyFormula={(next) => {
                   setDraft(next);
-                  router.push(`/screens?formula=${encodeURIComponent(next)}`);
+                  navigateScreen(next);
                 }}
                 cohortFilter={cohortFilter}
                 onCohortFilterChange={setCohortFilter}

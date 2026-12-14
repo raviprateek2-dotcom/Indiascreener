@@ -1,9 +1,9 @@
-import { getVercelOidcToken } from '@vercel/oidc';
+import { trustedPreviewApiHeaders, trustedPreviewApiOrigin, usesTrustedPreviewApi } from '@/lib/trustedPreview.server';
 
 export const dynamic = 'force-dynamic';
 
 async function proxy(request: Request, context: { params: Promise<{ resource: string[] }> }) {
-  if (process.env.VERCEL_ENV !== 'preview' || process.env.INDISCREENER_TRUSTED_PREVIEW !== '1') {
+  if (!usesTrustedPreviewApi()) {
     return new Response(null, { status: 404 });
   }
   const { resource } = await context.params;
@@ -16,13 +16,13 @@ async function proxy(request: Request, context: { params: Promise<{ resource: st
   if (!origin) return Response.json({ error: 'Preview API origin is unavailable.' }, { status: 503 });
 
   try {
-    const base = new URL(origin);
-    if (base.protocol !== 'https:' || base.username || base.password) {
+    const base = trustedPreviewApiOrigin(origin);
+    if (!base) {
       return Response.json({ error: 'Invalid Preview API origin.' }, { status: 503 });
     }
-    const upstream = new URL('/' + resource.map(encodeURIComponent).join('/'), base.origin);
+    const upstream = new URL('/' + resource.map(encodeURIComponent).join('/'), base);
     upstream.search = new URL(request.url).search;
-    const headers = new Headers({ 'x-vercel-trusted-oidc-idp-token': await getVercelOidcToken() });
+    const headers = await trustedPreviewApiHeaders();
     for (const name of ['authorization', 'x-api-key', 'content-type', 'accept']) {
       const value = request.headers.get(name);
       if (value !== null) headers.set(name, value);

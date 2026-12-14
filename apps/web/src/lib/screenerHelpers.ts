@@ -1,3 +1,11 @@
+import { SCREENER_4Q_PROFILES } from './screener4q';
+
+export function screenerSelection(mode: string | null, formula: string | null) {
+  const selected = SCREENER_4Q_PROFILES.find(profile => profile.id === mode);
+  const profile = selected ?? SCREENER_4Q_PROFILES.find(item => item.id === 'mature_investor')!;
+  return { profile, formula: formula || profile.defaultFormula, hasSelection: Boolean(formula || selected) };
+}
+
 export const SEARCH_ALIASES: Record<string, string> = {
   RIL: 'RELIANCE',
   HUL: 'HINDUNILVR',

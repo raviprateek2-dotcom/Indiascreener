@@ -11,6 +11,8 @@ import {
 } from '@tanstack/react-table';
 import { api } from '@/lib/api';
 import { ResearchModelPicker } from './ResearchModelPicker';
+import { AskAiPanel } from './AskAiPanel';
+import askStyles from './AskAiPanel.module.css';
 import { buildCsv, formatSignedDelta } from '@/lib/format';
 import { normalizeSearchQuery } from '@/lib/screenerHelpers';
 import type { CardTheme, MotifKind } from '@/lib/visualThemes';
@@ -507,6 +509,19 @@ export function SearchBox({
   const [recent, setRecent] = useState<RecentCompanyEntry[]>([]);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [barMode, setBarMode] = useState<'search' | 'ask'>('search');
+  const [askDraft, setAskDraft] = useState('');
+
+  const switchToAsk = () => {
+    setAskDraft((prev) => (prev.trim() ? prev : query));
+    setOpen(false);
+    setBarMode('ask');
+  };
+
+  const switchToSearch = () => {
+    setBarMode('search');
+    setTimeout(() => inputRef.current?.focus(), 20);
+  };
 
   useEffect(() => {
     setRecent(getRecentCompanies());
@@ -526,6 +541,7 @@ export function SearchBox({
   }, [autoFocus]);
 
   useEffect(() => {
+    if (barMode !== 'search') return;
     const trimmed = query.trim();
     if (!trimmed) {
       setResults([]);
@@ -549,7 +565,7 @@ export function SearchBox({
       clearTimeout(timer);
       request.abort();
     };
-  }, [query]);
+  }, [query, barMode]);
 
   const trimmed = query.trim();
   const sectorMatches =
@@ -654,37 +670,68 @@ export function SearchBox({
 
   return (
     <div className="search-wrap" ref={wrapRef}>
-      <form className="search-row" onSubmit={submitSearch}>
-        <input
-          ref={inputRef}
-          className="search-input"
-          type="search"
-          role="combobox"
-          aria-expanded={open && flatActions.length > 0}
-          aria-autocomplete="list"
-          aria-activedescendant={activeIndex >= 0 ? `search-opt-${activeIndex}` : undefined}
-          aria-label="Search company or ticker"
-          placeholder={placeholder}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={onInputKeyDown}
-          onFocus={() => {
-            setRecent(getRecentCompanies());
-            setOpen(true);
-          }}
-        />
-        <button type="submit" className="btn btn-primary" style={{ height: 56, padding: '0 22px' }} aria-label="Search" title="Search">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-        </button>
-        <ResearchModelPicker target={researchMatch ? { kind: "company", symbol: researchMatch.symbol } : null} onOpen={() => setOpen(false)} />
-      </form>
-      <div className="sr-only" aria-live="polite">
-        {trimmed ? `${results.length} matching companies found.` : ''}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+        <div className={askStyles.modeToggle} role="tablist" aria-label="Search or Ask AI mode">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={barMode === 'search'}
+            className={`${askStyles.modeBtn} ${barMode === 'search' ? askStyles.modeBtnActive : ''}`}
+            onClick={switchToSearch}
+          >
+            Search
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={barMode === 'ask'}
+            className={`${askStyles.modeBtn} ${barMode === 'ask' ? askStyles.modeBtnActive : ''}`}
+            onClick={switchToAsk}
+          >
+            Ask AI
+          </button>
+        </div>
+        {barMode === 'search' && (
+          <ResearchModelPicker target={researchMatch ? { kind: 'company', symbol: researchMatch.symbol } : null} onOpen={() => setOpen(false)} />
+        )}
       </div>
-      {open && flatActions.length > 0 && (
+
+      {barMode === 'ask' ? (
+        <AskAiPanel draft={askDraft} onDraftChange={setAskDraft} onCloseToSearch={switchToSearch} />
+      ) : (
+        <>
+          <form className="search-row" onSubmit={submitSearch}>
+            <input
+              ref={inputRef}
+              className="search-input"
+              type="search"
+              role="combobox"
+              aria-expanded={open && flatActions.length > 0}
+              aria-autocomplete="list"
+              aria-activedescendant={activeIndex >= 0 ? `search-opt-${activeIndex}` : undefined}
+              aria-label="Search company or ticker"
+              placeholder={placeholder}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={onInputKeyDown}
+              onFocus={() => {
+                setRecent(getRecentCompanies());
+                setOpen(true);
+              }}
+            />
+            <button type="submit" className="btn btn-primary" style={{ height: 56, padding: '0 22px' }} aria-label="Search" title="Search">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+            </button>
+          </form>
+          <div className="sr-only" aria-live="polite">
+            {trimmed ? `${results.length} matching companies found.` : ''}
+          </div>
+        </>
+      )}
+      {barMode === 'search' && open && flatActions.length > 0 && (
         <div className="search-dropdown" role="listbox" aria-label="Company search suggestions">
           {matchCount > 0 && (
             <>

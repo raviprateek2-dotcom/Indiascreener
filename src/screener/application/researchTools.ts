@@ -4,6 +4,7 @@ import { mcpCacheTtl } from '../cache/mcpRedis.js';
 import { compileFormulaToSQL } from '../formula/compiler.js';
 import { METRIC_WHITELIST } from '../formula/metrics.js';
 import { evaluateScreenerRowSafety } from '../domain/screener4q.js';
+import { getMarketContext } from './marketContext.js';
 import {
   sanitizeFilingText,
   type ExchangeCode,
@@ -488,26 +489,31 @@ export async function executeMcpTool(
 
     case 'get_market_pulse': {
       const segment = String(args.segment || '').trim();
-      const cacheKey = `mcp:evidence-v2:pulse:${segment || 'ALL'}`;
+      const indexSymbol = String(args.index || 'NIFTY 50').trim();
+      const asOfDate = args.as_of ? String(args.as_of).trim() : null;
+      const cacheKey = `mcp:evidence-v2:pulse:${segment || 'ALL'}:${indexSymbol.toUpperCase()}:${asOfDate || 'current'}`;
       const cached = await cache.get<McpToolSuccess<unknown>>(cacheKey);
       if (cached) return cached;
 
-      const sectorsRes = await queryResearch(
-        `SELECT sector, COUNT(*)::int AS companies,
-                ROUND(SUM(market_cap)::numeric, 0) AS total_mcap_cr,
-                ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY pe_ratio) FILTER (WHERE pe_ratio > 0 AND pe_ratio <= 250))::numeric, 2) AS median_pe,
-                ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY roe) FILTER (WHERE roe BETWEEN -100 AND 150))::numeric, 2) AS median_roe
-         FROM mv_company_ttm_ratios
-         WHERE market_cap > 0 ${segment ? 'AND sector ILIKE $1' : ''}
-         GROUP BY sector
-         ORDER BY total_mcap_cr DESC NULLS LAST
-         LIMIT 15`,
-        segment ? [`%${segment}%`] : [],
-      );
+      const [sectorsRes, marketContext] = await Promise.all([
+        queryResearch(
+          `SELECT sector, COUNT(*)::int AS companies,
+                  ROUND(SUM(market_cap)::numeric, 0) AS total_mcap_cr,
+                  ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY pe_ratio) FILTER (WHERE pe_ratio > 0 AND pe_ratio <= 250))::numeric, 2) AS median_pe,
+                  ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY roe) FILTER (WHERE roe BETWEEN -100 AND 150))::numeric, 2) AS median_roe
+           FROM mv_company_ttm_ratios
+           WHERE market_cap > 0 ${segment ? 'AND sector ILIKE $1' : ''}
+           GROUP BY sector
+           ORDER BY total_mcap_cr DESC NULLS LAST
+           LIMIT 15`,
+          segment ? [`%${segment}%`] : [],
+        ),
+        getMarketContext({ indexSymbol, asOfDate }),
+      ]);
       const out = okResult(
         toolName,
-        { segment: segment || 'ALL', sectors: sectorsRes.rows },
-        makeProvenance({ unit: 'INR_CR' }),
+        { segment: segment || 'ALL', sectors: sectorsRes.rows, market_context: marketContext },
+        makeProvenance({ unit: 'INR_CR', as_of_date: marketContext.indiaVix.latest?.obs_date ?? null }),
         warnings,
       );
       await cache.set(cacheKey, out, mcpCacheTtl());

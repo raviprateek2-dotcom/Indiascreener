@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { pool } from '../../db/pool.js';
 import { getPricePool } from '../../db/pricePool.js';
 import { cache } from '../../cache/redis.js';
+import { getMarketContext } from '../../application/marketContext.js';
 import { generateProsAndCons } from '../../analytics/prosCons.js';
 import {
   calculatePiotroskiScore,
@@ -119,6 +120,20 @@ companiesRouter.get('/market/indices', async (_req: Request, res: Response) => {
   };
   await cache.set(cacheKey, payload, 120);
   return res.json(payload);
+});
+
+// Market & Index Context (FII/DII history, Sector FPI, Index Valuations, India VIX, Point-in-time Constituents)
+companiesRouter.get('/market/context', async (req: Request, res: Response) => {
+  const indexSymbol = typeof req.query.index === 'string' && req.query.index.trim() ? req.query.index.trim() : 'NIFTY 50';
+  const asOfDate = typeof req.query.asOf === 'string' && req.query.asOf.trim() ? req.query.asOf.trim() : null;
+  const cacheKey = `market:context:${indexSymbol.toUpperCase()}:${asOfDate || 'current'}`;
+  const cached = await cache.get(cacheKey);
+  if (cached) return res.json(cached);
+
+  const data = await getMarketContext({ indexSymbol, asOfDate });
+  await cache.set(cacheKey, data, 120);
+  res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=240');
+  return res.json(data);
 });
 
 // All 25+ Broad & Sectoral Indices Hub

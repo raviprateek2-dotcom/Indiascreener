@@ -138,11 +138,13 @@ export const MCP_TOOLS: Array<Tool & { name: McpToolName }> = [
   },
   {
     name: 'get_market_pulse',
-    description: 'Return market/sector breadth, valuation context, and FII/DII flow summary.',
+    description: 'Return market/sector breadth, FII/DII & sector FPI flows, index valuations, India VIX, and point-in-time index constituents.',
     inputSchema: {
       type: 'object',
       properties: {
         segment: { type: 'string', description: 'Optional sector name filter' },
+        index: { type: 'string', description: 'Optional index symbol (e.g. NIFTY 50, NIFTY BANK)' },
+        as_of: { type: 'string', description: 'Optional historical YYYY-MM-DD date for point-in-time index constituents' },
       },
       additionalProperties: false,
     },

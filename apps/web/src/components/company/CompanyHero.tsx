@@ -6,6 +6,7 @@ import { useAppSettings } from '@/components/Providers';
 import { CompanyBrandBadge } from '@/components/CompanyCharts';
 import { FreshnessBadge, Tag } from '@/components/Primitives';
 import { buildCsv, formatCurrencyCr, formatNumber, formatPercent } from '@/lib/format';
+import { RESEARCH_PATH } from '@/lib/research-entry';
 
 interface LiveQuoteInfo {
   price?: number;
@@ -254,6 +255,11 @@ export function CompanyHero({
 
       <div className="company-hero-actions">
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          {symbol && (
+            <Link href={{ pathname: RESEARCH_PATH, query: { symbol, basis: reporting } }} className="btn btn-primary btn-sm">
+              Ask about {symbol}
+            </Link>
+          )}
           <button type="button" className="btn-chip" onClick={handleCopyMarkdown}>
             {copiedMd ? '✓ Copied Markdown' : 'Copy as Markdown'}
           </button>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -15,6 +15,7 @@ import { AskAiPanel } from './AskAiPanel';
 import askStyles from './AskAiPanel.module.css';
 import { buildCsv, formatSignedDelta } from '@/lib/format';
 import { normalizeSearchQuery } from '@/lib/screenerHelpers';
+import { isResearchQuestion, readResearchDraft, RESEARCH_PATH, writeResearchDraft } from '@/lib/research-entry';
 import type { CardTheme, MotifKind } from '@/lib/visualThemes';
 
 export function CardMotif({ kind }: { kind: MotifKind | string }) {
@@ -495,15 +496,18 @@ type DropdownAction =
 export function SearchBox({
   placeholder = 'Search company or ticker (Ctrl+K)...',
   autoFocus = false,
+  researchEntry = false,
   onNavigate,
 }: {
   placeholder?: string;
   autoFocus?: boolean;
+  researchEntry?: boolean;
   onNavigate?: () => void;
 }) {
   const router = useRouter();
   const wrapRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const suggestionsId = useId();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Array<{ symbol: string; name: string; current_price?: number | string | null }>>([]);
   const [recent, setRecent] = useState<RecentCompanyEntry[]>([]);
@@ -513,36 +517,26 @@ export function SearchBox({
   const [askDraft, setAskDraft] = useState('');
 
   useEffect(() => {
-    try {
-      const savedDraft = sessionStorage.getItem('indiscreener_ask_draft');
-      if (savedDraft) setAskDraft(savedDraft);
-    } catch {
-      // Ignore storage access failures
-    }
-  }, []);
+    if (!researchEntry) setAskDraft(readResearchDraft());
+  }, [researchEntry]);
 
   const handleAskDraftChange = (value: string) => {
     setAskDraft(value);
-    try {
-      if (value) sessionStorage.setItem('indiscreener_ask_draft', value);
-      else sessionStorage.removeItem('indiscreener_ask_draft');
-    } catch {
-      // Ignore storage access failures
-    }
+    writeResearchDraft(value);
   };
 
   const switchToAsk = () => {
-    setAskDraft((prev) => {
-      const next = prev.trim() ? prev : query;
-      try {
-        if (next) sessionStorage.setItem('indiscreener_ask_draft', next);
-      } catch {
-        // Ignore storage access failures
-      }
-      return next;
-    });
+    handleAskDraftChange(askDraft.trim() ? askDraft : query);
     setOpen(false);
     setBarMode('ask');
+  };
+
+  const openResearchWorkspace = () => {
+    const question = query.trim();
+    if (question) writeResearchDraft(question);
+    setOpen(false);
+    onNavigate?.();
+    router.push(RESEARCH_PATH);
   };
 
   const switchToSearch = () => {
@@ -570,7 +564,7 @@ export function SearchBox({
   useEffect(() => {
     if (barMode !== 'search') return;
     const trimmed = query.trim();
-    if (!trimmed) {
+    if (!trimmed || (researchEntry && isResearchQuestion(trimmed))) {
       setResults([]);
       setActiveIndex(-1);
       return;
@@ -592,7 +586,7 @@ export function SearchBox({
       clearTimeout(timer);
       request.abort();
     };
-  }, [query, barMode]);
+  }, [query, barMode, researchEntry]);
 
   const trimmed = query.trim();
   const sectorMatches =
@@ -662,6 +656,10 @@ export function SearchBox({
     }
     const q = query.trim();
     if (!q) return;
+    if (researchEntry && isResearchQuestion(q)) {
+      openResearchWorkspace();
+      return;
+    }
     setOpen(false);
     onNavigate?.();
     if (results.length > 0) {
@@ -697,7 +695,7 @@ export function SearchBox({
 
   return (
     <div className="search-wrap" ref={wrapRef}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+      {!researchEntry && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
         <div className={askStyles.modeToggle} role="tablist" aria-label="Search or Ask AI mode">
           <button
             type="button"
@@ -721,13 +719,13 @@ export function SearchBox({
         {barMode === 'search' && (
           <ResearchModelPicker target={researchMatch ? { kind: 'company', symbol: researchMatch.symbol } : null} onOpen={() => setOpen(false)} />
         )}
-      </div>
+      </div>}
 
       {barMode === 'ask' ? (
         <AskAiPanel draft={askDraft} onDraftChange={handleAskDraftChange} onCloseToSearch={switchToSearch} />
       ) : (
         <>
-          <form className="search-row" onSubmit={submitSearch}>
+          <form className={researchEntry ? 'search-row research-entry-row' : 'search-row'} onSubmit={submitSearch}>
             <input
               ref={inputRef}
               className="search-input"
@@ -735,23 +733,33 @@ export function SearchBox({
               role="combobox"
               aria-expanded={open && flatActions.length > 0}
               aria-autocomplete="list"
-              aria-activedescendant={activeIndex >= 0 ? `search-opt-${activeIndex}` : undefined}
-              aria-label="Search company or ticker"
+              aria-controls={open && flatActions.length > 0 ? suggestionsId : undefined}
+              aria-activedescendant={open && activeIndex >= 0 && flatActions[activeIndex] ? `${suggestionsId}-${activeIndex}` : undefined}
+              aria-label={researchEntry ? 'Search a stock or ask a question' : 'Search company or ticker'}
               placeholder={placeholder}
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setResults([]);
+                setActiveIndex(-1);
+              }}
               onKeyDown={onInputKeyDown}
               onFocus={() => {
                 setRecent(getRecentCompanies());
                 setOpen(true);
               }}
             />
-            <button type="submit" className="btn btn-primary" style={{ height: 56, padding: '0 22px' }} aria-label="Search" title="Search">
+            <button type="submit" className={researchEntry ? 'btn search-submit' : 'btn btn-primary'} style={researchEntry ? undefined : { height: 56, padding: '0 22px' }} aria-label="Search" title="Search">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="8" />
                 <line x1="21" y1="21" x2="16.65" y2="16.65" />
               </svg>
             </button>
+            {researchEntry && (
+              <button type="button" className="btn btn-primary research-entry-button" onClick={openResearchWorkspace}>
+                Ask AI <span aria-hidden="true">↗</span>
+              </button>
+            )}
           </form>
           <div className="sr-only" aria-live="polite">
             {trimmed ? `${results.length} matching companies found.` : ''}
@@ -759,7 +767,7 @@ export function SearchBox({
         </>
       )}
       {barMode === 'search' && open && flatActions.length > 0 && (
-        <div className="search-dropdown" role="listbox" aria-label="Company search suggestions">
+        <div id={suggestionsId} className="search-dropdown" role="listbox" aria-label="Company search suggestions">
           {matchCount > 0 && (
             <>
               <div className="search-section-head">
@@ -769,7 +777,7 @@ export function SearchBox({
                 if (act.kind !== 'company') return null;
                 return (
                   <Link
-                    id={`search-opt-${idx}`}
+                    id={`${suggestionsId}-${idx}`}
                     key={`match-${act.symbol}`}
                     href={`/company/${encodeURIComponent(act.symbol)}`}
                     role="option"
@@ -800,7 +808,7 @@ export function SearchBox({
                 if (act.kind !== 'link') return null;
                 return (
                   <Link
-                    id={`search-opt-${idx}`}
+                    id={`${suggestionsId}-${idx}`}
                     key={`quick-${act.href}-${act.label}`}
                     href={act.href}
                     role="option"
@@ -841,7 +849,7 @@ export function SearchBox({
                 if (act.kind !== 'company') return null;
                 return (
                   <div
-                    id={`search-opt-${idx}`}
+                    id={`${suggestionsId}-${idx}`}
                     key={`recent-${act.symbol}`}
                     role="option"
                     aria-selected={activeIndex === idx}

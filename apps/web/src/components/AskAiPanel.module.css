@@ -176,3 +176,91 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+.workspace { width: min(1160px, calc(100% - 32px)); margin: 32px auto 64px; color: var(--text); }
+.workspaceHeading { margin-bottom: 24px; }
+.workspaceHeading h1 {
+  margin: 8px 0 0;
+  font-family: var(--font-serif);
+  font-size: clamp(34px, 5vw, 62px);
+  line-height: 1.08;
+  letter-spacing: -.032em;
+}
+.workspaceHeading p { color: var(--muted); margin: 6px 0 0; }
+.workspaceBack { color: var(--text-secondary); text-underline-offset: 4px; }
+.workspacePanel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(230px, .42fr);
+  gap: 16px 24px;
+  align-items: start;
+}
+.workspacePanel .topBar,
+.workspacePanel .composerArea,
+.workspacePanel .conversation { grid-column: 1; min-width: 0; }
+.workspacePanel .topBar { grid-row: 1; }
+.workspacePanel .composerArea { grid-row: 2; }
+.workspacePanel .conversation { grid-row: 3; }
+.workspacePanel .topBar,
+.workspacePanel .composerArea,
+.workspacePanel .turnCard,
+.evidenceRail {
+  padding: clamp(12px, 2vw, 22px);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.workspacePanel .topBar { background: var(--surface); }
+.workspacePanel .textarea { min-height: 92px; font-size: 16px; }
+.workspacePanel .answerText { max-width: 72ch; font-size: 15px; line-height: 1.7; }
+.inlineCitation {
+  border: 0;
+  border-radius: 4px;
+  padding: 0 4px;
+  color: var(--accent);
+  background: var(--accent-tint);
+  font: inherit;
+  font-size: .85em;
+  cursor: pointer;
+}
+.workspacePanel .tableWrap h2 { margin: 0 0 4px; font-size: 14px; }
+.workspacePanel .table thead { background: var(--surface); }
+.workspacePanel .table th[scope="row"] { font-weight: 500; }
+.composerArea, .conversation { display: grid; gap: 12px; min-width: 0; }
+.conversation:empty { display: none; }
+.message { margin: 0; font-size: 13px; color: var(--text-secondary); }
+.message button { margin-left: 8px; }
+.starters { display: flex; flex-wrap: wrap; gap: 8px; }
+.evidenceRail {
+  grid-column: 2;
+  grid-row: 2 / span 2;
+  position: sticky;
+  top: 94px;
+  overflow-wrap: anywhere;
+}
+.evidenceRail h2, .evidenceDialog h2 { margin: 0 0 12px; font-size: 16px; }
+.evidenceRail .citationDetail, .evidenceDialog .citationDetail { border: 0; padding: 0; }
+.citationDetail p { margin: 6px 0 12px; color: var(--text-secondary); }
+.citationDetail blockquote { margin: 8px 0 12px; padding: 8px 12px; border-left: 2px solid var(--accent); background: var(--surface); }
+.citationDetail a { color: var(--accent); text-underline-offset: 3px; }
+.citationDetail .evidenceValue { font-size: 20px; font-variant-numeric: tabular-nums; color: var(--text); }
+.evidenceValue span { font-size: 12px; color: var(--muted); }
+.evidenceDialog {
+  width: min(calc(100% - 24px), 520px);
+  max-height: 76dvh;
+  margin: auto auto 12px;
+  padding: 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: var(--bg);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.evidenceDialog::backdrop { background: rgb(15 23 42 / 65%); }
+.evidenceDialog form { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+@media (max-width: 760px) {
+  .workspace { margin-top: 20px; width: calc(100% - 24px); }
+  .workspacePanel { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .evidenceRail { display: none; }
+  .workspacePanel .citationBtn { min-height: 30px; }
+  .workspacePanel .modelSelect { max-width: 100%; }
+}

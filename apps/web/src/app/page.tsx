@@ -318,7 +318,7 @@ export default function HomePage() {
                   {cat}
                 </button>
               ))}
-              <Link href="/markets" className="link-accent" style={{ marginLeft: 4, fontSize: 13 }}>View all disclosures →</Link>
+              <Link href="/markets#disclosures" className="link-accent" style={{ marginLeft: 4, fontSize: 13 }}>View all disclosures →</Link>
             </div>
           </div>
           {feedQ.isLoading ? (

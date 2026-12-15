@@ -61,7 +61,7 @@ const MEGA_MENUS = [
     links: [
       { label: 'Sectoral Heatmaps & Study', href: '/sectors' },
       { label: 'Market & Company News', href: '/news' },
-      { label: 'Dated Market Feed & Deals', href: '/markets' },
+      { label: 'Market dashboard', href: '/markets' },
       { label: 'Data Freshness (/status)', href: '/status' },
     ],
     featured: {
@@ -348,7 +348,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 { label: 'All Companies', href: '/companies' },
                 { label: 'Sector Heatmaps', href: '/sectors' },
                 { label: 'Peer Compare', href: '/compare' },
-                { label: 'Market Feed', href: '/markets' },
+                { label: 'Market dashboard', href: '/markets' },
                 { label: 'Watchlist', href: '/watchlist' },
                 { label: 'Data Status', href: '/status' },
               ].map((q) => (
@@ -452,7 +452,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/news">News &amp; Updates</Link>
             <Link href="/blog">Research Blog &amp; Daily Mood</Link>
             <Link href="/community">Community Forum</Link>
-            <Link href="/markets">Dated Market Feed</Link>
+            <Link href="/markets">Market dashboard</Link>
           </div>
           <div className="footer-col">
             <h4>Methodology &amp; Data</h4>

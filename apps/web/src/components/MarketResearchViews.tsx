@@ -1,0 +1,303 @@
+'use client';
+
+import { useId, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
+import { useAppSettings } from '@/components/Providers';
+import { Card, ErrorState, Skeleton, Tag } from '@/components/Primitives';
+import { formatCurrencyCr, formatNumber, formatPercent, formatSignedDelta } from '@/lib/format';
+import { fetchMarketData, type Derivatives, type Fund, type Ipo, type MarketContext } from '@/lib/marketViews';
+import styles from './Markets.module.css';
+
+type Row = { key: string; cells: ReactNode[] };
+const missing = '—';
+
+export function MarketTable({ title, detail, columns, rows, empty = 'No observations are available.' }: {
+  title: string;
+  detail?: ReactNode;
+  columns: string[];
+  rows: Row[];
+  empty?: string;
+}) {
+  const titleId = useId();
+  return (
+    <Card className={styles.dataset}>
+      <h2 id={titleId}>{title}</h2>
+      {detail && <p className={styles.detail}>{detail}</p>}
+      {rows.length ? (
+        <div className={styles.tableWrap} role="region" aria-labelledby={titleId} tabIndex={0}>
+          <table className={styles.table} aria-labelledby={titleId}>
+            <thead><tr>{columns.map(column => <th key={column} scope="col">{column}</th>)}</tr></thead>
+            <tbody>
+              {rows.map(({ key, cells }) => (
+                <tr key={key}>
+                  <th scope="row">{cells[0]}</th>
+                  {cells.slice(1).map((cell, index) => <td key={index}>{cell}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className={styles.empty}>{empty}</p>}
+    </Card>
+  );
+}
+
+function DatasetState({ title, error, retry }: { title: string; error: Error | null; retry: () => void }) {
+  return (
+    <Card className={styles.dataset}>
+      <h2>{title}</h2>
+      {error
+        ? <ErrorState title="Data temporarily unavailable" message={error.message} onRetry={retry} />
+        : <div role="status"><span className="sr-only">Loading {title}</span><Skeleton height={120} /></div>}
+    </Card>
+  );
+}
+
+function StockLink({ symbol }: { symbol: string }) {
+  return <Link href={'/company/' + encodeURIComponent(symbol)}>{symbol}</Link>;
+}
+
+function ObservationTime({ date }: { date: string }) {
+  const parsed = new Date(date);
+  return Number.isNaN(parsed.getTime())
+    ? date
+    : <time dateTime={parsed.toISOString()}>{new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short',
+      }).format(parsed)} IST</time>;
+}
+
+function useMarketContext(index: 'NIFTY 50' | 'NIFTY BANK' = 'NIFTY 50', date = '') {
+  const params = new URLSearchParams({ index });
+  if (date) params.set('asOf', date);
+  return useQuery({
+    queryKey: ['markets-context', index, date],
+    queryFn: ({ signal }) => fetchMarketData<MarketContext>('context?' + params.toString(), signal),
+  });
+}
+
+export function MarketFlows() {
+  const { grouping } = useAppSettings();
+  const query = useMarketContext();
+  if (!query.data) return <DatasetState title="Institutional flows" error={query.error} retry={() => void query.refetch()} />;
+  const { institutionalFlows, sectorFpiFlows } = query.data;
+  return (
+    <>
+      <div className={styles.metrics}>
+        {institutionalFlows.aggregates30d.map(row => (
+          <Card className={styles.metric} key={row.category}>
+            <span>{row.category} net flow</span>
+            <strong>{formatCurrencyCr(row.signed_sum_cr, grouping)}</strong>
+            <small>{row.days} reported sessions through {row.latest_date} · {row.source}</small>
+          </Card>
+        ))}
+      </div>
+      <MarketTable
+        title="Daily FII / DII flows"
+        detail="Net flow in ₹ crore for the dates available in this dataset."
+        columns={['Session', 'Category', 'Net flow (₹ Cr)', 'Source']}
+        rows={institutionalFlows.daily.map(row => ({
+          key: row.flow_date + '/' + row.category,
+          cells: [row.flow_date, row.category, formatNumber(row.net_flow_cr, grouping), row.source],
+        }))}
+      />
+      <MarketTable
+        title="Sector FPI flows"
+        detail={sectorFpiFlows[0]?.definition_note || 'Net flow and assets under custody for the latest available reporting period.'}
+        columns={['Sector', 'Period end', 'Net flow', 'Assets under custody', 'Unit', 'Source']}
+        rows={sectorFpiFlows.map(row => ({
+          key: row.sector_name,
+          cells: [row.sector_name, row.period_end, formatNumber(row.net_flow_cr, grouping), formatNumber(row.auc_cr, grouping), row.unit, row.source],
+        }))}
+      />
+    </>
+  );
+}
+
+export function MarketIndices() {
+  const { grouping } = useAppSettings();
+  const [index, setIndex] = useState<'NIFTY 50' | 'NIFTY BANK'>('NIFTY 50');
+  const [date, setDate] = useState('');
+  const query = useMarketContext(index, date);
+  const data = query.data;
+  const knownDates = data?.indexConstituents.isHistorical ? data.indexConstituents.asOfDate : null;
+  return (
+    <>
+      <Card className={styles.controls}>
+        <label>Index
+          <select value={index} onChange={event => setIndex(event.currentTarget.value === 'NIFTY BANK' ? 'NIFTY BANK' : 'NIFTY 50')}>
+            <option>NIFTY 50</option><option>NIFTY BANK</option>
+          </select>
+        </label>
+        <label>Membership date
+          <input type="date" value={date} onChange={event => setDate(event.currentTarget.value)} />
+        </label>
+        {date && <button type="button" className="btn btn-sm" onClick={() => setDate('')}>Show current members</button>}
+      </Card>
+      {!data ? <DatasetState title="Indices & volatility" error={query.error} retry={() => void query.refetch()} /> : (
+        <>
+          <div className={styles.twoColumns}>
+            <MarketTable
+              title={index + ' valuation history'}
+              detail={data.indexValuations.history.length + ' reported observations'}
+              columns={['Date', 'P/E', 'P/B', 'Yield', 'Source']}
+              rows={data.indexValuations.history.map(row => ({
+                key: row.obs_date,
+                cells: [row.obs_date, formatNumber(row.pe_ratio, grouping), formatNumber(row.pb_ratio, grouping), formatPercent(row.dividend_yield), row.source],
+              }))}
+            />
+            <MarketTable
+              title="India VIX history"
+              detail={data.indiaVix.history.length + ' reported observations'}
+              columns={['Date', 'Close', 'Change', 'Cadence', 'Source']}
+              rows={data.indiaVix.history.map(row => ({
+                key: row.obs_date,
+                cells: [row.obs_date, formatNumber(row.close_value, grouping), formatSignedDelta(row.change_pct).text, row.cadence, row.source],
+              }))}
+            />
+          </div>
+          <Card className={styles.dataset}>
+            <h2>{index} constituent heatmap</h2>
+            <p className={styles.detail}>
+              {knownDates ? 'Membership as of ' + knownDates : 'Current membership'} · {data.indexConstituents.constituents.length} displayed
+              {data.indexConstituents.archiveComplete ? '' : ' · Partial archive'}
+            </p>
+            {knownDates && <p className={styles.detail}>The date selects index membership. Returns use each tile’s separate price date.</p>}
+            {data.indexConstituents.constituents.length > 0 ? (
+              <ul className={styles.heatmap}>
+                {data.indexConstituents.constituents.map(tile => {
+                  const move = formatSignedDelta(tile.return_1d_pct);
+                  return (
+                    <li key={tile.symbol} data-tone={move.tone}>
+                      <StockLink symbol={tile.symbol} />
+                      <strong>{move.text}</strong>
+                      <small>{tile.price_as_of ? 'Price as of ' + tile.price_as_of.slice(0, 10) : 'Price date unavailable'}</small>
+                      <small>{tile.exchange} · Weight {formatPercent(tile.weight_pct)} · {tile.source}</small>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : <p className={styles.empty}>No constituent records are available for this selection.</p>}
+          </Card>
+        </>
+      )}
+    </>
+  );
+}
+
+export function MarketPrimary() {
+  const { grouping } = useAppSettings();
+  const ipos = useQuery({ queryKey: ['markets-ipos'], queryFn: ({ signal }) => fetchMarketData<{ ipos: Ipo[] }>('ipos', signal) });
+  const funds = useQuery({ queryKey: ['markets-funds'], queryFn: ({ signal }) => fetchMarketData<{ schemes: Fund[] }>('mutual-funds', signal) });
+  const multiple = (value: string | null) => value == null ? missing : formatNumber(value, grouping) + '×';
+
+  return (
+    <>
+      {!ipos.data ? <DatasetState title="IPO tracker" error={ipos.error} retry={() => void ipos.refetch()} /> : (
+        <MarketTable
+          title="IPO tracker"
+          detail={ipos.data.ipos.length + ' issues in the current dataset'}
+          columns={['Company', 'Status', 'Opens', 'Closes', 'Lists', 'Price band (₹)', 'Issue (₹ Cr)', 'QIB', 'NII', 'Retail', 'Total', 'As of', 'Source']}
+          rows={ipos.data.ipos.map(row => ({
+            key: row.slug,
+            cells: [
+              row.symbol && row.status === 'LISTED' ? <Link href={'/company/' + encodeURIComponent(row.symbol)}>{row.company_name}</Link> : row.company_name,
+              <Tag tone={row.status === 'OPEN' ? 'pos' : 'info'}>{row.status}</Tag>,
+              row.open_date ?? missing, row.close_date ?? missing, row.listing_date ?? missing,
+              row.price_band_low && row.price_band_high ? formatNumber(row.price_band_low, grouping) + '–' + formatNumber(row.price_band_high, grouping) : missing,
+              formatNumber(row.issue_size_cr, grouping), multiple(row.qib_sub_x), multiple(row.nii_sub_x),
+              multiple(row.retail_sub_x), multiple(row.total_sub_x), row.as_of.slice(0, 10), row.source,
+            ],
+          }))}
+        />
+      )}
+      {!funds.data ? <DatasetState title="Mutual fund research" error={funds.error} retry={() => void funds.refetch()} /> : (
+        <MarketTable
+          title="Mutual fund research"
+          detail={funds.data.schemes.length + ' scheme plans in the current dataset'}
+          columns={['Scheme', 'Plan', 'Category', 'NAV (₹)', 'NAV date', '1 year', '3 years', 'Expense ratio', 'AUM (₹ Cr)', 'Source']}
+          rows={funds.data.schemes.map(row => ({
+            key: row.scheme_code,
+            cells: [
+              row.scheme_name, row.plan_type, row.category, formatNumber(row.nav, grouping), row.nav_date,
+              formatPercent(row.return_1y_pct), formatPercent(row.return_3y_pct), formatPercent(row.expense_ratio_pct),
+              formatNumber(row.aum_cr, grouping), row.source,
+            ],
+          }))}
+        />
+      )}
+    </>
+  );
+}
+
+export function MarketDerivatives() {
+  const { grouping } = useAppSettings();
+  const [index, setIndex] = useState('NIFTY');
+  const [expiry, setExpiry] = useState('');
+  const params = new URLSearchParams({ index });
+  if (expiry) params.set('expiry', expiry);
+  const query = useQuery({
+    queryKey: ['markets-derivatives', index, expiry],
+    queryFn: ({ signal }) => fetchMarketData<Derivatives>('derivatives?' + params.toString(), signal),
+  });
+  const data = query.data;
+  return (
+    <>
+      <Card className={styles.controls}>
+        <label>Options index
+          <select value={index} onChange={event => setIndex(event.currentTarget.value)}>
+            <option value="NIFTY">NIFTY</option><option value="BANKNIFTY">BANKNIFTY</option>
+          </select>
+        </label>
+        <label>Option expiry
+          <input type="date" value={expiry} onChange={event => setExpiry(event.currentTarget.value)} />
+        </label>
+        {expiry && <button type="button" className="btn btn-sm" onClick={() => setExpiry('')}>Use default expiry</button>}
+      </Card>
+      {!data ? <DatasetState title="Derivatives & commodities" error={query.error} retry={() => void query.refetch()} /> : (
+        <>
+          <MarketTable
+            title={data.optionChain.indexSymbol + ' option chain'}
+            detail={data.optionChain.contracts.length > 0 && <>
+              {data.optionChain.contracts.length} contracts · Expiry {data.optionChain.expiryDate ?? missing}
+              {data.optionChain.pcrOi != null && <> · Put/call open-interest ratio {data.optionChain.pcrOi}</>}
+              {data.optionChain.snapshotTime && <> · <ObservationTime date={data.optionChain.snapshotTime} /></>}
+              {data.optionChain.source && <> · {data.optionChain.source}</>}
+            </>}
+            empty="No option-chain snapshot is available for this index and expiry."
+            columns={['Strike', 'Type', 'Last price', 'Open interest', 'IV', 'Delta', 'Gamma', 'Theta', 'Vega']}
+            rows={data.optionChain.contracts.map(row => ({
+              key: row.strike_price + '/' + row.option_type,
+              cells: [
+                formatNumber(row.strike_price, grouping), row.option_type, formatNumber(row.ltp, grouping),
+                formatNumber(row.open_interest, grouping, 0), formatPercent(row.implied_vol_pct),
+                formatNumber(row.delta, grouping, 4), formatNumber(row.gamma, grouping, 6),
+                formatNumber(row.theta, grouping, 4), formatNumber(row.vega, grouping, 4),
+              ],
+            }))}
+          />
+          <MarketTable title="F&O ban list" columns={['Symbol', 'Status', 'MWPL used', 'Exchange date', 'Source']}
+            rows={data.fnoBanList.map(row => ({
+              key: row.symbol, cells: [<StockLink symbol={row.symbol} />, row.status, formatPercent(row.mwpl_pct), row.exchange_date, row.source],
+            }))} />
+          <MarketTable title="Margin trading facility" columns={['Symbol', 'Exchange', 'Eligible', 'Haircut', 'Effective date', 'Source']}
+            rows={data.mtfEligibility.map(row => ({
+              key: row.symbol + '/' + row.exchange,
+              cells: [<StockLink symbol={row.symbol} />, row.exchange, row.eligible ? 'Yes' : 'No', formatPercent(row.haircut_pct), row.effective_date, row.source],
+            }))} />
+          <MarketTable title="Securities lending & borrowing" columns={['Instrument', 'Venue', 'Tenor', 'Lending fee', 'Volume', 'Units', 'Observation date', 'Source']}
+            rows={data.slbData.map(row => ({
+              key: row.instrument + '/' + row.venue + '/' + row.tenor,
+              cells: [row.instrument, row.venue, row.tenor, formatPercent(row.lending_fee_pct), formatNumber(row.volume_shares, grouping, 0), row.units, row.obs_date, row.source],
+            }))} />
+          <MarketTable title="Commodities" columns={['Contract', 'Exchange', 'Expiry', 'Last price', 'Unit', 'Open interest', 'Observed', 'Source']}
+            rows={data.commodities.map(row => ({
+              key: row.contract_symbol + '/' + row.exchange + '/' + row.expiry_date,
+              cells: [row.contract_symbol, row.exchange, row.expiry_date, formatNumber(row.ltp, grouping), row.unit,
+                formatNumber(row.open_interest, grouping, 0), <ObservationTime date={row.obs_time} />, row.source],
+            }))} />
+        </>
+      )}
+    </>
+  );
+}

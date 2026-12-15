@@ -1,6 +1,7 @@
 import { handleSchedule } from '@vercel/schedules';
 import { pool } from '../../src/screener/db/pool.js';
 import { compileFormulaToSQL } from '../../src/screener/formula/compiler.js';
+import { evaluateBroaderAlertsForUser } from '../../src/screener/application/broaderAlerts.js';
 
 async function ensureNotificationsTable() {
   await pool.query(`
@@ -44,10 +45,12 @@ export const POST = handleSchedule(async (metadata) => {
     name: string;
     formula: string;
     email: string | null;
+    digest_opt_out: boolean | null;
   }>(
-    `SELECT s.id, s.user_id, s.name, s.formula, u.email
+    `SELECT s.id, s.user_id, s.name, s.formula, u.email, COALESCE(p.digest_opt_out, FALSE) AS digest_opt_out
      FROM saved_screens s
      LEFT JOIN users u ON u.id = s.user_id
+     LEFT JOIN user_alert_preferences p ON p.user_id = s.user_id
      WHERE s.alerts_enabled = TRUE
      ORDER BY s.id ASC
      LIMIT 50`,
@@ -56,8 +59,13 @@ export const POST = handleSchedule(async (metadata) => {
   let evaluated = 0;
   let totalMatches = 0;
   let emailed = 0;
+  let skippedOptOut = 0;
 
   for (const screen of screensRes.rows) {
+    if (screen.digest_opt_out) {
+      skippedOptOut++;
+      continue;
+    }
     try {
       const compiled = compileFormulaToSQL(screen.formula, {
         limit: 5,
@@ -95,7 +103,26 @@ export const POST = handleSchedule(async (metadata) => {
     }
   }
 
+  const watchlistUsersRes = await pool.query<{ user_id: number }>(
+    `SELECT DISTINCT w.user_id
+     FROM watchlists w
+     LEFT JOIN user_alert_preferences p ON p.user_id = w.user_id
+     WHERE COALESCE(p.digest_opt_out, FALSE) = FALSE
+     ORDER BY w.user_id ASC
+     LIMIT 200`,
+  ).catch(() => ({ rows: [] }));
+
+  let broaderInserted = 0;
+  for (const row of watchlistUsersRes.rows) {
+    try {
+      const res = await evaluateBroaderAlertsForUser(row.user_id);
+      broaderInserted += res.inserted;
+    } catch (err) {
+      console.warn(`[Alert Digest] Failed broader alerts for userId=${row.user_id}:`, err);
+    }
+  }
+
   console.log(
-    `[Vercel Schedule] Alert digest complete: evaluated=${evaluated}/${screensRes.rows.length}, totalMatches=${totalMatches}, emailed=${emailed}`,
+    `[Vercel Schedule] Alert digest complete: evaluated=${evaluated}/${screensRes.rows.length}, skippedOptOut=${skippedOptOut}, totalMatches=${totalMatches}, emailed=${emailed}, broaderInserted=${broaderInserted}`,
   );
 });

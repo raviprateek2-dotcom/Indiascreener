@@ -6,14 +6,14 @@ import { formatNumber } from '@/lib/format';
 
 export const COMPANY_SECTIONS = [
   { id: 'overview', label: 'Overview', simple: true },
+  { id: 'financials', label: 'Financials', simple: true },
+  { id: 'estimates-ratings', label: 'Estimates & Ratings', simple: true },
+  { id: 'documents', label: 'Filings & Docs', simple: true },
   { id: 'peers', label: 'Peers', simple: true },
   { id: 'score', label: 'Score', simple: true },
   { id: 'technicals', label: 'Technicals', simple: false },
   { id: 'growth', label: 'Growth', simple: true },
-  { id: 'insights', label: 'Filings Digest', simple: true },
-  { id: 'financials', label: 'Financials', simple: false },
   { id: 'shareholding', label: 'Shareholding', simple: true },
-  { id: 'documents', label: 'Documents', simple: false },
 ] as const;
 
 export function CompanySubNav({

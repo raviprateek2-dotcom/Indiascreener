@@ -3,6 +3,9 @@ import type { Request, Response } from 'express';
 import { pool } from '../../db/pool.js';
 import { getPricePool } from '../../db/pricePool.js';
 import { cache } from '../../cache/redis.js';
+import { getMarketContext } from '../../application/marketContext.js';
+import { getDerivativesAndCommodities } from '../../application/derivativesAndCommodities.js';
+import { runBacktestForSymbol } from '../../application/strategyBacktest.js';
 import { generateProsAndCons } from '../../analytics/prosCons.js';
 import {
   calculatePiotroskiScore,
@@ -119,6 +122,99 @@ companiesRouter.get('/market/indices', async (_req: Request, res: Response) => {
   };
   await cache.set(cacheKey, payload, 120);
   return res.json(payload);
+});
+
+// Market & Index Context (FII/DII history, Sector FPI, Index Valuations, India VIX, Point-in-time Constituents)
+companiesRouter.get('/market/context', async (req: Request, res: Response) => {
+  const indexSymbol = typeof req.query.index === 'string' && req.query.index.trim() ? req.query.index.trim() : 'NIFTY 50';
+  const asOfDate = typeof req.query.asOf === 'string' && req.query.asOf.trim() ? req.query.asOf.trim() : null;
+  const cacheKey = `market:context:${indexSymbol.toUpperCase()}:${asOfDate || 'current'}`;
+  const cached = await cache.get(cacheKey);
+  if (cached) return res.json(cached);
+
+  const data = await getMarketContext({ indexSymbol, asOfDate });
+  await cache.set(cacheKey, data, 120);
+  res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=240');
+  return res.json(data);
+});
+
+// IPO Tracker (M08)
+companiesRouter.get('/market/ipos', async (req: Request, res: Response) => {
+  const status = typeof req.query.status === 'string' && req.query.status.trim() ? req.query.status.trim().toUpperCase() : null;
+  const rowsRes = await pool.query(
+    `SELECT slug, company_name, symbol, status, open_date::text, close_date::text,
+            allotment_date::text, listing_date::text, price_band_low::text, price_band_high::text,
+            issue_size_cr::text, lot_size, qib_sub_x::text, nii_sub_x::text, retail_sub_x::text,
+            total_sub_x::text, listing_price::text, source, as_of::text
+     FROM ipo_tracker
+     ${status ? 'WHERE UPPER(status) = $1' : ''}
+     ORDER BY COALESCE(open_date, listing_date, as_of) DESC, id DESC
+     LIMIT 50`,
+    status ? [status] : [],
+  ).catch(() => ({ rows: [] }));
+  res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=240');
+  return res.json({ ipos: rowsRes.rows });
+});
+
+// Mutual Fund Research (M09)
+companiesRouter.get('/market/mutual-funds', async (req: Request, res: Response) => {
+  const category = typeof req.query.category === 'string' && req.query.category.trim() ? req.query.category.trim() : null;
+  const plan = typeof req.query.plan === 'string' && req.query.plan.trim() ? req.query.plan.trim() : null;
+  const q = typeof req.query.q === 'string' && req.query.q.trim() ? req.query.q.trim() : null;
+  const params: unknown[] = [];
+  const clauses: string[] = [];
+  if (category) {
+    params.push(category);
+    clauses.push(`LOWER(category) = LOWER($${params.length})`);
+  }
+  if (plan) {
+    params.push(plan);
+    clauses.push(`LOWER(plan_type) = LOWER($${params.length})`);
+  }
+  if (q) {
+    params.push(`%${q}%`);
+    clauses.push(`(scheme_name ILIKE $${params.length} OR amc_name ILIKE $${params.length})`);
+  }
+  const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+  const rowsRes = await pool.query(
+    `SELECT scheme_code, scheme_name, amc_name, category, plan_type, option_type,
+            nav::text, nav_date::text, return_1y_pct::text, return_3y_pct::text, return_5y_pct::text,
+            expense_ratio_pct::text, aum_cr::text, top_holdings_json, source
+     FROM mutual_fund_schemes
+     ${where}
+     ORDER BY aum_cr DESC NULLS LAST, scheme_name ASC
+     LIMIT 60`,
+    params,
+  ).catch(() => ({ rows: [] }));
+  res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=240');
+  return res.json({ schemes: rowsRes.rows });
+});
+
+// Index Options, F&O Ban, MTF, SLB & Commodities (M11-M15)
+companiesRouter.get('/market/derivatives', async (req: Request, res: Response) => {
+  const indexSymbol = typeof req.query.index === 'string' && req.query.index.trim() ? req.query.index.trim() : 'NIFTY';
+  const expiryDate = typeof req.query.expiry === 'string' && req.query.expiry.trim() ? req.query.expiry.trim() : null;
+  const data = await getDerivativesAndCommodities({ indexSymbol, expiryDate });
+  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120');
+  return res.json(data);
+});
+
+// Deterministic Read-Only Strategy Backtest (M16)
+companiesRouter.post('/market/backtest', async (req: Request, res: Response) => {
+  const symbol = typeof req.body?.symbol === 'string' ? req.body.symbol.trim().toUpperCase() : '';
+  if (!symbol || !/^[A-Z0-9&-]{1,20}$/.test(symbol)) {
+    return res.status(400).json({ error: 'Valid company symbol is required.' });
+  }
+  const result = await runBacktestForSymbol({
+    symbol,
+    fromDate: typeof req.body?.fromDate === 'string' ? req.body.fromDate : null,
+    toDate: typeof req.body?.toDate === 'string' ? req.body.toDate : null,
+    fastPeriod: typeof req.body?.fastPeriod === 'number' ? req.body.fastPeriod : undefined,
+    slowPeriod: typeof req.body?.slowPeriod === 'number' ? req.body.slowPeriod : undefined,
+    costBpsRoundTrip: typeof req.body?.costBpsRoundTrip === 'number' ? req.body.costBpsRoundTrip : undefined,
+  });
+  res.set('Cache-Control', 'no-store');
+  return res.json(result);
 });
 
 // All 25+ Broad & Sectoral Indices Hub
@@ -861,6 +957,87 @@ companiesRouter.get('/:symbol/stream', async (req: Request, res: Response) => {
   return undefined;
 });
 
+// Machine-readable public stock-page Markdown (M10)
+companiesRouter.get('/:symbol/markdown', async (req: Request, res: Response) => {
+  const symbol = String(req.params.symbol || '').trim().toUpperCase();
+  if (!symbol) return res.status(400).type('text/plain').send('Symbol is required.');
+
+  const compRes = await pool.query(
+    `SELECT c.id, c.symbol, c.name, c.isin, c.bse_code, c.nse_symbol, c.sector, c.industry,
+            c.current_price, c.market_cap, c.as_of::text, c.data_source,
+            mv.pe_ratio, mv.price_to_book, mv.roe, mv.roce, mv.opm_percent, mv.ttm_sales, mv.ttm_net_profit, mv.ttm_eps
+     FROM companies c
+     LEFT JOIN mv_company_ttm_ratios mv ON mv.company_id = c.id
+     WHERE UPPER(c.symbol) = $1
+     LIMIT 1`,
+    [symbol],
+  );
+  const c = compRes.rows[0];
+  if (!c) return res.status(404).type('text/plain').send(`Company ${symbol} not found.`);
+
+  const [annRes, consRes, ratRes, docRes, caRes] = await Promise.all([
+    pool.query(
+      `SELECT fiscal_year, period_end::text, sales, operating_profit, opm_percent, net_profit, eps, source
+       FROM financial_statements
+       WHERE company_id = $1 AND statement_type = 'annual' AND reporting_type = 'consolidated'
+       ORDER BY period_end DESC LIMIT 5`,
+      [c.id],
+    ),
+    pool.query(
+      `SELECT source, estimate_date::text, coverage_count, mean_rating_score, consensus_label, is_estimate
+       FROM analyst_consensus WHERE company_id = $1 LIMIT 1`,
+      [c.id],
+    ).catch(() => ({ rows: [] })),
+    pool.query(
+      `SELECT agency, rating_scope, action, effective_date::text, publication_title, publication_url
+       FROM credit_rating_actions WHERE company_id = $1 ORDER BY effective_date DESC LIMIT 5`,
+      [c.id],
+    ).catch(() => ({ rows: [] })),
+    pool.query(
+      `SELECT category, title, date::text, url FROM documents_and_filings WHERE company_id = $1 ORDER BY date DESC LIMIT 5`,
+      [c.id],
+    ),
+    pool.query(
+      `SELECT action_type, ex_date::text, description FROM corporate_actions WHERE company_id = $1 ORDER BY ex_date DESC LIMIT 5`,
+      [c.id],
+    ),
+  ]);
+
+  const lines: string[] = [
+    `# ${c.name} (${c.symbol})`,
+    '',
+    `- **Exchange:** ${c.nse_symbol ? `NSE:${c.nse_symbol}` : ''}${c.nse_symbol && c.bse_code ? ' / ' : ''}${c.bse_code ? `BSE:${c.bse_code}` : ''}`,
+    `- **Sector / Industry:** ${c.sector || 'Unknown'} / ${c.industry || 'Unknown'}`,
+    `- **Current Price:** ₹${c.current_price ?? '—'} (As of ${c.as_of ?? '—'}, Source: ${c.data_source || 'Exchange'})`,
+    `- **Market Cap:** ₹${c.market_cap ?? '—'} Cr | **P/E:** ${c.pe_ratio ?? 'N/M'} | **P/B:** ${c.price_to_book ?? '—'} | **ROE:** ${c.roe ?? '—'}% | **TTM EPS:** ₹${c.ttm_eps ?? '—'}`,
+    '',
+    '## Consolidated Annual Financials (Latest 5Y, ₹ Cr)',
+    '| Period End | Sales | Op Profit | OPM % | Net Profit | EPS (₹) | Source |',
+    '| :--- | ---: | ---: | ---: | ---: | ---: | :--- |',
+    ...annRes.rows.map((r: Record<string, unknown>) =>
+      `| ${r.period_end} | ${r.sales ?? '—'} | ${r.operating_profit ?? '—'} | ${r.opm_percent ?? '—'} | ${r.net_profit ?? '—'} | ${r.eps ?? '—'} | ${r.source} |`),
+  ];
+
+  if (consRes.rows[0]) {
+    const ac = consRes.rows[0];
+    lines.push('', '## Analyst Consensus (Estimate)', `- **Label:** ${ac.consensus_label ?? '—'} (Mean ${ac.mean_rating_score ?? '—'}/5 across ${ac.coverage_count ?? '—'} analysts, Estimate Date: ${ac.estimate_date}, Source: ${ac.source})`);
+  }
+  if (ratRes.rows.length > 0) {
+    lines.push('', '## Credit Rating Actions', ...ratRes.rows.map((r: Record<string, unknown>) => `- **${r.agency}** (${r.rating_scope}, ${r.effective_date}): ${r.action} — [${r.publication_title}](${r.publication_url || '#'})`));
+  }
+  if (docRes.rows.length > 0) {
+    lines.push('', '## Recent Filings & Transcripts', ...docRes.rows.map((d: Record<string, unknown>) => `- [${d.date}] (${d.category}) [${d.title}](${d.url})`));
+  }
+  if (caRes.rows.length > 0) {
+    lines.push('', '## Corporate Actions', ...caRes.rows.map((ca: Record<string, unknown>) => `- [${ca.ex_date}] ${ca.action_type}: ${ca.description || ''}`));
+  }
+  lines.push('', '---', 'Educational & factual public data only. Not SEBI investment advice.');
+
+  res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+  return res.send(lines.join('\n'));
+});
+
 companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
   const rawSymbol = req.params.symbol;
   if (!rawSymbol || typeof rawSymbol !== 'string') {
@@ -900,6 +1077,8 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
     priceRes,
     peersRes,
     kpisRes,
+    analystConsensusRes,
+    creditRatingsRes,
   ] = await Promise.all([
     pool.query(`SELECT * FROM mv_company_ttm_ratios WHERE symbol = $1`, [symbol]),
     pool.query(
@@ -973,6 +1152,23 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
        ORDER BY id ASC`,
       [company.id]
     ),
+    pool.query(
+      `SELECT source, estimate_date::text AS estimate_date, coverage_count, mean_rating_score,
+              consensus_label, strong_buy_count, buy_count, hold_count, sell_count, strong_sell_count,
+              revisions_json, fiscal_basis, is_estimate
+       FROM analyst_consensus
+       WHERE company_id = $1`,
+      [company.id]
+    ).catch(() => ({ rows: [] })),
+    pool.query(
+      `SELECT agency, instrument, rating_scope, action, old_grade, new_grade, outlook,
+              effective_date::text AS effective_date, publication_title, publication_url, source, as_of::text AS as_of
+       FROM credit_rating_actions
+       WHERE company_id = $1
+       ORDER BY effective_date DESC
+       LIMIT 12`,
+      [company.id]
+    ).catch(() => ({ rows: [] })),
   ]);
 
   const ttmRatios = ratioRes.rows[0] || {};
@@ -1274,6 +1470,8 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
     scorecard,
     growth,
     reportingType,
+    analystConsensus: analystConsensusRes.rows[0] || null,
+    creditRatings: creditRatingsRes.rows || [],
   };
 
   // Cache in Redis for 5 minutes

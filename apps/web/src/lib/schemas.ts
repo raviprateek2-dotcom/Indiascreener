@@ -153,6 +153,8 @@ export const CompanyDetailResponseSchema = z.object({
   })).default([]),
   forensicScorecard: z.record(z.string(), z.any()).optional(),
   reverseDcf: z.record(z.string(), z.any()).optional(),
+  analystConsensus: z.record(z.string(), z.any()).nullable().optional(),
+  creditRatings: z.array(z.record(z.string(), z.any())).optional().default([]),
   technicals: z.record(z.string(), z.any()).optional(),
   scorecard: z.record(z.string(), z.any()).optional(),
   growth: z.record(z.string(), z.any()).optional(),

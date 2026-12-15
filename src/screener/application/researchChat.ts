@@ -157,6 +157,7 @@ const STOP_WORDS = new Set([
   'YEAR', 'LAST', 'LATEST', 'QUARTER', 'BANK', 'BANKS', 'STOCK', 'STOCKS', 'COMPANY',
   'COMPANIES', 'TREND', 'TRENDS', 'DEBT', 'EQUITY', 'REPLACE', 'ADD', 'INSTEAD',
   'SWITCH', 'USE', 'ONLY', 'VS', 'VERSUS', 'OVER', 'TIME', 'FILINGS', 'CONCALL',
+  'ANALYZE', 'ANALYSE', 'CHECK', 'EXPLAIN', 'SUMMARIZE', 'GIVE',
 ]);
 
 async function lookupCompanyBySymbolOrName(term: string): Promise<ResolvedEntity | null> {
@@ -190,7 +191,12 @@ async function lookupCompanyBySymbolOrName(term: string): Promise<ResolvedEntity
 export async function resolveEntitiesFromQuestion(
   question: string,
   priorEntities: ResolvedEntity[],
-): Promise<{ entities: ResolvedEntity[]; replacedOrAdded: boolean }> {
+): Promise<{
+  entities: ResolvedEntity[];
+  replacedOrAdded: boolean;
+  ambiguousTerm?: string;
+  ambiguousCandidates?: Array<{ symbol: string; name: string }>;
+}> {
   const upper = question.toUpperCase();
   const found: ResolvedEntity[] = [];
   const seen = new Set<string>();
@@ -270,6 +276,27 @@ export async function resolveEntitiesFromQuestion(
     return { entities: priorEntities, replacedOrAdded: false };
   }
 
+  // Check for ambiguous company/group name when no exact entity matched
+  for (const tok of tokens) {
+    if (STOP_WORDS.has(tok) || tok.length < 3 || /^FY\d{2,4}$/.test(tok)) continue;
+    const amb = await queryResearch<{ symbol: string; name: string }>(
+      `SELECT symbol, name
+       FROM companies
+       WHERE UPPER(symbol) LIKE $1 OR UPPER(name) LIKE $2
+       ORDER BY market_cap DESC NULLS LAST
+       LIMIT 4`,
+      [`${tok}%`, `%${tok}%`],
+    );
+    if (amb.rows.length >= 2) {
+      return {
+        entities: [],
+        replacedOrAdded: false,
+        ambiguousTerm: tok,
+        ambiguousCandidates: amb.rows,
+      };
+    }
+  }
+
   return { entities: [], replacedOrAdded: false };
 }
 
@@ -323,11 +350,32 @@ function fmtNum(v: number | null, suffix = ''): string {
   return `${v.toLocaleString('en-IN', { maximumFractionDigits: 2 })}${suffix}`;
 }
 
+function extractFilingQuery(question: string, entities: ResolvedEntity[]): string {
+  const qLower = question.toLowerCase();
+  const priorityTerms = ['margin', 'revenue', 'growth', 'guidance', 'demand', 'dividend', 'profit', 'ai', 'deal', 'nim', 'asset'];
+  for (const term of priorityTerms) {
+    if (qLower.includes(term)) return term;
+  }
+  const stop = new Set([
+    ...STOP_WORDS,
+    ...entities.map(e => e.symbol.toUpperCase()),
+    'FILING', 'FILINGS', 'CONCALL', 'CONCALLS', 'TRANSCRIPT', 'TRANSCRIPTS', 'REPORT', 'REPORTS',
+    'QUARTER', 'LATEST', 'SHOW', 'WHAT', 'SAID', 'DID', 'SAY', 'SAYS', 'DOES', 'MENTION', 'DISCUSS',
+  ]);
+  const words = question
+    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .map(w => w.trim())
+    .filter(w => w.length >= 3 && !stop.has(w.toUpperCase()));
+  return words[0] ?? 'revenue';
+}
+
 async function gatherEvidenceAndVisuals(
   entities: ResolvedEntity[],
   period: ResearchPeriod,
   basis: 'consolidated' | 'standalone',
   metrics: string[],
+  question = '',
 ): Promise<{
   citations: ResearchEvidenceItem[];
   table: ResearchTable | null;
@@ -387,25 +435,41 @@ async function gatherEvidenceAndVisuals(
       }
 
       if (metrics.includes('filings')) {
-        const fil = await executeMcpTool('search_filings_and_concalls', { symbol: entity.symbol, query: 'revenue', limit: 3 });
+        const filingQuery = extractFilingQuery(question, entities);
+        const fil = await executeMcpTool('search_filings_and_concalls', { symbol: entity.symbol, query: filingQuery, limit: 3 });
         if (fil.ok && fil.data && typeof fil.data === 'object') {
-          const d = fil.data as { hits?: Array<Record<string, unknown>> };
-          for (const hit of (d.hits ?? []).slice(0, 2)) {
+          const d = fil.data as {
+            filings?: Array<{
+              category?: string;
+              title?: string;
+              date?: string;
+              url?: string | null;
+              match_kind?: 'text' | 'title';
+              excerpt?: string | null;
+              citation?: { url?: string | null; chunk?: number | null; source?: string | null; as_of_date?: string | null };
+            }>;
+          };
+          for (const hit of (d.filings ?? []).slice(0, 2)) {
+            const chunkNum = typeof hit.citation?.chunk === 'number' ? hit.citation.chunk : null;
+            const asOf = typeof hit.citation?.as_of_date === 'string'
+              ? hit.citation.as_of_date
+              : (typeof hit.date === 'string' ? hit.date : null);
+            const isTitleOnly = hit.match_kind === 'title' || !hit.excerpt;
             addEvidence({
               symbol: entity.symbol,
               metric: 'filing',
               label: String(hit.title ?? 'Company Filing'),
-              value: hit.excerpt ? String(hit.excerpt).slice(0, 220) : 'Title-only metadata record',
+              value: hit.excerpt ? String(hit.excerpt).slice(0, 220) : 'Title-only metadata record (indexed excerpt unavailable)',
               unit: 'TEXT',
-              source: String(hit.category ?? 'Filing'),
-              sourceUrl: typeof hit.url === 'string' ? hit.url : null,
-              asOfDate: typeof hit.date === 'string' ? hit.date : null,
+              source: String(hit.citation?.source || hit.category || 'Filing'),
+              sourceUrl: typeof (hit.citation?.url ?? hit.url) === 'string' ? (hit.citation?.url ?? hit.url)! : null,
+              asOfDate: asOf,
               fiscalBasis: null,
               accountingBasis: null,
               exchange: fil.provenance.exchange,
               isProvisional: fil.provenance.is_provisional,
-              chunkOrdinal: typeof hit.chunk_ordinal === 'number' ? hit.chunk_ordinal : null,
-              isTitleOnly: !hit.excerpt,
+              chunkOrdinal: chunkNum,
+              isTitleOnly,
             });
           }
         }
@@ -638,12 +702,30 @@ export async function runConversationalResearch(
     if (!priorThread) expiredThreadRecovered = true;
   }
 
-  const { entities } = await resolveEntitiesFromQuestion(input.question, priorThread?.context.entities ?? []);
+  const resolved = await resolveEntitiesFromQuestion(input.question, priorThread?.context.entities ?? []);
+  const { entities } = resolved;
   const { period, basis, metrics } = resolvePeriodAndBasis(input.question, priorThread?.context);
   const context: ResearchContext = { entities, period, basis, metrics };
   const threadId = priorThread?.threadId ?? randomUUID();
 
   if (entities.length === 0) {
+    if (resolved.ambiguousCandidates && resolved.ambiguousCandidates.length >= 2) {
+      const names = resolved.ambiguousCandidates.map(c => `${c.name} (${c.symbol})`).join(', ');
+      return {
+        threadId,
+        model: input.model,
+        answer: `Multiple companies match "${resolved.ambiguousTerm}": ${names}. Please pick the specific company you want to research.`,
+        needsClarification: true,
+        clarificationPrompt: `Which "${resolved.ambiguousTerm}" company would you like to analyze?`,
+        suggestedQueries: resolved.ambiguousCandidates.slice(0, 3).map(c => `Analyze ${c.symbol} margins and valuation`),
+        context,
+        table: null,
+        chart: null,
+        citations: [],
+        followUpSuggestions: [],
+        expiredThreadRecovered,
+      };
+    }
     return {
       threadId,
       model: input.model,
@@ -664,7 +746,7 @@ export async function runConversationalResearch(
     };
   }
 
-  const { citations, table, chart, computedNotes } = await gatherEvidenceAndVisuals(entities, period, basis, metrics);
+  const { citations, table, chart, computedNotes } = await gatherEvidenceAndVisuals(entities, period, basis, metrics, input.question);
   if (citations.length === 0) {
     return {
       threadId,

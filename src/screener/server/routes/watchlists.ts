@@ -2,6 +2,13 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { pool } from '../../db/pool.js';
 import { logAuditEvent } from '../middleware.js';
+import { analyzeUserPortfolio } from '../../application/portfolioResearch.js';
+import {
+  evaluateBroaderAlertsForUser,
+  getAlertPreferences,
+  unsubscribeAllAlerts,
+  updateAlertPreferences,
+} from '../../application/broaderAlerts.js';
 
 export const watchlistsRouter = Router();
 
@@ -238,4 +245,60 @@ watchlistsRouter.delete('/items/:id', async (req: Request, res: Response) => {
 
   await logAuditEvent(userId, 'REMOVE_FROM_WATCHLIST', 'watchlist_item', String(itemId), req);
   return res.json({ success: true, deletedId: itemId });
+});
+
+// Conversational portfolio research (P07 - strictly authenticated user-owned holdings, never public MCP)
+watchlistsRouter.post('/research', async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  if (!userId) {
+    return res.status(401).json({ error: 'Authentication required for portfolio research.' });
+  }
+  const question = typeof req.body?.question === 'string' && req.body.question.trim()
+    ? req.body.question.trim().slice(0, 400)
+    : 'Summarize my portfolio weights and concentration';
+  const result = await analyzeUserPortfolio(userId, question);
+  res.set('Cache-Control', 'no-store');
+  return res.json(result);
+});
+
+// Broader alert preferences, evaluation, and opt-out/unsubscribe (P08)
+watchlistsRouter.get('/alerts/preferences', async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  if (!userId) return res.status(401).json({ error: 'Authentication required.' });
+  return res.json(await getAlertPreferences(userId));
+});
+
+watchlistsRouter.put('/alerts/preferences', async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  if (!userId) return res.status(401).json({ error: 'Authentication required.' });
+  const updated = await updateAlertPreferences(userId, req.body || {});
+  return res.json(updated);
+});
+
+watchlistsRouter.post('/alerts/unsubscribe', async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  if (!userId) return res.status(401).json({ error: 'Authentication required.' });
+  const updated = await unsubscribeAllAlerts(userId);
+  return res.json({ unsubscribed: true, preferences: updated });
+});
+
+watchlistsRouter.post('/alerts/evaluate', async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  if (!userId) return res.status(401).json({ error: 'Authentication required.' });
+  const result = await evaluateBroaderAlertsForUser(userId);
+  return res.json(result);
+});
+
+watchlistsRouter.get('/alerts/notifications', async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  if (!userId) return res.status(401).json({ error: 'Authentication required.' });
+  const rowsRes = await pool.query(
+    `SELECT id, title, body, href, dedup_key, is_read, created_at::text
+     FROM user_notifications
+     WHERE user_id = $1
+     ORDER BY created_at DESC, id DESC
+     LIMIT 30`,
+    [userId],
+  ).catch(() => ({ rows: [] }));
+  return res.json({ notifications: rowsRes.rows });
 });

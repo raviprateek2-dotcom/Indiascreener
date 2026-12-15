@@ -122,16 +122,24 @@ export function compileFormulaToSQL(formula: string, options: CompileOptions = {
   const limit = options.limit !== undefined ? Math.min(options.limit, 100) : 50;
   const offset = options.offset !== undefined ? Math.max(options.offset, 0) : 0;
 
-  const countSql = `SELECT COUNT(*) as total FROM mv_company_ttm_ratios WHERE ${whereClause};`;
+  const usesTechnicals = whereClause.includes('ct.');
+  const fromClause = usesTechnicals
+    ? 'FROM mv_company_ttm_ratios LEFT JOIN company_technicals ct ON ct.company_id = mv_company_ttm_ratios.company_id'
+    : 'FROM mv_company_ttm_ratios';
+  const techSelect = usesTechnicals
+    ? `, ct.rsi_14, ct.sma_50, ct.sma_200, ct.return_1d_pct, ct.return_1m_pct, ct.session_count AS tech_session_count, ct.as_of_date AS tech_as_of_date, ct.price_series_type`
+    : '';
+
+  const countSql = `SELECT COUNT(*) as total ${fromClause} WHERE ${whereClause};`;
 
   const sql = `
     SELECT
-      company_id, symbol, name, sector, industry, current_price, market_cap,
+      mv_company_ttm_ratios.company_id, symbol, name, sector, industry, current_price, market_cap,
       pe_ratio, price_to_book, book_value, roce, roe, opm_percent,
       debt_to_equity, total_debt, interest_coverage, sales_growth_3yr,
       sales_growth_5yr, profit_growth_3yr, profit_growth_5yr, dividend_yield,
-      ev_to_ebitda, peg_ratio, ttm_sales, ttm_net_profit, ttm_eps
-    FROM mv_company_ttm_ratios
+      ev_to_ebitda, peg_ratio, ttm_sales, ttm_net_profit, ttm_eps${techSelect}
+    ${fromClause}
     WHERE ${whereClause}
     ORDER BY ${sortCol} ${sortOrder} NULLS LAST, symbol ASC
     LIMIT $${limitParamIdx} OFFSET $${offsetParamIdx};

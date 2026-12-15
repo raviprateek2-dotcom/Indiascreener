@@ -4,6 +4,7 @@ import { mcpCacheTtl } from '../cache/mcpRedis.js';
 import { compileFormulaToSQL } from '../formula/compiler.js';
 import { METRIC_WHITELIST } from '../formula/metrics.js';
 import { evaluateScreenerRowSafety } from '../domain/screener4q.js';
+import { getMarketContext } from './marketContext.js';
 import {
   sanitizeFilingText,
   type ExchangeCode,
@@ -154,9 +155,9 @@ export async function executeMcpTool(
       if (cached) return cached;
 
       const res = await queryResearch(
-        `SELECT c.symbol, c.name, c.isin, c.bse_code, c.nse_symbol, c.sector, c.industry,
+        `SELECT c.id, c.symbol, c.name, c.isin, c.bse_code, c.nse_symbol, c.sector, c.industry,
                 c.current_price, c.high_52w, c.low_52w, c.market_cap, c.as_of::text, c.data_source,
-                mv.pe_ratio, mv.price_to_book, mv.roe, mv.roce, mv.debt_to_equity, mv.opm_percent, mv.dividend_yield
+                mv.pe_ratio, mv.price_to_book, mv.roe, mv.roce, mv.debt_to_equity, mv.opm_percent, mv.dividend_yield, mv.ttm_eps
          FROM companies c
          LEFT JOIN mv_company_ttm_ratios mv ON mv.company_id = c.id
          WHERE c.symbol = $1
@@ -165,6 +166,21 @@ export async function executeMcpTool(
       );
       const row = res.rows[0];
       if (!row) return errResult(toolName, 'NOT_FOUND', `Company '${sym}' not found.`);
+
+      const [consensusRes, ratingRes] = await Promise.all([
+        queryResearch(
+          `SELECT source, estimate_date::text AS estimate_date, coverage_count, mean_rating_score, consensus_label,
+                  strong_buy_count, buy_count, hold_count, sell_count, strong_sell_count, revisions_json, fiscal_basis, is_estimate
+           FROM analyst_consensus WHERE company_id = $1 LIMIT 1`,
+          [row.id],
+        ).catch(() => ({ rows: [] })),
+        queryResearch(
+          `SELECT agency, instrument, rating_scope, action, old_grade, new_grade, outlook,
+                  effective_date::text AS effective_date, publication_title, publication_url, source, as_of::text AS as_of
+           FROM credit_rating_actions WHERE company_id = $1 ORDER BY effective_date DESC LIMIT 5`,
+          [row.id],
+        ).catch(() => ({ rows: [] })),
+      ]);
 
       const safety = evaluateScreenerRowSafety(row);
       if (safety.isNegativeOrNullPe) {
@@ -176,7 +192,13 @@ export async function executeMcpTool(
       const exchange: ExchangeCode = row.nse_symbol && row.bse_code ? 'BOTH' : row.bse_code ? 'BSE' : 'NSE';
       const out = okResult(
         toolName,
-        { ...row, pe_display: safety.peDisplay, roce_display: safety.roceDisplay },
+        {
+          ...row,
+          pe_display: safety.peDisplay,
+          roce_display: safety.roceDisplay,
+          analyst_consensus: consensusRes.rows[0] ?? null,
+          credit_ratings: ratingRes.rows ?? [],
+        },
         makeProvenance({ as_of_date: sourceText(row.as_of), exchange, source: sourceText(row.data_source) ?? 'Indiscreener normalized data' }),
         warnings,
       );
@@ -401,24 +423,65 @@ export async function executeMcpTool(
          WHERE c.symbol = $1 AND (chunks.filing_id IS NOT NULL OR strpos(lower(df.title), lower($2)) > 0)
          ORDER BY (chunks.filing_id IS NOT NULL) DESC, df.date DESC, df.id DESC, chunks.ordinal ASC
          LIMIT $3`,
-        [sym, q, limit],
+        [sym, q, limit * 2],
       );
-      const filings = res.rows.map(row => ({
-        category: row.category,
-        title: sanitizeFilingText(sourceText(row.title) ?? ''),
-        date: row.date,
-        url: publicCitationUrl(row.url),
-        match_kind: row.ordinal === null ? 'title' : 'text',
-        excerpt: typeof row.snippet === 'string' ? sanitizeFilingText(row.snippet.replace(/\[\[\/?match\]\]/g, '')) : null,
-        citation: { url: publicCitationUrl(row.url), chunk: row.ordinal, source: row.source, as_of_date: row.as_of },
-        untrusted_source_text: true,
-      }));
+      const covRes = await queryResearch<{ total_documents: number; indexed_documents: number }>(
+        `SELECT COUNT(DISTINCT df.id)::int AS total_documents,
+                COUNT(DISTINCT chunks.filing_id)::int AS indexed_documents
+         FROM documents_and_filings df
+         JOIN companies c ON c.id = df.company_id
+         LEFT JOIN mcp_filing_chunks chunks ON chunks.filing_id = df.id
+         WHERE c.symbol = $1`,
+        [sym],
+      );
+      const covRow = covRes.rows[0] ?? { total_documents: 0, indexed_documents: 0 };
+      const seenKeys = new Set<string>();
+      const filings: Array<{
+        category: unknown;
+        title: string;
+        date: unknown;
+        url: string | null;
+        match_kind: 'text' | 'title';
+        excerpt: string | null;
+        citation: { url: string | null; chunk: unknown; source: unknown; as_of_date: unknown };
+        untrusted_source_text: true;
+      }> = [];
+      for (const row of res.rows) {
+        const cleanTitle = sanitizeFilingText(sourceText(row.title) ?? '');
+        const cleanUrl = publicCitationUrl(row.url);
+        const dedupKey = `${String(row.category ?? '')}|${String(row.date ?? '')}|${cleanUrl ?? cleanTitle.toLowerCase()}`;
+        if (seenKeys.has(dedupKey)) continue;
+        seenKeys.add(dedupKey);
+        filings.push({
+          category: row.category,
+          title: cleanTitle,
+          date: row.date,
+          url: cleanUrl,
+          match_kind: row.ordinal === null ? 'title' : 'text',
+          excerpt: typeof row.snippet === 'string' ? sanitizeFilingText(row.snippet.replace(/\[\[\/?match\]\]/g, '')) : null,
+          citation: { url: cleanUrl, chunk: row.ordinal, source: row.source, as_of_date: row.as_of },
+          untrusted_source_text: true,
+        });
+        if (filings.length >= limit) break;
+      }
       if (filings.some(row => row.match_kind === 'title')) {
         warnings.push({ code: 'TITLE_ONLY', message: 'A title matched without a matching indexed text excerpt.' });
       }
+      if (filings.length === 0) {
+        warnings.push({ code: 'NO_FILING_MATCH', message: 'No indexed text or title matched; metadata-only records may still exist.' });
+      }
       return okResult(
         toolName,
-        { symbol: sym, query: q, filings },
+        {
+          symbol: sym,
+          query: q,
+          filings,
+          coverage: {
+            total_documents: Number(covRow.total_documents ?? 0),
+            indexed_documents: Number(covRow.indexed_documents ?? 0),
+            metadata_only_documents: Math.max(0, Number(covRow.total_documents ?? 0) - Number(covRow.indexed_documents ?? 0)),
+          },
+        },
         makeProvenance({ unit: 'COUNT', as_of_date: sourceText(filings[0]?.citation.as_of_date) }),
         warnings,
       );
@@ -426,26 +489,31 @@ export async function executeMcpTool(
 
     case 'get_market_pulse': {
       const segment = String(args.segment || '').trim();
-      const cacheKey = `mcp:evidence-v2:pulse:${segment || 'ALL'}`;
+      const indexSymbol = String(args.index || 'NIFTY 50').trim();
+      const asOfDate = args.as_of ? String(args.as_of).trim() : null;
+      const cacheKey = `mcp:evidence-v2:pulse:${segment || 'ALL'}:${indexSymbol.toUpperCase()}:${asOfDate || 'current'}`;
       const cached = await cache.get<McpToolSuccess<unknown>>(cacheKey);
       if (cached) return cached;
 
-      const sectorsRes = await queryResearch(
-        `SELECT sector, COUNT(*)::int AS companies,
-                ROUND(SUM(market_cap)::numeric, 0) AS total_mcap_cr,
-                ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY pe_ratio) FILTER (WHERE pe_ratio > 0 AND pe_ratio <= 250))::numeric, 2) AS median_pe,
-                ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY roe) FILTER (WHERE roe BETWEEN -100 AND 150))::numeric, 2) AS median_roe
-         FROM mv_company_ttm_ratios
-         WHERE market_cap > 0 ${segment ? 'AND sector ILIKE $1' : ''}
-         GROUP BY sector
-         ORDER BY total_mcap_cr DESC NULLS LAST
-         LIMIT 15`,
-        segment ? [`%${segment}%`] : [],
-      );
+      const [sectorsRes, marketContext] = await Promise.all([
+        queryResearch(
+          `SELECT sector, COUNT(*)::int AS companies,
+                  ROUND(SUM(market_cap)::numeric, 0) AS total_mcap_cr,
+                  ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY pe_ratio) FILTER (WHERE pe_ratio > 0 AND pe_ratio <= 250))::numeric, 2) AS median_pe,
+                  ROUND((PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY roe) FILTER (WHERE roe BETWEEN -100 AND 150))::numeric, 2) AS median_roe
+           FROM mv_company_ttm_ratios
+           WHERE market_cap > 0 ${segment ? 'AND sector ILIKE $1' : ''}
+           GROUP BY sector
+           ORDER BY total_mcap_cr DESC NULLS LAST
+           LIMIT 15`,
+          segment ? [`%${segment}%`] : [],
+        ),
+        getMarketContext({ indexSymbol, asOfDate }),
+      ]);
       const out = okResult(
         toolName,
-        { segment: segment || 'ALL', sectors: sectorsRes.rows },
-        makeProvenance({ unit: 'INR_CR' }),
+        { segment: segment || 'ALL', sectors: sectorsRes.rows, market_context: marketContext },
+        makeProvenance({ unit: 'INR_CR', as_of_date: marketContext.indiaVix.latest?.obs_date ?? null }),
         warnings,
       );
       await cache.set(cacheKey, out, mcpCacheTtl());

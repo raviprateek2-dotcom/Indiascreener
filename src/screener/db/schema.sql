@@ -508,3 +508,242 @@ CREATE INDEX IF NOT EXISTS idx_mv_company_ttm_roe ON mv_company_ttm_ratios(roe);
 CREATE INDEX IF NOT EXISTS idx_mv_company_ttm_mcap ON mv_company_ttm_ratios(market_cap);
 CREATE INDEX IF NOT EXISTS idx_mv_company_ttm_de ON mv_company_ttm_ratios(debt_to_equity);
 CREATE INDEX IF NOT EXISTS idx_mv_company_ttm_sg5 ON mv_company_ttm_ratios(sales_growth_5yr);
+
+CREATE TABLE IF NOT EXISTS analyst_consensus (
+  company_id INT PRIMARY KEY REFERENCES companies(id) ON DELETE CASCADE,
+  source VARCHAR(80) NOT NULL,
+  estimate_date DATE NOT NULL,
+  coverage_count INT,
+  mean_rating_score NUMERIC(6,2),
+  consensus_label VARCHAR(40),
+  strong_buy_count INT,
+  buy_count INT,
+  hold_count INT,
+  sell_count INT,
+  strong_sell_count INT,
+  revisions_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  fiscal_basis VARCHAR(20) NOT NULL DEFAULT 'CONSOLIDATED',
+  is_estimate BOOLEAN NOT NULL DEFAULT TRUE,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS credit_rating_actions (
+  id SERIAL PRIMARY KEY,
+  company_id INT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  agency VARCHAR(80) NOT NULL,
+  instrument VARCHAR(160),
+  rating_scope VARCHAR(20) NOT NULL DEFAULT 'unknown',
+  action VARCHAR(80) NOT NULL,
+  old_grade VARCHAR(40),
+  new_grade VARCHAR(40),
+  outlook VARCHAR(40),
+  effective_date DATE NOT NULL,
+  publication_title TEXT NOT NULL,
+  publication_url TEXT,
+  source VARCHAR(80) NOT NULL DEFAULT 'INDIAN_API',
+  as_of DATE NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (company_id, agency, effective_date, publication_title)
+);
+
+CREATE TABLE IF NOT EXISTS company_technicals (
+  company_id INT PRIMARY KEY REFERENCES companies(id) ON DELETE CASCADE,
+  as_of_date DATE,
+  session_count INT NOT NULL DEFAULT 0,
+  rsi_14 NUMERIC(8,2),
+  sma_50 NUMERIC(14,2),
+  sma_200 NUMERIC(14,2),
+  macd_line NUMERIC(14,4),
+  macd_signal NUMERIC(14,4),
+  return_1d_pct NUMERIC(8,2),
+  return_1m_pct NUMERIC(8,2),
+  volume_20d_avg BIGINT,
+  price_series_type VARCHAR(30) NOT NULL DEFAULT 'raw_exchange_ohlc',
+  has_corporate_action_in_window BOOLEAN NOT NULL DEFAULT FALSE,
+  source VARCHAR(80) NOT NULL DEFAULT 'EXCHANGE_BHAVCOPY',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS institutional_flows_daily (
+  flow_date DATE NOT NULL,
+  category VARCHAR(20) NOT NULL,
+  gross_buy_cr NUMERIC(14,2),
+  gross_sell_cr NUMERIC(14,2),
+  net_flow_cr NUMERIC(14,2) NOT NULL,
+  cumulative_30d_cr NUMERIC(14,2),
+  source VARCHAR(80) NOT NULL,
+  as_of DATE NOT NULL,
+  PRIMARY KEY (flow_date, category)
+);
+
+CREATE TABLE IF NOT EXISTS sector_fpi_flows (
+  period_end DATE NOT NULL,
+  period_type VARCHAR(20) NOT NULL DEFAULT 'FORTNIGHTLY',
+  sector_name VARCHAR(120) NOT NULL,
+  net_flow_cr NUMERIC(14,2) NOT NULL,
+  auc_cr NUMERIC(14,2),
+  unit VARCHAR(20) NOT NULL DEFAULT 'INR_CR',
+  definition_note TEXT,
+  source VARCHAR(80) NOT NULL,
+  PRIMARY KEY (period_end, period_type, sector_name)
+);
+
+CREATE TABLE IF NOT EXISTS index_valuation_history (
+  index_symbol VARCHAR(40) NOT NULL,
+  obs_date DATE NOT NULL,
+  close_value NUMERIC(12,2),
+  pe_ratio NUMERIC(8,2),
+  pb_ratio NUMERIC(8,2),
+  dividend_yield NUMERIC(8,2),
+  source VARCHAR(80) NOT NULL,
+  PRIMARY KEY (index_symbol, obs_date)
+);
+
+CREATE TABLE IF NOT EXISTS india_vix_history (
+  obs_date DATE PRIMARY KEY,
+  open_value NUMERIC(8,4),
+  high_value NUMERIC(8,4),
+  low_value NUMERIC(8,4),
+  close_value NUMERIC(8,4) NOT NULL,
+  prev_close NUMERIC(8,4),
+  change_pct NUMERIC(8,2),
+  cadence VARCHAR(30) NOT NULL DEFAULT 'DAILY_EOD',
+  source VARCHAR(80) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS index_constituent_membership (
+  id SERIAL PRIMARY KEY,
+  index_symbol VARCHAR(40) NOT NULL,
+  company_id INT REFERENCES companies(id) ON DELETE CASCADE,
+  symbol VARCHAR(30) NOT NULL,
+  weight_pct NUMERIC(8,3),
+  effective_from DATE NOT NULL,
+  effective_to DATE,
+  source_event VARCHAR(160),
+  archive_complete BOOLEAN NOT NULL DEFAULT TRUE,
+  source VARCHAR(80) NOT NULL,
+  UNIQUE (index_symbol, symbol, effective_from)
+);
+
+CREATE TABLE IF NOT EXISTS ipo_tracker (
+  id SERIAL PRIMARY KEY,
+  slug VARCHAR(80) UNIQUE NOT NULL,
+  company_name VARCHAR(160) NOT NULL,
+  symbol VARCHAR(30),
+  status VARCHAR(30) NOT NULL,
+  open_date DATE,
+  close_date DATE,
+  allotment_date DATE,
+  listing_date DATE,
+  price_band_low NUMERIC(10,2),
+  price_band_high NUMERIC(10,2),
+  issue_size_cr NUMERIC(14,2),
+  lot_size INT,
+  qib_sub_x NUMERIC(8,2),
+  nii_sub_x NUMERIC(8,2),
+  retail_sub_x NUMERIC(8,2),
+  total_sub_x NUMERIC(8,2),
+  listing_price NUMERIC(10,2),
+  source VARCHAR(80) NOT NULL,
+  as_of DATE NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS mutual_fund_schemes (
+  scheme_code VARCHAR(30) PRIMARY KEY,
+  scheme_name TEXT NOT NULL,
+  amc_name VARCHAR(120) NOT NULL,
+  category VARCHAR(80) NOT NULL,
+  plan_type VARCHAR(20) NOT NULL,
+  option_type VARCHAR(20) NOT NULL,
+  nav NUMERIC(12,4) NOT NULL,
+  nav_date DATE NOT NULL,
+  return_1y_pct NUMERIC(8,2),
+  return_3y_pct NUMERIC(8,2),
+  return_5y_pct NUMERIC(8,2),
+  expense_ratio_pct NUMERIC(5,2),
+  aum_cr NUMERIC(14,2),
+  top_holdings_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  source VARCHAR(80) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS user_alert_preferences (
+  user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  filing_alerts BOOLEAN NOT NULL DEFAULT TRUE,
+  corporate_action_alerts BOOLEAN NOT NULL DEFAULT TRUE,
+  news_alerts BOOLEAN NOT NULL DEFAULT TRUE,
+  digest_opt_out BOOLEAN NOT NULL DEFAULT FALSE,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS user_notifications (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  href TEXT,
+  dedup_key VARCHAR(160),
+  is_read BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS index_option_chains (
+  index_symbol VARCHAR(30) NOT NULL,
+  expiry_date DATE NOT NULL,
+  strike_price NUMERIC(12,2) NOT NULL,
+  option_type VARCHAR(4) NOT NULL,
+  ltp NUMERIC(12,2),
+  open_interest BIGINT,
+  oi_change BIGINT,
+  volume BIGINT,
+  implied_vol_pct NUMERIC(6,2),
+  delta NUMERIC(8,4),
+  gamma NUMERIC(8,6),
+  theta NUMERIC(8,4),
+  vega NUMERIC(8,4),
+  snapshot_time TIMESTAMPTZ NOT NULL,
+  source VARCHAR(80) NOT NULL,
+  PRIMARY KEY (index_symbol, expiry_date, strike_price, option_type)
+);
+
+CREATE TABLE IF NOT EXISTS fno_ban_list (
+  exchange_date DATE NOT NULL,
+  symbol VARCHAR(30) NOT NULL,
+  mwpl_pct NUMERIC(6,2),
+  status VARCHAR(30) NOT NULL,
+  source VARCHAR(80) NOT NULL,
+  PRIMARY KEY (exchange_date, symbol)
+);
+
+CREATE TABLE IF NOT EXISTS mtf_eligibility (
+  effective_date DATE NOT NULL,
+  symbol VARCHAR(30) NOT NULL,
+  exchange VARCHAR(10) NOT NULL,
+  eligible BOOLEAN NOT NULL,
+  haircut_pct NUMERIC(6,2),
+  source VARCHAR(80) NOT NULL,
+  PRIMARY KEY (effective_date, symbol, exchange)
+);
+
+CREATE TABLE IF NOT EXISTS slb_data (
+  obs_date DATE NOT NULL,
+  venue VARCHAR(10) NOT NULL,
+  instrument VARCHAR(40) NOT NULL,
+  tenor VARCHAR(20) NOT NULL,
+  lending_fee_pct NUMERIC(6,2),
+  volume_shares BIGINT,
+  units VARCHAR(30) NOT NULL DEFAULT 'SHARES',
+  source VARCHAR(80) NOT NULL,
+  PRIMARY KEY (obs_date, venue, instrument, tenor)
+);
+
+CREATE TABLE IF NOT EXISTS commodity_snapshots (
+  exchange VARCHAR(20) NOT NULL,
+  contract_symbol VARCHAR(40) NOT NULL,
+  expiry_date DATE NOT NULL,
+  ltp NUMERIC(12,2) NOT NULL,
+  unit VARCHAR(30) NOT NULL,
+  open_interest BIGINT,
+  obs_time TIMESTAMPTZ NOT NULL,
+  source VARCHAR(80) NOT NULL,
+  PRIMARY KEY (exchange, contract_symbol, expiry_date)
+);

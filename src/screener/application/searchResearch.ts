@@ -117,7 +117,7 @@ export function resolveProviderRequestConfig(modelId: string): { provider: strin
     }
   }
   const gatewayKey = process.env.AI_GATEWAY_API_KEY?.trim();
-  if (gatewayKey && !disabled.has('gateway')) {
+  if (gatewayKey && gatewayKey.startsWith('vck_') && !disabled.has('gateway')) {
     return {
       provider: 'gateway',
       apiKey: gatewayKey,
@@ -159,7 +159,7 @@ export function configuredResearchModels() {
     set.add('gemini-2.5-flash');
   }
   const gatewayKey = process.env.AI_GATEWAY_API_KEY?.trim();
-  if (!isAiKillSwitchActive() && !disabled.has('gateway') && gatewayKey) {
+  if (!isAiKillSwitchActive() && !disabled.has('gateway') && gatewayKey && gatewayKey.startsWith('vck_')) {
     set.add('gemini-2.5-flash');
     set.add('gpt-4o-mini');
     set.add('claude-3-5-sonnet-latest');

@@ -618,6 +618,9 @@ main .utility-link:hover { opacity: 0.85; }
 .btn-chip:hover { background: var(--surface-hover); border-color: var(--accent); color: var(--text); }
 .btn-chip:active { transform: scale(0.97); }
 .btn-chip.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+@media (prefers-reduced-motion: reduce) {
+  .btn-chip { transition: none; }
+}
 
 .company-hero-card {
   background:

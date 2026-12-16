@@ -53,8 +53,8 @@ export type Ipo = Source & {
 };
 
 export type Fund = Source & {
-  scheme_code: string; scheme_name: string; amc_name: string; category: string; plan_type: string;
-  nav: string; nav_date: string; return_1y_pct: string | null; return_3y_pct: string | null;
+  scheme_code: string; scheme_name: string; amc_name: string; category: string; plan_type: string; option_type?: string;
+  nav: string; nav_date: string; return_1y_pct: string | null; return_3y_pct: string | null; return_5y_pct?: string | null;
   expense_ratio_pct: string | null; aum_cr: string | null;
 };
 

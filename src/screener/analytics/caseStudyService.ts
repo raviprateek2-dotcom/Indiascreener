@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { pool } from '../db/pool.js';
 import { cache } from '../cache/redis.js';
+import { runV3CaseStudiesMigration } from '../db/migrate_v3_case_studies.js';
 
 export const ArchetypeSchema = z.enum(['NON_FINANCIAL_OPERATING', 'FINANCIAL_LENDER']);
 export type CompanyArchetype = z.infer<typeof ArchetypeSchema>;
@@ -97,30 +98,40 @@ export class CaseStudyService {
       return { foundCompany: true, published: true, caseStudy: cached };
     }
 
-    const res = await pool.query<{
-      symbol: string;
-      company_name: string;
-      sector: string;
-      industry: string;
-      archetype: CompanyArchetype;
-      status: 'DRAFT' | 'PUBLISHED';
-      as_of_date: string;
-      accounting_basis: 'CONSOLIDATED' | 'STANDALONE';
-      fiscal_basis: 'FY' | 'TTM' | 'QTR' | 'MULTI_YEAR';
-      source: string;
-      content: unknown;
-      generated_at: string;
-      updated_at: string;
-    }>(
-      `SELECT c.symbol, c.name AS company_name, c.sector, c.industry,
-              cs.archetype, cs.status, cs.as_of_date::text, cs.accounting_basis,
-              cs.fiscal_basis, cs.source, cs.content, cs.generated_at::text, cs.updated_at::text
-       FROM companies c
-       LEFT JOIN company_case_studies cs ON cs.company_id = c.id
-       WHERE UPPER(c.symbol) = $1
-       LIMIT 1`,
-      [cleanSymbol],
-    );
+    let res;
+    try {
+      res = await pool.query<{
+        symbol: string;
+        company_name: string;
+        sector: string;
+        industry: string;
+        archetype: CompanyArchetype;
+        status: 'DRAFT' | 'PUBLISHED';
+        as_of_date: string;
+        accounting_basis: 'CONSOLIDATED' | 'STANDALONE';
+        fiscal_basis: 'FY' | 'TTM' | 'QTR' | 'MULTI_YEAR';
+        source: string;
+        content: unknown;
+        generated_at: string;
+        updated_at: string;
+      }>(
+        `SELECT c.symbol, c.name AS company_name, c.sector, c.industry,
+                cs.archetype, cs.status, cs.as_of_date::text, cs.accounting_basis,
+                cs.fiscal_basis, cs.source, cs.content, cs.generated_at::text, cs.updated_at::text
+         FROM companies c
+         LEFT JOIN company_case_studies cs ON cs.company_id = c.id
+         WHERE UPPER(c.symbol) = $1
+         LIMIT 1`,
+        [cleanSymbol],
+      );
+    } catch (err: unknown) {
+      const code = err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code) : '';
+      if (code === '42P01') {
+        await runV3CaseStudiesMigration();
+        return CaseStudyService.getBySymbol(cleanSymbol);
+      }
+      throw err;
+    }
 
     const row = res.rows[0];
     if (!row) {

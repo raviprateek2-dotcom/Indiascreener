@@ -186,3 +186,68 @@ authRouter.post('/otp/verify', (req: Request, res: Response) => {
   otpStore.delete(target);
   return res.json({ verified: true, destination: target });
 });
+
+const resetStore = new Map<string, { code: string; expiresAt: number; attempts: number; lastSentAt: number }>();
+
+authRouter.post('/password-reset/request', async (req: Request, res: Response) => {
+  const email = typeof req.body?.email === 'string' ? req.body.email.toLowerCase().trim() : '';
+  if (!email || !email.includes('@')) {
+    return res.status(400).json({ error: 'Valid email address is required.' });
+  }
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  if (!resendKey) {
+    return res.status(503).json({ error: 'Password recovery email delivery is not configured in this environment.' });
+  }
+  const now = Date.now();
+  const existing = resetStore.get(email);
+  if (existing && now - existing.lastSentAt < 45_000) {
+    return res.status(429).json({ error: 'Please wait 45 seconds before requesting another reset code.' });
+  }
+  const userRes = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+  if (userRes.rows.length > 0) {
+    const code = String(crypto.randomInt(100_000, 1_000_000));
+    resetStore.set(email, { code, expiresAt: now + 15 * 60_000, attempts: 0, lastSentAt: now });
+    const from = process.env.RESEND_FROM_EMAIL?.trim() || 'Indiscreener <onboarding@resend.dev>';
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from,
+        to: [email],
+        subject: 'Indiscreener Password Reset Code',
+        text: `Your Indiscreener password reset code is: ${code}\n\nThis code expires in 15 minutes.`,
+      }),
+    }).catch(() => null);
+    if (!r || !r.ok) {
+      resetStore.delete(email);
+      return res.status(502).json({ error: 'Could not deliver password reset email. Try again later.' });
+    }
+  }
+  return res.json({ message: 'If an account matches that email, a 6-digit reset code has been sent.' });
+});
+
+authRouter.post('/password-reset/confirm', async (req: Request, res: Response) => {
+  const email = typeof req.body?.email === 'string' ? req.body.email.toLowerCase().trim() : '';
+  const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+  const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+  if (!email || !code || newPassword.length < 8) {
+    return res.status(400).json({ error: 'Email, reset code, and a new password (min 8 chars) are required.' });
+  }
+  const entry = resetStore.get(email);
+  if (!entry || Date.now() > entry.expiresAt) {
+    resetStore.delete(email);
+    return res.status(400).json({ error: 'Reset code is invalid or expired.' });
+  }
+  if (entry.attempts >= 5) {
+    resetStore.delete(email);
+    return res.status(429).json({ error: 'Too many invalid attempts. Request a new reset code.' });
+  }
+  entry.attempts++;
+  if (entry.code !== code) {
+    return res.status(400).json({ error: 'Reset code is invalid or expired.' });
+  }
+  resetStore.delete(email);
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+  await pool.query('UPDATE users SET password_hash = $1 WHERE email = $2', [passwordHash, email]);
+  return res.json({ reset: true, message: 'Password updated. You can now sign in.' });
+});

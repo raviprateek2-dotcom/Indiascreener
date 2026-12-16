@@ -1119,7 +1119,7 @@ export async function runConversationalResearch(
     signal: timeoutSignal,
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + config.apiKey },
     body: JSON.stringify({
-      model: input.model,
+      model: config.upstreamModel,
       ...limits,
       messages: [
         {

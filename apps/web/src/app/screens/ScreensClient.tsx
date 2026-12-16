@@ -310,6 +310,37 @@ export default function ScreensClient({ initialResults }: { initialResults?: Ini
   const [showAllMetrics, setShowAllMetrics] = useState(false);
   const [metricQuery, setMetricQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortKey>(defaultScreenSort);
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem('indiscreener_screens_restore');
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { formula?: string; sortBy?: SortKey; cohortFilter?: string; scrollY?: number };
+      if (saved.formula === urlFormula) {
+        if (saved.sortBy) setSortBy(saved.sortBy);
+        if (typeof saved.cohortFilter === 'string') setCohortFilter(saved.cohortFilter);
+        if (typeof saved.scrollY === 'number' && saved.scrollY > 0) {
+          requestAnimationFrame(() => window.scrollTo(0, saved.scrollY!));
+        }
+      }
+    } catch {}
+  }, [urlFormula]);
+
+  useEffect(() => {
+    const saveState = () => {
+      try {
+        sessionStorage.setItem(
+          'indiscreener_screens_restore',
+          JSON.stringify({ formula: urlFormula, sortBy, cohortFilter, scrollY: window.scrollY }),
+        );
+      } catch {}
+    };
+    window.addEventListener('pagehide', saveState);
+    return () => {
+      saveState();
+      window.removeEventListener('pagehide', saveState);
+    };
+  }, [urlFormula, sortBy, cohortFilter]);
   const [portfolioInr, setPortfolioInr] = useState(500_000);
   const [riskPct, setRiskPct] = useState(initialProfile.sizingDefaults.riskPerTradePct);
   const [stopPct, setStopPct] = useState(initialProfile.sizingDefaults.defaultStopPct);

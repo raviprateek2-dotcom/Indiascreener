@@ -12,18 +12,48 @@ import styles from './Markets.module.css';
 type Row = { key: string; cells: ReactNode[] };
 const missing = '—';
 
-export function MarketTable({ title, detail, columns, rows, empty = 'No observations are available.' }: {
+export function MarketTable({ title, detail, columns, rows, chart, empty = 'No observations are available.' }: {
   title: string;
   detail?: ReactNode;
   columns: string[];
   rows: Row[];
+  chart?: { label: string; points: Array<{ x: string; y: number }>; color?: string };
   empty?: string;
 }) {
   const titleId = useId();
+  const chartPts = chart && chart.points.length >= 2 ? chart.points : null;
+  const chartSvg = chartPts ? (() => {
+    const vals = chartPts.map(p => p.y);
+    const min = Math.min(...vals);
+    const max = Math.max(...vals);
+    const span = max - min || 1;
+    const w = 360;
+    const h = 76;
+    const padX = 8;
+    const padY = 8;
+    const pts = chartPts.map((p, i) => {
+      const x = padX + (i / (chartPts.length - 1)) * (w - padX * 2);
+      const y = h - padY - ((p.y - min) / span) * (h - padY * 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+    return (
+      <div style={{ marginBottom: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--muted)', marginBottom: 4 }}>
+          <span>{chart!.label}</span>
+          <span className="mono">{chartPts[0]!.x} → {chartPts[chartPts.length - 1]!.x}</span>
+        </div>
+        <svg viewBox={`0 0 ${w} ${h}`} style={{ width: '100%', height: 68, display: 'block' }} role="img" aria-label={chart!.label}>
+          <polyline fill="none" stroke={chart!.color || 'var(--accent)'} strokeWidth="2" points={pts} />
+        </svg>
+      </div>
+    );
+  })() : null;
+
   return (
     <Card className={styles.dataset}>
       <h2 id={titleId}>{title}</h2>
       {detail && <p className={styles.detail}>{detail}</p>}
+      {chartSvg}
       {rows.length ? (
         <div className={styles.tableWrap} role="region" aria-labelledby={titleId} tabIndex={0}>
           <table className={styles.table} aria-labelledby={titleId}>
@@ -95,6 +125,14 @@ export function MarketFlows() {
       <MarketTable
         title="Daily FII / DII flows"
         detail="Net flow in ₹ crore for the dates available in this dataset."
+        chart={{
+          label: 'FII daily net flow trend (₹ Cr)',
+          points: [...institutionalFlows.daily]
+            .filter(r => r.category === 'FII' && Number.isFinite(Number(r.net_flow_cr)))
+            .reverse()
+            .map(r => ({ x: r.flow_date, y: Number(r.net_flow_cr) })),
+          color: '#0072B2',
+        }}
         columns={['Session', 'Category', 'Net flow (₹ Cr)', 'Source']}
         rows={institutionalFlows.daily.map(row => ({
           key: row.flow_date + '/' + row.category,
@@ -140,6 +178,14 @@ export function MarketIndices() {
             <MarketTable
               title={index + ' valuation history'}
               detail={data.indexValuations.history.length + ' reported observations'}
+              chart={{
+                label: index + ' P/E trend',
+                points: [...data.indexValuations.history]
+                  .filter(r => r.pe_ratio != null && Number.isFinite(Number(r.pe_ratio)))
+                  .reverse()
+                  .map(r => ({ x: r.obs_date, y: Number(r.pe_ratio) })),
+                color: '#0072B2',
+              }}
               columns={['Date', 'P/E', 'P/B', 'Yield', 'Source']}
               rows={data.indexValuations.history.map(row => ({
                 key: row.obs_date,
@@ -149,6 +195,14 @@ export function MarketIndices() {
             <MarketTable
               title="India VIX history"
               detail={data.indiaVix.history.length + ' reported observations'}
+              chart={{
+                label: 'India VIX close trend',
+                points: [...data.indiaVix.history]
+                  .filter(r => Number.isFinite(Number(r.close_value)))
+                  .reverse()
+                  .map(r => ({ x: r.obs_date, y: Number(r.close_value) })),
+                color: '#D55E00',
+              }}
               columns={['Date', 'Close', 'Change', 'Cadence', 'Source']}
               rows={data.indiaVix.history.map(row => ({
                 key: row.obs_date,

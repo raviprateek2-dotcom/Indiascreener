@@ -50,6 +50,35 @@ export const defaultScreenSort = 'market_cap';
 
 export const api = {
   getStatus: () => fetchValidated('/api/v1/status', StatusResponseSchema),
+  getStatusInventory: () =>
+    fetchValidated(
+      '/api/v1/status/inventory',
+      z.object({
+        generatedAt: z.string(),
+        schedules: z.array(
+          z.object({
+            name: z.string(),
+            cron: z.string(),
+            timeIst: z.string(),
+            fn: z.string(),
+            scope: z.string(),
+          }),
+        ),
+        tables: z.array(
+          z.object({
+            key: z.string(),
+            label: z.string(),
+            category: z.string(),
+            storage: z.string(),
+            source: z.string(),
+            schedule: z.string(),
+            automation: z.string(),
+            rowCount: z.number(),
+            lastUpdated: z.string().nullable(),
+          }),
+        ),
+      }),
+    ),
   searchCompanies: (q: string, signal?: AbortSignal) =>
     fetchValidated(`/api/v1/companies/search?q=${encodeURIComponent(q)}`, z.array(CompanySearchItemSchema), signal ? { signal } : undefined),
   getMarketOverview: () => fetchValidated('/api/v1/companies/market/indices', MarketIndicesResponseSchema),

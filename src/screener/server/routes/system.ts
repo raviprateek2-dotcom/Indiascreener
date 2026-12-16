@@ -7,6 +7,7 @@ import { pool, checkDatabaseHealth } from '../../db/pool.js';
 import { cache } from '../../cache/redis.js';
 import { getHttpTelemetry } from '../middleware.js';
 import { jobQueue } from '../../worker/queue.js';
+import { getRichSystemStatus } from '../../analytics/statusService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -92,59 +93,36 @@ rhea_screener_job_queue_completed_total ${queue.completed}
   return res.send(metrics);
 });
 
-// Public dataset freshness & provenance status (feeds /status page and EOD badges)
-systemRouter.get('/api/v1/status', async (_req: Request, res: Response) => {
-  const statusFile = path.join(__dirname, '../../client/status.json');
-  let fileStatus: Record<string, unknown> | null = null;
+// Public dataset freshness, coverage, and job execution status (feeds /status page and EOD badges)
+systemRouter.get('/api/v1/status', async (req: Request, res: Response) => {
   try {
-    if (fs.existsSync(statusFile)) {
-      fileStatus = JSON.parse(fs.readFileSync(statusFile, 'utf-8')) as Record<string, unknown>;
-    }
+    const bypass = req.query.refresh === '1';
+    const payload = await getRichSystemStatus(bypass);
+    res.setHeader('Cache-Control', 'public, s-maxage=45, stale-while-revalidate=90');
+    return res.json(payload);
   } catch {
-    fileStatus = null;
-  }
-
-  try {
-    const dbRes = await pool.query<{
-      dataset_key: string;
-      source: string;
-      as_of: string;
-      last_updated: string;
-      status: string;
-      row_count: number;
-    }>(`SELECT dataset_key, source, as_of::text, last_updated, status, row_count FROM dataset_freshness ORDER BY dataset_key`);
-
-    if (dbRes.rows.length > 0) {
-      const datasets: Record<string, unknown> = {
-        ...((fileStatus?.datasets as Record<string, unknown>) || {}),
-      };
-      for (const row of dbRes.rows) {
-        datasets[row.dataset_key] = {
-          source: row.source,
-          as_of: row.as_of,
-          last_updated: row.last_updated,
-          status: row.status,
-          row_count: row.row_count,
-        };
-      }
-      const allFresh = Object.values(datasets).every((d) => (d as { status?: string })?.status === 'FRESH');
-      return res.json({
-        generated_at: new Date().toISOString(),
-        overall_status: allFresh ? 'FRESH' : 'DELAYED',
-        datasets,
-      });
-    }
-  } catch {
-    // Fallback cleanly to static status.json when DB or dataset_freshness table is unavailable
-  }
-
-  return res.json(
-    fileStatus || {
+    return res.status(503).json({
       generated_at: new Date().toISOString(),
-      overall_status: 'FRESH',
+      data_as_of: null,
+      overall_status: 'UNKNOWN',
+      dimensions: { freshness: 'UNAVAILABLE', coverage: 'UNKNOWN', jobs: 'NO_RUNS_OBSERVED' },
+      needsAttention: [{
+        id: 'status-unavailable',
+        datasetKey: 'system',
+        dimension: 'FRESHNESS',
+        severity: 'error',
+        title: 'Status store temporarily unavailable',
+        asOfDate: null,
+        impact: 'Freshness and coverage cannot be verified right now.',
+        actionLabel: 'Retry',
+        actionHref: '/status',
+      }],
+      datasetsList: [],
+      jobs: [],
+      recentRuns: [],
       datasets: {},
-    }
-  );
+    });
+  }
 });
 
 interface InventoryTableDef {
@@ -190,6 +168,12 @@ const INVENTORY_TABLES: InventoryTableDef[] = [
 ];
 
 systemRouter.get('/api/v1/status/inventory', async (_req: Request, res: Response) => {
+  const invCacheKey = 'system:status:inventory:v1';
+  const cached = await cache.get<Record<string, unknown>>(invCacheKey);
+  if (cached) {
+    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120');
+    return res.json(cached);
+  }
   const results = await Promise.all(
     INVENTORY_TABLES.map(async (t) => {
       try {
@@ -204,6 +188,7 @@ systemRouter.get('/api/v1/status/inventory', async (_req: Request, res: Response
           automation: t.automation,
           rowCount: r.rows[0]?.c ?? 0,
           lastUpdated: r.rows[0]?.d ?? null,
+          queryStatus: 'OK' as const,
         };
       } catch {
         return {
@@ -214,15 +199,15 @@ systemRouter.get('/api/v1/status/inventory', async (_req: Request, res: Response
           source: t.source,
           schedule: t.schedule,
           automation: t.automation,
-          rowCount: 0,
+          rowCount: null,
           lastUpdated: null,
+          queryStatus: 'UNAVAILABLE' as const,
         };
       }
     }),
   );
 
-  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120');
-  return res.json({
+  const payload = {
     generatedAt: new Date().toISOString(),
     schedules: [
       { name: 'daily-market-sync', cron: '30 18 * * 1-5', timeIst: '18:30 IST Mon–Fri', fn: 'api/schedules/sync-market', scope: 'Bhavcopy prices, technicals, deals, announcements, SHP, XBRL, indices, FII/DII, VIX, MFs, options, ban list, MTF, SLB, IPOs, MCX' },
@@ -231,5 +216,8 @@ systemRouter.get('/api/v1/status/inventory', async (_req: Request, res: Response
       { name: 'weekly-fundamentals-sync', cron: '0 8 * * 0', timeIst: '08:00 IST Sun', fn: 'api/schedules/sync-fundamentals', scope: 'Top 20 stalest companies via IndianAPI + mv_company_ttm_ratios refresh' },
     ],
     tables: results,
-  });
+  };
+  await cache.set(invCacheKey, payload, 60);
+  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120');
+  return res.json(payload);
 });

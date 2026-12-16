@@ -87,7 +87,7 @@ const GATEWAY_MODEL_MAP: Record<string, string> = {
   'qwen/qwen3.8-27b': 'groq/qwen/qwen3.8-27b',
   'gemini-2.5-flash': 'google/gemini-2.5-flash',
   'gpt-4o-mini': 'openai/gpt-4o-mini',
-  'claude-3-5-sonnet-latest': 'anthropic/claude-3-5-sonnet',
+  'claude-3-5-sonnet-latest': 'anthropic/claude-sonnet-4.5',
 };
 
 export function resolveProviderRequestConfig(modelId: string): { provider: string; apiKey: string; endpoint: string; upstreamModel: string } | null {
@@ -147,7 +147,7 @@ const MODEL_CATALOG_DEFS: Array<Omit<ResearchModelMeta, 'available' | 'unavailab
   { id: 'qwen/qwen3.8-27b', name: 'Qwen 3.8 27B', provider: 'Groq', planRequired: 'FREE', tierClass: 'standard', creditCost: 1, maxOutputTokens: 900, timeoutMs: 12_000, costPer1kTokensUsd: 0.0003 },
   { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', provider: 'Google Gemini', planRequired: 'FREE', tierClass: 'standard', creditCost: 1, maxOutputTokens: 900, timeoutMs: 12_000, costPer1kTokensUsd: 0.0003 },
   { id: 'gpt-4o-mini', name: 'GPT-4o mini', provider: 'OpenAI', planRequired: 'PRO', tierClass: 'premium', creditCost: 1, maxOutputTokens: 900, timeoutMs: 15_000, costPer1kTokensUsd: 0.0006 },
-  { id: 'claude-3-5-sonnet-latest', name: 'Claude 3.5 Sonnet', provider: 'Anthropic', planRequired: 'PRO', tierClass: 'premium', creditCost: 1, maxOutputTokens: 900, timeoutMs: 15_000, costPer1kTokensUsd: 0.006 },
+  { id: 'claude-3-5-sonnet-latest', name: 'Claude Sonnet 4.5', provider: 'Anthropic', planRequired: 'PRO', tierClass: 'premium', creditCost: 1, maxOutputTokens: 900, timeoutMs: 15_000, costPer1kTokensUsd: 0.006 },
 ];
 
 export function configuredResearchModels() {

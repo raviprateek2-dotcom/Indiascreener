@@ -96,7 +96,7 @@ export function resolveProviderRequestConfig(modelId: string): { provider: strin
   }
   if (meta?.provider === 'Google Gemini') {
     const geminiKey = process.env.GEMINI_API_KEY?.trim();
-    if (geminiKey && !disabled.has('gemini') && !disabled.has('google gemini')) {
+    if (geminiKey && /^AIza[A-Za-z0-9_-]{20,}$/.test(geminiKey) && !disabled.has('gemini') && !disabled.has('google gemini')) {
       return {
         provider: 'gemini',
         apiKey: geminiKey,
@@ -143,7 +143,8 @@ export function configuredResearchModels() {
   const base = researchProviderConfig()?.models ?? [];
   const disabled = disabledProvidersSet();
   const set = new Set(base);
-  if (!isAiKillSwitchActive() && !disabled.has('gemini') && !disabled.has('google gemini') && process.env.GEMINI_API_KEY?.trim()) {
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!isAiKillSwitchActive() && !disabled.has('gemini') && !disabled.has('google gemini') && geminiKey && /^AIza[A-Za-z0-9_-]{20,}$/.test(geminiKey)) {
     set.add('gemini-2.5-flash');
   }
   return [...set];

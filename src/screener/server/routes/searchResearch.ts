@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { pool } from '../../db/pool.js';
 import { cache } from '../../cache/redis.js';
 import { mcpPeriods } from '../../domain/mcpPolicy.js';
-import { collectResearchFacts, configuredResearchModels, ResearchModelHttpError, ResearchModelOutputError, ResearchTarget, selectResearchFacts } from '../../application/searchResearch.js';
+import { collectResearchFacts, configuredResearchModels, getResearchModelCatalog, ResearchModelHttpError, ResearchModelOutputError, ResearchTarget, selectResearchFacts } from '../../application/searchResearch.js';
 import { AskResearchInput, getResearchThread, runConversationalResearch } from '../../application/researchChat.js';
 import { logStructuredJson } from '../middleware.js';
 
@@ -11,7 +11,7 @@ const Analyze = z.object({ target: ResearchTarget, model: z.string().min(1).max(
 export const searchResearchRouter = Router();
 
 searchResearchRouter.get('/models', (_req, res) => {
-  res.set('Cache-Control', 'no-store').json({ models: configuredResearchModels() });
+  res.set('Cache-Control', 'no-store').json(getResearchModelCatalog());
 });
 
 const chargeScript = [
@@ -96,8 +96,13 @@ searchResearchRouter.post('/ask', async (req, res) => {
     const { rows } = await pool.query<{ tier: string }>('SELECT tier FROM users WHERE id = $1', [req.user.id]);
     const user = rows[0];
     if (!user) return res.status(401).json({ error: 'Sign in for AI research.' });
+    const meta = getResearchModelCatalog().catalog.find((m) => m.id === model);
+    const isPro = user.tier === 'PREMIUM' || user.tier === 'PRO' || user.tier === 'POWER';
+    if (meta?.planRequired === 'PRO' && !isPro) {
+      return res.status(403).json({ error: `${meta.name} requires a Pro Research plan.` });
+    }
 
-    const limit = user.tier === 'PREMIUM' || user.tier === 'PRO' || user.tier === 'POWER' ? 30 : 3;
+    const limit = isPro ? 30 : 3;
     const period = mcpPeriods(Date.now());
     const prefix = 'search-ai:quota:{user:' + req.user.id + '}:';
     const quotaKey = prefix + period.day;

@@ -56,8 +56,50 @@ export function researchProviderConfig() {
   return null;
 }
 
+export interface ResearchModelMeta {
+  id: string;
+  name: string;
+  provider: 'Groq' | 'OpenAI' | 'Anthropic' | 'Google Gemini';
+  planRequired: 'FREE' | 'PRO';
+  creditCost: number;
+  available: boolean;
+  unavailableReason: string | null;
+}
+
+const MODEL_CATALOG_DEFS: Array<Omit<ResearchModelMeta, 'available' | 'unavailableReason'>> = [
+  { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B', provider: 'Groq', planRequired: 'FREE', creditCost: 1 },
+  { id: 'qwen/qwen3.8-27b', name: 'Qwen 3.8 27B', provider: 'Groq', planRequired: 'FREE', creditCost: 1 },
+  { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', provider: 'Google Gemini', planRequired: 'FREE', creditCost: 1 },
+  { id: 'gpt-4o-mini', name: 'GPT-4o mini', provider: 'OpenAI', planRequired: 'PRO', creditCost: 1 },
+  { id: 'claude-3-5-sonnet-latest', name: 'Claude 3.5 Sonnet', provider: 'Anthropic', planRequired: 'PRO', creditCost: 1 },
+];
+
 export function configuredResearchModels() {
   return researchProviderConfig()?.models ?? [];
+}
+
+export function getResearchModelCatalog(): { models: string[]; catalog: ResearchModelMeta[] } {
+  const active = new Set(configuredResearchModels());
+  const hasProviderKey = (p: ResearchModelMeta['provider']) => {
+    if (p === 'Groq') return Boolean(process.env.GROQ_API_KEY?.trim() || process.env.AI_GATEWAY_API_KEY?.trim());
+    if (p === 'Google Gemini') return Boolean(process.env.GEMINI_API_KEY?.trim() || process.env.AI_GATEWAY_API_KEY?.trim());
+    if (p === 'OpenAI') return Boolean(process.env.OPENAI_API_KEY?.trim() || process.env.AI_GATEWAY_API_KEY?.trim());
+    if (p === 'Anthropic') return Boolean(process.env.ANTHROPIC_API_KEY?.trim() || process.env.AI_GATEWAY_API_KEY?.trim());
+    return false;
+  };
+  const catalog: ResearchModelMeta[] = MODEL_CATALOG_DEFS.map((m) => {
+    const available = active.has(m.id);
+    return {
+      ...m,
+      available,
+      unavailableReason: available
+        ? null
+        : hasProviderKey(m.provider)
+          ? 'Not enabled in active allowlist'
+          : `${m.provider} credentials not configured in this environment`,
+    };
+  });
+  return { models: [...active], catalog };
 }
 
 function record(value: unknown): Record<string, unknown> | undefined {

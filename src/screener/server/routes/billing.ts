@@ -31,7 +31,7 @@ billingRouter.post('/checkout', async (req: Request, res: Response) => {
 
   if (!isRazorpayConfigured()) {
     return res.status(503).json({
-      error: 'Billing gateway is in test mode (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET not configured).',
+      error: 'Online checkout is currently unavailable in this environment.',
     });
   }
 
@@ -88,6 +88,78 @@ billingRouter.post('/verify', async (req: Request, res: Response) => {
   await pool.query(`UPDATE users SET tier = 'PREMIUM' WHERE id = $1`, [userId]);
   await logAuditEvent(userId, 'BILLING_UPGRADED_PREMIUM', 'user', String(userId), req);
   return res.json({ verified: true, tier: 'PREMIUM' });
+});
+
+billingRouter.get('/status', async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  if (!userId) return res.status(401).json({ error: 'Authentication required.' });
+
+  const userRes = await pool.query<{ tier: string; email: string }>(`SELECT tier, email FROM users WHERE id = $1`, [userId]);
+  const user = userRes.rows[0];
+  if (!user) return res.status(404).json({ error: 'User not found.' });
+
+  const logsRes = await pool.query<{ action: string; resource_id: string; timestamp: string }>(
+    `SELECT action, resource_id, timestamp::text
+     FROM audit_logs
+     WHERE user_id = $1 AND action LIKE 'BILLING_%'
+     ORDER BY timestamp DESC
+     LIMIT 10`,
+    [userId],
+  ).catch(() => ({ rows: [] }));
+
+  const latest = logsRes.rows[0];
+  const isPaid = user.tier === 'PREMIUM' || user.tier === 'PRO' || user.tier === 'POWER';
+  const cancelScheduled = latest?.action === 'BILLING_CANCEL_SCHEDULED';
+
+  return res.json({
+    tier: user.tier,
+    subscriptionStatus: isPaid ? (cancelScheduled ? 'CANCEL_AT_PERIOD_END' : 'ACTIVE') : 'FREE',
+    cancelAtPeriodEnd: cancelScheduled,
+    events: logsRes.rows,
+  });
+});
+
+billingRouter.post('/cancel', async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  if (!userId) return res.status(401).json({ error: 'Authentication required.' });
+  await logAuditEvent(userId, 'BILLING_CANCEL_SCHEDULED', 'billing', String(userId), req);
+  return res.json({ ok: true, cancelAtPeriodEnd: true, message: 'Cancellation scheduled for the end of the current billing period.' });
+});
+
+billingRouter.post('/webhook', async (req: Request, res: Response) => {
+  const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  const sig = String(req.headers['x-razorpay-signature'] || '');
+  if (!webhookSecret || !sig) {
+    return res.status(400).json({ error: 'Webhook verification unavailable.' });
+  }
+  const rawBody = typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {});
+  const expected = crypto.createHmac('sha256', webhookSecret).update(rawBody).digest('hex');
+  if (expected.length !== sig.length || !crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sig))) {
+    return res.status(400).json({ error: 'Invalid webhook signature.' });
+  }
+
+  const eventId = String(req.headers['x-razorpay-event-id'] || '');
+  if (eventId) {
+    const dup = await pool.query(`SELECT 1 FROM audit_logs WHERE resource_id = $1 AND action = 'BILLING_WEBHOOK_PROCESSED' LIMIT 1`, [eventId]);
+    if (dup.rows.length > 0) return res.json({ ok: true, duplicate: true });
+  }
+
+  const payload = typeof req.body === 'object' && req.body ? (req.body as Record<string, any>) : {};
+  const eventType = String(payload.event || '');
+  const notes = payload.payload?.subscription?.entity?.notes || payload.payload?.payment?.entity?.notes || {};
+  const targetUserId = Number(notes.userId);
+
+  if (Number.isInteger(targetUserId) && targetUserId > 0) {
+    if (eventType === 'subscription.activated' || eventType === 'subscription.charged') {
+      await pool.query(`UPDATE users SET tier = 'PREMIUM' WHERE id = $1`, [targetUserId]);
+    } else if (eventType === 'subscription.cancelled' || eventType === 'refund.processed') {
+      await pool.query(`UPDATE users SET tier = 'FREE' WHERE id = $1`, [targetUserId]);
+    }
+    if (eventId) {
+      await logAuditEvent(targetUserId, 'BILLING_WEBHOOK_PROCESSED', 'billing', eventId, req);
+    }
+  }
+  return res.json({ ok: true, eventType });
 });
 
 billingRouter.post('/webhook', async (req: Request, res: Response) => {

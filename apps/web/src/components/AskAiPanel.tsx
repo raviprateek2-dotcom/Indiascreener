@@ -6,7 +6,19 @@ import { z } from 'zod';
 import { RESEARCH_STARTERS } from '@/lib/research-entry';
 import styles from './AskAiPanel.module.css';
 
-const CatalogSchema = z.object({ models: z.array(z.string()) });
+const ModelMetaSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  provider: z.string(),
+  planRequired: z.enum(['FREE', 'PRO']),
+  creditCost: z.number(),
+  available: z.boolean(),
+  unavailableReason: z.string().nullable(),
+});
+const CatalogSchema = z.object({
+  models: z.array(z.string()),
+  catalog: z.array(ModelMetaSchema).optional(),
+});
 const MAX_QUESTION_LENGTH = 900;
 
 const EvidenceSchema = z.object({
@@ -166,6 +178,7 @@ export function AskAiPanel({
 }) {
   const headingId = useId();
   const [models, setModels] = useState<string[] | null>(null);
+  const [catalog, setCatalog] = useState<Array<z.infer<typeof ModelMetaSchema>>>([]);
   const [model, setModel] = useState('');
   const [modelStaleNotice, setModelStaleNotice] = useState('');
   const [threadId, setThreadId] = useState<string | null>(null);
@@ -182,6 +195,8 @@ export function AskAiPanel({
   const turnSeqRef = useRef(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const citationDialogRef = useRef<HTMLDialogElement>(null);
+  const modelDialogRef = useRef<HTMLDialogElement>(null);
+  const modelTriggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!workspace) {
@@ -221,6 +236,19 @@ export function AskAiPanel({
         const data = CatalogSchema.parse(await r.json());
         if (controller.signal.aborted) return;
         setModels(data.models);
+        setCatalog(
+          data.catalog && data.catalog.length > 0
+            ? data.catalog
+            : data.models.map((id) => ({
+                id,
+                name: id,
+                provider: 'Approved Provider',
+                planRequired: 'FREE' as const,
+                creditCost: 1,
+                available: true,
+                unavailableReason: null,
+              })),
+        );
         setModel((prev) => {
           const candidate = prev || savedModel;
           if (candidate && !data.models.includes(candidate)) {
@@ -365,24 +393,73 @@ export function AskAiPanel({
       <div className={styles.topBar}>
         <div className={styles.modelRow}>
           <strong id={headingId}>{workspace ? 'Ask AI' : 'Ask AI Research'}</strong>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
-            <span>Model</span>
-            <select
-              aria-label="AI research model"
-              className={styles.modelSelect}
-              value={model}
-              disabled={loading || !models || models.length === 0}
-              onChange={(e) => {
-                setModel(e.target.value);
-                setModelStaleNotice('');
-                setCanSwitchAfterFailure(false);
-              }}
-            >
-              {!models && <option value="">Loading…</option>}
-              {models?.length === 0 && <option value="">Unavailable</option>}
-              {models?.map((m) => <option key={m} value={m}>{m}</option>)}
-            </select>
-          </label>
+          <button
+            ref={modelTriggerRef}
+            type="button"
+            className="btn btn-sm"
+            aria-label="Choose AI research model"
+            disabled={loading || !models || models.length === 0}
+            onClick={() => modelDialogRef.current?.showModal()}
+          >
+            Model:{' '}
+            <strong>
+              {!models
+                ? 'Loading…'
+                : models.length === 0
+                  ? 'Unavailable'
+                  : (catalog.find((c) => c.id === model)?.name || model || 'Select')}
+            </strong>{' '}
+            ▾
+          </button>
+          <dialog
+            ref={modelDialogRef}
+            aria-label="Select AI research model"
+            className={styles.citationDialog}
+            onClose={() => modelTriggerRef.current?.focus()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <strong>Select AI Research Model</strong>
+              <button type="button" className="btn btn-sm" onClick={() => modelDialogRef.current?.close()}>Close</button>
+            </div>
+            <div style={{ display: 'grid', gap: 8 }}>
+              {catalog.map((item) => {
+                const selected = item.id === model;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    disabled={!item.available}
+                    className="btn btn-sm"
+                    style={{
+                      display: 'grid',
+                      textAlign: 'left',
+                      gap: 3,
+                      padding: '10px 12px',
+                      height: 'auto',
+                      borderColor: selected ? 'var(--accent)' : undefined,
+                      opacity: item.available ? 1 : 0.6,
+                    }}
+                    onClick={() => {
+                      setModel(item.id);
+                      setModelStaleNotice('');
+                      setCanSwitchAfterFailure(false);
+                      modelDialogRef.current?.close();
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, width: '100%' }}>
+                      <strong>{item.name} ({item.provider})</strong>
+                      <span className="mono" style={{ fontSize: 11 }}>
+                        {item.available ? (selected ? 'Selected' : `${item.planRequired} · ${item.creditCost} credit`) : 'Unavailable'}
+                      </span>
+                    </div>
+                    <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+                      {item.available ? `${item.id} · Preserves current thread & filing citations` : item.unavailableReason}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </dialog>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {turns.length > 0 && (

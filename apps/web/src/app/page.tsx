@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { useAppSettings } from '@/components/Providers';
 import { formatNumber } from '@/lib/format';
 import { Card, CardMotif, ErrorState, SearchBox, Skeleton, Tag } from '@/components/Primitives';
+import { RESEARCH_PATH, RESEARCH_STARTERS, writeResearchDraft } from '@/lib/research-entry';
 import { ToolPickerModal, type ToolPickerTarget } from '@/components/ToolPickerModal';
 import { getSectorVisualTheme } from '@/lib/visualThemes';
 
@@ -30,15 +31,6 @@ const TOOLS: ResearchTool[] = [
   { title: '10-Year Financials', desc: 'Quarterly and annual P&L, Balance Sheet, and Cash Flow tables.', toolHash: 'financials', cta: 'Read statements →', theme: 'card-theme-cyan', motif: 'table' },
   { title: 'Remote MCP (/mcp)', desc: 'Connect Claude or BYO-LLM directly to 11 read-only Indian equity tools.', href: '/screens', cta: 'Copy MCP prompt →', theme: 'card-theme-magenta', motif: 'bolt' },
   { title: 'Excel & CSV Export', desc: 'Download 5-tab financial models and underlying chart data.', href: '/companies', cta: 'Browse equities →', theme: 'card-theme-gold', motif: 'grid' },
-];
-
-const HERO_PILLS = [
-  { label: 'TCS', href: '/company/TCS' },
-  { label: 'SBIN', href: '/company/SBIN' },
-  { label: 'HDFCBANK', href: '/company/HDFCBANK' },
-  { label: 'RELIANCE', href: '/company/RELIANCE' },
-  { label: 'High ROCE Screen', href: '/screens/1' },
-  { label: 'Sector Heatmaps', href: '/sectors' },
 ];
 
 function sectorToSlug(sector: string): string {
@@ -103,38 +95,24 @@ export default function HomePage() {
   return (
     <div>
       {/* Hero */}
-      <section className="band-full band-hero">
-        <div className="container">
-          <h1>
-            End{' '}
-            <span className="tagline-word tagline-word-1">
-              analysis paralysis<span className="tagline-glyph" aria-hidden="true"> ▲</span>
-            </span>{' '}
-            and{' '}
-            <span className="tagline-word tagline-word-2">
-              over-trading<span className="tagline-glyph" aria-hidden="true"> ▼</span>.
-            </span>
-          </h1>
-          <p>
-            Too many stocks, books, and finfluencers create inaction or noise. Screen 4,972 NSE/BSE companies with explicit rules for what to buy, risk to mitigate, sizing, exits, and portfolio review.
-          </p>
-          <SearchBox />
-          <div className="hero-pills" aria-label="Quick research shortcuts">
-            <Link href="/screens" className="hero-pill" style={{ background: '#0F766E', borderColor: '#2DD4BF', fontWeight: 700 }}>
-              Open 4-Question Screener →
-            </Link>
-            <Link href="/watchlist" className="hero-pill">
-              Connect Broker Holdings →
-            </Link>
-            {HERO_PILLS.map((pill) => (
-              <Link key={pill.label} href={pill.href} className="hero-pill">
-                {pill.label}
+      <section className="band-full research-home">
+        <div className="container research-home-inner">
+          <h1>Research Indian stocks</h1>
+          <p>Look up a company or compare NSE and BSE stocks with cited financial data and filings.</p>
+          <SearchBox researchEntry placeholder="Search a stock or ask a question" />
+          <div className="research-home-examples" aria-label="Example research questions">
+            {RESEARCH_STARTERS.map(({ label, question }) => (
+              <Link key={label} href={RESEARCH_PATH} onClick={() => writeResearchDraft(question)}>
+                {label} <span aria-hidden="true">↗</span>
               </Link>
             ))}
           </div>
-          <div style={{ marginTop: 14, fontSize: 12, color: '#E2E8F0' }}>
-            Data as of {istTime} · End-of-day NSE &amp; BSE filings
-          </div>
+          <nav className="research-home-links" aria-label="Research tools">
+            <Link href="/screens">4-Question Screener</Link>
+            <Link href="/markets">Market dashboard</Link>
+            <Link href="/watchlist">Portfolio</Link>
+          </nav>
+          <small>Data as of {istTime} · End-of-day NSE &amp; BSE filings</small>
         </div>
       </section>
 
@@ -340,7 +318,7 @@ export default function HomePage() {
                   {cat}
                 </button>
               ))}
-              <Link href="/markets" className="link-accent" style={{ marginLeft: 4, fontSize: 13 }}>View all disclosures →</Link>
+              <Link href="/markets#disclosures" className="link-accent" style={{ marginLeft: 4, fontSize: 13 }}>View all disclosures →</Link>
             </div>
           </div>
           {feedQ.isLoading ? (

@@ -44,6 +44,34 @@ export default function WatchlistPage() {
   const [selectedBroker, setSelectedBroker] = useState('Zerodha Kite');
   const [showPasteBox, setShowPasteBox] = useState(false);
   const [pasteText, setPasteText] = useState('');
+  const [portfolioQuestion, setPortfolioQuestion] = useState('Summarize my portfolio weights and concentration');
+  const [portfolioBusy, setPortfolioBusy] = useState(false);
+  const [portfolioError, setPortfolioError] = useState('');
+  const [portfolioResult, setPortfolioResult] = useState<{
+    question: string;
+    holdingCount: number;
+    valuedHoldingCount: number;
+    totalMarketValueInr: number;
+    top1ConcentrationPct: number | null;
+    top3ConcentrationPct: number | null;
+    sectorWeights: Array<{ sector: string; weightPct: number; marketValueInr: number }>;
+    holdings: Array<{
+      symbol: string;
+      name: string;
+      sector: string;
+      qty: number;
+      avgPrice: number | null;
+      currentPrice: number | null;
+      priceAsOf: string | null;
+      marketValueInr: number | null;
+      weightPct: number | null;
+      unrealizedPnlPct: number | null;
+    }>;
+    answer: string;
+    privateFieldsRedacted: true;
+  } | null>(null);
+  const [alertStatusMsg, setAlertStatusMsg] = useState('');
+  const [alertBusy, setAlertBusy] = useState(false);
 
   const BROKERS = [
     { name: 'Zerodha Kite', hint: 'Console → Portfolio → Holdings → Download CSV (Symbol, Qty, Avg. cost)' },
@@ -197,6 +225,132 @@ export default function WatchlistPage() {
       return r.json() as Promise<Array<{ id: number; name: string; items: Array<Record<string, any>> }>>;
     },
   });
+
+  const alertPrefsQ = useQuery({
+    queryKey: ['watchlist-alert-prefs', token],
+    enabled: Boolean(token),
+    queryFn: async () => {
+      const r = await fetch('/api/v1/watchlists/alerts/preferences', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json() as Promise<{
+        filingAlerts: boolean;
+        corporateActionAlerts: boolean;
+        newsAlerts: boolean;
+        digestOptOut: boolean;
+      }>;
+    },
+  });
+
+  const alertNotifsQ = useQuery({
+    queryKey: ['watchlist-alert-notifs', token],
+    enabled: Boolean(token),
+    queryFn: async () => {
+      const r = await fetch('/api/v1/watchlists/alerts/notifications', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json() as Promise<{
+        notifications: Array<{
+          id: number;
+          title: string;
+          body: string;
+          href: string | null;
+          is_read: boolean;
+          created_at: string;
+        }>;
+      }>;
+    },
+  });
+
+  const runPortfolioResearch = async (e?: React.FormEvent, overrideQ?: string) => {
+    e?.preventDefault();
+    if (!token || portfolioBusy) return;
+    const q = (overrideQ ?? portfolioQuestion).trim() || 'Summarize my portfolio weights and concentration';
+    setPortfolioBusy(true);
+    setPortfolioError('');
+    try {
+      const r = await fetch('/api/v1/watchlists/research', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ question: q }),
+      });
+      if (!r.ok) {
+        const j = (await r.json().catch(() => ({}))) as { error?: string };
+        throw new Error(j.error || `HTTP ${r.status}`);
+      }
+      const data = await r.json();
+      setPortfolioResult(data);
+    } catch (err) {
+      setPortfolioError(err instanceof Error ? err.message : 'Unable to analyze portfolio');
+    } finally {
+      setPortfolioBusy(false);
+    }
+  };
+
+  const updateAlertPref = async (patch: Partial<{ filingAlerts: boolean; corporateActionAlerts: boolean; newsAlerts: boolean; digestOptOut: boolean }>) => {
+    if (!token || alertBusy) return;
+    setAlertBusy(true);
+    setAlertStatusMsg('');
+    try {
+      const r = await fetch('/api/v1/watchlists/alerts/preferences', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(patch),
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      await alertPrefsQ.refetch();
+      setAlertStatusMsg('Alert preferences updated.');
+    } catch (err) {
+      setAlertStatusMsg(err instanceof Error ? err.message : 'Failed to update preferences');
+    } finally {
+      setAlertBusy(false);
+    }
+  };
+
+  const handleUnsubscribeAll = async () => {
+    if (!token || alertBusy) return;
+    setAlertBusy(true);
+    setAlertStatusMsg('');
+    try {
+      const r = await fetch('/api/v1/watchlists/alerts/unsubscribe', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      await alertPrefsQ.refetch();
+      setAlertStatusMsg('Opted out of all watchlist and screen alert digests.');
+    } catch (err) {
+      setAlertStatusMsg(err instanceof Error ? err.message : 'Failed to opt out');
+    } finally {
+      setAlertBusy(false);
+    }
+  };
+
+  const handleEvaluateAlerts = async () => {
+    if (!token || alertBusy) return;
+    setAlertBusy(true);
+    setAlertStatusMsg('');
+    try {
+      const r = await fetch('/api/v1/watchlists/alerts/evaluate', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const res = (await r.json()) as { inserted?: number; skippedOptOut?: boolean };
+      await alertNotifsQ.refetch();
+      setAlertStatusMsg(
+        res.skippedOptOut
+          ? 'Digest opt-out is active — no alerts generated.'
+          : `Checked watchlist: ${res.inserted ?? 0} new alert(s) added.`,
+      );
+    } catch (err) {
+      setAlertStatusMsg(err instanceof Error ? err.message : 'Failed to evaluate alerts');
+    } finally {
+      setAlertBusy(false);
+    }
+  };
 
   const activeWatchSymbols = React.useMemo(() => {
     if (token && wlQ.data) {
@@ -614,6 +768,158 @@ export default function WatchlistPage() {
           )}
         </div>
       )}
+
+      {/* Conversational Portfolio Research (P07) & Broader Alerts (P08) */}
+      <div style={{ display: 'grid', gap: 16, marginTop: 20 }}>
+        <Card id="portfolio-research">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+            <h2 className="serif-title" style={{ margin: 0, fontSize: 20 }}>Conversational Portfolio Research</h2>
+            <Tag tone="info">Private to your account · Never sent to public MCP</Tag>
+          </div>
+          {!token ? (
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
+              <Link href="/login?redirect=/watchlist" className="link-accent">Sign in</Link> and sync holdings (qty &amp; avg price) to ask questions about your portfolio weights, sector exposure, and concentration.
+            </p>
+          ) : (
+            <>
+              <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--text-secondary)' }}>
+                Analyze your synced holdings deterministically. Holdings data stays isolated in your account.
+              </p>
+              <form onSubmit={(e) => runPortfolioResearch(e)} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+                <input
+                  type="text"
+                  value={portfolioQuestion}
+                  onChange={(e) => setPortfolioQuestion(e.target.value)}
+                  placeholder="Ask about weights, sector concentration, or P&L..."
+                  style={{ flex: 1, minWidth: 220, height: 36, padding: '0 10px', borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg)', color: 'var(--text)' }}
+                />
+                <button type="submit" className="btn btn-primary btn-sm" disabled={portfolioBusy}>
+                  {portfolioBusy ? 'Analyzing…' : 'Analyze Portfolio'}
+                </button>
+              </form>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+                {[
+                  'Summarize my portfolio weights and concentration',
+                  'Which sectors have the highest weight?',
+                  'Show unrealized P&L by holding',
+                ].map((starter) => (
+                  <button
+                    key={starter}
+                    type="button"
+                    className="btn-chip"
+                    onClick={() => {
+                      setPortfolioQuestion(starter);
+                      runPortfolioResearch(undefined, starter);
+                    }}
+                  >
+                    {starter}
+                  </button>
+                ))}
+              </div>
+              {portfolioError && <p style={{ color: 'var(--negative)', fontSize: 12, margin: '4px 0' }}>{portfolioError}</p>}
+              {portfolioResult && (
+                <div style={{ display: 'grid', gap: 10, padding: 12, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)' }}>
+                  <div style={{ fontSize: 13.5, lineHeight: 1.55 }}>{portfolioResult.answer}</div>
+                  <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12, color: 'var(--muted)' }}>
+                    <span>Holdings: <strong className="mono">{portfolioResult.holdingCount}</strong></span>
+                    <span>Total Value: <strong className="mono">₹{formatNumber(portfolioResult.totalMarketValueInr, grouping, 2)}</strong></span>
+                    {portfolioResult.top1ConcentrationPct != null && (
+                      <span>Top-1 Weight: <strong className="mono">{portfolioResult.top1ConcentrationPct.toFixed(1)}%</strong></span>
+                    )}
+                    {portfolioResult.top3ConcentrationPct != null && (
+                      <span>Top-3 Weight: <strong className="mono">{portfolioResult.top3ConcentrationPct.toFixed(1)}%</strong></span>
+                    )}
+                  </div>
+                  {portfolioResult.sectorWeights.length > 0 && (
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      {portfolioResult.sectorWeights.map((sw) => (
+                        <Tag key={sw.sector} tone="neutral">
+                          {sw.sector}: {sw.weightPct.toFixed(1)}%
+                        </Tag>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </Card>
+
+        <Card id="alerts-controls">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+            <h2 className="serif-title" style={{ margin: 0, fontSize: 20 }}>Broader Alerts &amp; Digest Controls</h2>
+            <Tag tone={alertPrefsQ.data?.digestOptOut ? 'warn' : 'pos'}>
+              {alertPrefsQ.data?.digestOptOut ? 'Opted out' : 'Active'}
+            </Tag>
+          </div>
+          {!token ? (
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
+              <Link href="/login?redirect=/watchlist" className="link-accent">Sign in</Link> to configure filing, corporate-action, and news alerts for your watchlist.
+            </p>
+          ) : (
+            <div style={{ display: 'grid', gap: 12 }}>
+              {alertPrefsQ.data && (
+                <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center', fontSize: 13 }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <input
+                      type="checkbox"
+                      checked={alertPrefsQ.data.filingAlerts}
+                      disabled={alertBusy}
+                      onChange={(e) => updateAlertPref({ filingAlerts: e.target.checked, digestOptOut: false })}
+                    />
+                    Filing alerts
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <input
+                      type="checkbox"
+                      checked={alertPrefsQ.data.corporateActionAlerts}
+                      disabled={alertBusy}
+                      onChange={(e) => updateAlertPref({ corporateActionAlerts: e.target.checked, digestOptOut: false })}
+                    />
+                    Corporate action alerts
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <input
+                      type="checkbox"
+                      checked={alertPrefsQ.data.newsAlerts}
+                      disabled={alertBusy}
+                      onChange={(e) => updateAlertPref({ newsAlerts: e.target.checked, digestOptOut: false })}
+                    />
+                    News alerts
+                  </label>
+                  <button type="button" className="btn-chip" disabled={alertBusy} onClick={handleEvaluateAlerts}>
+                    Check for alerts now
+                  </button>
+                  <button type="button" className="btn-chip" disabled={alertBusy} onClick={handleUnsubscribeAll}>
+                    Opt out of all
+                  </button>
+                </div>
+              )}
+              {alertStatusMsg && <p style={{ margin: 0, fontSize: 12, color: 'var(--accent)' }}>{alertStatusMsg}</p>}
+              {alertNotifsQ.data && (
+                alertNotifsQ.data.notifications.length === 0 ? (
+                  <p style={{ margin: 0, fontSize: 12.5, color: 'var(--muted)' }}>
+                    No watchlist alerts yet. Add stocks to your watchlist and click &ldquo;Check for alerts now&rdquo; or wait for the scheduled digest.
+                  </p>
+                ) : (
+                  <div style={{ display: 'grid', gap: 6 }}>
+                    {alertNotifsQ.data.notifications.slice(0, 6).map((n) => (
+                      <div key={n.id} style={{ padding: 8, borderRadius: 6, border: '1px solid var(--border)', fontSize: 12.5 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                          <strong>{n.title}</strong>
+                          <span style={{ color: 'var(--muted)', fontSize: 11 }}>{String(n.created_at).slice(0, 10)}</span>
+                        </div>
+                        <div style={{ color: 'var(--text-secondary)', marginTop: 2 }}>{n.body}</div>
+                        {n.href && <Link href={n.href} style={{ fontSize: 11.5, color: 'var(--accent)' }}>View company →</Link>}
+                      </div>
+                    ))}
+                  </div>
+                )
+              )}
+            </div>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }

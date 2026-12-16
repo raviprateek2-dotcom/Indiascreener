@@ -138,9 +138,18 @@ export function CompanyDocumentsAndInfo({
 
       {/* Tabbed Documents */}
       <Card id="documents">
-        <h2 className="serif-title" style={{ margin: 0, fontSize: 22, marginBottom: 14 }}>
-          Documents &amp; Exchange Filings
-        </h2>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+          <h2 className="serif-title" style={{ margin: 0, fontSize: 22 }}>
+            Documents &amp; Exchange Filings
+          </h2>
+          <Link
+            href={`/research?symbol=${encodeURIComponent(symbol)}&basis=consolidated`}
+            className="btn-chip"
+            style={{ textDecoration: 'none' }}
+          >
+            Search filings in AI Research →
+          </Link>
+        </div>
         <div className="doc-tabs-bar" role="tablist">
           {(
             [
@@ -198,9 +207,10 @@ export function CompanyDocumentsAndInfo({
                     </span>
                     <div>
                       <div style={{ fontWeight: 600, fontSize: 13 }}>{titleStr}</div>
-                      <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                        {String(d.published_at || d.date || '').slice(0, 10)}
-                        {d.doc_type ? ` · ${d.doc_type}` : d.category ? ` · ${d.category}` : ''}
+                      <div style={{ fontSize: 11, color: 'var(--muted)', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <span>{String(d.published_at || d.date || '').slice(0, 10)}</span>
+                        {(d.doc_type || d.category) && <span>· {String(d.doc_type || d.category)}</span>}
+                        <span>· {d.has_full_text || d.is_indexed || Number(d.chunk_count || 0) > 0 ? 'Indexed full text' : 'Title-only'}</span>
                       </div>
                     </div>
                   </div>

@@ -6,6 +6,7 @@ import { useAppSettings } from '@/components/Providers';
 import { CompanyBrandBadge } from '@/components/CompanyCharts';
 import { FreshnessBadge, Tag } from '@/components/Primitives';
 import { buildCsv, formatCurrencyCr, formatNumber, formatPercent } from '@/lib/format';
+import { RESEARCH_PATH } from '@/lib/research-entry';
 
 interface LiveQuoteInfo {
   price?: number;
@@ -40,7 +41,7 @@ export function CompanyHero({
   liveQuote,
 }: CompanyHeroProps) {
   const { grouping } = useAppSettings();
-  const [copiedMd, setCopiedMd] = useState(false);
+  const [copiedMd, setCopiedMd] = useState<'idle' | 'copied' | 'error'>('idle');
   const [inWatchlist, setInWatchlist] = useState(false);
 
   const symbol = String(company.symbol || '');
@@ -92,26 +93,16 @@ export function CompanyHero({
   const pe = ttmRatios.pe_ratio;
 
   const handleCopyMarkdown = async () => {
-    const lines = [
-      `# ${company.name} (${symbol})`,
-      `- **Sector**: ${company.sector || '—'}${company.industry ? ` (${company.industry})` : ''}`,
-      `- **EOD Price (${asOf})**: ₹${formatNumber(priceNum, grouping, 2)}`,
-      `- **Market Cap**: ${formatCurrencyCr(mcapCr, grouping)}`,
-      `- **P/E (TTM)**: ${formatNumber(pe, grouping, 2)}`,
-      `- **P/B**: ${formatNumber(ttmRatios.price_to_book, grouping, 2)}`,
-      `- **ROE**: ${formatPercent(ttmRatios.roe)}`,
-      `- **ROCE**: ${isFinancialSector ? 'n/m (lender)' : formatPercent(ttmRatios.roce)}`,
-      `- **Debt / Equity**: ${isFinancialSector ? 'n/m (lender)' : formatNumber(ttmRatios.debt_to_equity, grouping, 2)}`,
-      `- **Dividend Yield**: ${formatPercent(ttmRatios.dividend_yield)}`,
-      `- **52W Range**: ₹${formatNumber(company.low_52w, grouping, 2)} – ₹${formatNumber(company.high_52w, grouping, 2)}`,
-      `- **Source**: ${company.data_source || 'NSE / BSE EOD & XBRL'} (As of ${asOf})`,
-    ];
     try {
-      await navigator.clipboard.writeText(lines.join('\n'));
-      setCopiedMd(true);
-      setTimeout(() => setCopiedMd(false), 1800);
+      const res = await fetch(`/api/v1/companies/${encodeURIComponent(symbol)}/markdown`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const md = await res.text();
+      await navigator.clipboard.writeText(md);
+      setCopiedMd('copied');
+      setTimeout(() => setCopiedMd('idle'), 2000);
     } catch {
-      // ignore clipboard errors
+      setCopiedMd('error');
+      setTimeout(() => setCopiedMd('idle'), 2500);
     }
   };
 
@@ -254,9 +245,22 @@ export function CompanyHero({
 
       <div className="company-hero-actions">
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          {symbol && (
+            <Link href={{ pathname: RESEARCH_PATH, query: { symbol, basis: reporting } }} className="btn btn-primary btn-sm">
+              Ask about {symbol}
+            </Link>
+          )}
           <button type="button" className="btn-chip" onClick={handleCopyMarkdown}>
-            {copiedMd ? '✓ Copied Markdown' : 'Copy as Markdown'}
+            {copiedMd === 'copied' ? '✓ Copied Markdown' : copiedMd === 'error' ? 'Markdown copy failed' : 'Copy as Markdown'}
           </button>
+          <a
+            href={`/api/v1/companies/${encodeURIComponent(symbol)}/markdown`}
+            download={`${symbol}.md`}
+            className="btn-chip"
+            style={{ textDecoration: 'none' }}
+          >
+            Download .md
+          </a>
           <button type="button" className="btn-chip" onClick={handleExportSummary}>
             Export Summary CSV
           </button>

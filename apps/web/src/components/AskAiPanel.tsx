@@ -3,9 +3,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { z } from 'zod';
+import { RESEARCH_STARTERS } from '@/lib/research-entry';
 import styles from './AskAiPanel.module.css';
 
 const CatalogSchema = z.object({ models: z.array(z.string()) });
+const MAX_QUESTION_LENGTH = 900;
 
 const EvidenceSchema = z.object({
   id: z.string(),
@@ -62,6 +64,41 @@ const AskResponseSchema = z.object({
 
 type AskResponse = z.infer<typeof AskResponseSchema>;
 type EvidenceItem = z.infer<typeof EvidenceSchema>;
+type ResearchTurn = { id: string; question: string; response: AskResponse };
+
+let workspaceSession: { owner: string; threads: Map<string, ResearchTurn[]> } | undefined;
+
+function workspaceThreads(token: string | null) {
+  if (!token) {
+    workspaceSession = undefined;
+    return null;
+  }
+  if (workspaceSession?.owner !== token) workspaceSession = { owner: token, threads: new Map() };
+  return workspaceSession.threads;
+}
+
+function CitationDetails({ citation }: { citation: EvidenceItem }) {
+  return (
+    <div className={styles.citationDetail} aria-label="Citation details">
+      <strong>[{citation.id}] {citation.symbol} · {citation.label}</strong>
+      <p>
+        {citation.source}{citation.asOfDate && <> · As of {citation.asOfDate}</>}
+        {citation.fiscalBasis && <> · {citation.fiscalBasis}</>}
+        {citation.accountingBasis && <> · {citation.accountingBasis}</>}
+      </p>
+      {citation.isTitleOnly ? (
+        <p>Title only. An indexed excerpt is unavailable.</p>
+      ) : citation.unit === 'TEXT' && typeof citation.value === 'string' ? (
+        <blockquote>{citation.value}</blockquote>
+      ) : citation.value != null && (
+        <p className={styles.evidenceValue}>{citation.value} <span>{citation.unit}</span></p>
+      )}
+      {citation.sourceUrl && /^https?:\/\//i.test(citation.sourceUrl) && (
+        <a href={citation.sourceUrl} target="_blank" rel="noreferrer">Open source document ↗</a>
+      )}
+    </div>
+  );
+}
 
 const CHART_COLORS = ['#0072B2', '#D55E00', '#009E73', '#CC79A7'];
 
@@ -112,28 +149,63 @@ export function AskAiPanel({
   draft,
   onDraftChange,
   onCloseToSearch,
+  workspace = false,
+  company,
+  basis,
+  loginRedirect,
 }: {
   draft: string;
   onDraftChange: (value: string) => void;
   onCloseToSearch: () => void;
+  workspace?: boolean;
+  company?: string;
+  basis?: 'consolidated' | 'standalone';
+  loginRedirect?: string;
 }) {
   const headingId = useId();
   const [models, setModels] = useState<string[] | null>(null);
   const [model, setModel] = useState('');
   const [modelStaleNotice, setModelStaleNotice] = useState('');
   const [threadId, setThreadId] = useState<string | null>(null);
-  const [turns, setTurns] = useState<Array<{ id: string; question: string; response: AskResponse }>>([]);
+  const [turns, setTurns] = useState<ResearchTurn[]>([]);
   const [activeCitation, setActiveCitation] = useState<EvidenceItem | null>(null);
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState('');
   const [needsAuth, setNeedsAuth] = useState(false);
+  const [canSwitchAfterFailure, setCanSwitchAfterFailure] = useState(false);
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
+  const scope = company ? company + '/' + basis : 'general';
 
   const inflightRef = useRef<AbortController | null>(null);
   const turnSeqRef = useRef(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const citationDialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    textareaRef.current?.focus();
+    if (!workspace) {
+      textareaRef.current?.focus();
+      return;
+    }
+    const restore = () => {
+      const saved = workspaceThreads(localStorage.getItem('indiscreener_token'))?.get(scope) ?? [];
+      const latest = saved.at(-1)?.response;
+      setTurns(saved);
+      setThreadId(latest?.threadId ?? null);
+      setActiveCitation(latest?.citations[0] ?? null);
+    };
+    restore();
+    const onAuthChange = () => {
+      turnSeqRef.current += 1;
+      inflightRef.current?.abort();
+      inflightRef.current = null;
+      setLoading(false);
+      restore();
+    };
+    window.addEventListener('indiscreener-auth-changed', onAuthChange);
+    return () => window.removeEventListener('indiscreener-auth-changed', onAuthChange);
+  }, [scope, workspace]);
+
+  useEffect(() => {
     let savedModel = '';
     try {
       savedModel = localStorage.getItem('indiscreener_ask_model') || '';
@@ -151,16 +223,19 @@ export function AskAiPanel({
           const candidate = prev || savedModel;
           if (candidate && !data.models.includes(candidate)) {
             setModelStaleNotice(`Previously selected model (${candidate}) is unavailable; select an active model.`);
-            return '';
+            return data.models[0] || '';
           }
           return candidate || data.models[0] || '';
         });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setStatus('Model catalog is temporarily unavailable.');
+        if (!controller.signal.aborted) {
+          setModels([]);
+          setStatus('Model catalog is temporarily unavailable.');
+        }
       });
     return () => controller.abort();
-  }, []);
+  }, [catalogAttempt]);
 
   useEffect(() => {
     if (!model) return;
@@ -176,6 +251,10 @@ export function AskAiPanel({
   async function submitQuestion(questionText?: string) {
     const q = (questionText ?? draft).trim();
     if (q.length < 2 || loading) return;
+    if (q.length > MAX_QUESTION_LENGTH) {
+      setStatus('Shorten your question to ' + MAX_QUESTION_LENGTH + ' characters or fewer.');
+      return;
+    }
     if (!model || !models?.includes(model)) {
       setStatus('Select an available model before asking.');
       return;
@@ -188,6 +267,7 @@ export function AskAiPanel({
     }
 
     setNeedsAuth(false);
+    setCanSwitchAfterFailure(false);
     setStatus('');
     setModelStaleNotice('');
     inflightRef.current?.abort();
@@ -197,12 +277,13 @@ export function AskAiPanel({
     setLoading(true);
 
     try {
+      const question = company && !threadId ? q + '\nCompany context: ' + company + '. Use ' + basis + ' figures.' : q;
       const res = await fetch('/api/v1/research-ai/ask', {
         method: 'POST',
         signal: controller.signal,
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          question: q,
+          question,
           model,
           requestId: crypto.randomUUID(),
           ...(threadId ? { threadId } : {}),
@@ -213,6 +294,7 @@ export function AskAiPanel({
 
       if (!res.ok) {
         if (res.status === 401) setNeedsAuth(true);
+        if ([502, 503, 504].includes(res.status)) setCanSwitchAfterFailure(true);
         const msg = body && typeof body === 'object' && 'error' in body && typeof (body as { error: unknown }).error === 'string'
           ? (body as { error: string }).error
           : 'Could not complete research request.';
@@ -223,7 +305,9 @@ export function AskAiPanel({
       const parsed = AskResponseSchema.parse(body);
       if (seq !== turnSeqRef.current) return;
       setThreadId(parsed.threadId);
-      setTurns((prev) => [...prev, { id: crypto.randomUUID(), question: q, response: parsed }]);
+      const nextTurns = [...(parsed.expiredThreadRecovered ? [] : turns), { id: crypto.randomUUID(), question: q, response: parsed }];
+      setTurns(nextTurns);
+      if (workspace) workspaceThreads(token)?.set(scope, nextTurns);
       setActiveCitation(parsed.citations[0] ?? null);
       if (!parsed.needsClarification) onDraftChange('');
       if (parsed.expiredThreadRecovered) {
@@ -231,7 +315,7 @@ export function AskAiPanel({
       }
     } catch (err) {
       if (controller.signal.aborted || seq !== turnSeqRef.current) return;
-      setStatus(err instanceof Error ? err.message : 'Research request failed. Your draft is preserved.');
+      setStatus('Research request failed. Your draft is preserved.');
     } finally {
       if (inflightRef.current === controller) {
         inflightRef.current = null;
@@ -255,18 +339,29 @@ export function AskAiPanel({
     setLoading(false);
     setThreadId(null);
     setTurns([]);
+    if (workspace) workspaceThreads(localStorage.getItem('indiscreener_token'))?.delete(scope);
     setActiveCitation(null);
     setStatus('');
+    setCanSwitchAfterFailure(false);
     textareaRef.current?.focus();
   }
 
   const latestTurn = turns[turns.length - 1]?.response ?? null;
+  const alternateModel = canSwitchAfterFailure ? models?.find((candidate) => candidate !== model) : undefined;
+
+  function inspectCitation(citation: EvidenceItem) {
+    setActiveCitation(citation);
+    if (workspace && window.matchMedia('(max-width: 760px)').matches) {
+      const dialog = citationDialogRef.current;
+      if (dialog && !dialog.open) dialog.showModal();
+    }
+  }
 
   return (
-    <section className={styles.panel} aria-labelledby={headingId}>
+    <section className={workspace ? styles.workspacePanel : styles.panel} aria-labelledby={headingId}>
       <div className={styles.topBar}>
         <div className={styles.modelRow}>
-          <strong id={headingId} style={{ fontSize: 13.5 }}>Ask AI Research</strong>
+          <strong id={headingId}>{workspace ? 'Ask AI' : 'Ask AI Research'}</strong>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
             <span>Model</span>
             <select
@@ -277,6 +372,7 @@ export function AskAiPanel({
               onChange={(e) => {
                 setModel(e.target.value);
                 setModelStaleNotice('');
+                setCanSwitchAfterFailure(false);
               }}
             >
               {!models && <option value="">Loading…</option>}
@@ -291,189 +387,220 @@ export function AskAiPanel({
               New Thread
             </button>
           )}
-          <button type="button" className="btn btn-sm" onClick={onCloseToSearch}>
+          {!workspace && <button type="button" className="btn btn-sm" onClick={onCloseToSearch}>
             Back to Search
-          </button>
+          </button>}
         </div>
       </div>
 
-      {latestTurn && (
-        <div className={styles.contextStrip}>
-          <span>Context:</span>
-          {latestTurn.context.entities.map((e) => (
-            <span key={e.symbol} className="tag">{e.symbol}{e.isLender ? ' · Lender' : ''}</span>
-          ))}
-          <span className="tag">{latestTurn.context.period.label}</span>
-          <span className="tag">{latestTurn.context.basis}</span>
-          <span className="mono" style={{ marginLeft: 'auto', color: 'var(--muted)' }}>
-            {latestTurn.credits.used}/{latestTurn.credits.limit} AI credits
-          </span>
-        </div>
-      )}
-
-      <div className={styles.composer}>
-        <textarea
-          ref={textareaRef}
-          className={styles.textarea}
-          aria-label="Ask an equity research question"
-          placeholder="Ask a question, e.g. Compare HDFC Bank and ICICI Bank on ROE and valuation (Enter to send, Shift+Enter for new line)"
-          value={draft}
-          onChange={(e) => onDraftChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              void submitQuestion();
-            } else if (e.key === 'Escape') {
-              e.preventDefault();
-              onCloseToSearch();
-            }
-          }}
-        />
-        <div className={styles.actions}>
-          <small style={{ color: 'var(--muted)' }}>
-            Educational research from reported NSE/BSE data. Not investment advice.
-          </small>
-          <div style={{ display: 'flex', gap: 8 }}>
-            {loading && (
-              <button type="button" className="btn btn-sm" onClick={cancelInflight}>
-                Cancel
+      <div className={styles.composerArea}>
+        <div className={styles.composer}>
+          <textarea
+            ref={textareaRef}
+            className={styles.textarea}
+            aria-label="Ask an equity research question"
+            placeholder={latestTurn ? 'Ask a follow-up…' : company ? 'What would you like to research about ' + company + '?' : 'Compare HDFC Bank and ICICI Bank on ROE and valuation'}
+            maxLength={MAX_QUESTION_LENGTH}
+            value={draft}
+            onChange={(e) => onDraftChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void submitQuestion();
+              } else if (e.key === 'Escape' && !workspace) {
+                e.preventDefault();
+                onCloseToSearch();
+              }
+            }}
+          />
+          <div className={styles.actions}>
+            <small style={{ color: 'var(--muted)' }}>{latestTurn
+              ? latestTurn.credits.used + '/' + latestTurn.credits.limit + ' daily AI credits used'
+              : 'Enter to send · Shift+Enter for a new line'}</small>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {loading && (
+                <button type="button" className="btn btn-sm" onClick={cancelInflight}>
+                  Cancel
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={loading || draft.trim().length < 2 || !model || !models?.includes(model)}
+                onClick={() => void submitQuestion()}
+              >
+                {loading ? 'Analyzing…' : 'Ask'}
               </button>
-            )}
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              disabled={loading || draft.trim().length < 2 || !model || !models?.includes(model)}
-              onClick={() => void submitQuestion()}
-            >
-              {loading ? 'Analyzing…' : 'Ask'}
-            </button>
+            </div>
           </div>
         </div>
+
+        {modelStaleNotice && <p className={styles.message} role="status">{modelStaleNotice}</p>}
+        {(status || loading || models?.length === 0) && (
+          <div role={loading ? 'status' : 'alert'} className={styles.message}>
+            {loading ? 'Researching the available data…' : status || 'No research models are available.'}{' '}
+            {needsAuth && <Link href={loginRedirect ? '/login?redirect=' + encodeURIComponent(loginRedirect) : '/login'} style={{ textDecoration: 'underline', color: 'inherit' }}>Sign in</Link>}
+          {alternateModel && <button type="button" className="btn btn-sm" onClick={() => {
+            setModel(alternateModel);
+            setCanSwitchAfterFailure(false);
+            setStatus('Model switched. Your question is ready to resend.');
+            textareaRef.current?.focus();
+          }}>Switch model</button>}
+            {models?.length === 0 && <button type="button" className="btn btn-sm" onClick={() => {
+              setStatus('');
+              setModels(null);
+              setCatalogAttempt((attempt) => attempt + 1);
+            }}>Reload models</button>}
+          </div>
+        )}
       </div>
 
-      {(modelStaleNotice || status) && (
-        <div role={status ? 'alert' : 'status'} style={{ fontSize: 13, color: 'var(--warning, #b45309)' }}>
-          {modelStaleNotice || status}{' '}
-          {needsAuth && <Link href="/login" style={{ textDecoration: 'underline', color: 'inherit' }}>Sign in</Link>}
-        </div>
-      )}
-
-      {turns.map((turn) => (
-        <div key={turn.id} className={styles.turnCard}>
-          <div className={styles.turnHeader}>
-            <strong style={{ fontSize: 13.5 }}>{turn.question}</strong>
-            <span className="tag mono">{turn.response.model}</span>
+      <span className="sr-only" aria-live="polite">
+        {latestTurn && !loading ? 'Research response ' + turns.length + ' is available.' : ''}
+      </span>
+      <div className={styles.conversation} aria-label="Research conversation" aria-busy={loading}>
+        {workspace && turns.length === 0 && !loading && !draft && (
+          <div className={styles.starters}>
+            {(company ? [{ label: 'Summarize the latest reported results', question: 'Summarize the latest reported results for ' + company + '.' }] : RESEARCH_STARTERS).map(({ label, question }) => (
+              <button key={label} type="button" className="btn-chip" onClick={() => {
+                onDraftChange(question);
+                textareaRef.current?.focus();
+              }}>{label}</button>
+            ))}
           </div>
-
-          <p className={styles.answerText}>{turn.response.answer}</p>
-
-          {turn.response.needsClarification && turn.response.suggestedQueries.length > 0 && (
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {turn.response.suggestedQueries.map((sq) => (
-                <button key={sq} type="button" className="btn-chip" onClick={() => { onDraftChange(sq); void submitQuestion(sq); }}>
-                  {sq}
-                </button>
-              ))}
+        )}
+        {turns.map((turn) => (
+          <article key={turn.id} className={styles.turnCard}>
+            <div className={styles.turnHeader}>
+              <strong style={{ fontSize: 13.5 }}>{turn.question}</strong>
+              <span className="tag mono">{turn.response.model}</span>
             </div>
-          )}
 
-          {turn.response.table && (
-            <div className={styles.tableWrap}>
-              <table className={styles.table} aria-label={turn.response.table.title}>
-                <thead>
-                  <tr>
-                    {turn.response.table.columns.map((col) => <th key={col}>{col}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {turn.response.table.rows.map((row) => (
-                    <tr key={row.label}>
-                      <td>{row.label}</td>
-                      {row.cells.map((cell, ci) => {
-                        const cit = cell.evidenceId
-                          ? turn.response.citations.find((c) => c.id === cell.evidenceId) ?? null
-                          : null;
-                        return (
-                          <td key={ci} style={cell.muted ? { color: 'var(--muted)' } : undefined}>
-                            {cell.value}{' '}
-                            {cit && (
-                              <button
-                                type="button"
-                                className={styles.citationBtn}
-                                aria-label={`Inspect citation ${cit.id}`}
-                                onClick={() => setActiveCitation(cit)}
-                              >
-                                [{cit.id}]
-                              </button>
-                            )}
-                          </td>
-                        );
-                      })}
+            <div className={styles.contextStrip}>
+              {turn.response.context.entities.map((entity) => (
+                <Link key={entity.symbol} href={'/company/' + encodeURIComponent(entity.symbol)} className="tag">{entity.symbol}</Link>
+              ))}
+              <span className="tag">{turn.response.context.period.label}</span>
+              <span className="tag">{turn.response.context.basis}</span>
+            </div>
+            <p className={styles.answerText}>
+              {turn.response.answer.split(/(\[E\d+\])/).map((part, index) => {
+                const citation = part.startsWith('[E')
+                  ? turn.response.citations.find((item) => item.id === part.slice(1, -1))
+                  : undefined;
+                return citation ? (
+                  <button key={index} type="button" className={styles.inlineCitation}
+                    aria-label={'Inspect citation ' + citation.id + ' for ' + citation.symbol}
+                    onClick={() => inspectCitation(citation)}
+                  >{part}</button>
+                ) : part;
+              })}
+            </p>
+
+            {turn.response.needsClarification && turn.response.suggestedQueries.length > 0 && (
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {turn.response.suggestedQueries.map((sq) => (
+                  <button key={sq} type="button" className="btn-chip" onClick={() => { onDraftChange(sq); void submitQuestion(sq); }}>
+                    {sq}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {turn.response.table && (
+              <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={turn.response.table.title}>
+                {workspace && <h2>{turn.response.table.title}</h2>}
+                <table className={styles.table} aria-label={turn.response.table.title}>
+                  <thead>
+                    <tr>
+                      {turn.response.table.columns.map((col) => <th key={col}>{col}</th>)}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  </thead>
+                  <tbody>
+                    {turn.response.table.rows.map((row) => (
+                      <tr key={row.label}>
+                        <th scope="row">{row.label}</th>
+                        {row.cells.map((cell, ci) => {
+                          const cit = cell.evidenceId
+                            ? turn.response.citations.find((c) => c.id === cell.evidenceId) ?? null
+                            : null;
+                          return (
+                            <td key={ci} style={cell.muted ? { color: 'var(--muted)' } : undefined}>
+                              {cell.value}{' '}
+                              {cit && (
+                                <button
+                                  type="button"
+                                  className={styles.citationBtn}
+                                  aria-label={`Inspect citation ${cit.id}`}
+                                  onClick={() => inspectCitation(cit)}
+                                >
+                                  [{cit.id}]
+                                </button>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
-          {turn.response.chart && <TrendChart chart={turn.response.chart} />}
+            {turn.response.chart && <TrendChart chart={turn.response.chart} />}
 
-          {turn.response.citations.length > 0 && (
-            <div className={styles.citationList} aria-label="Evidence citations">
-              {turn.response.citations.map((cit) => (
-                <button
-                  key={cit.id}
-                  type="button"
-                  className={`${styles.citationBtn} ${activeCitation?.id === cit.id ? styles.citationBtnActive : ''}`}
-                  onClick={() => setActiveCitation(cit)}
-                >
-                  [{cit.id}] {cit.symbol} · {cit.label}
-                </button>
-              ))}
-            </div>
-          )}
+            {turn.response.citations.length > 0 && (
+              <div className={styles.citationList} aria-label="Evidence citations">
+                {turn.response.citations.map((cit) => (
+                  <button
+                    key={cit.id}
+                    type="button"
+                    className={`${styles.citationBtn} ${activeCitation === cit ? styles.citationBtnActive : ''}`}
+                    aria-pressed={activeCitation === cit}
+                    onClick={() => inspectCitation(cit)}
+                  >
+                    [{cit.id}] {cit.symbol} · {cit.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
-          {turn.response.followUpSuggestions.length > 0 && (
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-              <span style={{ fontSize: 12, color: 'var(--muted)' }}>Follow-up:</span>
-              {turn.response.followUpSuggestions.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  className="btn-chip"
-                  onClick={() => {
-                    onDraftChange(s);
-                    void submitQuestion(s);
-                  }}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      ))}
+            {turn.response.followUpSuggestions.length > 0 && (
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                <span style={{ fontSize: 12, color: 'var(--muted)' }}>Follow-up:</span>
+                {turn.response.followUpSuggestions.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    className="btn-chip"
+                    onClick={() => {
+                      onDraftChange(s);
+                      void submitQuestion(s);
+                    }}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
+          </article>
+        ))}
+      </div>
 
-      {activeCitation && (
-        <div className={styles.citationDetail} aria-label="Citation details">
-          <strong>[{activeCitation.id}] {activeCitation.symbol} — {activeCitation.label}</strong>
-          <div>
-            Source: {activeCitation.source}
-            {activeCitation.asOfDate ? ` · As of ${activeCitation.asOfDate}` : ''}
-            {activeCitation.fiscalBasis ? ` · ${activeCitation.fiscalBasis}` : ''}
-            {activeCitation.accountingBasis ? ` · ${activeCitation.accountingBasis}` : ''}
-            {activeCitation.unit !== 'TEXT' ? ` · Unit: ${activeCitation.unit}` : ''}
-            {activeCitation.chunkOrdinal !== null ? ` · Chunk #${activeCitation.chunkOrdinal}` : ''}
-            {activeCitation.isTitleOnly ? ' · Title-only metadata' : ''}
-          </div>
-          {activeCitation.sourceUrl && (
-            <div>
-              <a href={activeCitation.sourceUrl} target="_blank" rel="noreferrer">
-                Open source document
-              </a>
-            </div>
-          )}
-        </div>
+      {activeCitation && (workspace ? (
+        <aside className={styles.evidenceRail} aria-label="Research evidence">
+          <h2>Evidence</h2>
+          <div aria-live="polite"><CitationDetails citation={activeCitation} /></div>
+        </aside>
+      ) : <CitationDetails citation={activeCitation} />)}
+      {workspace && (
+        <dialog ref={citationDialogRef} className={styles.evidenceDialog} aria-label="Research evidence">
+          <form method="dialog">
+            <h2>Evidence</h2>
+            <button className="btn btn-sm" type="submit">Close</button>
+          </form>
+          {activeCitation && <CitationDetails citation={activeCitation} />}
+        </dialog>
       )}
     </section>
   );

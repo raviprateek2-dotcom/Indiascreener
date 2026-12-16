@@ -195,102 +195,25 @@ export default function CompanyDetailPage() {
         hasAnnualStatements={(data.annualStatements || []).length > 0}
       />
 
-      {/* 5. Peer Comparison with Current Highlight & Median Row */}
-      <CompanyPeers
+      {/* 5. Financials Suite (near top for both Simple & Pro views) */}
+      <CompanyFinancials
         symbol={symbol}
-        company={c}
-        ttmRatios={ttm}
-        peers={data.peers || []}
-        isFinancialSector={isFinancialSector}
+        quarterlyStatements={data.quarterlyStatements || []}
+        annualStatements={data.annualStatements || []}
+        cashFlowPeriods={data.cashFlowPeriods}
       />
 
-      {/* 6. Composite Scorecard (0-100) + Key Insights + Filings Digest */}
-      <CompanyScorecardAndInsights
-        symbol={symbol}
-        company={c}
-        scorecard={data.scorecard}
-        prosAndCons={data.prosAndCons}
-        documents={data.documents || []}
-        forensicScorecard={data.forensicScorecard}
-      />
-
-      {/* 7. Technical Indicators (Pro Deep Dive) */}
-      {viewMode === 'pro' && <CompanyTechnicals technicals={data.technicals} />}
-
-      {/* 8. Growth Rates & Multi-Year Visuals */}
-      <CompanyGrowth growth={data.growth} />
-
-      {/* 9. Forensics & 10. Financials Suite (Pro Deep Dive) */}
-      {viewMode === 'pro' ? (
-        <>
-          <section id="forensics" style={{ display: 'grid', gap: 16 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-              <h2 className="serif-title" style={{ margin: 0, fontSize: 22 }}>
-                Forensic Valuation &amp; Accounting Quality
-              </h2>
-              {data.forensicScorecard?.beneishMScore != null && (
-                <Tag tone={Number(data.forensicScorecard.beneishMScore) > -1.78 ? 'warn' : 'pos'}>
-                  Beneish M-Score: {Number(data.forensicScorecard.beneishMScore).toFixed(2)}
-                </Tag>
-              )}
-            </div>
-            <div className="grid-2">
-              <ReverseDcfInteractive
-                symbol={symbol}
-                marketCapCr={c.market_cap ? Number(c.market_cap) : 0}
-                baseImpliedGrowth={
-                  data.reverseDcf?.implied5YrCagrPercent != null
-                    ? Number(data.reverseDcf.implied5YrCagrPercent)
-                    : null
-                }
-                source={c.data_source || 'NSE / BSE XBRL & Bhavcopy'}
-                asOf={asOf}
-                isFinancialSector={isFinancialSector}
-              />
-              <OperatingMarginAndDupont
-                symbol={symbol}
-                annualStatements={data.annualStatements || []}
-                roe={ttm.roe}
-                asOf={asOf}
-              />
-            </div>
-          </section>
-
-          <CompanyFinancials
-            symbol={symbol}
-            quarterlyStatements={data.quarterlyStatements || []}
-            annualStatements={data.annualStatements || []}
-            cashFlowPeriods={data.cashFlowPeriods}
-          />
-        </>
-      ) : (
+      {/* 6. Analyst Consensus (M02) & Credit Rating Actions (M03) */}
+      <section id="estimates-ratings" className="grid-2" aria-label="Analyst Consensus and Credit Ratings">
         <Card>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-            <div>
-              <strong>Want Technical Pivots, Forensic Scores &amp; 10-Year Financial Tables?</strong>
-              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                Switch to Pro Deep Dive to inspect full Quarterly, P&amp;L, Balance Sheet, Cash Flow, and DuPont breakdowns.
-              </div>
-            </div>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setViewMode('pro')}>
-              Open Pro Deep Dive →
-            </button>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
+            <strong style={{ fontSize: 15 }}>Analyst Consensus &amp; Estimates</strong>
+            <Tag tone="info">
+              {data.analystConsensus ? `Estimate · ${String(data.analystConsensus.fiscal_basis || 'CONSOLIDATED')}` : 'No consensus'}
+            </Tag>
           </div>
-        </Card>
-      )}
-
-      {/* 11. Shareholding Pattern (pp deltas + Line Chart / Table) */}
-      <CompanyShareholding symbol={symbol} shareholding={data.shareholding || []} />
-
-      {/* 11b. Analyst Consensus (M02) & Credit Rating Actions (M03) */}
-      {(data.analystConsensus || (data.creditRatings && data.creditRatings.length > 0)) && (
-        <section className="grid-2" aria-label="Analyst Consensus and Credit Ratings">
-          {data.analystConsensus && (
-            <Card>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
-                <strong style={{ fontSize: 15 }}>Analyst Consensus</strong>
-                <Tag tone="info">Estimate · {String(data.analystConsensus.fiscal_basis || 'CONSOLIDATED')}</Tag>
-              </div>
+          {data.analystConsensus ? (
+            <>
               <div style={{ fontSize: 13, marginBottom: 8 }}>
                 <span>Label: <strong>{String(data.analystConsensus.consensus_label || 'N/A')}</strong></span>
                 {data.analystConsensus.mean_rating_score != null && (
@@ -304,44 +227,54 @@ export default function CompanyDetailPage() {
                 Strong Buy: {String(data.analystConsensus.strong_buy_count ?? 0)} · Buy: {String(data.analystConsensus.buy_count ?? 0)} · Hold: {String(data.analystConsensus.hold_count ?? 0)} · Sell: {String(data.analystConsensus.sell_count ?? 0)} · Strong Sell: {String(data.analystConsensus.strong_sell_count ?? 0)}
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+                {data.analystConsensus.fiscal_period ? `Forecast period: ${String(data.analystConsensus.fiscal_period)} · ` : ''}
                 Reported actuals ({reporting}): TTM EPS {ttm.ttm_eps != null ? `₹${String(ttm.ttm_eps)}` : '—'} · P/E {ttm.pe_ratio != null ? `${String(ttm.pe_ratio)}x` : 'N/M'} · Estimate date: {String(data.analystConsensus.estimate_date || asOf)} · Source: {String(data.analystConsensus.source || 'INDIAN_API')}
               </div>
-            </Card>
+            </>
+          ) : (
+            <p style={{ fontSize: 13, color: 'var(--muted)', margin: 0 }}>
+              No analyst consensus estimates are available for {symbol} in the current dataset.
+            </p>
           )}
-          {data.creditRatings && data.creditRatings.length > 0 && (
-            <Card>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
-                <strong style={{ fontSize: 15 }}>Credit Rating Actions</strong>
-                <Tag tone="neutral">{data.creditRatings.length} records</Tag>
-              </div>
-              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6, fontSize: 12.5 }}>
-                {data.creditRatings.slice(0, 5).map((r: Record<string, unknown>, idx: number) => (
-                  <li key={idx} style={{ borderBottom: '1px solid var(--border)', paddingBottom: 5 }}>
-                    <div>
-                      <strong>{String(r.agency || 'Agency')}</strong> · <span>{String(r.rating_scope || 'unknown')}</span>
-                      {r.instrument ? <span> ({String(r.instrument)})</span> : null} · <span>{String(r.action || 'Rating update')}</span>
-                      {r.new_grade ? <span> · Grade: <strong className="mono">{String(r.new_grade)}</strong></span> : null}
-                      {r.outlook ? <span> ({String(r.outlook)})</span> : null}
-                    </div>
-                    <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-                      Effective: {String(r.effective_date || '—')} ·{' '}
-                      {r.publication_url ? (
-                        <a href={String(r.publication_url)} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'underline' }}>
-                          {String(r.publication_title || 'Rationale')}
-                        </a>
-                      ) : (
-                        <span>{String(r.publication_title || 'Rationale')}</span>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-        </section>
-      )}
+        </Card>
 
-      {/* 12. Tabbed Documents, Dynamic FAQs, Next-Stock Discovery & Explore More */}
+        <Card>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
+            <strong style={{ fontSize: 15 }}>Credit Rating Actions</strong>
+            <Tag tone="neutral">{data.creditRatings?.length ?? 0} records</Tag>
+          </div>
+          {data.creditRatings && data.creditRatings.length > 0 ? (
+            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6, fontSize: 12.5 }}>
+              {data.creditRatings.slice(0, 5).map((r: Record<string, unknown>, idx: number) => (
+                <li key={idx} style={{ borderBottom: '1px solid var(--border)', paddingBottom: 5 }}>
+                  <div>
+                    <strong>{String(r.agency || 'Agency')}</strong> · <span>{String(r.rating_scope || 'unknown')}</span>
+                    {r.instrument ? <span> ({String(r.instrument)})</span> : null} · <span>{String(r.action || 'Rating update')}</span>
+                    {r.new_grade ? <span> · Grade: <strong className="mono">{String(r.new_grade)}</strong></span> : null}
+                    {r.outlook ? <span> ({String(r.outlook)})</span> : null}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+                    Effective: {String(r.effective_date || '—')} ·{' '}
+                    {r.publication_url ? (
+                      <a href={String(r.publication_url)} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'underline' }}>
+                        {String(r.publication_title || 'Rationale')}
+                      </a>
+                    ) : (
+                      <span>{String(r.publication_title || 'Rationale')}</span>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p style={{ fontSize: 13, color: 'var(--muted)', margin: 0 }}>
+              No structured credit rating actions recorded for {symbol}. Check exchange filings below for debt-instrument disclosures.
+            </p>
+          )}
+        </Card>
+      </section>
+
+      {/* 7. Tabbed Documents, Corporate Actions & Exchange Filings */}
       <CompanyDocumentsAndInfo
         symbol={symbol}
         company={c}
@@ -350,6 +283,84 @@ export default function CompanyDetailPage() {
         corporateActions={data.corporateActions || []}
         peers={data.peers || []}
       />
+
+      {/* 8. Peer Comparison with Current Highlight & Median Row */}
+      <CompanyPeers
+        symbol={symbol}
+        company={c}
+        ttmRatios={ttm}
+        peers={data.peers || []}
+        isFinancialSector={isFinancialSector}
+      />
+
+      {/* 9. Composite Scorecard (0-100) + Key Insights + Filings Digest */}
+      <CompanyScorecardAndInsights
+        symbol={symbol}
+        company={c}
+        scorecard={data.scorecard}
+        prosAndCons={data.prosAndCons}
+        documents={data.documents || []}
+        forensicScorecard={data.forensicScorecard}
+      />
+
+      {/* 10. Technical Indicators (Pro Deep Dive) */}
+      {viewMode === 'pro' && <CompanyTechnicals technicals={data.technicals} />}
+
+      {/* 11. Growth Rates & Multi-Year Visuals */}
+      <CompanyGrowth growth={data.growth} />
+
+      {/* 12. Forensics Suite (Pro Deep Dive) */}
+      {viewMode === 'pro' ? (
+        <section id="forensics" style={{ display: 'grid', gap: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <h2 className="serif-title" style={{ margin: 0, fontSize: 22 }}>
+              Forensic Valuation &amp; Accounting Quality
+            </h2>
+            {data.forensicScorecard?.beneishMScore != null && (
+              <Tag tone={Number(data.forensicScorecard.beneishMScore) > -1.78 ? 'warn' : 'pos'}>
+                Beneish M-Score: {Number(data.forensicScorecard.beneishMScore).toFixed(2)}
+              </Tag>
+            )}
+          </div>
+          <div className="grid-2">
+            <ReverseDcfInteractive
+              symbol={symbol}
+              marketCapCr={c.market_cap ? Number(c.market_cap) : 0}
+              baseImpliedGrowth={
+                data.reverseDcf?.implied5YrCagrPercent != null
+                  ? Number(data.reverseDcf.implied5YrCagrPercent)
+                  : null
+              }
+              source={c.data_source || 'NSE / BSE XBRL & Bhavcopy'}
+              asOf={asOf}
+              isFinancialSector={isFinancialSector}
+            />
+            <OperatingMarginAndDupont
+              symbol={symbol}
+              annualStatements={data.annualStatements || []}
+              roe={ttm.roe}
+              asOf={asOf}
+            />
+          </div>
+        </section>
+      ) : (
+        <Card>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+            <div>
+              <strong>Want Technical Pivots &amp; Forensic Valuation Models?</strong>
+              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                Switch to Pro Deep Dive to inspect Technicals, Reverse DCF, and DuPont breakdowns.
+              </div>
+            </div>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setViewMode('pro')}>
+              Open Pro Deep Dive →
+            </button>
+          </div>
+        </Card>
+      )}
+
+      {/* 13. Shareholding Pattern (pp deltas + Line Chart / Table) */}
+      <CompanyShareholding symbol={symbol} shareholding={data.shareholding || []} />
 
       <Card>
         <p style={{ fontSize: 11, color: 'var(--muted)', margin: 0 }}>

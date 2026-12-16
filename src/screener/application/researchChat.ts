@@ -78,7 +78,7 @@ export interface ResearchContext {
   basis: 'consolidated' | 'standalone';
   metrics: string[];
   filingId?: number;
-  optionContext?: { indexSymbol: string; expiryDate?: string };
+  optionContext?: { indexSymbol: string; expiryDate?: string | undefined };
   mfCodes?: string[];
 }
 
@@ -730,7 +730,7 @@ export async function runConversationalResearch(
   const activeOptionContext = input.optionContext ?? priorThread?.context.optionContext;
   const activeMfCodes = (input.mfCodes && input.mfCodes.length > 0) ? input.mfCodes : priorThread?.context.mfCodes;
 
-  const resolved = activeFilingId
+  const resolved: Awaited<ReturnType<typeof resolveEntitiesFromQuestion>> = activeFilingId
     ? await (async () => {
         const docCo = await queryResearch<{ symbol: string; name: string; sector: string | null; industry: string | null }>(
           `SELECT c.symbol, c.name, c.sector, c.industry
@@ -749,6 +749,7 @@ export async function runConversationalResearch(
               industry: row.industry || '',
               isLender: /bank|finance|nbfc|lender/i.test(`${row.sector || ''} ${row.industry || ''}`),
             }],
+            replacedOrAdded: true,
           };
         }
         return resolveEntitiesFromQuestion(input.question, priorThread?.context.entities ?? []);

@@ -5,9 +5,8 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useAppSettings } from '@/components/Providers';
-import { formatNumber, formatSignedDelta } from '@/lib/format';
+import { formatNumber, formatPercent, formatSignedDelta } from '@/lib/format';
 import { Card, DataTable, ErrorState, Skeleton, Tag } from '@/components/Primitives';
-import { getSectorVisualTheme } from '@/lib/visualThemes';
 import { MarketDerivatives, MarketFlows, MarketIndices, MarketPrimary } from '@/components/MarketResearchViews';
 import { MarketBacktest } from '@/components/MarketBacktest';
 import { MARKET_VIEWS, marketViewFromHash, type MarketView } from '@/lib/marketViews';
@@ -29,12 +28,24 @@ function normalizeClientName(name: string): string {
 type IndexQuote = {
   symbol: string;
   name: string;
-  value: number;
-  change?: number;
-  percentChange?: number;
-  change_points?: number;
-  change_percent?: number;
+  value: number | null;
+  change?: number | null;
+  percentChange?: number | null;
+  change_points?: number | null;
+  change_percent?: number | null;
 };
+
+type SectorSnapshot = {
+  sector: string;
+  company_count: number;
+  avg_pe: string | null;
+  avg_roe: string | null;
+  mcap_share_pct?: number;
+  topCompanies?: Array<{ symbol: string; name: string }>;
+};
+
+const signedMove = (quote: IndexQuote) => quote.percentChange ?? quote.change_percent;
+const marketClock = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' });
 
 export default function MarketsPage() {
   const { grouping } = useAppSettings();
@@ -67,8 +78,8 @@ export default function MarketsPage() {
   const indicesQ = useQuery({
     queryKey: ['markets-indices'],
     enabled: overview,
-    queryFn: async () => {
-      const r = await fetch('/api/v1/companies/market/indices');
+    queryFn: async ({ signal }) => {
+      const r = await fetch('/api/v1/companies/market/indices', { signal });
       if (!r.ok) throw new Error('The market data request returned HTTP ' + r.status + '.');
       const j = (await r.json()) as
         | IndexQuote[]
@@ -81,14 +92,18 @@ export default function MarketsPage() {
   const sectorsQ = useQuery({
     queryKey: ['markets-sectors'],
     enabled: overview,
-    queryFn: async () => {
-      const r = await fetch('/api/v1/companies/sectors/all');
+    queryFn: async ({ signal }) => {
+      const r = await fetch('/api/v1/companies/sectors/all', { signal });
       if (!r.ok) throw new Error('The market data request returned HTTP ' + r.status + '.');
-      return r.json() as Promise<Array<{ sector: string; company_count: number; avg_pe: string | null; avg_roe: string | null; topCompanies?: Array<{ symbol: string; name: string }> }>>;
+      return r.json() as Promise<SectorSnapshot[]>;
     },
   });
 
   const qLower = query.trim().toLowerCase();
+  const benchmarks = indicesQ.data?.slice(0, 6) ?? [];
+  const moveScale = Math.max(0.01, ...benchmarks.map(index => Math.abs(signedMove(index) ?? 0)));
+  const sectors = sectorsQ.data?.slice(0, 6) ?? [];
+  const activeView = MARKET_VIEWS.find(item => item.id === view);
 
   const filteredFeed = useMemo(
     () =>
@@ -118,118 +133,117 @@ export default function MarketsPage() {
   return (
     <div className={styles.dashboard}>
       <header className={styles.heading}>
-        <h1>Markets</h1>
-        <p>Track Indian market indices, institutional flows, listings, and exchange activity.</p>
+        <div>
+          <h1>Markets</h1>
+          <p>Indian benchmarks, fund flows and exchange activity</p>
+        </div>
+        {overview && indicesQ.dataUpdatedAt > 0 && (
+          <div className={styles.snapshotStatus}>
+            <span>Market snapshots</span>
+            <small>{indicesQ.isRefetchError ? 'Refresh failed · showing last snapshot' : (
+              <>Fetched <time dateTime={new Date(indicesQ.dataUpdatedAt).toISOString()}>{marketClock.format(indicesQ.dataUpdatedAt)} IST</time></>
+            )}</small>
+          </div>
+        )}
       </header>
       <nav className={styles.navigation} aria-label="Markets sections">
         {MARKET_VIEWS.map(({ id, label }) => (
           <a key={id} href={'#' + id} aria-current={view === id ? 'page' : undefined}>{label}</a>
         ))}
       </nav>
-      <span className="sr-only" aria-live="polite">{MARKET_VIEWS.find(item => item.id === view)?.label} view</span>
-      <div className={styles.content} role="region" aria-label={MARKET_VIEWS.find(item => item.id === view)?.label}>
+      <span className="sr-only" aria-live="polite">{activeView?.label} view</span>
+      <div className={styles.content} role="region" aria-label={activeView?.label}>
       {view === 'flows' && <MarketFlows />}
       {view === 'indices' && <MarketIndices />}
       {view === 'ipos-funds' && <MarketPrimary />}
       {view === 'derivatives' && <MarketDerivatives />}
       {view === 'backtest' && <MarketBacktest />}
       {overview && <>
-          {indicesQ.isLoading && <Skeleton height={110} />}
-          {indicesQ.isError && <ErrorState title="Could not load market indices" message={indicesQ.error.message} onRetry={() => void indicesQ.refetch()} />}
-          {indicesQ.data?.length === 0 && <p>No market index snapshots are available.</p>}
-          {indicesQ.data && indicesQ.data.length > 0 && (
-            <section className="section-gap" style={{ minWidth: 0, maxWidth: '100%' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-                <h2 className="serif-title" style={{ fontSize: 20, margin: 0 }}>Market Indices</h2>
-                <span className="mono" style={{ fontSize: 11, color: 'var(--positive)', fontWeight: 700 }}>● Auto-refresh 30s</span>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(190px, 100%), 1fr))', gap: 10, minWidth: 0 }}>
-                {indicesQ.data.slice(0, 6).map((idx) => {
-                  const change = formatSignedDelta(idx.percentChange ?? idx.change_percent);
-                  const points = formatNumber(idx.change ?? idx.change_points, grouping);
-                  return (
-                    <Card key={idx.symbol} surface>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>{idx.name || idx.symbol}</div>
-                      <div className="mono num" style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>
-                        {formatNumber(idx.value, grouping, 2)}
-                      </div>
-                      <div className="mono num" style={{ fontSize: 12, fontWeight: 700, marginTop: 2, color: change.tone === 'pos' ? 'var(--positive)' : change.tone === 'neg' ? 'var(--negative)' : 'var(--muted)' }}>
-                        {change.text} · {points === '—' ? 'Change in points unavailable' : points + ' pts'}
-                      </div>
-                    </Card>
-                  );
-                })}
-              </div>
-            </section>
-          )}
+          <section className={styles.overviewPanel} aria-labelledby="market-benchmarks">
+            <div className={styles.sectionHeading}>
+              <div><h2 id="market-benchmarks">Market Indices</h2><p>Benchmark levels and session moves</p></div>
+              <a href="#indices">Index research <span aria-hidden="true">→</span></a>
+            </div>
+            {indicesQ.isPending ? <div role="status"><span className="sr-only">Loading market indices</span><Skeleton height={166} /></div>
+              : indicesQ.isLoadingError ? <ErrorState title="Could not load market indices" message={indicesQ.error.message} onRetry={() => void indicesQ.refetch()} />
+              : benchmarks.length === 0 ? <p className={styles.empty}>No market index snapshots are available.</p>
+              : <ul className={styles.benchmarkGrid}>
+                  {benchmarks.map(idx => {
+                    const move = signedMove(idx);
+                    const change = formatSignedDelta(move);
+                    const points = formatSignedDelta(idx.change ?? idx.change_points, ' pts');
+                    return (
+                      <li key={idx.symbol} className={styles.benchmark}>
+                        <h3>{idx.name || idx.symbol}</h3>
+                        <strong className={styles.benchmarkValue}>{formatNumber(idx.value, grouping)}</strong>
+                        <div className={styles.benchmarkChange} data-tone={change.tone}>
+                          <span>{change.text}</span>{points.text !== '—' && <small>{points.text}</small>}
+                        </div>
+                        <div className={styles.moveTrack} aria-hidden="true">
+                          {move != null && Number.isFinite(move) && <span data-tone={change.tone} style={{ width: `${Math.abs(move) / moveScale * 50}%` }} />}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>}
+          </section>
 
-          {sectorsQ.isLoading && <Skeleton height={150} />}
-          {sectorsQ.isError && <ErrorState title="Could not load sectors" message={sectorsQ.error.message} onRetry={() => void sectorsQ.refetch()} />}
-          {sectorsQ.data?.length === 0 && <p>No sector observations are available.</p>}
-          {sectorsQ.data && sectorsQ.data.length > 0 && (
-            <section className="section-gap" style={{ minWidth: 0, maxWidth: '100%' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-                <h2 className="serif-title" style={{ fontSize: 20, margin: 0 }}>Sector Snapshot</h2>
-                <Link href="/sectors" style={{ fontSize: 13, color: 'var(--accent)', fontWeight: 600, textDecoration: 'none' }}>
-                  Sectoral Heatmap &amp; Study →
-                </Link>
-              </div>
-              <div className="grid-3">
-                {sectorsQ.data.slice(0, 6).map((sec) => {
-                  const { theme, motif } = getSectorVisualTheme(sec.sector);
-                  return (
-                  <Card key={sec.sector} surface theme={theme} motif={motif}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
-                      <strong style={{ fontSize: 14 }}>{sec.sector}</strong>
-                      <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>{sec.company_count} cos</span>
-                    </div>
-                    <div style={{ display: 'flex', gap: 14, fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8 }}>
-                      <span>Median P/E: <strong className="mono">{sec.avg_pe ? Number(sec.avg_pe).toFixed(1) : '—'}</strong></span>
-                      <span>ROE: <strong className="mono">{sec.avg_roe ? `${Number(sec.avg_roe).toFixed(1)}%` : '—'}</strong></span>
-                    </div>
-                    {sec.topCompanies && sec.topCompanies.length > 0 && (
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                        {sec.topCompanies.slice(0, 3).map((tc) => (
-                          <Link key={tc.symbol} href={`/company/${tc.symbol}`} className="btn-chip mono" style={{ textDecoration: 'none', fontSize: 11 }}>
-                            {tc.symbol}
-                          </Link>
-                        ))}
+          <section className={styles.overviewPanel} aria-labelledby="market-sectors">
+            <div className={styles.sectionHeading}>
+              <div><h2 id="market-sectors">Sector Snapshot</h2><p>Valuations and leading companies by sector</p></div>
+              <Link href="/sectors">Sector research <span aria-hidden="true">→</span></Link>
+            </div>
+            {sectorsQ.isPending ? <div role="status"><span className="sr-only">Loading sectors</span><Skeleton height={156} /></div>
+              : sectorsQ.isLoadingError ? <ErrorState title="Could not load sectors" message={sectorsQ.error.message} onRetry={() => void sectorsQ.refetch()} />
+              : sectors.length === 0 ? <p className={styles.empty}>No sector observations are available.</p>
+              : <ul className={styles.sectorGrid}>
+                  {sectors.map(sec => (
+                    <li key={sec.sector} className={styles.sectorItem}>
+                      <div className={styles.sectorTitle}>
+                        <h3>{sec.sector}</h3><span>{formatNumber(sec.company_count, grouping, 0)} companies</span>
                       </div>
-                    )}
-                  </Card>
-                  );
-                })}
-              </div>
-            </section>
-          )}
+                      <dl className={styles.sectorStats}>
+                        <div><dt>Median P/E</dt><dd>{formatNumber(sec.avg_pe, grouping, 1)}</dd></div>
+                        <div><dt>Median ROE</dt><dd>{formatPercent(sec.avg_roe)}</dd></div>
+                        {sec.mcap_share_pct != null && <div><dt>Cap share</dt><dd>{formatPercent(sec.mcap_share_pct)}</dd></div>}
+                      </dl>
+                      {!!sec.topCompanies?.length && <div className={styles.sectorLinks}>
+                        {sec.topCompanies.slice(0, 3).map(company => (
+                          <Link key={company.symbol} href={'/company/' + encodeURIComponent(company.symbol)} title={company.name}>{company.symbol}</Link>
+                        ))}
+                      </div>}
+                    </li>
+                  ))}
+                </ul>}
+          </section>
 
       </>}
       {disclosures && <>
-          <Card className="section-gap">
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-              {sectionView !== 'investors' && <input
-                type="search"
-                aria-label="Filter filings and bulk deals"
-                placeholder="Filter by symbol, client or title..."
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className={styles.filter}
-              />}
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <Card className={styles.disclosureControls}>
+              <div className={styles.controlGroup} role="group" aria-label="Disclosure type">
                 {(['all', 'filings', 'deals', 'investors'] as const).map((s) => (
                   <button key={s} type="button" aria-pressed={sectionView === s} className={`btn-chip ${sectionView === s ? 'active' : ''}`} onClick={() => setSectionView(s)}>
-                    {s === 'all' ? 'All Sections' : s === 'filings' ? 'Filings' : s === 'deals' ? 'Bulk Deals' : 'Super-Investors'}
+                    {s === 'all' ? 'All disclosures' : s === 'filings' ? 'Filings' : s === 'deals' ? 'Bulk & block deals' : 'Investor holdings'}
                   </button>
                 ))}
               </div>
-              <div style={{ display: 'flex', gap: 6 }}>
-                {(sectionView === 'all' || sectionView === 'deals') && (['ALL', 'BUY', 'SELL'] as const).map((side) => (
+              {sectionView !== 'investors' && <div className={styles.controlGroup}>
+                <input
+                  type="search"
+                  aria-label={sectionView === 'filings' ? 'Filter filings' : sectionView === 'deals' ? 'Filter deals' : 'Filter filings and deals'}
+                  placeholder={sectionView === 'filings' ? 'Symbol, title or category' : sectionView === 'deals' ? 'Symbol or client' : 'Symbol, filing title or client'}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  className={styles.filter}
+                />
+                {(sectionView === 'all' || sectionView === 'deals') && <div className={styles.controlGroup} role="group" aria-label="Deal side">
+                  {(['ALL', 'BUY', 'SELL'] as const).map((side) => (
                   <button key={side} type="button" aria-pressed={dealSide === side} className={`btn-chip ${dealSide === side ? 'active' : ''}`} onClick={() => setDealSide(side)}>
-                    {side === 'ALL' ? 'All Sides' : side}
+                    {side === 'ALL' ? 'All sides' : side === 'BUY' ? 'Buy' : 'Sell'}
                   </button>
-                ))}
-              </div>
-            </div>
+                  ))}
+                </div>}
+              </div>}
           </Card>
 
           {(sectionView === 'all' || sectionView === 'filings') && (
@@ -240,17 +254,17 @@ export default function MarketsPage() {
               {feedQ.isLoading ? <Skeleton height={160} /> : feedQ.isError ? <ErrorState message={feedQ.error.message} onRetry={() => void feedQ.refetch()} /> : (
                 <Card>
                   {filteredFeed.length === 0 ? (
-                    <p style={{ margin: 0, color: 'var(--muted)' }}>No filings match your filter.</p>
+                    <p className={styles.empty}>{qLower ? 'No filings match your filter.' : 'No exchange filings are available.'}</p>
                   ) : (
-                    filteredFeed.map((f, i) => (
-                      <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--border)', gap: 12 }}>
-                        <div>
-                          <Tag>{f.category || 'FILING'} | {f.date.slice(0, 10)}</Tag>{' '}
-                          <Link href={`/company/${f.symbol}`} className="mono" style={{ fontWeight: 700, color: 'var(--accent)' }}>{f.symbol}</Link>{' '}
-                          <span>{f.title}</span>
-                        </div>
-                      </div>
-                    ))
+                    <ul className={styles.filings}>
+                      {filteredFeed.map((f, i) => (
+                        <li key={f.id ?? i}>
+                          <div><Link href={'/company/' + encodeURIComponent(f.symbol)}>{f.symbol}</Link> <Tag>{f.category || 'Filing'}</Tag></div>
+                          <strong>{f.title}</strong>
+                          <time dateTime={f.date.slice(0, 10)}>{f.date.slice(0, 10)}</time>
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </Card>
               )}
@@ -280,12 +294,14 @@ export default function MarketsPage() {
           {(sectionView === 'all' || sectionView === 'investors') && (
             <section className="section-gap">
               <h2 className="serif-title" style={{ fontSize: 22, marginBottom: 12 }}>
-                Super-Investors Smart Money ({investorsQ.data?.length ?? 0})
+                Disclosed investor holdings{investorsQ.data ? ' (' + investorsQ.data.length + ')' : ''}
               </h2>
               {investorsQ.isLoading ? (
                 <Skeleton height={160} />
               ) : investorsQ.isError ? (
                 <ErrorState message={investorsQ.error.message} onRetry={() => void investorsQ.refetch()} />
+              ) : !investorsQ.data?.length ? (
+                <Card><p className={styles.empty}>No investor portfolios are available.</p></Card>
               ) : (
                 <div className="grid-2">
                   {(investorsQ.data || []).slice(0, 8).map((inv) => (

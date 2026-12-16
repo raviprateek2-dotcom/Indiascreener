@@ -104,7 +104,7 @@ searchResearchRouter.get('/usage', async (req, res) => {
       [prefix + period.day, prefix + 'm:' + period.month, prefix + 'pm:' + period.month],
       [],
     ) as [number, number, number];
-    const [dailyUsed, monthlyUsed, premiumUsed] = Array.isArray(raw) ? raw.map(Number) : [0, 0, 0];
+    const [dailyUsed = 0, monthlyUsed = 0, premiumUsed = 0] = Array.isArray(raw) ? raw.map(Number) : [0, 0, 0];
     return res.json({
       plan: limits.plan,
       limits: {

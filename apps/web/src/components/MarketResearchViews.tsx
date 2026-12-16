@@ -17,13 +17,16 @@ export function MarketTable({ title, detail, columns, rows, chart, empty = 'No o
   detail?: ReactNode;
   columns: string[];
   rows: Row[];
-  chart?: { label: string; points: Array<{ x: string; y: number }>; color?: string };
+  chart?: { label: string; points: Array<{ x: string; y: number }>; includeZero?: boolean };
   empty?: string;
 }) {
   const titleId = useId();
-  const chartPts = chart && chart.points.length >= 2 ? chart.points : null;
-  const chartSvg = chartPts ? (() => {
+  const chartPts = chart?.points.map(point => ({ ...point, time: Date.parse(point.x) }))
+    .filter(point => Number.isFinite(point.time) && Number.isFinite(point.y))
+    .sort((a, b) => a.time - b.time);
+  const chartSvg = chart && chartPts && chartPts.length >= 2 ? (() => {
     const vals = chartPts.map(p => p.y);
+    if (chart.includeZero) vals.push(0);
     const min = Math.min(...vals);
     const max = Math.max(...vals);
     const span = max - min || 1;
@@ -31,21 +34,25 @@ export function MarketTable({ title, detail, columns, rows, chart, empty = 'No o
     const h = 76;
     const padX = 8;
     const padY = 8;
-    const pts = chartPts.map((p, i) => {
-      const x = padX + (i / (chartPts.length - 1)) * (w - padX * 2);
-      const y = h - padY - ((p.y - min) / span) * (h - padY * 2);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    const start = chartPts[0]!;
+    const end = chartPts[chartPts.length - 1]!;
+    const positionY = (value: number) => min === max ? h / 2 : h - padY - ((value - min) / span) * (h - padY * 2);
+    const pts = chartPts.map(p => {
+      const x = padX + ((p.time - start.time) / (end.time - start.time || 1)) * (w - padX * 2);
+      return `${x.toFixed(1)},${positionY(p.y).toFixed(1)}`;
     }).join(' ');
     return (
-      <div style={{ marginBottom: 10 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--muted)', marginBottom: 4 }}>
-          <span>{chart!.label}</span>
-          <span className="mono">{chartPts[0]!.x} → {chartPts[chartPts.length - 1]!.x}</span>
+      <figure className={styles.trend}>
+        <figcaption>{chart.label}</figcaption>
+        <div className={styles.trendPlot}>
+          <div className={styles.trendScale} aria-hidden="true"><span>{formatNumber(max)}</span>{min !== max && <span>{formatNumber(min)}</span>}</div>
+          <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
+            {chart.includeZero && <line x1={padX} x2={w - padX} y1={positionY(0)} y2={positionY(0)} stroke="currentColor" strokeDasharray="3 4" />}
+            <polyline fill="none" stroke="var(--accent)" strokeWidth="2" vectorEffect="non-scaling-stroke" points={pts} />
+          </svg>
         </div>
-        <svg viewBox={`0 0 ${w} ${h}`} style={{ width: '100%', height: 68, display: 'block' }} role="img" aria-label={chart!.label}>
-          <polyline fill="none" stroke={chart!.color || 'var(--accent)'} strokeWidth="2" points={pts} />
-        </svg>
-      </div>
+        <div className={styles.trendDates}><time dateTime={start.x}>{start.x}</time><time dateTime={end.x}>{end.x}</time></div>
+      </figure>
     );
   })() : null;
 
@@ -129,9 +136,8 @@ export function MarketFlows() {
           label: 'FII daily net flow trend (₹ Cr)',
           points: [...institutionalFlows.daily]
             .filter(r => r.category === 'FII' && Number.isFinite(Number(r.net_flow_cr)))
-            .reverse()
             .map(r => ({ x: r.flow_date, y: Number(r.net_flow_cr) })),
-          color: '#0072B2',
+          includeZero: true,
         }}
         columns={['Session', 'Category', 'Net flow (₹ Cr)', 'Source']}
         rows={institutionalFlows.daily.map(row => ({
@@ -182,9 +188,7 @@ export function MarketIndices() {
                 label: index + ' P/E trend',
                 points: [...data.indexValuations.history]
                   .filter(r => r.pe_ratio != null && Number.isFinite(Number(r.pe_ratio)))
-                  .reverse()
                   .map(r => ({ x: r.obs_date, y: Number(r.pe_ratio) })),
-                color: '#0072B2',
               }}
               columns={['Date', 'P/E', 'P/B', 'Yield', 'Source']}
               rows={data.indexValuations.history.map(row => ({
@@ -199,9 +203,7 @@ export function MarketIndices() {
                 label: 'India VIX close trend',
                 points: [...data.indiaVix.history]
                   .filter(r => Number.isFinite(Number(r.close_value)))
-                  .reverse()
                   .map(r => ({ x: r.obs_date, y: Number(r.close_value) })),
-                color: '#D55E00',
               }}
               columns={['Date', 'Close', 'Change', 'Cadence', 'Source']}
               rows={data.indiaVix.history.map(row => ({
@@ -241,27 +243,41 @@ export function MarketIndices() {
 
 export function MarketPrimary() {
   const { grouping } = useAppSettings();
+  const [ipoStatus, setIpoStatus] = useState('');
   const [mfQuery, setMfQuery] = useState('');
-  const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
+  const [selectedFunds, setSelectedFunds] = useState<Fund[]>([]);
   const ipos = useQuery({ queryKey: ['markets-ipos'], queryFn: ({ signal }) => fetchMarketData<{ ipos: Ipo[] }>('ipos', signal) });
   const funds = useQuery({
     queryKey: ['markets-funds', mfQuery],
     queryFn: ({ signal }) => fetchMarketData<{ schemes: Fund[] }>('mutual-funds' + (mfQuery.trim() ? `?q=${encodeURIComponent(mfQuery.trim())}` : ''), signal),
   });
   const multiple = (value: string | null) => value == null ? missing : formatNumber(value, grouping) + '×';
-  const selectedFunds = (funds.data?.schemes || []).filter(s => selectedCodes.includes(s.scheme_code));
-  const toggleFund = (code: string) => {
-    setSelectedCodes(prev => prev.includes(code) ? prev.filter(c => c !== code) : [...prev.slice(-1), code]);
+  const allIssues = ipos.data?.ipos ?? [];
+  const ipoStatuses = [...new Set(allIssues.map(issue => issue.status))];
+  const visibleIssues = ipoStatus ? allIssues.filter(issue => issue.status === ipoStatus) : allIssues;
+  const toggleFund = (fund: Fund) => {
+    setSelectedFunds(previous => previous.some(plan => plan.scheme_code === fund.scheme_code)
+      ? previous.filter(plan => plan.scheme_code !== fund.scheme_code)
+      : previous.length < 2 ? [...previous, fund] : previous);
   };
 
   return (
     <>
+      {!!ipoStatuses.length && <Card className={styles.controls}>
+        <label>IPO status
+          <select value={ipoStatus} onChange={event => setIpoStatus(event.currentTarget.value)}>
+            <option value="">All statuses</option>
+            {ipoStatuses.map(status => <option key={status} value={status}>{status.replace(/_/g, ' ').toLowerCase()}</option>)}
+          </select>
+        </label>
+      </Card>}
       {!ipos.data ? <DatasetState title="IPO tracker" error={ipos.error} retry={() => void ipos.refetch()} /> : (
         <MarketTable
           title="IPO tracker"
-          detail={ipos.data.ipos.length + ' issues in the current dataset'}
+          detail={visibleIssues.length + ' of ' + allIssues.length + ' tracked issues'}
+          empty={ipoStatus ? 'No tracked issues match this status.' : 'No IPO observations are available.'}
           columns={['Company', 'Status', 'Opens', 'Closes', 'Lists', 'Price band (₹)', 'Issue (₹ Cr)', 'QIB', 'NII', 'Retail', 'Total', 'As of', 'Source']}
-          rows={ipos.data.ipos.map(row => ({
+          rows={visibleIssues.map(row => ({
             key: row.slug,
             cells: [
               row.symbol && row.status === 'LISTED' ? <Link href={'/company/' + encodeURIComponent(row.symbol)}>{row.company_name}</Link> : row.company_name,
@@ -274,80 +290,87 @@ export function MarketPrimary() {
           }))}
         />
       )}
-      {!funds.data ? <DatasetState title="Mutual fund research" error={funds.error} retry={() => void funds.refetch()} /> : (
-        <>
-          <Card className={styles.controls}>
-            <label>Search schemes
-              <input
-                type="search"
-                placeholder="e.g. Parag Parikh, HDFC, Direct..."
-                value={mfQuery}
-                onChange={e => setMfQuery(e.currentTarget.value)}
-              />
-            </label>
-            {selectedFunds.length === 2 && (
-              <Link
-                href={`/research?${new URLSearchParams({ mfCodes: selectedFunds.map(s => s.scheme_code).join(',') }).toString()}`}
-                className="btn btn-primary btn-sm"
-              >
-                Ask AI to compare ({selectedFunds.map(s => s.scheme_code).join(' vs ')}) →
-              </Link>
-            )}
-          </Card>
-          {selectedFunds.length > 0 && (
-            <MarketTable
-              title="Mutual fund plan comparison"
-              detail="Compare returns only where both plans have data for the same window. Missing metrics are labeled Unavailable."
-              columns={['Scheme (AMFI Code)', 'Plan', 'NAV (₹)', 'NAV date', '1 year', '3 years', '5 years', 'Expense %', 'AUM (₹ Cr)']}
-              rows={selectedFunds.map(row => ({
-                key: row.scheme_code,
-                cells: [
-                  `${row.scheme_name} (${row.scheme_code})`,
-                  `${row.plan_type} · ${row.option_type}`,
-                  formatNumber(row.nav, grouping),
-                  row.nav_date,
-                  row.return_1y_pct ? formatPercent(row.return_1y_pct) : 'Unavailable',
-                  row.return_3y_pct ? formatPercent(row.return_3y_pct) : 'Unavailable',
-                  row.return_5y_pct ? formatPercent(row.return_5y_pct) : 'Unavailable',
-                  row.expense_ratio_pct ? formatPercent(row.expense_ratio_pct) : 'Unavailable',
-                  row.aum_cr ? formatNumber(row.aum_cr, grouping) : 'Unavailable',
-                ],
-              }))}
-            />
-          )}
-          <MarketTable
-            title="Mutual fund research"
-            detail={funds.data.schemes.length + ' scheme plans in the current dataset · Select up to 2 plans to compare'}
-            columns={['Compare', 'Scheme', 'Plan', 'Category', 'NAV (₹)', 'NAV date', '1 year', '3 years', 'Expense ratio', 'AUM (₹ Cr)', 'Source']}
-            rows={funds.data.schemes.map(row => {
-              const checked = selectedCodes.includes(row.scheme_code);
-              return {
-                key: row.scheme_code,
-                cells: [
-                  <button
-                    key={row.scheme_code}
-                    type="button"
-                    className={`btn-chip ${checked ? 'active' : ''}`}
-                    onClick={() => toggleFund(row.scheme_code)}
-                  >
-                    {checked ? 'Selected' : 'Select'}
-                  </button>,
-                  `${row.scheme_name} (${row.scheme_code})`,
-                  `${row.plan_type} · ${row.option_type}`,
-                  row.category,
-                  formatNumber(row.nav, grouping),
-                  row.nav_date,
-                  row.return_1y_pct ? formatPercent(row.return_1y_pct) : 'Unavailable',
-                  row.return_3y_pct ? formatPercent(row.return_3y_pct) : 'Unavailable',
-                  row.expense_ratio_pct ? formatPercent(row.expense_ratio_pct) : 'Unavailable',
-                  row.aum_cr ? formatNumber(row.aum_cr, grouping) : 'Unavailable',
-                  row.source,
-                ],
-              };
-            })}
+      <Card className={styles.controls}>
+        <label>Search schemes
+          <input
+            type="search"
+            placeholder="Fund or asset manager"
+            value={mfQuery}
+            onChange={e => setMfQuery(e.currentTarget.value)}
           />
-        </>
+        </label>
+        <div className={styles.selection}>
+          <span aria-live="polite">{selectedFunds.length} of 2 plans selected</span>
+          {selectedFunds.map(fund => (
+            <button key={fund.scheme_code} type="button" className="btn-chip" onClick={() => toggleFund(fund)}
+              aria-label={'Remove ' + fund.scheme_name + ' from comparison'}>{fund.scheme_name} <span aria-hidden="true">×</span></button>
+          ))}
+        </div>
+        {selectedFunds.length === 2 && (
+          <Link
+            href={`/research?${new URLSearchParams({ mfCodes: selectedFunds.map(s => s.scheme_code).join(',') }).toString()}`}
+            className="btn btn-primary btn-sm"
+          >
+            Ask AI to compare ({selectedFunds.map(s => s.scheme_code).join(' vs ')}) →
+          </Link>
+        )}
+      </Card>
+      {selectedFunds.length > 0 && (
+        <MarketTable
+          title="Mutual fund plan comparison"
+          detail="Compare returns only where both plans have data for the same window. Missing metrics are labeled Unavailable."
+          columns={['Scheme (AMFI Code)', 'Plan', 'NAV (₹)', 'NAV date', '1 year', '3 years', '5 years', 'Expense %', 'AUM (₹ Cr)']}
+          rows={selectedFunds.map(row => ({
+            key: row.scheme_code,
+            cells: [
+              `${row.scheme_name} (${row.scheme_code})`,
+              [row.plan_type, row.option_type].filter(Boolean).join(' · '),
+              formatNumber(row.nav, grouping),
+              row.nav_date,
+              row.return_1y_pct ? formatPercent(row.return_1y_pct) : 'Unavailable',
+              row.return_3y_pct ? formatPercent(row.return_3y_pct) : 'Unavailable',
+              row.return_5y_pct ? formatPercent(row.return_5y_pct) : 'Unavailable',
+              row.expense_ratio_pct ? formatPercent(row.expense_ratio_pct) : 'Unavailable',
+              row.aum_cr ? formatNumber(row.aum_cr, grouping) : 'Unavailable',
+            ],
+          }))}
+        />
       )}
+      {!funds.data ? <DatasetState title="Mutual fund research" error={funds.error} retry={() => void funds.refetch()} /> : <MarketTable
+        title="Mutual fund research"
+        detail={funds.data.schemes.length + ' plans shown'}
+        empty={mfQuery.trim() ? 'No plans match this search.' : 'No fund plans are available.'}
+        columns={['Scheme', 'Compare', 'Plan', 'Category', 'NAV (₹)', 'NAV date', '1 year', '3 years', 'Expense ratio', 'AUM (₹ Cr)', 'Source']}
+        rows={funds.data.schemes.map(row => {
+          const checked = selectedFunds.some(fund => fund.scheme_code === row.scheme_code);
+          return {
+            key: row.scheme_code,
+            cells: [
+              `${row.scheme_name} (${row.scheme_code})`,
+              <button
+                key={row.scheme_code}
+                type="button"
+                className={`btn-chip ${checked ? 'active' : ''}`}
+                aria-label={'Compare ' + row.scheme_name}
+                aria-pressed={checked}
+                disabled={!checked && selectedFunds.length >= 2}
+                onClick={() => toggleFund(row)}
+              >
+                {checked ? 'Selected' : 'Select'}
+              </button>,
+              [row.plan_type, row.option_type].filter(Boolean).join(' · '),
+              row.category,
+              formatNumber(row.nav, grouping),
+              row.nav_date,
+              row.return_1y_pct ? formatPercent(row.return_1y_pct) : 'Unavailable',
+              row.return_3y_pct ? formatPercent(row.return_3y_pct) : 'Unavailable',
+              row.expense_ratio_pct ? formatPercent(row.expense_ratio_pct) : 'Unavailable',
+              row.aum_cr ? formatNumber(row.aum_cr, grouping) : 'Unavailable',
+              row.source,
+            ],
+          };
+        })}
+      />}
     </>
   );
 }
@@ -356,6 +379,7 @@ export function MarketDerivatives() {
   const { grouping } = useAppSettings();
   const [index, setIndex] = useState('NIFTY');
   const [expiry, setExpiry] = useState('');
+  const [optionSide, setOptionSide] = useState('');
   const params = new URLSearchParams({ index });
   if (expiry) params.set('expiry', expiry);
   const query = useQuery({
@@ -363,6 +387,8 @@ export function MarketDerivatives() {
     queryFn: ({ signal }) => fetchMarketData<Derivatives>('derivatives?' + params.toString(), signal),
   });
   const data = query.data;
+  const contracts = data?.optionChain.contracts ?? [];
+  const visibleContracts = optionSide ? contracts.filter(contract => contract.option_type === optionSide) : contracts;
   return (
     <>
       <Card className={styles.controls}>
@@ -374,8 +400,13 @@ export function MarketDerivatives() {
         <label>Option expiry
           <input type="date" value={expiry} onChange={event => setExpiry(event.currentTarget.value)} />
         </label>
+        <label>Contract side
+          <select value={optionSide} onChange={event => setOptionSide(event.currentTarget.value)}>
+            <option value="">Calls and puts</option><option value="CE">Calls only</option><option value="PE">Puts only</option>
+          </select>
+        </label>
         {expiry && <button type="button" className="btn btn-sm" onClick={() => setExpiry('')}>Use next available expiry</button>}
-        {data && (
+        {!!data?.optionChain.contracts.length && (
           <Link
             href={`/research?${new URLSearchParams({
               optionIndex: data.optionChain.indexSymbol,
@@ -394,16 +425,16 @@ export function MarketDerivatives() {
           <MarketTable
             title={data.optionChain.indexSymbol + ' option chain'}
             detail={data.optionChain.contracts.length > 0 && <>
-              {data.optionChain.contracts.length} contracts · Expiry {data.optionChain.expiryDate ?? missing}
+              {optionSide ? visibleContracts.length + ' of ' + contracts.length : contracts.length} contracts · Expiry {data.optionChain.expiryDate ?? missing}
               {data.optionChain.pcrOi != null && <> · Put/call open-interest ratio {data.optionChain.pcrOi}</>}
               {data.optionChain.snapshotTime && <> · <ObservationTime date={data.optionChain.snapshotTime} /></>}
               {data.optionChain.source && <> · {data.optionChain.source}</>}
             </>}
-            empty={expiry
+            empty={contracts.length > 0 && optionSide ? 'No contracts match this side.' : expiry
               ? "No option-chain snapshot is available for this index and expiry."
               : "No option-chain snapshot is available for an upcoming expiry on this index."}
             columns={['Strike', 'Type', 'Last price', 'Open interest', 'IV', 'Delta', 'Gamma', 'Theta', 'Vega']}
-            rows={data.optionChain.contracts.map(row => ({
+            rows={visibleContracts.map(row => ({
               key: row.strike_price + '/' + row.option_type,
               cells: [
                 formatNumber(row.strike_price, grouping), row.option_type, formatNumber(row.ltp, grouping),

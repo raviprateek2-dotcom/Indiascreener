@@ -247,7 +247,7 @@ authRouter.post('/password-reset/confirm', async (req: Request, res: Response) =
     return res.status(400).json({ error: 'Reset code is invalid or expired.' });
   }
   resetStore.delete(email);
-  const passwordHash = await bcrypt.hash(newPassword, 10);
+  const passwordHash = hashPassword(newPassword);
   await pool.query('UPDATE users SET password_hash = $1 WHERE email = $2', [passwordHash, email]);
   return res.json({ reset: true, message: 'Password updated. You can now sign in.' });
 });

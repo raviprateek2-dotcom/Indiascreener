@@ -12,6 +12,7 @@ export const AskResearchInput = z.object({
   model: z.string().trim().min(1).max(120),
   requestId: z.uuid(),
   threadId: z.uuid().optional(),
+  filingId: z.number().int().positive().optional(),
 });
 
 export interface ResolvedEntity {
@@ -746,7 +747,89 @@ export async function runConversationalResearch(
     };
   }
 
-  const { citations, table, chart, computedNotes } = await gatherEvidenceAndVisuals(entities, period, basis, metrics, input.question);
+  const { citations: baseCitations, table, chart, computedNotes } = input.filingId
+    ? await (async () => {
+        const docRes = await queryResearch<{
+          id: number; symbol: string; name: string; category: string; title: string; date: string; url: string | null; source: string | null;
+        }>(
+          `SELECT d.id, c.symbol, c.name, d.category, d.title, d.date::text, d.url, d.source
+           FROM documents_and_filings d
+           JOIN companies c ON c.id = d.company_id
+           WHERE d.id = $1`,
+          [input.filingId]
+        );
+        const doc = docRes.rows[0];
+        if (!doc) {
+          return { citations: [] as ResearchEvidenceItem[], table: null, chart: null, computedNotes: [] as string[] };
+        }
+        const chunkRes = await queryResearch<{ ordinal: number; body: string; as_of: string | null }>(
+          `SELECT ordinal, body, as_of::text FROM mcp_filing_chunks WHERE filing_id = $1 ORDER BY ordinal ASC LIMIT 8`,
+          [doc.id]
+        ).catch(() => ({ rows: [] as Array<{ ordinal: number; body: string; as_of: string | null }> }));
+        if (chunkRes.rows.length === 0) {
+          const titleOnlyCit: ResearchEvidenceItem = {
+            id: 'E1',
+            symbol: doc.symbol,
+            metric: 'filing',
+            label: doc.title,
+            value: 'Title-only metadata record (indexed excerpt unavailable)',
+            unit: 'TEXT',
+            source: doc.source || doc.category || 'Filing',
+            sourceUrl: doc.url,
+            asOfDate: doc.date,
+            fiscalBasis: null,
+            accountingBasis: null,
+            exchange: null,
+            isProvisional: null,
+            chunkOrdinal: null,
+            isTitleOnly: true,
+          };
+          return { citations: [titleOnlyCit], table: null, chart: null, computedNotes: ['TITLE_ONLY_FILING'] };
+        }
+        const docCitations: ResearchEvidenceItem[] = chunkRes.rows.map((ch, idx) => ({
+          id: `E${idx + 1}`,
+          symbol: doc.symbol,
+          metric: 'filing',
+          label: `${doc.title} (Chunk ${ch.ordinal})`,
+          value: ch.body.slice(0, 450),
+          unit: 'TEXT',
+          source: doc.source || doc.category || 'Filing',
+          sourceUrl: doc.url,
+          asOfDate: ch.as_of || doc.date,
+          fiscalBasis: null,
+          accountingBasis: null,
+          exchange: null,
+          isProvisional: null,
+          chunkOrdinal: ch.ordinal,
+          isTitleOnly: false,
+        }));
+        return {
+          citations: docCitations,
+          table: null,
+          chart: null,
+          computedNotes: [`Grounded strictly in selected filing #${doc.id}: ${doc.title} (${doc.date}).`],
+        };
+      })()
+    : await gatherEvidenceAndVisuals(entities, period, basis, metrics, input.question);
+
+  const citations = baseCitations;
+  if (computedNotes.includes('TITLE_ONLY_FILING') && citations.length === 1) {
+    const c0 = citations[0]!;
+    return {
+      threadId,
+      model: input.model,
+      answer: `This filing (${c0.label}, ${c0.asOfDate ?? 'dated'}) is currently a title-only metadata record with no indexed full-text excerpt available [E1]. Open the original source document link in Evidence to inspect the full filing.`,
+      needsClarification: false,
+      clarificationPrompt: null,
+      suggestedQueries: [],
+      context,
+      table: null,
+      chart: null,
+      citations,
+      followUpSuggestions: [`Summarize ${c0.symbol} financials and recent indexed filings`],
+      expiredThreadRecovered,
+    };
+  }
   if (citations.length === 0) {
     return {
       threadId,

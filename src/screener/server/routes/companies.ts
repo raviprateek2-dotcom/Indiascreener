@@ -1115,10 +1115,21 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
       [company.id]
     ),
     pool.query(
-      `SELECT * FROM documents_and_filings
-       WHERE company_id = $1
-       ORDER BY date DESC`,
+      `SELECT d.*, COALESCE(mc.chunk_count, 0)::int AS indexed_chunk_count
+       FROM documents_and_filings d
+       LEFT JOIN (
+         SELECT filing_id, COUNT(*)::int AS chunk_count
+         FROM mcp_filing_chunks
+         GROUP BY filing_id
+       ) mc ON mc.filing_id = d.id
+       WHERE d.company_id = $1
+       ORDER BY d.date DESC`,
       [company.id]
+    ).catch(() =>
+      pool.query(
+        `SELECT *, 0::int AS indexed_chunk_count FROM documents_and_filings WHERE company_id = $1 ORDER BY date DESC`,
+        [company.id]
+      )
     ),
     pool.query(
       `SELECT * FROM insider_trades

@@ -152,6 +152,7 @@ export function AskAiPanel({
   workspace = false,
   company,
   basis,
+  filing,
   loginRedirect,
 }: {
   draft: string;
@@ -160,6 +161,7 @@ export function AskAiPanel({
   workspace?: boolean;
   company?: string;
   basis?: 'consolidated' | 'standalone';
+  filing?: { id: number; title: string; date?: string; category?: string; isTitleOnly?: boolean };
   loginRedirect?: string;
 }) {
   const headingId = useId();
@@ -174,7 +176,7 @@ export function AskAiPanel({
   const [needsAuth, setNeedsAuth] = useState(false);
   const [canSwitchAfterFailure, setCanSwitchAfterFailure] = useState(false);
   const [catalogAttempt, setCatalogAttempt] = useState(0);
-  const scope = company ? company + '/' + basis : 'general';
+  const scope = (company ? company + '/' + basis : 'general') + (filing ? `/filing/${filing.id}` : '');
 
   const inflightRef = useRef<AbortController | null>(null);
   const turnSeqRef = useRef(0);
@@ -287,6 +289,7 @@ export function AskAiPanel({
           model,
           requestId: crypto.randomUUID(),
           ...(threadId ? { threadId } : {}),
+          ...(filing ? { filingId: filing.id } : {}),
         }),
       });
       const body: unknown = await res.json().catch(() => null);

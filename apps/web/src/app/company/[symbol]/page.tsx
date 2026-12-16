@@ -282,6 +282,7 @@ export default function CompanyDetailPage() {
         documents={data.documents || []}
         corporateActions={data.corporateActions || []}
         peers={data.peers || []}
+        reportingBasis={reporting}
       />
 
       {/* 8. Peer Comparison with Current Highlight & Median Row */}

@@ -7,9 +7,27 @@ export const metadata: Metadata = {
 };
 
 export default async function ResearchPage({ searchParams }: {
-  searchParams: Promise<{ symbol?: string | string[]; basis?: string | string[] }>;
+  searchParams: Promise<{
+    symbol?: string | string[];
+    basis?: string | string[];
+    filingId?: string | string[];
+    filingTitle?: string | string[];
+    filingDate?: string | string[];
+    filingCategory?: string | string[];
+    titleOnly?: string | string[];
+  }>;
 }) {
-  const { symbol, basis } = await searchParams;
+  const { symbol, basis, filingId, filingTitle, filingDate, filingCategory, titleOnly } = await searchParams;
   const company = typeof symbol === 'string' && /^[A-Z\d&.-]{1,32}$/i.test(symbol) ? symbol.toUpperCase() : undefined;
-  return <ResearchWorkspace company={company} basis={basis === 'standalone' ? 'standalone' : 'consolidated'} />;
+  const parsedFilingId = typeof filingId === 'string' && /^\d+$/.test(filingId) ? Number(filingId) : undefined;
+  const filing = parsedFilingId
+    ? {
+        id: parsedFilingId,
+        title: typeof filingTitle === 'string' ? filingTitle : `Filing #${parsedFilingId}`,
+        date: typeof filingDate === 'string' ? filingDate : undefined,
+        category: typeof filingCategory === 'string' ? filingCategory : undefined,
+        isTitleOnly: titleOnly === '1',
+      }
+    : undefined;
+  return <ResearchWorkspace company={company} basis={basis === 'standalone' ? 'standalone' : 'consolidated'} filing={filing} />;
 }

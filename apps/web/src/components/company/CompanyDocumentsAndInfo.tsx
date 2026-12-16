@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useAppSettings } from '@/components/Providers';
 import { Card } from '@/components/Primitives';
@@ -15,6 +15,7 @@ export function CompanyDocumentsAndInfo({
   documents,
   corporateActions = [],
   peers = [],
+  reportingBasis = 'consolidated',
 }: {
   symbol: string;
   company: Record<string, any>;
@@ -22,10 +23,27 @@ export function CompanyDocumentsAndInfo({
   documents: Array<Record<string, any>>;
   corporateActions?: Array<Record<string, any>>;
   peers?: Array<Record<string, any>>;
+  reportingBasis?: 'consolidated' | 'standalone';
 }) {
   const { grouping } = useAppSettings();
   const [docTab, setDocTab] = useState<DocTab>('all');
   const [showAllDocs, setShowAllDocs] = useState(false);
+  const [selectedFilingId, setSelectedFilingId] = useState<number | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(`indiscreener_company_restore:${symbol}`);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { tab?: DocTab; showAll?: boolean; filingId?: number; scrollY?: number };
+      if (saved.tab) setDocTab(saved.tab);
+      if (typeof saved.showAll === 'boolean') setShowAllDocs(saved.showAll);
+      if (typeof saved.filingId === 'number') setSelectedFilingId(saved.filingId);
+      if (typeof saved.scrollY === 'number' && saved.scrollY > 0) {
+        requestAnimationFrame(() => window.scrollTo(0, saved.scrollY!));
+      }
+      sessionStorage.removeItem(`indiscreener_company_restore:${symbol}`);
+    } catch {}
+  }, [symbol]);
 
   const categorized = useMemo(() => {
     const actions: Array<Record<string, any>> = [];
@@ -188,8 +206,27 @@ export function CompanyDocumentsAndInfo({
               const isResult = /result|quarter|q[1-4]|earnings/i.test(titleStr) || /result/i.test(String(d.category || ''));
               const badgeLabel = isPdf ? 'PDF' : isResult ? 'Result' : 'Filing';
               const badgeColor = isPdf ? 'var(--negative)' : isResult ? 'var(--positive)' : 'var(--accent)';
+              const isIndexed = Boolean(d.has_full_text || d.is_indexed || Number(d.indexed_chunk_count || d.chunk_count || 0) > 0);
+              const docDate = String(d.published_at || d.date || '').slice(0, 10);
+              const docCategory = String(d.doc_type || d.category || 'FILING');
+              const isRestored = selectedFilingId != null && Number(d.id) === selectedFilingId;
+              const researchHref = d.id
+                ? `/research?${new URLSearchParams({
+                    symbol,
+                    basis: reportingBasis,
+                    filingId: String(d.id),
+                    filingTitle: titleStr.slice(0, 160),
+                    filingDate: docDate,
+                    filingCategory: docCategory,
+                    titleOnly: isIndexed ? '0' : '1',
+                  }).toString()}`
+                : `/research?${new URLSearchParams({ symbol, basis: reportingBasis }).toString()}`;
               return (
-                <div key={idx} className="doc-row">
+                <div
+                  key={d.id ?? idx}
+                  className="doc-row"
+                  style={isRestored ? { borderColor: 'var(--accent)', background: 'var(--accent-soft, rgba(37, 99, 235, 0.06))' } : undefined}
+                >
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
                     <span
                       style={{
@@ -208,25 +245,43 @@ export function CompanyDocumentsAndInfo({
                     <div>
                       <div style={{ fontWeight: 600, fontSize: 13 }}>{titleStr}</div>
                       <div style={{ fontSize: 11, color: 'var(--muted)', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                        <span>{String(d.published_at || d.date || '').slice(0, 10)}</span>
-                        {(d.doc_type || d.category) && <span>· {String(d.doc_type || d.category)}</span>}
-                        <span>· {d.has_full_text || d.is_indexed || Number(d.chunk_count || 0) > 0 ? 'Indexed full text' : 'Title-only'}</span>
+                        <span>{docDate}</span>
+                        <span>· {docCategory}</span>
+                        {d.source && <span>· {String(d.source)}</span>}
+                        <span style={{ color: isIndexed ? 'var(--positive)' : 'var(--muted)', fontWeight: isIndexed ? 600 : 400 }}>
+                          · {isIndexed ? 'Indexed excerpt' : 'Title-only'}
+                        </span>
                       </div>
                     </div>
                   </div>
-                  {d.url ? (
-                    <a
-                      href={d.url}
-                      target="_blank"
-                      rel="noreferrer"
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', flexShrink: 0 }}>
+                    <Link
+                      href={researchHref}
                       className="btn-chip"
                       style={{ textDecoration: 'none' }}
+                      onClick={() => {
+                        try {
+                          sessionStorage.setItem(
+                            `indiscreener_company_restore:${symbol}`,
+                            JSON.stringify({ tab: docTab, showAll: showAllDocs, filingId: Number(d.id) || null, scrollY: window.scrollY }),
+                          );
+                        } catch {}
+                      }}
                     >
-                      Open Source ↗
-                    </a>
-                  ) : (
-                    <span style={{ fontSize: 11, color: 'var(--muted)' }}>Indexed</span>
-                  )}
+                      Ask about this filing
+                    </Link>
+                    {d.url && (
+                      <a
+                        href={d.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn-chip"
+                        style={{ textDecoration: 'none' }}
+                      >
+                        Open Source ↗
+                      </a>
+                    )}
+                  </div>
                 </div>
               );
             })}

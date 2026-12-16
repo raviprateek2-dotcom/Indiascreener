@@ -754,6 +754,53 @@ export async function syncInsiderTrades(): Promise<{ inserted: number }> {
 }
 
 /**
+ * Refreshes structured credit rating actions for a single company from IndianAPI /credit_ratings.
+ */
+export async function syncCompanyCreditRatings(companyId: number, symbol: string): Promise<number> {
+  const apiKey = process.env.INDIAN_API_KEY || process.env.INDIANAPI_KEY;
+  if (!apiKey) return 0;
+  try {
+    const res = await fetch(`https://analyst.indianapi.in/credit_ratings?stock_name=${encodeURIComponent(symbol)}`, {
+      headers: { 'X-Api-Key': apiKey },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return 0;
+    const rows = (await res.json()) as Array<Record<string, unknown>>;
+    if (!Array.isArray(rows) || rows.length === 0) return 0;
+    let inserted = 0;
+    for (const r of rows) {
+      const agency = String(r.agency || r.rating_agency || '').trim().slice(0, 80);
+      const effDate = String(r.effective_date || r.date || '').slice(0, 10);
+      const title = String(r.publication_title || r.title || r.instrument || 'Credit Rating Action').trim().slice(0, 500);
+      if (!agency || !/^\d{4}-\d{2}-\d{2}$/.test(effDate)) continue;
+      const ins = await pool.query(
+        `INSERT INTO credit_rating_actions
+           (company_id, agency, instrument, rating_scope, action, old_grade, new_grade, outlook, effective_date, publication_title, publication_url, source, as_of)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::date, $10, $11, 'INDIANAPI_CREDIT_RATINGS', CURRENT_DATE)
+         ON CONFLICT (company_id, agency, effective_date, publication_title) DO NOTHING`,
+        [
+          companyId,
+          agency,
+          r.instrument ? String(r.instrument).slice(0, 160) : null,
+          r.rating_scope ? String(r.rating_scope).slice(0, 80) : null,
+          r.action ? String(r.action).slice(0, 80) : null,
+          r.old_grade ? String(r.old_grade).slice(0, 40) : null,
+          r.new_grade ? String(r.new_grade).slice(0, 40) : null,
+          r.outlook ? String(r.outlook).slice(0, 40) : null,
+          effDate,
+          title,
+          r.publication_url ? String(r.publication_url).slice(0, 500) : null,
+        ]
+      );
+      inserted += ins.rowCount || 0;
+    }
+    return inserted;
+  } catch {
+    return 0;
+  }
+}
+
+/**
  * Orchestrates daily Phase D + gap-closure refreshers (non-fatal per feed).
  */
 export async function syncPhaseDMarketFeeds(): Promise<Record<string, number>> {

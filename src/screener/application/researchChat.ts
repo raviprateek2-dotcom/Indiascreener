@@ -5,11 +5,11 @@ import { cache } from '../cache/redis.js';
 import { evaluateScreenerRowSafety } from '../domain/screener4q.js';
 import type { ExchangeCode, FiscalBasis, MetricUnit, ProvenanceMeta } from '../domain/mcpContracts.js';
 import { executeMcpTool } from './researchTools.js';
-import { configuredResearchModels, researchProviderConfig, ResearchModelHttpError, ResearchModelOutputError } from './searchResearch.js';
+import { configuredResearchModels, researchProviderConfig, ResearchModelHttpError, ResearchModelOutputError, type ResearchModelMeta } from './searchResearch.js';
 
 export const AskResearchInput = z.object({
   question: z.string().trim().min(2).max(1000),
-  model: z.string().trim().min(1).max(120),
+  model: z.string().trim().min(1).max(120).default('auto'),
   requestId: z.uuid(),
   threadId: z.uuid().optional(),
   filingId: z.number().int().positive().optional(),
@@ -93,6 +93,15 @@ export interface ResearchThreadState {
 export interface AskResearchResult {
   threadId: string;
   model: string;
+  requestedModel?: string;
+  modelName?: string;
+  tierClass?: 'standard' | 'premium';
+  usage?: {
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+    estimatedCostUsd: number;
+  };
   answer: string;
   needsClarification: boolean;
   clarificationPrompt: string | null;
@@ -691,6 +700,11 @@ const Completion = z.object({
     finish_reason: z.string().optional(),
     message: z.object({ content: z.string().nullable() }),
   })).min(1),
+  usage: z.object({
+    prompt_tokens: z.number().optional(),
+    completion_tokens: z.number().optional(),
+    total_tokens: z.number().optional(),
+  }).optional(),
 });
 
 export async function runConversationalResearch(
@@ -698,6 +712,7 @@ export async function runConversationalResearch(
   input: z.infer<typeof AskResearchInput>,
   signal?: AbortSignal,
   fetcher = fetch,
+  modelMeta?: ResearchModelMeta,
 ): Promise<AskResearchResult> {
   const config = researchProviderConfig();
   if (!config?.models.includes(input.model)) {
@@ -1088,13 +1103,15 @@ export async function runConversationalResearch(
     };
   }
 
+  const maxOutputTokens = modelMeta?.maxOutputTokens ?? 900;
+  const timeoutMs = modelMeta?.timeoutMs ?? 12_000;
   const limits = config.provider === 'groq'
-    ? { max_completion_tokens: 900, temperature: 0.1, reasoning_effort: input.model === 'openai/gpt-oss-120b' ? 'low' : 'none' }
-    : { max_tokens: 450 };
+    ? { max_completion_tokens: maxOutputTokens, temperature: 0.1, reasoning_effort: input.model === 'openai/gpt-oss-120b' ? 'low' : 'none' }
+    : { max_tokens: Math.min(maxOutputTokens, 900) };
 
   const timeoutSignal = signal
-    ? AbortSignal.any([signal, AbortSignal.timeout(12_000)])
-    : AbortSignal.timeout(12_000);
+    ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
+    : AbortSignal.timeout(timeoutMs);
 
   const response = await fetcher(config.endpoint, {
     method: 'POST',
@@ -1161,9 +1178,22 @@ export async function runConversationalResearch(
   };
   await saveResearchThread(nextState);
 
+  const promptTokens = completion.usage?.prompt_tokens ?? 0;
+  const completionTokens = completion.usage?.completion_tokens ?? 0;
+  const totalTokens = completion.usage?.total_tokens ?? (promptTokens + completionTokens);
+  const estimatedCostUsd = Number(((totalTokens / 1000) * (modelMeta?.costPer1kTokensUsd ?? 0)).toFixed(6));
+
   return {
     threadId,
     model: input.model,
+    modelName: modelMeta?.name ?? input.model,
+    tierClass: modelMeta?.tierClass ?? 'standard',
+    usage: {
+      promptTokens,
+      completionTokens,
+      totalTokens,
+      estimatedCostUsd,
+    },
     answer: parsed.answer,
     needsClarification: false,
     clarificationPrompt: null,

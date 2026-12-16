@@ -30,8 +30,34 @@ const DISPLAY_METRICS = [
 
 const GROQ_PREVIEW_MODELS = new Set(['openai/gpt-oss-120b', 'qwen/qwen3.8-27b']);
 
+export function isAiKillSwitchActive(): boolean {
+  const flag = process.env.INDISCREENER_AI_KILL_SWITCH?.trim().toLowerCase();
+  return flag === '1' || flag === 'true' || flag === 'on';
+}
+
+function disabledProvidersSet(): Set<string> {
+  return new Set(
+    (process.env.INDISCREENER_AI_DISABLED_PROVIDERS || '')
+      .split(',')
+      .map(s => s.trim().toLowerCase())
+      .filter(Boolean),
+  );
+}
+
+function premiumOverrideSet(): Set<string> {
+  return new Set(
+    (process.env.INDISCREENER_PREMIUM_MODELS || '')
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean),
+  );
+}
+
 export function researchProviderConfig() {
+  if (isAiKillSwitchActive()) return null;
+  const disabled = disabledProvidersSet();
   const provider = process.env.INDISCREENER_AI_PROVIDER?.trim() || 'gateway';
+  if (disabled.has(provider.toLowerCase())) return null;
   const ids = (process.env.INDISCREENER_AI_MODELS || '').split(',').map(model => model.trim());
   const models = [...new Set(ids.filter(id => /^[a-z0-9-]+\/[a-z0-9][a-z0-9.-]{0,95}$/i.test(id)))];
 
@@ -59,47 +85,92 @@ export function researchProviderConfig() {
 export interface ResearchModelMeta {
   id: string;
   name: string;
-  provider: 'Groq' | 'OpenAI' | 'Anthropic' | 'Google Gemini';
+  provider: 'Platform' | 'Groq' | 'OpenAI' | 'Anthropic' | 'Google Gemini';
   planRequired: 'FREE' | 'PRO';
+  tierClass: 'standard' | 'premium';
   creditCost: number;
+  maxOutputTokens: number;
+  timeoutMs: number;
+  costPer1kTokensUsd: number;
   available: boolean;
   unavailableReason: string | null;
 }
 
 const MODEL_CATALOG_DEFS: Array<Omit<ResearchModelMeta, 'available' | 'unavailableReason'>> = [
-  { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B', provider: 'Groq', planRequired: 'FREE', creditCost: 1 },
-  { id: 'qwen/qwen3.8-27b', name: 'Qwen 3.8 27B', provider: 'Groq', planRequired: 'FREE', creditCost: 1 },
-  { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', provider: 'Google Gemini', planRequired: 'FREE', creditCost: 1 },
-  { id: 'gpt-4o-mini', name: 'GPT-4o mini', provider: 'OpenAI', planRequired: 'PRO', creditCost: 1 },
-  { id: 'claude-3-5-sonnet-latest', name: 'Claude 3.5 Sonnet', provider: 'Anthropic', planRequired: 'PRO', creditCost: 1 },
+  { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B', provider: 'Groq', planRequired: 'FREE', tierClass: 'standard', creditCost: 1, maxOutputTokens: 900, timeoutMs: 12_000, costPer1kTokensUsd: 0.0004 },
+  { id: 'qwen/qwen3.8-27b', name: 'Qwen 3.8 27B', provider: 'Groq', planRequired: 'FREE', tierClass: 'standard', creditCost: 1, maxOutputTokens: 900, timeoutMs: 12_000, costPer1kTokensUsd: 0.0003 },
+  { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', provider: 'Google Gemini', planRequired: 'FREE', tierClass: 'standard', creditCost: 1, maxOutputTokens: 900, timeoutMs: 12_000, costPer1kTokensUsd: 0.0003 },
+  { id: 'gpt-4o-mini', name: 'GPT-4o mini', provider: 'OpenAI', planRequired: 'PRO', tierClass: 'premium', creditCost: 1, maxOutputTokens: 900, timeoutMs: 15_000, costPer1kTokensUsd: 0.0006 },
+  { id: 'claude-3-5-sonnet-latest', name: 'Claude 3.5 Sonnet', provider: 'Anthropic', planRequired: 'PRO', tierClass: 'premium', creditCost: 1, maxOutputTokens: 900, timeoutMs: 15_000, costPer1kTokensUsd: 0.006 },
 ];
 
 export function configuredResearchModels() {
   return researchProviderConfig()?.models ?? [];
 }
 
-export function getResearchModelCatalog(): { models: string[]; catalog: ResearchModelMeta[] } {
+export function getResearchModelCatalog(): { models: string[]; catalog: ResearchModelMeta[]; defaultModel: string } {
   const active = new Set(configuredResearchModels());
-  const hasProviderKey = (p: ResearchModelMeta['provider']) => {
-    if (p === 'Groq') return Boolean(process.env.GROQ_API_KEY?.trim() || process.env.AI_GATEWAY_API_KEY?.trim());
-    if (p === 'Google Gemini') return Boolean(process.env.GEMINI_API_KEY?.trim() || process.env.AI_GATEWAY_API_KEY?.trim());
-    if (p === 'OpenAI') return Boolean(process.env.OPENAI_API_KEY?.trim() || process.env.AI_GATEWAY_API_KEY?.trim());
-    if (p === 'Anthropic') return Boolean(process.env.ANTHROPIC_API_KEY?.trim() || process.env.AI_GATEWAY_API_KEY?.trim());
-    return false;
+  const premiumOverrides = premiumOverrideSet();
+  const enabledCatalog: ResearchModelMeta[] = MODEL_CATALOG_DEFS
+    .filter(m => active.has(m.id))
+    .map((m) => {
+      const isPremium = premiumOverrides.has(m.id) || m.tierClass === 'premium';
+      return {
+        ...m,
+        tierClass: isPremium ? 'premium' : 'standard',
+        planRequired: isPremium ? 'PRO' : 'FREE',
+        available: true,
+        unavailableReason: null,
+      };
+    });
+
+  if (enabledCatalog.length === 0) {
+    return { models: [], catalog: [], defaultModel: '' };
+  }
+
+  const autoMeta: ResearchModelMeta = {
+    id: 'auto',
+    name: 'Auto (Recommended)',
+    provider: 'Platform',
+    planRequired: 'FREE',
+    tierClass: 'standard',
+    creditCost: 1,
+    maxOutputTokens: 900,
+    timeoutMs: 15_000,
+    costPer1kTokensUsd: 0,
+    available: true,
+    unavailableReason: null,
   };
-  const catalog: ResearchModelMeta[] = MODEL_CATALOG_DEFS.map((m) => {
-    const available = active.has(m.id);
-    return {
-      ...m,
-      available,
-      unavailableReason: available
-        ? null
-        : hasProviderKey(m.provider)
-          ? 'Not enabled in active allowlist'
-          : `${m.provider} credentials not configured in this environment`,
-    };
-  });
-  return { models: [...active], catalog };
+
+  return {
+    models: ['auto', ...enabledCatalog.map(m => m.id)],
+    catalog: [autoMeta, ...enabledCatalog],
+    defaultModel: 'auto',
+  };
+}
+
+export function resolveResearchModel(requestedModel: string, isPaidPlan: boolean): { resolved: ResearchModelMeta | null; error?: { status: number; message: string } } {
+  const { catalog } = getResearchModelCatalog();
+  const concrete = catalog.filter(m => m.id !== 'auto');
+  if (concrete.length === 0) {
+    return { resolved: null, error: { status: 503, message: 'AI research is currently unavailable in this environment.' } };
+  }
+  if (requestedModel === 'auto') {
+    const eligible = concrete.filter(m => m.tierClass === 'standard' || isPaidPlan);
+    const picked = eligible[0] ?? null;
+    if (!picked) {
+      return { resolved: null, error: { status: 403, message: 'No eligible AI models are available for your current plan.' } };
+    }
+    return { resolved: picked };
+  }
+  const meta = concrete.find(m => m.id === requestedModel);
+  if (!meta) {
+    return { resolved: null, error: { status: 503, message: 'Selected model is unavailable. Refresh the model list and try again.' } };
+  }
+  if (meta.tierClass === 'premium' && !isPaidPlan) {
+    return { resolved: null, error: { status: 403, message: `${meta.name} requires a Paid Research plan.` } };
+  }
+  return { resolved: meta };
 }
 
 function record(value: unknown): Record<string, unknown> | undefined {

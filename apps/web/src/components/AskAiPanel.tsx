@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { z } from 'zod';
-import { RESEARCH_STARTERS } from '@/lib/research-entry';
+import { RESEARCH_STARTERS, writeResearchDraft } from '@/lib/research-entry';
 import styles from './AskAiPanel.module.css';
 
 const ModelMetaSchema = z.object({
@@ -17,6 +17,7 @@ const ModelMetaSchema = z.object({
 });
 const CatalogSchema = z.object({
   models: z.array(z.string()),
+  defaultModel: z.string().optional(),
   catalog: z.array(ModelMetaSchema).optional(),
 });
 const MAX_QUESTION_LENGTH = 900;
@@ -42,6 +43,9 @@ const EvidenceSchema = z.object({
 const AskResponseSchema = z.object({
   threadId: z.string(),
   model: z.string(),
+  requestedModel: z.string().optional(),
+  modelName: z.string().optional(),
+  tierClass: z.enum(['standard', 'premium']).optional(),
   answer: z.string(),
   needsClarification: z.boolean(),
   clarificationPrompt: z.string().nullable(),
@@ -70,7 +74,15 @@ const AskResponseSchema = z.object({
   }).nullable(),
   citations: z.array(EvidenceSchema),
   followUpSuggestions: z.array(z.string()),
-  credits: z.object({ used: z.number(), limit: z.number() }),
+  credits: z.object({
+    used: z.number(),
+    limit: z.number(),
+    monthlyUsed: z.number().optional(),
+    monthlyLimit: z.number().optional(),
+    premiumUsed: z.number().optional(),
+    premiumLimit: z.number().optional(),
+    resetsAt: z.string().optional(),
+  }),
   expiredThreadRecovered: z.boolean(),
 });
 
@@ -262,10 +274,10 @@ export function AskAiPanel({
         setModel((prev) => {
           const candidate = prev || savedModel;
           if (candidate && !data.models.includes(candidate)) {
-            setModelStaleNotice(`Previously selected model (${candidate}) is unavailable; select an active model.`);
-            return data.models[0] || '';
+            setModelStaleNotice(`Previously selected model (${candidate}) is unavailable; switched to Auto.`);
+            return data.defaultModel || data.models[0] || '';
           }
-          return candidate || data.models[0] || '';
+          return candidate || data.defaultModel || data.models[0] || '';
         });
       })
       .catch(() => {
@@ -301,8 +313,9 @@ export function AskAiPanel({
     }
     const token = typeof window !== 'undefined' ? localStorage.getItem('indiscreener_token') : null;
     if (!token) {
+      writeResearchDraft(q);
       setNeedsAuth(true);
-      setStatus('Sign in to ask AI research questions. Your draft is preserved.');
+      setStatus('Sign in to ask AI research questions. Your draft and context are preserved.');
       return;
     }
 
@@ -527,7 +540,7 @@ export function AskAiPanel({
           />
           <div className={styles.actions}>
             <small style={{ color: 'var(--muted)' }}>{latestTurn
-              ? latestTurn.credits.used + '/' + latestTurn.credits.limit + ' daily AI credits used'
+              ? `${latestTurn.credits.used}/${latestTurn.credits.limit} daily${latestTurn.credits.monthlyLimit != null ? ` · ${latestTurn.credits.monthlyUsed ?? 0}/${latestTurn.credits.monthlyLimit} monthly` : ''}`
               : 'Enter to send · Shift+Enter for a new line'}</small>
             <div style={{ display: 'flex', gap: 8 }}>
               {loading && (
@@ -585,7 +598,10 @@ export function AskAiPanel({
           <article key={turn.id} className={styles.turnCard}>
             <div className={styles.turnHeader}>
               <strong style={{ fontSize: 13.5 }}>{turn.question}</strong>
-              <span className="tag mono">{turn.response.model}</span>
+              <span className="tag mono">
+                Answered by {turn.response.modelName || turn.response.model}
+                {turn.response.requestedModel === 'auto' ? ' (Auto)' : ''}
+              </span>
             </div>
 
             <div className={styles.contextStrip}>

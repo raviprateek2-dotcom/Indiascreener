@@ -22,6 +22,15 @@ interface ApiKeyRow {
   created_at: string;
 }
 
+interface AiUsageSummary {
+  plan: 'FREE' | 'PAID';
+  limits: { daily: number; monthly: number; premiumMonthly: number };
+  used: { daily: number; monthly: number; premiumMonthly: number };
+  remaining: { daily: number; monthly: number; premiumMonthly: number };
+  resetsAt: { daily: string; monthly: string };
+  cancellationPolicy: string;
+}
+
 export default function AccountPage() {
   const router = useRouter();
   const [token, setToken] = useState<string | null>(null);
@@ -30,13 +39,15 @@ export default function AccountPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
   const [apiKeys, setApiKeys] = useState<ApiKeyRow[]>([]);
+  const [aiUsage, setAiUsage] = useState<AiUsageSummary | null>(null);
   const [newKeyLabel, setNewKeyLabel] = useState('');
   const [createdRawKey, setCreatedRawKey] = useState('');
 
   const loadExtras = useCallback(async (tok: string) => {
-    const [nRes, kRes] = await Promise.all([
+    const [nRes, kRes, uRes] = await Promise.all([
       fetch('/api/v1/user/notifications', { headers: { Authorization: `Bearer ${tok}` } }),
       fetch('/api/v1/user/api-keys', { headers: { Authorization: `Bearer ${tok}` } }),
+      fetch('/api/v1/research-ai/usage', { headers: { Authorization: `Bearer ${tok}` } }),
     ]);
     if (nRes.ok) {
       const nJson = (await nRes.json()) as { notifications?: NotificationRow[] };
@@ -45,6 +56,10 @@ export default function AccountPage() {
     if (kRes.ok) {
       const kJson = (await kRes.json()) as { keys?: ApiKeyRow[] };
       setApiKeys(kJson.keys || []);
+    }
+    if (uRes.ok) {
+      const uJson = (await uRes.json()) as AiUsageSummary;
+      setAiUsage(uJson);
     }
   }, []);
 
@@ -171,6 +186,35 @@ export default function AccountPage() {
               </div>
             </div>
           </Card>
+
+          {aiUsage && (
+            <Card surface>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <h2 className="serif-title" style={{ margin: 0, fontSize: 18 }}>AI Research Usage &amp; Limits</h2>
+                <Tag tone={aiUsage.plan === 'PAID' ? 'pos' : undefined}>{aiUsage.plan}</Tag>
+              </div>
+              <div style={{ display: 'grid', gap: 8, fontSize: 13 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Daily requests remaining</span>
+                  <strong className="mono">{aiUsage.remaining.daily} / {aiUsage.limits.daily}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Monthly requests remaining</span>
+                  <strong className="mono">{aiUsage.remaining.monthly} / {aiUsage.limits.monthly}</strong>
+                </div>
+                {aiUsage.plan === 'PAID' && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Monthly premium model cap remaining</span>
+                    <strong className="mono">{aiUsage.remaining.premiumMonthly} / {aiUsage.limits.premiumMonthly}</strong>
+                  </div>
+                )}
+                <div style={{ fontSize: 12, color: 'var(--muted)' }}>
+                  Daily reset: {new Date(aiUsage.resetsAt.daily).toLocaleString()} · Monthly reset: {new Date(aiUsage.resetsAt.monthly).toLocaleDateString()}
+                </div>
+                <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)' }}>{aiUsage.cancellationPolicy}</p>
+              </div>
+            </Card>
+          )}
 
           <Card surface>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>

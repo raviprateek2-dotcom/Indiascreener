@@ -182,11 +182,10 @@
 }
 .controls input[type='number'] { max-width: 160px; }
 .filter { flex: 1 1 220px; min-width: 0; }
-.selection, .controlGroup { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.selection, .controlGroup { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
 .selection > span { color: var(--text-secondary); font-size: 13px; }
-.selection button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.selection button, .controlGroup button { min-height: 38px; }
-.disclosureControls { display: grid; gap: 12px; }
+.selection button, .controlGroup button { min-height: 38px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.disclosureControls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
 .filings { display: grid; margin: 0; padding: 0; list-style: none; }
 .filings li {
   display: grid;

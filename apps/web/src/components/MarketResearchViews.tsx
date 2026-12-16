@@ -380,6 +380,8 @@ export function MarketDerivatives() {
   const [index, setIndex] = useState('NIFTY');
   const [expiry, setExpiry] = useState('');
   const [optionSide, setOptionSide] = useState('');
+  const [mtfShowAll, setMtfShowAll] = useState(false);
+  const [slbShowAll, setSlbShowAll] = useState(false);
   const params = new URLSearchParams({ index });
   if (expiry) params.set('expiry', expiry);
   const query = useQuery({
@@ -448,13 +450,29 @@ export function MarketDerivatives() {
             rows={data.fnoBanList.map(row => ({
               key: row.symbol, cells: [<StockLink symbol={row.symbol} />, row.status, formatPercent(row.mwpl_pct), row.exchange_date, row.source],
             }))} />
-          <MarketTable title="Margin trading facility" columns={['Symbol', 'Exchange', 'Eligible', 'Haircut', 'Effective date', 'Source']}
-            rows={data.mtfEligibility.map(row => ({
+          <MarketTable
+            title="Margin trading facility"
+            detail={data.mtfEligibility.length > 100 && <>
+              Showing {mtfShowAll ? data.mtfEligibility.length : 100} of {formatNumber(data.mtfEligibility.length, grouping, 0)} rows ·{' '}
+              <button type="button" className="btn btn-sm" onClick={() => setMtfShowAll(v => !v)}>
+                {mtfShowAll ? 'Show top 100' : `Show all (${data.mtfEligibility.length})`}
+              </button>
+            </>}
+            columns={['Symbol', 'Exchange', 'Eligible', 'Haircut', 'Effective date', 'Source']}
+            rows={(mtfShowAll ? data.mtfEligibility : data.mtfEligibility.slice(0, 100)).map(row => ({
               key: row.symbol + '/' + row.exchange,
               cells: [<StockLink symbol={row.symbol} />, row.exchange, row.eligible ? 'Yes' : 'No', formatPercent(row.haircut_pct), row.effective_date, row.source],
             }))} />
-          <MarketTable title="Securities lending & borrowing" columns={['Instrument', 'Venue', 'Tenor', 'Lending fee', 'Volume', 'Units', 'Observation date', 'Source']}
-            rows={data.slbData.map(row => ({
+          <MarketTable
+            title="Securities lending & borrowing"
+            detail={data.slbData.length > 100 && <>
+              Showing {slbShowAll ? data.slbData.length : 100} of {formatNumber(data.slbData.length, grouping, 0)} rows ·{' '}
+              <button type="button" className="btn btn-sm" onClick={() => setSlbShowAll(v => !v)}>
+                {slbShowAll ? 'Show top 100' : `Show all (${data.slbData.length})`}
+              </button>
+            </>}
+            columns={['Instrument', 'Venue', 'Tenor', 'Lending fee', 'Volume', 'Units', 'Observation date', 'Source']}
+            rows={(slbShowAll ? data.slbData : data.slbData.slice(0, 100)).map(row => ({
               key: row.instrument + '/' + row.venue + '/' + row.tenor,
               cells: [row.instrument, row.venue, row.tenor, formatPercent(row.lending_fee_pct), formatNumber(row.volume_shares, grouping, 0), row.units, row.obs_date, row.source],
             }))} />

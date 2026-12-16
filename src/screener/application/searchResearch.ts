@@ -162,7 +162,9 @@ export function configuredResearchModels() {
   if (!isAiKillSwitchActive() && !disabled.has('gateway') && gatewayKey && gatewayKey.startsWith('vck_')) {
     set.add('gemini-2.5-flash');
     set.add('gpt-4o-mini');
-    set.add('claude-3-5-sonnet-latest');
+    if (process.env.INDISCREENER_ENABLE_ANTHROPIC === '1' || process.env.ANTHROPIC_API_KEY?.trim()) {
+      set.add('claude-3-5-sonnet-latest');
+    }
   }
   return [...set];
 }

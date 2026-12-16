@@ -252,7 +252,7 @@ export function MarketDerivatives() {
         <label>Option expiry
           <input type="date" value={expiry} onChange={event => setExpiry(event.currentTarget.value)} />
         </label>
-        {expiry && <button type="button" className="btn btn-sm" onClick={() => setExpiry('')}>Use default expiry</button>}
+        {expiry && <button type="button" className="btn btn-sm" onClick={() => setExpiry('')}>Use next available expiry</button>}
       </Card>
       {!data ? <DatasetState title="Derivatives & commodities" error={query.error} retry={() => void query.refetch()} /> : (
         <>
@@ -264,7 +264,9 @@ export function MarketDerivatives() {
               {data.optionChain.snapshotTime && <> · <ObservationTime date={data.optionChain.snapshotTime} /></>}
               {data.optionChain.source && <> · {data.optionChain.source}</>}
             </>}
-            empty="No option-chain snapshot is available for this index and expiry."
+            empty={expiry
+              ? "No option-chain snapshot is available for this index and expiry."
+              : "No option-chain snapshot is available for an upcoming expiry on this index."}
             columns={['Strike', 'Type', 'Last price', 'Open interest', 'IV', 'Delta', 'Gamma', 'Theta', 'Vega']}
             rows={data.optionChain.contracts.map(row => ({
               key: row.strike_price + '/' + row.option_type,

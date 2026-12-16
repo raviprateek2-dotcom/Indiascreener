@@ -314,19 +314,188 @@ export async function syncIndexOptionChainFromBhavcopy(): Promise<{ upserted: nu
 }
 
 /**
+ * Syncs daily FII/DII cash flows and fortnightly sector FPI flows.
+ */
+export async function syncInstitutionalAndSectorFlows(): Promise<{ flows: number; sectors: number }> {
+  let flows = 0;
+  let sectors = 0;
+  const parseNum = (v: unknown): number | null => {
+    if (v === null || v === undefined) return null;
+    const n = parseFloat(String(v).replace(/,/g, ''));
+    return Number.isFinite(n) ? n : null;
+  };
+
+  try {
+    const cashHtml = await (await fetch('https://www.moneycontrol.com/markets/fii-dii-data/cash/', {
+      headers: ARCHIVE_HEADERS,
+      signal: AbortSignal.timeout(10000),
+    })).text();
+    const m = cashHtml.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+    if (m) {
+      const j = JSON.parse(m[1]!) as { props?: { pageProps?: { FiiDiiData?: { fiiDiiData?: Array<Record<string, string>> } } } };
+      for (const d of j?.props?.pageProps?.FiiDiiData?.fiiDiiData || []) {
+        if (!d.date || !/^\d{4}-\d{2}-\d{2}$/.test(d.date)) continue;
+        for (const [cat, buy, sell, net] of [
+          ['FII', parseNum(d.fiiPurchase), parseNum(d.fiiSales), parseNum(d.fiiNet)],
+          ['DII', parseNum(d.diiPurchase), parseNum(d.diiSale), parseNum(d.diiNet)],
+        ] as const) {
+          if (net === null) continue;
+          const r = await pool.query(
+            `INSERT INTO institutional_flows_daily (flow_date, category, gross_buy_cr, gross_sell_cr, net_flow_cr, source, as_of)
+             VALUES ($1::date, $2, $3, $4, $5, 'NSE_FII_DII_EOD', $1::date)
+             ON CONFLICT (flow_date, category) DO UPDATE SET
+               gross_buy_cr = COALESCE(EXCLUDED.gross_buy_cr, institutional_flows_daily.gross_buy_cr),
+               gross_sell_cr = COALESCE(EXCLUDED.gross_sell_cr, institutional_flows_daily.gross_sell_cr),
+               net_flow_cr = EXCLUDED.net_flow_cr, as_of = EXCLUDED.as_of`,
+            [d.date, cat, buy, sell, net]
+          );
+          flows += r.rowCount || 0;
+        }
+      }
+    }
+  } catch {
+    // Non-fatal
+  }
+
+  try {
+    const secHtml = await (await fetch('https://www.moneycontrol.com/markets/fii-dii-data/fpi-sectoral-activity/', {
+      headers: ARCHIVE_HEADERS,
+      signal: AbortSignal.timeout(10000),
+    })).text();
+    const m = secHtml.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+    if (m) {
+      const j = JSON.parse(m[1]!) as { props?: { pageProps?: { FiiDiiData?: { fiiDiiData?: Array<{ sector?: string; fpiData?: Array<{ value?: number; fdate?: string }> }> } } } };
+      const yr = String(new Date().getUTCFullYear());
+      for (const s of j?.props?.pageProps?.FiiDiiData?.fiiDiiData || []) {
+        const sectorName = (s.sector || '').trim().slice(0, 120);
+        if (!sectorName) continue;
+        for (const fp of s.fpiData || []) {
+          const dm = (fp.fdate || '').trim().match(/^(\d{1,2})\s+([A-Za-z]{3})$/);
+          if (!dm || !MONTHS_UPPER[dm[2]!.toUpperCase()]) continue;
+          const periodEnd = `${yr}-${MONTHS_UPPER[dm[2]!.toUpperCase()]}-${dm[1]!.padStart(2, '0')}`;
+          const net = parseNum(fp.value);
+          if (net === null) continue;
+          const r = await pool.query(
+            `INSERT INTO sector_fpi_flows (period_end, period_type, sector_name, net_flow_cr, unit, definition_note, source)
+             VALUES ($1::date, 'FORTNIGHTLY', $2, $3, 'INR_CR', 'Fortnightly net FPI equity investment by sector', 'NSDL_FPI_SECTOR')
+             ON CONFLICT (period_end, period_type, sector_name) DO UPDATE SET net_flow_cr = EXCLUDED.net_flow_cr`,
+            [periodEnd, sectorName, net]
+          );
+          sectors += r.rowCount || 0;
+        }
+      }
+    }
+  } catch {
+    // Non-fatal
+  }
+  return { flows, sectors };
+}
+
+/**
+ * Syncs NSE MTF eligibility and VaR/ELM haircuts from NSE Clearing archives.
+ */
+export async function syncMtfEligibility(): Promise<{ upserted: number }> {
+  const now = new Date();
+  for (let back = 0; back < 5; back++) {
+    const dt = new Date(now.getTime() - back * 86400000);
+    const dd = String(dt.getUTCDate()).padStart(2, '0');
+    const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    const yyyy = dt.getUTCFullYear();
+    const res = await fetch(`https://nsearchives.nseindia.com/archives/nsccl/var/C_VAR1_${dd}${mm}${yyyy}_6.DAT`, {
+      headers: ARCHIVE_HEADERS,
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!res.ok) continue;
+    const lines = (await res.text()).split(/\r?\n/);
+    const rawDate = (lines[0] || '').split(',')[1] || `${dd}${mm}${yyyy}`;
+    const effDate = `${rawDate.slice(4, 8)}-${rawDate.slice(2, 4)}-${rawDate.slice(0, 2)}`;
+    const bySym = new Map<string, { sym: string; eligible: boolean; haircut: number }>();
+    for (let i = 1; i < lines.length; i++) {
+      const c = lines[i]!.split(',');
+      if (c[0] !== '20' || c.length < 10) continue;
+      const sym = (c[1] || '').trim().toUpperCase();
+      const series = (c[2] || '').trim().toUpperCase();
+      const haircut = parseFloat(c[9]!);
+      if (!sym || !['EQ', 'BE', 'BZ', 'SM', 'ST'].includes(series) || !Number.isFinite(haircut)) continue;
+      if (!bySym.has(sym) || series === 'EQ') {
+        bySym.set(sym, { sym, eligible: series === 'EQ' && haircut <= 35, haircut });
+      }
+    }
+    const rows = Array.from(bySym.values());
+    let upserted = 0;
+    for (let i = 0; i < rows.length; i += 250) {
+      const b = rows.slice(i, i + 250);
+      const r = await pool.query(
+        `INSERT INTO mtf_eligibility (effective_date, symbol, exchange, eligible, haircut_pct, source)
+         SELECT $1::date, u.s, 'NSE', u.el, u.hc, 'NSE_CC_VAR_ELM'
+         FROM UNNEST($2::varchar[], $3::boolean[], $4::numeric[]) AS u(s, el, hc)
+         ON CONFLICT (effective_date, symbol, exchange) DO UPDATE SET
+           eligible = EXCLUDED.eligible, haircut_pct = EXCLUDED.haircut_pct, source = EXCLUDED.source`,
+        [effDate, b.map((x) => x.sym), b.map((x) => x.eligible), b.map((x) => x.haircut)]
+      );
+      upserted += r.rowCount || 0;
+    }
+    return { upserted };
+  }
+  return { upserted: 0 };
+}
+
+/**
+ * Syncs NSE SLB eligible securities from slb_elg_sec.csv.
+ */
+export async function syncSlbEligible(): Promise<{ upserted: number }> {
+  const res = await fetch('https://nsearchives.nseindia.com/content/slbs/slb_elg_sec.csv', {
+    headers: ARCHIVE_HEADERS,
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) return { upserted: 0 };
+  const lines = (await res.text()).split(/\r?\n/);
+  const syms = new Set<string>();
+  for (let i = 1; i < lines.length; i++) {
+    const c = lines[i]!.split(',');
+    const sym = (c[1] || '').trim().toUpperCase();
+    if (c.length >= 4 && sym && (c[3] || '').trim().toUpperCase() === 'E' && /^[A-Z0-9&-]{2,20}$/.test(sym)) {
+      syms.add(sym);
+    }
+  }
+  const arr = Array.from(syms);
+  const obsDate = new Date().toISOString().slice(0, 10);
+  let upserted = 0;
+  for (let i = 0; i < arr.length; i += 250) {
+    const b = arr.slice(i, i + 250);
+    const r = await pool.query(
+      `INSERT INTO slb_data (obs_date, venue, instrument, tenor, lending_fee_pct, volume_shares, units, source)
+       SELECT $1::date, 'NSE', u.s, '1M', NULL, NULL, 'SHARES', 'NSE_SLB_ELIGIBLE'
+       FROM UNNEST($2::varchar[]) AS u(s)
+       ON CONFLICT (obs_date, venue, instrument, tenor) DO UPDATE SET source = EXCLUDED.source`,
+      [obsDate, b]
+    );
+    upserted += r.rowCount || 0;
+  }
+  return { upserted };
+}
+
+/**
  * Orchestrates daily Phase D market-context & derivatives refreshers (non-fatal per feed).
  */
 export async function syncPhaseDMarketFeeds(): Promise<Record<string, number>> {
-  const [valRes, banRes, mfRes, ocRes] = await Promise.allSettled([
+  const [valRes, banRes, mfRes, ocRes, flowRes, mtfRes, slbRes] = await Promise.allSettled([
     syncIndexValuationSnapshot(),
     syncFnoBanList(),
     syncAmfiMutualFunds(3000),
     syncIndexOptionChainFromBhavcopy(),
+    syncInstitutionalAndSectorFlows(),
+    syncMtfEligibility(),
+    syncSlbEligible(),
   ]);
   return {
     indexValuations: valRes.status === 'fulfilled' ? valRes.value.upserted : 0,
     fnoBan: banRes.status === 'fulfilled' ? banRes.value.upserted : 0,
     mutualFunds: mfRes.status === 'fulfilled' ? mfRes.value.upserted : 0,
     optionContracts: ocRes.status === 'fulfilled' ? ocRes.value.upserted : 0,
+    institutionalFlows: flowRes.status === 'fulfilled' ? flowRes.value.flows : 0,
+    sectorFpi: flowRes.status === 'fulfilled' ? flowRes.value.sectors : 0,
+    mtfEligibility: mtfRes.status === 'fulfilled' ? mtfRes.value.upserted : 0,
+    slbEligible: slbRes.status === 'fulfilled' ? slbRes.value.upserted : 0,
   };
 }

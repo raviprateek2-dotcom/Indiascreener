@@ -72,7 +72,12 @@ export async function getDerivativesAndCommodities(options: { indexSymbol?: stri
                   delta::text, gamma::text, theta::text, vega::text, snapshot_time::text, source
            FROM index_option_chains
            WHERE index_symbol = $1
-             AND expiry_date = (SELECT MIN(expiry_date) FROM index_option_chains WHERE index_symbol = $1)
+             AND expiry_date = (
+               SELECT MIN(expiry_date)
+               FROM index_option_chains
+               WHERE index_symbol = $1
+                 AND expiry_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
+             )
            ORDER BY strike_price ASC, option_type ASC`,
           [indexSymbol],
         ).catch(() => ({ rows: [] })),

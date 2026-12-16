@@ -454,8 +454,10 @@ export class CaseStudyService {
           title: '6. Thesis Breakers & Watchpoints',
           summary: 'Key verifiable fundamental watchpoints and data-completeness boundaries.',
           bullets: [
-            `Margin watchpoint: Monitor any sustained compression below ${latestOpm ?? 'reported'}% OPM or ROE contraction below ${roe ?? 'reported'}%.`,
-            `Cash & leverage watchpoint: Track OCF/PAT conversion (${ocfToPat ?? '—'}%) and borrowings (₹${latestDebt ?? '—'} Cr) on future ${accountingBasis.toLowerCase()} filings.`,
+            isLender
+              ? `Return & spread watchpoint: Monitor ROE (${roe ?? '—'}%) and net profit resilience across credit cycles.`
+              : `Margin watchpoint: Monitor any sustained compression below ${latestOpm ?? 'reported'}% OPM or ROE contraction below ${roe ?? 'reported'}%.`,
+            `Cash & leverage watchpoint: Track ${latestPat !== null && latestPat <= 0 ? 'operating cash flow trajectory (PAT was non-positive)' : `OCF/PAT conversion (${ocfToPat ?? '—'}%)`} and borrowings (₹${latestDebt ?? '—'} Cr) on future ${accountingBasis.toLowerCase()} filings.`,
             annuals.length < 5
               ? `Data coverage watchpoint: Only ${annuals.length} annual periods are currently stored; multi-year averages may shift as history expands.`
               : `Coverage note: Analysis spans ${annuals.length} reported annual periods through ${asOfDate}.`,

@@ -138,12 +138,12 @@ export default function MarketsPage() {
           {indicesQ.isError && <ErrorState title="Could not load market indices" message={indicesQ.error.message} onRetry={() => void indicesQ.refetch()} />}
           {indicesQ.data?.length === 0 && <p>No market index snapshots are available.</p>}
           {indicesQ.data && indicesQ.data.length > 0 && (
-            <section className="section-gap">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
+            <section className="section-gap" style={{ minWidth: 0, maxWidth: '100%' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
                 <h2 className="serif-title" style={{ fontSize: 20, margin: 0 }}>Market Indices</h2>
                 <span className="mono" style={{ fontSize: 11, color: 'var(--positive)', fontWeight: 700 }}>● Auto-refresh 30s</span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(190px, 100%), 1fr))', gap: 10, minWidth: 0 }}>
                 {indicesQ.data.slice(0, 6).map((idx) => {
                   const change = formatSignedDelta(idx.percentChange ?? idx.change_percent);
                   const points = formatNumber(idx.change ?? idx.change_points, grouping);
@@ -167,8 +167,8 @@ export default function MarketsPage() {
           {sectorsQ.isError && <ErrorState title="Could not load sectors" message={sectorsQ.error.message} onRetry={() => void sectorsQ.refetch()} />}
           {sectorsQ.data?.length === 0 && <p>No sector observations are available.</p>}
           {sectorsQ.data && sectorsQ.data.length > 0 && (
-            <section className="section-gap">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
+            <section className="section-gap" style={{ minWidth: 0, maxWidth: '100%' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
                 <h2 className="serif-title" style={{ fontSize: 20, margin: 0 }}>Sector Snapshot</h2>
                 <Link href="/sectors" style={{ fontSize: 13, color: 'var(--accent)', fontWeight: 600, textDecoration: 'none' }}>
                   Sectoral Heatmap &amp; Study →

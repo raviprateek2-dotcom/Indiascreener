@@ -313,7 +313,7 @@ export default function CompanyDetailPage() {
 
       {/* 12. Forensics Suite (Pro Deep Dive) */}
       {viewMode === 'pro' ? (
-        <section id="forensics" style={{ display: 'grid', gap: 16 }}>
+        <section id="forensics" style={{ display: 'grid', gap: 16, minWidth: 0, maxWidth: '100%' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
             <h2 className="serif-title" style={{ margin: 0, fontSize: 22 }}>
               Forensic Valuation &amp; Accounting Quality
@@ -324,7 +324,7 @@ export default function CompanyDetailPage() {
               </Tag>
             )}
           </div>
-          <div className="grid-2">
+          <div className="grid-2" style={{ minWidth: 0 }}>
             <ReverseDcfInteractive
               symbol={symbol}
               marketCapCr={c.market_cap ? Number(c.market_cap) : 0}

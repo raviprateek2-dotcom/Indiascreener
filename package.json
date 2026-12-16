@@ -94,6 +94,8 @@
     "screener:migrate": "tsx src/screener/db/migrate.ts",
     "screener:migrate:down": "tsx src/screener/db/migrate.ts --down",
     "screener:migrate:v2": "tsx src/screener/db/migrate_v2.ts",
+    "screener:migrate:v3": "tsx src/screener/db/migrate_v3_case_studies.ts",
+    "screener:case-studies:batch": "tsx src/screener/ingestion/caseStudyBatch.ts",
     "screener:seed": "tsx src/screener/db/seed.ts",
     "screener:seed:universe": "tsx src/screener/ingestion/fullUniverse.ts",
     "screener:bhavcopy": "tsx src/screener/ingestion/bhavcopy.ts",

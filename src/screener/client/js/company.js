@@ -28,6 +28,7 @@ async function loadCompany(symbol) {
     if (typeof recordRecentCompany === 'function' && data.company) {
       recordRecentCompany(data.company);
     }
+    void loadCompanyCaseStudy(symbol);
   } catch (err) {
     console.error('Failed to load company:', err);
     if (sk) sk.classList.add('hidden');
@@ -1093,6 +1094,85 @@ function drawChart(rawPriceHistory) {
       ctx.fillText(`₹${Math.round(val).toLocaleString('en-IN')}`, padding.left - 8, y + 4);
     }
   }
+}
+
+function escapeCaseHtml(val) {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatCaseMetricVal(metric) {
+  if (metric.value === null || metric.value === undefined || metric.value === '') {
+    const tip = metric.tooltip || 'Data unavailable or inapplicable for this company archetype.';
+    return `<span title="${escapeCaseHtml(tip)}" aria-label="${escapeCaseHtml(tip)}" style="cursor:help;border-bottom:1px dotted currentColor;">—</span>`;
+  }
+  const u = metric.unit === 'INR_CR' ? ' Cr' : metric.unit === 'TEXT' ? '' : metric.unit === '%' ? '%' : ` ${metric.unit}`;
+  const prefix = metric.unit === 'INR_CR' ? '₹' : '';
+  return `${prefix}${escapeCaseHtml(metric.value)}${escapeCaseHtml(u)}`;
+}
+
+async function loadCompanyCaseStudy(symbol) {
+  const bodyEl = document.getElementById('caseStudyBody');
+  const provEl = document.getElementById('caseStudyProvenance');
+  if (!bodyEl || !provEl) return;
+  try {
+    const res = await fetch(`/api/screener/companies/${encodeURIComponent(symbol)}/case-study`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const payload = await res.json();
+    if (!payload.published || !payload.caseStudy) {
+      provEl.textContent = `${payload.companyName || symbol} · Unpublished`;
+      bodyEl.innerHTML = `<div class="case-study-empty" role="status">
+        <strong>Case study not yet published for ${escapeCaseHtml(symbol)}.</strong>
+        <p style="margin:6px 0 0;">Standard financial statements, ratios, and filings remain available below. ${escapeCaseHtml(payload.disclaimer || '')}</p>
+      </div>`;
+      return;
+    }
+    const cs = payload.caseStudy;
+    const c = cs.content;
+    provEl.textContent = `As of ${cs.asOfDate} · ${cs.accountingBasis} · ${cs.fiscalBasis} · Source: ${cs.source} · ${cs.archetype}`;
+    const snapshotHtml = `<div class="case-study-snapshot-grid" aria-label="Executive Snapshot">
+      ${c.executiveSnapshot.map((m) => `
+        <div class="case-study-stat-card">
+          <div class="case-study-stat-label">${escapeCaseHtml(m.label)}</div>
+          <div class="case-study-stat-value">${formatCaseMetricVal(m)}</div>
+          <div class="case-study-stat-meta">${escapeCaseHtml(m.asOfDate || cs.asOfDate)} · ${escapeCaseHtml(m.source)}</div>
+        </div>`).join('')}
+    </div>`;
+    const orderedKeys = ['coreThesis', 'valueChain', 'unitEconomics', 'cashEngine', 'competitiveMoat', 'thesisBreakers'];
+    const blocksHtml = `<div class="case-study-blocks">
+      ${orderedKeys.map((k, idx) => {
+        const b = c.blocks[k];
+        return `<details class="case-study-block" ${idx === 0 ? 'open' : ''}>
+          <summary>${escapeCaseHtml(b.title)} <span style="font-size:11px;color:var(--text-muted);">Toggle</span></summary>
+          <div class="case-study-block-body">
+            <p>${escapeCaseHtml(b.summary)}</p>
+            <ul>${b.bullets.map((line) => `<li>${escapeCaseHtml(line)}</li>`).join('')}</ul>
+            <div class="case-study-metrics-row">
+              ${b.metrics.map((m) => `<span class="case-study-metric-pill"><strong>${escapeCaseHtml(m.label)}:</strong> ${formatCaseMetricVal(m)}</span>`).join('')}
+            </div>
+          </div>
+        </details>`;
+      }).join('')}
+    </div>`;
+    const disclaimerHtml = `<div class="sebi-inline-footer" style="margin-top:12px;">${escapeCaseHtml(c.disclaimer)}</div>`;
+    bodyEl.innerHTML = snapshotHtml + blocksHtml + disclaimerHtml;
+  } catch (err) {
+    provEl.textContent = 'Case study unavailable';
+    bodyEl.innerHTML = `<div class="case-study-empty" role="alert">Could not load case study (${escapeCaseHtml(err.message)}).</div>`;
+  }
+}
+
+function toggleAllCaseStudyBlocks() {
+  const blocks = Array.from(document.querySelectorAll('#companyCaseStudySection details.case-study-block'));
+  if (!blocks.length) return;
+  const shouldOpen = blocks.some((b) => !b.open);
+  blocks.forEach((b) => { b.open = shouldOpen; });
+  const btn = document.getElementById('caseStudyExpandAllBtn');
+  if (btn) btn.textContent = shouldOpen ? 'Collapse all blocks' : 'Expand all blocks';
 }
 
 // ========================================================

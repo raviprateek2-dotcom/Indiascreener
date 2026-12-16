@@ -22,6 +22,7 @@ import { hydrateCompanyPriceHistoryIfNeeded } from '../../ingestion/priceHistory
 import { hydrateCompanyFinancialsIfNeeded } from '../../ingestion/exchangeFeeds.js';
 import { syncCompanyFromIndianApi } from '../../ingestion/indianApiSync.js';
 import { sectorToSlug } from '../../analytics/sectors.js';
+import { CaseStudyService, EDUCATIONAL_DISCLAIMER } from '../../analytics/caseStudyService.js';
 
 export const companiesRouter = Router();
 
@@ -1490,4 +1491,31 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
 
   res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
   return res.json(responsePayload);
+});
+
+// MBA Company Case Study endpoint (GET /api/screener/companies/:symbol/case-study and /api/v1/companies/:symbol/case-study)
+companiesRouter.get('/:symbol/case-study', async (req: Request, res: Response) => {
+  const symbol = String(req.params.symbol || '').trim().toUpperCase();
+  if (!symbol || !/^[A-Z0-9&._-]{1,30}$/.test(symbol)) {
+    return res.status(400).json({ error: 'Invalid company symbol.' });
+  }
+  const result = await CaseStudyService.getBySymbol(symbol);
+  res.set('X-Data-Disclaimer', EDUCATIONAL_DISCLAIMER);
+  if (!result.foundCompany) {
+    return res.status(404).json({ error: `Company "${symbol}" not found.` });
+  }
+  if (!result.published) {
+    return res.json({
+      published: false,
+      symbol: result.symbol,
+      companyName: result.companyName,
+      archetype: result.archetype,
+      disclaimer: result.disclaimer,
+      caseStudy: null,
+    });
+  }
+  return res.json({
+    published: true,
+    caseStudy: result.caseStudy,
+  });
 });

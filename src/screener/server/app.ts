@@ -54,8 +54,9 @@ export function createApp() {
   // Mount Observability Routes
   app.use('/', systemRouter);
 
-  // Mount API V1 Routes
+  // Mount API V1 Routes (+ /api/screener alias)
   app.use('/api/v1/companies', companiesRouter);
+  app.use('/api/screener/companies', companiesRouter);
   app.use('/api/v1/screener', screenerRouter);
   app.use('/api/v1/research-ai', searchResearchRouter);
   app.use('/api/v1/watchlists', watchlistsRouter);

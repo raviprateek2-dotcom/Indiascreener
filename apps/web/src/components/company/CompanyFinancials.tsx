@@ -147,7 +147,7 @@ function StatementTable({
                     <td
                       key={`${row.key}-${idx}`}
                       className={`num mono ${includeTtm && idx === ordered.length - 1 ? 'ttm-col' : ''}`}
-                      style={{ color: isNeg ? 'var(--negative)' : undefined }}
+                      style={{ color: display === '—' ? 'var(--muted)' : isNeg ? 'var(--negative)' : undefined }}
                     >
                       {display}
                     </td>
@@ -169,12 +169,14 @@ export function CompanyFinancials({
   annualStatements,
   cashFlowPeriods,
   historicalRatios,
+  reportingBasis = 'consolidated',
 }: {
   symbol: string;
   quarterlyStatements: Array<Record<string, any>>;
   annualStatements: Array<Record<string, any>>;
   cashFlowPeriods?: Array<Record<string, any>>;
   historicalRatios?: Array<Record<string, any>>;
+  reportingBasis?: 'consolidated' | 'standalone';
 }) {
   const plRows: RowSpec[] = [
     { label: 'Revenue', key: 'sales', isBold: true },
@@ -223,9 +225,14 @@ export function CompanyFinancials({
 
   return (
     <section id="financials" style={{ display: 'grid', gap: 16 }}>
-      <h2 className="serif-title" style={{ margin: 0, fontSize: 22 }}>
-        Financial Statements
-      </h2>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
+        <h2 className="serif-title" style={{ margin: 0, fontSize: 22 }}>
+          Financial Statements
+        </h2>
+        <span style={{ fontSize: 12, color: 'var(--muted)' }}>
+          Reported · {reportingBasis === 'standalone' ? 'Standalone' : 'Consolidated'} · Source: NSE/BSE XBRL &amp; IndianAPI (— = missing, 0 = zero)
+        </span>
+      </div>
       {!hasAnyStatements ? (
         <Card>
           <div className="state-box" style={{ margin: 0 }}>

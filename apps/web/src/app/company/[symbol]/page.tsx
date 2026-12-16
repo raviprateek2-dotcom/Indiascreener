@@ -201,6 +201,7 @@ export default function CompanyDetailPage() {
         quarterlyStatements={data.quarterlyStatements || []}
         annualStatements={data.annualStatements || []}
         cashFlowPeriods={data.cashFlowPeriods}
+        reportingBasis={reporting}
       />
 
       {/* 6. Analyst Consensus (M02) & Credit Rating Actions (M03) */}

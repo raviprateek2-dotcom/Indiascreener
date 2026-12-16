@@ -160,9 +160,11 @@ export function CompanyHero({
               {company.name}
             </div>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2, display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-              <span>NSE: <strong className="mono">{company.nse_symbol || symbol}</strong></span>
+              {company.nse_symbol && <span>NSE: <strong className="mono">{company.nse_symbol}</strong></span>}
               {company.bse_code && <span>BSE: <strong className="mono">{company.bse_code}</strong></span>}
               {company.isin && <span>ISIN: <strong className="mono">{company.isin}</strong></span>}
+              <span>Basis: <strong>{reporting === 'standalone' ? 'Standalone' : 'Consolidated'}</strong></span>
+              <span>Source: <strong className="mono">{String(company.data_source || 'NSE_BHAVCOPY')}</strong></span>
               {company.website ? (
                 <a
                   href={String(company.website).startsWith('http') ? company.website : `https://${company.website}`}

@@ -59,7 +59,7 @@ export function researchProviderConfig() {
   const provider = process.env.INDISCREENER_AI_PROVIDER?.trim() || 'gateway';
   if (disabled.has(provider.toLowerCase())) return null;
   const ids = (process.env.INDISCREENER_AI_MODELS || '').split(',').map(model => model.trim());
-  const models = [...new Set(ids.filter(id => /^[a-z0-9-]+\/[a-z0-9][a-z0-9.-]{0,95}$/i.test(id)))];
+  const models = [...new Set(ids.filter(id => /^[a-z0-9-]+(\/[a-z0-9][a-z0-9.-]{0,95})?$/i.test(id)))];
 
   if (provider === 'groq') {
     const apiKey = process.env.GROQ_API_KEY?.trim();
@@ -78,6 +78,41 @@ export function researchProviderConfig() {
       endpoint: 'https://ai-gateway.vercel.sh/v1/chat/completions',
       models: models.slice(0, 12),
     };
+  }
+  return null;
+}
+
+export function resolveProviderRequestConfig(modelId: string): { provider: string; apiKey: string; endpoint: string } | null {
+  if (isAiKillSwitchActive()) return null;
+  const disabled = disabledProvidersSet();
+  const meta = MODEL_CATALOG_DEFS.find(m => m.id === modelId);
+  const gatewayKey = process.env.AI_GATEWAY_API_KEY?.trim();
+  if ((process.env.INDISCREENER_AI_PROVIDER?.trim() || 'gateway') === 'gateway' && gatewayKey && !disabled.has('gateway')) {
+    return {
+      provider: 'gateway',
+      apiKey: gatewayKey,
+      endpoint: 'https://ai-gateway.vercel.sh/v1/chat/completions',
+    };
+  }
+  if (meta?.provider === 'Google Gemini') {
+    const geminiKey = process.env.GEMINI_API_KEY?.trim();
+    if (geminiKey && !disabled.has('gemini') && !disabled.has('google gemini')) {
+      return {
+        provider: 'gemini',
+        apiKey: geminiKey,
+        endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+      };
+    }
+  }
+  if (meta?.provider === 'Groq') {
+    const groqKey = process.env.GROQ_API_KEY?.trim();
+    if (groqKey && !disabled.has('groq')) {
+      return {
+        provider: 'groq',
+        apiKey: groqKey,
+        endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+      };
+    }
   }
   return null;
 }
@@ -105,7 +140,13 @@ const MODEL_CATALOG_DEFS: Array<Omit<ResearchModelMeta, 'available' | 'unavailab
 ];
 
 export function configuredResearchModels() {
-  return researchProviderConfig()?.models ?? [];
+  const base = researchProviderConfig()?.models ?? [];
+  const disabled = disabledProvidersSet();
+  const set = new Set(base);
+  if (!isAiKillSwitchActive() && !disabled.has('gemini') && !disabled.has('google gemini') && process.env.GEMINI_API_KEY?.trim()) {
+    set.add('gemini-2.5-flash');
+  }
+  return [...set];
 }
 
 export function getResearchModelCatalog(): { models: string[]; catalog: ResearchModelMeta[]; defaultModel: string } {
@@ -226,8 +267,8 @@ export class ResearchModelOutputError extends Error {
 }
 
 export async function selectResearchFacts(model: string, facts: readonly ResearchFact[], fetcher = fetch) {
-  const config = researchProviderConfig();
-  if (!config?.models.includes(model)) throw Error('Research model unavailable');
+  const config = resolveProviderRequestConfig(model);
+  if (!config || !configuredResearchModels().includes(model)) throw Error('Research model unavailable');
   const limits = config.provider === 'groq'
     ? { max_completion_tokens: 768, temperature: 0, reasoning_effort: model === 'openai/gpt-oss-120b' ? 'low' : 'none' }
     : { max_tokens: 256 };

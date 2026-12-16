@@ -5,7 +5,7 @@ import { cache } from '../cache/redis.js';
 import { evaluateScreenerRowSafety } from '../domain/screener4q.js';
 import type { ExchangeCode, FiscalBasis, MetricUnit, ProvenanceMeta } from '../domain/mcpContracts.js';
 import { executeMcpTool } from './researchTools.js';
-import { configuredResearchModels, researchProviderConfig, ResearchModelHttpError, ResearchModelOutputError, type ResearchModelMeta } from './searchResearch.js';
+import { configuredResearchModels, resolveProviderRequestConfig, ResearchModelHttpError, ResearchModelOutputError, type ResearchModelMeta } from './searchResearch.js';
 
 export const AskResearchInput = z.object({
   question: z.string().trim().min(2).max(1000),
@@ -714,8 +714,8 @@ export async function runConversationalResearch(
   fetcher = fetch,
   modelMeta?: ResearchModelMeta,
 ): Promise<AskResearchResult> {
-  const config = researchProviderConfig();
-  if (!config?.models.includes(input.model)) {
+  const config = resolveProviderRequestConfig(input.model);
+  if (!config || !configuredResearchModels().includes(input.model)) {
     throw new Error('Research model unavailable');
   }
 

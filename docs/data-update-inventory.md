@@ -1,8 +1,8 @@
 # Indiscreener — Complete Platform Data & Update Inventory
 
-> **Editable Reference Document** · **Snapshot Taken:** `2026-12-16 16:12 IST`  
-> **Production API:** `https://indiscreener-api.vercel.app` (`dpl_FHpaP8Q928JnHD9Q7HbKANojDZbV`)  
-> **Production Web:** `https://indiscreener.vercel.app` (`dpl_8fUtLFdzEtbUYy1MGb5gcqGsyHQ3`)  
+> **Editable Reference Document** · **Snapshot Taken:** `2026-12-16 17:25 IST`  
+> **Production API:** `https://indiscreener-api.vercel.app` (`dpl_7gS8ELxwzTrV4Ue8TnodUqpBc9uK`)  
+> **Production Web:** `https://indiscreener.vercel.app` (`dpl_E4oMLJGyaz4e6AJXFcumS6R4KAFc`)  
 > **Schedule Config:** [`vercel.json`](../vercel.json)
 
 ---
@@ -33,7 +33,7 @@ All scheduled jobs run in **`Asia/Kolkata` (IST)** on Vercel (`indiscreener-api`
 | **Corporate Actions** | `corporate_actions` (`company_id`, `action_type`, `ex_date`, `record_date`, `adjustment_factor`, `description`) | **NSE Corporate Actions API** (`syncCorporateActions` in `exchangeFeeds.ts`) | `12,729` rows · `max_ex_date: 2026-12-23` · `created_at: 2026-12-15 13:12 UTC` | Daily `18:30 IST` Mon–Fri (`sync-market`) | `2026-12-16 18:30 IST` |
 | **Bulk & Block Deals** | `bulk_block_deals` (`company_id`, `deal_date`, `client_name`, `deal_type`, `quantity`, `trade_price`, `value_cr`) | **NSE Archives CSV** (`nsearchives.nseindia.com/content/equities/bulk.csv` & `block.csv` via `syncBulkAndBlockDeals`) | `2,225` rows · `max_date: 2026-12-15` | Daily `18:30 IST` Mon–Fri (`sync-market`) | `2026-12-16 18:30 IST` |
 | **Filings & Announcements Metadata** (`P01`) | `documents_and_filings` (`company_id`, `category`, `title`, `date`, `url`, `file_size_mb`, `source`) | **NSE Corporate Announcements API** (`syncCorporateAnnouncements` in `exchangeFeeds.ts`) + BSE/NSE filing backfills | `9,338` rows · `max_date: 2026-12-15` · `created_at: 2026-12-16 08:38 UTC` | Daily `18:30 IST` Mon–Fri (`sync-market`, `ANNOUNCEMENT`) + batch for `CONCALL_TRANSCRIPT` / `FINANCIAL_RESULT` | `2026-12-16 18:30 IST` |
-| **Full-Text Filing & Concall Chunks** (`P01`) | `mcp_filing_chunks` (`filing_id`, `ordinal`, `body`, `as_of`) | **Issuer PDF / Exchange XBRL & Transcript Extraction** (batch indexer) | `968` rows (`163` docs) · `max_date: 2026-11-14` | **Manual / Batch indexer** *(new PDFs require periodic chunking run)* | Manual / Periodic batch |
+| **Full-Text Filing & Concall Chunks** (`P01`) | `mcp_filing_chunks` (`filing_id`, `ordinal`, `body`, `as_of`) | **Issuer PDF / Exchange XBRL & Transcript Extraction** (batch indexer) | `2,248` rows (`306` docs) · `max_date: 2026-11-14` | **Manual / Batch indexer** *(new PDFs require periodic chunking run)* | Manual / Periodic batch |
 | **Analyst Consensus** (`M02`) | `analyst_consensus` (`company_id`, `estimate_date`, `coverage_count`, `mean_rating_score`, `consensus_label`, `revisions_json`) | **IndianAPI** (`syncCompanyFromIndianApi` / batch backfill) | `837` rows · `max_date: 2026-12-16` · `updated_at: 2026-12-16 08:22 UTC` | Weekly Sun `08:00 IST` (`sync-fundamentals`, 20 cos) + batch backfill | `2026-12-20 08:00 IST` |
 | **Credit Rating Actions** (`M03`) | `credit_rating_actions` (`company_id`, `agency`, `instrument`, `action`, `old_grade`, `new_grade`, `outlook`, `effective_date`, `publication_title`) | **IndianAPI `/credit_ratings`** (`syncCompanyCreditRatings` in `phaseDFeeds.ts` + full-universe backfill) | `13,672` rows (`2,569` cos, `7` agencies) · `max_date: 2026-12-11` · `created_at: 2026-12-16 09:57 UTC` | Weekly Sun `08:00 IST` (`sync-fundamentals`, 20 stalest cos) | `2026-12-20 08:00 IST` |
 | **Insider Trades** | `insider_trades` (`company_id`, `person_name`, `category`, `transaction_type`, `num_shares`, `value_cr`, `date`) | **NSE PIT** (`syncInsiderTrades` in `phaseDFeeds.ts`, non-fatal) | `86` rows · `max_date: 2024-03-19` · `created_at: 2026-11-30` | Daily `18:30 IST` Mon–Fri (`sync-market` → `phaseDFeeds`, non-fatal) | `2026-12-16 18:30 IST` |

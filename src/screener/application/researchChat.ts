@@ -13,6 +13,11 @@ export const AskResearchInput = z.object({
   requestId: z.uuid(),
   threadId: z.uuid().optional(),
   filingId: z.number().int().positive().optional(),
+  optionContext: z.object({
+    indexSymbol: z.string().trim().min(2).max(24),
+    expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  }).optional(),
+  mfCodes: z.array(z.string().trim().min(3).max(20)).max(2).optional(),
 });
 
 export interface ResolvedEntity {
@@ -72,6 +77,9 @@ export interface ResearchContext {
   period: ResearchPeriod;
   basis: 'consolidated' | 'standalone';
   metrics: string[];
+  filingId?: number;
+  optionContext?: { indexSymbol: string; expiryDate?: string };
+  mfCodes?: string[];
 }
 
 export interface ResearchThreadState {
@@ -703,14 +711,18 @@ export async function runConversationalResearch(
     if (!priorThread) expiredThreadRecovered = true;
   }
 
-  const resolved = input.filingId
+  const activeFilingId = input.filingId ?? priorThread?.context.filingId;
+  const activeOptionContext = input.optionContext ?? priorThread?.context.optionContext;
+  const activeMfCodes = (input.mfCodes && input.mfCodes.length > 0) ? input.mfCodes : priorThread?.context.mfCodes;
+
+  const resolved = activeFilingId
     ? await (async () => {
         const docCo = await queryResearch<{ symbol: string; name: string; sector: string | null; industry: string | null }>(
           `SELECT c.symbol, c.name, c.sector, c.industry
            FROM documents_and_filings d
            JOIN companies c ON c.id = d.company_id
            WHERE d.id = $1`,
-          [input.filingId]
+          [activeFilingId]
         );
         if (docCo.rows[0]) {
           const row = docCo.rows[0];
@@ -729,10 +741,18 @@ export async function runConversationalResearch(
     : await resolveEntitiesFromQuestion(input.question, priorThread?.context.entities ?? []);
   const { entities } = resolved;
   const { period, basis, metrics } = resolvePeriodAndBasis(input.question, priorThread?.context);
-  const context: ResearchContext = { entities, period, basis, metrics };
+  const context: ResearchContext = {
+    entities,
+    period,
+    basis,
+    metrics,
+    ...(activeFilingId ? { filingId: activeFilingId } : {}),
+    ...(activeOptionContext ? { optionContext: activeOptionContext } : {}),
+    ...(activeMfCodes && activeMfCodes.length > 0 ? { mfCodes: activeMfCodes } : {}),
+  };
   const threadId = priorThread?.threadId ?? randomUUID();
 
-  if (entities.length === 0) {
+  if (entities.length === 0 && !activeOptionContext && !(activeMfCodes && activeMfCodes.length > 0)) {
     if (resolved.ambiguousCandidates && resolved.ambiguousCandidates.length >= 2) {
       const names = resolved.ambiguousCandidates.map(c => `${c.name} (${c.symbol})`).join(', ');
       return {
@@ -770,8 +790,175 @@ export async function runConversationalResearch(
     };
   }
 
-  const { citations: baseCitations, table, chart, computedNotes } = input.filingId
+  const { citations: baseCitations, table, chart, computedNotes } = activeOptionContext
     ? await (async () => {
+        const idxSym = activeOptionContext.indexSymbol.trim().toUpperCase();
+        const expDate = activeOptionContext.expiryDate;
+        const rowsRes = expDate
+          ? await queryResearch<{
+              expiry_date: string; strike_price: string; option_type: string; ltp: string | null;
+              open_interest: string | null; oi_change: string | null; implied_vol_pct: string | null;
+              snapshot_time: string; source: string;
+            }>(
+              `SELECT expiry_date::text, strike_price::text, option_type, ltp::text, open_interest::text,
+                      oi_change::text, implied_vol_pct::text, snapshot_time::text, source
+               FROM index_option_chains
+               WHERE index_symbol = $1 AND expiry_date = $2::date
+               ORDER BY open_interest DESC NULLS LAST, strike_price ASC`,
+              [idxSym, expDate]
+            )
+          : await queryResearch<{
+              expiry_date: string; strike_price: string; option_type: string; ltp: string | null;
+              open_interest: string | null; oi_change: string | null; implied_vol_pct: string | null;
+              snapshot_time: string; source: string;
+            }>(
+              `SELECT expiry_date::text, strike_price::text, option_type, ltp::text, open_interest::text,
+                      oi_change::text, implied_vol_pct::text, snapshot_time::text, source
+               FROM index_option_chains
+               WHERE index_symbol = $1
+                 AND expiry_date = (
+                   SELECT MIN(expiry_date) FROM index_option_chains
+                   WHERE index_symbol = $1 AND expiry_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
+                 )
+               ORDER BY open_interest DESC NULLS LAST, strike_price ASC`,
+              [idxSym]
+            );
+        const rows = rowsRes.rows;
+        if (rows.length === 0) {
+          return { citations: [] as ResearchEvidenceItem[], table: null, chart: null, computedNotes: ['NO_OPTION_CHAIN'] };
+        }
+        let callOi = 0;
+        let putOi = 0;
+        const calls: typeof rows = [];
+        const puts: typeof rows = [];
+        for (const r of rows) {
+          const oi = Number(r.open_interest || 0);
+          if (r.option_type === 'CE') { callOi += oi; calls.push(r); }
+          else if (r.option_type === 'PE') { putOi += oi; puts.push(r); }
+        }
+        const pcr = callOi > 0 ? Math.round((putOi / callOi) * 1000) / 1000 : null;
+        const snap = rows[0]!.snapshot_time.slice(0, 19);
+        const src = rows[0]!.source;
+        const resolvedExp = rows[0]!.expiry_date;
+        const topCalls = calls.slice(0, 3);
+        const topPuts = puts.slice(0, 3);
+        const optCits: ResearchEvidenceItem[] = [
+          {
+            id: 'E1',
+            symbol: idxSym,
+            metric: 'pcr_oi',
+            label: `${idxSym} ${resolvedExp} Put/Call OI Summary (EOD snapshot)`,
+            value: `Call OI: ${callOi.toLocaleString('en-IN')}, Put OI: ${putOi.toLocaleString('en-IN')}, PCR (OI): ${pcr ?? 'N/A'} across ${rows.length} contracts`,
+            unit: 'TEXT',
+            source: src,
+            sourceUrl: null,
+            asOfDate: snap.slice(0, 10),
+            fiscalBasis: null,
+            accountingBasis: null,
+            exchange: 'NSE',
+            isProvisional: null,
+            chunkOrdinal: null,
+            isTitleOnly: false,
+          },
+          ...[...topCalls, ...topPuts].map((r, i) => ({
+            id: `E${i + 2}`,
+            symbol: idxSym,
+            metric: `option_${r.option_type.toLowerCase()}`,
+            label: `${idxSym} ${resolvedExp} ${r.strike_price} ${r.option_type}`,
+            value: `OI: ${Number(r.open_interest || 0).toLocaleString('en-IN')} (chg: ${r.oi_change ?? '0'}), LTP: ${r.ltp ?? '—'}, IV: ${r.implied_vol_pct ?? '—'}%`,
+            unit: 'TEXT' as const,
+            source: src,
+            sourceUrl: null,
+            asOfDate: snap.slice(0, 10),
+            fiscalBasis: null,
+            accountingBasis: null,
+            exchange: 'NSE' as const,
+            isProvisional: null,
+            chunkOrdinal: null,
+            isTitleOnly: false,
+          })),
+        ];
+        const optTable: ResearchTable = {
+          title: `${idxSym} Option Chain Top OI Strikes (${resolvedExp}, EOD)`,
+          columns: ['Strike', 'Type', 'Open Interest', 'OI Change', 'LTP', 'IV %'],
+          rows: [...topCalls, ...topPuts].map(r => ({
+            label: r.strike_price,
+            cells: [
+              { value: r.option_type },
+              { value: Number(r.open_interest || 0).toLocaleString('en-IN') },
+              { value: String(r.oi_change ?? '0') },
+              { value: String(r.ltp ?? '—') },
+              { value: r.implied_vol_pct ? `${r.implied_vol_pct}%` : '—' },
+            ],
+          })),
+        };
+        return {
+          citations: optCits,
+          table: optTable,
+          chart: null,
+          computedNotes: [`EOD option chain snapshot for ${idxSym} expiry ${resolvedExp} at ${snap} (${src}). Label as end-of-day data.`],
+        };
+      })()
+    : activeMfCodes && activeMfCodes.length > 0
+      ? await (async () => {
+          const mfRes = await queryResearch<{
+            scheme_code: string; scheme_name: string; amc_name: string; category: string; plan_type: string;
+            option_type: string; nav: string; nav_date: string; return_1y_pct: string | null;
+            return_3y_pct: string | null; return_5y_pct: string | null; expense_ratio_pct: string | null;
+            aum_cr: string | null; source: string;
+          }>(
+            `SELECT scheme_code, scheme_name, amc_name, category, plan_type, option_type, nav::text, nav_date::text,
+                    return_1y_pct::text, return_3y_pct::text, return_5y_pct::text, expense_ratio_pct::text, aum_cr::text, source
+             FROM mutual_fund_schemes
+             WHERE scheme_code = ANY($1::varchar[])`,
+            [activeMfCodes]
+          );
+          const schemes = mfRes.rows;
+          if (schemes.length === 0) {
+            return { citations: [] as ResearchEvidenceItem[], table: null, chart: null, computedNotes: [] as string[] };
+          }
+          const mfCits: ResearchEvidenceItem[] = schemes.map((s, i) => ({
+            id: `E${i + 1}`,
+            symbol: s.scheme_code,
+            metric: 'mutual_fund',
+            label: `${s.scheme_name} (${s.plan_type} · ${s.option_type})`,
+            value: `NAV: ₹${s.nav} (as of ${s.nav_date}) | 1Y: ${s.return_1y_pct ?? 'Unavailable'}% | 3Y: ${s.return_3y_pct ?? 'Unavailable'}% | 5Y: ${s.return_5y_pct ?? 'Unavailable'}% | Expense: ${s.expense_ratio_pct ?? 'Unavailable'}% | AUM: ${s.aum_cr ? `₹${s.aum_cr} Cr` : 'Unavailable'}`,
+            unit: 'TEXT',
+            source: s.source,
+            sourceUrl: null,
+            asOfDate: s.nav_date,
+            fiscalBasis: null,
+            accountingBasis: null,
+            exchange: null,
+            isProvisional: null,
+            chunkOrdinal: null,
+            isTitleOnly: false,
+          }));
+          const mfTable: ResearchTable = {
+            title: 'Mutual Fund Plan Comparison',
+            columns: ['Scheme / Code', 'Plan', 'NAV (Date)', '1Y %', '3Y %', '5Y %', 'Expense %', 'AUM (₹ Cr)'],
+            rows: schemes.map(s => ({
+              label: `${s.scheme_name.slice(0, 42)} (${s.scheme_code})`,
+              cells: [
+                { value: `${s.plan_type} · ${s.option_type}` },
+                { value: `₹${s.nav} (${s.nav_date})` },
+                { value: s.return_1y_pct ? `${s.return_1y_pct}%` : 'Unavailable' },
+                { value: s.return_3y_pct ? `${s.return_3y_pct}%` : 'Unavailable' },
+                { value: s.return_5y_pct ? `${s.return_5y_pct}%` : 'Unavailable' },
+                { value: s.expense_ratio_pct ? `${s.expense_ratio_pct}%` : 'Unavailable' },
+                { value: s.aum_cr ? s.aum_cr : 'Unavailable' },
+              ],
+            })),
+          };
+          return {
+            citations: mfCits,
+            table: mfTable,
+            chart: null,
+            computedNotes: ['Compare returns only for periods where both plans have non-null data. Explicitly state when 1Y/3Y/5Y returns, expense ratio, or AUM are unavailable.'],
+          };
+        })()
+      : activeFilingId
+        ? await (async () => {
         const docRes = await queryResearch<{
           id: number; symbol: string; name: string; category: string; title: string; date: string; url: string | null; source: string | null;
         }>(
@@ -779,7 +966,7 @@ export async function runConversationalResearch(
            FROM documents_and_filings d
            JOIN companies c ON c.id = d.company_id
            WHERE d.id = $1`,
-          [input.filingId]
+          [activeFilingId]
         );
         const doc = docRes.rows[0];
         if (!doc) {
@@ -826,11 +1013,42 @@ export async function runConversationalResearch(
           chunkOrdinal: ch.ordinal,
           isTitleOnly: false,
         }));
+        // Also attach quarterly operating margin comparison rows for quarter-over-quarter follow-ups
+        const qtrRes = await queryResearch<{
+          period_end: string; sales: string | null; operating_profit: string | null; opm_percent: string | null; source: string | null; source_url: string | null;
+        }>(
+          `SELECT f.period_end::text, f.sales::text, f.operating_profit::text, f.opm_percent::text, f.source, f.source_url
+           FROM financial_statements f
+           JOIN companies c ON c.id = f.company_id
+           WHERE c.symbol = $1 AND f.statement_type = 'QUARTERLY' AND UPPER(f.reporting_type) = UPPER($2)
+           ORDER BY f.period_end DESC
+           LIMIT 4`,
+          [doc.symbol, basis]
+        ).catch(() => ({ rows: [] }));
+        for (const q of qtrRes.rows) {
+          docCitations.push({
+            id: `E${docCitations.length + 1}`,
+            symbol: doc.symbol,
+            metric: 'quarterly_opm',
+            label: `${doc.symbol} Quarterly Results (${q.period_end}, ${basis})`,
+            value: `Sales: ₹${q.sales ?? '—'} Cr, Operating Profit: ₹${q.operating_profit ?? '—'} Cr, OPM: ${q.opm_percent ?? '—'}%`,
+            unit: 'TEXT',
+            source: q.source || 'NSE_XBRL',
+            sourceUrl: q.source_url,
+            asOfDate: q.period_end,
+            fiscalBasis: 'QTR',
+            accountingBasis: basis === 'standalone' ? 'STANDALONE' : 'CONSOLIDATED',
+            exchange: null,
+            isProvisional: null,
+            chunkOrdinal: null,
+            isTitleOnly: false,
+          });
+        }
         return {
           citations: docCitations,
           table: null,
           chart: null,
-          computedNotes: [`Grounded strictly in selected filing #${doc.id}: ${doc.title} (${doc.date}).`],
+          computedNotes: [`Primary filing #${doc.id}: ${doc.title} (${doc.date}). Quarterly comparison rows (${basis}) are from financial_statements and must be labeled with their distinct period_end date.`],
         };
       })()
     : await gatherEvidenceAndVisuals(entities, period, basis, metrics, input.question);

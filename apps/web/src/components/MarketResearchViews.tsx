@@ -241,9 +241,18 @@ export function MarketIndices() {
 
 export function MarketPrimary() {
   const { grouping } = useAppSettings();
+  const [mfQuery, setMfQuery] = useState('');
+  const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const ipos = useQuery({ queryKey: ['markets-ipos'], queryFn: ({ signal }) => fetchMarketData<{ ipos: Ipo[] }>('ipos', signal) });
-  const funds = useQuery({ queryKey: ['markets-funds'], queryFn: ({ signal }) => fetchMarketData<{ schemes: Fund[] }>('mutual-funds', signal) });
+  const funds = useQuery({
+    queryKey: ['markets-funds', mfQuery],
+    queryFn: ({ signal }) => fetchMarketData<{ schemes: Fund[] }>('mutual-funds' + (mfQuery.trim() ? `?q=${encodeURIComponent(mfQuery.trim())}` : ''), signal),
+  });
   const multiple = (value: string | null) => value == null ? missing : formatNumber(value, grouping) + '×';
+  const selectedFunds = (funds.data?.schemes || []).filter(s => selectedCodes.includes(s.scheme_code));
+  const toggleFund = (code: string) => {
+    setSelectedCodes(prev => prev.includes(code) ? prev.filter(c => c !== code) : [...prev.slice(-1), code]);
+  };
 
   return (
     <>
@@ -266,19 +275,78 @@ export function MarketPrimary() {
         />
       )}
       {!funds.data ? <DatasetState title="Mutual fund research" error={funds.error} retry={() => void funds.refetch()} /> : (
-        <MarketTable
-          title="Mutual fund research"
-          detail={funds.data.schemes.length + ' scheme plans in the current dataset'}
-          columns={['Scheme', 'Plan', 'Category', 'NAV (₹)', 'NAV date', '1 year', '3 years', 'Expense ratio', 'AUM (₹ Cr)', 'Source']}
-          rows={funds.data.schemes.map(row => ({
-            key: row.scheme_code,
-            cells: [
-              row.scheme_name, row.plan_type, row.category, formatNumber(row.nav, grouping), row.nav_date,
-              formatPercent(row.return_1y_pct), formatPercent(row.return_3y_pct), formatPercent(row.expense_ratio_pct),
-              formatNumber(row.aum_cr, grouping), row.source,
-            ],
-          }))}
-        />
+        <>
+          <Card className={styles.controls}>
+            <label>Search schemes
+              <input
+                type="search"
+                placeholder="e.g. Parag Parikh, HDFC, Direct..."
+                value={mfQuery}
+                onChange={e => setMfQuery(e.currentTarget.value)}
+              />
+            </label>
+            {selectedFunds.length === 2 && (
+              <Link
+                href={`/research?${new URLSearchParams({ mfCodes: selectedFunds.map(s => s.scheme_code).join(',') }).toString()}`}
+                className="btn btn-primary btn-sm"
+              >
+                Ask AI to compare ({selectedFunds.map(s => s.scheme_code).join(' vs ')}) →
+              </Link>
+            )}
+          </Card>
+          {selectedFunds.length > 0 && (
+            <MarketTable
+              title="Mutual fund plan comparison"
+              detail="Compare returns only where both plans have data for the same window. Missing metrics are labeled Unavailable."
+              columns={['Scheme (AMFI Code)', 'Plan', 'NAV (₹)', 'NAV date', '1 year', '3 years', '5 years', 'Expense %', 'AUM (₹ Cr)']}
+              rows={selectedFunds.map(row => ({
+                key: row.scheme_code,
+                cells: [
+                  `${row.scheme_name} (${row.scheme_code})`,
+                  `${row.plan_type} · ${row.option_type}`,
+                  formatNumber(row.nav, grouping),
+                  row.nav_date,
+                  row.return_1y_pct ? formatPercent(row.return_1y_pct) : 'Unavailable',
+                  row.return_3y_pct ? formatPercent(row.return_3y_pct) : 'Unavailable',
+                  row.return_5y_pct ? formatPercent(row.return_5y_pct) : 'Unavailable',
+                  row.expense_ratio_pct ? formatPercent(row.expense_ratio_pct) : 'Unavailable',
+                  row.aum_cr ? formatNumber(row.aum_cr, grouping) : 'Unavailable',
+                ],
+              }))}
+            />
+          )}
+          <MarketTable
+            title="Mutual fund research"
+            detail={funds.data.schemes.length + ' scheme plans in the current dataset · Select up to 2 plans to compare'}
+            columns={['Compare', 'Scheme', 'Plan', 'Category', 'NAV (₹)', 'NAV date', '1 year', '3 years', 'Expense ratio', 'AUM (₹ Cr)', 'Source']}
+            rows={funds.data.schemes.map(row => {
+              const checked = selectedCodes.includes(row.scheme_code);
+              return {
+                key: row.scheme_code,
+                cells: [
+                  <button
+                    key={row.scheme_code}
+                    type="button"
+                    className={`btn-chip ${checked ? 'active' : ''}`}
+                    onClick={() => toggleFund(row.scheme_code)}
+                  >
+                    {checked ? 'Selected' : 'Select'}
+                  </button>,
+                  `${row.scheme_name} (${row.scheme_code})`,
+                  `${row.plan_type} · ${row.option_type}`,
+                  row.category,
+                  formatNumber(row.nav, grouping),
+                  row.nav_date,
+                  row.return_1y_pct ? formatPercent(row.return_1y_pct) : 'Unavailable',
+                  row.return_3y_pct ? formatPercent(row.return_3y_pct) : 'Unavailable',
+                  row.expense_ratio_pct ? formatPercent(row.expense_ratio_pct) : 'Unavailable',
+                  row.aum_cr ? formatNumber(row.aum_cr, grouping) : 'Unavailable',
+                  row.source,
+                ],
+              };
+            })}
+          />
+        </>
       )}
     </>
   );
@@ -307,6 +375,19 @@ export function MarketDerivatives() {
           <input type="date" value={expiry} onChange={event => setExpiry(event.currentTarget.value)} />
         </label>
         {expiry && <button type="button" className="btn btn-sm" onClick={() => setExpiry('')}>Use next available expiry</button>}
+        {data && (
+          <Link
+            href={`/research?${new URLSearchParams({
+              optionIndex: data.optionChain.indexSymbol,
+              ...(data.optionChain.expiryDate ? { optionExpiry: data.optionChain.expiryDate } : {}),
+              ...(data.optionChain.snapshotTime ? { optionSnap: data.optionChain.snapshotTime } : {}),
+              ...(data.optionChain.source ? { optionSource: data.optionChain.source } : {}),
+            }).toString()}`}
+            className="btn btn-primary btn-sm"
+          >
+            Ask AI about this option chain →
+          </Link>
+        )}
       </Card>
       {!data ? <DatasetState title="Derivatives & commodities" error={query.error} retry={() => void query.refetch()} /> : (
         <>

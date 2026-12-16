@@ -165,6 +165,8 @@ export function AskAiPanel({
   company,
   basis,
   filing,
+  optionContext,
+  mfCodes,
   loginRedirect,
 }: {
   draft: string;
@@ -174,9 +176,14 @@ export function AskAiPanel({
   company?: string;
   basis?: 'consolidated' | 'standalone';
   filing?: { id: number; title: string; date?: string; category?: string; isTitleOnly?: boolean };
+  optionContext?: { indexSymbol: string; expiryDate?: string; snapshotTime?: string; source?: string };
+  mfCodes?: string[];
   loginRedirect?: string;
 }) {
   const headingId = useId();
+  const [activeFiling, setActiveFiling] = useState(filing);
+  const [activeOptionContext, setActiveOptionContext] = useState(optionContext);
+  const [activeMfCodes, setActiveMfCodes] = useState(mfCodes);
   const [models, setModels] = useState<string[] | null>(null);
   const [catalog, setCatalog] = useState<Array<z.infer<typeof ModelMetaSchema>>>([]);
   const [model, setModel] = useState('');
@@ -189,7 +196,10 @@ export function AskAiPanel({
   const [needsAuth, setNeedsAuth] = useState(false);
   const [canSwitchAfterFailure, setCanSwitchAfterFailure] = useState(false);
   const [catalogAttempt, setCatalogAttempt] = useState(0);
-  const scope = (company ? company + '/' + basis : 'general') + (filing ? `/filing/${filing.id}` : '');
+  const scope = (company ? company + '/' + basis : 'general')
+    + (activeFiling ? `/filing/${activeFiling.id}` : '')
+    + (activeOptionContext ? `/opt/${activeOptionContext.indexSymbol}/${activeOptionContext.expiryDate || 'next'}` : '')
+    + (activeMfCodes?.length ? `/mf/${activeMfCodes.join('-')}` : '');
 
   const inflightRef = useRef<AbortController | null>(null);
   const turnSeqRef = useRef(0);
@@ -317,7 +327,9 @@ export function AskAiPanel({
           model,
           requestId: crypto.randomUUID(),
           ...(threadId ? { threadId } : {}),
-          ...(filing ? { filingId: filing.id } : {}),
+          ...(activeFiling ? { filingId: activeFiling.id } : {}),
+          ...(activeOptionContext ? { optionContext: { indexSymbol: activeOptionContext.indexSymbol, ...(activeOptionContext.expiryDate ? { expiryDate: activeOptionContext.expiryDate } : {}) } } : {}),
+          ...(activeMfCodes && activeMfCodes.length > 0 ? { mfCodes: activeMfCodes } : {}),
         }),
       });
       const body: unknown = await res.json().catch(() => null);
@@ -472,6 +484,26 @@ export function AskAiPanel({
           </button>}
         </div>
       </div>
+
+      {(activeFiling || activeOptionContext || (activeMfCodes && activeMfCodes.length > 0)) && (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '0 14px 8px' }} aria-label="Attached research context">
+          {activeFiling && (
+            <button type="button" className="btn-chip active" onClick={() => setActiveFiling(undefined)}>
+              Filing: {activeFiling.title.slice(0, 48)} ({activeFiling.isTitleOnly ? 'Title-only' : 'Indexed'}) ×
+            </button>
+          )}
+          {activeOptionContext && (
+            <button type="button" className="btn-chip active" onClick={() => setActiveOptionContext(undefined)}>
+              Options: {activeOptionContext.indexSymbol}{activeOptionContext.expiryDate ? ` ${activeOptionContext.expiryDate}` : ''} ×
+            </button>
+          )}
+          {activeMfCodes && activeMfCodes.length > 0 && (
+            <button type="button" className="btn-chip active" onClick={() => setActiveMfCodes(undefined)}>
+              MF Compare: {activeMfCodes.join(' vs ')} ×
+            </button>
+          )}
+        </div>
+      )}
 
       <div className={styles.composerArea}>
         <div className={styles.composer}>

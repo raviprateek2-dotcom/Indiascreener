@@ -703,7 +703,30 @@ export async function runConversationalResearch(
     if (!priorThread) expiredThreadRecovered = true;
   }
 
-  const resolved = await resolveEntitiesFromQuestion(input.question, priorThread?.context.entities ?? []);
+  const resolved = input.filingId
+    ? await (async () => {
+        const docCo = await queryResearch<{ symbol: string; name: string; sector: string | null; industry: string | null }>(
+          `SELECT c.symbol, c.name, c.sector, c.industry
+           FROM documents_and_filings d
+           JOIN companies c ON c.id = d.company_id
+           WHERE d.id = $1`,
+          [input.filingId]
+        );
+        if (docCo.rows[0]) {
+          const row = docCo.rows[0];
+          return {
+            entities: [{
+              symbol: row.symbol,
+              name: row.name,
+              sector: row.sector || '',
+              industry: row.industry || '',
+              isLender: /bank|finance|nbfc|lender/i.test(`${row.sector || ''} ${row.industry || ''}`),
+            }],
+          };
+        }
+        return resolveEntitiesFromQuestion(input.question, priorThread?.context.entities ?? []);
+      })()
+    : await resolveEntitiesFromQuestion(input.question, priorThread?.context.entities ?? []);
   const { entities } = resolved;
   const { period, basis, metrics } = resolvePeriodAndBasis(input.question, priorThread?.context);
   const context: ResearchContext = { entities, period, basis, metrics };

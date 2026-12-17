@@ -2,6 +2,52 @@ import { z } from 'zod';
 
 const numStr = z.union([z.number(), z.string()]).nullable().optional();
 
+const CaseStudyMetricSchema = z.object({
+  label: z.string(),
+  value: z.union([z.number(), z.string()]).nullable(),
+  unit: z.string(),
+  asOfDate: z.string().nullable(),
+  accountingBasis: z.enum(['CONSOLIDATED', 'STANDALONE']),
+  fiscalBasis: z.enum(['FY', 'TTM', 'QTR', 'MULTI_YEAR']),
+  source: z.string(),
+  tooltip: z.string().nullable().optional(),
+});
+
+const CaseStudyBlockSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  summary: z.string(),
+  bullets: z.array(z.string()),
+  metrics: z.array(CaseStudyMetricSchema),
+});
+
+const CaseStudySchema = z.object({
+  symbol: z.string(),
+  companyName: z.string(),
+  asOfDate: z.string(),
+  accountingBasis: z.enum(['CONSOLIDATED', 'STANDALONE']),
+  source: z.string(),
+  content: z.object({
+    executiveSnapshot: z.array(CaseStudyMetricSchema),
+    blocks: z.object({
+      coreThesis: CaseStudyBlockSchema,
+      valueChain: CaseStudyBlockSchema,
+      unitEconomics: CaseStudyBlockSchema,
+      cashEngine: CaseStudyBlockSchema,
+      competitiveMoat: CaseStudyBlockSchema,
+      thesisBreakers: CaseStudyBlockSchema,
+    }),
+    disclaimer: z.string(),
+  }),
+});
+
+export type CaseStudyMetric = z.infer<typeof CaseStudyMetricSchema>;
+
+export const CompanyCaseStudyResponseSchema = z.discriminatedUnion('published', [
+  z.object({ published: z.literal(true), caseStudy: CaseStudySchema }),
+  z.object({ published: z.literal(false), caseStudy: z.null() }),
+]);
+
 export const DatasetEntrySchema = z.object({
   source: z.string(),
   as_of: z.string().nullable(),

@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { Banner, Card, ErrorState, Skeleton, Tag } from '@/components/Primitives';
 import { CompanyHero } from '@/components/company/CompanyHero';
 import { CompanySubNav } from '@/components/company/CompanySubNav';
+import { CompanyCaseStudy } from '@/components/company/CompanyCaseStudy';
 import { CompanyVerdictStrip } from '@/components/company/CompanyVerdictStrip';
 import { CompanyFundamentals } from '@/components/company/CompanyFundamentals';
 import { CompanyPeers } from '@/components/company/CompanyPeers';
@@ -203,6 +204,8 @@ export default function CompanyDetailPage() {
         cashFlowPeriods={data.cashFlowPeriods}
         reportingBasis={reporting}
       />
+
+      <CompanyCaseStudy symbol={symbol} />
 
       {/* 6. Analyst Consensus (M02) & Credit Rating Actions (M03) */}
       <section id="estimates-ratings" className="grid-2" aria-label="Analyst Consensus and Credit Ratings">

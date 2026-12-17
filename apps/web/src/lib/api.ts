@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   BulkDealSchema,
+  CompanyCaseStudyResponseSchema,
   CompanyDetailResponseSchema,
   CompanySearchItemSchema,
   DirectoryResponseSchema,
@@ -88,6 +89,8 @@ export const api = {
     fetchValidated(`/api/v1/companies?${params.toString()}`, DirectoryResponseSchema),
   getCompany: (symbol: string, reporting: 'consolidated' | 'standalone' = 'consolidated') =>
     fetchValidated(`/api/v1/companies/${encodeURIComponent(symbol)}?reporting=${reporting}`, CompanyDetailResponseSchema),
+  getCaseStudy: (symbol: string, signal?: AbortSignal) =>
+    fetchValidated(`/api/v1/companies/${encodeURIComponent(symbol)}/case-study`, CompanyCaseStudyResponseSchema, signal ? { signal } : undefined),
   getFeed: (limit = 6) => fetchValidated(`/api/v1/feed?limit=${limit}`, z.array(FeedItemSchema)),
   getBulkDeals: () => fetchValidated('/api/v1/companies/intel/bulk-deals', z.array(BulkDealSchema)),
   getSavedScreens: () => fetchValidated('/api/v1/screener/prebuilt', z.array(SavedScreenSchema)),

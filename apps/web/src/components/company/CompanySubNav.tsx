@@ -7,6 +7,7 @@ import { formatNumber } from '@/lib/format';
 export const COMPANY_SECTIONS = [
   { id: 'overview', label: 'Overview', simple: true },
   { id: 'financials', label: 'Financials', simple: true },
+  { id: 'case-study', label: 'Case Study', simple: true },
   { id: 'estimates-ratings', label: 'Estimates & Ratings', simple: true },
   { id: 'documents', label: 'Filings & Docs', simple: true },
   { id: 'peers', label: 'Peers', simple: true },

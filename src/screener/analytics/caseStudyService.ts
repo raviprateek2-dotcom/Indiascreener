@@ -22,12 +22,29 @@ export const CaseStudyMetricSchema = z.object({
 });
 export type CaseStudyMetric = z.infer<typeof CaseStudyMetricSchema>;
 
+const CaseStudyFigureSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('flow'), title: z.string().min(1), note: z.string().min(1),
+    entries: z.array(z.object({ label: z.string().min(1), detail: z.string().min(1) })).min(2).max(8),
+  }),
+  z.object({
+    kind: z.literal('bars'), title: z.string().min(1), note: z.string().min(1),
+    unit: z.enum(['INR_CR', '%']),
+    entries: z.array(z.object({
+      label: z.string().min(1), value: z.number().finite().nonnegative(), detail: z.string().min(1).optional(),
+    })).min(2).max(8),
+  }),
+]);
+
+export type CaseStudyFigure = z.infer<typeof CaseStudyFigureSchema>;
+
 export const CaseStudyBlockSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   summary: z.string().min(1),
   bullets: z.array(z.string().min(1)).min(1).max(6),
   metrics: z.array(CaseStudyMetricSchema).min(1).max(6),
+  figures: z.array(CaseStudyFigureSchema).max(4).optional(),
   sources: z.array(z.object({
     title: z.string().min(1),
     url: z.string().url().startsWith('https://'),
@@ -36,6 +53,7 @@ export const CaseStudyBlockSchema = z.object({
 
 export const CaseStudyContentSchema = z.object({
   analysisVersion: z.literal(2).optional(),
+  briefingThrough: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   executiveSnapshot: z.array(CaseStudyMetricSchema).length(3),
   blocks: z.object({
     coreThesis: CaseStudyBlockSchema,

@@ -6,7 +6,7 @@ import { ErrorState, Skeleton } from '@/components/Primitives';
 import { useAppSettings } from '@/components/Providers';
 import { api } from '@/lib/api';
 import { formatCurrencyCr, formatNumber, type NumberGrouping } from '@/lib/format';
-import type { CaseStudyMetric } from '@/lib/schemas';
+import type { CaseStudyFigure, CaseStudyMetric } from '@/lib/schemas';
 import styles from './CompanyCaseStudy.module.css';
 
 const basisLabels = { CONSOLIDATED: 'Consolidated', STANDALONE: 'Standalone' };
@@ -40,6 +40,39 @@ function Metrics({ metrics, grouping }: { metrics: CaseStudyMetric[]; grouping: 
   );
 }
 
+function StudyFigure({ figure, grouping }: { figure: CaseStudyFigure; grouping: NumberGrouping }) {
+  const maxValue = figure.kind === 'bars' ? Math.max(...figure.entries.map(entry => entry.value), 1) : 1;
+  return (
+    <figure className={styles.figure}>
+      <figcaption><strong>{figure.title}</strong><small>{figure.note}</small></figcaption>
+      {figure.kind === 'flow' ? (
+        <ol className={styles.flow}>
+          {figure.entries.map(entry => (
+            <li key={entry.label}><strong>{entry.label}</strong><span>{entry.detail}</span></li>
+          ))}
+        </ol>
+      ) : (
+        <ul className={styles.bars}>
+          {figure.entries.map(entry => (
+            <li key={entry.label}>
+              <div className={styles.barLabel}>
+                <strong>{entry.label}</strong>
+                <span className="mono">{figure.unit === 'INR_CR'
+                  ? formatCurrencyCr(entry.value, grouping)
+                  : formatNumber(entry.value, grouping) + '%'}</span>
+              </div>
+              <div className={styles.barTrack} aria-hidden="true">
+                <div style={{ width: 100 * entry.value / maxValue + '%' }} />
+              </div>
+              {entry.detail && <small>{entry.detail}</small>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </figure>
+  );
+}
+
 export function CompanyCaseStudy({ symbol }: { symbol: string }) {
   const { grouping } = useAppSettings();
   const section = useRef<HTMLElement>(null);
@@ -58,7 +91,11 @@ export function CompanyCaseStudy({ symbol }: { symbol: string }) {
         <h2 id="case-study-title" className="serif-title">Case Study</h2>
         {record && (
           <p className={styles.meta}>
-            {basisLabels[record.accountingBasis]} · Through <time dateTime={record.asOfDate}>{record.asOfDate}</time> · {record.source}
+            {record.content.briefingThrough ? (
+              <>Business update through <time dateTime={record.content.briefingThrough}>{record.content.briefingThrough}</time> · Annual statements through <time dateTime={record.asOfDate}>{record.asOfDate}</time></>
+            ) : (
+              <>{basisLabels[record.accountingBasis]} · Through <time dateTime={record.asOfDate}>{record.asOfDate}</time> · {record.source}</>
+            )}
           </p>
         )}
       </header>
@@ -70,11 +107,12 @@ export function CompanyCaseStudy({ symbol }: { symbol: string }) {
             {blockOrder.map(id => {
               const block = record.content.blocks[id];
               return (
-                <details className={styles.block} key={id}>
+                <details className={styles.block} key={id} open={id === "valueChain" && block.figures?.length ? true : undefined}>
                   <summary>{block.title}</summary>
                   <div className={styles.blockContent}>
                     {(id !== 'coreThesis' || record.content.analysisVersion !== 2) && <p>{block.summary}</p>}
                     <ul>{block.bullets.map(bullet => <li key={bullet}>{bullet}</li>)}</ul>
+                    {block.figures?.map(figure => <StudyFigure key={figure.title} figure={figure} grouping={grouping} />)}
                     <Metrics metrics={block.metrics} grouping={grouping} />
                     {block.sources && block.sources.length > 0 && (
                       <ul aria-label="Sources">

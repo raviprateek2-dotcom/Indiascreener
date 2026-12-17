@@ -56,3 +56,48 @@
 .blockContent p { margin: 0; }
 .blockContent ul { padding-inline-start: 22px; }
 .blockContent li + li { margin-top: 5px; }
+
+.figure {
+  margin: 16px 0;
+  padding: clamp(12px, 2vw, 20px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.figure figcaption strong { display: block; }
+.figure small { display: block; color: var(--muted); }
+
+.figure .bars,
+.figure .flow { margin-bottom: 0; padding: 0; list-style: none; }
+
+.figure .bars li + li { margin-top: 12px; }
+
+.barLabel {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  font-size: 13px;
+}
+
+.barTrack { height: 6px; margin: 5px 0; border-radius: 4px; background: var(--border); }
+.barTrack div { height: 100%; border-radius: 4px; background: var(--accent); }
+
+.flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.figure .flow li {
+  position: relative;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.flow li span { display: block; margin-top: 4px; color: var(--text-secondary); font-size: 13px; }
+.flow li:not(:last-child)::after { content: '→' / ''; position: absolute; top: 12px; right: -17px; color: var(--accent); }
+
+@media (max-width: 700px) {
+  .flow { grid-template-columns: 1fr; }
+  .flow li:not(:last-child)::after { content: '↓' / ''; top: auto; right: auto; inset-inline-start: 12px; bottom: -21px; }
+}

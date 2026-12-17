@@ -103,9 +103,13 @@ describe('Case-study financial interpretation', () => {
 
   it('ties the ABB analysis and issuer sources to the matching reporting period', () => {
     const abb = build([annual('2025-12-31')], 'ABB');
-    expect(abb.blocks.coreThesis.summary).toContain('profit fell');
-    expect(abb.blocks.coreThesis.metrics).toContainEqual(expect.objectContaining({ label: 'Year-end order backlog', value: 10471 }));
+    expect(abb.briefingThrough).toBe('2026-09-30');
+    expect(abb.blocks.coreThesis.summary).toContain('Electrification and Motion');
+    expect(abb.blocks.coreThesis.metrics).toContainEqual(expect.objectContaining({ value: 12927, asOfDate: '2026-09-30' }));
     expect(abb.blocks.coreThesis.sources?.[0]?.url).toMatch(/^https:\/\/new\.abb\.com\//);
+    const mix = abb.blocks.valueChain.figures?.[0];
+    expect(mix?.kind === 'bars' && mix.entries.reduce((sum, entry) => sum + entry.value, 0)).toBeCloseTo(13202.73);
+    expect(abb.blocks.cashEngine.figures?.[0]?.kind).toBe('flow');
     expect(build([annual('2026-12-31')], 'ABB').blocks.coreThesis.sources).toBeUndefined();
   });
 });

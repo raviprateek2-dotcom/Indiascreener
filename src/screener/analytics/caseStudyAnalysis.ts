@@ -1,3 +1,4 @@
+import { addAbbResearch } from './abbCaseStudy.js';
 import type { CaseStudyContent, CaseStudyMetric, CompanyArchetype } from './caseStudyService.js';
 
 export interface AnnualCaseStudyStatement {
@@ -23,15 +24,6 @@ const cromptonResults = {
   title: 'Crompton Greaves FY2026 consolidated results',
   url: 'https://reports.crompton.co.in/shopify/public/files/l6SJQ6lnW7_PressRelease13052026.pdf',
 };
-const abbResults = {
-  title: 'ABB India CY2025 results and management commentary',
-  url: 'https://new.abb.com/news/detail/133592/order-growth-accelerates-supported-by-broad-based-sector-demand-in-q4',
-};
-const abbAnnualReport = {
-  title: 'ABB India 2025 integrated annual report',
-  url: 'https://new.abb.com/indian-subcontinent/investors/abb-india-limited-integrated-annual-report-2025',
-};
-
 function financial(value: string | null): Financial {
   if (value === null || !value.trim()) return null;
   const parsed = Number(value);
@@ -235,39 +227,6 @@ function baselineContent(input: CaseStudyInput, m: Metrics, asOfDate: string): C
   };
 }
 
-function addAbbResearch(content: CaseStudyContent, m: Metrics) {
-  const block = content.blocks;
-  const backlog: CaseStudyMetric = {
-    ...m.revenue, label: 'Year-end order backlog', value: 10471, source: 'ABB India CY2025 results',
-  };
-  const ebitda: CaseStudyMetric = {
-    ...m.margin, label: 'Operational EBITA margin', value: 14.2, source: 'ABB India CY2025 results',
-    tooltip: 'Issuer-defined measure, 18.4% in CY2024.',
-  };
-  block.coreThesis = { ...block.coreThesis,
-    summary: 'ABB India grew revenue by 8% in 2025 while profit fell by 11%. Can the order backlog translate into stronger margins and cash flow?',
-    bullets: ['The issuer reported ₹14,115 crore in 2025 orders and ₹10,471 crore in year-end backlog. Revenue and cash depend on delivery, timing and collection.'],
-    metrics: [m.revenue, m.profit, backlog], sources: [abbResults] };
-  block.valueChain = { ...block.valueChain, summary: 'ABB India sells equipment and systems that power, control and automate industrial operations.',
-    bullets: ['Electrification supplies equipment such as switchgear. Motion supplies motors and drives. Process Automation integrates control systems for industrial plants.',
-      'The CY2025 filing also covers Robotics and Discrete Automation. Check subsequent filings for changes to continuing operations.'],
-    sources: [abbAnnualReport] };
-  block.unitEconomics = { ...block.unitEconomics, summary: 'Reported operational EBITA margin fell from 18.4% to 14.2% in 2025.',
-    bullets: ['Management cited higher material costs, foreign exchange, imported inputs and the labour code impact. Hedging and efficiency gains partly absorbed the pressure.'],
-    metrics: [...block.unitEconomics.metrics, ebitda], sources: [abbResults] };
-  block.cashEngine = { ...block.cashEngine,
-    bullets: ['Management linked the working-capital increase mainly to inventories built to deliver the backlog. Check whether inventory releases cash as orders are delivered.'],
-    sources: [abbResults, abbAnnualReport] };
-  block.competitiveMoat = { ...block.competitiveMoat,
-    summary: 'Backlog rose 12% to ₹10,471 crore in 2025. That gives ABB India future work to deliver and raises the question of how profitably it can deliver it.',
-    bullets: ['ABB reported large orders in data centres, rail and other industrial markets. Track repeat base orders and service demand separately from the timing of large projects.'],
-    metrics: [backlog], sources: [abbResults] };
-  block.thesisBreakers = { ...block.thesisBreakers,
-    summary: 'The recovery case weakens if deliveries grow while EBITA margin and cash conversion stay under pressure.',
-    bullets: ['Compare continuing-operations orders and margins across periods. Watch inventory and operating cash as the backlog is delivered.'],
-    sources: [abbResults, abbAnnualReport] };
-}
-
 function addCromptonResearch(content: CaseStudyContent) {
   const block = content.blocks;
   block.coreThesis = { ...block.coreThesis,
@@ -284,7 +243,7 @@ export function buildCaseStudyAnalysis(input: CaseStudyInput): { asOfDate: strin
   const asOfDate = facts.latest.period_end;
   const metrics = financialMetrics(facts, input.accountingBasis);
   const content = baselineContent(input, metrics, asOfDate);
-  if (input.company.symbol === 'ABB' && asOfDate === ABB_PERIOD) addAbbResearch(content, metrics);
+  if (input.company.symbol === 'ABB' && asOfDate === ABB_PERIOD) addAbbResearch(content, input.accountingBasis);
   if (input.company.symbol === 'CROMPTON' && asOfDate === CROMPTON_PERIOD && input.accountingBasis === 'CONSOLIDATED') {
     addCromptonResearch(content);
   }

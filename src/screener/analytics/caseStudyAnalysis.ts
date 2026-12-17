@@ -1,4 +1,5 @@
 import { addAbbResearch } from './abbCaseStudy.js';
+import { addIssuerResearch } from './issuerCaseStudies.js';
 import type { CaseStudyContent, CaseStudyMetric, CompanyArchetype } from './caseStudyService.js';
 
 export interface AnnualCaseStudyStatement {
@@ -247,5 +248,6 @@ export function buildCaseStudyAnalysis(input: CaseStudyInput): { asOfDate: strin
   if (input.company.symbol === 'CROMPTON' && asOfDate === CROMPTON_PERIOD && input.accountingBasis === 'CONSOLIDATED') {
     addCromptonResearch(content);
   }
+  addIssuerResearch(content, input.company.symbol, asOfDate);
   return { asOfDate, source: facts.latest.source || UNKNOWN_SOURCE, content };
 }

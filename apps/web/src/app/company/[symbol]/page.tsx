@@ -177,6 +177,8 @@ export default function CompanyDetailPage() {
         forensicScorecard={data.forensicScorecard}
       />
 
+      <CompanyCaseStudy symbol={symbol} />
+
       {/* 3. Full-Width Interactive Price & Volume Chart */}
       <CompanyPriceChart
         symbol={symbol}
@@ -204,8 +206,6 @@ export default function CompanyDetailPage() {
         cashFlowPeriods={data.cashFlowPeriods}
         reportingBasis={reporting}
       />
-
-      <CompanyCaseStudy symbol={symbol} />
 
       {/* 6. Analyst Consensus (M02) & Credit Rating Actions (M03) */}
       <section id="estimates-ratings" className="grid-2" aria-label="Analyst Consensus and Credit Ratings">

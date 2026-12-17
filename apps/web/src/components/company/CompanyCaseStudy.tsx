@@ -48,7 +48,7 @@ export function CompanyCaseStudy({ symbol }: { symbol: string }) {
     queryFn: ({ signal }) => api.getCaseStudy(symbol, signal),
   });
   useEffect(() => {
-    if (window.location.hash === '#case-study') section.current?.scrollIntoView();
+    if (window.location.hash === '#case-study') section.current?.scrollIntoView({ behavior: 'instant' });
   }, [symbol]);
 
   const record = study.data?.published ? study.data.caseStudy : null;

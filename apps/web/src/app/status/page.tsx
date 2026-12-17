@@ -137,38 +137,7 @@ export default function StatusPage() {
         </div>
       )}
 
-      {/* 1. Independent Dimension Summary Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12, marginBottom: 20 }}>
-        <Card surface>
-          <div className="muted" style={{ fontSize: 12 }}>Freshness (Daily Critical Feeds)</div>
-          <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-            <strong className="mono" style={{ fontSize: 17 }}>{labelFreshness(dims.freshness).text}</strong>
-            <FreshnessBadge status={data.overall_status} asOf={data.data_as_of ?? 'Unavailable'} />
-          </div>
-        </Card>
-        <Card surface>
-          <div className="muted" style={{ fontSize: 12 }}>Coverage (5Y Charts &amp; Filings)</div>
-          <div style={{ marginTop: 6 }}>
-            <strong className="mono" style={{ fontSize: 17 }}>{labelCoverage(dims.coverage).text}</strong>
-          </div>
-          <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
-            Measured against eligible universe denominators
-          </div>
-        </Card>
-        <Card surface>
-          <div className="muted" style={{ fontSize: 12 }}>Scheduled Jobs (IST)</div>
-          <div style={{ marginTop: 6 }}>
-            <strong className="mono" style={{ fontSize: 17 }}>
-              {dims.jobs === 'HEALTHY' ? '● Healthy' : dims.jobs === 'ATTENTION_NEEDED' ? '▲ Attention needed' : '○ No runs observed yet'}
-            </strong>
-          </div>
-          <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
-            {data.monitoringStartedAt ? `Monitoring since ${formatIst(data.monitoringStartedAt)}` : 'Run history active'}
-          </div>
-        </Card>
-      </div>
-
-      {/* 2. Needs Attention First */}
+      {/* 1. Needs Attention First */}
       <section aria-labelledby="needs-attention-heading" style={{ marginBottom: 24 }}>
         <h2 id="needs-attention-heading" style={{ fontSize: 18, marginBottom: 10 }}>Needs attention</h2>
         {attentionItems.length === 0 ? (
@@ -192,6 +161,37 @@ export default function StatusPage() {
           </div>
         )}
       </section>
+
+      {/* 2. Independent Dimension Summary Cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12, marginBottom: 20 }}>
+        <Card surface>
+          <div className="muted" style={{ fontSize: 12 }}>Freshness (Daily Critical Feeds)</div>
+          <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <strong className="mono" style={{ fontSize: 17 }}>{labelFreshness(dims.freshness).text}</strong>
+            <FreshnessBadge status={data.overall_status} asOf={data.data_as_of ?? 'Unavailable'} />
+          </div>
+        </Card>
+        <Card surface>
+          <div className="muted" style={{ fontSize: 12 }}>Coverage (5Y Charts &amp; Filings)</div>
+          <div style={{ marginTop: 6 }}>
+            <strong className="mono" style={{ fontSize: 17 }}>{labelCoverage(dims.coverage).text}</strong>
+          </div>
+          <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+            Measured against eligible universe denominators
+          </div>
+        </Card>
+        <Card surface>
+          <div className="muted" style={{ fontSize: 12 }}>Scheduled Jobs (IST)</div>
+          <div style={{ marginTop: 6 }}>
+            <strong className="mono" style={{ fontSize: 17 }}>
+              {dims.jobs === 'HEALTHY' ? '● Healthy' : dims.jobs === 'ATTENTION_NEEDED' ? '▲ Attention needed' : dims.jobs === 'RUNNING' ? '◷ Running' : dims.jobs === 'UNKNOWN' ? '? Unknown' : '○ No runs observed yet'}
+            </strong>
+          </div>
+          <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+            {data.monitoringStartedAt ? `Monitoring since ${formatIst(data.monitoringStartedAt)}` : 'Run history active'}
+          </div>
+        </Card>
+      </div>
 
       {/* 3. Searchable Dataset Status (Freshness + Coverage Side by Side) */}
       <section aria-labelledby="dataset-status-heading" style={{ marginBottom: 28 }}>
@@ -310,10 +310,14 @@ export default function StatusPage() {
               },
             },
             {
-              header: 'Last Run Outcome',
+              header: 'Job Status',
               accessorKey: 'state',
               cell: (i) => {
-                const r = i.row.original.lastObservedRun;
+                const job = i.row.original;
+                const r = job.lastObservedRun;
+                if (job.missedRunDetected) return <span className="tag tag-neg">Missed run</span>;
+                if (job.unfinishedRun) return <span className="tag tag-neg">Run did not finish</span>;
+                if (job.state === 'UNKNOWN') return <span className="tag">Unknown</span>;
                 if (!r) return <span className="tag">No runs observed yet</span>;
                 const tone = r.outcome === 'SUCCEEDED' ? 'pos' : r.outcome === 'FAILED' ? 'neg' : undefined;
                 return <span className={`tag ${tone ? `tag-${tone}` : ''}`}>{r.outcome} ({r.triggerType})</span>;
@@ -332,7 +336,14 @@ export default function StatusPage() {
             {
               header: 'Summary',
               accessorKey: 'scope',
-              cell: (i) => <span style={{ fontSize: 12 }}>{i.row.original.lastObservedRun?.summary || 'Awaiting scheduled trigger.'}</span>,
+              cell: (i) => {
+                const job = i.row.original;
+                const summary = job.missedRunDetected ? `Expected ${formatIst(job.missedRunAt)}`
+                  : job.unfinishedRun ? 'Execution exceeded the grace period.'
+                  : job.state === 'UNKNOWN' ? 'Run history is unavailable.'
+                  : job.lastObservedRun?.summary ?? (job.state === 'RUNNING' ? 'Execution in progress.' : 'Awaiting scheduled trigger.');
+                return <span style={{ fontSize: 12 }}>{summary}</span>;
+              },
             },
           ]}
         />

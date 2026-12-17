@@ -1,5 +1,6 @@
 import { handleSchedule } from '@vercel/schedules';
 import { pool } from '../../src/screener/db/pool.js';
+import { trackScheduledJob } from '../../src/screener/analytics/scheduledJob.js';
 
 export async function generateDailyMarketMoodArticle(): Promise<{ slug: string; mood: string }> {
   const [statsRes, sectorsRes] = await Promise.all([
@@ -104,8 +105,11 @@ export async function generateDailyMarketMoodArticle(): Promise<{ slug: string; 
   return { slug, mood };
 }
 
-export const POST = handleSchedule(async (metadata) => {
-  console.log(`[Vercel Schedule] ${metadata.name} run ${metadata.executionId}`);
-  const out = await generateDailyMarketMoodArticle();
-  console.log(`[Vercel Schedule] Published daily market mood article: ${out.slug} (${out.mood})`);
-});
+export const POST = handleSchedule(metadata => trackScheduledJob(
+  'daily-market-article', metadata,
+  ['research_articles'],
+  async () => {
+    const out = await generateDailyMarketMoodArticle();
+    return { outcome: 'SUCCEEDED', summary: `Published ${out.slug} (${out.mood})` };
+  },
+));

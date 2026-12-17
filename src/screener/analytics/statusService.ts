@@ -1,10 +1,10 @@
 import { pool } from '../db/pool.js';
 import { cache } from '../cache/redis.js';
-import { runV8StatusRunsMigration } from '../db/migrate_v8_status_runs.js';
+import { indiaMarketClock, isKnownNonTradingDay } from '../ingestion/marketCalendar.js';
 
 export type FreshnessState = 'CURRENT' | 'PENDING_PUBLICATION' | 'DELAYED' | 'UNAVAILABLE' | 'UNKNOWN';
 export type CoverageState = 'COMPLETE' | 'PARTIAL' | 'UNKNOWN' | 'NOT_APPLICABLE';
-export type JobOutcome = 'RUNNING' | 'SUCCEEDED' | 'PARTIAL' | 'FAILED' | 'SKIPPED' | 'MISSED';
+export type JobOutcome = 'RUNNING' | 'SUCCEEDED' | 'PARTIAL' | 'FAILED' | 'SKIPPED';
 
 export interface CoverageMetric {
   numerator: number | null;
@@ -67,10 +67,12 @@ export interface JobStatusSummary {
   } | null;
   lastSuccessAt: string | null;
   missedRunDetected: boolean;
-  state: 'HEALTHY' | 'ATTENTION' | 'NO_RUNS_OBSERVED' | 'MISSED' | 'RUNNING';
+  missedRunAt: string | null;
+  unfinishedRun: boolean;
+  state: 'HEALTHY' | 'ATTENTION' | 'NO_RUNS_OBSERVED' | 'MISSED' | 'RUNNING' | 'UNKNOWN';
 }
 
-const STATUS_CACHE_KEY = 'system:status:v2';
+const STATUS_CACHE_KEY = 'system:status:v3';
 
 function toIstDateString(date: Date): string {
   const ist = new Date(date.getTime() + 330 * 60_000);
@@ -85,17 +87,14 @@ function daysBetweenDates(a: string, b: string): number {
 }
 
 function lastTradingDayIst(now: Date): string {
-  const ist = new Date(now.getTime() + 330 * 60_000);
-  const dow = ist.getUTCDay();
-  const hour = ist.getUTCHours();
-  const min = ist.getUTCMinutes();
-  const d = new Date(ist);
-  if (dow === 0) d.setUTCDate(d.getUTCDate() - 2);
-  else if (dow === 6) d.setUTCDate(d.getUTCDate() - 1);
-  else if (hour < 18 || (hour === 18 && min < 30)) {
-    d.setUTCDate(d.getUTCDate() - (dow === 1 ? 3 : 1));
+  const day = new Date(now);
+  const clock = indiaMarketClock(day);
+  if (clock.minutes < 18 * 60 + 30) day.setUTCDate(day.getUTCDate() - 1);
+  while (true) {
+    const { date, weekday } = indiaMarketClock(day);
+    if (!isKnownNonTradingDay(date, weekday)) return date;
+    day.setUTCDate(day.getUTCDate() - 1);
   }
-  return d.toISOString().slice(0, 10);
 }
 
 function evaluateFreshness(
@@ -140,55 +139,7 @@ function evaluateFreshness(
   return { state: 'UNKNOWN', reason: 'Cadence unverified.' };
 }
 
-export async function recordJobRunStart(input: {
-  jobName: string;
-  executionId: string;
-  triggerType?: 'SCHEDULED' | 'MANUAL' | 'RETRY';
-  scheduledFor: Date;
-  affectedDatasets: string[];
-}): Promise<void> {
-  await runV8StatusRunsMigration();
-  await pool.query(
-    `INSERT INTO scheduler_job_runs (job_name, execution_id, trigger_type, scheduled_for, started_at, outcome, affected_datasets)
-     VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP, 'RUNNING', $5::jsonb)
-     ON CONFLICT (job_name, execution_id) DO NOTHING`,
-    [
-      input.jobName,
-      input.executionId,
-      input.triggerType ?? 'SCHEDULED',
-      input.scheduledFor.toISOString(),
-      JSON.stringify(input.affectedDatasets),
-    ],
-  );
-  await cache.set(STATUS_CACHE_KEY, null, 1);
-}
-
-export async function recordJobRunFinish(input: {
-  jobName: string;
-  executionId: string;
-  outcome: Exclude<JobOutcome, 'RUNNING' | 'MISSED'>;
-  durationMs: number;
-  summary: string;
-  feedOutcomes?: Record<string, string>;
-}): Promise<void> {
-  await runV8StatusRunsMigration();
-  await pool.query(
-    `UPDATE scheduler_job_runs
-     SET finished_at = CURRENT_TIMESTAMP,
-         duration_ms = $3,
-         outcome = $4,
-         summary = $5,
-         feed_outcomes = $6::jsonb
-     WHERE job_name = $1 AND execution_id = $2`,
-    [
-      input.jobName,
-      input.executionId,
-      Math.max(0, Math.round(input.durationMs)),
-      input.outcome,
-      input.summary.slice(0, 400),
-      JSON.stringify(input.feedOutcomes ?? {}),
-    ],
-  );
+export async function invalidateStatusCache(): Promise<void> {
   await cache.set(STATUS_CACHE_KEY, null, 1);
 }
 
@@ -231,32 +182,40 @@ const JOB_DEFS = [
   },
 ] as const;
 
-function nextRunIso(jobName: string, now: Date): string {
-  const ist = new Date(now.getTime() + 330 * 60_000);
-  if (jobName === 'weekly-fundamentals-sync') {
-    const daysUntilSun = (7 - ist.getUTCDay()) % 7 || (ist.getUTCHours() >= 8 ? 7 : 0);
-    const next = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate() + daysUntilSun, 8, 0, 0) - 330 * 60_000);
-    return next.toISOString();
+function cronOccurrence(cron: string, from: number, direction: 1 | -1): number {
+  // JOB_DEFS uses minute/hour and either a weekday range or a single weekday.
+  const [minute, hour, , , weekdays] = cron.split(' ');
+  if (minute === undefined || hour === undefined || weekdays === undefined) throw new Error('Invalid status cron');
+  const [firstDay, lastDay = firstDay] = weekdays.split('-').map(Number);
+  if (firstDay === undefined || lastDay === undefined) throw new Error('Missing weekdays in status cron');
+  const offset = 330 * 60_000;
+  const day = new Date(from + offset);
+  day.setUTCHours(Number(hour), Number(minute), 0, 0);
+  while (true) {
+    const weekday = day.getUTCDay();
+    const occurrence = day.getTime() - offset;
+    if (weekday >= firstDay && weekday <= lastDay &&
+        (direction === 1 ? occurrence > from : occurrence <= from)) return occurrence;
+    day.setUTCDate(day.getUTCDate() + direction);
   }
-  const targetH = jobName === 'daily-market-sync' ? 18 : jobName === 'daily-market-article' ? 19 : 20;
-  const targetM = jobName === 'daily-market-sync' ? 30 : 0;
-  const next = new Date(ist);
-  next.setUTCHours(targetH, targetM, 0, 0);
-  if (next.getTime() <= ist.getTime() || next.getUTCDay() === 0 || next.getUTCDay() === 6) {
-    do {
-      next.setUTCDate(next.getUTCDate() + 1);
-    } while (next.getUTCDay() === 0 || next.getUTCDay() === 6);
-  }
-  return new Date(next.getTime() - 330 * 60_000).toISOString();
 }
 
 export async function getRichSystemStatus(bypassCache = false) {
   if (!bypassCache) {
-    const cached = await cache.get<Record<string, unknown>>(STATUS_CACHE_KEY);
+    const cached = await cache.get<Awaited<ReturnType<typeof loadSystemStatus>>>(STATUS_CACHE_KEY);
     if (cached) return { ...cached, servedFromCache: true };
   }
 
+  return loadSystemStatus();
+}
+
+async function loadSystemStatus() {
   const now = new Date();
+  const schedules = JOB_DEFS.map(job => ({
+    ...job,
+    dueAt: new Date(cronOccurrence(job.cron, now.getTime() - job.graceMinutes * 60_000, -1)).toISOString(),
+    nextExpectedRunAt: new Date(cronOccurrence(job.cron, now.getTime(), 1)).toISOString(),
+  }));
   const safeQuery = async <T extends Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<{ ok: boolean; rows: T[] }> => {
     try {
       const r = await pool.query<T>(sql, params);
@@ -314,13 +273,31 @@ export async function getRichSystemStatus(bypassCache = false) {
       job_name: string; execution_id: string; trigger_type: string; scheduled_for: string;
       started_at: string; finished_at: string | null; duration_ms: number | null;
       outcome: JobOutcome; summary: string | null; feed_outcomes: Record<string, string> | null;
-    }>(`SELECT job_name, execution_id, trigger_type, scheduled_for::text, started_at::text, finished_at::text,
+    }>(`WITH sample AS (
+          (SELECT id FROM scheduler_job_runs ORDER BY started_at DESC, id DESC LIMIT 15)
+          UNION
+          (SELECT DISTINCT ON (job_name) id FROM scheduler_job_runs
+           ORDER BY job_name, scheduled_for DESC, started_at DESC, id DESC)
+          UNION
+          (SELECT DISTINCT ON (job_name) id FROM scheduler_job_runs WHERE outcome = 'SUCCEEDED'
+           ORDER BY job_name, scheduled_for DESC, started_at DESC, id DESC)
+          UNION
+          (SELECT r.id FROM scheduler_job_runs r
+           JOIN unnest($1::text[], $2::timestamptz[]) AS due(name, slot)
+             ON r.job_name = due.name AND r.scheduled_for = due.slot
+           WHERE r.trigger_type IN ('SCHEDULED', 'RETRY'))
+        )
+        SELECT job_name, execution_id, trigger_type, scheduled_for::text, started_at::text, finished_at::text,
                duration_ms, outcome, summary, feed_outcomes
-        FROM scheduler_job_runs
-        ORDER BY started_at DESC
-        LIMIT 40`),
+        FROM scheduler_job_runs JOIN sample USING (id)
+        ORDER BY started_at DESC, id DESC`, [schedules.map(job => job.name), schedules.map(job => job.dueAt)]),
     safeQuery<{ monitoring_started_at: string }>('SELECT monitoring_started_at::text FROM scheduler_monitor_state WHERE id = 1'),
   ]);
+
+  if ([coStats, priceStats, finStats, filingsStats, flowsStats, vixStats, optStats, banStats,
+       mfStats, ipoStats, mcxStats, runsRes, monitorRes].every(result => !result.ok)) {
+    throw new Error('Status store unavailable');
+  }
 
   const totalCos = coStats.ok ? (coStats.rows[0]?.c ?? null) : null;
   const p5y = price5yStats.ok ? price5yStats.rows[0] : undefined;
@@ -607,17 +584,27 @@ export async function getRichSystemStatus(bypassCache = false) {
   // Build Job Summaries
   const runs = runsRes.ok ? runsRes.rows : [];
   const monitoringStartedAt = monitorRes.ok ? (monitorRes.rows[0]?.monitoring_started_at ?? null) : null;
-  const jobs: JobStatusSummary[] = JOB_DEFS.map((jd) => {
-    const jobRuns = runs.filter(r => r.job_name === jd.name);
+  const monitoringSince = monitoringStartedAt ? Date.parse(monitoringStartedAt) : NaN;
+  const jobs: JobStatusSummary[] = schedules.map((jd) => {
+    const jobRuns = runs.filter(r => r.job_name === jd.name)
+      .sort((a, b) => Date.parse(b.scheduled_for) - Date.parse(a.scheduled_for));
     const lastRun = jobRuns[0] ?? null;
-    const lastSuccess = jobRuns.find(r => r.outcome === 'SUCCEEDED' || r.outcome === 'PARTIAL') ?? null;
-    const state: JobStatusSummary['state'] = !lastRun
-      ? 'NO_RUNS_OBSERVED'
-      : lastRun.outcome === 'RUNNING'
-        ? 'RUNNING'
-        : lastRun.outcome === 'SUCCEEDED'
-          ? 'HEALTHY'
-          : 'ATTENTION';
+    const lastSuccess = jobRuns.find(r => r.outcome === 'SUCCEEDED') ?? null;
+    const dueAt = Date.parse(jd.dueAt);
+    const missedRunDetected = runsRes.ok && dueAt >= monitoringSince &&
+      !jobRuns.some(run => {
+        const slot = Date.parse(run.scheduled_for);
+        return (run.trigger_type === 'SCHEDULED' || run.trigger_type === 'RETRY') &&
+          (slot === dueAt || (slot > dueAt && slot <= now.getTime() && run.outcome === 'SUCCEEDED'));
+      });
+    const unfinishedRun = lastRun?.outcome === 'RUNNING' &&
+      now.getTime() >= Date.parse(lastRun.started_at) + jd.graceMinutes * 60_000;
+    const state: JobStatusSummary['state'] = !runsRes.ok ? 'UNKNOWN'
+      : missedRunDetected ? 'MISSED'
+      : unfinishedRun ? 'ATTENTION'
+      : !lastRun ? 'NO_RUNS_OBSERVED'
+      : lastRun.outcome === 'RUNNING' ? 'RUNNING'
+      : lastRun.outcome === 'SUCCEEDED' ? 'HEALTHY' : 'ATTENTION';
 
     return {
       name: jd.name,
@@ -626,7 +613,7 @@ export async function getRichSystemStatus(bypassCache = false) {
       timeIst: jd.timeIst,
       fn: jd.fn,
       scope: jd.scope,
-      nextExpectedRunAt: nextRunIso(jd.name, now),
+      nextExpectedRunAt: jd.nextExpectedRunAt,
       lastObservedRun: lastRun
         ? {
             executionId: lastRun.execution_id,
@@ -641,7 +628,9 @@ export async function getRichSystemStatus(bypassCache = false) {
           }
         : null,
       lastSuccessAt: lastSuccess?.finished_at ?? lastSuccess?.started_at ?? null,
-      missedRunDetected: false,
+      missedRunDetected,
+      missedRunAt: missedRunDetected ? jd.dueAt : null,
+      unfinishedRun,
       state,
     };
   });
@@ -662,7 +651,9 @@ export async function getRichSystemStatus(bypassCache = false) {
 
   const jobsSummary =
     jobs.some(j => j.state === 'ATTENTION' || j.state === 'MISSED') ? 'ATTENTION_NEEDED'
-      : jobs.every(j => j.state === 'NO_RUNS_OBSERVED') ? 'NO_RUNS_OBSERVED'
+            : jobs.some(j => j.state === 'UNKNOWN') ? 'UNKNOWN'
+      : jobs.some(j => j.state === 'RUNNING') ? 'RUNNING'
+        : jobs.every(j => j.state === 'NO_RUNS_OBSERVED') ? 'NO_RUNS_OBSERVED'
       : 'HEALTHY';
 
   const needsAttention: NeedsAttentionItem[] = [];
@@ -703,9 +694,11 @@ export async function getRichSystemStatus(bypassCache = false) {
         datasetKey: j.name,
         dimension: 'JOBS',
         severity: 'warn',
-        title: `${j.label}: ${j.lastObservedRun?.outcome ?? 'MISSED'}`,
-        asOfDate: j.lastObservedRun?.scheduledFor?.slice(0, 10) ?? null,
-        impact: j.lastObservedRun?.summary || 'Scheduled run did not finish cleanly.',
+        title: `${j.label} — ${j.missedRunDetected ? 'Missed run' : j.unfinishedRun ? 'Run did not finish' : j.lastObservedRun?.outcome}`,
+        asOfDate: (j.missedRunAt ?? j.lastObservedRun?.scheduledFor)?.slice(0, 10) ?? null,
+        impact: j.missedRunDetected ? 'No scheduled execution was observed within the grace period.'
+          : j.unfinishedRun ? 'The execution reported a start but exceeded the grace period without a finish.'
+          : j.lastObservedRun?.summary || 'Scheduled run did not finish cleanly.',
         actionLabel: 'Inspect job runs',
         actionHref: '#recent-jobs',
       });

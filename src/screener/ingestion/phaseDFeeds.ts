@@ -803,7 +803,7 @@ export async function syncCompanyCreditRatings(companyId: number, symbol: string
 /**
  * Orchestrates daily Phase D + gap-closure refreshers (non-fatal per feed).
  */
-export async function syncPhaseDMarketFeeds(): Promise<Record<string, number>> {
+export async function syncPhaseDMarketFeeds(): Promise<{ counts: Record<string, number>; failedFeeds: string[] }> {
   const [valRes, banRes, mfRes, ocRes, flowRes, mtfRes, slbRes, techRes, vixRes, icRes, pitRes] = await Promise.allSettled([
     syncIndexValuationSnapshot(),
     syncFnoBanList(),
@@ -817,19 +817,27 @@ export async function syncPhaseDMarketFeeds(): Promise<Record<string, number>> {
     syncIposAndCommodities(),
     syncInsiderTrades(),
   ]);
+  const feeds = {
+    indexValuations: valRes, fnoBan: banRes, mutualFunds: mfRes, optionContracts: ocRes,
+    institutionalFlows: flowRes, mtfEligibility: mtfRes, slbEligible: slbRes, technicals: techRes,
+    indiaVix: vixRes, iposAndCommodities: icRes, insiderTrades: pitRes,
+  };
   return {
-    indexValuations: valRes.status === 'fulfilled' ? valRes.value.upserted : 0,
-    fnoBan: banRes.status === 'fulfilled' ? banRes.value.upserted : 0,
-    mutualFunds: mfRes.status === 'fulfilled' ? mfRes.value.upserted : 0,
-    optionContracts: ocRes.status === 'fulfilled' ? ocRes.value.upserted : 0,
-    institutionalFlows: flowRes.status === 'fulfilled' ? flowRes.value.flows : 0,
-    sectorFpi: flowRes.status === 'fulfilled' ? flowRes.value.sectors : 0,
-    mtfEligibility: mtfRes.status === 'fulfilled' ? mtfRes.value.upserted : 0,
-    slbEligible: slbRes.status === 'fulfilled' ? slbRes.value.upserted : 0,
-    technicals: techRes.status === 'fulfilled' ? techRes.value.updated : 0,
-    indiaVix: vixRes.status === 'fulfilled' ? vixRes.value.upserted : 0,
-    ipos: icRes.status === 'fulfilled' ? icRes.value.ipos : 0,
-    commodities: icRes.status === 'fulfilled' ? icRes.value.commodities : 0,
-    insiderTrades: pitRes.status === 'fulfilled' ? pitRes.value.inserted : 0,
+    failedFeeds: Object.entries(feeds).filter(([, result]) => result.status === 'rejected').map(([name]) => name),
+    counts: {
+      indexValuations: valRes.status === 'fulfilled' ? valRes.value.upserted : 0,
+      fnoBan: banRes.status === 'fulfilled' ? banRes.value.upserted : 0,
+      mutualFunds: mfRes.status === 'fulfilled' ? mfRes.value.upserted : 0,
+      optionContracts: ocRes.status === 'fulfilled' ? ocRes.value.upserted : 0,
+      institutionalFlows: flowRes.status === 'fulfilled' ? flowRes.value.flows : 0,
+      sectorFpi: flowRes.status === 'fulfilled' ? flowRes.value.sectors : 0,
+      mtfEligibility: mtfRes.status === 'fulfilled' ? mtfRes.value.upserted : 0,
+      slbEligible: slbRes.status === 'fulfilled' ? slbRes.value.upserted : 0,
+      technicals: techRes.status === 'fulfilled' ? techRes.value.updated : 0,
+      indiaVix: vixRes.status === 'fulfilled' ? vixRes.value.upserted : 0,
+      ipos: icRes.status === 'fulfilled' ? icRes.value.ipos : 0,
+      commodities: icRes.status === 'fulfilled' ? icRes.value.commodities : 0,
+      insiderTrades: pitRes.status === 'fulfilled' ? pitRes.value.inserted : 0,
+    },
   };
 }

@@ -98,14 +98,15 @@ systemRouter.get('/api/v1/status', async (req: Request, res: Response) => {
   try {
     const bypass = req.query.refresh === '1';
     const payload = await getRichSystemStatus(bypass);
-    res.setHeader('Cache-Control', 'public, s-maxage=45, stale-while-revalidate=90');
+    res.setHeader('Cache-Control', bypass ? 'no-store' : 'public, s-maxage=45, stale-while-revalidate=90');
     return res.json(payload);
   } catch {
+    res.setHeader('Cache-Control', 'no-store');
     return res.status(503).json({
       generated_at: new Date().toISOString(),
       data_as_of: null,
       overall_status: 'UNKNOWN',
-      dimensions: { freshness: 'UNAVAILABLE', coverage: 'UNKNOWN', jobs: 'NO_RUNS_OBSERVED' },
+      dimensions: { freshness: 'UNAVAILABLE', coverage: 'UNKNOWN', jobs: 'UNKNOWN' },
       needsAttention: [{
         id: 'status-unavailable',
         datasetKey: 'system',

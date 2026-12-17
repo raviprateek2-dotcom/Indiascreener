@@ -78,6 +78,8 @@ export const StatusResponseSchema = z.object({
     }).nullable(),
     lastSuccessAt: z.string().nullable(),
     missedRunDetected: z.boolean(),
+    missedRunAt: z.string().nullable().optional(),
+    unfinishedRun: z.boolean().optional(),
     state: z.string(),
   })).optional(),
   datasets: z.record(z.string(), DatasetEntrySchema),

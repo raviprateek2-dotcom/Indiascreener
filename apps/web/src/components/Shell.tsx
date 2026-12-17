@@ -169,8 +169,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
     return () => clearInterval(id);
   }, []);
 
-  const asOf = statusData?.datasets?.prices?.as_of || 'Syncing';
-  const overall = statusData?.overall_status || 'FRESH';
+  const asOf = statusData?.data_as_of ?? statusData?.datasets?.price_history?.as_of ?? statusData?.datasets?.prices?.as_of ?? 'Unavailable';
+  const overall = statusData?.overall_status ?? 'UNKNOWN';
 
   return (
     <>

@@ -22,7 +22,7 @@ function classifyNewsCategory(title: string): 'EARNINGS' | 'CORPORATE_ACTION' | 
   return 'MARKET';
 }
 
-export async function syncDailyMarketNews(): Promise<{ inserted: number }> {
+export async function syncDailyMarketNews(): Promise<{ inserted: number; failedFeeds: number }> {
   const companiesRes = await pool.query<{ id: number; symbol: string }>(
     `SELECT id, symbol FROM companies WHERE market_cap > 5000 ORDER BY market_cap DESC NULLS LAST LIMIT 400`,
   );
@@ -32,13 +32,17 @@ export async function syncDailyMarketNews(): Promise<{ inserted: number }> {
   }
 
   let inserted = 0;
+  let failedFeeds = 0;
   for (const feedUrl of RSS_FEEDS) {
     try {
       const res = await fetch(feedUrl, {
         headers: { 'User-Agent': 'IndiScreenerBot/1.0' },
         signal: AbortSignal.timeout(8000),
       });
-      if (!res.ok) continue;
+      if (!res.ok) {
+        failedFeeds++;
+        continue;
+      }
       const xml = await res.text();
       const items = xml.match(/<item>[\s\S]*?<\/item>/gi) || [];
       for (const item of items.slice(0, 25)) {
@@ -74,8 +78,8 @@ export async function syncDailyMarketNews(): Promise<{ inserted: number }> {
         if (ins.rows.length > 0) inserted++;
       }
     } catch {
-      // ignore transient RSS feed failures
+      failedFeeds++;
     }
   }
-  return { inserted };
+  return { inserted, failedFeeds };
 }

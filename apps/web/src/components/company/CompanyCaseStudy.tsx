@@ -64,6 +64,7 @@ export function CompanyCaseStudy({ symbol }: { symbol: string }) {
       </header>
       {record ? (
         <>
+          {record.content.analysisVersion === 2 && <p>{record.content.blocks.coreThesis.summary}</p>}
           <Metrics metrics={record.content.executiveSnapshot} grouping={grouping} />
           <div className={styles.blocks}>
             {blockOrder.map(id => {
@@ -72,9 +73,16 @@ export function CompanyCaseStudy({ symbol }: { symbol: string }) {
                 <details className={styles.block} key={id}>
                   <summary>{block.title}</summary>
                   <div className={styles.blockContent}>
-                    <p>{block.summary}</p>
+                    {(id !== 'coreThesis' || record.content.analysisVersion !== 2) && <p>{block.summary}</p>}
                     <ul>{block.bullets.map(bullet => <li key={bullet}>{bullet}</li>)}</ul>
                     <Metrics metrics={block.metrics} grouping={grouping} />
+                    {block.sources && block.sources.length > 0 && (
+                      <ul aria-label="Sources">
+                        {block.sources.map(source => (
+                          <li key={source.url}><a href={source.url}>{source.title}</a></li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                 </details>
               );

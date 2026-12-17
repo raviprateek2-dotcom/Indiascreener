@@ -5,6 +5,7 @@ import {
   detectCompanyArchetype,
   EDUCATIONAL_DISCLAIMER,
 } from '../../src/screener/analytics/caseStudyService.js';
+import { buildCaseStudyAnalysis, type AnnualCaseStudyStatement } from '../../src/screener/analytics/caseStudyAnalysis.js';
 import { parseBatchArgs } from '../../src/screener/ingestion/caseStudyBatch.js';
 
 describe('MBA Company Case Study Contracts & Archetypes', () => {
@@ -72,5 +73,39 @@ describe('MBA Company Case Study Contracts & Archetypes', () => {
   it('parses batch CLI flags (--symbol, --limit, --stale-only)', () => {
     expect(parseBatchArgs(['--symbol', 'tcs'])).toEqual({ symbol: 'TCS' });
     expect(parseBatchArgs(['--limit', '25', '--stale-only'])).toEqual({ limit: 25, staleOnly: true });
+  });
+});
+
+describe('Case-study financial interpretation', () => {
+  const annual = (period_end: string, overrides: Partial<AnnualCaseStudyStatement> = {}): AnnualCaseStudyStatement => ({
+    period_end, sales: '100', net_profit: '20', equity_capital: '10', reserves: '90',
+    borrowings: '30', cf_operating: '18', source: 'ANNUAL_RESULTS', ...overrides,
+  });
+  const build = (annuals: readonly AnnualCaseStudyStatement[], symbol = 'TEST', archetype = 'NON_FINANCIAL_OPERATING' as 'NON_FINANCIAL_OPERATING' | 'FINANCIAL_LENDER') =>
+    CaseStudyContentSchema.parse(buildCaseStudyAnalysis({
+      company: { symbol, name: 'Test Company', about: null }, accountingBasis: 'CONSOLIDATED', archetype, annuals,
+    }).content);
+
+  it('uses elapsed fiscal years for growth and withholds comparisons across an annual reporting gap', () => {
+    const study = build([annual('2021-03-31'), annual('2024-03-31', { sales: '133.1', equity_capital: null })]);
+    expect(study.blocks.cashEngine.metrics.find(metric => metric.label === 'Revenue CAGR')).toMatchObject({ value: 10 });
+    expect(study.blocks.coreThesis.metrics.find(metric => metric.label === 'Profit change YoY')).toMatchObject({ value: null });
+    expect(study.blocks.unitEconomics.metrics.find(metric => metric.label === 'Return on average equity')).toMatchObject({ value: null });
+  });
+
+  it('uses average equity and leaves non-positive earnings out of cash conversion', () => {
+    const study = build([annual('2024-03-31'), annual('2025-03-31', { net_profit: '-20', reserves: '140' })]);
+    expect(study.blocks.unitEconomics.metrics.find(metric => metric.label === 'Return on average equity')).toMatchObject({ value: -16 });
+    expect(study.blocks.cashEngine.metrics.find(metric => metric.label === 'Operating cash flow / profit')).toMatchObject({ value: null });
+    const lender = build([annual('2025-03-31')], 'BANK', 'FINANCIAL_LENDER');
+    expect(lender.blocks.cashEngine.metrics.map(metric => metric.label)).not.toContain('Operating cash flow / profit');
+  });
+
+  it('ties the ABB analysis and issuer sources to the matching reporting period', () => {
+    const abb = build([annual('2025-12-31')], 'ABB');
+    expect(abb.blocks.coreThesis.summary).toContain('profit fell');
+    expect(abb.blocks.coreThesis.metrics).toContainEqual(expect.objectContaining({ label: 'Year-end order backlog', value: 10471 }));
+    expect(abb.blocks.coreThesis.sources?.[0]?.url).toMatch(/^https:\/\/new\.abb\.com\//);
+    expect(build([annual('2026-12-31')], 'ABB').blocks.coreThesis.sources).toBeUndefined();
   });
 });

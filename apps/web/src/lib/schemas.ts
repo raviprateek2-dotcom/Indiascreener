@@ -19,6 +19,7 @@ const CaseStudyBlockSchema = z.object({
   summary: z.string(),
   bullets: z.array(z.string()),
   metrics: z.array(CaseStudyMetricSchema),
+  sources: z.array(z.object({ title: z.string(), url: z.string().url().startsWith('https://') })).optional(),
 });
 
 const CaseStudySchema = z.object({
@@ -28,6 +29,7 @@ const CaseStudySchema = z.object({
   accountingBasis: z.enum(['CONSOLIDATED', 'STANDALONE']),
   source: z.string(),
   content: z.object({
+    analysisVersion: z.literal(2).optional(),
     executiveSnapshot: z.array(CaseStudyMetricSchema),
     blocks: z.object({
       coreThesis: CaseStudyBlockSchema,

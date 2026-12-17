@@ -11,6 +11,8 @@ import { Card, CardMotif, ErrorState, SearchBox, Skeleton, Tag } from '@/compone
 import { RESEARCH_PATH, RESEARCH_STARTERS, writeResearchDraft } from '@/lib/research-entry';
 import { ToolPickerModal, type ToolPickerTarget } from '@/components/ToolPickerModal';
 import { getSectorVisualTheme } from '@/lib/visualThemes';
+import { LandingMatrix } from '@/components/LandingMatrix';
+import matrixStyles from '@/components/LandingMatrix.module.css';
 
 type ResearchTool = {
   title: string;
@@ -93,7 +95,8 @@ export default function HomePage() {
   const feedRows = (feedFilter === 'All' ? allFeedRows : allFeedRows.filter((r) => r.type === feedFilter)).slice(0, 6);
 
   return (
-    <div>
+    <div className={matrixStyles.page}>
+      <LandingMatrix />
       {/* Hero */}
       <section className="band-full research-home">
         <div className="container research-home-inner">

@@ -1,0 +1,72 @@
+.page {
+  position: relative;
+}
+
+body:has(.page) {
+  isolation: isolate;
+}
+
+body:has(.page)::before {
+  display: none;
+}
+
+.canvas {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: brightness(0.48) saturate(1.2);
+  opacity: 0.56;
+}
+
+:global([data-theme='dark']) .canvas {
+  filter: none;
+  opacity: 0.49;
+}
+
+.page :global(.research-home) {
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--surface) 76%, transparent) 0 16%,
+    color-mix(in srgb, var(--surface) 34%, transparent) 72%,
+    transparent 100%
+  );
+}
+
+.page :global(.band-promise),
+.page :global(.band-casefiles) {
+  background: linear-gradient(120deg, rgb(8 51 46 / 92%), rgb(11 18 32 / 88%));
+  animation: none;
+}
+
+.page :global(.band-digest) {
+  background: linear-gradient(120deg, rgb(15 118 110 / 96%), rgb(8 51 46 / 92%));
+  animation: none;
+}
+
+.control {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  right: max(16px, calc((100% - 1272px) / 2));
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.control:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .control { display: none; }
+}

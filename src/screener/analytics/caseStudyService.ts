@@ -244,7 +244,7 @@ export class CaseStudyService {
     );
     const latest = annRes.rows.at(-1);
     if (!latest) throw new Error('No annual financial statements found for ' + comp.symbol + '.');
-    const accountingBasis = latest.reporting_type === 'standalone' ? 'STANDALONE' : 'CONSOLIDATED';
+    const accountingBasis: z.infer<typeof AccountingBasisSchema> = latest.reporting_type === 'standalone' ? 'STANDALONE' : 'CONSOLIDATED';
     const { asOfDate, source, content } = buildCaseStudyAnalysis({
       company: comp,
       accountingBasis,

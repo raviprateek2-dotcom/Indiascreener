@@ -69,7 +69,7 @@ function difference(current: Financial, previous: Financial): Financial {
 
 type Facts = {
   latest: AnnualCaseStudyStatement;
-  prior?: AnnualCaseStudyStatement;
+  prior: AnnualCaseStudyStatement | undefined;
   earliest: AnnualCaseStudyStatement;
 };
 

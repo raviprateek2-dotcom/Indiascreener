@@ -28,8 +28,6 @@ const DISPLAY_METRICS = [
   { key: 'dividend_yield', label: 'Dividend yield', unit: 'PERCENT' },
 ] as const;
 
-const GROQ_PREVIEW_MODELS = new Set(['openai/gpt-oss-120b', 'qwen/qwen3.8-27b']);
-
 export function isAiKillSwitchActive(): boolean {
   const flag = process.env.INDISCREENER_AI_KILL_SWITCH?.trim().toLowerCase();
   return flag === '1' || flag === 'true' || flag === 'on';
@@ -53,33 +51,9 @@ function premiumOverrideSet(): Set<string> {
   );
 }
 
-export function researchProviderConfig() {
-  if (isAiKillSwitchActive()) return null;
-  const disabled = disabledProvidersSet();
-  const provider = process.env.INDISCREENER_AI_PROVIDER?.trim() || 'gateway';
-  if (disabled.has(provider.toLowerCase())) return null;
-  const ids = (process.env.INDISCREENER_AI_MODELS || '').split(',').map(model => model.trim());
-  const models = [...new Set(ids.filter(id => /^[a-z0-9-]+(\/[a-z0-9][a-z0-9.-]{0,95})?$/i.test(id)))];
-
-  if (provider === 'groq') {
-    const apiKey = process.env.GROQ_API_KEY?.trim();
-    if (apiKey) return {
-      provider,
-      apiKey,
-      endpoint: 'https://api.groq.com/openai/v1/chat/completions',
-      models: models.filter(model => GROQ_PREVIEW_MODELS.has(model)),
-    };
-  }
-  if (provider === 'gateway') {
-    const apiKey = process.env.AI_GATEWAY_API_KEY?.trim();
-    if (apiKey) return {
-      provider,
-      apiKey,
-      endpoint: 'https://ai-gateway.vercel.sh/v1/chat/completions',
-      models: models.slice(0, 12),
-    };
-  }
-  return null;
+function gatewayCredential(): string | undefined {
+  const key = process.env.AI_GATEWAY_API_KEY?.trim();
+  return key?.startsWith('vck_') ? key : undefined;
 }
 
 const GATEWAY_MODEL_MAP: Record<string, string> = {
@@ -92,9 +66,10 @@ const GATEWAY_MODEL_MAP: Record<string, string> = {
 
 export function resolveProviderRequestConfig(modelId: string): { provider: string; apiKey: string; endpoint: string; upstreamModel: string } | null {
   if (isAiKillSwitchActive()) return null;
+  const model = MODEL_CATALOG.get(modelId);
+  if (!model) return null;
   const disabled = disabledProvidersSet();
-  const meta = MODEL_CATALOG_DEFS.find(m => m.id === modelId);
-  if (meta?.provider === 'Google Gemini') {
+  if (model.provider === 'Google Gemini') {
     const geminiKey = process.env.GEMINI_API_KEY?.trim();
     if (geminiKey && /^AIza[A-Za-z0-9_-]{20,}$/.test(geminiKey) && !disabled.has('gemini') && !disabled.has('google gemini')) {
       return {
@@ -105,7 +80,7 @@ export function resolveProviderRequestConfig(modelId: string): { provider: strin
       };
     }
   }
-  if (meta?.provider === 'Groq') {
+  if (model.provider === 'Groq') {
     const groqKey = process.env.GROQ_API_KEY?.trim();
     if (groqKey && !disabled.has('groq')) {
       return {
@@ -116,8 +91,8 @@ export function resolveProviderRequestConfig(modelId: string): { provider: strin
       };
     }
   }
-  const gatewayKey = process.env.AI_GATEWAY_API_KEY?.trim();
-  if (gatewayKey && gatewayKey.startsWith('vck_') && !disabled.has('gateway')) {
+  const gatewayKey = gatewayCredential();
+  if (gatewayKey && !disabled.has('gateway')) {
     return {
       provider: 'gateway',
       apiKey: gatewayKey,
@@ -150,23 +125,37 @@ const MODEL_CATALOG_DEFS: Array<Omit<ResearchModelMeta, 'available' | 'unavailab
   { id: 'claude-3-5-sonnet-latest', name: 'Claude Sonnet 4.5', provider: 'Anthropic', planRequired: 'PRO', tierClass: 'premium', creditCost: 1, maxOutputTokens: 900, timeoutMs: 15_000, costPer1kTokensUsd: 0.006 },
 ];
 
-export function configuredResearchModels() {
-  const base = researchProviderConfig()?.models ?? [];
+const MODEL_CATALOG = new Map(MODEL_CATALOG_DEFS.map(model => [model.id, model]));
+
+export function configuredResearchModels(): string[] {
+  if (isAiKillSwitchActive()) return [];
   const disabled = disabledProvidersSet();
-  const set = new Set(base);
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!isAiKillSwitchActive() && !disabled.has('gemini') && !disabled.has('google gemini') && geminiKey && /^AIza[A-Za-z0-9_-]{20,}$/.test(geminiKey)) {
-    set.add('gemini-2.5-flash');
-  }
-  const gatewayKey = process.env.AI_GATEWAY_API_KEY?.trim();
-  if (!isAiKillSwitchActive() && !disabled.has('gateway') && gatewayKey && gatewayKey.startsWith('vck_')) {
-    set.add('gemini-2.5-flash');
-    set.add('gpt-4o-mini');
-    if (process.env.INDISCREENER_ENABLE_ANTHROPIC === '1' || process.env.ANTHROPIC_API_KEY?.trim()) {
-      set.add('claude-3-5-sonnet-latest');
+  const provider = process.env.INDISCREENER_AI_PROVIDER?.trim() || 'gateway';
+  const hasGateway = !disabled.has('gateway') && Boolean(gatewayCredential());
+  const hasGroq = !disabled.has('groq') && Boolean(process.env.GROQ_API_KEY?.trim());
+  const requested = (process.env.INDISCREENER_AI_MODELS || '').split(',').map(id => id.trim());
+  const configured = new Set<string>();
+
+  for (const id of requested) {
+    const model = MODEL_CATALOG.get(id);
+    if (model && ((provider === 'gateway' && hasGateway) ||
+        (provider === 'groq' && hasGroq && model.provider === 'Groq'))) {
+      configured.add(model.id);
     }
   }
-  return [...set];
+
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!disabled.has('gemini') && !disabled.has('google gemini') && geminiKey && /^AIza[A-Za-z0-9_-]{20,}$/.test(geminiKey)) {
+    configured.add('gemini-2.5-flash');
+  }
+  if (hasGateway) {
+    configured.add('gemini-2.5-flash');
+    configured.add('gpt-4o-mini');
+    if (process.env.INDISCREENER_ENABLE_ANTHROPIC === '1' || process.env.ANTHROPIC_API_KEY?.trim()) {
+      configured.add('claude-3-5-sonnet-latest');
+    }
+  }
+  return [...configured];
 }
 
 export function getResearchModelCatalog(): { models: string[]; catalog: ResearchModelMeta[]; defaultModel: string } {

@@ -1,10 +1,18 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { configuredResearchModels, selectResearchFacts } from '../../src/screener/application/searchResearch.js';
+import { configuredResearchModels, getResearchModelCatalog, selectResearchFacts } from '../../src/screener/application/searchResearch.js';
+
+const gatewayModel = 'gpt-4o-mini';
+const gatewayKey = 'vck_research_test_only';
 
 beforeEach(() => {
-  vi.stubEnv('INDISCREENER_AI_PROVIDER', '');
-  vi.stubEnv('INDISCREENER_AI_MODELS', 'fixture/model');
-  vi.stubEnv('AI_GATEWAY_API_KEY', 'test-only');
+  for (const key of ['INDISCREENER_AI_KILL_SWITCH', 'INDISCREENER_AI_DISABLED_PROVIDERS',
+    'INDISCREENER_PREMIUM_MODELS', 'INDISCREENER_ENABLE_ANTHROPIC',
+    'GROQ_API_KEY', 'GEMINI_API_KEY', 'ANTHROPIC_API_KEY']) {
+    vi.stubEnv(key, undefined);
+  }
+  vi.stubEnv('INDISCREENER_AI_PROVIDER', 'gateway');
+  vi.stubEnv('INDISCREENER_AI_MODELS', gatewayModel);
+  vi.stubEnv('AI_GATEWAY_API_KEY', gatewayKey);
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -13,32 +21,42 @@ const fact = {
   source: 'NSE', asOfDate: '2026-12-11', fiscalBasis: null, accountingBasis: null,
 };
 
-it('does not enable a hosted LLM without an explicit catalog and credential', () => {
-  vi.stubEnv('INDISCREENER_AI_MODELS', 'openai/gpt-5.4,openai/gpt-5.4,unknown');
+it('requires a usable Gateway credential and rejects configured IDs outside the research catalog', async () => {
+  vi.stubEnv('INDISCREENER_AI_MODELS', [gatewayModel, gatewayModel, 'unknown', 'fixture/model'].join(','));
   vi.stubEnv('AI_GATEWAY_API_KEY', '');
   expect(configuredResearchModels()).toEqual([]);
-  vi.stubEnv('AI_GATEWAY_API_KEY', 'test-only');
-  expect(configuredResearchModels()).toEqual(['openai/gpt-5.4']);
+  vi.stubEnv('AI_GATEWAY_API_KEY', 'invalid-fixture-key');
+  expect(configuredResearchModels()).toEqual([]);
+  vi.stubEnv('AI_GATEWAY_API_KEY', gatewayKey);
+  expect(configuredResearchModels()).toEqual([gatewayModel, 'gemini-2.5-flash']);
+  expect(getResearchModelCatalog().models).toEqual(['auto', 'gemini-2.5-flash', gatewayModel]);
+
+  const noRequest = vi.fn();
+  await expect(selectResearchFacts('unknown', [fact], noRequest)).rejects.toThrow('Research model unavailable');
+  await expect(selectResearchFacts('fixture/model', [fact], noRequest)).rejects.toThrow('Research model unavailable');
+  expect(noRequest).not.toHaveBeenCalled();
 });
 
 it('preserves selected evidence, bounds redundant selections, and rejects invented IDs', async () => {
   const fakeProvider = (factIds: string[]) => vi.fn(async () => Response.json({
     choices: [{ message: { content: JSON.stringify({ factIds }) } }],
   }));
-  expect(await selectResearchFacts('fixture/model', [fact], fakeProvider(['F1']))).toEqual([fact]);
-  await expect(selectResearchFacts('fixture/model', [fact], fakeProvider(['F99']))).rejects.toThrow('Invalid evidence selection');
-  expect(await selectResearchFacts('fixture/model', [fact], fakeProvider(['F1', 'F1']))).toEqual([fact]);
+  expect(await selectResearchFacts(gatewayModel, [fact], fakeProvider(['F1']))).toEqual([fact]);
+  await expect(selectResearchFacts(gatewayModel, [fact], fakeProvider(['F99']))).rejects.toThrow('Invalid evidence selection');
+  expect(await selectResearchFacts(gatewayModel, [fact], fakeProvider(['F1', 'F1']))).toEqual([fact]);
   const facts = Array.from({ length: 6 }, (_, index) => ({ ...fact, id: `F${index + 1}` }));
-  expect(await selectResearchFacts('fixture/model', facts, fakeProvider(facts.map(item => item.id)))).toEqual(facts.slice(0, 5));
+  expect(await selectResearchFacts(gatewayModel, facts, fakeProvider(facts.map(item => item.id)))).toEqual(facts.slice(0, 5));
 });
 
 it('normalizes the Gateway credential and preserves upstream HTTP status for logs', async () => {
-  vi.stubEnv('AI_GATEWAY_API_KEY', 'test-only\r\n');
-  const fakeProvider = vi.fn(async (_url: Parameters<typeof fetch>[0], options?: RequestInit) => {
-    expect(new Headers(options?.headers).get('Authorization')).toBe('Bearer test-only');
+  vi.stubEnv('AI_GATEWAY_API_KEY', gatewayKey + '\r\n');
+  const fakeProvider = vi.fn(async (url: Parameters<typeof fetch>[0], options?: RequestInit) => {
+    expect(url).toBe('https://ai-gateway.vercel.sh/v1/chat/completions');
+    expect(new Headers(options?.headers).get('Authorization')).toBe('Bearer ' + gatewayKey);
+    expect(JSON.parse(String(options?.body)).model).toBe('openai/gpt-4o-mini');
     return new Response(null, { status: 403 });
   });
-  await expect(selectResearchFacts('fixture/model', [fact], fakeProvider)).rejects.toMatchObject({ status: 403 });
+  await expect(selectResearchFacts(gatewayModel, [fact], fakeProvider)).rejects.toMatchObject({ status: 403 });
 });
 
 const groqModels = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b'] as const;
@@ -47,6 +65,7 @@ it('only advertises the approved Groq models when a Groq credential is configure
   vi.stubEnv('INDISCREENER_AI_PROVIDER', 'groq');
   vi.stubEnv('INDISCREENER_AI_MODELS', ['google/gemini-3.1-flash-lite', ...groqModels].join(','));
   vi.stubEnv('GROQ_API_KEY', '');
+  vi.stubEnv('AI_GATEWAY_API_KEY', '');
   vi.stubEnv('VERCEL_ENV', 'preview');
   const noRequest = vi.fn();
   expect(configuredResearchModels()).toEqual([]);

@@ -1,6 +1,10 @@
 import type { CaseStudyContent, CaseStudyFigure } from './caseStudyService.js';
+import { additionalIssuerResearch } from './additionalIssuerCaseStudies.js';
 
-type Research = {
+export type IssuerResearch = {
+  period?: string;
+  briefingThrough?: string;
+  flowDetails?: [string, string, string, string];
   source: { title: string; url: string };
   supporting?: { title: string; url: string };
   thesis: string;
@@ -16,7 +20,7 @@ type Research = {
 
 const fy26 = '2026-03-31';
 
-const research: Record<string, Research> = {
+const research: Readonly<Partial<Record<string, IssuerResearch>>> = {
   RELIANCE: {
     source: { title: 'Reliance Industries FY2026 integrated annual report', url: 'https://www.ril.com/reports/RIL-Integrated-Annual-Report-2025-26.pdf' },
     supporting: { title: 'Reliance Industries FY2026 analyst presentation, page 7', url: 'https://www.ril.com/sites/default/files/2026-04/FY2025-26_RIL_Analyst_Meeting.pdf#page=7' },
@@ -1158,11 +1162,14 @@ const research: Record<string, Research> = {
 };
 
 export function addIssuerResearch(content: CaseStudyContent, symbol: string, asOf: string) {
-  if (asOf !== fy26 || !Object.hasOwn(research, symbol)) return;
-  const issuer = research[symbol]!;
+  const issuer = Object.hasOwn(additionalIssuerResearch, symbol) ? additionalIssuerResearch[symbol]
+    : Object.hasOwn(research, symbol) ? research[symbol] : undefined;
+  if (!issuer) return;
+  const period = issuer.period ?? fy26;
+  if (issuer.period ? asOf < period : asOf !== period) return;
   const sources = issuer.supporting ? [issuer.source, issuer.supporting] : [issuer.source];
   const blocks = content.blocks;
-  content.briefingThrough = fy26;
+  content.briefingThrough = issuer.briefingThrough ?? period;
   blocks.coreThesis = { ...blocks.coreThesis, title: 'Business in brief', summary: issuer.thesis, sources };
   blocks.valueChain = { ...blocks.valueChain, title: 'How the company makes money', summary: issuer.customers,
     bullets: issuer.revenue, figures: issuer.figures, sources };
@@ -1171,7 +1178,7 @@ export function addIssuerResearch(content: CaseStudyContent, symbol: string, asO
   blocks.cashEngine = { ...blocks.cashEngine, title: 'How the business earns and collects', summary: issuer.cash, sources,
     bullets: ['The timing of invoicing, settlement and collections depends on the product or contract.'],
     figures: [{ kind: 'flow', title: 'How money moves through the business',
-      entries: issuer.operations.map((label, index) => ({ label, detail: [
+      entries: issuer.operations.map((label, index) => ({ label, detail: issuer.flowDetails?.[index] ?? [
         'Secure the customer or inputs the business needs.', 'Provide the contracted product or service.',
         'Translate the activity into reported income or cash receipts.', 'Meet the obligations and investment needed to sustain it.',
       ][index]! })),

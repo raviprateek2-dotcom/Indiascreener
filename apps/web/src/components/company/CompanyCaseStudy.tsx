@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ErrorState, Skeleton } from '@/components/Primitives';
@@ -17,10 +18,10 @@ type FlowFigure = Extract<CaseStudyFigure, { kind: 'flow' }>;
 const basisLabels = { CONSOLIDATED: 'Consolidated', STANDALONE: 'Standalone' };
 const periodLabels = { FY: 'Full year', TTM: 'Trailing 12 months', QTR: 'Quarterly', MULTI_YEAR: 'Multi-year' };
 const chapters = [
-  { key: 'model', label: 'Business model', sections: ['valueChain', 'coreThesis'] },
-  { key: 'money', label: 'Follow the money', sections: ['cashEngine'] },
-  { key: 'challenges', label: 'Challenges', sections: ['unitEconomics', 'competitiveMoat'] },
-  { key: 'lessons', label: 'Lessons', sections: ['thesisBreakers'] },
+  { key: 'model', label: 'Business model', hint: 'Products and customers', sections: ['valueChain', 'coreThesis'] },
+  { key: 'money', label: 'Follow the money', hint: 'From sale to cash', sections: ['cashEngine'] },
+  { key: 'challenges', label: 'Challenges', hint: 'Costs and competition', sections: ['unitEconomics', 'competitiveMoat'] },
+  { key: 'lessons', label: 'Lessons', hint: 'What to take away', sections: ['thesisBreakers'] },
 ] as const;
 
 function metricValue(metric: CaseStudyMetric, grouping: NumberGrouping) {
@@ -77,7 +78,7 @@ function FlowExplorer({ figure }: { figure: FlowFigure }) {
 function StudyFigure({ figure, grouping }: { figure: CaseStudyFigure; grouping: NumberGrouping }) {
   const maxValue = figure.kind === 'bars' ? Math.max(...figure.entries.map(entry => entry.value), 1) : 1;
   return (
-    <figure className={styles.figure}>
+    <figure className={styles.figure} data-kind={figure.kind}>
       <figcaption><strong>{figure.title}</strong></figcaption>
       {figure.kind === 'flow' ? <FlowExplorer figure={figure} /> : (
         <ul className={styles.bars}>
@@ -230,14 +231,20 @@ function StudyReader({ record, grouping }: { record: RecordWithStudy; grouping: 
       <div className={styles.reader}>
         <div className={styles.tabs} ref={tabList} role="tablist" aria-label="Study chapters">
           {chapters.map((chapter, index) => (
-            <button key={chapter.key} type="button" role="tab" id={id + chapter.key}
-              aria-selected={active === index} aria-controls={id + chapter.key + 'panel'}
+            <button key={chapter.key} type="button" role="tab" id={id + chapter.key} data-chapter={chapter.key}
+              aria-selected={active === index} aria-controls={id + chapter.key + 'panel'} aria-label={chapter.label}
               tabIndex={active === index ? 0 : -1} onClick={() => setActive(index)}
-              onKeyDown={event => moveTab(event, index)}>{chapter.label}</button>
+              onKeyDown={event => moveTab(event, index)}>
+              <span className={styles.chapterIcon} aria-hidden="true" />
+              <span className={styles.chapterCardLabel}>
+                <strong>{chapter.label}</strong>
+                <small>{chapter.hint}</small>
+              </span>
+            </button>
           ))}
         </div>
         {chapters.map((chapter, index) => (
-          <div key={chapter.key} className={styles.panel} role="tabpanel" tabIndex={0} hidden={active !== index}
+          <div key={chapter.key} className={styles.panel} data-chapter={chapter.key} role="tabpanel" tabIndex={0} hidden={active !== index}
             id={id + chapter.key + 'panel'} aria-labelledby={id + chapter.key}>
             {chapter.sections.map(section => (
               <StudyChapterBlock key={section} block={blocks[section]} grouping={grouping} introductory={section === 'coreThesis'} />
@@ -279,19 +286,26 @@ export function CompanyCaseStudy({ symbol }: { symbol: string }) {
   return (
     <section id="case-study" ref={section} className={styles.section} aria-labelledby="case-study-title">
       <header className={record ? styles.cover : styles.header}>
-        <h2 id="case-study-title">Case Study</h2>
+        <div className={styles.coverCopy}>
+          <h2 id="case-study-title">Case Study</h2>
+          {record && (
+            <>
+              <p className={styles.companyName}>{record.companyName}</p>
+              <p className={styles.lead}>{record.content.blocks.coreThesis.summary}</p>
+              <p className={styles.meta}>
+                {record.content.briefingThrough ? (
+                  <>Business update through <time dateTime={record.content.briefingThrough}>{record.content.briefingThrough}</time> · Annual statements through <time dateTime={record.asOfDate}>{record.asOfDate}</time></>
+                ) : (
+                  <>{basisLabels[record.accountingBasis]} · Through <time dateTime={record.asOfDate}>{record.asOfDate}</time> · {record.source}</>
+                )}
+              </p>
+            </>
+          )}
+        </div>
         {record && (
-          <>
-            <p className={styles.companyName}>{record.companyName}</p>
-            <p className={styles.lead}>{record.content.blocks.coreThesis.summary}</p>
-            <p className={styles.meta}>
-              {record.content.briefingThrough ? (
-                <>Business update through <time dateTime={record.content.briefingThrough}>{record.content.briefingThrough}</time> · Annual statements through <time dateTime={record.asOfDate}>{record.asOfDate}</time></>
-              ) : (
-                <>{basisLabels[record.accountingBasis]} · Through <time dateTime={record.asOfDate}>{record.asOfDate}</time> · {record.source}</>
-              )}
-            </p>
-          </>
+          <div className={styles.coverArt}>
+            <Image src="/assets/case-study-editorial.webp" alt="" width={1056} height={704} unoptimized />
+          </div>
         )}
       </header>
       {record ? (

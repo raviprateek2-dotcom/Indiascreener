@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ErrorState, Skeleton } from '@/components/Primitives';
 import { useAppSettings } from '@/components/Providers';
 import { api } from '@/lib/api';
+import { caseStudyLesson } from '@/lib/caseStudyLessons';
 import { formatCurrencyCr, formatNumber, type NumberGrouping } from '@/lib/format';
 import type { CaseStudyFigure, CaseStudyMetric } from '@/lib/schemas';
 import styles from './CompanyCaseStudy.module.css';
@@ -157,12 +158,59 @@ function LearningCheck({ flow }: { flow: FlowFigure }) {
   );
 }
 
+function StudyExercise({ lesson, review }: {
+  lesson: NonNullable<ReturnType<typeof caseStudyLesson>>;
+  review: () => void;
+}) {
+  const [selected, setSelected] = useState<number>();
+  const heading = useId();
+  const prompt = useId();
+  const correct = selected === lesson.answer;
+  return (
+    <aside className={styles.check} aria-labelledby={heading}>
+      <h3 id={heading}>Try the case</h3>
+      <p id={prompt}>{lesson.question}</p>
+      <div className={styles.exerciseAnswers} role="group" aria-labelledby={prompt}>
+        {lesson.choices.map((choice, index) => (
+          <button key={choice.label} type="button" aria-pressed={selected === index}
+            data-result={selected === index ? (correct ? 'correct' : 'retry') : undefined}
+            onClick={() => setSelected(index)}>
+            {choice.label}
+          </button>
+        ))}
+      </div>
+      <div role="status" className={styles.exerciseFeedback}>
+        {selected !== undefined && (
+          <p><strong>{correct ? 'Good call.' : 'Consider this.'}</strong> {lesson.choices[selected]!.explanation}</p>
+        )}
+      </div>
+      <details className={styles.lessonEvidence} open={selected !== undefined || undefined}>
+        <summary>Review the evidence</summary>
+        <p>{lesson.evidence}</p>
+        <div className={styles.lessonActions}>
+          <button type="button" className={styles.chapterLink} onClick={review}>Open supporting chapter <span aria-hidden="true">→</span></button>
+          {lesson.source && <a href={lesson.source.url}>{lesson.source.title}</a>}
+        </div>
+      </details>
+    </aside>
+  );
+}
+
 function StudyReader({ record, grouping }: { record: RecordWithStudy; grouping: NumberGrouping }) {
   const [active, setActive] = useState(0);
   const id = useId();
+  const tabList = useRef<HTMLDivElement>(null);
   const { blocks, executiveSnapshot, disclaimer } = record.content;
+  const lesson = caseStudyLesson(record);
   const flow = blocks.cashEngine.figures?.find((figure): figure is FlowFigure => figure.kind === 'flow');
   const canQuiz = flow && flow.entries.length >= 3 && new Set(flow.entries.map(entry => entry.label)).size === flow.entries.length;
+
+  function openChapter(index: number, scroll = false) {
+    setActive(index);
+    const list = tabList.current;
+    list?.querySelectorAll('button')[index]?.focus({ preventScroll: true });
+    if (scroll) list?.scrollIntoView({ block: 'start' });
+  }
 
   function moveTab(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const last = chapters.length - 1;
@@ -174,14 +222,13 @@ function StudyReader({ record, grouping }: { record: RecordWithStudy; grouping: 
     } as Record<string, number>)[event.key];
     if (next === undefined) return;
     event.preventDefault();
-    setActive(next);
-    event.currentTarget.closest('[role="tablist"]')?.querySelectorAll('button')[next]?.focus();
+    openChapter(next);
   }
 
   return (
     <>
       <div className={styles.reader}>
-        <div className={styles.tabs} role="tablist" aria-label="Study chapters">
+        <div className={styles.tabs} ref={tabList} role="tablist" aria-label="Study chapters">
           {chapters.map((chapter, index) => (
             <button key={chapter.key} type="button" role="tab" id={id + chapter.key}
               aria-selected={active === index} aria-controls={id + chapter.key + 'panel'}
@@ -195,7 +242,16 @@ function StudyReader({ record, grouping }: { record: RecordWithStudy; grouping: 
             {chapter.sections.map(section => (
               <StudyChapterBlock key={section} block={blocks[section]} grouping={grouping} introductory={section === 'coreThesis'} />
             ))}
-            {chapter.key === 'lessons' && canQuiz && <LearningCheck flow={flow} />}
+            {chapter.key === 'lessons' && (lesson ? (
+              <StudyExercise lesson={lesson} review={() => openChapter(chapters.findIndex(item => item.key === lesson.chapter), true)} />
+            ) : canQuiz && <LearningCheck flow={flow} />)}
+            {chapters[index + 1] && (
+              <div className={styles.chapterFooter}>
+                <button type="button" className={styles.chapterLink} onClick={() => openChapter(index + 1, true)}>
+                  Next chapter · {chapters[index + 1]!.label} <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            )}
           </div>
         ))}
       </div>

@@ -96,7 +96,7 @@ export function detectCompanyArchetype(sector: string | null | undefined, indust
 }
 
 function caseStudyCacheKey(symbol: string): string {
-  return `case-study:v2:${symbol.toUpperCase()}`;
+  return `case-study:v3:${symbol.toUpperCase()}`;
 }
 
 export class CaseStudyService {

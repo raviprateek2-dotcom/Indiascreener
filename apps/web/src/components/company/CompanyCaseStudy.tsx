@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ErrorState, Skeleton } from '@/components/Primitives';
 import { useAppSettings } from '@/components/Providers';
@@ -9,9 +9,18 @@ import { formatCurrencyCr, formatNumber, type NumberGrouping } from '@/lib/forma
 import type { CaseStudyFigure, CaseStudyMetric } from '@/lib/schemas';
 import styles from './CompanyCaseStudy.module.css';
 
+type RecordWithStudy = Extract<Awaited<ReturnType<typeof api.getCaseStudy>>, { published: true }>['caseStudy'];
+type Block = RecordWithStudy['content']['blocks']['valueChain'];
+type FlowFigure = Extract<CaseStudyFigure, { kind: 'flow' }>;
+
 const basisLabels = { CONSOLIDATED: 'Consolidated', STANDALONE: 'Standalone' };
 const periodLabels = { FY: 'Full year', TTM: 'Trailing 12 months', QTR: 'Quarterly', MULTI_YEAR: 'Multi-year' };
-const blockOrder = ['coreThesis', 'valueChain', 'unitEconomics', 'cashEngine', 'competitiveMoat', 'thesisBreakers'] as const;
+const chapters = [
+  { key: 'model', label: 'Business model', sections: ['valueChain', 'coreThesis'] },
+  { key: 'money', label: 'Follow the money', sections: ['cashEngine'] },
+  { key: 'challenges', label: 'Challenges', sections: ['unitEconomics', 'competitiveMoat'] },
+  { key: 'lessons', label: 'Lessons', sections: ['thesisBreakers'] },
+] as const;
 
 function metricValue(metric: CaseStudyMetric, grouping: NumberGrouping) {
   if (metric.value === null) return '—';
@@ -19,7 +28,7 @@ function metricValue(metric: CaseStudyMetric, grouping: NumberGrouping) {
   if (metric.unit === 'INR_CR') return formatCurrencyCr(metric.value, grouping);
   const value = formatNumber(metric.value, grouping);
   if (value === '—') return value;
-  return metric.unit === '%' || metric.unit === 'x' ? value + metric.unit : `${value} ${metric.unit}`;
+  return metric.unit === '%' || metric.unit === 'x' ? value + metric.unit : value + ' ' + metric.unit;
 }
 
 function Metrics({ metrics, grouping }: { metrics: CaseStudyMetric[]; grouping: NumberGrouping }) {
@@ -31,7 +40,7 @@ function Metrics({ metrics, grouping }: { metrics: CaseStudyMetric[]; grouping: 
           <dd className="mono">{metricValue(metric, grouping)}</dd>
           <dd className={styles.provenance}>
             {metric.source} · {periodLabels[metric.fiscalBasis]}
-            {metric.asOfDate ? ` · ${metric.asOfDate}` : ''}
+            {metric.asOfDate ? ' · ' + metric.asOfDate : ''}
           </dd>
           {metric.tooltip && <dd className={styles.provenance}>{metric.tooltip}</dd>}
         </div>
@@ -40,18 +49,36 @@ function Metrics({ metrics, grouping }: { metrics: CaseStudyMetric[]; grouping: 
   );
 }
 
+function FlowExplorer({ figure }: { figure: FlowFigure }) {
+  const [active, setActive] = useState(0);
+  const detailId = useId();
+  const current = figure.entries[active]!;
+  return (
+    <>
+      <ol className={styles.flow}>
+        {figure.entries.map((entry, index) => (
+          <li key={entry.label}>
+            <button type="button" aria-pressed={index === active} aria-controls={detailId} onClick={() => setActive(index)}>
+              <span aria-hidden="true">{index + 1}</span>
+              <strong>{entry.label}</strong>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <div className={styles.flowDetail} id={detailId} aria-live="polite">
+        <strong>{current.label}</strong>
+        <p>{current.detail}</p>
+      </div>
+    </>
+  );
+}
+
 function StudyFigure({ figure, grouping }: { figure: CaseStudyFigure; grouping: NumberGrouping }) {
   const maxValue = figure.kind === 'bars' ? Math.max(...figure.entries.map(entry => entry.value), 1) : 1;
   return (
     <figure className={styles.figure}>
-      <figcaption><strong>{figure.title}</strong><small>{figure.note}</small></figcaption>
-      {figure.kind === 'flow' ? (
-        <ol className={styles.flow}>
-          {figure.entries.map(entry => (
-            <li key={entry.label}><strong>{entry.label}</strong><span>{entry.detail}</span></li>
-          ))}
-        </ol>
-      ) : (
+      <figcaption><strong>{figure.title}</strong></figcaption>
+      {figure.kind === 'flow' ? <FlowExplorer figure={figure} /> : (
         <ul className={styles.bars}>
           {figure.entries.map(entry => (
             <li key={entry.label}>
@@ -69,7 +96,114 @@ function StudyFigure({ figure, grouping }: { figure: CaseStudyFigure; grouping: 
           ))}
         </ul>
       )}
+      <small className={styles.figureNote}>{figure.note}</small>
     </figure>
+  );
+}
+
+function StudyChapterBlock({ block, grouping, introductory = false }: {
+  block: Block; grouping: NumberGrouping; introductory?: boolean;
+}) {
+  return (
+    <div className={styles.block}>
+      <h3>{introductory ? 'Study context' : block.title}</h3>
+      {!introductory && <p className={styles.blockLead}>{block.summary}</p>}
+      <div className={block.figures?.length ? styles.withFigures : undefined}>
+        {block.figures && (
+          <div className={styles.figures}>
+            {block.figures.map(figure => <StudyFigure key={figure.title} figure={figure} grouping={grouping} />)}
+          </div>
+        )}
+        <ul className={styles.points}>{block.bullets.map(bullet => <li key={bullet}>{bullet}</li>)}</ul>
+      </div>
+      {(block.metrics.length > 0 || !!block.sources?.length) && (
+        <details className={styles.evidence}>
+          <summary>Figures and sources</summary>
+          <Metrics metrics={block.metrics} grouping={grouping} />
+          {!!block.sources?.length && (
+            <ul aria-label="Sources" className={styles.sources}>
+              {block.sources.map(source => <li key={source.url}><a href={source.url}>{source.title}</a></li>)}
+            </ul>
+          )}
+        </details>
+      )}
+    </div>
+  );
+}
+
+function LearningCheck({ flow }: { flow: FlowFigure }) {
+  const [selected, setSelected] = useState<string>();
+  const heading = useId();
+  const prompt = useId();
+  const answer = flow.entries[1]!;
+  const options = flow.entries.slice(1, 4).reverse();
+  return (
+    <aside className={styles.check} aria-labelledby={heading}>
+      <h3 id={heading}>Quick check</h3>
+      <p id={prompt}>Which step comes after “{flow.entries[0]!.label}” in this business flow?</p>
+      <div className={styles.answers} role="group" aria-labelledby={prompt}>
+        {options.map(option => (
+          <button key={option.label} type="button" aria-pressed={selected === option.label}
+            data-result={selected === option.label ? (option.label === answer.label ? 'correct' : 'retry') : undefined}
+            onClick={() => setSelected(option.label)}>
+            {option.label}
+          </button>
+        ))}
+      </div>
+      <p className={styles.feedback} role="status">
+        {selected && (selected === answer.label ? 'Correct. ' + answer.detail : 'Try again. Think about what the company does before it can earn or collect cash.')}
+      </p>
+    </aside>
+  );
+}
+
+function StudyReader({ record, grouping }: { record: RecordWithStudy; grouping: NumberGrouping }) {
+  const [active, setActive] = useState(0);
+  const id = useId();
+  const { blocks, executiveSnapshot, disclaimer } = record.content;
+  const flow = blocks.cashEngine.figures?.find((figure): figure is FlowFigure => figure.kind === 'flow');
+  const canQuiz = flow && flow.entries.length >= 3 && new Set(flow.entries.map(entry => entry.label)).size === flow.entries.length;
+
+  function moveTab(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const last = chapters.length - 1;
+    const next = ({
+      ArrowLeft: index === 0 ? last : index - 1,
+      ArrowRight: index === last ? 0 : index + 1,
+      Home: 0,
+      End: last,
+    } as Record<string, number>)[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    setActive(next);
+    event.currentTarget.closest('[role="tablist"]')?.querySelectorAll('button')[next]?.focus();
+  }
+
+  return (
+    <>
+      <div className={styles.snapshot}>
+        <Metrics metrics={executiveSnapshot} grouping={grouping} />
+      </div>
+      <div className={styles.reader}>
+        <div className={styles.tabs} role="tablist" aria-label="Study chapters">
+          {chapters.map((chapter, index) => (
+            <button key={chapter.key} type="button" role="tab" id={id + chapter.key}
+              aria-selected={active === index} aria-controls={id + chapter.key + 'panel'}
+              tabIndex={active === index ? 0 : -1} onClick={() => setActive(index)}
+              onKeyDown={event => moveTab(event, index)}>{chapter.label}</button>
+          ))}
+        </div>
+        {chapters.map((chapter, index) => (
+          <div key={chapter.key} className={styles.panel} role="tabpanel" tabIndex={0} hidden={active !== index}
+            id={id + chapter.key + 'panel'} aria-labelledby={id + chapter.key}>
+            {chapter.sections.map(section => (
+              <StudyChapterBlock key={section} block={blocks[section]} grouping={grouping} introductory={section === 'coreThesis'} />
+            ))}
+            {chapter.key === 'lessons' && canQuiz && <LearningCheck flow={flow} />}
+          </div>
+        ))}
+      </div>
+      <p className={styles.disclaimer}>{disclaimer}</p>
+    </>
   );
 }
 
@@ -87,53 +221,30 @@ export function CompanyCaseStudy({ symbol }: { symbol: string }) {
   const record = study.data?.published ? study.data.caseStudy : null;
   return (
     <section id="case-study" ref={section} className={styles.section} aria-labelledby="case-study-title">
-      <header className={styles.header}>
-        <h2 id="case-study-title" className="serif-title">Case Study</h2>
+      <header className={record ? styles.cover : styles.header}>
+        <h2 id="case-study-title">Case Study</h2>
         {record && (
-          <p className={styles.meta}>
-            {record.content.briefingThrough ? (
-              <>Business update through <time dateTime={record.content.briefingThrough}>{record.content.briefingThrough}</time> · Annual statements through <time dateTime={record.asOfDate}>{record.asOfDate}</time></>
-            ) : (
-              <>{basisLabels[record.accountingBasis]} · Through <time dateTime={record.asOfDate}>{record.asOfDate}</time> · {record.source}</>
-            )}
-          </p>
+          <>
+            <p className={styles.companyName}>{record.companyName}</p>
+            <p className={styles.lead}>{record.content.blocks.coreThesis.summary}</p>
+            <p className={styles.meta}>
+              {record.content.briefingThrough ? (
+                <>Business update through <time dateTime={record.content.briefingThrough}>{record.content.briefingThrough}</time> · Annual statements through <time dateTime={record.asOfDate}>{record.asOfDate}</time></>
+              ) : (
+                <>{basisLabels[record.accountingBasis]} · Through <time dateTime={record.asOfDate}>{record.asOfDate}</time> · {record.source}</>
+              )}
+            </p>
+          </>
         )}
       </header>
       {record ? (
-        <>
-          {record.content.analysisVersion === 2 && <p>{record.content.blocks.coreThesis.summary}</p>}
-          <Metrics metrics={record.content.executiveSnapshot} grouping={grouping} />
-          <div className={styles.blocks}>
-            {blockOrder.map(id => {
-              const block = record.content.blocks[id];
-              return (
-                <details className={styles.block} key={id} open={id === "valueChain" && block.figures?.length ? true : undefined}>
-                  <summary>{block.title}</summary>
-                  <div className={styles.blockContent}>
-                    {(id !== 'coreThesis' || record.content.analysisVersion !== 2) && <p>{block.summary}</p>}
-                    <ul>{block.bullets.map(bullet => <li key={bullet}>{bullet}</li>)}</ul>
-                    {block.figures?.map(figure => <StudyFigure key={figure.title} figure={figure} grouping={grouping} />)}
-                    <Metrics metrics={block.metrics} grouping={grouping} />
-                    {block.sources && block.sources.length > 0 && (
-                      <ul aria-label="Sources">
-                        {block.sources.map(source => (
-                          <li key={source.url}><a href={source.url}>{source.title}</a></li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </details>
-              );
-            })}
-          </div>
-          <p className={styles.disclaimer}>{record.content.disclaimer}</p>
-        </>
+        <StudyReader key={symbol} record={record} grouping={grouping} />
       ) : study.isPending ? (
-        <div aria-label="Loading company case study" role="status"><Skeleton height={76} /></div>
+        <div aria-label="Loading company case study" className={styles.empty} role="status"><Skeleton height={76} /></div>
       ) : study.isError ? (
-        <ErrorState title="Case study unavailable" message="The case study could not be loaded." onRetry={() => void study.refetch()} />
+        <div className={styles.empty}><ErrorState title="Case study unavailable" message="The case study could not be loaded." onRetry={() => void study.refetch()} /></div>
       ) : (
-        <p className={styles.disclaimer}>A case study for {symbol} hasn’t been published yet.</p>
+        <p className={styles.empty}>A case study for {symbol} hasn’t been published yet.</p>
       )}
     </section>
   );

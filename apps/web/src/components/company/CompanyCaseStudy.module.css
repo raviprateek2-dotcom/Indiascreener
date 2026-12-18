@@ -52,7 +52,9 @@
 .empty { margin: 0; padding: var(--study-space); }
 .disclaimer { margin: 0; padding: 0 var(--study-space) var(--study-space); color: var(--muted); font-size: 0.75rem; }
 
-.snapshot { padding: 14px var(--study-space); background: var(--surface); border-bottom: 1px solid var(--border); }
+.snapshot { margin: 0 var(--study-space) 16px; padding: 0 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; }
+.snapshot summary { padding: 10px 0; color: var(--accent); font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+.snapshot .metrics { margin-bottom: 12px; }
 .metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
@@ -110,6 +112,7 @@
 .flow button:focus-visible,
 .answers button:focus-visible,
 .evidence summary:focus-visible,
+.snapshot summary:focus-visible,
 .panel:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;

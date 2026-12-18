@@ -180,9 +180,6 @@ function StudyReader({ record, grouping }: { record: RecordWithStudy; grouping: 
 
   return (
     <>
-      <div className={styles.snapshot}>
-        <Metrics metrics={executiveSnapshot} grouping={grouping} />
-      </div>
       <div className={styles.reader}>
         <div className={styles.tabs} role="tablist" aria-label="Study chapters">
           {chapters.map((chapter, index) => (
@@ -202,6 +199,10 @@ function StudyReader({ record, grouping }: { record: RecordWithStudy; grouping: 
           </div>
         ))}
       </div>
+      <details className={styles.snapshot}>
+        <summary>Financial snapshot</summary>
+        <Metrics metrics={executiveSnapshot} grouping={grouping} />
+      </details>
       <p className={styles.disclaimer}>{disclaimer}</p>
     </>
   );

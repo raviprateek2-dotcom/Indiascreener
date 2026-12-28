@@ -7,20 +7,6 @@ const LinkBody = z.object({
   subject: z.string().regex(/^user_[A-Za-z0-9]+$/),
 });
 
-async function ensureOAuthLinksTable() {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS mcp_oauth_links (
-      id SERIAL PRIMARY KEY,
-      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      issuer TEXT NOT NULL,
-      subject TEXT NOT NULL,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      revoked_at TIMESTAMPTZ,
-      UNIQUE (issuer, subject)
-    )
-  `);
-}
-
 export const mcpOAuthLinksRouter = Router();
 
 mcpOAuthLinksRouter.use((req, res, next) => {
@@ -33,7 +19,6 @@ mcpOAuthLinksRouter.use((req, res, next) => {
 
 mcpOAuthLinksRouter.get('/', async (req, res) => {
   try {
-    await ensureOAuthLinksTable();
     const { rows } = await pool.query<{ id: number; issuer: string; subject: string; created_at: string }>(
       `SELECT id, issuer, subject, created_at::text AS created_at
        FROM mcp_oauth_links
@@ -62,7 +47,6 @@ mcpOAuthLinksRouter.post('/link', async (req, res) => {
     return res.status(400).json({ error: 'Provide a valid WorkOS user subject (user_...).' });
   }
   const { subject } = parsed.data;
-  await ensureOAuthLinksTable();
   const existing = await pool.query<{ id: number; user_id: number; revoked_at: string | null }>(
     `SELECT id, user_id, revoked_at::text AS revoked_at FROM mcp_oauth_links WHERE issuer = $1 AND subject = $2`,
     [issuerUrl.origin, subject],
@@ -88,7 +72,6 @@ mcpOAuthLinksRouter.post('/link', async (req, res) => {
 mcpOAuthLinksRouter.delete('/:id', async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1 || id > 2_147_483_647) return res.sendStatus(404);
-  await ensureOAuthLinksTable();
   const updated = await pool.query(
     `UPDATE mcp_oauth_links SET revoked_at = NOW() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL`,
     [id, req.user!.id],

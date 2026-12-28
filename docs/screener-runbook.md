@@ -71,3 +71,7 @@ npm run screener:migrate:down
 - F20: Telegram alerting now exits non-zero unless Telegram confirms acceptance. A configured token/chat and a confirmed delivery drill are still required.
 - E66: the Python pipeline rejects missing/empty/malformed holiday files and uncovered years, verifies a real holiday skip, and independently checks the calendar before publishing. The TS market session classifier similarly treats uncovered or invalid dates as UNKNOWN; keep the exchange calendar current using verified exchange releases. The production holiday rows, if any, still require an approved snapshot-backed cleanup.
 - See [Audit operations and approval gates](screener-audit-operations.md) for live evidence, read-only preflight and deployment boundaries.
+
+### Restricted database role and protected-branch deployment
+
+For existing installations, the additive owner-run runtime schema migration is `npm run screener:migrate:v10`. Fresh initial migrations include the same SQL. See [F88 approval and validation sequence](screener-audit-operations.md#follow-up-f88-restricted-runtime-and-f20f25f91-protected-friendly-workflow) before provisioning production roles or deploying. Do not run schema migrations in a Vercel request. Set separate, scoped non-owner runtime, publisher/maintenance and freshness-watchdog credentials. Migration-owner credentials are reserved for controlled migrations.

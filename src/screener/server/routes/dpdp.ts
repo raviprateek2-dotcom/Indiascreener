@@ -7,48 +7,6 @@ import { logAuditEvent } from '../middleware.js';
 
 export const dpdpRouter = Router();
 
-let userPlatformTablesPromise: Promise<void> | null = null;
-
-async function ensureUserPlatformTables() {
-  if (!userPlatformTablesPromise) {
-    userPlatformTablesPromise = (async () => {
-      await pool.query(`
-        CREATE TABLE IF NOT EXISTS user_notifications (
-          id SERIAL PRIMARY KEY,
-          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-          title TEXT NOT NULL,
-          body TEXT NOT NULL,
-          href TEXT,
-          is_read BOOLEAN NOT NULL DEFAULT FALSE,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        );
-        CREATE TABLE IF NOT EXISTS user_api_keys (
-          id SERIAL PRIMARY KEY,
-          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-          label TEXT NOT NULL,
-          key_prefix TEXT NOT NULL,
-          key_hash TEXT NOT NULL UNIQUE,
-          last_used_at TIMESTAMPTZ,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        );
-        CREATE TABLE IF NOT EXISTS user_preferences (
-          user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-          audience_mode TEXT NOT NULL DEFAULT 'mature_investor',
-          default_capital_inr NUMERIC NOT NULL DEFAULT 500000,
-          risk_per_trade_pct NUMERIC NOT NULL DEFAULT 1.0,
-          max_position_pct NUMERIC NOT NULL DEFAULT 5.0,
-          exit_rules JSONB NOT NULL DEFAULT '{"maxPe":60,"minRoe":5,"maxWeightPct":10,"alertDigest":true}'::jsonb,
-          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        );
-      `);
-    })().catch((err) => {
-      userPlatformTablesPromise = null;
-      throw err;
-    });
-  }
-  return userPlatformTablesPromise;
-}
-
 /**
  * DPDP Act 2023 Compliance - Section 11: Right to Access Information about Personal Data
  * Allows the Data Principal (user) to obtain a structured portable export of all personal data,
@@ -60,7 +18,6 @@ dpdpRouter.get('/export-data', async (req: Request, res: Response) => {
     return res.status(401).json({ error: 'Authentication required to export personal data.' });
   }
 
-  await ensureUserPlatformTables();
 
   const [userRes, watchlistsRes, screensRes, alertsRes, auditRes, prefsRes, apiKeysRes, notifRes] = await Promise.all([
     pool.query(`SELECT id, email, tier, full_name, created_at FROM users WHERE id = $1`, [userId]),
@@ -154,7 +111,6 @@ dpdpRouter.post('/delete-account', async (req: Request, res: Response) => {
 dpdpRouter.get('/notifications', async (req: Request, res: Response) => {
   const userId = req.user?.id;
   if (!userId) return res.status(401).json({ error: 'Authentication required.' });
-  await ensureUserPlatformTables();
   const { rows } = await pool.query(
     `SELECT id, title, body, href, is_read, created_at
      FROM user_notifications
@@ -170,7 +126,6 @@ dpdpRouter.get('/notifications', async (req: Request, res: Response) => {
 dpdpRouter.post('/notifications/read', async (req: Request, res: Response) => {
   const userId = req.user?.id;
   if (!userId) return res.status(401).json({ error: 'Authentication required.' });
-  await ensureUserPlatformTables();
   await pool.query(`UPDATE user_notifications SET is_read = TRUE WHERE user_id = $1 AND is_read = FALSE`, [userId]);
   return res.json({ ok: true });
 });
@@ -178,7 +133,6 @@ dpdpRouter.post('/notifications/read', async (req: Request, res: Response) => {
 dpdpRouter.get('/api-keys', async (req: Request, res: Response) => {
   const userId = req.user?.id;
   if (!userId) return res.status(401).json({ error: 'Authentication required.' });
-  await ensureUserPlatformTables();
   const { rows } = await pool.query(
     `SELECT id, label, key_prefix, last_used_at, created_at
      FROM user_api_keys
@@ -192,7 +146,6 @@ dpdpRouter.get('/api-keys', async (req: Request, res: Response) => {
 dpdpRouter.post('/api-keys', async (req: Request, res: Response) => {
   const userId = req.user?.id;
   if (!userId) return res.status(401).json({ error: 'Authentication required.' });
-  await ensureUserPlatformTables();
   const label = String(req.body?.label || 'Quant API Key').trim().slice(0, 60);
   if (!label) return res.status(400).json({ error: 'Key label is required.' });
 
@@ -222,7 +175,6 @@ dpdpRouter.post('/api-keys', async (req: Request, res: Response) => {
 dpdpRouter.delete('/api-keys/:id', async (req: Request, res: Response) => {
   const userId = req.user?.id;
   if (!userId) return res.status(401).json({ error: 'Authentication required.' });
-  await ensureUserPlatformTables();
   const id = parseInt(String(req.params.id || ''), 10);
   if (!Number.isFinite(id) || id <= 0) return res.status(400).json({ error: 'Invalid key ID.' });
 
@@ -241,7 +193,6 @@ const DEFAULT_EXIT_RULES = { maxPe: 60, minRoe: 5, maxWeightPct: 10, alertDigest
 dpdpRouter.get('/preferences', async (req: Request, res: Response) => {
   const userId = req.user?.id;
   if (!userId) return res.status(401).json({ error: 'Authentication required.' });
-  await ensureUserPlatformTables();
   const { rows } = await pool.query(
     `SELECT audience_mode, default_capital_inr, risk_per_trade_pct, max_position_pct, exit_rules, updated_at
      FROM user_preferences WHERE user_id = $1`,
@@ -261,7 +212,6 @@ dpdpRouter.get('/preferences', async (req: Request, res: Response) => {
 dpdpRouter.put('/preferences', async (req: Request, res: Response) => {
   const userId = req.user?.id;
   if (!userId) return res.status(401).json({ error: 'Authentication required.' });
-  await ensureUserPlatformTables();
 
   const rawMode = String(req.body?.audienceMode || 'mature_investor');
   const audienceMode = ALLOWED_AUDIENCE_MODES.has(rawMode) ? rawMode : 'mature_investor';
@@ -296,7 +246,6 @@ dpdpRouter.put('/preferences', async (req: Request, res: Response) => {
 dpdpRouter.post('/notifications/evaluate-exit-rules', async (req: Request, res: Response) => {
   const userId = req.user?.id;
   if (!userId) return res.status(401).json({ error: 'Authentication required.' });
-  await ensureUserPlatformTables();
 
   const prefRes = await pool.query(`SELECT exit_rules FROM user_preferences WHERE user_id = $1`, [userId]);
   const rules = { ...DEFAULT_EXIT_RULES, ...(prefRes.rows[0]?.exit_rules || {}) };

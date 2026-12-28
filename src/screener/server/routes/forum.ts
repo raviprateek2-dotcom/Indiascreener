@@ -160,15 +160,6 @@ forumRouter.post('/replies/:id/vote', async (req: Request, res: Response) => {
   const id = parseInt(String(req.params.id || ''), 10);
   if (!Number.isFinite(id) || id <= 0) return res.status(400).json({ error: 'Invalid reply ID' });
 
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS forum_reply_votes (
-      id SERIAL PRIMARY KEY,
-      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      reply_id INTEGER NOT NULL REFERENCES forum_replies(id) ON DELETE CASCADE,
-      UNIQUE(user_id, reply_id)
-    )
-  `);
-
   const existing = await pool.query(`SELECT id FROM forum_reply_votes WHERE user_id = $1 AND reply_id = $2`, [userId, id]);
   if (existing.rows.length > 0) {
     await pool.query(`DELETE FROM forum_reply_votes WHERE user_id = $1 AND reply_id = $2`, [userId, id]);

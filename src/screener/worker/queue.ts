@@ -20,35 +20,11 @@ export class PersistentJobQueue {
   private queue: Job[] = [];
   private dlq: Job[] = [];
   private isProcessing = false;
-  private tableReady = false;
 
   constructor() {}
 
-  private async ensureJobsTable(): Promise<void> {
-    if (this.tableReady) return;
-    try {
-      await pool.query(`
-        CREATE TABLE IF NOT EXISTS background_jobs (
-          id VARCHAR(100) PRIMARY KEY,
-          type VARCHAR(50) NOT NULL,
-          payload JSONB NOT NULL DEFAULT '{}'::jsonb,
-          attempts INT NOT NULL DEFAULT 0,
-          max_attempts INT NOT NULL DEFAULT 3,
-          status VARCHAR(20) NOT NULL,
-          error TEXT,
-          created_at BIGINT NOT NULL,
-          updated_at BIGINT NOT NULL
-        );
-      `);
-      this.tableReady = true;
-    } catch {
-      // Non-fatal fallback to in-memory tracking when DB is offline
-    }
-  }
-
   private async persistJob(job: Job, insertOnly = false): Promise<void> {
     try {
-      await this.ensureJobsTable();
       const sql = insertOnly
         ? `INSERT INTO background_jobs (id, type, payload, attempts, max_attempts, status, error, created_at, updated_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)

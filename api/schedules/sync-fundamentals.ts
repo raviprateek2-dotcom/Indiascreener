@@ -33,7 +33,6 @@ export const POST = handleSchedule(metadata => trackScheduledJob(
       }
     }
     const ratiosRefreshed = await refreshMaterializedView().then(() => true, () => false);
-    await pool.query(`VACUUM ANALYZE mv_company_ttm_ratios`).catch(() => {});
     const outcome = failed > 0 && updated === 0 ? 'FAILED' : failed > 0 || !ratiosRefreshed ? 'PARTIAL' : 'SUCCEEDED';
     return {
       outcome,

@@ -114,13 +114,6 @@ feedRouter.post('/digest-subscribe', async (req: Request, res: Response) => {
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ error: 'Valid email address is required.' });
   }
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS digest_subscribers (
-      id SERIAL PRIMARY KEY,
-      email TEXT NOT NULL UNIQUE,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
   await pool.query(
     `INSERT INTO digest_subscribers (email) VALUES ($1) ON CONFLICT (email) DO NOTHING`,
     [email],

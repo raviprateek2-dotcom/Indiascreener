@@ -12,25 +12,12 @@ import {
 
 export const watchlistsRouter = Router();
 
-let positionColsEnsured = false;
-async function ensureWatchlistPositionColumns() {
-  if (positionColsEnsured) return;
-  await pool.query(`
-    ALTER TABLE watchlist_items
-      ADD COLUMN IF NOT EXISTS qty NUMERIC,
-      ADD COLUMN IF NOT EXISTS avg_price NUMERIC,
-      ADD COLUMN IF NOT EXISTS source_broker TEXT
-  `);
-  positionColsEnsured = true;
-}
-
 // Get user watchlists with companies (single JOIN query, requires auth)
 watchlistsRouter.get('/', async (req: Request, res: Response) => {
   const userId = req.user?.id;
   if (!userId) {
     return res.status(401).json({ error: 'Authentication required to access watchlists.' });
   }
-  await ensureWatchlistPositionColumns();
 
   const joinedRes = await pool.query(
     `SELECT
@@ -86,7 +73,6 @@ watchlistsRouter.post('/items', async (req: Request, res: Response) => {
   if (!userId) {
     return res.status(401).json({ error: 'Authentication required to modify watchlists.' });
   }
-  await ensureWatchlistPositionColumns();
   const { watchlistId, companySymbol, notes, qty, avgPrice, sourceBroker } = req.body;
 
   if (!companySymbol) {
@@ -154,7 +140,6 @@ watchlistsRouter.post('/import-positions', async (req: Request, res: Response) =
   if (!userId) {
     return res.status(401).json({ error: 'Authentication required to import broker holdings.' });
   }
-  await ensureWatchlistPositionColumns();
 
   const rawPositions = Array.isArray(req.body?.positions) ? req.body.positions.slice(0, 50) : [];
   if (rawPositions.length === 0) {

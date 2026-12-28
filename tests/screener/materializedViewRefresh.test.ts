@@ -22,7 +22,7 @@ describe('materialized-view maintenance budget', () => {
     expect(query.mock.calls).toEqual([
       ['BEGIN'],
       ['SELECT set_config($1, $2, true)', ['statement_timeout', '90000ms']],
-      ['REFRESH MATERIALIZED VIEW CONCURRENTLY mv_company_ttm_ratios'],
+      ['SELECT public.refresh_company_ttm_ratios()'],
       ['COMMIT'],
     ]);
     expect(release).toHaveBeenCalledWith(false);
@@ -49,6 +49,23 @@ describe('materialized-view maintenance budget', () => {
       .mockRejectedValueOnce(new Error('rollback failure'));
     await expect(refreshMaterializedView()).rejects.toThrow('transaction failure');
     expect(release).toHaveBeenCalledWith(true);
+  });
+
+  it('fails closed before borrowing the runtime connection in production without a maintenance login', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('MAINTENANCE_DATABASE_URL', undefined);
+    const connect = vi.spyOn(pool, 'connect');
+    await expect(refreshMaterializedView()).rejects.toThrow(/MAINTENANCE_DATABASE_URL/);
+    expect(connect).not.toHaveBeenCalled();
+  });
+
+  it('rejects an identical production connection string', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('DATABASE_URL', 'postgresql://runtime@example.invalid/db');
+    vi.stubEnv('MAINTENANCE_DATABASE_URL', 'postgresql://runtime@example.invalid/db');
+    const connect = vi.spyOn(pool, 'connect');
+    await expect(refreshMaterializedView()).rejects.toThrow(/separate production login/);
+    expect(connect).not.toHaveBeenCalled();
   });
 
   it.each(['0', '-1', '301000', 'NaN', '1200.5', ''])('rejects invalid timeout %j before borrowing a connection', async (timeout) => {

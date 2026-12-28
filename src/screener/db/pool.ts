@@ -32,6 +32,35 @@ export async function query<T extends pg.QueryResultRow = Record<string, unknown
   return res;
 }
 
+// Keep publication privileges off the normal application login. In production
+// an absent maintenance credential must fail the refresh, never borrow the
+// runtime/owner connection. Development and isolated CI may use their owner.
+let maintenancePool: pg.Pool | undefined;
+function getMaintenancePool(): pg.Pool {
+  const url = process.env.MAINTENANCE_DATABASE_URL?.trim();
+  const production = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
+  if (!url) {
+    if (production) throw new Error('MAINTENANCE_DATABASE_URL is required for production ratio refresh');
+    return pool;
+  }
+  if (production && url === process.env.DATABASE_URL?.trim()) {
+    throw new Error('MAINTENANCE_DATABASE_URL must use a separate production login');
+  }
+  if (!maintenancePool) {
+    maintenancePool = new pg.Pool({
+      connectionString: url,
+      max: 2,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 5_000,
+      statement_timeout: statementTimeout,
+    });
+    maintenancePool.on('error', () => {
+      console.error('[PostgreSQL maintenance pool error]');
+    });
+  }
+  return maintenancePool;
+}
+
 export async function refreshMaterializedView(): Promise<void> {
   // Publication/seed refreshes operate over the full universe, not a single
   // interactive request. Scope a separate bounded budget to this transaction
@@ -40,12 +69,12 @@ export async function refreshMaterializedView(): Promise<void> {
   if (!Number.isInteger(timeout) || timeout < 1000 || timeout > 300000) {
     throw new Error('MATERIALIZED_VIEW_REFRESH_TIMEOUT_MS must be an integer between 1000 and 300000');
   }
-  const client = await pool.connect();
+  const client = await getMaintenancePool().connect();
   let broken = false;
   try {
     await client.query('BEGIN');
     await client.query('SELECT set_config($1, $2, true)', ['statement_timeout', `${timeout}ms`]);
-    await client.query('REFRESH MATERIALIZED VIEW CONCURRENTLY mv_company_ttm_ratios');
+    await client.query('SELECT public.refresh_company_ttm_ratios()');
     await client.query('COMMIT');
   } catch (error) {
     try {

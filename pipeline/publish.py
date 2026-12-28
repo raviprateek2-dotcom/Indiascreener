@@ -8,7 +8,9 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from common import NSE_BHAVCOPY_SOURCE, STAGING_DIR, STATUS_FILE, is_trading_day, now_ist, parse_freshness_yaml, read_json, read_json_with_digest, write_json
+from common import NSE_BHAVCOPY_SOURCE, STAGING_DIR, STATUS_FILE, is_trading_day, parse_freshness_yaml, read_json, read_json_with_digest, write_json
+from check_freshness import check_dataset_freshness
+from freshness_store import read_status_registry
 
 
 def ping_healthcheck(ping_url: str | None) -> None:
@@ -105,31 +107,19 @@ def publish_to_db(db_url: str, records: list[dict[str, Any]], trade_date: str, s
                 """,
                 (trade_date, source, updated),
             )
-            cur.execute("REFRESH MATERIALIZED VIEW CONCURRENTLY mv_company_ttm_ratios")
+            cur.execute("SELECT public.refresh_company_ttm_ratios()")
         conn.commit()
     return updated
 
 
-def build_status_json(trade_date: str, row_count: int, source: str) -> dict[str, Any]:
+def build_status_json(db_url: str) -> dict[str, Any]:
+    status = read_status_registry(db_url)
     freshness = parse_freshness_yaml()
-    now_iso = now_ist().isoformat()
-    existing = read_json(STATUS_FILE) if STATUS_FILE.exists() else {"datasets": {}}
-    datasets = existing.get("datasets", {})
-    configured = freshness.get("datasets") or {}
-    datasets["prices"] = {
-        "source": source,
-        "as_of": trade_date,
-        "last_updated": now_iso,
-        "status": "FRESH",
-        "row_count": row_count,
-        "cadence": configured.get("prices", {}).get("cadence", "daily"),
-    }
-    all_fresh = all(datasets.get(key, {}).get("status") == "FRESH" for key in configured)
-    return {
-        "generated_at": now_iso,
-        "overall_status": "FRESH" if all_fresh else "DELAYED",
-        "datasets": datasets,
-    }
+    ok, _ = check_dataset_freshness(status, freshness)
+    status["overall_status"] = "FRESH" if ok else "DELAYED"
+    for key, entry in status["datasets"].items():
+        entry["cadence"] = freshness.get("datasets", {}).get(key, {}).get("cadence", "unknown")
+    return status
 
 
 def main() -> int:
@@ -177,7 +167,7 @@ def main() -> int:
             return 1
         updated = publish_to_db(db_url, records, trade_date, source)
 
-        status_doc = build_status_json(trade_date, updated, source)
+        status_doc = build_status_json(db_url)
         write_json(STATUS_FILE, status_doc)
         ping_healthcheck(os.getenv("HEALTHCHECK_PING_URL"))
         print(f"[publish] Published {updated} records (as_of={trade_date}) and wrote {STATUS_FILE}")

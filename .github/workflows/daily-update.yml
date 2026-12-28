@@ -11,11 +11,12 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   update:
-    runs-on: ubuntu-latest
+    # A provider-authorized static-egress runner label must be configured.
+    runs-on: ${{ vars.NSE_BHAVCOPY_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -23,6 +24,14 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r pipeline/requirements.txt
+      - name: Require approved market-data runner
+        env:
+          APPROVED_RUNNER_LABEL: ${{ vars.NSE_BHAVCOPY_RUNNER_LABEL }}
+        run: |
+          if [ -z "$APPROVED_RUNNER_LABEL" ]; then
+            echo "Configure a provider-authorized NSE_BHAVCOPY_RUNNER_LABEL before live ingestion."
+            exit 1
+          fi
       - run: python pipeline/ingest.py
         env:
           NSE_BHAVCOPY_LIVE: "1"
@@ -31,15 +40,22 @@ jobs:
         env:
           DB_URL: ${{ secrets.DB_URL }}
           HEALTHCHECK_PING_URL: ${{ secrets.HEALTHCHECK_PING_URL }}
-      - name: Commit updated status.json
+      - name: Detect new publication snapshot
+        id: snapshot
         run: |
-          if [ -n "$(git status --porcelain src/screener/client/status.json)" ]; then
-            git config user.name "rhea-screener-bot"
-            git config user.email "actions@users.noreply.github.com"
-            git add src/screener/client/status.json
-            git commit -m "chore(data): update EOD status.json [skip ci]"
-            git push
+          if git diff --quiet -- src/screener/client/status.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Retain publication snapshot without modifying main
+        if: steps.snapshot.outputs.changed == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: eod-status-${{ github.run_id }}-${{ github.run_attempt }}
+          path: src/screener/client/status.json
+          if-no-files-found: error
+          retention-days: 30
       - if: failure()
         run: python pipeline/alert.py "Daily EOD update FAILED on ${{ github.ref_name }}"
         env:

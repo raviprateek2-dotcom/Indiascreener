@@ -60,22 +60,24 @@ function closeVizDataModal() {
 // ==========================================================================
 async function initFreshnessAndStatus() {
   try {
-    let res = await fetch('/api/v1/status');
-    if (!res.ok) res = await fetch('/status.json');
-    if (!res.ok) return;
+    const res = await fetch('/api/v1/status');
+    if (!res.ok) throw new Error('Live status unavailable');
     globalFreshnessStatus = await res.json();
-    applyFreshnessBadges(globalFreshnessStatus);
-    renderStatusPage(globalFreshnessStatus);
   } catch (e) {
-    console.warn('Status load fallback:', e);
+    // The repository snapshot is archival, not proof of current data.
+    // Do not present its historic FRESH flag as a live status.
+    console.warn('Live freshness unavailable:', e);
+    globalFreshnessStatus = { overall_status: 'UNKNOWN', generated_at: null, datasets: {} };
   }
+  applyFreshnessBadges(globalFreshnessStatus);
+  renderStatusPage(globalFreshnessStatus);
 }
 
 function applyFreshnessBadges(statusDoc) {
   const datasets = statusDoc?.datasets || {};
   const prices = datasets.prices || {};
-  const asOf = prices.as_of || statusDoc?.generated_at?.slice(0, 10) || 'EOD';
-  const isStale = statusDoc?.overall_status && statusDoc.overall_status !== 'FRESH';
+  const asOf = prices.as_of || 'date unavailable';
+  const isStale = statusDoc?.overall_status !== 'FRESH';
 
   const badge = document.getElementById('eodFreshnessBadge');
   if (badge) {
@@ -85,10 +87,7 @@ function applyFreshnessBadges(statusDoc) {
 
   const heroLine = document.getElementById('heroFreshnessLine');
   if (heroLine) {
-    const istStamp = statusDoc?.generated_at
-      ? new Date(statusDoc.generated_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ' IST'
-      : asOf;
-    heroLine.innerText = `Data as of ${istStamp} · End-of-day NSE & BSE filings`;
+    heroLine.innerText = prices.as_of ? `Data as of ${asOf} · End-of-day NSE & BSE filings` : 'Current data date unavailable';
   }
 
   const trustUpdated = document.getElementById('trustLastUpdated');
@@ -121,7 +120,7 @@ function renderStatusPage(statusDoc) {
 
   const isFresh = statusDoc.overall_status === 'FRESH';
   if (summary) {
-    summary.innerText = isFresh ? 'ALL DATASETS FRESH' : 'DATA DELAYED';
+    summary.innerText = isFresh ? 'ALL DATASETS FRESH' : statusDoc.overall_status === 'UNKNOWN' ? 'STATUS UNAVAILABLE' : 'DATA DELAYED';
     summary.className = `status-pill ${isFresh ? 'pill-fresh' : 'pill-delayed'}`;
   }
 

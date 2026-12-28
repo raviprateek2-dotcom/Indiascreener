@@ -96,6 +96,8 @@
     "screener:migrate:v2": "tsx src/screener/db/migrate_v2.ts",
     "screener:migrate:v3": "tsx src/screener/db/migrate_v3_case_studies.ts",
     "screener:migrate:v10": "tsx src/screener/db/migrate_v10_runtime_schema.ts",
+    "screener:migrate:v11": "tsx src/screener/db/migrate_v11_share_precision.ts",
+    "screener:share-backfill": "tsx src/screener/ingestion/shareLedgerBackfill.ts",
     "screener:case-studies:batch": "tsx src/screener/ingestion/caseStudyBatch.ts",
     "screener:seed": "tsx src/screener/db/seed.ts",
     "screener:seed:universe": "tsx src/screener/ingestion/fullUniverse.ts",

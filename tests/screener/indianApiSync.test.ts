@@ -94,6 +94,16 @@ describe('IndianAPI payload parser', () => {
     expect(parsed.annuals[1]!.writableBasis).toBeNull();
   });
 
+  it('does not promote ambiguous balance-sheet or weighted-average shares into the company master', () => {
+    const parsed = parseIndianApiPayload({
+      financials: [{ Type: 'Annual', EndDate: '2026-03-31', stockFinancialMap: { BAL: [
+        { displayName: 'Total Common Shares Outstanding', value: '4000000' },
+        { displayName: 'Diluted Weighted Average Shares', value: '6000000' },
+      ] } }],
+    });
+    expect(parsed).not.toHaveProperty('sharesOutstanding');
+  });
+
   it('validates NSE, BSE-only, and ISIN identity and rejects mismatches', () => {
     expect(() =>
       verifyIndianApiIdentity(

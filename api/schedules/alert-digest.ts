@@ -4,20 +4,6 @@ import { compileFormulaToSQL } from '../../src/screener/formula/compiler.js';
 import { evaluateBroaderAlertsForUser } from '../../src/screener/application/broaderAlerts.js';
 import { trackScheduledJob } from '../../src/screener/analytics/scheduledJob.js';
 
-async function ensureNotificationsTable() {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS user_notifications (
-      id SERIAL PRIMARY KEY,
-      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      title TEXT NOT NULL,
-      body TEXT NOT NULL,
-      href TEXT,
-      is_read BOOLEAN NOT NULL DEFAULT FALSE,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-}
-
 async function sendResendEmail(to: string, subject: string, html: string, idempotencyKey?: string): Promise<boolean> {
   const key = process.env.RESEND_API_KEY;
   if (!key) return false;
@@ -39,8 +25,6 @@ export const POST = handleSchedule(metadata => trackScheduledJob(
   'alert-digest', metadata,
   ['user_notifications'],
   async () => {
-    await ensureNotificationsTable();
-
     const screensRes = await pool.query<{
       id: number;
       user_id: number | null;

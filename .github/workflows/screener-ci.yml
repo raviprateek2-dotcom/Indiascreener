@@ -97,6 +97,7 @@ jobs:
           node --import tsx src/screener/db/migrate_v8_status_runs.ts
           node --import tsx src/screener/db/migrate_v9_mcp_token_expiry.ts
           npm run screener:migrate:v10
+          npm run screener:migrate:v11
           npm run screener:seed
           npm run screener:seed:universe
 

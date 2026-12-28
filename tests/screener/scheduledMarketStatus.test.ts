@@ -36,7 +36,7 @@ describe('market schedule outcomes', () => {
   beforeEach(() => {
     vi.resetModules();
     vi.resetAllMocks();
-    fixtures.query.mockResolvedValue({ rows: [{ started_at: '2026-12-17T13:00:01.000001Z' }] });
+    fixtures.query.mockResolvedValue({ rowCount: 1, rows: [{ started_at: '2026-12-17T13:00:01.000001Z' }] });
     fixtures.syncPrices.mockResolvedValue({ updatedCount: 200, adapter: 'fixture' });
     fixtures.syncNews.mockResolvedValue({ inserted: 0, failedFeeds: 0 });
     fixtures.syncFeeds.mockResolvedValue({ failedFeeds: [], counts: {} });
@@ -66,4 +66,28 @@ describe('market schedule outcomes', () => {
     expect(fixtures.query.mock.calls[3]?.[1]?.[3]).toBe('SUCCEEDED');
     expect(fixtures.query.mock.calls[3]?.[1]?.[6]).toBe('2026-12-17T13:02:01.000002Z');
   });
+  it('fails closed if the start cannot be durably recorded', async () => {
+    const { POST } = await import('../../api/schedules/sync-market.js');
+    fixtures.query.mockRejectedValueOnce(new Error('ledger unavailable'));
+    await expect(POST(marketDispatch())).rejects.toThrow('ledger unavailable');
+    expect(fixtures.syncPrices).not.toHaveBeenCalled();
+  });
+
+  it('acknowledges a duplicate without repeating side effects', async () => {
+    const { POST } = await import('../../api/schedules/sync-market.js');
+    fixtures.query.mockResolvedValueOnce({ rowCount: 0, rows: [] });
+    expect((await POST(marketDispatch())).status).toBe(200);
+    expect(fixtures.query.mock.calls[0]?.[0]).toContain("WHERE scheduler_job_runs.outcome IN ('FAILED', 'PARTIAL')");
+    expect(fixtures.syncPrices).not.toHaveBeenCalled();
+    expect(fixtures.query).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a lost terminal transition instead of acknowledging success', async () => {
+    const { POST } = await import('../../api/schedules/sync-market.js');
+    fixtures.query.mockResolvedValueOnce({ rowCount: 1, rows: [{ started_at: '2026-12-17T13:00:01.000001Z' }] });
+    fixtures.query.mockResolvedValueOnce({ rowCount: 0, rows: [] });
+    await expect(POST(marketDispatch())).rejects.toThrow('no longer the running attempt');
+    expect(fixtures.query).toHaveBeenCalledTimes(2);
+  });
+
 });

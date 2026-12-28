@@ -6,13 +6,14 @@ async function recordJobRunStart(input: {
   executionId: string;
   scheduledFor: Date;
   affectedDatasets: string[];
-}): Promise<string> {
+}): Promise<string | null> {
   const { rows } = await pool.query<{ started_at: string }>(
     `INSERT INTO scheduler_job_runs (job_name, execution_id, trigger_type, scheduled_for, started_at, outcome, affected_datasets)
      VALUES ($1, $2, 'SCHEDULED', $3, clock_timestamp(), 'RUNNING', $4::jsonb)
      ON CONFLICT (job_name, execution_id) DO UPDATE
      SET trigger_type = 'RETRY', started_at = clock_timestamp(), outcome = 'RUNNING',
          finished_at = NULL, duration_ms = NULL, summary = NULL, feed_outcomes = '{}'::jsonb
+     WHERE scheduler_job_runs.outcome IN ('FAILED', 'PARTIAL')
      RETURNING started_at::text`,
     [
       input.jobName,
@@ -22,9 +23,7 @@ async function recordJobRunStart(input: {
     ],
   );
   await invalidateStatusCache();
-  const attempt = rows[0];
-  if (!attempt) throw new Error('Scheduler run was not recorded');
-  return attempt.started_at;
+  return rows[0]?.started_at ?? null;
 }
 
 async function recordJobRunFinish(input: {
@@ -36,7 +35,7 @@ async function recordJobRunFinish(input: {
   summary: string;
   feedOutcomes?: Record<string, string>;
 }): Promise<void> {
-  await pool.query(
+  const result = await pool.query(
     `UPDATE scheduler_job_runs
      SET finished_at = CURRENT_TIMESTAMP,
          duration_ms = $3,
@@ -54,6 +53,7 @@ async function recordJobRunFinish(input: {
       input.startedAt,
     ],
   );
+  if (result.rowCount !== 1) throw new Error('Scheduler attempt is no longer the running attempt');
   await invalidateStatusCache();
 }
 
@@ -71,23 +71,25 @@ export async function trackScheduledJob(
 ): Promise<void> {
   const { executionId, scheduledAt: scheduledFor } = metadata;
   const start = Date.now();
-  const startedAt = await recordJobRunStart({ jobName, executionId, scheduledFor, affectedDatasets }).catch(() => {
-    console.warn('[Vercel Schedule] Could not record start', { jobName, executionId });
-    return null;
-  });
-
+  // A database error must fail the dispatch before it can perform side effects.
+  // Duplicate or still-running occurrences must not overwrite an active/terminal attempt.
+  const startedAt = await recordJobRunStart({ jobName, executionId, scheduledFor, affectedDatasets });
+  if (startedAt === null) {
+    console.info('[Vercel Schedule] Duplicate occurrence ignored', { jobName, executionId });
+    return;
+  }
   const finish = async (result: JobResult) => {
+    await recordJobRunFinish({ jobName, executionId, startedAt, durationMs: Date.now() - start, ...result });
     console.log('[Vercel Schedule] Job finished', { jobName, executionId, outcome: result.outcome });
-    if (startedAt === null) return;
-    await recordJobRunFinish({ jobName, executionId, startedAt, durationMs: Date.now() - start, ...result }).catch(() => {
-      console.warn('[Vercel Schedule] Could not record finish', { jobName, executionId });
-    });
   };
 
+  let result: JobResult;
   try {
-    await finish(await run());
+    result = await run();
   } catch (error) {
+    // Preserve the original execution error but never silently claim terminal evidence.
     await finish({ outcome: 'FAILED', summary: 'Job execution failed. See scheduler logs for details.' });
     throw error;
   }
+  await finish(result);
 }

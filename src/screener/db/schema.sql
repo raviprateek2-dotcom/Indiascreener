@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS companies (
     high_52w NUMERIC(14, 2) NOT NULL,
     low_52w NUMERIC(14, 2) NOT NULL,
     market_cap NUMERIC(18, 2) NOT NULL, -- in ₹ Crores
-    shares_outstanding NUMERIC(18, 2) NOT NULL, -- in Crores
+    shares_outstanding NUMERIC(23, 7) NOT NULL, -- in Crores; exact to one share
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
@@ -767,8 +767,13 @@ CREATE TABLE IF NOT EXISTS commodity_snapshots (
 CREATE TABLE IF NOT EXISTS company_share_history (
   company_id INT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
   as_of_date DATE NOT NULL,
-  shares_outstanding NUMERIC(18, 2) NOT NULL, -- in Crores
+  shares_outstanding NUMERIC(23, 7) NOT NULL, -- in Crores; exact to one share
   source VARCHAR(80) NOT NULL,
+  source_url TEXT,
+  source_sha256 CHAR(64),
+  filing_reference TEXT,
+  reviewed_by TEXT,
+  reviewed_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (company_id, as_of_date)
 );

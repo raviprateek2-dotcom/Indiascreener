@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { PoolClient } from 'pg';
+import pg, { type PoolClient } from 'pg';
+import { randomBytes } from 'node:crypto';
 import { pool } from '../../src/screener/db/pool.js';
 
 const readSql = (file: string) => fs.readFileSync(new URL(`../../src/screener/db/${file}`, import.meta.url), 'utf8');
@@ -88,4 +89,80 @@ describe('F88 owner-only schema and least-privilege ACLs', () => {
       }
     }
   }, 90_000);
+  it('authenticates independent restricted database logins and denies role escalation', async () => {
+    const url = new URL(process.env.DATABASE_URL ?? '');
+    if (!['127.0.0.1','localhost','[::1]'].includes(url.hostname) || url.pathname !== '/rhea_screener') throw new Error('Disposable loopback database required');
+    const roles = ['indiscreener_app','indiscreener_maintenance','indiscreener_watchdog'] as const;
+    const owner = await pool.connect();
+    const clients: pg.Client[] = [];
+    let created = false;
+    try {
+      expect((await owner.query('SELECT count(*)::int AS n FROM pg_roles WHERE rolname=ANY($1::text[])',[roles])).rows[0]?.n).toBe(0);
+      const credentials = roles.map(role => ({ role, password: randomBytes(32).toString('hex') }));
+      await owner.query('BEGIN');
+      try {
+        for (const entry of credentials) {
+          // Static role identifiers and hex-only generated disposable passwords.
+          await owner.query(`CREATE ROLE ${entry.role} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '${entry.password}'`);
+        }
+        await owner.query(readSql('runtime_acl.sql'));
+        await owner.query('COMMIT');
+        created = true;
+      } catch (error) {
+        await owner.query('ROLLBACK');
+        throw error;
+      }
+      const [app, maintenance, watchdog] = await Promise.all(credentials.map(async entry => {
+        const connection = new URL(url);
+        connection.username = entry.role;
+        connection.password = entry.password;
+        const client = new pg.Client({ connectionString: connection.toString(), connectionTimeoutMillis: 5000 });
+        clients.push(client);
+        await client.connect();
+        const identity = await client.query('SELECT current_user AS current,session_user AS session');
+        expect(identity.rows[0]).toEqual({ current: entry.role, session: entry.role });
+        return client;
+      }));
+      await app!.query('BEGIN');
+      await app!.query("INSERT INTO public.digest_subscribers(email) VALUES ('acl-login@example.invalid')");
+      await expect(app!.query('SET ROLE indiscreener_maintenance')).rejects.toMatchObject({ code: '42501' });
+      await app!.query('ROLLBACK');
+      await expect(app!.query('SELECT public.refresh_company_ttm_ratios()')).rejects.toMatchObject({ code: '42501' });
+      await expect(app!.query('CREATE TABLE public.forbidden_login_ddl(id int)')).rejects.toMatchObject({ code: '42501' });
+      await maintenance!.query("SET statement_timeout='60000ms'");
+      await maintenance!.query('SELECT public.refresh_company_ttm_ratios()');
+      await expect(maintenance!.query('SELECT id FROM public.users LIMIT 1')).rejects.toMatchObject({ code: '42501' });
+      await watchdog!.query('SELECT * FROM public.dataset_freshness LIMIT 1');
+      await expect(watchdog!.query('SELECT id FROM public.users LIMIT 1')).rejects.toMatchObject({ code: '42501' });
+      await expect(watchdog!.query('UPDATE public.dataset_freshness SET status=status')).rejects.toMatchObject({ code: '42501' });
+      const wrong = new URL(url);
+      wrong.username = credentials[0]!.role; wrong.password = randomBytes(32).toString('hex');
+      const deniedLogin = new pg.Client({ connectionString: wrong.toString(), connectionTimeoutMillis: 5000 });
+      try {
+        await expect(deniedLogin.connect()).rejects.toMatchObject({ code: '28P01' });
+      } finally {
+        await deniedLogin.end().catch(() => {});
+      }
+    } finally {
+      await Promise.allSettled(clients.map(c => c.end()));
+      try {
+        if (created) {
+          // The precondition confirmed these roles did not exist. Drop only the
+          // roles generated in the disposable CI database and remove their grants.
+          await owner.query('BEGIN');
+          try {
+            await owner.query('DROP OWNED BY indiscreener_app, indiscreener_maintenance, indiscreener_watchdog');
+            await owner.query('DROP ROLE indiscreener_app, indiscreener_maintenance, indiscreener_watchdog');
+            await owner.query('COMMIT');
+          } catch (error) {
+            await owner.query('ROLLBACK');
+            throw error;
+          }
+        }
+      } finally {
+        owner.release();
+      }
+    }
+  }, 90_000);
+
 });

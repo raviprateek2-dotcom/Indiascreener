@@ -68,7 +68,6 @@ export interface ParsedIndianApiData {
   high52w: number | null;
   low52w: number | null;
   marketCap: number | null;
-  sharesOutstanding: number | null;
   annuals: Array<Record<string, any>>;
   quarterlies: Array<Record<string, any>>;
   shareholding: Array<{
@@ -123,7 +122,6 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
   const high52w = toNum(payload.yearHigh ?? reusable.yhigh);
   const low52w = toNum(payload.yearLow ?? reusable.ylow);
   const marketCap = toNum(reusable.marketCap);
-  let sharesOutstanding: number | null = null;
 
   const annuals: Array<Record<string, any>> = [];
   const quarterlies: Array<Record<string, any>> = [];
@@ -195,10 +193,8 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
       fixedAssets = pickLineItem(bal, [/Property\/Plant\/Equipment/i, /Fixed\s*Assets/i]);
       investments = pickLineItem(bal, [/Long\s*Term\s*Investments/i, /^Investments$/i]);
       totalAssets = pickLineItem(bal, [/^Total\s*Assets$/i]);
-      if (sharesOutstanding === null) {
-        const sh = pickLineItem(bal, [/Total\s*Common\s*Shares\s*Outstanding/i, /Diluted\s*Weighted\s*Average\s*Shares/i]);
-        if (sh !== null && sh > 0) sharesOutstanding = sh;
-      }
+      // Share counts must use the separately reviewed, exact-unit filing ledger.
+      // Weighted-average diluted shares and undocumented financial-map units are not outstanding shares.
       if (totalEquity !== null && totalEquity > (reserves ?? 0)) {
         reserves = Math.round((totalEquity - (equityCapital ?? 0)) * 100) / 100;
       }
@@ -383,7 +379,6 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
     high52w,
     low52w,
     marketCap,
-    sharesOutstanding,
     annuals,
     quarterlies,
     shareholding,
@@ -521,7 +516,6 @@ export async function syncCompanyFromIndianApi(
     (parsed.high52w !== null && parsed.high52w > 0) ||
     (parsed.low52w !== null && parsed.low52w > 0) ||
     (parsed.marketCap !== null && parsed.marketCap > 0) ||
-    (parsed.sharesOutstanding !== null && parsed.sharesOutstanding > 0) ||
     resolvedSector !== company.sector
   ) {
     await pool.query(
@@ -536,7 +530,6 @@ export async function syncCompanyFromIndianApi(
            high_52w = CASE WHEN $9::numeric > 0 THEN GREATEST(high_52w, $9::numeric) ELSE high_52w END,
            low_52w = CASE WHEN $10::numeric > 0 AND (low_52w <= 0 OR $10::numeric < low_52w) THEN $10::numeric ELSE low_52w END,
            market_cap = CASE WHEN $11::numeric > 0 AND (market_cap IS NULL OR market_cap <= 0) THEN $11::numeric ELSE market_cap END,
-           shares_outstanding = CASE WHEN $12::numeric > 0 AND (shares_outstanding IS NULL OR shares_outstanding <= 0) THEN $12::numeric ELSE shares_outstanding END,
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $1`,
       [
@@ -551,7 +544,6 @@ export async function syncCompanyFromIndianApi(
         parsed.high52w,
         parsed.low52w,
         parsed.marketCap,
-        parsed.sharesOutstanding,
       ],
     );
     companyUpdated = true;

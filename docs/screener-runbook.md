@@ -20,6 +20,8 @@ Run migrations in order:
 npm run screener:migrate
 npm run screener:migrate:v2
 npm run screener:migrate:v3
+npm run screener:migrate:v10
+npm run screener:migrate:v11
 npm run screener:seed
 npm run screener:seed:universe
 ```

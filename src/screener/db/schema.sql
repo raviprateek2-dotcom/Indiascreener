@@ -762,3 +762,13 @@ CREATE TABLE IF NOT EXISTS commodity_snapshots (
   source VARCHAR(80) NOT NULL,
   PRIMARY KEY (exchange, contract_symbol, expiry_date)
 );
+
+-- Historical Share-Count Ledger (F53)
+CREATE TABLE IF NOT EXISTS company_share_history (
+  company_id INT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  as_of_date DATE NOT NULL,
+  shares_outstanding NUMERIC(18, 2) NOT NULL, -- in Crores
+  source VARCHAR(80) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (company_id, as_of_date)
+);

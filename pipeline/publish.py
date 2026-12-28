@@ -55,6 +55,7 @@ def publish_to_db(db_url: str, records: list[dict[str, Any]], trade_date: str, s
                     )
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (company_id, date) DO UPDATE SET
+                      open = EXCLUDED.open,
                       close = EXCLUDED.close,
                       high = EXCLUDED.high,
                       low = EXCLUDED.low,

@@ -6,7 +6,7 @@ Repository: Indiascreener (formerly Indiscreener; stable GitHub repository ID 13
 
 ## Executed verification
 
-Local environment used Node v24.24.0 and npm 11.21.3, install scripts disabled for the locked dependency installation, with no configured production database/Redis/AI provider credentials. API-origin overrides pointed at loopback. The local runtime did not provide Docker, PostgreSQL or Redis executables.
+Local environment used Node v24.24.0 and npm 11.21.3, install scripts disabled for the locked dependency installation, with no configured production database/Redis/AI provider credentials. API-origin overrides pointed at loopback. Docker was unavailable; a subsequent isolated TCP-only PostgreSQL 16.16 and Redis 7.4.2 environment was provisioned for the database integration gate.
 
 | Command / check | Result | Evidence boundary |
 | --- | --- | --- |
@@ -21,12 +21,17 @@ Local environment used Node v24.24.0 and npm 11.21.3, install scripts disabled f
 | Vitest auditRemediation.test.ts -t E66 | PASS, 3 tests; 20 filtered out | Mocked DB and non-trading/uncovered-year behavior; not full integration verification |
 | Web npm run typecheck | PASS | Generated tsbuildinfo ignored |
 | Web npm test | PASS, 4 files / 25 tests | Web unit tests |
-| Web npm run build | PASS; Next.js 15.5.31, 26/26 static pages generated | Built against loopback API origin, without a running real backend. Edge runtime static generation warning was non-blocking. |
+| Web npm run build | PASS; Next.js 15.5.31, 26/26 static pages generated | Repeated against the running isolated API after DB/Redis verification. Edge runtime static generation warning was non-blocking. |
 | git diff --check / git diff --cached --check | PASS | Whitespace and tracked cache removal |
-| Docker production image build, migrations down/up/v2/v3, seed, universe, full DB/Redis integration suite | NOT RUN LOCALLY | Disposable PostgreSQL 16 and Redis 7, Docker not present. Extended CI gate configured for the exact remediation branch. |
-| Live/staging API payload, paired identities, load or provider checks | NOT EXECUTED | Requires authorized isolated staging/owner evidence |
+| Initial migration, rollback, re-apply, V2, V3, golden seed, full universe seed | PASS on clean disposable database | The sandbox rejected the tsx CLI Unix socket; the identical migration and seed entrypoints were run directly with `node --import tsx`. Synthetic data stayed local. |
+| Full backend `vitest run --no-file-parallelism tests/screener` | PASS, 25 files / 136 tests | Real PostgreSQL 16.16 and Redis 7.4.2, isolated Redis flushed before suite; includes 9 maintenance-budget unit cases, real HTTP auth, metrics, isolation and concurrency tests. |
+| `node --import tsx scripts/audit/check_web_api_contracts.ts` | PASS, 13/13 serialized local HTTP checks | Actual frontend API client and Zod schemas against an isolated running API. Loopback restriction prevents accidental production use. Added to CI. |
+| Docker production image build | NOT RUN LOCALLY | Docker not present; must pass exact-commit CI. |
+| Cloud staging paired identities, cloud latency/load, device and owner/provider evidence | NOT CERTIFIED BY LOCAL TESTS | Requires authorized isolated staging/owner evidence |
 
 An expanded offline run initially failed one research filing-citation test because its one-shot mock fell through to an actual loopback PostgreSQL lookup. The fixture now supplies deterministic responses for all its entity queries and the same test's citation assertions remain in place. The rerun passed all 64 selected tests. No live data was fetched for this test.
+
+The initial full fixture seed exposed a real defect: a concurrent materialized-view refresh timed out at the interactive API's three-second statement timeout. The refresh now uses a bounded, transaction-local `MATERIALIZED_VIEW_REFRESH_TIMEOUT_MS` (default 60s; supported 1–300s). Commit or rollback restores the pooled connection's original query timeout; a rollback failure discards the connection. The clean rerun completed the full 4,250-company fixture and all 136 tests. The web production build and 13 real HTTP schema checks were subsequently repeated with the isolated API running.
 
 ### Web route bundle evidence (A058–A063 partial only)
 
@@ -38,6 +43,6 @@ F24 source change implemented and verified against the local target: tracked gen
 
 F20 alert failure/redaction hardened, automated offline tests passed; approved feed worker, credentials and delivery trace remain pending. E66 calendar guards implemented and tested, including a missing-year test; avoid adding an upcoming calendar without verified exchange sources. Live holiday cleanup still pending. Python staging fixture is not an official calendar and year presence does not guarantee completeness.
 
-F08/F95 candidates and fenced incident resolution prepared; F88, F52, F89, F90, F91, F25, F54, F48, F96 remain approval/evidence-dependent. See screener-audit-operations.md for details. The 96-finding December report, original 250-area definitions, staging evidence and six owner/external records are still missing; do not infer completion.
+F08/F95 candidates and fenced incident resolution prepared; the fence must use exact database timestamp text, not truncated JavaScript milliseconds. F88 must not rotate the application to a DML-only role until startup/runtime DDL in watchlists, feed subscriptions, DPDP, MCP OAuth links, forum votes and the durable job queue is migrated into owner-run migrations and publication refresh is separated. F52, F89, F90, F91, F25, F54, F48, F96 remain approval/evidence-dependent. See screener-audit-operations.md for details. The 96-finding December report, original 250-area definitions, staging evidence and six owner/external records are still missing; do not infer completion.
 
-Release is **NO-GO** until target CI/full migration and integration gate, authorized production operations, required staging tests and independent approval are complete. No production mutation or deployment was performed for this batch.
+Release is **NO-GO** until target CI (including Docker), authorized production operations, required staging tests and independent approval are complete. Local integration verification passed; it is not release certification. Do not roll these fixtures into any production database.

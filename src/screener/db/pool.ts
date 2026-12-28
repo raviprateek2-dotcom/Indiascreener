@@ -33,7 +33,30 @@ export async function query<T extends pg.QueryResultRow = Record<string, unknown
 }
 
 export async function refreshMaterializedView(): Promise<void> {
-  await pool.query('REFRESH MATERIALIZED VIEW CONCURRENTLY mv_company_ttm_ratios');
+  // Publication/seed refreshes operate over the full universe, not a single
+  // interactive request. Scope a separate bounded budget to this transaction
+  // so the API pool retains its normal 3s query budget on release.
+  const timeout = Number(process.env.MATERIALIZED_VIEW_REFRESH_TIMEOUT_MS ?? '60000');
+  if (!Number.isInteger(timeout) || timeout < 1000 || timeout > 300000) {
+    throw new Error('MATERIALIZED_VIEW_REFRESH_TIMEOUT_MS must be an integer between 1000 and 300000');
+  }
+  const client = await pool.connect();
+  let broken = false;
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT set_config($1, $2, true)', ['statement_timeout', `${timeout}ms`]);
+    await client.query('REFRESH MATERIALIZED VIEW CONCURRENTLY mv_company_ttm_ratios');
+    await client.query('COMMIT');
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      broken = true;
+    }
+    throw error;
+  } finally {
+    client.release(broken);
+  }
 }
 
 export async function checkDatabaseHealth(): Promise<boolean> {

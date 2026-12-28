@@ -144,6 +144,7 @@ jobs:
             sleep 1
           done
           curl --fail --silent http://127.0.0.1:8000/ready >/dev/null
+          node --import tsx scripts/audit/check_web_api_contracts.ts
           npm --prefix apps/web run build
 
       - name: Build Production Docker Image

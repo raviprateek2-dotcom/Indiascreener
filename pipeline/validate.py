@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import argparse
 import sys
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from common import FIXTURES_DIR, STAGING_DIR, read_json, read_json_with_digest, to_decimal, write_json
+from common import FIXTURES_DIR, STAGING_DIR, is_trading_day, read_json, read_json_with_digest, to_decimal, write_json
 
 REQUIRED_RECORD_FIELDS = ("symbol", "close", "prev_close", "volume", "trade_date", "source", "as_of")
 
@@ -19,11 +20,23 @@ def validate_staging(
 ) -> tuple[bool, list[str]]:
     errors: list[str] = []
 
-    if staging_payload.get("status") == "SKIPPED_HOLIDAY":
-        return True, []
-
+    status = staging_payload.get("status")
     records: list[dict[str, Any]] = staging_payload.get("records") or []
     expected_date = str(staging_payload.get("trade_date") or "")
+    try:
+        session = date.fromisoformat(expected_date)
+        if session.isoformat() != expected_date:
+            raise ValueError("Expected ISO trade date (YYYY-MM-DD)")
+        trading_day, reason = is_trading_day(session)
+    except (OSError, ValueError) as exc:
+        return False, [f"Cannot verify exchange session: {exc}"]
+
+    if status == "SKIPPED_HOLIDAY":
+        if trading_day or records:
+            return False, ["Holiday skip must identify a known non-trading day and contain no records"]
+        return True, []
+    if status != "INGESTED" or not trading_day:
+        return False, [f"Expected ingested data for a trading day ({reason})"]
 
     if not records:
         errors.append("No records in staging payload")

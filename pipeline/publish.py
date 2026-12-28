@@ -4,10 +4,11 @@ import argparse
 import os
 import sys
 import urllib.request
+from datetime import date
 from pathlib import Path
 from typing import Any
 
-from common import NSE_BHAVCOPY_SOURCE, STAGING_DIR, STATUS_FILE, now_ist, parse_freshness_yaml, read_json, read_json_with_digest, write_json
+from common import NSE_BHAVCOPY_SOURCE, STAGING_DIR, STATUS_FILE, is_trading_day, now_ist, parse_freshness_yaml, read_json, read_json_with_digest, write_json
 
 
 def ping_healthcheck(ping_url: str | None) -> None:
@@ -150,11 +151,21 @@ def main() -> int:
         status_label = payload.get("status")
         trade_date = str(payload.get("trade_date"))
         records = payload.get("records") or []
+        session = date.fromisoformat(trade_date)
+        if session.isoformat() != trade_date:
+            raise ValueError("Expected ISO trade date (YYYY-MM-DD)")
+        trading_day, reason = is_trading_day(session)
 
         if status_label == "SKIPPED_HOLIDAY":
+            if trading_day or records:
+                raise ValueError("Holiday skip must identify a known non-trading day and contain no records")
             ping_healthcheck(os.getenv("HEALTHCHECK_PING_URL"))
             print(f"[publish] Holiday skipped ({trade_date}); retaining the last published data date.")
             return 0
+
+        if not trading_day:
+            print(f"[publish] BLOCKED: non-trading session ({reason}).", file=sys.stderr)
+            return 1
 
         source = payload.get("source")
         if status_label != "INGESTED" or source != NSE_BHAVCOPY_SOURCE or not records or any(r.get("source") != source for r in records):

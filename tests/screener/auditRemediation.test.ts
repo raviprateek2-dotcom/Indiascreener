@@ -217,6 +217,14 @@ describe('E66: Holiday guard and removal of synthetic flat-bar generation in syn
     expect(querySpy).not.toHaveBeenCalled();
   });
 
+  it('blocks live sync before any DB or feed work for an uncovered calendar year', async () => {
+    vi.stubEnv('MARKET_DATA_PROVIDER', 'nse');
+    const querySpy = vi.spyOn(dbPool.pool, 'query').mockResolvedValue({ rows: [] } as never);
+    await expect(runIngestionSync(undefined, { now: new Date('2030-01-02T13:05:00Z') }))
+      .rejects.toThrow('Exchange calendar unavailable');
+    expect(querySpy).not.toHaveBeenCalled();
+  });
+
   it('excludes missing and holiday ticks instead of synthesizing flat bars', async () => {
     const queries: Array<{ text: string; params: unknown[] | undefined }> = [];
     const poolQuerySpy = vi.spyOn(dbPool.pool, 'query').mockImplementation((async (text: string, params?: unknown[]) => {

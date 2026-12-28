@@ -66,6 +66,12 @@ describe('Agent C: Beneish 8-Component, DuPont & Reverse DCF Analytics', () => {
 });
 
 describe('Agent F & E: Python EOD Pipeline & Failure-Injection Tests', () => {
+  it('passes offline alert and holiday remediation regressions', () => {
+    execFileSync('python', ['-m', 'unittest', 'discover', '-s', 'pipeline/tests', '-v'], {
+      stdio: 'pipe',
+    });
+  });
+
   it('skips exchange holidays cleanly with SKIPPED_HOLIDAY (2026-11-24)', () => {
     const out = execFileSync('python', ['pipeline/ingest.py', '--date', '2026-11-24'], { encoding: 'utf-8' });
     expect(out).toContain('Skipping 2026-11-24');

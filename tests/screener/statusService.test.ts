@@ -106,6 +106,18 @@ describe('StatusService freshness, coverage & F&O ban semantics', () => {
     }
   });
 
+  it('does not claim a current session when the exchange calendar has no coverage', async () => {
+    vi.setSystemTime(new Date('2030-01-02T15:00:00Z'));
+    const { getRichSystemStatus } = await import('../../src/screener/analytics/statusService.js');
+    queryMock.mockImplementation(async (sql: string) => ({
+      rows: sql.includes('MAX(date)::text AS d FROM price_history') ? [{ c: 10, d: '2030-01-02' }] : [],
+    }));
+    const result = await getRichSystemStatus(true);
+    expect(result.datasetsList.find((dataset: { key: string }) => dataset.key === 'price_history'))
+      .toMatchObject({ freshness: 'UNKNOWN' });
+    expect(result.overall_status).not.toBe('FRESH');
+  });
+
   it('uses the monitoring start, actual scheduled slot, and grace period to detect a missed market run', async () => {
     const { getRichSystemStatus } = await import('../../src/screener/analytics/statusService.js');
     let monitoringStartedAt = '2026-12-17T13:01:00Z';

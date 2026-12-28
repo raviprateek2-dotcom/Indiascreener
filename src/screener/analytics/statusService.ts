@@ -1,7 +1,7 @@
 import { pool } from '../db/pool.js';
 import { getAllPricePools } from '../db/pricePool.js';
 import { cache } from '../cache/redis.js';
-import { indiaMarketClock, isKnownNonTradingDay } from '../ingestion/marketCalendar.js';
+import { indiaMarketClock, marketSessionStatus } from '../ingestion/marketCalendar.js';
 
 export type FreshnessState = 'CURRENT' | 'PENDING_PUBLICATION' | 'DELAYED' | 'UNAVAILABLE' | 'UNKNOWN';
 export type CoverageState = 'COMPLETE' | 'PARTIAL' | 'UNKNOWN' | 'NOT_APPLICABLE';
@@ -87,13 +87,15 @@ function daysBetweenDates(a: string, b: string): number {
   return Math.round((tb - ta) / 86_400_000);
 }
 
-function lastTradingDayIst(now: Date): string {
+function lastTradingDayIst(now: Date): string | null {
   const day = new Date(now);
   const clock = indiaMarketClock(day);
   if (clock.minutes < 18 * 60 + 30) day.setUTCDate(day.getUTCDate() - 1);
   while (true) {
-    const { date, weekday } = indiaMarketClock(day);
-    if (!isKnownNonTradingDay(date, weekday)) return date;
+    const { date } = indiaMarketClock(day);
+    const session = marketSessionStatus(date);
+    if (session === 'UNKNOWN') return null;
+    if (session === 'TRADING') return date;
     day.setUTCDate(day.getUTCDate() - 1);
   }
 }
@@ -112,6 +114,7 @@ function evaluateFreshness(
   if (!asOfDate) return { state: 'UNKNOWN', reason: 'No dated observations recorded yet.' };
 
   const targetDate = lastTradingDayIst(now);
+  if (!targetDate) return { state: 'UNKNOWN', reason: 'Exchange calendar does not cover the expected session.' };
   const todayIst = toIstDateString(now);
   const lagDays = daysBetweenDates(asOfDate, targetDate);
 

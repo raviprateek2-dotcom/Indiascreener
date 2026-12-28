@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { MCP_BURST_LIMIT, MCP_BURST_SECONDS, mcpLimits, mcpPeriods } from '../domain/mcpPolicy.js';
 import type { McpPrincipal } from '../domain/mcpPolicy.js';
-import { indiaMarketClock, isKnownNonTradingDay } from '../ingestion/marketCalendar.js';
+import { indiaMarketClock, marketSessionStatus } from '../ingestion/marketCalendar.js';
 import { cache } from './redis.js';
 
 const burstScript = `
@@ -104,7 +104,8 @@ export async function getMcpUsage(principal: McpPrincipal, now = Date.now()) {
 
 export function mcpCacheTtl(now = Date.now()) {
   const market = indiaMarketClock(new Date(now));
-  return market.minutes >= 555 && market.minutes < 930 && !isKnownNonTradingDay(market.date, market.weekday)
+  const session = marketSessionStatus(market.date);
+  return market.minutes >= 555 && market.minutes < 930 && session !== 'NON_TRADING'
     ? 60
     : 900;
 }

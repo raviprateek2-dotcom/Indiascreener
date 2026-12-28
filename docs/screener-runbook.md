@@ -7,9 +7,9 @@ This runbook documents how to run, migrate, seed, and test the **Indiscreener** 
 Start PostgreSQL and Redis (example local ports used in verification: `5433` for Postgres, `6380` for Redis):
 
 ```bash
-export DATABASE_URL="postgresql://sportify_user:SportifySecurePass2026!@127.0.0.1:5433/rhea_screener"
+export DATABASE_URL="postgresql://<disposable-local-user>:<local-password>@127.0.0.1:5433/rhea_screener"
 export REDIS_URL="redis://127.0.0.1:6380"
-export JWT_SECRET="super_secret_jwt_screener_key_2026_sebi_compliant"
+export JWT_SECRET="<unique-local-only-random-secret>"
 ```
 
 ## 2. Schema Migrations & Golden/Universe Seeding
@@ -24,7 +24,7 @@ npm run screener:seed
 npm run screener:seed:universe
 ```
 
-To verify rollback reversibility (`src/screener/db/down.sql`):
+To verify rollback reversibility (`src/screener/db/down.sql`), use a disposable isolated database **only**; never run down migrations against a live database:
 
 ```bash
 npm run screener:migrate:down
@@ -35,6 +35,10 @@ npm run screener:migrate:down
 - **Screener API, Formula, Ingestion & Audit Regression Tests:**
   ```bash
   npx vitest run --no-file-parallelism tests/screener
+  ```
+- **Offline Python pipeline regressions:**
+  ```bash
+  python -m unittest discover -s pipeline/tests -v
   ```
 - **Synthetic UI / Analytics Guard:**
   ```bash
@@ -50,7 +54,8 @@ npm run screener:migrate:down
   cd apps/web
   npm run typecheck
   npm test
-  npm run build
+  # Use a verified isolated API during build/test, not the production default.
+  INDISCREENER_API_ORIGIN=http://127.0.0.1:8000 npm run build
   ```
 
 ## 4. Security & Operational Notes
@@ -59,3 +64,10 @@ npm run screener:migrate:down
 - `/metrics` requires `METRICS_AUTH_TOKEN` (or `SYNC_ADMIN_TOKEN`) via `Authorization: Bearer <token>`.
 - `POST /api/v1/auth/logout` revokes active JWTs in Redis (`jti` / user revocation timestamp).
 - `sync.ts` skips NSE/BSE non-trading holidays via `src/screener/ingestion/marketCalendar.ts` and never synthesizes flat OHLC bars.
+
+## 5. Audit remediation operations
+
+- F24: TypeScript incremental cache files are generated locally and ignored; they are not release artifacts.
+- F20: Telegram alerting now exits non-zero unless Telegram confirms acceptance. A configured token/chat and a confirmed delivery drill are still required.
+- E66: the Python pipeline rejects missing/empty/malformed holiday files and uncovered years, verifies a real holiday skip, and independently checks the calendar before publishing. The TS market session classifier similarly treats uncovered or invalid dates as UNKNOWN; keep the exchange calendar current using verified exchange releases. The production holiday rows, if any, still require an approved snapshot-backed cleanup.
+- See [Audit operations and approval gates](screener-audit-operations.md) for live evidence, read-only preflight and deployment boundaries.

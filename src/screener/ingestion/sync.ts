@@ -4,7 +4,7 @@ import { getPricePool } from '../db/pricePool.js';
 import { cache } from '../cache/redis.js';
 import { jobQueue } from '../worker/queue.js';
 import { getActiveMarketDataAdapter, type MarketTick } from './marketAdapter.js';
-import { indiaMarketClock, isKnownNonTradingDay } from './marketCalendar.js';
+import { indiaMarketClock, marketSessionStatus } from './marketCalendar.js';
 import { syncBulkAndBlockDeals, syncCorporateActions, syncCorporateAnnouncements, syncFinancialResults, syncMarketIndicesAndFiiDii, syncShareholdingPatterns } from './exchangeFeeds.js';
 
 export type { MarketTick };
@@ -19,14 +19,6 @@ interface CompanySyncRow {
   low_52w: string;
 }
 
-function isoDateWeekday(isoDate: string): string | undefined {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
-  if (!match) return undefined;
-  const parsed = new Date(`${isoDate}T12:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) return undefined;
-  return parsed.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' });
-}
-
 export async function runIngestionSync(
   ticks?: MarketTick[],
   options: { batchSize?: number; now?: Date } = {}
@@ -37,9 +29,13 @@ export async function runIngestionSync(
     return { updatedCount: 0, excludedCount: 0, adapter: adapter.name };
   }
   const clock = indiaMarketClock(options.now);
-  if (!ticks && isKnownNonTradingDay(clock.date, clock.weekday)) {
-    console.log(`[Ingestion Sync]: Skipping sync on non-trading day ${clock.date} (${clock.weekday ?? 'holiday'}).`);
-    return { updatedCount: 0, excludedCount: 0, adapter: adapter.name, skippedReason: 'NON_TRADING_DAY' };
+  if (!ticks) {
+    const session = marketSessionStatus(clock.date);
+    if (session === 'UNKNOWN') throw new Error(`Exchange calendar unavailable for ${clock.date}; market sync blocked.`);
+    if (session === 'NON_TRADING') {
+      console.log(`[Ingestion Sync]: Skipping sync on non-trading day ${clock.date} (${clock.weekday ?? 'holiday'}).`);
+      return { updatedCount: 0, excludedCount: 0, adapter: adapter.name, skippedReason: 'NON_TRADING_DAY' };
+    }
   }
   const batchSize = Math.max(1, options.batchSize ?? DEFAULT_BATCH_SIZE);
   console.log(`[Ingestion Sync]: Initiating batched sync via adapter '${adapter.name}'...`);
@@ -83,7 +79,7 @@ export async function runIngestionSync(
         excludedCount++;
         continue;
       }
-      if (isKnownNonTradingDay(tradeDate, isoDateWeekday(tradeDate))) {
+      if (marketSessionStatus(tradeDate) !== 'TRADING') {
         excludedCount++;
         continue;
       }

@@ -1,0 +1,78 @@
+# Indiscreener remaining audit operations — controlled release gate
+
+## Scope and authority
+
+The December remediation branch was created from `bb897291799d2b8c82861d10670a5f94f066d3b7`. Its verified first four commits are `01fad73c0`, `1006b5e1a`, `43ec5dd89` and `90715fa2b`. The repository formerly named Indiscreener redirects to Indiascreener (repository ID 1327519488).
+
+This runbook is not evidence of production remediation. Only committed source changes and isolated tests may be executed without a separate provider/production approval. Existing live data, alerts, secrets, settings, DNS, branch protections and deployments remain unchanged. Never use credentials from a handoff or a committed example; rotate them if they were reused outside disposable development. The original 96-finding report and remediation register must be supplied to reconcile unnamed findings/areas.
+
+## Source remediation and remaining acceptance
+
+| Finding | Source action / condition | Required external acceptance |
+| --- | --- | --- |
+| F24 | Ignore generated `*.tsbuildinfo` and remove the tracked web incremental cache. | Run web typecheck/build on the target checkout; confirm generated cache is ignored and unrelated tracked files are unchanged. |
+| F20 | Alert process exits non-zero for unconfigured/refused/failed delivery and does not echo token-bearing HTTP exception URLs. | Owner provisions an **exchange/data-provider-authorized** feed delivery/worker with approved stable egress. Register a dedicated runner only after checking provider terms and access permission, then configure the runner label, scoped network, secrets and monitoring. No attempt to bypass access controls. Confirm an actual alert in the intended chat. |
+| E66 | Python ingestion, validation and publication now require a valid calendar and covered year for trading sessions; publication independently rejects holiday records. The TypeScript calendar now has explicit TRADING/NON_TRADING/UNKNOWN states; ingestion rejects uncovered sessions, status reports unknown rather than current, and the Docker image includes the calendar. | Verified exchange calendar including upcoming year and special sessions; identify actual bad rows, restore only affected issuer data in a Neon branch, check all downstream recalculations and caches. Verify the packaged calendar in the Docker and staging environments before release. Calendar year presence is not proof of completeness; owner must source the full official session calendar. |
+| F52 | `company_share_history` table present in schema. | Count actual affected issuers, verify authoritative filings/effective dates, units in crores, baseline ledger and market-cap/ratio consistency. |
+| F88 | DB pool requires a production URL; shared pool also refreshes materialized view. | Separate migration, publish/refresh and runtime identities. A DML-only runtime role cannot be assumed to have the privilege needed for refresh. Audit every refresh caller; prove role separation in staging with positive CRUD and negative DDL/grant tests before rotating application secrets. |
+| F90 | No indexes have been dropped. | Provider-supported extension, representative workload including reset timestamps, execution plans, dependencies and reviewed forward migration. |
+| F08/F95 | Scheduler completion is scoped to execution ID, original start timestamp and `RUNNING` state. Status service flags overdue RUNNING attempts. | Inspect candidates using read-only query, verify provider termination and no active/retried attempt, snapshot, individually reconcile only confirmed abandoned rows with incident summary. No blanket age-based UPDATE. |
+| F91/F25 | Do not enable protection without ensuring current workflow compatibility. | Independent review, green required checks for exact HEAD, disabled force pushes. Existing daily-update directly commits status.json; design a protected-compatible status publishing/retrieval flow, test watchdog compatibility before enabling rules. |
+| F89 | No provider backup or HA settings changed. | Owner verifies actual Postgres/Redis service features, costs, sleep setting, backup/PITR retention, approved isolated restore and documented RPO/RTO. |
+| F54 | Mailbox label in legal page is not proof of deliverability. | Owner confirms domain/mail provider, independently verifies MX/SPF/DKIM/DMARC and controlled inbound/outbound delivery. |
+| F48/F96 | No admin users added. | Named secondary administrator, individual MFA, minimum privileges, access review and tested recovery across GitHub, Railway, Vercel and Neon. |
+
+## Read-only database preflight
+
+**Do not run on a live database without authorization to inspect it.** Prefer a verified Neon snapshot/branch and a restricted read-only connection. The following queries do not mutate data; capture redacted results with environment, commit, time and database role. Validate actual schema before using them.
+
+```sql
+BEGIN READ ONLY;
+SELECT current_database(), current_user, current_setting('server_version');
+SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolreplication
+FROM pg_roles WHERE rolname = current_user;
+SELECT has_schema_privilege(current_user, 'public', 'USAGE') AS schema_usage,
+       has_schema_privilege(current_user, 'public', 'CREATE') AS schema_create;
+SELECT count(*) AS holiday_price_rows FROM price_history WHERE date = DATE '2026-12-25';
+SELECT c.id, c.symbol, c.as_of, c.current_price, c.market_cap, c.shares_outstanding
+FROM companies c WHERE c.as_of = DATE '2026-12-25' ORDER BY c.symbol;
+SELECT c.id, c.symbol, c.shares_outstanding, c.market_cap
+FROM companies c WHERE c.shares_outstanding <= 0 AND c.market_cap > 0 ORDER BY c.symbol;
+SELECT to_regclass('public.company_share_history') AS share_ledger,
+       to_regclass('public.scheduler_job_runs') AS scheduler_ledger;
+SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_stat_statements';
+SELECT datname, stats_reset FROM pg_stat_database WHERE datname = current_database();
+SELECT schemaname, relname, indexrelname, idx_scan
+FROM pg_stat_user_indexes ORDER BY idx_scan NULLS FIRST, schemaname, relname, indexrelname;
+ROLLBACK;
+```
+
+If the scheduler ledger exists, identify candidate runs using grace windows from `statusService.ts`. The timestamp is an exact attempt fence; elapsed time alone does **not** prove the provider worker terminated.
+
+```sql
+BEGIN READ ONLY;
+WITH grace(job_name, minutes) AS (
+  VALUES ('daily-market-sync', 45), ('daily-market-article', 30),
+         ('alert-digest', 30), ('weekly-fundamentals-sync', 90)
+)
+SELECT r.id, r.job_name, r.execution_id, r.started_at, r.scheduled_for,
+       r.affected_datasets, r.summary
+FROM scheduler_job_runs r
+JOIN grace g USING (job_name)
+WHERE r.outcome = 'RUNNING'
+  AND r.started_at <= CURRENT_TIMESTAMP - make_interval(mins => g.minutes)
+ORDER BY r.started_at, r.id;
+ROLLBACK;
+```
+
+For an individual confirmed abandoned job, a separately reviewed transaction must use exact `id`, `job_name`, `execution_id`, `started_at` and `outcome = 'RUNNING'` conditions; update finished time, duration, FAILED outcome and incident summary together. Roll back if the affected row count differs from the approved count. Do not revive stale attempts, override completed attempts, or expose secrets in summaries.
+
+## Production approval and rollback
+
+1. Confirm branch identity, exact approved SHA, owner, environment, normal maintenance window and rollback authority. Check provider entitlements, legal/data rights and test-only credentials.
+2. Before DDL/DML, create a new Neon branch/snapshot and record restore point, affected records, condition counts and downstream dependencies. Perform a restore/rollback rehearsal in isolation.
+3. Rehearse verified prior-trading-close reconciliation on affected issuers only. Preserve newer valid sessions. Restore exact price/as-of, source, relevant high/low and market-cap derivatives using verified input, refresh materialized ratios through the authorized identity, and invalidate targeted caches. For share counts, use filings and effective dates; do not infer them from market cap divided by price.
+4. Obtain explicit user approval for each live provider/DB operation, with reviewed transaction/migration, pre/post expected counts and stop conditions. Do not drop an index solely because idx_scan is zero, or run down migrations in production.
+5. Apply a small batch, verify intended records and all unrelated rows, ratios, freshness, scheduler outcomes and HTTP checks. Roll back before commit if verification is wrong; after commit use reviewed compensating repair or restore to isolated branch and reconcile later writes before any cutover.
+6. Run original Part A staging tests, paired-user isolation, live serialized contract checks, multi-model/MCP and cutoff evaluations, route performance/bundle/stress, physical-device UX and commercial evidence collection. Use synthetic test users only and isolate load tests from production. Record required provenance per area. Six external/owner unscored areas cannot be marked pass without original evidence.
+7. Independent reviewer signs off on exact SHA, test logs, all findings/areas and residual risk. No release certification with critical/high gaps or missing mandatory evidence.

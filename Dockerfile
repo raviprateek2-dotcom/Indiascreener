@@ -24,6 +24,8 @@ COPY package*.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm install --no-save tsx
 
 COPY --from=builder /app/src ./src
+# The market calendar is read from disk by the ingestion/status services.
+COPY data/fixtures/holidays.csv ./data/fixtures/holidays.csv
 COPY --from=builder /app/tsconfig*.json ./
 
 # Ensure writable .cache directory for async exports under non-root user

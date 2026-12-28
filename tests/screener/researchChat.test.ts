@@ -177,9 +177,13 @@ describe('Conversational Research Clarification & Filing Citations', () => {
     vi.stubEnv('GROQ_API_KEY', 'test-key');
     vi.stubEnv('INDISCREENER_AI_MODELS', 'openai/gpt-oss-120b');
 
-    vi.spyOn(dbPool, 'queryResearch').mockResolvedValueOnce({
-      rows: [{ symbol: 'TCS', name: 'Tata Consultancy Services Ltd', sector: 'Information Technology', industry: 'IT' }],
-    } as never);
+    // Entity resolution can perform more than one lookup; an offline fixture
+    // must never fall through to an actual database for an unrelated token.
+    vi.spyOn(dbPool, 'queryResearch').mockImplementation((async (_sql: string, params: unknown[] = []) => ({
+      rows: params[0] === 'TCS'
+        ? [{ symbol: 'TCS', name: 'Tata Consultancy Services Ltd', sector: 'Information Technology', industry: 'IT' }]
+        : [],
+    })) as never);
 
     vi.spyOn(researchTools, 'executeMcpTool').mockImplementation(async (tool) => {
       if (tool === 'get_company_snapshot') {

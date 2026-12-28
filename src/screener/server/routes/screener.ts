@@ -4,18 +4,20 @@ import { pool } from '../../db/pool.js';
 import { compileFormulaToSQL } from '../../formula/compiler.js';
 import { METRIC_WHITELIST } from '../../formula/metrics.js';
 import { HNI_COUNTER_GUIDANCE, SCREENER_4Q_PROFILES } from '../../domain/screener4q.js';
-import { isKnownNonTradingDay } from '../../ingestion/marketCalendar.js';
+import { marketSessionStatus } from '../../ingestion/marketCalendar.js';
 import { logAuditEvent } from '../middleware.js';
 
 export const screenerRouter = Router();
 
 function precedingTradingDay(session: string): string | null {
+  if (marketSessionStatus(session) !== 'TRADING') return null;
   const date = new Date(session + 'T12:00:00Z');
   for (let days = 0; days < 10; days++) {
     date.setUTCDate(date.getUTCDate() - 1);
     const iso = date.toISOString().slice(0, 10);
-    const weekday = date.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' });
-    if (!isKnownNonTradingDay(iso, weekday)) return iso;
+    const state = marketSessionStatus(iso);
+    if (state === 'UNKNOWN') return null;
+    if (state === 'TRADING') return iso;
   }
   return null;
 }

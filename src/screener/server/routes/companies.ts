@@ -19,6 +19,7 @@ import { hydrateCompanyPriceHistoryIfNeeded } from '../../ingestion/priceHistory
 import { hydrateCompanyFinancialsIfNeeded } from '../../ingestion/exchangeFeeds.js';
 import { CaseStudyService, EDUCATIONAL_DISCLAIMER } from '../../analytics/caseStudyService.js';
 
+import { indiaMarketClock, marketSessionStatus } from '../../ingestion/marketCalendar.js';
 import { marketAndSectorsRouter } from './marketAndSectors.js';
 
 export const companiesRouter = Router();
@@ -214,19 +215,8 @@ function queryCompanyPriceHistory(companyId: number) {
 }
 
 function isIndianMarketOpenNow(): boolean {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Kolkata',
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(new Date());
-  const weekday = parts.find((p) => p.type === 'weekday')?.value || '';
-  const hour = Number(parts.find((p) => p.type === 'hour')?.value || '0');
-  const minute = Number(parts.find((p) => p.type === 'minute')?.value || '0');
-  if (weekday === 'Sat' || weekday === 'Sun') return false;
-  const mins = hour * 60 + minute;
-  return mins >= 9 * 60 + 15 && mins <= 15 * 60 + 30;
+  const clock = indiaMarketClock();
+  return marketSessionStatus(clock.date) === 'TRADING' && clock.minutes >= 9 * 60 + 15 && clock.minutes <= 15 * 60 + 30;
 }
 
 interface LiveQuoteResult {
@@ -234,9 +224,10 @@ interface LiveQuoteResult {
   price: number | null;
   prevClose: number | null;
   changePct: number | null;
-  available?: boolean;
-  availabilityReason?: string;
-  asOfDate?: string | null;
+  available: boolean;
+  availabilityReason: string;
+  asOfDate: string | null;
+  exchangeTime: string | null;
   marketOpen: boolean;
   marketState: string;
   updatedAt: string;
@@ -244,8 +235,27 @@ interface LiveQuoteResult {
   intradayBars: Array<{ time: number; close: number; volume: number }>;
 }
 
-async function getLiveQuoteForSymbol(rawSymbol: string, marketOpen: boolean): Promise<LiveQuoteResult> {
-  const cacheKey = `live_quote:v1:${rawSymbol}`;
+export async function getDbQuoteFallback(rawSymbol: string, marketOpen: boolean): Promise<LiveQuoteResult> {
+  const dbRes = await pool.query<{ current_price: string | null; as_of: string | null }>(
+    `SELECT current_price, as_of::text AS as_of FROM companies WHERE symbol = $1`,
+    [rawSymbol],
+  );
+  const raw = dbRes.rows[0];
+  const candidate = raw?.current_price != null ? Number(raw.current_price) : NaN;
+  const price = Number.isFinite(candidate) && candidate > 0 ? candidate : null;
+  return {
+    symbol: rawSymbol, price, prevClose: null, changePct: null,
+    available: price !== null,
+    availabilityReason: price !== null ? 'Served from DB EOD fallback' : 'No verified exchange quote available',
+    asOfDate: price !== null ? raw?.as_of ?? null : null, exchangeTime: null,
+    marketOpen, marketState: marketOpen ? 'REGULAR' : 'CLOSED',
+    updatedAt: new Date().toISOString(), source: price !== null ? 'DB EOD Fallback' : 'UNAVAILABLE',
+    intradayBars: [],
+  };
+}
+
+export async function getLiveQuoteForSymbol(rawSymbol: string, marketOpen: boolean): Promise<LiveQuoteResult> {
+  const cacheKey = `live_quote:v2:${rawSymbol}`;
   const cached = (await cache.get(cacheKey)) as LiveQuoteResult | null;
   if (cached) return cached;
 
@@ -258,7 +268,7 @@ async function getLiveQuoteForSymbol(rawSymbol: string, marketOpen: boolean): Pr
     const j = (await r.json()) as {
       chart?: {
         result?: Array<{
-          meta?: { regularMarketPrice?: number; chartPreviousClose?: number; marketState?: string };
+          meta?: { regularMarketPrice?: number; regularMarketTime?: number; chartPreviousClose?: number; marketState?: string };
           timestamp?: number[];
           indicators?: { quote?: Array<{ close?: Array<number | null>; volume?: Array<number | null> }> };
         }>;
@@ -267,7 +277,12 @@ async function getLiveQuoteForSymbol(rawSymbol: string, marketOpen: boolean): Pr
     const res0 = j.chart?.result?.[0];
     if (!res0?.meta?.regularMarketPrice) return null;
     const price = Number(res0.meta.regularMarketPrice);
-    const prevClose = Number(res0.meta.chartPreviousClose || 0) || null;
+    if (!Number.isFinite(price) || price <= 0) return null;
+    const previous = Number(res0.meta.chartPreviousClose);
+    const prevClose = Number.isFinite(previous) && previous > 0 ? previous : null;
+    const exchangeMs = Number(res0.meta.regularMarketTime) * 1000;
+    const exchangeDate = Number.isFinite(exchangeMs) && exchangeMs > 0 && exchangeMs <= Date.now()
+      ? new Date(exchangeMs) : null;
     const ts = res0.timestamp || [];
     const closes = res0.indicators?.quote?.[0]?.close || [];
     const vols = res0.indicators?.quote?.[0]?.volume || [];
@@ -288,6 +303,10 @@ async function getLiveQuoteForSymbol(rawSymbol: string, marketOpen: boolean): Pr
       price: Math.round(price * 100) / 100,
       prevClose: prevClose ? Math.round(prevClose * 100) / 100 : null,
       changePct: prevClose ? Math.round(((price - prevClose) / prevClose) * 10000) / 100 : null,
+      available: true,
+      availabilityReason: exchangeDate ? 'Provider exchange timestamp available' : 'Provider exchange timestamp unreported',
+      asOfDate: exchangeDate ? indiaMarketClock(exchangeDate).date : null,
+      exchangeTime: exchangeDate?.toISOString() ?? null,
       marketOpen,
       marketState: res0.meta.marketState || (marketOpen ? 'REGULAR' : 'CLOSED'),
       updatedAt: new Date().toISOString(),
@@ -299,28 +318,7 @@ async function getLiveQuoteForSymbol(rawSymbol: string, marketOpen: boolean): Pr
   let quote = await fetchYahoo(`${rawSymbol}.NS`).catch(() => null);
   if (!quote) quote = await fetchYahoo(`${rawSymbol}.BO`).catch(() => null);
 
-  if (!quote) {
-    const dbRes = await pool.query<{ current_price: string | null; as_of: string | null }>(
-      `SELECT current_price, as_of::text AS as_of FROM companies WHERE symbol = $1`,
-      [rawSymbol],
-    );
-    const rawDbPrice = dbRes.rows[0]?.current_price != null ? Number(dbRes.rows[0].current_price) : null;
-    const validDbPrice = rawDbPrice !== null && Number.isFinite(rawDbPrice) && rawDbPrice > 0 ? rawDbPrice : null;
-    quote = {
-      symbol: rawSymbol,
-      price: validDbPrice,
-      prevClose: null,
-      changePct: null,
-      available: validDbPrice !== null,
-      availabilityReason: validDbPrice !== null ? 'Served from DB EOD fallback' : 'No verified exchange quote available',
-      asOfDate: dbRes.rows[0]?.as_of ?? null,
-      marketOpen,
-      marketState: marketOpen ? 'REGULAR' : 'CLOSED',
-      updatedAt: new Date().toISOString(),
-      source: validDbPrice !== null ? 'DB EOD Fallback' : 'UNAVAILABLE',
-      intradayBars: [],
-    };
-  }
+  if (!quote) quote = await getDbQuoteFallback(rawSymbol, marketOpen);
 
   await cache.set(cacheKey, quote, marketOpen ? 15 : 300);
   return quote;
@@ -343,15 +341,14 @@ companiesRouter.get('/live-quotes', async (req: Request, res: Response) => {
   }
 
   const results = await Promise.all(symbols.map((sym) => getLiveQuoteForSymbol(sym, marketOpen)));
-  const quotes: Record<string, { price: number | null; prevClose: number | null; changePct: number | null; source: string; available?: boolean; asOfDate?: string | null }> = {};
+  const quotes: Record<string, { price: number | null; prevClose: number | null; changePct: number | null; source: string; available: boolean; availabilityReason: string; asOfDate: string | null; exchangeTime: string | null }> = {};
   for (const q of results) {
     quotes[q.symbol] = {
       price: q.price,
       prevClose: q.prevClose,
       changePct: q.changePct,
       source: q.source,
-      ...(q.available !== undefined ? { available: q.available } : {}),
-      ...(q.asOfDate !== undefined ? { asOfDate: q.asOfDate } : {}),
+      available: q.available, availabilityReason: q.availabilityReason, asOfDate: q.asOfDate, exchangeTime: q.exchangeTime,
     };
   }
 
@@ -390,18 +387,14 @@ companiesRouter.get('/:symbol/stream', async (req: Request, res: Response) => {
   const pushTick = async () => {
     if (closed) return;
     const marketOpen = isIndianMarketOpenNow();
-    const cacheKey = `live_quote:v1:${rawSymbol}`;
+    const cacheKey = `live_quote:v2:${rawSymbol}`;
     const cached = await cache.get(cacheKey);
     if (cached) {
       res.write(`event: quote\ndata: ${JSON.stringify(cached)}\n\n`);
       return;
     }
-    const dbRes = await pool.query<{ current_price: string | null }>(
-      `SELECT current_price FROM companies WHERE symbol = $1`,
-      [rawSymbol],
-    );
-    const price = dbRes.rows[0]?.current_price != null ? Number(dbRes.rows[0].current_price) : 0;
-    res.write(`event: quote\ndata: ${JSON.stringify({ symbol: rawSymbol, price, marketOpen, updatedAt: new Date().toISOString(), source: 'SSE Stream' })}\n\n`);
+    const fallback = await getDbQuoteFallback(rawSymbol, marketOpen);
+    res.write(`event: quote\ndata: ${JSON.stringify(fallback)}\n\n`);
   };
 
   await pushTick();

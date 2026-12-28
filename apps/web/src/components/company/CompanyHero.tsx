@@ -9,7 +9,9 @@ import { buildCsv, formatCurrencyCr, formatNumber } from '@/lib/format';
 import { RESEARCH_PATH } from '@/lib/research-entry';
 
 interface LiveQuoteInfo {
-  price?: number;
+  price?: number | null;
+  asOfDate?: string | null;
+  exchangeTime?: string | null;
   prevClose?: number | null;
   changePct?: number | null;
   marketOpen?: boolean;
@@ -86,7 +88,9 @@ export function CompanyHero({
       ? rawDelta
       : (dayPct !== null && priceNum > 0 ? (priceNum * dayPct) / (100 + dayPct) : null);
   const isUp = (dayPct ?? dayDelta ?? 0) >= 0;
-  const isLiveSession = Boolean(liveQuote?.marketOpen && hasLivePrice);
+  const todayIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const isLiveSession = Boolean(liveQuote?.marketOpen && hasLivePrice && liveQuote.exchangeTime
+    && liveQuote.asOfDate === todayIst && liveQuote.source?.includes('Live Quote'));
   const asOf = String(company.as_of || latestBar?.date || '').slice(0, 10) || 'EOD';
 
   const mcapCr = company.market_cap ? Number(company.market_cap) : null;
@@ -207,11 +211,11 @@ export function CompanyHero({
                 {isUp ? '▲ +' : '▼ '}
                 {Math.abs(dayDelta).toFixed(2)} ({dayPct >= 0 ? '+' : ''}{dayPct.toFixed(2)}%){' '}
                 <span style={{ color: isLiveSession ? 'var(--positive)' : 'var(--muted)' }}>
-                  {isLiveSession ? '● LIVE · 15s' : 'EOD'}
+                  {isLiveSession ? '● QUOTE · 15s' : 'EOD / last available'}
                 </span>
               </div>
             ) : (
-              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>Close as of {asOf}</div>
+              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>Price as of {hasLivePrice ? liveQuote?.asOfDate || 'unreported' : asOf}</div>
             )}
           </div>
 

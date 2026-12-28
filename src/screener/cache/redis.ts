@@ -118,6 +118,7 @@ class CacheService {
         `company:reported-cash-flow:${sym}:consolidated`,
         `company:reported-cash-flow:${sym}:standalone`,
         `live_quote:v1:${sym}`,
+        `live_quote:v2:${sym}`,
         `case_study:v1:${sym}`,
         `case_study:v2:${sym}`,
       );

@@ -11,7 +11,7 @@ export const POST = handleSchedule(metadata => trackScheduledJob(
     const result = await runIngestionSync();
     if (result.skippedReason === 'NON_TRADING_DAY') {
       return {
-        outcome: 'SUCCEEDED',
+        outcome: 'SKIPPED',
         summary: `Skipped market sync on non-trading day (${result.adapter}); no price bars written.`,
         feedOutcomes: { equities: 'SKIPPED', news: 'SKIPPED', phaseD: 'SKIPPED' },
       };
@@ -35,12 +35,13 @@ export const POST = handleSchedule(metadata => trackScheduledJob(
     const failedFeeds = phaseD.status === 'fulfilled' ? phaseD.value.failedFeeds : [];
     const counts = phaseD.status === 'fulfilled' ? JSON.stringify(phaseD.value.counts) : 'unavailable';
     const newsCount = news.status === 'fulfilled' ? news.value.inserted : 'unavailable';
-    const allFeedsSucceeded = syncFailedFeeds.length === 0 && newsOutcome === 'SUCCEEDED' && phaseDOutcome === 'SUCCEEDED';
+    const equitiesSucceeded = syncFailedFeeds.length === 0 && !result.coverageIncomplete && !(result.excludedCount > 0);
+    const allFeedsSucceeded = equitiesSucceeded && newsOutcome === 'SUCCEEDED' && phaseDOutcome === 'SUCCEEDED';
     return {
       outcome: allFeedsSucceeded ? 'SUCCEEDED' : 'PARTIAL',
-      summary: `Synced ${result.updatedCount} companies (${result.adapter}${syncFailedFeeds.length ? `, failed: ${syncFailedFeeds.join(', ')}` : ''}); news: ${newsOutcome} (${newsCount} inserted); phase D: ${phaseDOutcome}${failedFeeds.length ? ` (${failedFeeds.join(', ')})` : ''}; counts: ${counts}.`,
+      summary: `Synced ${result.updatedCount} companies (excluded=${result.excludedCount ?? 0}; ${result.adapter}${syncFailedFeeds.length ? `, failed: ${syncFailedFeeds.join(', ')}` : ''}); news: ${newsOutcome} (${newsCount} inserted); phase D: ${phaseDOutcome}${failedFeeds.length ? ` (${failedFeeds.join(', ')})` : ''}; counts: ${counts}.`,
       feedOutcomes: {
-        equities: syncFailedFeeds.length === 0 ? 'SUCCEEDED' : 'PARTIAL',
+        equities: equitiesSucceeded ? 'SUCCEEDED' : 'PARTIAL',
         news: newsOutcome,
         phaseD: phaseDOutcome,
         ...Object.fromEntries([...syncFailedFeeds, ...failedFeeds].map(feed => [feed, 'FAILED'])),

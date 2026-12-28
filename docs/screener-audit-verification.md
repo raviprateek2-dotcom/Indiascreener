@@ -58,3 +58,7 @@ Release is **NO-GO** until target CI (including Docker), authorized production o
 - F52 source inventory is not an authoritative filing. In addition, current and ledger share columns store crores at NUMERIC(18,2); exact integer share counts require a reviewed precision/data migration rather than silently rounding an issuer below the retained granularity. Do not infer missing shares from market cap or unsupported face-value assumptions.
 
 The source runbook is not the production incident log; consult the separate private evidence register for approved production actions, retained recovery points and latest counts. Remaining provider operations still require explicit approval and environment-matched verification.
+
+## 28 Dec 2026 follow-up — strict feeds and quote provenance
+
+On a clean disposable PostgreSQL 16.16 / Redis 7.4.2 pair, the migration/rollback/reapply and V2, V3, provenance, V8–V11, golden seed and full universe seed again passed. Backend Vitest: **175/175 tests, 29 suites**, including 20 strict provider-candle cases, 5 quote availability/provenance cases, scheduler partial/holiday outcomes and the updated audit regression. Root typecheck, quiet screener lint, synthetic guard, 14 Python tests and diff check passed. Web typecheck, **25/25 tests**, production build and **13/13** actual isolated serialized HTTP contracts passed. Live provider candles, historical corrections, staging, cross-store shard consistency, UI device observations and production cutover are not certified by this local gate.

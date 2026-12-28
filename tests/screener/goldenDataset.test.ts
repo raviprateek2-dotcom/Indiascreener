@@ -196,7 +196,7 @@ describe('Multi-Year Valuation & Market Adapter Validation', () => {
     expect(localTicks.length).toBe(2);
 
     const feed = new CsvJsonFeedAdapter([
-      { symbol: 'tcs', priceDeltaPercent: 1.25, volume: 2000000, deliveryPercent: 52.4 }
+      { symbol: 'tcs', priceDeltaPercent: 1.25, volume: 2000000, deliveryPercent: 52.4, tradeDate: '2026-12-24', exactOpen: 100, exactHigh: 103, exactLow: 99, exactClose: 101.25 }
     ]);
     const parsed = await feed.fetchDailyTicks(['TCS']);
     expect(parsed[0]?.symbol).toBe('TCS');

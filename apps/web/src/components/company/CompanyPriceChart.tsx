@@ -95,7 +95,7 @@ export function CompanyPriceChart({
   source: string;
   asOf: string;
   liveQuote?: {
-    price?: number;
+    price?: number | null;
     marketOpen?: boolean;
     updatedAt?: string;
     source?: string;
@@ -137,29 +137,10 @@ export function CompanyPriceChart({
         deliveryPct: dp !== null && Number.isFinite(dp) && dp > 0 ? dp : null,
       });
     }
-    const sorted = Array.from(byDate.values()).sort((a, b) => a.time.localeCompare(b.time));
-    if (liveQuote?.price && liveQuote.price > 0) {
-      const todayIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-      const livePx = Number(liveQuote.price);
-      const last = sorted[sorted.length - 1];
-      if (last && last.time === todayIst) {
-        last.close = livePx;
-        last.high = Math.max(last.high, livePx);
-        last.low = Math.min(last.low, livePx);
-      } else if (!last || todayIst > last.time) {
-        sorted.push({
-          time: todayIst,
-          open: last ? last.close : livePx,
-          high: livePx,
-          low: livePx,
-          close: livePx,
-          volume: 0,
-          deliveryPct: null,
-        });
-      }
-    }
-    return sorted;
-  }, [priceHistory, liveQuote]);
+    // Only timestamped historical OHLC belongs in the daily candle series.
+    // A latest quote (especially an EOD fallback) is not an exchange OHLC bar.
+    return Array.from(byDate.values()).sort((a, b) => a.time.localeCompare(b.time));
+  }, [priceHistory]);
 
   const intradayBars = useMemo(() => {
     const raw = liveQuote?.intradayBars || [];

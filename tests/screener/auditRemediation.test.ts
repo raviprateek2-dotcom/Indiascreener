@@ -270,10 +270,15 @@ describe('E66: Holiday guard and removal of synthetic flat-bar generation in syn
         exactLow: 200,
         exactClose: 200,
       },
-    ]);
+    ], { now: new Date('2026-12-24T13:05:00Z') });
 
     expect(res.updatedCount).toBe(1);
     expect(res.excludedCount).toBe(2);
+    expect(res.coverageIncomplete).toBe(true);
+    expect(queries.some(q => q.text.includes('INSERT INTO dataset_freshness'))).toBe(false);
+    expect(queries.find(q => q.text.includes('INSERT INTO ingestion_runs'))?.params?.[1]).toBe('PARTIAL');
+    expect(queries.find(q => q.text.includes('SET current_price'))?.text).toContain('c.as_of <= u.as_of');
+    expect(queries.find(q => q.text.includes('MAX(p.high)'))?.text).toContain('current_master.as_of');
 
     const priceInsert = queries.find((q) => q.text.includes('INSERT INTO price_history'));
     expect(priceInsert).toBeDefined();

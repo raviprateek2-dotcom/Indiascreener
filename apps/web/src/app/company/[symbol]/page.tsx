@@ -55,7 +55,11 @@ export default function CompanyDetailPage() {
       if (!r.ok) return null;
       return r.json() as Promise<{
         symbol: string;
-        price: number;
+        price: number | null;
+        available: boolean;
+        availabilityReason: string;
+        asOfDate: string | null;
+        exchangeTime: string | null;
         prevClose: number | null;
         changePct: number | null;
         marketOpen: boolean;
@@ -74,7 +78,7 @@ export default function CompanyDetailPage() {
     es.addEventListener('quote', (ev) => {
       try {
         const next = JSON.parse((ev as MessageEvent).data);
-        if (next && typeof next.price === 'number' && next.price > 0) {
+        if (next && (next.price === null || (typeof next.price === 'number' && next.price > 0))) {
           queryClient.setQueryData(['company-live-quote', symbol], (prev: Record<string, any> | undefined) => ({
             ...(prev || {}),
             ...next,

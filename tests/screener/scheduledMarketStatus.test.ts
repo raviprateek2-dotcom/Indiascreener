@@ -53,6 +53,22 @@ describe('market schedule outcomes', () => {
     ]);
   });
 
+  it('reports incomplete equity coverage as PARTIAL even when auxiliary feeds succeed', async () => {
+    const { POST } = await import('../../api/schedules/sync-market.js');
+    fixtures.syncPrices.mockResolvedValue({ updatedCount: 200, adapter: 'fixture', excludedCount: 3, coverageIncomplete: true });
+    expect((await POST(marketDispatch())).status).toBe(200);
+    expect(fixtures.query.mock.calls[1]?.[1]?.[3]).toBe('PARTIAL');
+    expect(JSON.parse(fixtures.query.mock.calls[1]?.[1]?.[5]).equities).toBe('PARTIAL');
+  });
+
+  it('records an intentional holiday skip as SKIPPED', async () => {
+    const { POST } = await import('../../api/schedules/sync-market.js');
+    fixtures.syncPrices.mockResolvedValue({ updatedCount: 0, adapter: 'fixture', excludedCount: 0, skippedReason: 'NON_TRADING_DAY' });
+    expect((await POST(marketDispatch())).status).toBe(200);
+    expect(fixtures.query.mock.calls[1]?.[1]?.[3]).toBe('SKIPPED');
+    expect(fixtures.syncNews).not.toHaveBeenCalled();
+  });
+
   it('records an exception and scopes a successful redelivery to its own attempt', async () => {
     const { POST } = await import('../../api/schedules/sync-market.js');
     const failure = new Error('equities fixture failed');

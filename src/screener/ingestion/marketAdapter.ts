@@ -15,6 +15,20 @@ export interface MarketTick {
   exactLow?: number | undefined;
 }
 
+// Reject missing and malformed numeric data instead of coercing blanks/null to zero.
+function finiteNumber(value: unknown): number {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value.trim()))) return NaN;
+  return Number(value);
+}
+
+export function hasExactCandle(tick: MarketTick): boolean {
+  const { exactOpen: o, exactHigh: h, exactLow: l, exactClose: c, volume } = tick;
+  return o !== undefined && h !== undefined && l !== undefined && c !== undefined
+    && [o, h, l, c].every(n => Number.isFinite(n) && n > 0)
+    && h >= Math.max(o, c) && l <= Math.min(o, c)
+    && Number.isSafeInteger(volume) && volume >= 0;
+}
+
 export interface FundamentalStatementInput {
   symbol: string;
   statementType: 'annual' | 'quarterly';
@@ -94,25 +108,33 @@ export class CsvJsonFeedAdapter implements MarketDataAdapter {
     if (!/^[A-Z0-9._-]{1,20}$/.test(symbol)) {
       throw new Error(`Invalid ticker symbol: '${String(rec.symbol)}'`);
     }
-    const delta = Number(rec.priceDeltaPercent);
-    const volume = Number(rec.volume);
-    const delivery = Number(rec.deliveryPercent);
+    const delta = finiteNumber(rec.priceDeltaPercent);
+    const volume = finiteNumber(rec.volume);
+    const delivery = finiteNumber(rec.deliveryPercent);
     if (!Number.isFinite(delta) || delta < -50 || delta > 50) {
       throw new Error(`Invalid priceDeltaPercent for ${symbol}`);
     }
-    if (!Number.isFinite(volume) || volume < 0) {
+    if (!Number.isSafeInteger(volume) || volume < 0) {
       throw new Error(`Invalid volume for ${symbol}`);
     }
     if (!Number.isFinite(delivery) || delivery < 0 || delivery > 100) {
       throw new Error(`Invalid deliveryPercent for ${symbol}`);
     }
-    return {
+    const tick: MarketTick = {
       symbol,
       priceDeltaPercent: delta,
-      volume: Math.round(volume),
+      volume,
       deliveryPercent: delivery,
-      tradeDate: typeof rec.tradeDate === 'string' ? rec.tradeDate : undefined,
+      tradeDate: typeof rec.tradeDate === 'string' ? rec.tradeDate.trim() : undefined,
+      exactOpen: finiteNumber(rec.exactOpen),
+      exactHigh: finiteNumber(rec.exactHigh),
+      exactLow: finiteNumber(rec.exactLow),
+      exactClose: finiteNumber(rec.exactClose),
     };
+    if (!tick.tradeDate || !/^\d{4}-\d{2}-\d{2}$/.test(tick.tradeDate) || !hasExactCandle(tick)) {
+      throw new Error(`Missing or invalid exact daily candle for ${symbol}`);
+    }
+    return tick;
   }
 
   async fetchDailyTicks(symbols: string[]): Promise<MarketTick[]> {
@@ -130,7 +152,7 @@ export class CsvJsonFeedAdapter implements MarketDataAdapter {
 
 /**
  * External HTTP market feed adapter (requires MARKET_DATA_API_URL + MARKET_DATA_API_KEY).
- * Fails gracefully to LocalDeterministicAdapter when credentials are unconfigured.
+ * Rejects missing credentials rather than manufacturing market data.
  */
 export class HttpProviderAdapter implements MarketDataAdapter {
   readonly name = 'EXTERNAL_HTTP_MARKET_FEED';
@@ -143,8 +165,7 @@ export class HttpProviderAdapter implements MarketDataAdapter {
 
   async fetchDailyTicks(symbols: string[]): Promise<MarketTick[]> {
     if (!this.isConfigured()) {
-      console.warn('[MarketDataAdapter]: External API key/URL not configured; falling back to local fixture adapter.');
-      return new LocalDeterministicAdapter().fetchDailyTicks(symbols);
+      throw new Error('HTTP market provider credentials are not configured');
     }
     const res = await fetch(this.apiUrl, {
       method: 'POST',
@@ -189,14 +210,14 @@ function extractCsvFromZipBuffer(zipBuf: Buffer): string {
   return raw.toString('utf-8');
 }
 
-function parseUdiffBhavcopyCsv(
+export function parseUdiffBhavcopyCsv(
   csvText: string,
   wanted: Set<string>,
   allowedSeries: Set<string> | null
 ): MarketTick[] {
   const lines = csvText.split(/\r?\n/).filter((l) => l.trim().length > 0);
-  if (lines.length < 2) return [];
-  const headers = lines[0]!.split(',').map((h) => h.trim());
+  if (lines.length === 0) throw new Error('Empty UDiFF Bhavcopy archive');
+  const headers = lines[0]!.replace(/^\uFEFF/, '').split(',').map((h) => h.trim());
   const idx = (name: string) => headers.indexOf(name);
   const iSym = idx('TckrSymb');
   const iSrs = idx('SctySrs');
@@ -208,32 +229,36 @@ function parseUdiffBhavcopyCsv(
   const iVol = idx('TtlTradgVol');
   const iDate = idx('TradDt');
 
-  if (iSym === -1 || iClose === -1) {
-    throw new Error('Invalid UDiFF Bhavcopy schema: missing required TckrSymb or ClsPric column');
-  }
+  const required = ['TckrSymb', 'OpnPric', 'HghPric', 'LwPric', 'ClsPric', 'TtlTradgVol', 'TradDt', ...(allowedSeries ? ['SctySrs'] : [])];
+  const missing = required.filter(name => headers.filter(h => h === name).length !== 1);
+  if (missing.length > 0) throw new Error(`Invalid UDiFF Bhavcopy schema: missing or duplicate required columns: ${missing.join(', ')}`);
 
   const ticks: MarketTick[] = [];
   for (let r = 1; r < lines.length; r++) {
     const cols = lines[r]!.split(',');
     const series = (cols[iSrs] || '').trim().toUpperCase();
-    if (allowedSeries && series && !allowedSeries.has(series)) continue;
+    if (allowedSeries && !allowedSeries.has(series)) continue;
     const symbol = (cols[iSym] || '').trim().toUpperCase();
     if (!symbol || (wanted.size > 0 && !wanted.has(symbol))) continue;
-    const close = parseFloat(cols[iClose] || '0');
-    const prev = parseFloat(cols[iPrev] || '0');
-    if (!Number.isFinite(close) || close <= 0) continue;
+    const close = finiteNumber(cols[iClose]);
+    const prev = finiteNumber(cols[iPrev]);
     const delta = prev > 0 ? ((close - prev) / prev) * 100 : 0;
-    ticks.push({
+    const tick: MarketTick = {
       symbol,
       priceDeltaPercent: Math.round(delta * 100) / 100,
-      volume: Math.round(parseFloat(cols[iVol] || '0')) || 0,
+      volume: finiteNumber(cols[iVol]),
       deliveryPercent: 0,
-      tradeDate: (cols[iDate] || '').trim() || undefined,
+      tradeDate: (cols[iDate] || '').trim(),
       exactClose: close,
-      exactOpen: parseFloat(cols[iOpen] || String(close)) || close,
-      exactHigh: parseFloat(cols[iHigh] || String(close)) || close,
-      exactLow: parseFloat(cols[iLow] || String(close)) || close,
-    });
+      exactOpen: finiteNumber(cols[iOpen]),
+      exactHigh: finiteNumber(cols[iHigh]),
+      exactLow: finiteNumber(cols[iLow]),
+    };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tick.tradeDate!) || !hasExactCandle(tick)) {
+      // An invalid row is excluded, never repaired into fictional market data.
+      continue;
+    }
+    ticks.push(tick);
   }
   return ticks;
 }
@@ -308,8 +333,10 @@ export class NseBhavcopyAdapter implements MarketDataAdapter {
             break;
           }
         }
-      } catch {
-        // BSE Bhavcopy fallback is non-fatal
+      } catch (err) {
+        if (err instanceof Error && err.message.includes('UDiFF Bhavcopy')) throw err;
+        // A network failure leaves missing symbols; sync reports incomplete coverage.
+        console.warn('[MarketDataAdapter]: BSE fallback failed; coverage incomplete.');
       }
     }
 

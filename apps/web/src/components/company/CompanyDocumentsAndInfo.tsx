@@ -225,9 +225,14 @@ export function CompanyDocumentsAndInfo({
                 <div
                   key={d.id ?? idx}
                   className="doc-row"
-                  style={isRestored ? { borderColor: 'var(--accent)', background: 'var(--accent-soft, rgba(37, 99, 235, 0.06))' } : undefined}
+                  style={{
+                    flexWrap: 'wrap',
+                    gap: 10,
+                    minWidth: 0,
+                    ...(isRestored ? { borderColor: 'var(--accent)', background: 'var(--accent-soft, rgba(37, 99, 235, 0.06))' } : {}),
+                  }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, minWidth: 0, flex: '1 1 220px' }}>
                     <span
                       style={{
                         fontSize: 10,
@@ -254,7 +259,7 @@ export function CompanyDocumentsAndInfo({
                       </div>
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', flexShrink: 0 }}>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', maxWidth: '100%' }}>
                     <Link
                       href={researchHref}
                       className="btn-chip"

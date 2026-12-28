@@ -776,9 +776,12 @@ function isIndianMarketOpenNow(): boolean {
 
 interface LiveQuoteResult {
   symbol: string;
-  price: number;
+  price: number | null;
   prevClose: number | null;
   changePct: number | null;
+  available?: boolean;
+  availabilityReason?: string;
+  asOfDate?: string | null;
   marketOpen: boolean;
   marketState: string;
   updatedAt: string;
@@ -842,20 +845,24 @@ async function getLiveQuoteForSymbol(rawSymbol: string, marketOpen: boolean): Pr
   if (!quote) quote = await fetchYahoo(`${rawSymbol}.BO`).catch(() => null);
 
   if (!quote) {
-    const dbRes = await pool.query<{ current_price: string | null }>(
-      `SELECT current_price FROM companies WHERE symbol = $1`,
+    const dbRes = await pool.query<{ current_price: string | null; as_of: string | null }>(
+      `SELECT current_price, as_of::text AS as_of FROM companies WHERE symbol = $1`,
       [rawSymbol],
     );
-    const dbPrice = dbRes.rows[0]?.current_price != null ? Number(dbRes.rows[0].current_price) : null;
+    const rawDbPrice = dbRes.rows[0]?.current_price != null ? Number(dbRes.rows[0].current_price) : null;
+    const validDbPrice = rawDbPrice !== null && Number.isFinite(rawDbPrice) && rawDbPrice > 0 ? rawDbPrice : null;
     quote = {
       symbol: rawSymbol,
-      price: dbPrice ?? 0,
+      price: validDbPrice,
       prevClose: null,
       changePct: null,
+      available: validDbPrice !== null,
+      availabilityReason: validDbPrice !== null ? 'Served from DB EOD fallback' : 'No verified exchange quote available',
+      asOfDate: dbRes.rows[0]?.as_of ?? null,
       marketOpen,
       marketState: marketOpen ? 'REGULAR' : 'CLOSED',
       updatedAt: new Date().toISOString(),
-      source: 'DB EOD Fallback',
+      source: validDbPrice !== null ? 'DB EOD Fallback' : 'UNAVAILABLE',
       intradayBars: [],
     };
   }
@@ -881,13 +888,15 @@ companiesRouter.get('/live-quotes', async (req: Request, res: Response) => {
   }
 
   const results = await Promise.all(symbols.map((sym) => getLiveQuoteForSymbol(sym, marketOpen)));
-  const quotes: Record<string, { price: number; prevClose: number | null; changePct: number | null; source: string }> = {};
+  const quotes: Record<string, { price: number | null; prevClose: number | null; changePct: number | null; source: string; available?: boolean; asOfDate?: string | null }> = {};
   for (const q of results) {
     quotes[q.symbol] = {
       price: q.price,
       prevClose: q.prevClose,
       changePct: q.changePct,
       source: q.source,
+      ...(q.available !== undefined ? { available: q.available } : {}),
+      ...(q.asOfDate !== undefined ? { asOfDate: q.asOfDate } : {}),
     };
   }
 
@@ -1183,7 +1192,21 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
     ).catch(() => ({ rows: [] })),
   ]);
 
-  const ttmRatios = ratioRes.rows[0] || {};
+  const ttmRatios = reportingType === 'standalone'
+    ? {
+        pe_ratio: null as string | null,
+        price_to_book: null as string | null,
+        book_value: null as string | null,
+        roce: null as string | null,
+        roe: null as string | null,
+        opm_percent: null as string | null,
+        debt_to_equity: null as string | null,
+        eps: null as string | null,
+        dividend_yield: ratioRes.rows[0]?.dividend_yield ?? null,
+        sales_growth_5yr: null as string | null,
+        profit_growth_5yr: null as string | null,
+      }
+    : (ratioRes.rows[0] || {});
 
   // Hydrate 1Y daily OHLCV & quarterly XBRL financials lazily for newly seeded companies
   const [priceHydrated, finHydrated] = process.env.SCREENER_DISABLE_ON_DEMAND_INGESTION === '1'
@@ -1387,23 +1410,64 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
     isFinancialSector,
   });
 
-  // Keep ttmRatios in sync with latest annual/quarterly statements so Key Insights & Fundamentals never drift
-  if (growth.revenue.cagr5Y !== null) {
-    ttmRatios.sales_growth_5yr = growth.revenue.cagr5Y.toFixed(2);
-  }
-  if (growth.netProfit.cagr5Y !== null) {
-    ttmRatios.profit_growth_5yr = growth.netProfit.cagr5Y.toFixed(2);
-  }
-  if (latestAnnual) {
-    if (latestAnnual.opm_percent != null) ttmRatios.opm_percent = String(latestAnnual.opm_percent);
-    const shares = parseFloat(company.shares_outstanding) || 0;
-    const eq = (parseFloat(latestAnnual.equity_capital) || 0) + (parseFloat(latestAnnual.reserves) || 0);
-    if (shares > 0 && eq > 0) {
-      const bv = eq / shares;
-      ttmRatios.book_value = bv.toFixed(2);
-      if (authoritativePrice > 0) ttmRatios.price_to_book = (authoritativePrice / bv).toFixed(2);
-      const np = parseFloat(latestAnnual.net_profit) || 0;
-      if (np !== 0) ttmRatios.roe = ((np / eq) * 100).toFixed(2);
+  // Keep ttmRatios strictly aligned with the requested reportingType (F05 / F37)
+  if (reportingType === 'standalone') {
+    const standaloneQtrs = quartersRes.rows.slice(-4);
+    if (standaloneQtrs.length === 4) {
+      const minD = Date.parse(String(standaloneQtrs[0]?.period_end ?? ''));
+      const maxD = Date.parse(String(standaloneQtrs[3]?.period_end ?? ''));
+      const spanDays = Number.isFinite(minD) && Number.isFinite(maxD) ? (maxD - minD) / 86_400_000 : 0;
+      if (spanDays >= 250 && spanDays <= 300) {
+        const standaloneEps = standaloneQtrs.reduce((acc: number, q: any) => acc + (parseFloat(q.eps) || 0), 0);
+        if (standaloneEps > 0) {
+          ttmRatios.eps = standaloneEps.toFixed(2);
+          if (authoritativePrice > 0) ttmRatios.pe_ratio = (authoritativePrice / standaloneEps).toFixed(2);
+        }
+      }
+    }
+    if (latestAnnual) {
+      if (latestAnnual.opm_percent != null) ttmRatios.opm_percent = String(latestAnnual.opm_percent);
+      const shares = parseFloat(company.shares_outstanding) || 0;
+      const eq = (parseFloat(latestAnnual.equity_capital) || 0) + (parseFloat(latestAnnual.reserves) || 0);
+      const borrowings = parseFloat(latestAnnual.borrowings) || 0;
+      const capEmp = eq + borrowings;
+      const op = parseFloat(latestAnnual.operating_profit) || 0;
+      const dep = parseFloat(latestAnnual.depreciation) || 0;
+      const oi = parseFloat(latestAnnual.other_income) || 0;
+      if (capEmp > 0) ttmRatios.roce = (((op - dep + oi) / capEmp) * 100).toFixed(2);
+      if (eq > 0) {
+        ttmRatios.debt_to_equity = (borrowings / eq).toFixed(2);
+        const np = parseFloat(latestAnnual.net_profit) || 0;
+        ttmRatios.roe = ((np / eq) * 100).toFixed(2);
+        if (shares > 0) {
+          const bv = eq / shares;
+          ttmRatios.book_value = bv.toFixed(2);
+          if (authoritativePrice > 0) ttmRatios.price_to_book = (authoritativePrice / bv).toFixed(2);
+        }
+      }
+    }
+  } else {
+    if (growth.revenue.cagr5Y !== null) {
+      ttmRatios.sales_growth_5yr = growth.revenue.cagr5Y.toFixed(2);
+    }
+    if (growth.netProfit.cagr5Y !== null) {
+      ttmRatios.profit_growth_5yr = growth.netProfit.cagr5Y.toFixed(2);
+    }
+    if (latestAnnual) {
+      if (ttmRatios.opm_percent == null && latestAnnual.opm_percent != null) {
+        ttmRatios.opm_percent = String(latestAnnual.opm_percent);
+      }
+      const shares = parseFloat(company.shares_outstanding) || 0;
+      const eq = (parseFloat(latestAnnual.equity_capital) || 0) + (parseFloat(latestAnnual.reserves) || 0);
+      if (shares > 0 && eq > 0) {
+        const bv = eq / shares;
+        ttmRatios.book_value = bv.toFixed(2);
+        if (authoritativePrice > 0) ttmRatios.price_to_book = (authoritativePrice / bv).toFixed(2);
+        if (ttmRatios.roe == null) {
+          const np = parseFloat(latestAnnual.net_profit) || 0;
+          if (np !== 0) ttmRatios.roe = ((np / eq) * 100).toFixed(2);
+        }
+      }
     }
   }
   if ((ttmRatios.eps === null || ttmRatios.eps === undefined) && authoritativePrice > 0 && parseFloat(ttmRatios.pe_ratio) > 0) {

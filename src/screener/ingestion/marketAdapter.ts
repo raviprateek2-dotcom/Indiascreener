@@ -153,6 +153,7 @@ export class HttpProviderAdapter implements MarketDataAdapter {
         Authorization: `Bearer ${this.apiKey}`,
       },
       body: JSON.stringify({ symbols }),
+      signal: AbortSignal.timeout(12_000),
     });
     if (!res.ok) {
       throw new Error(`Upstream market feed returned HTTP ${res.status}`);
@@ -207,6 +208,10 @@ function parseUdiffBhavcopyCsv(
   const iVol = idx('TtlTradgVol');
   const iDate = idx('TradDt');
 
+  if (iSym === -1 || iClose === -1) {
+    throw new Error('Invalid UDiFF Bhavcopy schema: missing required TckrSymb or ClsPric column');
+  }
+
   const ticks: MarketTick[] = [];
   for (let r = 1; r < lines.length; r++) {
     const cols = lines[r]!.split(',');
@@ -258,6 +263,7 @@ export class NseBhavcopyAdapter implements MarketDataAdapter {
           Accept: '*/*',
           Referer: 'https://www.nseindia.com/all-reports',
         },
+        signal: AbortSignal.timeout(12_000),
       });
       if (res.ok) {
         const buf = Buffer.from(await res.arrayBuffer());
@@ -286,10 +292,18 @@ export class NseBhavcopyAdapter implements MarketDataAdapter {
               Accept: '*/*',
               Referer: 'https://www.bseindia.com/',
             },
+            signal: AbortSignal.timeout(12_000),
           });
           if (bseRes.ok) {
+            const contentType = (bseRes.headers.get('content-type') || '').toLowerCase();
             const bseCsv = await bseRes.text();
+            if (contentType.includes('text/html') || /^\s*</.test(bseCsv)) {
+              continue;
+            }
             const bseTicks = parseUdiffBhavcopyCsv(bseCsv, missing, null);
+            if (bseTicks.length === 0) {
+              continue;
+            }
             nseTicks.push(...bseTicks);
             break;
           }

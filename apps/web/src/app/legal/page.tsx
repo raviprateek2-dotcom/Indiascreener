@@ -29,9 +29,9 @@ export default function LegalPage() {
 
         <Card>
           <Tag>DPDP Act, 2023</Tag>
-          <h2 style={{ fontSize: 16, margin: '8px 0' }}>Privacy Policy &amp; Grievance Officer</h2>
+          <h2 style={{ fontSize: 16, margin: '8px 0' }}>Privacy Policy, Cross-Border Processing &amp; Grievance Officer</h2>
           <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0 }}>
-            We collect minimal personal data (theme/grouping preferences locally; verified email/phone only for accounts). Data principals may export or erase their data under Sections 11–12. Grievance Officer: <a href="mailto:grievance@indiscreener.in">grievance@indiscreener.in</a>.
+            We collect minimal personal data (theme/grouping preferences locally; email/phone only for accounts). Prompts submitted to Research AI may be processed by third-party LLM providers outside India under Section 16 DPDP Act safeguards; avoid entering sensitive personal data in research queries. Data principals may export or erase their data under Sections 11–12. Grievance Officer: <a href="mailto:grievance@indiscreener.in">grievance@indiscreener.in</a>.
           </p>
         </Card>
 

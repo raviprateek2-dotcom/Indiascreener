@@ -46,14 +46,30 @@ describe('System, Market Directory & Company Analysis APIs', () => {
     expect(ready.ready).toBe(true);
     expect(ready.dependencies.postgres).toBe('UP');
 
-    const metricsRes = await fetch(`${baseUrl}/metrics`);
-    expect(metricsRes.status).toBe(200);
-    expect(metricsRes.headers.get('x-request-id')).toMatch(/^req_/);
-    const text = await metricsRes.text();
-    expect(text).toContain('node_process_uptime_seconds');
-    expect(text).toContain('rhea_screener_api_status 1');
-    expect(text).toContain('rhea_screener_http_requests_total');
-    expect(text).toContain('rhea_screener_job_queue_dlq_total');
+    const metricsUnauth = await fetch(`${baseUrl}/metrics`);
+    expect([401, 503]).toContain(metricsUnauth.status);
+
+    process.env.METRICS_AUTH_TOKEN = 'test-metrics-secret-token';
+    try {
+      const metricsBad = await fetch(`${baseUrl}/metrics`, {
+        headers: { Authorization: 'Bearer wrong-token' },
+      });
+      expect(metricsBad.status).toBe(401);
+
+      const metricsRes = await fetch(`${baseUrl}/metrics`, {
+        headers: { Authorization: 'Bearer test-metrics-secret-token' },
+      });
+      expect(metricsRes.status).toBe(200);
+      expect(metricsRes.headers.get('cache-control')).toBe('no-store');
+      expect(metricsRes.headers.get('x-request-id')).toMatch(/^req_/);
+      const text = await metricsRes.text();
+      expect(text).toContain('node_process_uptime_seconds');
+      expect(text).toContain('rhea_screener_api_status 1');
+      expect(text).toContain('rhea_screener_http_requests_total');
+      expect(text).toContain('rhea_screener_job_queue_dlq_total');
+    } finally {
+      delete process.env.METRICS_AUTH_TOKEN;
+    }
   });
 
   it('GET /api/v1/companies/search & directory support filtering and pagination', async () => {

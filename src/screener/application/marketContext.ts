@@ -150,7 +150,8 @@ export async function getMarketContext(options: MarketContextOptions = {}) {
         ).catch(() => ({ rows: [] })),
   ]);
 
-  const archiveComplete = constituentsRes.rows.length > 0
+  const expectedMinConstituents = /NIFTY\s*500/i.test(indexSymbol) ? 500 : /NIFTY\s*50/i.test(indexSymbol) ? 50 : 1;
+  const archiveComplete = constituentsRes.rows.length >= expectedMinConstituents
     ? constituentsRes.rows.every((r: { archive_complete: boolean }) => r.archive_complete)
     : false;
 

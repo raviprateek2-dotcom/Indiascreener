@@ -2,46 +2,51 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import crypto from 'crypto';
 import { pool } from '../../db/pool.js';
+import { deleteUserResearchThreads } from '../../application/researchChat.js';
 import { logAuditEvent } from '../middleware.js';
 
 export const dpdpRouter = Router();
 
+let userPlatformTablesPromise: Promise<void> | null = null;
+
 async function ensureUserPlatformTables() {
-  await Promise.all([
-    pool.query(`
-      CREATE TABLE IF NOT EXISTS user_notifications (
-        id SERIAL PRIMARY KEY,
-        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        title TEXT NOT NULL,
-        body TEXT NOT NULL,
-        href TEXT,
-        is_read BOOLEAN NOT NULL DEFAULT FALSE,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `),
-    pool.query(`
-      CREATE TABLE IF NOT EXISTS user_api_keys (
-        id SERIAL PRIMARY KEY,
-        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        label TEXT NOT NULL,
-        key_prefix TEXT NOT NULL,
-        key_hash TEXT NOT NULL UNIQUE,
-        last_used_at TIMESTAMPTZ,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `),
-    pool.query(`
-      CREATE TABLE IF NOT EXISTS user_preferences (
-        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-        audience_mode TEXT NOT NULL DEFAULT 'mature_investor',
-        default_capital_inr NUMERIC NOT NULL DEFAULT 500000,
-        risk_per_trade_pct NUMERIC NOT NULL DEFAULT 1.0,
-        max_position_pct NUMERIC NOT NULL DEFAULT 5.0,
-        exit_rules JSONB NOT NULL DEFAULT '{"maxPe":60,"minRoe":5,"maxWeightPct":10,"alertDigest":true}'::jsonb,
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `),
-  ]);
+  if (!userPlatformTablesPromise) {
+    userPlatformTablesPromise = (async () => {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS user_notifications (
+          id SERIAL PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          title TEXT NOT NULL,
+          body TEXT NOT NULL,
+          href TEXT,
+          is_read BOOLEAN NOT NULL DEFAULT FALSE,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS user_api_keys (
+          id SERIAL PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          label TEXT NOT NULL,
+          key_prefix TEXT NOT NULL,
+          key_hash TEXT NOT NULL UNIQUE,
+          last_used_at TIMESTAMPTZ,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS user_preferences (
+          user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+          audience_mode TEXT NOT NULL DEFAULT 'mature_investor',
+          default_capital_inr NUMERIC NOT NULL DEFAULT 500000,
+          risk_per_trade_pct NUMERIC NOT NULL DEFAULT 1.0,
+          max_position_pct NUMERIC NOT NULL DEFAULT 5.0,
+          exit_rules JSONB NOT NULL DEFAULT '{"maxPe":60,"minRoe":5,"maxWeightPct":10,"alertDigest":true}'::jsonb,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+    })().catch((err) => {
+      userPlatformTablesPromise = null;
+      throw err;
+    });
+  }
+  return userPlatformTablesPromise;
 }
 
 /**
@@ -55,7 +60,9 @@ dpdpRouter.get('/export-data', async (req: Request, res: Response) => {
     return res.status(401).json({ error: 'Authentication required to export personal data.' });
   }
 
-  const [userRes, watchlistsRes, screensRes, alertsRes, auditRes] = await Promise.all([
+  await ensureUserPlatformTables();
+
+  const [userRes, watchlistsRes, screensRes, alertsRes, auditRes, prefsRes, apiKeysRes, notifRes] = await Promise.all([
     pool.query(`SELECT id, email, tier, full_name, created_at FROM users WHERE id = $1`, [userId]),
     pool.query(
       `SELECT w.id, w.name, wi.company_id, wi.notes, wi.added_at
@@ -76,21 +83,49 @@ dpdpRouter.get('/export-data', async (req: Request, res: Response) => {
        FROM audit_logs
        WHERE user_id = $1
        ORDER BY timestamp DESC
-       LIMIT 100`,
+       LIMIT 1001`,
+      [userId]
+    ),
+    pool.query(
+      `SELECT audience_mode, default_capital_inr, risk_per_trade_pct, max_position_pct, exit_rules, updated_at
+       FROM user_preferences
+       WHERE user_id = $1`,
+      [userId]
+    ),
+    pool.query(
+      `SELECT id, label, key_prefix, last_used_at, created_at
+       FROM user_api_keys
+       WHERE user_id = $1
+       ORDER BY created_at DESC`,
+      [userId]
+    ),
+    pool.query(
+      `SELECT id, title, body, href, is_read, created_at
+       FROM user_notifications
+       WHERE user_id = $1
+       ORDER BY created_at DESC
+       LIMIT 200`,
       [userId]
     ),
   ]);
 
   await logAuditEvent(userId, 'DPDP_DATA_EXPORT_REQUESTED', 'user', userId.toString(), req);
 
+  const auditLogTruncated = auditRes.rows.length > 1000;
+  const recentActivity = auditLogTruncated ? auditRes.rows.slice(0, 1000) : auditRes.rows;
+
   return res.json({
     complianceNotice: 'Data Principal Export generated under Digital Personal Data Protection Act, 2023 (DPDP)',
     exportTimestamp: new Date().toISOString(),
     profile: userRes.rows[0] || null,
+    preferences: prefsRes.rows[0] || null,
+    apiKeys: apiKeysRes.rows,
+    notifications: notifRes.rows,
     watchlists: watchlistsRes.rows,
     savedScreens: screensRes.rows,
     screenAlerts: alertsRes.rows,
-    recentActivity: auditRes.rows,
+    recentActivity,
+    auditLogTruncated,
   });
 });
 
@@ -104,6 +139,7 @@ dpdpRouter.post('/delete-account', async (req: Request, res: Response) => {
     return res.status(401).json({ error: 'Authentication required to exercise DPDP erasure right.' });
   }
 
+  await deleteUserResearchThreads(userId);
   await logAuditEvent(userId, 'DPDP_ACCOUNT_ERASURE_INITIATED', 'user', userId.toString(), req);
 
   // Cascades and deletes watchlists, saved screens, alerts

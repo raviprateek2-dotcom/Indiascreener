@@ -1,16 +1,16 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import fs from 'fs';
+import crypto from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { pool, checkDatabaseHealth } from '../../db/pool.js';
 import { cache } from '../../cache/redis.js';
 import { getHttpTelemetry } from '../middleware.js';
 import { jobQueue } from '../../worker/queue.js';
-import { getRichSystemStatus } from '../../analytics/statusService.js';
+import { getRichSystemStatus, JOB_DEFS } from '../../analytics/statusService.js';
 
 const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+void path.dirname(__filename);
 
 export const systemRouter = Router();
 
@@ -44,8 +44,28 @@ systemRouter.get('/ready', async (_req: Request, res: Response) => {
   });
 });
 
-// Prometheus formatted metrics endpoint
-systemRouter.get('/metrics', (_req: Request, res: Response) => {
+function secureTokenMatch(provided: string, expected: string): boolean {
+  const a = crypto.createHash('sha256').update(provided).digest();
+  const b = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+// Prometheus formatted metrics endpoint (protected by bearer/header token; fails closed)
+systemRouter.get('/metrics', (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const expectedToken = (process.env.METRICS_AUTH_TOKEN || process.env.SYNC_ADMIN_TOKEN || '').trim();
+  if (!expectedToken) {
+    return res.status(503).json({ error: 'Metrics endpoint authentication is not configured.' });
+  }
+  const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+  const bearerToken = /^Bearer[ \t]+(\S+)/i.exec(authHeader)?.[1]?.trim() || '';
+  const headerToken = typeof req.headers['x-metrics-token'] === 'string' ? req.headers['x-metrics-token'].trim() : '';
+  const providedToken = bearerToken || headerToken;
+  if (!providedToken || !secureTokenMatch(providedToken, expectedToken)) {
+    res.setHeader('WWW-Authenticate', 'Bearer realm="indiscreener-metrics"');
+    return res.status(401).json({ error: 'Unauthorized metrics scrape request.' });
+  }
+
   const mem = process.memoryUsage();
   const uptime = process.uptime();
   const http = getHttpTelemetry();
@@ -210,12 +230,13 @@ systemRouter.get('/api/v1/status/inventory', async (_req: Request, res: Response
 
   const payload = {
     generatedAt: new Date().toISOString(),
-    schedules: [
-      { name: 'daily-market-sync', cron: '30 18 * * 1-5', timeIst: '18:30 IST Mon–Fri', fn: 'api/schedules/sync-market', scope: 'Bhavcopy prices, technicals, deals, announcements, SHP, XBRL, indices, FII/DII, VIX, MFs, options, ban list, MTF, SLB, IPOs, MCX' },
-      { name: 'daily-market-article', cron: '0 19 * * 1-5', timeIst: '19:00 IST Mon–Fri', fn: 'api/schedules/daily-article', scope: 'Daily market-mood editorial article in research_articles' },
-      { name: 'alert-digest', cron: '0 20 * * 1-5', timeIst: '20:00 IST Mon–Fri', fn: 'api/schedules/alert-digest', scope: 'Watchlist, saved-screen, filing & corporate-action notifications' },
-      { name: 'weekly-fundamentals-sync', cron: '0 8 * * 0', timeIst: '08:00 IST Sun', fn: 'api/schedules/sync-fundamentals', scope: 'Top 20 stalest companies via IndianAPI + mv_company_ttm_ratios refresh' },
-    ],
+    schedules: JOB_DEFS.map(({ name, cron, timeIst, fn, scope }) => ({
+      name,
+      cron,
+      timeIst,
+      fn,
+      scope,
+    })),
     tables: results,
   };
   await cache.set(invCacheKey, payload, 60);

@@ -40,26 +40,44 @@ export default function AccountPage() {
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
   const [apiKeys, setApiKeys] = useState<ApiKeyRow[]>([]);
   const [aiUsage, setAiUsage] = useState<AiUsageSummary | null>(null);
+  const [extrasError, setExtrasError] = useState<{ notifications?: string; apiKeys?: string; aiUsage?: string }>({});
   const [newKeyLabel, setNewKeyLabel] = useState('');
   const [createdRawKey, setCreatedRawKey] = useState('');
 
   const loadExtras = useCallback(async (tok: string) => {
-    const [nRes, kRes, uRes] = await Promise.all([
-      fetch('/api/v1/user/notifications', { headers: { Authorization: `Bearer ${tok}` } }),
-      fetch('/api/v1/user/api-keys', { headers: { Authorization: `Bearer ${tok}` } }),
-      fetch('/api/v1/research-ai/usage', { headers: { Authorization: `Bearer ${tok}` } }),
-    ]);
-    if (nRes.ok) {
-      const nJson = (await nRes.json()) as { notifications?: NotificationRow[] };
-      setNotifications(nJson.notifications || []);
-    }
-    if (kRes.ok) {
-      const kJson = (await kRes.json()) as { keys?: ApiKeyRow[] };
-      setApiKeys(kJson.keys || []);
-    }
-    if (uRes.ok) {
-      const uJson = (await uRes.json()) as AiUsageSummary;
-      setAiUsage(uJson);
+    setExtrasError({});
+    try {
+      const [nRes, kRes, uRes] = await Promise.all([
+        fetch('/api/v1/user/notifications', { headers: { Authorization: `Bearer ${tok}` } }),
+        fetch('/api/v1/user/api-keys', { headers: { Authorization: `Bearer ${tok}` } }),
+        fetch('/api/v1/research-ai/usage', { headers: { Authorization: `Bearer ${tok}` } }),
+      ]);
+      const nextErr: { notifications?: string; apiKeys?: string; aiUsage?: string } = {};
+      if (nRes.ok) {
+        const nJson = (await nRes.json()) as { notifications?: NotificationRow[] };
+        setNotifications(nJson.notifications || []);
+      } else {
+        nextErr.notifications = `Alert inbox failed to load (HTTP ${nRes.status}).`;
+      }
+      if (kRes.ok) {
+        const kJson = (await kRes.json()) as { keys?: ApiKeyRow[] };
+        setApiKeys(kJson.keys || []);
+      } else {
+        nextErr.apiKeys = `API keys failed to load (HTTP ${kRes.status}).`;
+      }
+      if (uRes.ok) {
+        const uJson = (await uRes.json()) as AiUsageSummary;
+        setAiUsage(uJson);
+      } else {
+        nextErr.aiUsage = `AI usage quota failed to load (HTTP ${uRes.status}).`;
+      }
+      setExtrasError(nextErr);
+    } catch {
+      setExtrasError({
+        notifications: 'Unable to reach alert inbox.',
+        apiKeys: 'Unable to reach API keys service.',
+        aiUsage: 'Unable to reach AI usage service.',
+      });
     }
   }, []);
 
@@ -147,7 +165,13 @@ export default function AccountPage() {
     }
   };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
+    if (token) {
+      await fetch('/api/v1/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {});
+    }
     localStorage.removeItem('indiscreener_token');
     localStorage.removeItem('indiscreener_user');
     window.dispatchEvent(new Event('indiscreener-auth-changed'));
@@ -223,7 +247,11 @@ export default function AccountPage() {
                 <button type="button" className="btn-chip" onClick={handleMarkRead}>Mark all read</button>
               )}
             </div>
-            {notifications.length === 0 ? (
+            {extrasError.notifications ? (
+              <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--negative)' }}>
+                {extrasError.notifications}
+              </p>
+            ) : notifications.length === 0 ? (
               <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
                 No screen alert digests yet. Enable alerts on any saved screen to receive daily matches.
               </p>
@@ -262,6 +290,11 @@ export default function AccountPage() {
               <div className="mono" style={{ padding: 10, borderRadius: 6, background: 'var(--bg)', border: '1px solid var(--positive)', fontSize: 12, marginBottom: 12, wordBreak: 'break-all' }}>
                 Copy once (won&apos;t be shown again): <strong>{createdRawKey}</strong>
               </div>
+            )}
+            {extrasError.apiKeys && (
+              <p role="alert" style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--negative)' }}>
+                {extrasError.apiKeys}
+              </p>
             )}
             {apiKeys.length > 0 && (
               <div style={{ display: 'grid', gap: 6 }}>

@@ -94,7 +94,7 @@ function StatementTable({
         </div>
       </div>
 
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Financial statements table">
         <table className="data-table fin-table">
           <thead>
             <tr>

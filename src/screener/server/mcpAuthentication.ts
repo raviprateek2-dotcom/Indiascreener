@@ -6,7 +6,7 @@ import type { PreviewMcpOAuth } from './mcpOAuth.js';
 
 async function manualPrincipal(token: string) {
   const { rows } = await pool.query<McpPrincipal>(
-    'SELECT t.id, t.user_id AS "userId", u.tier FROM mcp_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = $1 AND t.revoked_at IS NULL',
+    'SELECT t.id, t.user_id AS "userId", u.tier FROM mcp_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = $1 AND t.revoked_at IS NULL AND t.expires_at > NOW()',
     [hashMcpToken(token)],
   );
   return rows[0];

@@ -6,8 +6,14 @@ import styles from './LandingMatrix.module.css';
 const SYMBOLS = '00112233445566778899%+−×÷=₹<>[]{}∑Δ';
 const FRAME_INTERVAL = 1000 / 30;
 
+let prngState = 0x5f3759df;
+function nextUnit() {
+  prngState = (Math.imul(prngState, 1664525) + 1013904223) >>> 0;
+  return prngState / 4294967296;
+}
+
 function randomSymbol() {
-  return SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)]!;
+  return SYMBOLS[Math.floor(nextUnit() * SYMBOLS.length)]!;
 }
 
 export function LandingMatrix() {
@@ -36,7 +42,7 @@ export function LandingMatrix() {
       for (const stream of streams) {
         stream.y += stream.speed * elapsed;
         if (stream.y > height + lineHeight * stream.glyphs.length) {
-          stream.y = -Math.random() * height * 0.45;
+          stream.y = -nextUnit() * height * 0.45;
         }
         stream.age += elapsed;
         if (stream.age >= 0.16) {
@@ -71,11 +77,11 @@ export function LandingMatrix() {
       context.textAlign = 'center';
       context.fillStyle = '#2dd4aa';
       streams = Array.from({ length: Math.ceil(width / columnWidth) }, (_, column) => ({
-        x: (column + 0.3 + Math.random() * 0.4) * columnWidth,
-        y: Math.random() * (height + lineHeight * 10),
-        speed: 34 + Math.random() * 63,
-        age: Math.random() * 0.16,
-        glyphs: Array.from({ length: 7 + Math.floor(Math.random() * 13) }, randomSymbol),
+        x: (column + 0.3 + nextUnit() * 0.4) * columnWidth,
+        y: nextUnit() * (height + lineHeight * 10),
+        speed: 34 + nextUnit() * 63,
+        age: nextUnit() * 0.16,
+        glyphs: Array.from({ length: 7 + Math.floor(nextUnit() * 13) }, randomSymbol),
       }));
       draw(0);
     };

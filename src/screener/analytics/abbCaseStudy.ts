@@ -1,4 +1,4 @@
-import type { CaseStudyContent, CaseStudyMetric } from './caseStudyService.js';
+import type { CaseStudyContent, CaseStudyMetric } from './caseStudyTypes.js';
 
 const annual = {
   title: 'ABB India 2025 annual report · notes 2, 24, 42 and 45',

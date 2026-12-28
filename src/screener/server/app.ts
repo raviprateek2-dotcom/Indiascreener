@@ -33,12 +33,32 @@ import { logStructuredJson } from './middleware.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const DEFAULT_PROD_ORIGINS = ['https://indiscreener.vercel.app'];
+const DEFAULT_DEV_ORIGINS = ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:8000', 'http://127.0.0.1:8000'];
+
+export function resolveAllowedOrigins(raw = process.env.CORS_ORIGIN, nodeEnv = process.env.NODE_ENV): Set<string> {
+  const parsed = (raw || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && s !== '*');
+  if (parsed.length > 0) {
+    return new Set(parsed);
+  }
+  return new Set(nodeEnv === 'production' ? DEFAULT_PROD_ORIGINS : DEFAULT_DEV_ORIGINS);
+}
+
 export function createApp() {
   const app = express();
 
-  // Basic middleware
-  const allowedOrigins = process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((s) => s.trim()) : true;
-  app.use(cors({ origin: allowedOrigins, credentials: true }));
+  // Strict CORS allowlist (never reflect arbitrary Origin or '*' with credentials)
+  const allowedOrigins = resolveAllowedOrigins();
+  app.use(cors({
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, false);
+      return callback(null, allowedOrigins.has(origin));
+    },
+    credentials: true,
+  }));
 
   // Custom enterprise middleware
   app.use(correlationIdMiddleware);

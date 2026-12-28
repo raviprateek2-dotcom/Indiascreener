@@ -33,7 +33,7 @@ export const MCP_TOOLS: Array<Tool & { name: McpToolName }> = [
       properties: {
         filters: {
           type: 'array',
-          description: 'Array of { metric, op, value } or string conditions',
+          description: 'Array of { metric, op, value } filter objects',
           items: {
             type: 'object',
             properties: {
@@ -77,6 +77,7 @@ export const MCP_TOOLS: Array<Tool & { name: McpToolName }> = [
       properties: {
         symbol: { type: 'string' },
         years: { type: 'number', description: 'Max years (1-10, default 5)' },
+        basis: { type: 'string', enum: ['consolidated', 'standalone'], description: 'Accounting basis' },
       },
       required: ['symbol'],
       additionalProperties: false,

@@ -241,7 +241,7 @@ export const EXPANDED_UNIVERSE_SPECS: CompanySpec[] = [
     marketCap: 417400, sharesOutstanding: 239.9, baseSales: 48497, opmPercent: 26.5, salesGrowth5Y: 11.2, debtToEquity: 0.05, taxRate: 15.5, peMultiple: 39.5, promoterHolding: 54.5
   },
   {
-    symbol: 'DRREDDY', name: 'Dr. Reddy’s Laboratories Ltd', isin: 'INE089A01023', bseCode: '500124', nseSymbol: 'DRREDDY',
+    symbol: 'DRREDDY', name: 'Dr. Reddy’s Laboratories Ltd', isin: 'INE089A01031', bseCode: '500124', nseSymbol: 'DRREDDY',
     sector: 'Healthcare & Pharmaceuticals', industry: 'Generics & Active Pharmaceutical Ingredients',
     about: 'Dr. Reddy’s is a global pharmaceutical company providing affordable and innovative medicines across global markets.',
     website: 'https://www.drreddys.com', faceValue: 5.0, currentPrice: 1280.00, high52w: 1410.00, low52w: 1040.00,
@@ -430,7 +430,7 @@ export const EXPANDED_UNIVERSE_SPECS: CompanySpec[] = [
 
 export function generateCompanyDataset(spec: CompanySpec): GoldenCompanyData {
   const years = [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024];
-  const annuals = years.map((yr, idx) => {
+  const annuals = years.map((yr) => {
     // Growth multiplier
     const factor = Math.pow(1 + (spec.salesGrowth5Y / 100), yr - 2024);
     const sales = Math.round(spec.baseSales * factor);

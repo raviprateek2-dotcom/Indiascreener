@@ -16,9 +16,9 @@
   --muted: #475569;
 
   /* Brand & Semantic (Reserved for Data Meaning) */
-  --accent: #0F766E;
+  --accent: #0D665F;
   --accent-ink: #FFFFFF;
-  --accent-tint: rgba(15, 118, 110, 0.10);
+  --accent-tint: rgba(13, 102, 95, 0.10);
   --positive: #15803D;
   --positive-tint: rgba(21, 128, 61, 0.12);
   --negative: #B91C1C;

@@ -3,11 +3,15 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-const connectionString = process.env.DATABASE_URL || 'postgresql://sportify_user:SportifySecurePass2026!@localhost:5432/rhea_screener';
+const rawConnectionString = process.env.DATABASE_URL?.trim();
+if (!rawConnectionString && (process.env.NODE_ENV === 'production' || process.env.VERCEL === '1')) {
+  throw new Error('FATAL: DATABASE_URL environment variable must be set in production.');
+}
+const connectionString = rawConnectionString || undefined;
 const statementTimeout = parseInt(process.env.STATEMENT_TIMEOUT_MS || '3000', 10);
 
 export const pool = new pg.Pool({
-  connectionString,
+  ...(connectionString ? { connectionString } : {}),
   max: 20,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,

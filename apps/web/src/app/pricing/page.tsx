@@ -24,10 +24,10 @@ const PLANS: Array<{
     name: 'Free Account',
     price: '₹ 0 / forever',
     allowance: '3 AI research questions / day',
-    models: 'Groq GPT-OSS 120B, Qwen 3.8 27B, Gemini 2.5 Flash',
-    desc: 'Verified email account with saved watchlist & 5-year history.',
+    models: 'Configured free-tier research models (Groq, Qwen, Gemini Flash)',
+    desc: 'Free account with saved watchlist & 5-year history.',
     features: [
-      'Search 4,900+ NSE & BSE equities',
+      'Search 4,250+ NSE & BSE equities',
       '5-year quarterly & annual financials',
       '1 watchlist & 25 screener runs/day',
       'Forensic score summary',
@@ -43,7 +43,7 @@ const PLANS: Array<{
     name: 'Pro Research',
     price: '₹ 499 / month',
     allowance: '30 AI research questions / day',
-    models: 'All Free models + OpenAI GPT-4o mini & Claude 3.5 Sonnet (when enabled)',
+    models: 'All Free models + configured Pro models (when enabled)',
     desc: 'Full 10-year XBRL history, Excel financial models, and daily alert digests.',
     features: [
       '10-year XBRL financial history',

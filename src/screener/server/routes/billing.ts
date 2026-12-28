@@ -122,8 +122,27 @@ billingRouter.get('/status', async (req: Request, res: Response) => {
 billingRouter.post('/cancel', async (req: Request, res: Response) => {
   const userId = req.user?.id;
   if (!userId) return res.status(401).json({ error: 'Authentication required.' });
-  await logAuditEvent(userId, 'BILLING_CANCEL_SCHEDULED', 'billing', String(userId), req);
-  return res.json({ ok: true, cancelAtPeriodEnd: true, message: 'Cancellation scheduled for the end of the current billing period.' });
+
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  try {
+    const inserted = await pool.query<{ timestamp: string }>(
+      `INSERT INTO audit_logs (user_id, action, resource_type, resource_id, ip_address)
+       VALUES ($1, 'BILLING_CANCEL_SCHEDULED', 'billing', $2, $3)
+       RETURNING timestamp::text AS timestamp`,
+      [userId, String(userId), ip],
+    );
+    if (!inserted.rows[0]) {
+      return res.status(500).json({ error: 'Could not persist cancellation request.' });
+    }
+    return res.json({
+      ok: true,
+      cancelAtPeriodEnd: true,
+      recordedAt: inserted.rows[0].timestamp,
+      message: 'Cancellation scheduled for the end of the current billing period.',
+    });
+  } catch {
+    return res.status(500).json({ error: 'Failed to persist billing cancellation. Please retry.' });
+  }
 });
 
 billingRouter.post('/webhook', async (req: Request, res: Response) => {

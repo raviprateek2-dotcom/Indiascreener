@@ -1,6 +1,6 @@
 import { addAbbResearch } from './abbCaseStudy.js';
 import { addIssuerResearch } from './issuerCaseStudies.js';
-import type { CaseStudyContent, CaseStudyMetric, CompanyArchetype } from './caseStudyService.js';
+import type { CaseStudyContent, CaseStudyMetric, CompanyArchetype } from './caseStudyTypes.js';
 
 export interface AnnualCaseStudyStatement {
   period_end: string;

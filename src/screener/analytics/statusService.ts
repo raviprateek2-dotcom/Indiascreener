@@ -1,4 +1,5 @@
 import { pool } from '../db/pool.js';
+import { getAllPricePools } from '../db/pricePool.js';
 import { cache } from '../cache/redis.js';
 import { indiaMarketClock, isKnownNonTradingDay } from '../ingestion/marketCalendar.js';
 
@@ -143,7 +144,7 @@ export async function invalidateStatusCache(): Promise<void> {
   await cache.set(STATUS_CACHE_KEY, null, 1);
 }
 
-const JOB_DEFS = [
+export const JOB_DEFS = [
   {
     name: 'daily-market-sync',
     label: 'Daily Market & Feeds Sync',
@@ -225,6 +226,66 @@ async function loadSystemStatus() {
     }
   };
 
+  const safePriceStatsQuery = async (): Promise<{ ok: boolean; rows: Array<{ c: number; d: string | null }> }> => {
+    const pools = getAllPricePools();
+    const results = await Promise.all(
+      pools.map(async (p) => {
+        try {
+          const r = await p.query<{ c: number; d: string | null }>('SELECT COUNT(*)::int AS c, MAX(date)::text AS d FROM price_history');
+          return { ok: true, row: r.rows[0] };
+        } catch {
+          return { ok: false, row: undefined };
+        }
+      }),
+    );
+    if (results.every((r) => !r.ok)) return { ok: false, rows: [] };
+    let total = 0;
+    let maxDate: string | null = null;
+    for (const r of results) {
+      if (!r.ok || !r.row) continue;
+      total += r.row.c ?? 0;
+      if (r.row.d && (!maxDate || r.row.d > maxDate)) maxDate = r.row.d;
+    }
+    return { ok: true, rows: [{ c: total, d: maxDate }] };
+  };
+
+  const safePrice5yQuery = async (): Promise<{ ok: boolean; rows: Array<{ total_companies: number; full_5y: number; partial_5y: number; recent_listings: number }> }> => {
+    const pools = getAllPricePools();
+    const sql = `
+      WITH bounds AS (
+        SELECT company_id, MIN(date) AS first_bar, MAX(date) AS last_bar,
+               COUNT(*) FILTER (WHERE date >= CURRENT_DATE - INTERVAL '5 years')::int AS bars_5y
+        FROM price_history
+        GROUP BY company_id
+      )
+      SELECT
+        0::int AS total_companies,
+        COUNT(*) FILTER (WHERE first_bar <= CURRENT_DATE - INTERVAL '5 years' AND bars_5y >= 1100)::int AS full_5y,
+        COUNT(*) FILTER (WHERE first_bar <= CURRENT_DATE - INTERVAL '5 years' AND bars_5y < 1100)::int AS partial_5y,
+        COUNT(*) FILTER (WHERE first_bar > CURRENT_DATE - INTERVAL '5 years')::int AS recent_listings
+      FROM bounds
+    `;
+    const results = await Promise.all(
+      pools.map(async (p) => {
+        try {
+          const r = await p.query<{ total_companies: number; full_5y: number; partial_5y: number; recent_listings: number }>(sql);
+          return { ok: true, row: r.rows[0] };
+        } catch {
+          return { ok: false, row: undefined };
+        }
+      }),
+    );
+    if (results.every((r) => !r.ok)) return { ok: false, rows: [] };
+    const agg = { total_companies: 0, full_5y: 0, partial_5y: 0, recent_listings: 0 };
+    for (const r of results) {
+      if (!r.ok || !r.row) continue;
+      agg.full_5y += r.row.full_5y ?? 0;
+      agg.partial_5y += r.row.partial_5y ?? 0;
+      agg.recent_listings += r.row.recent_listings ?? 0;
+    }
+    return { ok: true, rows: [agg] };
+  };
+
   // Run lightweight aggregates + coverage audits in parallel
   const [
     coStats,
@@ -244,21 +305,8 @@ async function loadSystemStatus() {
     monitorRes,
   ] = await Promise.all([
     safeQuery<{ c: number; d: string | null }>('SELECT COUNT(*)::int AS c, MAX(as_of)::text AS d FROM companies'),
-    safeQuery<{ c: number; d: string | null }>('SELECT COUNT(*)::int AS c, MAX(date)::text AS d FROM price_history'),
-    safeQuery<{ total_companies: number; full_5y: number; partial_5y: number; recent_listings: number }>(`
-      WITH bounds AS (
-        SELECT company_id, MIN(date) AS first_bar, MAX(date) AS last_bar,
-               COUNT(*) FILTER (WHERE date >= CURRENT_DATE - INTERVAL '5 years')::int AS bars_5y
-        FROM price_history
-        GROUP BY company_id
-      )
-      SELECT
-        (SELECT COUNT(*)::int FROM companies) AS total_companies,
-        COUNT(*) FILTER (WHERE first_bar <= CURRENT_DATE - INTERVAL '5 years' AND bars_5y >= 1100)::int AS full_5y,
-        COUNT(*) FILTER (WHERE first_bar <= CURRENT_DATE - INTERVAL '5 years' AND bars_5y < 1100)::int AS partial_5y,
-        COUNT(*) FILTER (WHERE first_bar > CURRENT_DATE - INTERVAL '5 years')::int AS recent_listings
-      FROM bounds
-    `),
+    safePriceStatsQuery(),
+    safePrice5yQuery(),
     safeQuery<{ c: number; cos: number; d: string | null }>('SELECT COUNT(*)::int AS c, COUNT(DISTINCT company_id)::int AS cos, MAX(period_end)::text AS d FROM financial_statements'),
     safeQuery<{ c: number; d: string | null }>('SELECT COUNT(*)::int AS c, MAX(date)::text AS d FROM documents_and_filings'),
     safeQuery<{ c: number; docs: number; d: string | null }>('SELECT COUNT(*)::int AS c, COUNT(DISTINCT filing_id)::int AS docs, MAX(as_of)::text AS d FROM mcp_filing_chunks'),
@@ -346,15 +394,21 @@ async function loadSystemStatus() {
       ingestedAt: null,
       freshness: dailyPriceFresh.state,
       freshnessReason: dailyPriceFresh.reason,
-      coverage: {
-        numerator: p5y ? p5y.full_5y : null,
-        denominator: eligible5y,
-        percent: p5y && eligible5y && eligible5y > 0 ? Number(((p5y.full_5y / eligible5y) * 100).toFixed(1)) : null,
-        scope: 'Long-listed companies (>=5Y since first bar) with >=1,100 sessions in trailing 5Y',
-        definition: `Full 5Y: ${p5y?.full_5y ?? '—'}, Partial 5Y gaps: ${p5y?.partial_5y ?? '—'}, Recent listings (<5Y): ${p5y?.recent_listings ?? '—'}`,
-        asOfDate: dailyPriceAsOf,
-        state: !price5yStats.ok ? 'UNKNOWN' : (p5y && p5y.partial_5y > 0 ? 'PARTIAL' : 'COMPLETE'),
-      },
+      coverage: (() => {
+        const noBars = p5y && totalCos != null ? Math.max(0, totalCos - p5y.full_5y - p5y.partial_5y - p5y.recent_listings) : null;
+        const covState = !price5yStats.ok || !coStats.ok || !p5y || eligible5y === 0
+          ? 'UNKNOWN'
+          : (p5y.partial_5y > 0 || (noBars ?? 0) > 0 ? 'PARTIAL' : 'COMPLETE');
+        return {
+          numerator: p5y ? p5y.full_5y : null,
+          denominator: eligible5y,
+          percent: p5y && eligible5y && eligible5y > 0 ? Number(((p5y.full_5y / eligible5y) * 100).toFixed(1)) : null,
+          scope: 'Long-listed companies (>=5Y since first bar) with >=1,100 sessions in trailing 5Y',
+          definition: `Full 5Y: ${p5y?.full_5y ?? '—'}, Partial 5Y gaps: ${p5y?.partial_5y ?? '—'}, Recent listings (<5Y): ${p5y?.recent_listings ?? '—'}, No price bars: ${noBars ?? '—'}`,
+          asOfDate: dailyPriceAsOf,
+          state: covState,
+        };
+      })(),
       rowCount: priceStats.ok ? (priceStats.rows[0]?.c ?? null) : null,
       queryFailed: !priceStats.ok,
       href: '/companies',
@@ -394,17 +448,24 @@ async function loadSystemStatus() {
       ingestedAt: null,
       freshness: filingsFresh.state,
       freshnessReason: filingsFresh.reason,
-      coverage: {
-        numerator: chunksStats.ok ? (chunksStats.rows[0]?.docs ?? null) : null,
-        denominator: filingsStats.ok ? (filingsStats.rows[0]?.c ?? null) : null,
-        percent: filingsStats.ok && chunksStats.ok && (filingsStats.rows[0]?.c ?? 0) > 0
-          ? Number((((chunksStats.rows[0]?.docs ?? 0) / (filingsStats.rows[0]?.c ?? 1)) * 100).toFixed(1))
-          : null,
-        scope: 'Indexed full-text PDF filings vs total metadata/title-only records',
-        definition: 'Distinct filing_ids with full-text chunks / total documents_and_filings',
-        asOfDate: filingsAsOf,
-        state: !filingsStats.ok || !chunksStats.ok ? 'UNKNOWN' : 'PARTIAL',
-      },
+      coverage: (() => {
+        const totalFilings = filingsStats.ok ? (filingsStats.rows[0]?.c ?? 0) : 0;
+        const indexedDocs = chunksStats.ok ? (chunksStats.rows[0]?.docs ?? 0) : 0;
+        const covState = !filingsStats.ok || !chunksStats.ok || totalFilings === 0
+          ? 'UNKNOWN'
+          : (indexedDocs >= totalFilings ? 'COMPLETE' : 'PARTIAL');
+        return {
+          numerator: chunksStats.ok ? indexedDocs : null,
+          denominator: filingsStats.ok ? totalFilings : null,
+          percent: filingsStats.ok && chunksStats.ok && totalFilings > 0
+            ? Number(((indexedDocs / totalFilings) * 100).toFixed(1))
+            : null,
+          scope: 'Indexed full-text PDF filings vs total metadata/title-only records',
+          definition: 'Distinct filing_ids with full-text chunks / total documents_and_filings',
+          asOfDate: filingsAsOf,
+          state: covState,
+        };
+      })(),
       rowCount: filingsStats.ok ? (filingsStats.rows[0]?.c ?? null) : null,
       queryFailed: !filingsStats.ok,
       href: '/markets#disclosures',

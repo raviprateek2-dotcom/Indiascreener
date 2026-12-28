@@ -146,7 +146,7 @@ export function CompanyTechnicals({ technicals }: { technicals?: Record<string, 
 
       {expanded && (
         <div style={{ marginTop: 14, display: 'grid', gap: 14 }}>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Technical data table">
             <table className="data-table">
               <thead>
                 <tr>
@@ -185,7 +185,7 @@ export function CompanyTechnicals({ technicals }: { technicals?: Record<string, 
                   </div>
                 ))}
               </div>
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0} role="region" aria-label="Technical data table">
               <table className="data-table">
                 <thead>
                   <tr>

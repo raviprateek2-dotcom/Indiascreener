@@ -44,16 +44,20 @@ export function CompanyShareholding({
 
   const handleExport = () => {
     const csv = buildCsv(
-      ['Quarter', 'Promoter %', 'FII %', 'DII %', 'Govt %', 'Public %', 'Pledged %'],
-      asc.map((r) => [
-        String(r.quarter_end || '').slice(0, 10),
-        r.promoter_holding ?? '',
-        r.fii_holding ?? '',
-        r.dii_holding ?? '',
-        r.government_holding ?? '',
-        r.public_holding ?? '',
-        r.promoter_pledged ?? '',
-      ]),
+      ['Quarter', 'Promoter %', 'FII %', 'DII %', 'Govt %', 'Public (Non-Inst or Total if Split N/A) %', 'Institutional Split Available', 'Pledged %'],
+      asc.map((r) => {
+        const hasSplit = Number(r.fii_holding || 0) > 0 || Number(r.dii_holding || 0) > 0;
+        return [
+          String(r.quarter_end || '').slice(0, 10),
+          r.promoter_holding ?? '',
+          r.fii_holding ?? '',
+          r.dii_holding ?? '',
+          r.government_holding ?? '',
+          r.public_holding ?? '',
+          hasSplit ? 'Yes' : 'No',
+          r.promoter_pledged ?? '',
+        ];
+      }),
     );
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -252,7 +256,7 @@ export function CompanyShareholding({
           )}
         </div>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Shareholding pattern table">
           <table className="data-table">
             <thead>
               <tr>

@@ -98,7 +98,8 @@ export async function analyzeUserPortfolio(userId: number, question: string): Pr
       totalValue += mv;
       valuedCount++;
     }
-    const avgPrice = h.costQtySum > 0 ? Math.round((h.costBasisSum / h.costQtySum) * 100) / 100 : null;
+    const hasCompleteCost = h.costQtySum > 0 && Math.abs(h.costQtySum - h.qty) < 1e-6;
+    const avgPrice = hasCompleteCost ? Math.round((h.costBasisSum / h.costQtySum) * 100) / 100 : null;
     const pnlPct = avgPrice != null && avgPrice > 0 && h.currentPrice != null
       ? Math.round(((h.currentPrice - avgPrice) / avgPrice) * 10000) / 100
       : null;
@@ -147,7 +148,9 @@ export async function analyzeUserPortfolio(userId: number, question: string): Pr
 
   const answer = holdings.length === 0
     ? 'No portfolio holdings with positive quantities were found for your account.'
-    : `Portfolio summary across ${holdings.length} holdings (valued total ₹${totalValue.toFixed(2)}): top holding is ${holdings[0]!.symbol} at ${top1ConcentrationPct ?? 0}% weight; top 3 concentration is ${top3ConcentrationPct ?? 0}%.`;
+    : valuedCount === 0
+      ? `Portfolio summary across ${holdings.length} holdings: current market prices are unavailable for valuation.`
+      : `Portfolio summary across ${holdings.length} holdings (valued total ₹${totalValue.toFixed(2)}): top holding is ${holdings[0]!.symbol} at ${top1ConcentrationPct ?? 0}% weight; top 3 concentration is ${top3ConcentrationPct ?? 0}%.`;
 
   return {
     question,

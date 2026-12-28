@@ -4,6 +4,7 @@ import { getPricePool } from '../db/pricePool.js';
 import { cache } from '../cache/redis.js';
 import { jobQueue } from '../worker/queue.js';
 import { getActiveMarketDataAdapter, type MarketTick } from './marketAdapter.js';
+import { indiaMarketClock, isKnownNonTradingDay } from './marketCalendar.js';
 import { syncBulkAndBlockDeals, syncCorporateActions, syncCorporateAnnouncements, syncFinancialResults, syncMarketIndicesAndFiiDii, syncShareholdingPatterns } from './exchangeFeeds.js';
 
 export type { MarketTick };
@@ -18,14 +19,27 @@ interface CompanySyncRow {
   low_52w: string;
 }
 
+function isoDateWeekday(isoDate: string): string | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!match) return undefined;
+  const parsed = new Date(`${isoDate}T12:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  return parsed.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' });
+}
+
 export async function runIngestionSync(
   ticks?: MarketTick[],
-  options: { batchSize?: number } = {}
-): Promise<{ updatedCount: number; adapter: string }> {
+  options: { batchSize?: number; now?: Date } = {}
+): Promise<{ updatedCount: number; excludedCount: number; adapter: string; failedFeeds?: string[]; skippedReason?: 'NON_TRADING_DAY' | 'NO_VALID_TICKS' }> {
   const adapter = getActiveMarketDataAdapter();
   if (!ticks && adapter.name === 'LOCAL_DETERMINISTIC_FIXTURE' && (process.env.VERCEL === '1' || process.env.NODE_ENV === 'production')) {
     console.log('[Ingestion Sync]: Skipping synthetic LOCAL_DETERMINISTIC_FIXTURE in production to preserve real NSE_BHAVCOPY prices.');
-    return { updatedCount: 0, adapter: adapter.name };
+    return { updatedCount: 0, excludedCount: 0, adapter: adapter.name };
+  }
+  const clock = indiaMarketClock(options.now);
+  if (!ticks && isKnownNonTradingDay(clock.date, clock.weekday)) {
+    console.log(`[Ingestion Sync]: Skipping sync on non-trading day ${clock.date} (${clock.weekday ?? 'holiday'}).`);
+    return { updatedCount: 0, excludedCount: 0, adapter: adapter.name, skippedReason: 'NON_TRADING_DAY' };
   }
   const batchSize = Math.max(1, options.batchSize ?? DEFAULT_BATCH_SIZE);
   console.log(`[Ingestion Sync]: Initiating batched sync via adapter '${adapter.name}'...`);
@@ -37,66 +51,99 @@ export async function runIngestionSync(
   const resolvedTicks = ticks ?? (await adapter.fetchDailyTicks(allCompanies.map((r) => r.symbol)));
   const tickMap = new Map(resolvedTicks.map((t) => [t.symbol.toUpperCase(), t]));
   let updatedCount = 0;
+  let excludedCount = 0;
+  let latestTradeDate: string | null = null;
 
   for (let i = 0; i < allCompanies.length; i += batchSize) {
     const batch = allCompanies.slice(i, i + batchSize);
 
     const ids: number[] = [];
+    const symbolsToInvalidate: string[] = [];
     const newPrices: number[] = [];
     const newHighs: number[] = [];
     const newLows: number[] = [];
     const tradeDates: string[] = [];
     const openPrices: number[] = [];
+    const candleHighs: number[] = [];
+    const candleLows: number[] = [];
     const volumes: number[] = [];
-    const delVolumes: number[] = [];
-    const delPercents: number[] = [];
+    const delVolumes: Array<number | null> = [];
+    const delPercents: Array<number | null> = [];
 
     for (const c of batch) {
-      const curPrice = parseFloat(c.current_price);
       const tick = tickMap.get(c.symbol.toUpperCase());
-      const deltaPercent = tick ? tick.priceDeltaPercent : 0;
-      const newPrice = tick?.exactClose !== undefined
-        ? Math.round(tick.exactClose * 100) / 100
-        : Math.round(curPrice * (1 + deltaPercent / 100) * 100) / 100;
-      const newHigh = Math.max(parseFloat(c.high_52w), tick?.exactHigh ?? newPrice, newPrice);
-      const newLow = Math.min(parseFloat(c.low_52w), tick?.exactLow ?? newPrice, newPrice);
-      const openPrice = tick?.exactOpen ?? curPrice;
-      const today = tick?.tradeDate || new Date().toISOString().split('T')[0]!;
-      const volume = tick ? tick.volume : 1500000;
-      const delPercent = tick ? tick.deliveryPercent : 50;
-      const delVol = Math.round(volume * (delPercent / 100));
+      if (!tick) {
+        // Never fabricate flat prices, synthetic volume, or delivery percentages for missing ticks (E66 / F01)
+        excludedCount++;
+        continue;
+      }
+
+      const tradeDate = tick.tradeDate?.trim();
+      if (!tradeDate || !/^\d{4}-\d{2}-\d{2}$/.test(tradeDate)) {
+        excludedCount++;
+        continue;
+      }
+      if (isKnownNonTradingDay(tradeDate, isoDateWeekday(tradeDate))) {
+        excludedCount++;
+        continue;
+      }
+
+      const curPrice = parseFloat(c.current_price);
+      const rawClose = tick.exactClose !== undefined
+        ? tick.exactClose
+        : (Number.isFinite(curPrice) && curPrice > 0 && Number.isFinite(tick.priceDeltaPercent)
+          ? curPrice * (1 + tick.priceDeltaPercent / 100)
+          : NaN);
+      const newPrice = Math.round(rawClose * 100) / 100;
+      if (!Number.isFinite(newPrice) || newPrice <= 0) {
+        excludedCount++;
+        continue;
+      }
+
+      const rawOpen = tick.exactOpen !== undefined && Number.isFinite(tick.exactOpen) && tick.exactOpen > 0
+        ? tick.exactOpen
+        : newPrice;
+      const openPrice = Math.round(rawOpen * 100) / 100;
+      const rawHigh = tick.exactHigh !== undefined && Number.isFinite(tick.exactHigh) && tick.exactHigh > 0
+        ? tick.exactHigh
+        : newPrice;
+      const rawLow = tick.exactLow !== undefined && Number.isFinite(tick.exactLow) && tick.exactLow > 0
+        ? tick.exactLow
+        : newPrice;
+      const candleHigh = Math.round(Math.max(openPrice, newPrice, rawHigh) * 100) / 100;
+      const candleLow = Math.round(Math.min(openPrice, newPrice, rawLow) * 100) / 100;
+
+      const volume = Number.isFinite(tick.volume) && tick.volume >= 0 ? Math.round(tick.volume) : 0;
+      const hasDelivery = Number.isFinite(tick.deliveryPercent) && tick.deliveryPercent > 0 && tick.deliveryPercent <= 100;
+      const delPercent = hasDelivery ? Math.round(tick.deliveryPercent * 100) / 100 : null;
+      const delVol = hasDelivery ? Math.round(volume * (tick.deliveryPercent / 100)) : null;
+
+      const prevHigh52 = parseFloat(c.high_52w);
+      const prevLow52 = parseFloat(c.low_52w);
+      const newHigh = Number.isFinite(prevHigh52) && prevHigh52 > 0 ? Math.max(prevHigh52, candleHigh) : candleHigh;
+      const newLow = Number.isFinite(prevLow52) && prevLow52 > 0 ? Math.min(prevLow52, candleLow) : candleLow;
+
+      if (!latestTradeDate || tradeDate > latestTradeDate) {
+        latestTradeDate = tradeDate;
+      }
 
       ids.push(c.id);
+      symbolsToInvalidate.push(c.symbol);
       openPrices.push(openPrice);
+      candleHighs.push(candleHigh);
+      candleLows.push(candleLow);
       newPrices.push(newPrice);
       newHighs.push(newHigh);
       newLows.push(newLow);
-      tradeDates.push(today);
+      tradeDates.push(tradeDate);
       volumes.push(volume);
       delVolumes.push(delVol);
       delPercents.push(delPercent);
     }
 
-    await pool.query(
-      `UPDATE companies AS c
-       SET current_price = u.current_price,
-           high_52w = u.high_52w,
-           low_52w = u.low_52w,
-           market_cap = CASE
-             WHEN c.shares_outstanding > 0 THEN ROUND(c.shares_outstanding * u.current_price, 2)
-             ELSE c.market_cap
-           END,
-           data_source = $5,
-           as_of = $6::date,
-           updated_at = CURRENT_TIMESTAMP
-       FROM UNNEST($1::int[], $2::numeric[], $3::numeric[], $4::numeric[])
-         AS u(id, current_price, high_52w, low_52w)
-       WHERE c.id = u.id`,
-      [ids, newPrices, newHighs, newLows, adapter.name, tradeDates[0] || new Date().toISOString().split('T')[0]!]
-    );
-
-    const candleHighs = openPrices.map((open, idx) => Math.max(open, newPrices[idx]!));
-    const candleLows = openPrices.map((open, idx) => Math.min(open, newPrices[idx]!));
+    if (ids.length === 0) {
+      continue;
+    }
 
     const byPool = new Map<typeof pool, number[]>();
     for (let k = 0; k < ids.length; k++) {
@@ -106,11 +153,87 @@ export async function runIngestionSync(
       byPool.set(targetPool, list);
     }
 
+    // Atomic transaction for master + primary price_history pool (F10)
+    const masterClient = await pool.connect();
+    try {
+      await masterClient.query('BEGIN');
+      await masterClient.query(
+        `UPDATE companies AS c
+         SET current_price = u.current_price,
+             high_52w = u.high_52w,
+             low_52w = u.low_52w,
+             market_cap = CASE
+               WHEN c.shares_outstanding > 0 THEN ROUND(c.shares_outstanding * u.current_price, 2)
+               ELSE c.market_cap
+             END,
+             data_source = $6,
+             as_of = u.as_of::date,
+             updated_at = CURRENT_TIMESTAMP
+         FROM UNNEST($1::int[], $2::numeric[], $3::numeric[], $4::numeric[], $5::date[])
+           AS u(id, current_price, high_52w, low_52w, as_of)
+         WHERE c.id = u.id`,
+        [ids, newPrices, newHighs, newLows, tradeDates, adapter.name]
+      );
+
+      const primaryIndices = byPool.get(pool);
+      if (primaryIndices && primaryIndices.length > 0) {
+        await masterClient.query(
+          `INSERT INTO price_history (company_id, date, open, high, low, close, volume, delivery_volume, delivery_percentage, source)
+           SELECT *, $10::varchar FROM UNNEST($1::int[], $2::date[], $3::numeric[], $4::numeric[], $5::numeric[], $6::numeric[], $7::bigint[], $8::bigint[], $9::numeric[])
+           ON CONFLICT (company_id, date) DO UPDATE SET
+             open = EXCLUDED.open,
+             close = EXCLUDED.close,
+             high = EXCLUDED.high,
+             low = EXCLUDED.low,
+             volume = EXCLUDED.volume,
+             delivery_volume = EXCLUDED.delivery_volume,
+             delivery_percentage = EXCLUDED.delivery_percentage,
+             source = EXCLUDED.source`,
+          [
+            primaryIndices.map((k) => ids[k]!),
+            primaryIndices.map((k) => tradeDates[k]!),
+            primaryIndices.map((k) => openPrices[k]!),
+            primaryIndices.map((k) => candleHighs[k]!),
+            primaryIndices.map((k) => candleLows[k]!),
+            primaryIndices.map((k) => newPrices[k]!),
+            primaryIndices.map((k) => volumes[k]!),
+            primaryIndices.map((k) => delVolumes[k]!),
+            primaryIndices.map((k) => delPercents[k]!),
+            adapter.name,
+          ],
+        );
+        // Recompute rolling 52W high/low from trailing 365 days so expired peaks/troughs roll off (F19)
+        const primaryIds = primaryIndices.map((k) => ids[k]!);
+        await masterClient.query(
+          `UPDATE companies AS c
+           SET high_52w = COALESCE(s.h52, c.high_52w),
+               low_52w = COALESCE(s.l52, c.low_52w)
+           FROM (
+             SELECT company_id, MAX(high) AS h52, MIN(low) AS l52
+             FROM price_history
+             WHERE company_id = ANY($1::int[])
+               AND date >= CURRENT_DATE - INTERVAL '365 days'
+             GROUP BY company_id
+           ) AS s
+           WHERE c.id = s.company_id`,
+          [primaryIds],
+        );
+      }
+      await masterClient.query('COMMIT');
+    } catch (err) {
+      await masterClient.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      masterClient.release();
+    }
+
     for (const [targetPool, indices] of byPool.entries()) {
+      if (targetPool === pool) continue;
       await targetPool.query(
         `INSERT INTO price_history (company_id, date, open, high, low, close, volume, delivery_volume, delivery_percentage, source)
          SELECT *, $10::varchar FROM UNNEST($1::int[], $2::date[], $3::numeric[], $4::numeric[], $5::numeric[], $6::numeric[], $7::bigint[], $8::bigint[], $9::numeric[])
          ON CONFLICT (company_id, date) DO UPDATE SET
+           open = EXCLUDED.open,
            close = EXCLUDED.close,
            high = EXCLUDED.high,
            low = EXCLUDED.low,
@@ -133,8 +256,13 @@ export async function runIngestionSync(
       );
     }
 
-    await Promise.all(batch.map((c) => cache.invalidateCompany(c.symbol)));
-    updatedCount += batch.length;
+    await Promise.all(symbolsToInvalidate.map((sym) => cache.invalidateCompany(sym)));
+    updatedCount += ids.length;
+  }
+
+  if (updatedCount === 0 || !latestTradeDate) {
+    console.warn(`[Ingestion Sync]: Zero valid trading-day ticks written (excluded=${excludedCount}); skipping MV refresh and FRESH stamp.`);
+    return { updatedCount: 0, excludedCount, adapter: adapter.name, skippedReason: 'NO_VALID_TICKS' };
   }
 
   console.log('[Ingestion Sync]: Refreshing mv_company_ttm_ratios materialized view...');
@@ -144,7 +272,6 @@ export async function runIngestionSync(
   jobQueue.enqueue('EVALUATE_SCREEN_ALERTS', {});
 
   try {
-    const syncDate = new Date().toISOString().split('T')[0]!;
     await pool.query(
       `INSERT INTO dataset_freshness (dataset_key, source, as_of, last_updated, status, row_count)
        VALUES ('prices', $1, $2::date, CURRENT_TIMESTAMP, 'FRESH', $3)
@@ -154,19 +281,21 @@ export async function runIngestionSync(
          last_updated = CURRENT_TIMESTAMP,
          status = 'FRESH',
          row_count = EXCLUDED.row_count`,
-      [adapter.name, syncDate, updatedCount]
+      [adapter.name, latestTradeDate, updatedCount]
     );
     await pool.query(
       `INSERT INTO ingestion_runs (run_date, stage, status, source, row_count, message)
-       VALUES ($1::date, 'PUBLISH', 'SUCCESS', $2, $3, 'Batched market sync completed')`,
-      [syncDate, adapter.name, updatedCount]
+       VALUES ($1::date, 'PUBLISH', 'SUCCESS', $2, $3, $4)`,
+      [latestTradeDate, adapter.name, updatedCount, `Batched market sync completed (excluded=${excludedCount})`]
     );
   } catch {
     // Preserve compatibility if v3 provenance tables are not present in an isolated test DB
   }
 
+  const failedFeeds: string[] = [];
   if (!ticks && adapter.name === 'NSE_BHAVCOPY') {
-    const [dealsRes, annsRes, shpRes, finRes, idxRes, caRes] = await Promise.allSettled([
+    const feedNames = ['bulk_deals', 'announcements', 'shareholding', 'financials', 'indices', 'corp_actions'] as const;
+    const settled = await Promise.allSettled([
       syncBulkAndBlockDeals(),
       syncCorporateAnnouncements(),
       syncShareholdingPatterns(),
@@ -174,6 +303,10 @@ export async function runIngestionSync(
       syncMarketIndicesAndFiiDii(),
       syncCorporateActions(),
     ]);
+    const [dealsRes, annsRes, shpRes, finRes, idxRes, caRes] = settled;
+    settled.forEach((r, idx) => {
+      if (r.status === 'rejected') failedFeeds.push(feedNames[idx]!);
+    });
     console.log(
       `[Ingestion Sync]: Live feeds synced (bulk_deals=${dealsRes.status === 'fulfilled' ? dealsRes.value.inserted : 'err'}, announcements=${annsRes.status === 'fulfilled' ? annsRes.value.inserted : 'err'}, shareholding=${shpRes.status === 'fulfilled' ? shpRes.value.updated : 'err'}, financials=${finRes.status === 'fulfilled' ? finRes.value.updated : 'err'}, indices=${idxRes.status === 'fulfilled' ? idxRes.value.updated : 'err'}, corp_actions=${caRes.status === 'fulfilled' ? caRes.value.inserted : 'err'}).`
     );
@@ -182,8 +315,8 @@ export async function runIngestionSync(
     }
   }
 
-  console.log(`[Ingestion Sync]: Successfully synchronized ${updatedCount} companies.`);
-  return { updatedCount, adapter: adapter.name };
+  console.log(`[Ingestion Sync]: Successfully synchronized ${updatedCount} companies (excluded=${excludedCount}, failedFeeds=${failedFeeds.length}).`);
+  return { updatedCount, excludedCount, adapter: adapter.name, ...(failedFeeds.length > 0 ? { failedFeeds } : {}) };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

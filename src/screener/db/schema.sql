@@ -366,9 +366,11 @@ ttm_quarters AS (
         SUM(net_profit) AS ttm_np,
         SUM(eps) AS ttm_eps,
         SUM(interest) AS ttm_interest,
-        COUNT(*) AS qtr_count
+        COUNT(*) AS qtr_count,
+        MIN(period_end) AS min_qtr_end,
+        MAX(period_end) AS max_qtr_end
     FROM (
-        SELECT company_id, sales, operating_profit, net_profit, eps, interest,
+        SELECT company_id, sales, operating_profit, net_profit, eps, interest, period_end,
                ROW_NUMBER() OVER (PARTITION BY company_id ORDER BY period_end DESC) as rn
         FROM financial_statements
         WHERE statement_type = 'quarterly' AND reporting_type = 'consolidated'
@@ -387,9 +389,11 @@ SELECT
     c.high_52w,
     c.low_52w,
     c.face_value,
-    -- Valuation Ratios
+    -- Valuation Ratios (require 4 consecutive quarters spanning 250-300 days; F04)
     CASE 
-        WHEN COALESCE(tq.ttm_eps, 0) > 0 THEN ROUND((c.current_price / tq.ttm_eps)::numeric, 2)
+        WHEN tq.qtr_count = 4
+         AND (tq.max_qtr_end - tq.min_qtr_end) BETWEEN 250 AND 300
+         AND COALESCE(tq.ttm_eps, 0) > 0 THEN ROUND((c.current_price / tq.ttm_eps)::numeric, 2)
         ELSE NULL 
     END AS pe_ratio,
     
@@ -416,15 +420,26 @@ SELECT
     -- ROE: Net Profit / Net Worth * 100 (handles negative equity safely)
     CASE 
         WHEN COALESCE(la.net_worth, 0) > 0 THEN 
-            ROUND(((COALESCE(tq.ttm_np, la.annual_np) / la.net_worth) * 100)::numeric, 2)
+            ROUND(((
+              CASE WHEN tq.qtr_count = 4 AND (tq.max_qtr_end - tq.min_qtr_end) BETWEEN 250 AND 300
+                   THEN tq.ttm_np ELSE la.annual_np END
+              / la.net_worth) * 100)::numeric, 2)
         ELSE NULL 
     END AS roe,
     
-    -- Operating Margin %
+    -- Operating Margin % (NULL when sales <= 0 or missing; F56)
     CASE 
-        WHEN COALESCE(tq.ttm_sales, la.annual_sales, 0) > 0 THEN
-            ROUND(((COALESCE(tq.ttm_op, la.annual_op) / COALESCE(tq.ttm_sales, la.annual_sales)) * 100)::numeric, 2)
-        ELSE 0.00 
+        WHEN COALESCE(
+          CASE WHEN tq.qtr_count = 4 AND (tq.max_qtr_end - tq.min_qtr_end) BETWEEN 250 AND 300
+               THEN tq.ttm_sales ELSE la.annual_sales END, 0
+        ) > 0 THEN
+            ROUND(((
+              CASE WHEN tq.qtr_count = 4 AND (tq.max_qtr_end - tq.min_qtr_end) BETWEEN 250 AND 300
+                   THEN tq.ttm_op ELSE la.annual_op END
+              / CASE WHEN tq.qtr_count = 4 AND (tq.max_qtr_end - tq.min_qtr_end) BETWEEN 250 AND 300
+                     THEN tq.ttm_sales ELSE la.annual_sales END
+            ) * 100)::numeric, 2)
+        ELSE NULL 
     END AS opm_percent,
     
     -- Leverage

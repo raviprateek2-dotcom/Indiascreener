@@ -1,22 +1,7 @@
-import type { CaseStudyContent, CaseStudyFigure } from './caseStudyService.js';
+import type { CaseStudyContent, CaseStudyFigure, IssuerResearch } from './caseStudyTypes.js';
 import { additionalIssuerResearch } from './additionalIssuerCaseStudies.js';
 
-export type IssuerResearch = {
-  period?: string;
-  briefingThrough?: string;
-  flowDetails?: [string, string, string, string];
-  source: { title: string; url: string };
-  supporting?: { title: string; url: string };
-  thesis: string;
-  customers: string;
-  revenue: string[];
-  operations: [string, string, string, string];
-  challenge: string[];
-  cash: string;
-  advantage: string;
-  lessons: string[];
-  figures: CaseStudyFigure[];
-};
+export type { IssuerResearch };
 
 const fy26 = '2026-03-31';
 

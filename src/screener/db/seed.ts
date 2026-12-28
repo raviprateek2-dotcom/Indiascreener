@@ -23,7 +23,6 @@ export async function seedDatabase(): Promise<void> {
   }
   const userRes = await pool.query(`SELECT id, email, tier FROM users`);
   const freeUserId = userRes.rows.find(r => r.tier === 'FREE')?.id;
-  const premiumUserId = userRes.rows.find(r => r.tier === 'PREMIUM')?.id;
 
   // 2. Seed All Companies (Golden Dataset + Expanded Universe of 50+ Indian Equities)
   const goldenSymbols = new Set(GOLDEN_DATASET.map(g => g.company.symbol));

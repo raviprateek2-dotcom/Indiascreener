@@ -103,6 +103,30 @@ export class ExactDecimal {
     return this.val.isNegative();
   }
 
+  gt(other: ExactDecimal | string | number): boolean {
+    const o = other instanceof ExactDecimal ? other.val : new Decimal(other.toString());
+    return this.val.gt(o);
+  }
+
+  lt(other: ExactDecimal | string | number): boolean {
+    const o = other instanceof ExactDecimal ? other.val : new Decimal(other.toString());
+    return this.val.lt(o);
+  }
+
+  gte(other: ExactDecimal | string | number): boolean {
+    const o = other instanceof ExactDecimal ? other.val : new Decimal(other.toString());
+    return this.val.gte(o);
+  }
+
+  equals(other: ExactDecimal | string | number): boolean {
+    const o = other instanceof ExactDecimal ? other.val : new Decimal(other.toString());
+    return this.val.equals(o);
+  }
+
+  round(decimalPlaces = 2): ExactDecimal {
+    return new ExactDecimal(this.val.toDecimalPlaces(decimalPlaces, Decimal.ROUND_HALF_UP));
+  }
+
   toFixed(decimalPlaces = 2): string {
     return this.val.toFixed(decimalPlaces);
   }

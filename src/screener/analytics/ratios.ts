@@ -14,7 +14,7 @@ export interface RatioInputs {
 }
 
 export function calculateFinancialRatios(inputs: RatioInputs) {
-  const { currentPrice, sharesOutstanding, marketCap, latestAnnual, previousAnnual, annual3YrAgo, annual5YrAgo, ttmQuarterRows } = inputs;
+  const { currentPrice, sharesOutstanding, marketCap, latestAnnual, annual3YrAgo, annual5YrAgo, ttmQuarterRows } = inputs;
 
   const priceDec = ExactDecimal.from(currentPrice);
   const sharesDec = ExactDecimal.from(sharesOutstanding);

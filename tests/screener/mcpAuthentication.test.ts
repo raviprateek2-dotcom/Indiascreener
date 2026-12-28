@@ -60,7 +60,10 @@ describe('Screener MCP HTTP authentication', () => {
     expect(valid.status).toBe(200);
     const catalog = await valid.json() as { result: { tools: unknown[] } };
     expect(catalog.result.tools).toHaveLength(11);
-    expect(query).toHaveBeenLastCalledWith(expect.stringContaining('revoked_at IS NULL'), [hashMcpToken(token)]);
+    expect(query).toHaveBeenLastCalledWith(
+      expect.stringMatching(/revoked_at IS NULL\s+AND\s+t\.expires_at > NOW\(\)/),
+      [hashMcpToken(token)],
+    );
     expect((await list('Bearer ' + token)).status).toBe(401);
   });
 

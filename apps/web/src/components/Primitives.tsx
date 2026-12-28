@@ -252,7 +252,7 @@ export function ChartFrame({
       </div>
 
       {showTable && (
-        <div className="table-scroll" style={{ maxHeight: 340 }}>
+        <div className="table-scroll" style={{ maxHeight: 340 }} tabIndex={0} role="region" aria-label={`${title} data table`}>
           <table className="data-table">
             <thead>
               <tr>
@@ -337,7 +337,7 @@ export function DataTable<T>({
           Metric Glossary
         </Link>
       </div>
-      <div className="table-scroll">
+      <div className="table-scroll" tabIndex={0} role="region" aria-label={caption || 'Data table'}>
         {!transposed ? (
           <table className={`data-table ${compact ? 'data-table-compact' : ''}`}>
             {caption && <caption className="sr-only">{caption}</caption>}

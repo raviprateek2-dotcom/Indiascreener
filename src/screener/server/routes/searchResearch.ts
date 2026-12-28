@@ -5,7 +5,6 @@ import { cache } from '../../cache/redis.js';
 import { mcpPeriods } from '../../domain/mcpPolicy.js';
 import {
   collectResearchFacts,
-  configuredResearchModels,
   getResearchModelCatalog,
   ResearchModelHttpError,
   ResearchModelOutputError,
@@ -138,16 +137,24 @@ searchResearchRouter.post('/analyze', async (req, res) => {
   if (req.authMethod !== 'session' || !req.user) return res.status(401).json({ error: 'Sign in for AI research.' });
   const parsed = Analyze.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Select a valid model and a company or screen.' });
-  const { target, model, requestId } = parsed.data;
-  if (!configuredResearchModels().includes(model)) return res.status(503).json({ error: 'That research model is unavailable.' });
+  const { target, model: requestedModel, requestId } = parsed.data;
 
   try {
     const { rows } = await pool.query<{ tier: string }>('SELECT tier FROM users WHERE id = $1', [req.user.id]);
     const user = rows[0];
     if (!user) return res.status(401).json({ error: 'Sign in for AI research.' });
+    const limits = aiPlanLimits(user.tier);
+    const resolved = resolveResearchModel(requestedModel, limits.isPaid);
+    if (!resolved.resolved) {
+      return res.status(resolved.error?.status ?? 503).json({
+        error: resolved.error?.message ?? 'That research model is unavailable.',
+      });
+    }
+    const modelMeta = resolved.resolved;
+    const isPrem = modelMeta.tierClass === 'premium';
+
     const facts = await collectResearchFacts(target);
     if (!facts.length) return res.status(422).json({ error: 'This company or screen has no usable public evidence.' });
-    const limits = aiPlanLimits(user.tier);
     const period = mcpPeriods(Date.now());
     const prefix = 'search-ai:quota:{user:' + req.user.id + '}:';
     const dayKey = prefix + period.day;
@@ -156,23 +163,49 @@ searchResearchRouter.post('/analyze', async (req, res) => {
     const charge = await cache.runQuotaScript(
       chargeScript,
       [dayKey, monthKey, premKey, prefix + 'request:' + requestId],
-      [limits.dailyLimit, limits.monthlyLimit, limits.premiumMonthlyLimit, '0', period.nextDay, period.nextMonth],
+      [limits.dailyLimit, limits.monthlyLimit, limits.premiumMonthlyLimit, isPrem ? '1' : '0', period.nextDay, period.nextMonth],
     );
     if (charge === -2) return res.status(409).json({ error: 'That analysis request was already submitted.' });
     if (charge === -1) return res.status(429).json({ error: `Daily AI limit (${limits.dailyLimit}/${limits.dailyLimit}) reached.`, limitType: 'daily', resetsAt: new Date(period.nextDay).toISOString() });
     if (charge === -3) return res.status(429).json({ error: `Monthly AI limit (${limits.monthlyLimit}/${limits.monthlyLimit}) reached.`, limitType: 'monthly', resetsAt: new Date(period.nextMonth).toISOString() });
+    if (charge === -4) return res.status(429).json({ error: `Monthly premium model cap (${limits.premiumMonthlyLimit}/${limits.premiumMonthlyLimit}) reached.`, limitType: 'premium_monthly', resetsAt: new Date(period.nextMonth).toISOString() });
     if (!Array.isArray(charge)) throw Error('Unexpected quota result');
-    const [dayUsed] = charge.map(Number);
+    let [dayUsed, monthUsed, premUsed] = charge.map(Number);
     try {
-      const selected = await selectResearchFacts(model, facts);
-      return res.json({ model, facts: selected, credits: { used: dayUsed, limit: limits.dailyLimit } });
+      const selected = await selectResearchFacts(modelMeta.id, facts);
+      return res.json({
+        model: modelMeta.id,
+        tierClass: modelMeta.tierClass,
+        facts: selected,
+        credits: {
+          used: dayUsed,
+          limit: limits.dailyLimit,
+          monthlyUsed: monthUsed,
+          monthlyLimit: limits.monthlyLimit,
+          premiumUsed: premUsed,
+          premiumLimit: limits.premiumMonthlyLimit,
+        },
+      });
     } catch (error) {
+      const afterRefund = await cache.runQuotaScript(refundScript, [dayKey, monthKey, premKey], [isPrem ? '1' : '0']).catch(() => null);
+      if (Array.isArray(afterRefund)) [dayUsed, monthUsed, premUsed] = afterRefund.map(Number);
       const failure = error instanceof ResearchModelHttpError
         ? { providerStatus: error.status }
         : { reason: error instanceof ResearchModelOutputError ? error.reason :
             error instanceof TypeError ? 'transport' : 'unusable_completion' };
-      logStructuredJson('warn', 'research_model_failed', { model, ...failure });
-      return res.status(502).json({ error: 'The model could not finish. Search and the screener are still available.', credits: { used: dayUsed, limit: limits.dailyLimit } });
+      logStructuredJson('warn', 'research_model_failed', { model: modelMeta.id, ...failure });
+      return res.status(502).json({
+        error: 'The model could not finish. Search and the screener are still available.',
+        credits: {
+          used: dayUsed,
+          limit: limits.dailyLimit,
+          monthlyUsed: monthUsed,
+          monthlyLimit: limits.monthlyLimit,
+          premiumUsed: premUsed,
+          premiumLimit: limits.premiumMonthlyLimit,
+        },
+        refunded: afterRefund !== null,
+      });
     }
   } catch {
     return res.status(503).json({ error: 'AI research is temporarily unavailable. Try again later.' });
@@ -268,7 +301,7 @@ searchResearchRouter.post('/ask', async (req, res) => {
         fetch,
         modelMeta,
       );
-      if (outcome.needsClarification || outcome.citations.length === 0) {
+      if (outcome.needsClarification || outcome.citations.length === 0 || outcome.guardrailBlocked) {
         const afterRefund = await cache.runQuotaScript(refundScript, [dayKey, monthKey, premKey], [isPrem ? '1' : '0']).catch(() => null);
         if (Array.isArray(afterRefund)) [dayUsed, monthUsed, premUsed] = afterRefund.map(Number);
       }
@@ -277,11 +310,13 @@ searchResearchRouter.post('/ask', async (req, res) => {
         requestedModel,
         provider: modelMeta.provider,
         tierClass: modelMeta.tierClass,
-        outcome: outcome.needsClarification ? 'clarification' : 'ok',
+        outcome: outcome.guardrailBlocked ? 'guardrail_blocked' : outcome.needsClarification ? 'clarification' : 'ok',
+        ...(outcome.guardrailReason ? { guardrailReason: outcome.guardrailReason } : {}),
         latencyMs: Date.now() - startedAt,
-        promptTokens: outcome.usage?.promptTokens ?? 0,
-        completionTokens: outcome.usage?.completionTokens ?? 0,
-        estimatedCostUsd: outcome.usage?.estimatedCostUsd ?? 0,
+        usageReported: Boolean(outcome.usage),
+        promptTokens: outcome.usage?.promptTokens ?? null,
+        completionTokens: outcome.usage?.completionTokens ?? null,
+        estimatedCostUsd: outcome.usage?.estimatedCostUsd ?? null,
       });
       return res.json({
         ...outcome,
@@ -328,14 +363,15 @@ searchResearchRouter.post('/ask', async (req, res) => {
         premiumLimit: limits.premiumMonthlyLimit,
         resetsAt: new Date(period.nextDay).toISOString(),
       };
+      const refunded = Array.isArray(afterRefund);
       if (abortController.signal.aborted) {
-        return res.status(499).json({ error: 'Request canceled.', credits: creditsPayload, refunded: true });
+        return res.status(499).json({ error: 'Request canceled.', credits: creditsPayload, refunded });
       }
       const status = failure.reason === 'timeout' ? 504 : 502;
       return res.status(status).json({
         error: 'The model could not finish. Your draft is preserved and normal search is still available.',
         credits: creditsPayload,
-        refunded: true,
+        refunded,
       });
     }
   } catch {

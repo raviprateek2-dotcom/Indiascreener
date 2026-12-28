@@ -309,7 +309,7 @@
     "ajv-formats": "3.0.1",
     "canonicalize": "3.0.0",
     "cors": "^2.8.6",
-    "cross-spawn": "7.0.6",
+    "cross-spawn": "7.1.2",
     "decimal.js": "^10.6.0",
     "diff": "9.0.0",
     "dotenv": "^18.0.10",
@@ -319,28 +319,32 @@
     "ignore": "7.0.6",
     "incur": "0.6.1",
     "ioredis": "^6.1.0",
-    "isomorphic-git": "1.38.7",
+    "isomorphic-git": "1.46.0",
     "jose": "6.2.3",
     "jsonc-parser": "3.3.1",
     "jsonwebtoken": "^9.0.3",
     "lossless-json": "4.3.1",
-    "parse5": "8.0.1",
+    "parse5": "8.1.1",
     "pg": "^8.23.1",
     "pino": "10.4.0",
     "playwright-core": "1.58.2",
-    "plist": "5.0.0",
+    "plist": "5.2.2",
     "semver": "7.8.5",
     "smol-toml": "1.9.0",
     "stream-chain": "4.2.6",
     "stream-json": "3.7.0",
     "write-file-atomic": "7.0.0",
-    "ws": "8.21.0",
+    "ws": "8.23.4",
     "yaml": "2.9.0",
-    "zod": "4.4.3"
+    "zod": "4.6.7"
   },
   "overrides": {
+    "vite": "8.3.7",
     "vitepress": {
-      "vite": "6.4.4"
+      "vite": "6.4.6"
+    },
+    "@vercel/cli-config": {
+      "zod": "4.6.7"
     }
   },
   "devDependencies": {

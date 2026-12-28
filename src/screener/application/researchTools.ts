@@ -97,8 +97,8 @@ const METRIC_DEFINITIONS: Record<string, { formula: string; definition: string; 
     unit: 'RATIO',
   },
   roe: {
-    formula: '(ttm_net_profit / average_shareholders_equity) * 100',
-    definition: 'Return on Equity (%) measuring profit generated per rupee of net worth.',
+    formula: '(ttm_net_profit / latest_shareholders_equity) * 100',
+    definition: 'Return on Equity (%) measuring TTM net profit per rupee of latest reported shareholders equity.',
     unit: 'PERCENT',
   },
   roce: {
@@ -123,6 +123,18 @@ const METRIC_DEFINITIONS: Record<string, { formula: string; definition: string; 
   },
 };
 
+const ISSUER_IDENTIFIER_ALIASES: Record<string, string> = {
+  ETERNAL: 'ZOMATO',
+  ZOMATO: 'ETERNAL',
+  TMPV: 'TATAMOTORS',
+  TATAMOTORS: 'TMPV',
+  INE089A01023: 'INE089A01031',
+  INE089A01031: 'INE089A01023',
+  INE917I01010: 'INE917I01017',
+  INE296A01032: 'INE296A01024',
+  INE237A01036: 'INE237A01028',
+};
+
 export async function executeMcpTool(
   toolName: McpToolName,
   args: Record<string, any>,
@@ -134,14 +146,17 @@ export async function executeMcpTool(
       const q = String(args.query || '').trim();
       if (!q) return errResult(toolName, 'INVALID_INPUT', 'Missing required parameter: query');
       const limit = clampCap(args.limit, 5, 5, warnings, 'limit');
+      const alias = ISSUER_IDENTIFIER_ALIASES[q.toUpperCase()] ?? q;
       const like = `%${q}%`;
+      const aliasLike = `%${alias}%`;
       const res = await queryResearch(
         `SELECT symbol, name, isin, bse_code, nse_symbol, sector, industry, as_of::text
          FROM companies
          WHERE symbol ILIKE $1 OR name ILIKE $1 OR isin ILIKE $1 OR bse_code = $2 OR nse_symbol ILIKE $1
-         ORDER BY CASE WHEN UPPER(symbol) = UPPER($2) THEN 0 ELSE 1 END, market_cap DESC NULLS LAST
+            OR symbol ILIKE $4 OR isin ILIKE $4 OR nse_symbol ILIKE $4
+         ORDER BY CASE WHEN UPPER(symbol) = UPPER($2) OR UPPER(isin) = UPPER($2) THEN 0 ELSE 1 END, market_cap DESC NULLS LAST
          LIMIT $3`,
-        [like, q, limit],
+        [like, q, limit, aliasLike],
       );
       if (res.rows.length === 0) return errResult(toolName, 'NOT_FOUND', `No companies matched '${q}'.`);
       return okResult(toolName, { matches: res.rows }, makeProvenance({ unit: 'COUNT' }), warnings);
@@ -299,11 +314,16 @@ export async function executeMcpTool(
       const sym = String(args.symbol || '').trim().toUpperCase();
       if (!sym) return errResult(toolName, 'INVALID_INPUT', 'Missing required parameter: symbol');
       const years = clampCap(args.years, 5, 10, warnings, 'years');
+      const basis = String(args.basis || 'consolidated').toLowerCase() === 'standalone' ? 'standalone' : 'consolidated';
       const res = await queryResearch(
-        `SELECT fs.period_end::text, fs.period_name, fs.opm_percent,
+        `SELECT fs.period_end::text, fs.period_name, fs.reporting_type, fs.opm_percent,
                 CASE WHEN (fs.equity_capital + fs.reserves) > 0
                   THEN ROUND((fs.net_profit / (fs.equity_capital + fs.reserves)) * 100, 2)
                   ELSE NULL END AS roe_percent,
+                CASE WHEN (fs.equity_capital + fs.reserves + fs.borrowings) > 0
+                  THEN ROUND((((fs.operating_profit - COALESCE(fs.depreciation, 0) + COALESCE(fs.other_income, 0))
+                    / (fs.equity_capital + fs.reserves + fs.borrowings)) * 100)::numeric, 2)
+                  ELSE NULL END AS roce_percent,
                 CASE WHEN (fs.equity_capital + fs.reserves) > 0
                   THEN ROUND(fs.borrowings / (fs.equity_capital + fs.reserves), 2)
                   ELSE NULL END AS debt_to_equity,
@@ -312,16 +332,21 @@ export async function executeMcpTool(
                   ELSE NULL END AS cfo_to_pat
          FROM financial_statements fs
          JOIN companies c ON c.id = fs.company_id
-         WHERE c.symbol = $1 AND fs.statement_type = 'annual'
+         WHERE c.symbol = $1 AND fs.statement_type = 'annual' AND fs.reporting_type = $2
          ORDER BY fs.period_end DESC
-         LIMIT $2`,
-        [sym, years],
+         LIMIT $3`,
+        [sym, basis, years],
       );
-      if (res.rows.length === 0) return errResult(toolName, 'NOT_FOUND', `No annual ratio history found for '${sym}'.`);
+      if (res.rows.length === 0) return errResult(toolName, 'NOT_FOUND', `No annual ${basis} ratio history found for '${sym}'.`);
       return okResult(
         toolName,
-        { symbol: sym, ratios: res.rows },
-        makeProvenance({ as_of_date: String(res.rows[0]?.period_end), fiscal_basis: 'FY', unit: 'PERCENT' }),
+        { symbol: sym, basis, ratios: res.rows },
+        makeProvenance({
+          as_of_date: String(res.rows[0]?.period_end),
+          fiscal_basis: 'FY',
+          accounting_basis: basis === 'standalone' ? 'STANDALONE' : 'CONSOLIDATED',
+          unit: 'PERCENT',
+        }),
         warnings,
       );
     }
@@ -391,12 +416,20 @@ export async function executeMcpTool(
          JOIN companies c ON c.id = ca.company_id
          WHERE c.symbol = $1 AND ca.ex_date >= CURRENT_DATE - ($2::int * INTERVAL '1 year')
          ORDER BY ca.ex_date DESC
-         LIMIT 50`,
+         LIMIT 51`,
         [sym, years],
       );
+      const truncated = res.rows.length > 50;
+      const actions = truncated ? res.rows.slice(0, 50) : res.rows;
+      if (truncated) {
+        warnings.push({
+          code: 'ROW_CAP_APPLIED',
+          message: 'Returned latest 50 corporate actions; additional older records exist.',
+        });
+      }
       return okResult(
         toolName,
-        { symbol: sym, years, actions: res.rows },
+        { symbol: sym, years, actions, truncated },
         makeProvenance({ unit: 'COUNT' }),
         warnings,
       );

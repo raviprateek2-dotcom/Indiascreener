@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useAppSettings } from '@/components/Providers';
 import { CompanyBrandBadge } from '@/components/CompanyCharts';
 import { FreshnessBadge, Tag } from '@/components/Primitives';
-import { buildCsv, formatCurrencyCr, formatNumber, formatPercent } from '@/lib/format';
+import { buildCsv, formatCurrencyCr, formatNumber } from '@/lib/format';
 import { RESEARCH_PATH } from '@/lib/research-entry';
 
 interface LiveQuoteInfo {

@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { pool } from '../db/pool.js';
+import { cache } from '../cache/redis.js';
 import { MCP_TOKEN_PREFIX } from '../domain/mcpPolicy.js';
 
 let cachedDevJwtSecret: string | null = null;
@@ -145,11 +146,17 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
   }
 
   try {
-    const decoded = jwt.verify(bearerToken, getJwtSecret()) as unknown as AuthenticatedUser;
-    req.user = decoded;
+    const decoded = jwt.verify(bearerToken, getJwtSecret()) as jwt.JwtPayload & AuthenticatedUser;
+    if (decoded.jti && (await cache.isTokenRevoked(decoded.jti))) {
+      return next();
+    }
+    if (typeof decoded.iat === 'number' && (await cache.isUserRevokedBefore(decoded.id, decoded.iat))) {
+      return next();
+    }
+    req.user = { id: decoded.id, email: decoded.email, tier: decoded.tier };
     req.authMethod = 'session';
   } catch {
-    // Invalid token, proceed unauthenticated
+    // Invalid, expired, or unverifiable token — proceed unauthenticated (fail closed)
   }
   next();
 }

@@ -33,7 +33,7 @@ const INDUSTRY_RULES: Array<[RegExp, CanonicalSector]> = [
   [/chem|fertiliz|agrochem|plastic|polymer|rubber|paint|dye|pigment|soda|acid/i, 'Chemicals & Materials'],
   [/metal|steel|iron|alumin|copper|zinc|mining|mineral|ore|ferro|alloy/i, 'Metals & Mining'],
   [/infra|construct|cement|real\s*estate|property|engineering|capital\s*good|machinery|heavy|aerospace|defence|defense|electrical\s*equip|cable|wire|pipe|building|housing/i, 'Infrastructure & Capital Goods'],
-  [/textile|apparel|garment|fabric|yarn|cotton|silk|wool|leather|footwear|paper|pulp/i, 'Textiles & Apparel'],
+  [/textile|apparel|garment|\bfabrics?\b|yarn|cotton|silk|wool|leather|footwear|paper|pulp/i, 'Textiles & Apparel'],
   [/telecom|media|broadcast|entertain|film|motion\s*picture|publish|advertis|communication/i, 'Media & Telecom'],
   [/logistic|ship|port|transport|courier|freight|airline|aviation|railway|warehouse/i, 'Logistics & Shipping'],
   [/fmcg|consumer|food|beverag|retail|hotel|restaurant|tourism|leisure|jewel|household|personal\s*care|tobacco|sugar|tea|coffee|dairy|agri|crop|edible/i, 'Consumer & Retail'],

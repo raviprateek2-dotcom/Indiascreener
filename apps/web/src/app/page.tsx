@@ -613,7 +613,7 @@ export default function HomePage() {
                   Tracking quarterly NSE shareholding pledge disclosures alongside interest coverage.
                 </p>
               </div>
-              <Link href="/company/TCS?study=pledge#shareholding" style={{ color: '#2DD4BF', fontWeight: 600, textDecoration: 'none' }}>
+              <Link href="/company/TCS?study=pledge#shareholding" style={{ color: '#2DD4BF', fontWeight: 600, textDecoration: 'none', display: 'inline-block', maxWidth: '100%', overflowWrap: 'anywhere' }}>
                 Try ownership tracker on TCS →
               </Link>
             </div>
@@ -627,7 +627,7 @@ export default function HomePage() {
                   Comparing cumulative CFO against PAT and Beneish Accruals across annual filings.
                 </p>
               </div>
-              <Link href="/company/INFY?study=beneish#forensics" style={{ color: '#2DD4BF', fontWeight: 600, textDecoration: 'none' }}>
+              <Link href="/company/INFY?study=beneish#forensics" style={{ color: '#2DD4BF', fontWeight: 600, textDecoration: 'none', display: 'inline-block', maxWidth: '100%', overflowWrap: 'anywhere' }}>
                 Try Beneish M-Score on INFY →
               </Link>
             </div>
@@ -641,7 +641,7 @@ export default function HomePage() {
                   Using Reverse DCF sensitivity tables to separate expectations from pricing.
                 </p>
               </div>
-              <Link href="/company/ABB?study=rdcf#forensics" style={{ color: '#2DD4BF', fontWeight: 600, textDecoration: 'none' }}>
+              <Link href="/company/ABB?study=rdcf#forensics" style={{ color: '#2DD4BF', fontWeight: 600, textDecoration: 'none', display: 'inline-block', maxWidth: '100%', overflowWrap: 'anywhere' }}>
                 Try Reverse DCF on ABB →
               </Link>
             </div>

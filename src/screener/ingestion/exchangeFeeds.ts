@@ -356,7 +356,15 @@ async function upsertNseXbrlFiling(
        other_income = EXCLUDED.other_income, interest = EXCLUDED.interest, depreciation = EXCLUDED.depreciation,
        profit_before_tax = EXCLUDED.profit_before_tax, tax_amount = EXCLUDED.tax_amount,
        tax_percent = EXCLUDED.tax_percent, net_profit = EXCLUDED.net_profit, eps = EXCLUDED.eps,
-       source = 'NSE_XBRL', updated_at = CURRENT_TIMESTAMP`,
+       source = 'NSE_XBRL',
+       is_restated = (
+         financial_statements.is_restated
+         OR financial_statements.sales IS DISTINCT FROM EXCLUDED.sales
+         OR financial_statements.operating_profit IS DISTINCT FROM EXCLUDED.operating_profit
+         OR financial_statements.net_profit IS DISTINCT FROM EXCLUDED.net_profit
+         OR financial_statements.eps IS DISTINCT FROM EXCLUDED.eps
+       ),
+       updated_at = CURRENT_TIMESTAMP`,
     [
       companyId, reportingType, fiscalYear, periodEnd, periodName,
       q.sales, q.opExpenses, q.employeeCost, q.operatingProfit, q.opmPercent, q.otherIncome,
@@ -364,10 +372,25 @@ async function upsertNseXbrlFiling(
     ]
   );
 
+function extractContextDurationDays(xml: string, contextId: string): number | null {
+  const ctxRe = new RegExp(`<[^>]*context[^>]*\\bid=["']${contextId}["'][^>]*>([\\s\\S]*?)</[^>]*context>`, 'i');
+  const m = ctxRe.exec(xml);
+  if (!m) return null;
+  const startM = /<[^>]*startDate[^>]*>\s*(\d{4}-\d{2}-\d{2})/i.exec(m[1]!);
+  const endM = /<[^>]*endDate[^>]*>\s*(\d{4}-\d{2}-\d{2})/i.exec(m[1]!);
+  if (!startM || !endM) return null;
+  const startMs = Date.parse(`${startM[1]}T00:00:00Z`);
+  const endMs = Date.parse(`${endM[1]}T00:00:00Z`);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return null;
+  return Math.round((endMs - startMs) / 86_400_000) + 1;
+}
+
   let updatedCount = 1;
 
-  // For March FY-end filings, also extract 12M Annual P&L (FourD) + Balance Sheet (OneI) + Operating Cash Flow
-  if (periodEnd.endsWith('-03-31') && extractXbrlNumber(xml, 'RevenueFromOperations', 'FourD') !== null) {
+  // For March FY-end filings, extract 12M Annual P&L (FourD) ONLY when duration >= 330 days (F36)
+  const fourDDays = extractContextDurationDays(xml, 'FourD');
+  const isFullAnnualPeriod = fourDDays === null || fourDDays >= 330;
+  if (periodEnd.endsWith('-03-31') && isFullAnnualPeriod && extractXbrlNumber(xml, 'RevenueFromOperations', 'FourD') !== null) {
     const ann = extractPnL('FourD');
     const equityCapital = toCr(extractXbrlNumber(xml, 'EquityShareCapital', 'OneI'));
     const reserves = toCr(extractXbrlNumber(xml, 'OtherEquity', 'OneI'));
@@ -375,6 +398,8 @@ async function upsertNseXbrlFiling(
     const otherLiab = toCr(extractXbrlNumber(xml, 'CurrentLiabilities', 'OneI'));
     const fixedAssets = toCr(extractXbrlNumber(xml, 'PropertyPlantAndEquipment', 'OneI'));
     const totalLiab = Math.round((equityCapital + reserves + borrowings + otherLiab) * 100) / 100;
+    const rawFiledAssets = extractXbrlNumber(xml, 'Assets', 'OneI');
+    const totalAssets = rawFiledAssets !== null ? Math.round((rawFiledAssets / 1e7) * 100) / 100 : null;
     const cfOperating = toCr(extractXbrlNumber(xml, 'CashFlowsFromUsedInOperatingActivities', 'FourD'));
 
     await pool.query(
@@ -386,10 +411,13 @@ async function upsertNseXbrlFiling(
          fixed_assets, total_assets, cf_operating, source, is_restated
        )
        VALUES ($1, 'annual', $2, $3, $4::date, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
-               $19, $20, $21, $22, $23, $24, $23, $25, 'NSE_XBRL', FALSE)
+               $19, $20, $21, $22, $23, $24, $25, $26, 'NSE_XBRL', FALSE)
        ON CONFLICT (company_id, statement_type, reporting_type, period_end) DO UPDATE SET
-         sales = EXCLUDED.sales, expenses = EXCLUDED.expenses, operating_profit = EXCLUDED.operating_profit,
-         opm_percent = EXCLUDED.opm_percent, net_profit = EXCLUDED.net_profit, eps = EXCLUDED.eps,
+         sales = EXCLUDED.sales, expenses = EXCLUDED.expenses, employee_cost = EXCLUDED.employee_cost,
+         operating_profit = EXCLUDED.operating_profit, opm_percent = EXCLUDED.opm_percent,
+         other_income = EXCLUDED.other_income, interest = EXCLUDED.interest, depreciation = EXCLUDED.depreciation,
+         profit_before_tax = EXCLUDED.profit_before_tax, tax_amount = EXCLUDED.tax_amount,
+         tax_percent = EXCLUDED.tax_percent, net_profit = EXCLUDED.net_profit, eps = EXCLUDED.eps,
          equity_capital = EXCLUDED.equity_capital, reserves = EXCLUDED.reserves, borrowings = EXCLUDED.borrowings,
          other_liabilities = EXCLUDED.other_liabilities, total_liabilities = EXCLUDED.total_liabilities,
          fixed_assets = EXCLUDED.fixed_assets, total_assets = EXCLUDED.total_assets, cf_operating = EXCLUDED.cf_operating,
@@ -398,30 +426,41 @@ async function upsertNseXbrlFiling(
         companyId, reportingType, fiscalYear, periodEnd, periodName,
         ann.sales, ann.opExpenses, ann.employeeCost, ann.operatingProfit, ann.opmPercent, ann.otherIncome,
         ann.interest, ann.depreciation, ann.pbt, ann.tax, ann.taxPercent, ann.netProfit, ann.eps,
-        equityCapital, reserves, borrowings, otherLiab, totalLiab, fixedAssets, cfOperating,
+        equityCapital, reserves, borrowings, otherLiab, totalLiab, fixedAssets, totalAssets, cfOperating,
       ]
     );
     updatedCount++;
   }
 
-  // Record the official NSE Integrated Filing link in documents_and_filings
+  // Record the official NSE Integrated Filing link in documents_and_filings (advisory-locked against concurrent duplicates F67; preserves distinct URLs F65)
   const docUrl = chosen.xbrl;
   if (docUrl && !docUrl.endsWith('/-')) {
     const docCat = periodEnd.endsWith('-03-31') ? 'ANNUAL_REPORT' : 'ANNOUNCEMENT';
     const docTitle = `NSE Integrated Filing - Financials (${periodName})`;
-    await pool.query(
-      `WITH vals(company_id, category, title, dt, url) AS (
-         SELECT $1::int, $2::varchar(40), $3::text, $4::date, $5::text
-       )
-       INSERT INTO documents_and_filings (company_id, category, title, date, url, file_size_mb, source, as_of)
-       SELECT v.company_id, v.category, v.title, v.dt, v.url, 0.2, 'EXCHANGE_FILINGS', v.dt
-       FROM vals v
-       WHERE NOT EXISTS (
-         SELECT 1 FROM documents_and_filings d
-         WHERE d.company_id = v.company_id AND d.date = v.dt AND d.title = v.title
-       )`,
-      [companyId, docCat, docTitle, periodEnd, docUrl]
-    );
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`${companyId}|${periodEnd}|${docUrl}`]);
+      await client.query(
+        `WITH vals(company_id, category, title, dt, url) AS (
+           SELECT $1::int, $2::varchar(40), $3::text, $4::date, $5::text
+         )
+         INSERT INTO documents_and_filings (company_id, category, title, date, url, file_size_mb, source, as_of)
+         SELECT v.company_id, v.category, v.title, v.dt, v.url, 0.2, 'EXCHANGE_FILINGS', v.dt
+         FROM vals v
+         WHERE NOT EXISTS (
+           SELECT 1 FROM documents_and_filings d
+           WHERE d.company_id = v.company_id AND d.date = v.dt AND d.url = v.url
+         )`,
+        [companyId, docCat, docTitle, periodEnd, docUrl]
+      );
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   return { periodEnd, updatedCount };

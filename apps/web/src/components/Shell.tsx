@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -96,6 +96,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [consentOpen, setConsentOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [toolPicker, setToolPicker] = useState<ToolPickerTarget | null>(null);
+  const cmdTriggerRef = useRef<HTMLElement | null>(null);
+  const wasCmdOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (cmdOpen && !wasCmdOpenRef.current) {
+      cmdTriggerRef.current = document.activeElement as HTMLElement | null;
+    } else if (!cmdOpen && wasCmdOpenRef.current) {
+      const target = cmdTriggerRef.current;
+      cmdTriggerRef.current = null;
+      if (target && typeof target.focus === 'function') {
+        requestAnimationFrame(() => target.focus());
+      }
+    }
+    wasCmdOpenRef.current = cmdOpen;
+  }, [cmdOpen]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -414,7 +429,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </button>
               </div>
               <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
-                Indiscreener uses strictly essential local storage only for your color theme, number-grouping preference (IN/INTL), and local watchlist. Zero third-party ad trackers or analytics cookies are set.
+                Indiscreener uses strictly essential local storage for your color theme, number-grouping preference (IN/INTL), local watchlist, and—when signed in—your session auth token and profile metadata. Zero third-party ad trackers or analytics cookies are set.
               </p>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <Link href="/legal" className="btn btn-sm" onClick={() => setConsentOpen(false)}>

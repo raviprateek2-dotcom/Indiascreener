@@ -1,4 +1,4 @@
-import type { IssuerResearch } from './issuerCaseStudies.js';
+import type { IssuerResearch } from './caseStudyTypes.js';
 
 export const additionalIssuerResearch: Readonly<Partial<Record<string, IssuerResearch>>> = {
   'MOTHERSON': {

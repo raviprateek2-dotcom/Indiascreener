@@ -229,8 +229,8 @@ describe('Conversational Research Clarification & Filing Citations', () => {
         finish_reason: 'stop',
         message: {
           content: JSON.stringify({
-            answer: 'TCS Q2 FY2027 transcript notes operating margin expansion [E3].',
-            citedEvidenceIds: ['E3', 'E4'],
+            answer: 'TCS Q2 FY2027 transcript notes operating margin expansion [E1].',
+            citedEvidenceIds: ['E1', 'E2'],
             followUpSuggestions: ['Show TCS 5-year ROE trend'],
           }),
         },

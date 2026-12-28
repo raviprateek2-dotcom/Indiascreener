@@ -127,7 +127,14 @@ export function CompanyFundamentals({
               : '—'}
           </div>
           {rangePct !== null && (
-            <div className="range-bar-track" aria-label={`Price at ${Math.round(rangePct)}% of 52-week range`}>
+            <div
+              className="range-bar-track"
+              role="meter"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(rangePct)}
+              aria-label={`Price at ${Math.round(rangePct)}% of 52-week range`}
+            >
               <div className="range-bar-dot" style={{ left: `${rangePct}%` }} />
             </div>
           )}

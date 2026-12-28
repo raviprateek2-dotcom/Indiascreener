@@ -357,6 +357,12 @@ export default function StatusPage() {
         <div style={{ marginTop: 12 }}>
           {inv.isLoading && !inv.data ? (
             <Skeleton height={180} />
+          ) : inv.isError && !inv.data ? (
+            <ErrorState
+              title="Storage inventory unavailable"
+              message={inv.error?.message || 'Storage inventory endpoint unreachable'}
+              onRetry={() => void inv.refetch()}
+            />
           ) : (
             <DataTable
               data={inventoryTables}

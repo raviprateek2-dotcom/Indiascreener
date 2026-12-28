@@ -3,7 +3,20 @@ import type { Request, Response } from 'express';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { pool } from '../../db/pool.js';
+import { cache } from '../../cache/redis.js';
 import { getJwtSecret, logAuditEvent } from '../middleware.js';
+
+function sha256Hex(value: string): string {
+  return crypto.createHash('sha256').update(value).digest('hex');
+}
+
+function issueSessionToken(user: { id: number; email: string; tier: 'FREE' | 'PREMIUM' }, secret: string): string {
+  return jwt.sign(
+    { id: user.id, email: user.email, tier: user.tier, jti: crypto.randomUUID() },
+    secret,
+    { expiresIn: '7d' },
+  );
+}
 
 export const authRouter = Router();
 
@@ -43,7 +56,7 @@ export function isDisposableEmail(email: string): boolean {
   return DISPOSABLE_DOMAINS.has(domain);
 }
 
-const otpStore = new Map<string, { code: string; expiresAt: number; attempts: number; lastSentAt: number }>();
+// OTP and password-reset codes are stored hashed in Redis with TTL and atomic single-use consumption.
 
 // Register new FREE user
 authRouter.post('/register', async (req: Request, res: Response) => {
@@ -71,11 +84,7 @@ authRouter.post('/register', async (req: Request, res: Response) => {
   );
 
   const user = inserted.rows[0];
-  const token = jwt.sign(
-    { id: user.id, email: user.email, tier: user.tier },
-    jwtSecret,
-    { expiresIn: '7d' }
-  );
+  const token = issueSessionToken(user, jwtSecret);
 
   await logAuditEvent(user.id, 'USER_REGISTER', 'user', user.id.toString(), req);
 
@@ -112,11 +121,7 @@ authRouter.post('/login', async (req: Request, res: Response) => {
     return res.status(401).json({ error: 'Invalid user credentials.' });
   }
 
-  const token = jwt.sign(
-    { id: user.id, email: user.email, tier: user.tier },
-    getJwtSecret(),
-    { expiresIn: '7d' }
-  );
+  const token = issueSessionToken(user, getJwtSecret());
 
   await logAuditEvent(user.id, 'USER_LOGIN', 'user', user.id.toString(), req);
 
@@ -139,8 +144,44 @@ authRouter.get('/me', (req: Request, res: Response) => {
   return res.json({ user: req.user });
 });
 
-// Request 6-digit OTP (5-min expiry, 45s cooldown, test-mode only; no user enumeration)
-authRouter.post('/otp/request', (req: Request, res: Response) => {
+// Logout & server-side JWT revocation (jti denylist in Redis)
+authRouter.post('/logout', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!bearerToken) {
+    return res.status(401).json({ error: 'Authentication required to sign out.' });
+  }
+  let decoded: jwt.JwtPayload & { id?: number };
+  try {
+    decoded = jwt.verify(bearerToken, getJwtSecret()) as jwt.JwtPayload & { id?: number };
+  } catch {
+    return res.status(401).json({ error: 'Invalid or expired session token.' });
+  }
+  if (!decoded.jti || typeof decoded.exp !== 'number') {
+    if (typeof decoded.id === 'number') {
+      const revoked = await cache.revokeUserTokensBefore(decoded.id, Math.floor(Date.now() / 1000));
+      if (!revoked) {
+        return res.status(503).json({ error: 'Session revocation store temporarily unavailable.' });
+      }
+      await logAuditEvent(decoded.id, 'USER_LOGOUT', 'user', decoded.id.toString(), req);
+      return res.json({ loggedOut: true });
+    }
+    return res.status(400).json({ error: 'Session token cannot be revoked.' });
+  }
+  const ttlSeconds = Math.max(1, decoded.exp - Math.floor(Date.now() / 1000));
+  const revoked = await cache.revokeToken(decoded.jti, ttlSeconds);
+  if (!revoked) {
+    return res.status(503).json({ error: 'Session revocation store temporarily unavailable.' });
+  }
+  if (typeof decoded.id === 'number') {
+    await logAuditEvent(decoded.id, 'USER_LOGOUT', 'user', decoded.id.toString(), req);
+  }
+  return res.json({ loggedOut: true });
+});
+
+// Request 6-digit OTP (5-min expiry, 45s cooldown, Redis-backed hashed code; no user enumeration)
+authRouter.post('/otp/request', async (req: Request, res: Response) => {
   const { destination } = req.body || {};
   if (!destination || typeof destination !== 'string') {
     return res.status(400).json({ error: 'Valid email or phone destination is required.' });
@@ -149,13 +190,14 @@ authRouter.post('/otp/request', (req: Request, res: Response) => {
   if (target.includes('@') && isDisposableEmail(target)) {
     return res.status(400).json({ error: 'Disposable email domains are not permitted.' });
   }
-  const now = Date.now();
-  const existing = otpStore.get(target);
-  if (existing && now - existing.lastSentAt < 45_000) {
+  const code = String(crypto.randomInt(100000, 999999));
+  const stored = await cache.storeVerificationCode('otp', sha256Hex(target), sha256Hex(code), 300, 45_000);
+  if (stored === 'COOLDOWN') {
     return res.status(429).json({ error: 'Please wait before requesting another verification code.' });
   }
-  const code = String(crypto.randomInt(100000, 999999));
-  otpStore.set(target, { code, expiresAt: now + 5 * 60 * 1000, attempts: 0, lastSentAt: now });
+  if (stored === 'UNAVAILABLE') {
+    return res.status(503).json({ error: 'Verification service temporarily unavailable.' });
+  }
   return res.json({
     sent: true,
     expiresInSeconds: 300,
@@ -163,31 +205,25 @@ authRouter.post('/otp/request', (req: Request, res: Response) => {
   });
 });
 
-// Verify 6-digit OTP (max 5 attempts)
-authRouter.post('/otp/verify', (req: Request, res: Response) => {
+// Verify 6-digit OTP (max 5 attempts, atomic Redis consumption)
+authRouter.post('/otp/verify', async (req: Request, res: Response) => {
   const { destination, code } = req.body || {};
   if (!destination || typeof destination !== 'string' || !code || typeof code !== 'string') {
     return res.status(400).json({ error: 'Destination and 6-digit code are required.' });
   }
   const target = destination.toLowerCase().trim();
-  const entry = otpStore.get(target);
-  if (!entry || Date.now() > entry.expiresAt) {
-    otpStore.delete(target);
-    return res.status(400).json({ error: 'Verification code is invalid or expired.' });
+  const status = await cache.verifyAndConsumeCode('otp', sha256Hex(target), sha256Hex(code.trim()), 5);
+  if (status === 'UNAVAILABLE') {
+    return res.status(503).json({ error: 'Verification service temporarily unavailable.' });
   }
-  if (entry.attempts >= 5) {
-    otpStore.delete(target);
+  if (status === 'TOO_MANY_ATTEMPTS') {
     return res.status(429).json({ error: 'Maximum verification attempts exceeded. Request a new code.' });
   }
-  entry.attempts++;
-  if (entry.code !== code.trim()) {
+  if (status !== 'VALID') {
     return res.status(400).json({ error: 'Verification code is invalid or expired.' });
   }
-  otpStore.delete(target);
   return res.json({ verified: true, destination: target });
 });
-
-const resetStore = new Map<string, { code: string; expiresAt: number; attempts: number; lastSentAt: number }>();
 
 authRouter.post('/password-reset/request', async (req: Request, res: Response) => {
   const email = typeof req.body?.email === 'string' ? req.body.email.toLowerCase().trim() : '';
@@ -198,15 +234,17 @@ authRouter.post('/password-reset/request', async (req: Request, res: Response) =
   if (!resendKey) {
     return res.status(503).json({ error: 'Password recovery email delivery is not configured in this environment.' });
   }
-  const now = Date.now();
-  const existing = resetStore.get(email);
-  if (existing && now - existing.lastSentAt < 45_000) {
+  const targetHash = sha256Hex(email);
+  const code = String(crypto.randomInt(100_000, 1_000_000));
+  const stored = await cache.storeVerificationCode('reset', targetHash, sha256Hex(code), 15 * 60, 45_000);
+  if (stored === 'COOLDOWN') {
     return res.status(429).json({ error: 'Please wait 45 seconds before requesting another reset code.' });
+  }
+  if (stored === 'UNAVAILABLE') {
+    return res.status(503).json({ error: 'Password recovery store temporarily unavailable.' });
   }
   const userRes = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
   if (userRes.rows.length > 0) {
-    const code = String(crypto.randomInt(100_000, 1_000_000));
-    resetStore.set(email, { code, expiresAt: now + 15 * 60_000, attempts: 0, lastSentAt: now });
     const from = process.env.RESEND_FROM_EMAIL?.trim() || 'Indiscreener <onboarding@resend.dev>';
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -219,7 +257,7 @@ authRouter.post('/password-reset/request', async (req: Request, res: Response) =
       }),
     }).catch(() => null);
     if (!r || !r.ok) {
-      resetStore.delete(email);
+      await cache.deleteVerificationCode('reset', targetHash);
       return res.status(502).json({ error: 'Could not deliver password reset email. Try again later.' });
     }
   }
@@ -233,21 +271,23 @@ authRouter.post('/password-reset/confirm', async (req: Request, res: Response) =
   if (!email || !code || newPassword.length < 8) {
     return res.status(400).json({ error: 'Email, reset code, and a new password (min 8 chars) are required.' });
   }
-  const entry = resetStore.get(email);
-  if (!entry || Date.now() > entry.expiresAt) {
-    resetStore.delete(email);
-    return res.status(400).json({ error: 'Reset code is invalid or expired.' });
+  const status = await cache.verifyAndConsumeCode('reset', sha256Hex(email), sha256Hex(code), 5);
+  if (status === 'UNAVAILABLE') {
+    return res.status(503).json({ error: 'Password recovery store temporarily unavailable.' });
   }
-  if (entry.attempts >= 5) {
-    resetStore.delete(email);
+  if (status === 'TOO_MANY_ATTEMPTS') {
     return res.status(429).json({ error: 'Too many invalid attempts. Request a new reset code.' });
   }
-  entry.attempts++;
-  if (entry.code !== code) {
+  if (status !== 'VALID') {
     return res.status(400).json({ error: 'Reset code is invalid or expired.' });
   }
-  resetStore.delete(email);
   const passwordHash = hashPassword(newPassword);
-  await pool.query('UPDATE users SET password_hash = $1 WHERE email = $2', [passwordHash, email]);
+  const updated = await pool.query<{ id: number }>(
+    'UPDATE users SET password_hash = $1 WHERE email = $2 RETURNING id',
+    [passwordHash, email],
+  );
+  if (updated.rows[0]) {
+    await cache.revokeUserTokensBefore(updated.rows[0].id, Math.floor(Date.now() / 1000));
+  }
   return res.json({ reset: true, message: 'Password updated. You can now sign in.' });
 });

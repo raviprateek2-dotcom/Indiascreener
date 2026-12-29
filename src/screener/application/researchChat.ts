@@ -1,3 +1,4 @@
+import { ExactDecimal } from '../domain/decimal.js';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { queryResearch } from '../db/pool.js';
@@ -99,10 +100,10 @@ export interface AskResearchResult {
   modelName?: string;
   tierClass?: 'standard' | 'premium';
   usage?: {
-    promptTokens: number;
-    completionTokens: number;
-    totalTokens: number;
-    estimatedCostUsd: number;
+    promptTokens: number | null;
+    completionTokens: number | null;
+    totalTokens: number | null;
+    estimatedCostUsd: number | null;
   };
   answer: string;
   needsClarification: boolean;
@@ -806,12 +807,29 @@ const Completion = z.object({
     finish_reason: z.string().optional(),
     message: z.object({ content: z.string().nullable() }),
   })).min(1),
-  usage: z.object({
-    prompt_tokens: z.number().optional(),
-    completion_tokens: z.number().optional(),
-    total_tokens: z.number().optional(),
-  }).optional(),
+  usage: z.unknown().optional(),
 });
+
+export function researchUsage(raw: unknown, costPer1kTokensUsd: number | undefined): AskResearchResult['usage'] {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  const valid = (x: unknown): number | null =>
+    typeof x === 'number' && Number.isSafeInteger(x) && x >= 0 ? x : null;
+  const promptTokens = valid(r.prompt_tokens);
+  const completionTokens = valid(r.completion_tokens);
+  const reportedTotal = valid(r.total_tokens);
+  const observedSum = promptTokens !== null && completionTokens !== null
+    ? valid(promptTokens + completionTokens) : null;
+  const totalTokens = reportedTotal !== null && observedSum !== null && reportedTotal !== observedSum
+    ? null : reportedTotal ?? observedSum;
+  if (promptTokens === null && completionTokens === null && totalTokens === null) return undefined;
+  const rate = typeof costPer1kTokensUsd === 'number' && Number.isFinite(costPer1kTokensUsd) && costPer1kTokensUsd >= 0
+    ? costPer1kTokensUsd : null;
+  // Estimate only from measured token counts and a known catalog rate; not a bill.
+  const estimatedCostUsd = totalTokens !== null && rate !== null
+    ? Number(ExactDecimal.from(totalTokens).times(rate).divOrNull(1000)!.toFixed(6)) : null;
+  return { promptTokens, completionTokens, totalTokens, estimatedCostUsd };
+}
 
 const ADVISORY_PATTERNS: RegExp[] = [
   /\b(?:you\s+should|should\s+definitely|i\s+recommend|we\s+recommend|strongly\s+recommend|advise\s+you\s+to|must(?:\s+immediately)?|definitely|consider)\s+(?:buy|buying|sell|selling|hold|holding|accumulate|short|exit|invest(?:ing)?\s+in|enter(?:ing)?)\b/i,
@@ -1483,22 +1501,14 @@ export async function runConversationalResearch(
     await saveResearchThread(nextState);
   }
 
-  const promptTokens = completion.usage?.prompt_tokens ?? 0;
-  const completionTokens = completion.usage?.completion_tokens ?? 0;
-  const totalTokens = completion.usage?.total_tokens ?? (promptTokens + completionTokens);
-  const estimatedCostUsd = Number(((totalTokens / 1000) * (modelMeta?.costPer1kTokensUsd ?? 0)).toFixed(6));
+  const usage = researchUsage(completion.usage, modelMeta?.costPer1kTokensUsd);
 
   return {
     threadId,
     model: input.model,
     modelName: modelMeta?.name ?? input.model,
     tierClass: modelMeta?.tierClass ?? 'standard',
-    usage: {
-      promptTokens,
-      completionTokens,
-      totalTokens,
-      estimatedCostUsd,
-    },
+    ...(usage ? { usage } : {}),
     answer: validated.answer,
     needsClarification: false,
     clarificationPrompt: null,

@@ -62,3 +62,9 @@ The source runbook is not the production incident log; consult the separate priv
 ## 28 Dec 2026 follow-up — strict feeds and quote provenance
 
 On a clean disposable PostgreSQL 16.16 / Redis 7.4.2 pair, the migration/rollback/reapply and V2, V3, provenance, V8–V11, golden seed and full universe seed again passed. Backend Vitest: **175/175 tests, 29 suites**, including 20 strict provider-candle cases, 5 quote availability/provenance cases, scheduler partial/holiday outcomes and the updated audit regression. Root typecheck, quiet screener lint, synthetic guard, 14 Python tests and diff check passed. Web typecheck, **25/25 tests**, production build and **13/13** actual isolated serialized HTTP contracts passed. Live provider candles, historical corrections, staging, cross-store shard consistency, UI device observations and production cutover are not certified by this local gate.
+
+## 29 Dec 2026 — research quota and effective plan policy
+
+The pricing UI now consumes the same configured limits as the quota routes. Real local Redis tests exercise per-request reservation ownership, free/paid and daily/monthly/premium boundaries, idempotent concurrent refunds, a lost acknowledgement after application, and an unavailable cache. Unknown refund results are reported explicitly and never as confirmed. Token usage and estimated cost preserve missing/partial values rather than coercing them to zero.
+
+Local clean migrations/seed, **183/183 backend tests (30 suites)**, root typecheck and quiet lint, synthetic UI guard, **14/14 Python tests**, web typecheck, **25/25 web tests**, **13/13 serialized local contracts**, and Next.js production build passed. No paid/live model calls were made. Still required: deployed paired-account/model tests, verified billing and actual provider usage, and durable intervention/reconciliation for release requests that remain unconfirmed during a sustained outage. Do not enable billing based on this local gate.

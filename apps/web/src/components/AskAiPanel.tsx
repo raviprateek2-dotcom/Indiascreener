@@ -84,6 +84,7 @@ const AskResponseSchema = z.object({
     resetsAt: z.string().optional(),
   }),
   expiredThreadRecovered: z.boolean(),
+  refundStatus: z.enum(['CONFIRMED', 'UNCONFIRMED', 'NOT_REQUIRED']).optional(),
 });
 
 type AskResponse = z.infer<typeof AskResponseSchema>;
@@ -354,7 +355,8 @@ export function AskAiPanel({
         const msg = body && typeof body === 'object' && 'error' in body && typeof (body as { error: unknown }).error === 'string'
           ? (body as { error: string }).error
           : 'Could not complete research request.';
-        setStatus(msg);
+        const unresolved = body && typeof body === 'object' && 'refundStatus' in body && body.refundStatus === 'UNCONFIRMED';
+        setStatus(unresolved ? `${msg} Credit release could not be confirmed; check account usage before retrying.` : msg);
         return;
       }
 
@@ -366,7 +368,9 @@ export function AskAiPanel({
       if (workspace) workspaceThreads(token)?.set(scope, nextTurns);
       setActiveCitation(parsed.citations[0] ?? null);
       if (!parsed.needsClarification) onDraftChange('');
-      if (parsed.expiredThreadRecovered) {
+      if (parsed.refundStatus === 'UNCONFIRMED') {
+        setStatus('Credit release could not be confirmed; check account usage before retrying.');
+      } else if (parsed.expiredThreadRecovered) {
         setStatus('Previous thread expired; started a fresh thread.');
       }
     } catch (err) {

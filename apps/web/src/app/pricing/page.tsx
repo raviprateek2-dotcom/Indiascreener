@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { z } from 'zod';
 import { Banner, Card, PageHeroBand, Tag } from '@/components/Primitives';
 import type { CardTheme, MotifKind } from '@/lib/visualThemes';
 
@@ -9,8 +10,6 @@ const PLANS: Array<{
   id: string;
   name: string;
   price: string;
-  allowance: string;
-  models: string;
   desc: string;
   features: string[];
   cta: string;
@@ -23,8 +22,6 @@ const PLANS: Array<{
     id: 'free',
     name: 'Free Account',
     price: '₹ 0 / forever',
-    allowance: '3 AI research questions / day',
-    models: 'Configured free-tier research models (Groq, Qwen, Gemini Flash)',
     desc: 'Free account with saved watchlist & 5-year history.',
     features: [
       'Search 4,250+ NSE & BSE equities',
@@ -42,8 +39,6 @@ const PLANS: Array<{
     id: 'pro_monthly',
     name: 'Pro Research',
     price: '₹ 499 / month',
-    allowance: '30 AI research questions / day',
-    models: 'All Free models + configured Pro models (when enabled)',
     desc: 'Full 10-year XBRL history, Excel financial models, and daily alert digests.',
     features: [
       '10-year XBRL financial history',
@@ -61,8 +56,6 @@ const PLANS: Array<{
     id: 'institutional_annual',
     name: 'Institutional & Quant API',
     price: '₹ 19,999 / year',
-    allowance: '30 AI research questions / day + API keys',
-    models: 'All enabled research models',
     desc: 'Programmatic JSON API keys, bulk CSV dumps, and priority support.',
     features: [
       'Scoped API keys via /account',
@@ -78,7 +71,28 @@ const PLANS: Array<{
   },
 ];
 
+const AiPlanConfig = z.object({
+  plans: z.array(z.object({
+    plan: z.enum(['FREE', 'PAID']), daily: z.number().int().nonnegative(),
+    monthly: z.number().int().nonnegative(), premiumMonthly: z.number().int().nonnegative(),
+    modelIds: z.array(z.string()),
+  })),
+  catalog: z.array(z.object({ id: z.string(), name: z.string() })),
+});
+type AiPlanConfig = z.infer<typeof AiPlanConfig>;
+
+function planEntitlement(config: AiPlanConfig | null, paid: boolean) {
+  const plan = config?.plans.find(p => p.plan === (paid ? 'PAID' : 'FREE'));
+  if (!plan || !config) return { allowance: 'AI allowances currently unavailable', models: 'Availability not verified' };
+  const models = plan.modelIds.map(id => config.catalog.find(m => m.id === id)?.name ?? id);
+  return {
+    allowance: `${plan.daily} AI requests/day · ${plan.monthly}/month${paid ? ` · up to ${plan.premiumMonthly} premium/month` : ''}`,
+    models: models.length ? models.join(', ') : 'No eligible models currently enabled',
+  };
+}
+
 export default function PricingPage() {
+  const [aiConfig, setAiConfig] = useState<AiPlanConfig | null>(null);
   const [billingEnabled, setBillingEnabled] = useState(false);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly');
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
@@ -92,6 +106,14 @@ export default function PricingPage() {
     const c = params.get('cycle');
     if (c === 'annual' || c === 'monthly') setBillingCycle(c);
     if (p) setSelectedPlan(p);
+
+    const controller = new AbortController();
+    fetch('/api/v1/research-ai/models', { signal: controller.signal })
+      .then(r => r.ok ? r.json() : null)
+      .then(body => {
+        const parsed = AiPlanConfig.safeParse(body);
+        if (parsed.success) setAiConfig(parsed.data);
+      }).catch(() => {});
 
     const tok = localStorage.getItem('indiscreener_token');
     setToken(tok);
@@ -110,6 +132,7 @@ export default function PricingPage() {
         })
         .catch(() => {});
     }
+    return () => controller.abort();
   }, []);
 
   const handleCheckout = async (planId: string) => {
@@ -118,7 +141,7 @@ export default function PricingPage() {
       setMsg('Please sign in first to upgrade your plan.');
       return;
     }
-    if (!billingEnabled) {
+    if (!billingEnabled || !aiConfig) {
       setMsg('Online checkout is currently unavailable in this environment.');
       return;
     }
@@ -171,12 +194,12 @@ export default function PricingPage() {
             <div>
               <strong style={{ fontSize: 16 }}>Review and continue: {reviewTarget.name} ({billingCycle})</strong>
               <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 4 }}>
-                Amount due: <strong className="mono">{reviewAmount}</strong> (inclusive of applicable taxes) · {reviewTarget.allowance} · Cancel anytime in Account (effective at period end).
+                Amount due: <strong className="mono">{reviewAmount}</strong> (inclusive of applicable taxes) · {planEntitlement(aiConfig, reviewTarget.paid).allowance} · Cancel anytime in Account (effective at period end).
               </div>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {token ? (
-                <button type="button" className="btn btn-primary btn-sm" disabled={!billingEnabled} onClick={() => void handleCheckout(selectedPlan!)}>
+                <button type="button" className="btn btn-primary btn-sm" disabled={!billingEnabled || !aiConfig} onClick={() => void handleCheckout(selectedPlan!)}>
                   {billingEnabled ? 'Continue to Checkout →' : 'Checkout Unavailable'}
                 </button>
               ) : (
@@ -214,10 +237,10 @@ export default function PricingPage() {
               <div>
                 <Tag>{plan.name}</Tag>
                 <div className="mono" style={{ fontSize: 24, fontWeight: 700, margin: '10px 0 6px' }}>{displayPrice}</div>
-                <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>{plan.allowance}</div>
+                <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>{planEntitlement(aiConfig, plan.paid).allowance}</div>
                 <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 10px' }}>{plan.desc}</p>
                 <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>
-                  <strong>Models:</strong> {plan.models}
+                  <strong>Models:</strong> {planEntitlement(aiConfig, plan.paid).models}
                 </div>
                 <ul style={{ paddingLeft: 18, margin: '0 0 16px', fontSize: 13, lineHeight: 1.7 }}>
                   {plan.features.map((f) => (

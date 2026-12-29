@@ -632,20 +632,18 @@ export async function syncCompanyFromIndianApi(
   let shareholdingUpserted = 0;
   for (const sh of parsed.shareholding) {
     if (sh.fii <= 0 && sh.dii <= 0 && sh.promoter <= 0) continue;
-    await pool.query(
+    // The provider's public-category semantics are not verified. Preserve a
+    // separately labelled raw row only when no quarter record exists. Never
+    // merge positive components into an exchange/issuer record or evidence.
+    const inserted = await pool.query(
       `INSERT INTO shareholding_patterns (
          company_id, quarter_end, quarter_name,
-         promoter_holding, fii_holding, dii_holding, government_holding, public_holding
-       ) VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8)
-       ON CONFLICT (company_id, quarter_end) DO UPDATE SET
-         promoter_holding = CASE WHEN EXCLUDED.promoter_holding > 0 THEN EXCLUDED.promoter_holding ELSE shareholding_patterns.promoter_holding END,
-         fii_holding = CASE WHEN EXCLUDED.fii_holding > 0 THEN EXCLUDED.fii_holding ELSE shareholding_patterns.fii_holding END,
-         dii_holding = CASE WHEN EXCLUDED.dii_holding > 0 THEN EXCLUDED.dii_holding ELSE shareholding_patterns.dii_holding END,
-         government_holding = CASE WHEN EXCLUDED.government_holding > 0 THEN EXCLUDED.government_holding ELSE shareholding_patterns.government_holding END,
-         public_holding = CASE WHEN EXCLUDED.public_holding > 0 THEN EXCLUDED.public_holding ELSE shareholding_patterns.public_holding END`,
+         promoter_holding, fii_holding, dii_holding, government_holding, public_holding,source,as_of
+       ) VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8,'INDIANAPI_UNVERIFIED',$2::date)
+       ON CONFLICT (company_id, quarter_end) DO NOTHING`,
       [company.id, sh.quarterEnd, sh.quarterName, sh.promoter, sh.fii, sh.dii, sh.govt, sh.pub],
     );
-    shareholdingUpserted++;
+    shareholdingUpserted += inserted.rowCount || 0;
   }
 
   let documentsInserted = 0;

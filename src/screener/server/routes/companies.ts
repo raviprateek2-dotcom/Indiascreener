@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { pool } from '../../db/pool.js';
 import { getPricePool } from '../../db/pricePool.js';
 import { cache } from '../../cache/redis.js';
+import { comparableOwnershipDelta } from '../../domain/ownershipEvidence.js';
 import { generateProsAndCons } from '../../analytics/prosCons.js';
 import { historicalRatiosForStatement } from '../../analytics/historicalRatios.js';
 import {
@@ -505,7 +506,7 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
   const symbol = rawSymbol.toUpperCase();
   const reportingType = (req.query.reporting as string) === 'standalone' ? 'standalone' : 'consolidated';
 
-  const cacheKey = `company:reported-cash-flow:${symbol}:${reportingType}`;
+  const cacheKey = `company:ownership-v2:${symbol}:${reportingType}`;
   const cachedData = await cache.get(cacheKey);
   if (cachedData) {
     res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
@@ -562,9 +563,13 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
       [company.id, reportingType]
     ),
     pool.query(
-      `SELECT * FROM shareholding_patterns
-       WHERE company_id = $1
-       ORDER BY quarter_end ASC`,
+      `SELECT sp.id, sp.company_id, sp.quarter_end::text AS quarter_end, sp.quarter_name,
+              sp.promoter_holding, sp.promoter_pledged, sp.fii_holding, sp.dii_holding, sp.government_holding,
+              sp.public_holding, sp.public_total_holding, sp.public_non_institutional_holding, sp.public_ownership_conflict,
+              sp.ownership_evidence, sp.legacy_reported
+       FROM shareholding_patterns_resolved sp
+       WHERE sp.company_id = $1
+       ORDER BY sp.quarter_end ASC`,
       [company.id]
     ),
     pool.query(
@@ -740,16 +745,13 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
   // 14. Shareholding Summary derived strictly from latest NSE Shareholding Pattern row (no hardcoded institutions)
   const latestSh = shareholdingRes.rows[shareholdingRes.rows.length - 1];
   const prevSh = shareholdingRes.rows[shareholdingRes.rows.length - 2];
-  const shChange = latestSh && prevSh ? parseFloat(latestSh.promoter_holding) - parseFloat(prevSh.promoter_holding) : 0;
+  const shChange = comparableOwnershipDelta(latestSh, prevSh, 'PROMOTER_TOTAL');
 
   const granularShareholders = latestSh
     ? [
-        { entityName: 'Promoter & Promoter Group', category: 'PROMOTER', holdingPercent: parseFloat(latestSh.promoter_holding) || 0, isPledged: parseFloat(latestSh.promoter_pledged || '0') > 0 },
-        { entityName: 'Foreign Institutional Investors (FII)', category: 'FII', holdingPercent: parseFloat(latestSh.fii_holding || '0'), isPledged: false },
-        { entityName: 'Domestic Institutional Investors (DII)', category: 'DII', holdingPercent: parseFloat(latestSh.dii_holding || '0'), isPledged: false },
-        { entityName: 'Government Holding', category: 'GOVT', holdingPercent: parseFloat(latestSh.government_holding || '0'), isPledged: false },
-        { entityName: 'Public & Retail Shareholders', category: 'PUBLIC', holdingPercent: parseFloat(latestSh.public_holding || '0'), isPledged: false },
-      ].filter((row) => row.holdingPercent > 0)
+        { entityName: 'Promoter & Promoter Group', category: 'PROMOTER', holdingPercent: latestSh.promoter_holding == null ? null : parseFloat(latestSh.promoter_holding), isPledged: latestSh.promoter_pledged == null ? null : parseFloat(latestSh.promoter_pledged) > 0, ownershipBasis: 'PROMOTER_TOTAL' },
+        { entityName: 'Total public (non-promoter) shareholding', category: 'PUBLIC_TOTAL', holdingPercent: latestSh.public_total_holding == null ? null : parseFloat(latestSh.public_total_holding), isPledged: null, ownershipBasis: 'PUBLIC_TOTAL' },
+      ].filter((row) => row.holdingPercent !== null)
     : [];
 
   // 15. Reverse DCF Expectations Model (requires positive price & positive TTM EPS; never estimates fake EPS)
@@ -812,6 +814,7 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
   if (authoritativePrice <= 0) coverageReasons.push('Missing EOD price');
   if (annualsRes.rows.length === 0 && quartersRes.rows.length === 0) coverageReasons.push('No XBRL financial statements');
   if (shareholdingRes.rows.length === 0) coverageReasons.push('No NSE shareholding filing');
+  else if (!latestSh || Object.keys(latestSh.ownership_evidence ?? {}).length === 0) coverageReasons.push('No source-verified ownership measures for latest filing');
   const coverageStatus = coverageReasons.length === 0 ? 'Verified' : 'Limited data';
   const coverageReason = coverageReasons.length === 0 ? 'Backed by EOD Bhavcopy, XBRL & NSE SHP' : coverageReasons.join(' · ');
 
@@ -914,8 +917,8 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
     roce: !isFinancialSector && ttmRatios.roce ? parseFloat(ttmRatios.roce) : null,
     priceToBook: ttmRatios.price_to_book ? parseFloat(ttmRatios.price_to_book) : null,
     opmPercent: ttmRatios.opm_percent ? parseFloat(ttmRatios.opm_percent) : null,
-    promoterHolding: latestSh ? parseFloat(latestSh.promoter_holding) : null,
-    promoterPledged: latestSh ? parseFloat(latestSh.promoter_pledged) : null,
+    promoterHolding: latestSh?.promoter_holding == null ? null : parseFloat(latestSh.promoter_holding),
+    promoterPledged: latestSh?.promoter_pledged == null ? null : parseFloat(latestSh.promoter_pledged),
     promoterHoldingChange: shChange,
   });
 

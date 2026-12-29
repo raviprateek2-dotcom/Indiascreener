@@ -25,6 +25,7 @@ npm run screener:migrate:v11
 npm run screener:migrate:v12
 npm run screener:migrate:v13
 npm run screener:migrate:v14
+npm run screener:migrate:v15
 npm run screener:seed
 npm run screener:seed:universe
 ```
@@ -94,3 +95,9 @@ For F49, the DRREDDY split on 28 October 2024 is confirmed by [MSE/LIST/16211/20
 ### F31 account email verification (V14)
 
 Apply V14 as owner before deploying the new auth API, after approved recovery coverage. Existing users stay unverified until a successful account-bound code submission; registration and a valid login are not ownership proof. The database clears verification if the address changes. FREE/PREMIUM access is not changed and no current feature claims verified-email eligibility. `/api/v1/auth/me` reads server-confirmed state; OTP routes require a session, not an API key, and bind codes to that user's current email with a short TTL, cooldown, maximum attempts and one-time consumption. The API does not return codes in any environment. Provision `RESEND_API_KEY` and a verified `RESEND_FROM_EMAIL` only after provider approval; a returned provider receipt indicates acceptance, not final delivery. Missing configuration or provider acceptance and unavailable production Redis fail closed. Validate authenticated, paired-account delivery and lifecycle against staging with actual authorized mailbox access; local provider simulation does not certify live delivery. No automatic verification or backfill of existing accounts is permitted.
+
+### F50 shareholding evidence and production sequencing
+
+V15 must precede deployment of the new ownership read and ingestion paths. It creates an empty per-measure ledger and a resolved read view; existing rows are retained, not reclassified from row-level source labels. Missing evidence is unknown, not zero. Total public is not free float and the non-institutional subset must not be added to total public. NSE master ingestion attests only promoter total and public total, with a serialized-row digest; verified filing subsets require an owner-reviewed original exchange/issuer XBRL document, a matching ISIN and period, its SHA-256 and review identity. Conflicting totals and subsets are withheld in the view. Do not infer an evidence baseline from the old values.
+
+Reconcile PKTEA, ABCIND, AEROENTER and AERONEU against original documents, then review off-quarter records (do not assume off-quarter returns are false). Retain the original evidence bytes where permitted by license. Before any production migration, rehearse on an isolated Neon branch, snapshot/branch production and obtain explicit authorization. Run runtime ACL verification and invalidate ownership caches using the application invalidation path after deployment/approved corrections. Never deploy code expecting the view before applying V15.

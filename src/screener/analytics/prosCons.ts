@@ -92,7 +92,7 @@ export function generateProsAndCons(metrics: CompanyMetricsForAnalysis): ProsAnd
     cons.push(`Promoter pledged shares are significant at ${metrics.promoterPledged.toFixed(1)}% of their holding.`);
   }
   if (metrics.promoterHoldingChange !== null && metrics.promoterHoldingChange !== undefined && metrics.promoterHoldingChange < -1.0) {
-    cons.push(`Promoter holding has decreased over last quarter by ${Math.abs(metrics.promoterHoldingChange).toFixed(2)}%.`);
+    cons.push(`Promoter holding decreased by ${Math.abs(metrics.promoterHoldingChange).toFixed(2)} percentage points since the previous comparable filing.`);
   }
 
   return {

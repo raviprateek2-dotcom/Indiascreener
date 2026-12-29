@@ -292,6 +292,7 @@ export async function runIngestionSync(
     settled.forEach((r, idx) => {
       if (r.status === 'rejected') failedFeeds.push(feedNames[idx]!);
     });
+    if (shpRes.status === 'fulfilled' && shpRes.value.excluded > 0) failedFeeds.push('shareholding:partial');
     console.log(
       `[Ingestion Sync]: Live feeds synced (bulk_deals=${dealsRes.status === 'fulfilled' ? dealsRes.value.inserted : 'err'}, announcements=${annsRes.status === 'fulfilled' ? annsRes.value.inserted : 'err'}, shareholding=${shpRes.status === 'fulfilled' ? shpRes.value.updated : 'err'}, financials=${finRes.status === 'fulfilled' ? finRes.value.updated : 'err'}, indices=${idxRes.status === 'fulfilled' ? idxRes.value.updated : 'err'}, corp_actions=${caRes.status === 'fulfilled' ? caRes.value.inserted : 'err'}).`
     );

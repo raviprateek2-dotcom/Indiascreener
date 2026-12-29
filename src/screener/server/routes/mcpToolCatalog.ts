@@ -85,7 +85,7 @@ export const MCP_TOOLS: Array<Tool & { name: McpToolName }> = [
   },
   {
     name: 'get_shareholding_pattern',
-    description: 'Return quarterly promoter, FII, DII, public, and pledged holding trends (quarters <= 8).',
+    description: 'Return dated, separately sourced ownership measures: promoter, total public, non-institutional public subset, FII, DII and pledged holdings when verified; raw legacy values are unverified. Total public is not free float; never add totals to their subsets (quarters <= 8).',
     inputSchema: {
       type: 'object',
       properties: {

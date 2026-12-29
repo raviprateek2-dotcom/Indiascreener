@@ -113,6 +113,10 @@ describe('System, Market Directory & Company Analysis APIs', () => {
     expect(data.annualStatements.length).toBeGreaterThan(0);
     expect(data.quarterlyStatements.length).toBeGreaterThan(0);
     expect(data.shareholding.length).toBeGreaterThan(0);
+    for (const row of data.shareholding) {
+      expect(row).toMatchObject({ quarter_end: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), public_holding: null, public_total_holding: null, public_non_institutional_holding: null,
+        ownership_evidence: {}, legacy_reported: { basis: 'UNVERIFIED_LEGACY' } });
+    }
     expect(data.prosAndCons.sebiDisclaimer).toContain('SEBI (Research Analysts) Regulations, 2014');
     expect(data.forensicScorecard.altmanZScore).toBeGreaterThan(0);
     expect(data.forensicScorecard.piotroskiScore).toBeGreaterThanOrEqual(0);

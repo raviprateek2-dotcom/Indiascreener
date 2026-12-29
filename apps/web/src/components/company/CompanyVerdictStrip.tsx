@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { useAppSettings } from '@/components/Providers';
 import { formatCurrencyCr, formatNumber, formatPercent } from '@/lib/format';
+import { ownershipDelta } from '@/lib/shareholdingOwnership';
 
 function medianVal(nums: number[]): number | null {
   const v = nums.filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
@@ -59,14 +60,8 @@ export function CompanyVerdictStrip({
   );
   const latestShp = sortedShp[sortedShp.length - 1];
   const prevShp = sortedShp[sortedShp.length - 2];
-  const fiiDelta =
-    latestShp && prevShp && Number(latestShp.fii_holding) > 0 && Number(prevShp.fii_holding) > 0
-      ? Number(latestShp.fii_holding) - Number(prevShp.fii_holding)
-      : null;
-  const diiDelta =
-    latestShp && prevShp && Number(latestShp.dii_holding) > 0 && Number(prevShp.dii_holding) > 0
-      ? Number(latestShp.dii_holding) - Number(prevShp.dii_holding)
-      : null;
+  const fiiDelta = ownershipDelta(latestShp, prevShp, 'FII');
+  const diiDelta = ownershipDelta(latestShp, prevShp, 'DII');
 
   const peerCompareList = [
     symbol,
@@ -111,12 +106,9 @@ export function CompanyVerdictStrip({
   if (latestAnn && Number(latestAnn.net_profit) > 0 && Number(latestAnn.cf_operating) < Number(latestAnn.net_profit) * 0.7) {
     thesisFlags.push('Operating cash flow < 70% of Net Profit');
   }
-  const promoterDelta =
-    latestShp && prevShp && Number(latestShp.promoter_holding) > 0 && Number(prevShp.promoter_holding) > 0
-      ? Number(latestShp.promoter_holding) - Number(prevShp.promoter_holding)
-      : null;
+  const promoterDelta = ownershipDelta(latestShp, prevShp, 'PROMOTER_TOTAL');
   if (promoterDelta !== null && promoterDelta <= -1.5) {
-    thesisFlags.push(`Promoter stake ${promoterDelta.toFixed(1)}pp QoQ`);
+    thesisFlags.push(`Promoter stake ${promoterDelta.toFixed(1)}pp since previous filing`);
   }
   const latestOpm = latestQtr?.opm_percent != null ? Number(latestQtr.opm_percent) : null;
   const yoyOpm = yoyQtr?.opm_percent != null ? Number(yoyQtr.opm_percent) : null;
@@ -386,7 +378,7 @@ export function CompanyVerdictStrip({
               <li>{thesisFlags.length === 0 ? 'Beneish M-Score & CFO/PAT conversion intact' : thesisFlags[0]}</li>
               <li>
                 {fiiDelta !== null && diiDelta !== null
-                  ? `Smart money QoQ: FII ${fiiDelta >= 0 ? '+' : ''}${fiiDelta.toFixed(2)}pp · DII ${diiDelta >= 0 ? '+' : ''}${diiDelta.toFixed(2)}pp`
+                  ? `FII/DII change since previous filing: FII ${fiiDelta >= 0 ? '+' : ''}${fiiDelta.toFixed(2)}pp · DII ${diiDelta >= 0 ? '+' : ''}${diiDelta.toFixed(2)}pp`
                   : (thesisFlags[1] || 'Watch promoter pledge & margin compression')}
               </li>
             </ul>

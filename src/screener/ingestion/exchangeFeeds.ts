@@ -2,6 +2,8 @@ import { boundedFetch } from './boundedFetch.js';
 import { pool } from '../db/pool.js';
 import { ExactDecimal } from '../domain/decimal.js';
 import { parseXbrlFacts } from './xbrlFacts.js';
+import { cache } from '../cache/redis.js';
+import { NSE_SHAREHOLDING_MASTER_URL, parseShareholdingMaster, persistShareholdingMaster } from './shareholdingMaster.js';
 
 const NSE_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
@@ -187,88 +189,39 @@ export async function syncCorporateAnnouncements(): Promise<{ inserted: number; 
   return { inserted, asOf: latestDate };
 }
 
-interface NseShareholdingItem {
-  symbol?: string;
-  isin?: string;
-  date?: string;
-  pr_and_prgrp?: string;
-  public_val?: string;
-}
-
-/**
- * Syncs live NSE Shareholding Patterns master feed into shareholding_patterns and updates dataset_freshness.
- */
-export async function syncShareholdingPatterns(): Promise<{ updated: number; asOf: string }> {
-  const res = await boundedFetch('https://www.nseindia.com/api/corporate-share-holdings-master?index=equities', {
+/** Ingest only identity-matched, exact disclosed master measures. */
+export async function syncShareholdingPatterns(): Promise<{ updated: number; asOf: string; excluded: number }> {
+  const res = await boundedFetch(NSE_SHAREHOLDING_MASTER_URL, {
     headers: { ...NSE_HEADERS, Accept: 'application/json' },
   });
-  if (!res.ok) {
-    throw new Error(`NSE shareholding master returned HTTP ${res.status}`);
-  }
-  const items = (await res.json()) as NseShareholdingItem[];
-  const compRes = await pool.query<{ id: number; symbol: string; isin: string }>(`SELECT id, symbol, isin FROM companies`);
-  const bySymbol = new Map(compRes.rows.map((r) => [r.symbol.toUpperCase(), r.id]));
-  const byIsin = new Map(compRes.rows.filter((r) => r.isin).map((r) => [r.isin.toUpperCase(), r.id]));
-
-  let updated = 0;
-  let latestQuarter = '2026-09-30';
-  const deduped = new Map<string, { companyId: number; quarterEnd: string; qName: string; promoter: number; pub: number }>();
-
-  for (const item of items) {
-    const sym = (item.symbol || '').trim().toUpperCase();
-    const isin = (item.isin || '').trim().toUpperCase();
-    const companyId = bySymbol.get(sym) ?? byIsin.get(isin);
-    if (!companyId || !item.date) continue;
-
-    const quarterEnd = parseNseDate(item.date);
-    if (quarterEnd > latestQuarter) latestQuarter = quarterEnd;
-    const parts = item.date.trim().split('-');
-    const qName = parts.length === 3 ? `${parts[1]!.charAt(0).toUpperCase()}${parts[1]!.slice(1).toLowerCase()} ${parts[2]}` : quarterEnd;
-    const promoter = Math.round((parseFloat(item.pr_and_prgrp || '0') || 0) * 100) / 100;
-    const pub = Math.round((parseFloat(item.public_val || '0') || 0) * 100) / 100;
-
-    deduped.set(`${companyId}:${quarterEnd}`, { companyId, quarterEnd, qName, promoter, pub });
-  }
-
-  const rows = Array.from(deduped.values());
-  const BATCH = 500;
-  for (let i = 0; i < rows.length; i += BATCH) {
-    const batch = rows.slice(i, i + BATCH);
-    const resUpsert = await pool.query(
-      `INSERT INTO shareholding_patterns (company_id, quarter_end, quarter_name, promoter_holding, public_holding, source, as_of)
-       SELECT u.company_id, u.quarter_end, u.quarter_name, u.promoter, u.pub, 'NSE_SHP', u.quarter_end
-       FROM UNNEST($1::int[], $2::date[], $3::varchar[], $4::numeric[], $5::numeric[])
-         AS u(company_id, quarter_end, quarter_name, promoter, pub)
-       ON CONFLICT (company_id, quarter_end) DO UPDATE SET
-         promoter_holding = EXCLUDED.promoter_holding,
-         public_holding = EXCLUDED.public_holding,
-         source = 'NSE_SHP',
-         as_of = EXCLUDED.as_of
-       WHERE shareholding_patterns.source NOT IN ('ISSUER_SHP', 'NSE_SHP_XBRL')`,
-      [
-        batch.map((r) => r.companyId),
-        batch.map((r) => r.quarterEnd),
-        batch.map((r) => r.qName),
-        batch.map((r) => r.promoter),
-        batch.map((r) => r.pub),
-      ]
-    );
-    updated += resUpsert.rowCount || 0;
-  }
-
-  await pool.query(
-    `INSERT INTO dataset_freshness (dataset_key, source, as_of, last_updated, status, row_count)
-     VALUES ('shareholding', 'NSE_SHP', $1::date, CURRENT_TIMESTAMP, 'FRESH', $2)
-     ON CONFLICT (dataset_key) DO UPDATE SET
-       source = EXCLUDED.source,
-       as_of = EXCLUDED.as_of,
-       last_updated = CURRENT_TIMESTAMP,
-       status = 'FRESH',
-       row_count = EXCLUDED.row_count`,
-    [latestQuarter, updated]
-  );
-
-  return { updated, asOf: latestQuarter };
+  if (!res.ok) throw new Error(`NSE shareholding master returned HTTP ${res.status}`);
+  const items: unknown = await res.json();
+  const client = await pool.connect();
+  let rows: ReturnType<typeof parseShareholdingMaster>['rows'] = [];
+  let excluded = 0;
+  let latestPeriod = '';
+  try {
+    await client.query('BEGIN');
+    await client.query("SET LOCAL lock_timeout = '3s'");
+    const companies = await client.query<{ id: number; symbol: string; isin: string; nseSymbol: string | null }>(
+      `SELECT id,symbol,isin,nse_symbol AS "nseSymbol" FROM companies`);
+    ({ rows, excluded } = parseShareholdingMaster(items, companies.rows));
+    if (!rows.length) throw new Error('NSE shareholding master has no valid matched observations');
+    latestPeriod = rows.reduce((last, row) => row.period > last ? row.period : last, '');
+    await persistShareholdingMaster(client, rows);
+    await client.query(`INSERT INTO dataset_freshness(dataset_key,source,as_of,last_updated,status,row_count,details)
+      VALUES ('shareholding','NSE_SHP_MASTER',$1::date,CURRENT_TIMESTAMP,$2,$3,$4::jsonb)
+      ON CONFLICT (dataset_key) DO UPDATE SET source=EXCLUDED.source,as_of=GREATEST(dataset_freshness.as_of,EXCLUDED.as_of),
+        last_updated=EXCLUDED.last_updated,status=CASE WHEN EXCLUDED.as_of<dataset_freshness.as_of THEN 'PARTIAL' ELSE EXCLUDED.status END,
+        row_count=EXCLUDED.row_count,details=EXCLUDED.details`,
+      [latestPeriod, excluded ? 'PARTIAL' : 'FRESH', rows.length, JSON.stringify({ accepted: rows.length, excluded, observedPeriod: latestPeriod })]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally { client.release(); }
+  await cache.invalidateCompanies(rows.map(row => row.symbol));
+  return { updated: rows.length, asOf: latestPeriod, excluded };
 }
 
 interface NseIntegratedFilingItem {

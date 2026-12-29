@@ -49,6 +49,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO indiscree
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO indiscreener_app;
 -- F06: the reviewed listing registry is not writable by runtime.
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.company_listing_evidence, public.financial_statement_versions FROM indiscreener_app;
+REVOKE DELETE, TRUNCATE ON public.shareholding_ownership_evidence FROM indiscreener_app;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.shareholding_patterns_resolved FROM indiscreener_app;
 REVOKE ALL ON SEQUENCE public.financial_statement_versions_version_id_seq FROM indiscreener_app;
 
 -- Existing Python EOD publisher writes precisely these four relations; the

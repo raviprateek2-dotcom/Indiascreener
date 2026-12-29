@@ -49,6 +49,14 @@ describe('technicals, scorecard & growth analytics', () => {
     expect(res.keyReadings.sma200.signal).toBe('Unavailable');
   });
 
+  function verifiedShareholding(quarter_end: string, promoter_holding: string, promoter_pledged: string, fii_holding: string, dii_holding: string) {
+    const entries = { PROMOTER_TOTAL: promoter_holding, PROMOTER_PLEDGED_PCT_OF_PROMOTER: promoter_pledged, FII: fii_holding, DII: dii_holding };
+    return { quarter_end, promoter_holding, promoter_pledged, fii_holding, dii_holding,
+      ownership_evidence: Object.fromEntries(Object.entries(entries).map(([k, holding_percent]) => [k, {
+        holding_percent, period_end: quarter_end, source: 'ISSUER_SHP_XBRL', security_isin: 'TEST-ISIN',
+      }])) };
+  }
+
   it('computes deterministic Composite Scorecard & lender-aware Growth Rates', () => {
     const bars = buildUptrendBars(220);
     const tech = computeTechnicalSummary(bars);
@@ -68,8 +76,8 @@ describe('technicals, scorecard & growth analytics', () => {
         interest_coverage: '3.5',
       },
       shareholding: [
-        { promoter_holding: '56.9', promoter_pledged: '0', fii_holding: '11.2', dii_holding: '26.1' },
-        { promoter_holding: '56.9', promoter_pledged: '0', fii_holding: '10.9', dii_holding: '26.0' },
+        verifiedShareholding('2026-09-30','56.9','0','11.2','26.1'),
+        verifiedShareholding('2026-06-30','56.9','0','10.9','26.0'),
       ],
       forensicScorecard: { piotroskiFScore: 7 },
       technicals: tech,

@@ -357,8 +357,9 @@ export async function executeMcpTool(
       const quarters = clampCap(args.quarters, 8, 8, warnings, 'quarters');
       const res = await queryResearch(
         `SELECT sp.quarter_end::text, sp.quarter_name, sp.promoter_holding, sp.promoter_pledged,
-                sp.fii_holding, sp.dii_holding, sp.government_holding, sp.public_holding, sp.num_shareholders
-         FROM shareholding_patterns sp
+                sp.fii_holding, sp.dii_holding, sp.government_holding, sp.public_total_holding,
+                sp.public_non_institutional_holding, sp.public_ownership_conflict, sp.ownership_evidence, sp.legacy_reported
+         FROM shareholding_patterns_resolved sp
          JOIN companies c ON c.id = sp.company_id
          WHERE c.symbol = $1
          ORDER BY sp.quarter_end DESC
@@ -366,10 +367,11 @@ export async function executeMcpTool(
         [sym, quarters],
       );
       if (res.rows.length === 0) return errResult(toolName, 'NOT_FOUND', `No shareholding pattern found for '${sym}'.`);
+      warnings.push({ code: 'UNVERIFIED_LEGACY', message: 'Legacy reported values have not been verified per measure; use only evidence-backed values. Total public and its subsets are not additive.' });
       return okResult(
         toolName,
         { symbol: sym, quarters: res.rows },
-        makeProvenance({ as_of_date: String(res.rows[0]?.quarter_end), fiscal_basis: 'QTR', unit: 'PERCENT' }),
+        makeProvenance({ as_of_date: String(res.rows[0]?.quarter_end), fiscal_basis: 'QTR', unit: 'PERCENT', source: 'Per-measure ownership evidence; legacy reported values unverified' }),
         warnings,
       );
     }

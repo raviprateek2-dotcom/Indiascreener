@@ -16,6 +16,14 @@ async function denied(client: PoolClient, sql: string) {
   }
 }
 
+async function verifyOwnershipAcl(c: PoolClient) {
+  await c.query('SELECT company_id FROM public.shareholding_patterns_resolved LIMIT 1');
+  await denied(c, 'DELETE FROM public.shareholding_ownership_evidence');
+  await denied(c, `INSERT INTO public.shareholding_ownership_evidence(company_id,quarter_end,measure,holding_percent,security_isin,source,source_url,source_sha256,digest_kind,reviewed_by)
+    SELECT company_id,quarter_end,'PUBLIC_NON_INSTITUTIONAL',10,'TEST','ISSUER_SHP_XBRL','https://example.invalid/test',repeat('a',64),'ORIGINAL_DOCUMENT','UNAUTHORIZED'
+    FROM public.shareholding_patterns LIMIT 1`);
+}
+
 async function verifyVersionTrigger(app: pg.Client): Promise<number> {
   // A restricted writer's owner-only trigger appends a version atomically.
   const statementId: number = (await app.query('SELECT id FROM public.financial_statements ORDER BY id LIMIT 1')).rows[0].id;
@@ -62,6 +70,7 @@ describe('F88 owner-only schema and least-privilege ACLs', () => {
       expect((await c.query('DELETE FROM public.digest_subscribers WHERE id = $1', [inserted.rows[0]?.id])).rowCount).toBe(1);
       await c.query('SELECT company_id FROM public.company_listing_evidence LIMIT 1');
       await denied(c, 'DELETE FROM public.company_listing_evidence');
+      await verifyOwnershipAcl(c);
       await c.query('SELECT version_id FROM public.financial_statement_versions LIMIT 1');
       await denied(c, 'DELETE FROM public.financial_statement_versions');
       await denied(c, 'UPDATE public.financial_statement_versions SET event=event');

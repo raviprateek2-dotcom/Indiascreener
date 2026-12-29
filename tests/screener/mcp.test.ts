@@ -43,6 +43,20 @@ describe('Remote MCP (/mcp) Contracts, Sanitization & Deterministic Tools', () =
     }
   });
 
+  it('returns source-qualified ownership and marks ambiguous legacy values explicitly', async () => {
+    const res = await executeMcpTool('get_shareholding_pattern', {symbol:'TCS',quarters:2});
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.warnings).toEqual(expect.arrayContaining([expect.objectContaining({code:'UNVERIFIED_LEGACY'})]));
+      const quarters=(res.data as {quarters: Record<string, unknown>[]}).quarters;
+      expect(quarters.length).toBeGreaterThan(0);
+      for (const row of quarters) {
+        expect(row).not.toHaveProperty('public_holding');
+        expect(row).toMatchObject({public_total_holding:null,public_non_institutional_holding:null,legacy_reported:{basis:'UNVERIFIED_LEGACY'}});
+      }
+    }
+  });
+
   it('enforces INVALID_INPUT on missing required parameters', async () => {
     const r1 = await executeMcpTool('resolve_company', { query: '' });
     expect(r1.ok).toBe(false);

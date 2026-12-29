@@ -1,3 +1,5 @@
+import { ownershipPeriod, verifiedOwnership, comparableOwnershipDelta } from '../domain/ownershipEvidence.js';
+
 /**
  * Pure deterministic analytics for Technical Indicators, 0-100 Composite Scorecard,
  * and Multi-Horizon Growth CAGRs computed strictly from real EOD priceHistory and XBRL filings.
@@ -541,19 +543,17 @@ export function computeCompositeScorecard(params: {
     rsi !== null ? (rsi >= 45 && rsi <= 70 ? scoreLinear(rsi, 35, 68) : rsi > 70 ? 60 : scoreLinear(rsi, 20, 45)) : null,
   ];
 
-  const latestSh = shareholding[0] || null;
-  const prevSh = shareholding[1] || null;
-  const prom = latestSh ? toNum(latestSh.promoter_holding) : null;
-  const pledge = latestSh ? toNum(latestSh.promoter_pledged) : null;
-  const fii = latestSh ? toNum(latestSh.fii_holding) : null;
-  const dii = latestSh ? toNum(latestSh.dii_holding) : null;
-  const prevInst = prevSh ? ((toNum(prevSh.fii_holding) ?? 0) + (toNum(prevSh.dii_holding) ?? 0)) : null;
-  const curInst = (fii ?? 0) + (dii ?? 0);
+  const [latestSh, prevSh] = [...shareholding].sort((a,b)=>ownershipPeriod(b.quarter_end).localeCompare(ownershipPeriod(a.quarter_end)));
+  const prom = verifiedOwnership(latestSh,'PROMOTER_TOTAL')?.value.toNumber() ?? null;
+  const pledge = verifiedOwnership(latestSh,'PROMOTER_PLEDGED_PCT_OF_PROMOTER')?.value.toNumber() ?? null;
+  const fii = verifiedOwnership(latestSh,'FII'), dii = verifiedOwnership(latestSh,'DII');
+  const curInst = fii && dii && fii.isin === dii.isin ? fii.value.plus(dii.value).toNumber() : null;
+  const fiiChange = comparableOwnershipDelta(latestSh,prevSh,'FII'), diiChange = comparableOwnershipDelta(latestSh,prevSh,'DII');
   const ownershipSignals: Array<number | null> = [
     prom !== null ? scoreLinear(prom, 20, 65) : null,
     pledge !== null ? scoreLinear(pledge, 30, 0) : null,
-    latestSh && (fii !== null || dii !== null) ? scoreLinear(curInst, 5, 40) : null,
-    prevInst !== null && latestSh ? scoreLinear(curInst - prevInst, -2, 2) : null,
+    curInst !== null ? scoreLinear(curInst, 5, 40) : null,
+    curInst !== null && fiiChange !== null && diiChange !== null ? scoreLinear(Math.round((fiiChange + diiChange) * 1e6) / 1e6, -2, 2) : null,
   ];
 
   const categories: ScorecardCategory[] = [

@@ -637,25 +637,31 @@ function renderShareholdingTable(shareholding) {
 
   let html = '<thead><tr><th>Category</th>';
   shareholding.forEach((s) => {
-    html += `<th>${s.quarter_name}</th>`;
+    html += `<th>${escapeHtml(String(s.quarter_end || "").slice(0, 10))}</th>`;
   });
   html += '</tr></thead><tbody>';
 
   const rows = [
-    { label: 'Promoters', key: 'promoter_holding' },
-    { label: 'FIIs', key: 'fii_holding' },
-    { label: 'DIIs', key: 'dii_holding' },
-    { label: 'Government', key: 'government_holding' },
-    { label: 'Public', key: 'public_holding' },
-    { label: 'No. of Shareholders', key: 'num_shareholders', noDec: true },
+    { label: 'Promoters', key: 'promoter_holding', measure: 'PROMOTER_TOTAL' },
+    { label: 'FIIs', key: 'fii_holding', measure: 'FII' },
+    { label: 'DIIs', key: 'dii_holding', measure: 'DII' },
+    { label: 'Government', key: 'government_holding', measure: 'GOVERNMENT' },
+    { label: 'Total public (non-promoter)', key: 'public_total_holding', measure: 'PUBLIC_TOTAL' },
+    { label: 'Non-institutional public subset (not additive)', key: 'public_non_institutional_holding', measure: 'PUBLIC_NON_INSTITUTIONAL' },
   ];
 
   rows.forEach((r) => {
     html += `<tr><td>${escapeHtml(r.label)}</td>`;
     shareholding.forEach((s) => {
       const val = s[r.key];
+      const ev = s.ownership_evidence?.[r.measure];
+      const verified = val !== null && val !== undefined && /^\d+(?:\.\d{1,6})?$/.test(String(val)) &&
+        Number(val) <= 100 && ev && typeof ev.security_isin === 'string' && ev.security_isin &&
+        typeof ev.source === 'string' && ev.source && /^\d{4}-\d{2}-\d{2}/.test(String(s.quarter_end)) &&
+        String(ev.period_end).slice(0, 10) === String(s.quarter_end).slice(0, 10) &&
+        /^\d+(?:\.\d{1,6})?$/.test(String(ev.holding_percent)) && Number(ev.holding_percent) === Number(val);
       let display = '<span class="null-cell">—</span>';
-      if (val !== null && val !== undefined) {
+      if (verified) {
         display = r.noDec ? formatNumber(val) : `${parseFloat(val).toFixed(2)}%`;
       }
       html += `<td>${display}</td>`;

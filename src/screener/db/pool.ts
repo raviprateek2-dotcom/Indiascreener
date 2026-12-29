@@ -1,5 +1,6 @@
 import pg from 'pg';
 import dotenv from 'dotenv';
+import { attestRuntimeRole, runtimeRoleVerifier } from './runtimeRoleAttestation.js';
 
 dotenv.config();
 
@@ -8,10 +9,14 @@ if (!rawConnectionString && (process.env.NODE_ENV === 'production' || process.en
   throw new Error('FATAL: DATABASE_URL environment variable must be set in production.');
 }
 const connectionString = rawConnectionString || undefined;
+// Vercel functions must use the dedicated role. A CLI running migrations
+// outside Vercel retains its owner workflow; a local/staging API can opt in.
+const enforceAppRole = process.env.VERCEL === '1' || process.env.SCREENER_ENFORCE_RUNTIME_ROLE === '1';
 const statementTimeout = parseInt(process.env.STATEMENT_TIMEOUT_MS || '3000', 10);
 
 export const pool = new pg.Pool({
   ...(connectionString ? { connectionString } : {}),
+  ...(enforceAppRole ? { verify: runtimeRoleVerifier('indiscreener_app') } : {}),
   max: 20,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,
@@ -38,7 +43,7 @@ export async function query<T extends pg.QueryResultRow = Record<string, unknown
 let maintenancePool: pg.Pool | undefined;
 function getMaintenancePool(): pg.Pool {
   const url = process.env.MAINTENANCE_DATABASE_URL?.trim();
-  const production = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
+  const production = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1' || enforceAppRole;
   if (!url) {
     if (production) throw new Error('MAINTENANCE_DATABASE_URL is required for production ratio refresh');
     return pool;
@@ -49,6 +54,7 @@ function getMaintenancePool(): pg.Pool {
   if (!maintenancePool) {
     maintenancePool = new pg.Pool({
       connectionString: url,
+      ...(production ? { verify: runtimeRoleVerifier('indiscreener_maintenance') } : {}),
       max: 2,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 5_000,
@@ -90,6 +96,11 @@ export async function refreshMaterializedView(): Promise<void> {
 
 export async function checkDatabaseHealth(): Promise<boolean> {
   try {
+    if (enforceAppRole) {
+      // Also re-check privilege drift on readiness, not just new pool connections.
+      await attestRuntimeRole(pool, 'indiscreener_app');
+      return true;
+    }
     const res = await pool.query('SELECT 1 as alive');
     return res.rows[0]?.alive === 1;
   } catch {

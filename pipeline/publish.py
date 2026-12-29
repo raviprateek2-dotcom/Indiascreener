@@ -11,6 +11,7 @@ from typing import Any
 from common import NSE_BHAVCOPY_SOURCE, STAGING_DIR, STATUS_FILE, is_trading_day, parse_freshness_yaml, read_json, read_json_with_digest, write_json
 from check_freshness import check_dataset_freshness
 from freshness_store import read_status_registry
+from runtime_role import require_runtime_role
 
 
 def ping_healthcheck(ping_url: str | None) -> None:
@@ -26,8 +27,11 @@ def publish_to_db(db_url: str, records: list[dict[str, Any]], trade_date: str, s
     import psycopg  # type: ignore
 
     updated = 0
-    with psycopg.connect(db_url) as conn:
+    with psycopg.connect(db_url, connect_timeout=5) as conn:
         with conn.cursor() as cur:
+            cur.execute("SET LOCAL statement_timeout = '5000ms'")
+            require_runtime_role(cur, "indiscreener_maintenance")
+            cur.execute("SET LOCAL statement_timeout = '60000ms'")
             for r in records:
                 cur.execute(
                     """
@@ -113,7 +117,7 @@ def publish_to_db(db_url: str, records: list[dict[str, Any]], trade_date: str, s
 
 
 def build_status_json(db_url: str) -> dict[str, Any]:
-    status = read_status_registry(db_url)
+    status = read_status_registry(db_url, expected_role="indiscreener_maintenance")
     freshness = parse_freshness_yaml()
     ok, _ = check_dataset_freshness(status, freshness)
     status["overall_status"] = "FRESH" if ok else "DELAYED"
@@ -173,7 +177,7 @@ def main() -> int:
         print(f"[publish] Published {updated} records (as_of={trade_date}) and wrote {STATUS_FILE}")
         return 0
     except Exception as exc:
-        print(f"[publish] FAILED: {exc}", file=sys.stderr)
+        print(f"[publish] FAILED: {type(exc).__name__}", file=sys.stderr)
         return 1
 
 

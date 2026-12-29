@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import pg, { type PoolClient } from 'pg';
 import { randomBytes } from 'node:crypto';
 import { pool } from '../../src/screener/db/pool.js';
+import { attestRuntimeRole, runtimeRoleVerifier } from '../../src/screener/db/runtimeRoleAttestation.js';
 
 const readSql = (file: string) => fs.readFileSync(new URL(`../../src/screener/db/${file}`, import.meta.url), 'utf8');
 
@@ -31,6 +32,34 @@ async function verifyVersionTrigger(app: pg.Client): Promise<number> {
   await app.query('UPDATE public.financial_statements SET net_profit=net_profit+1 WHERE id=$1', [statementId]);
   expect((await app.query('SELECT count(*)::int AS n FROM public.financial_statement_versions WHERE statement_id=$1', [statementId])).rows[0].n).toBe(previous+1);
   return statementId;
+}
+
+async function verifyAuthenticatedPool(owner: PoolClient, app: pg.Client, url: URL, password: string) {
+  await expect(attestRuntimeRole(owner, 'indiscreener_app')).rejects.toThrow('Restricted database role attestation failed');
+  await expect(attestRuntimeRole(app, 'indiscreener_maintenance')).rejects.toThrow('Restricted database role attestation failed');
+  await expect(attestRuntimeRole(app, 'indiscreener_app', 'unexpected_database')).rejects.toThrow('Restricted database role attestation failed');
+
+  // Real pool verification, including a positive and a wrong-role connection.
+  const appUrl = new URL(url);
+  appUrl.username = 'indiscreener_app';
+  appUrl.password = password;
+  const verified = new pg.Pool({ connectionString: appUrl.toString(), verify: runtimeRoleVerifier('indiscreener_app') });
+  const mismatched = new pg.Pool({ connectionString: appUrl.toString(), verify: runtimeRoleVerifier('indiscreener_maintenance') });
+  try {
+    expect((await verified.query('SELECT current_user AS role')).rows[0]?.role).toBe('indiscreener_app');
+    await expect(mismatched.query('SELECT 1')).rejects.toThrow('Restricted database role attestation failed');
+    // Detect real privilege drift instead of trusting a role name.
+    try {
+      await owner.query('GRANT CREATE ON SCHEMA public TO indiscreener_app');
+      await expect(attestRuntimeRole(app, 'indiscreener_app')).rejects.toThrow('Restricted database role attestation failed');
+    } finally {
+      await owner.query('REVOKE CREATE ON SCHEMA public FROM indiscreener_app');
+    }
+    expect((await attestRuntimeRole(app, 'indiscreener_app')).no_persistent_ddl).toBe(true);
+  } finally {
+    await verified.end();
+    await mismatched.end();
+  }
 }
 
 describe('F88 owner-only schema and least-privilege ACLs', () => {
@@ -116,6 +145,9 @@ describe('F88 owner-only schema and least-privilege ACLs', () => {
       }
     }
   }, 90_000);
+});
+
+describe('F88 actual login and pool attestation', () => {
   it('authenticates independent restricted database logins and denies role escalation', async () => {
     const url = new URL(process.env.DATABASE_URL ?? '');
     if (!['127.0.0.1','localhost','[::1]'].includes(url.hostname) || url.pathname !== '/rhea_screener') throw new Error('Disposable loopback database required');
@@ -148,8 +180,12 @@ describe('F88 owner-only schema and least-privilege ACLs', () => {
         await client.connect();
         const identity = await client.query('SELECT current_user AS current,session_user AS session');
         expect(identity.rows[0]).toEqual({ current: entry.role, session: entry.role });
+        const attestation = await attestRuntimeRole(client, entry.role, 'rhea_screener');
+        expect(attestation).toMatchObject({ current_role: entry.role, session_role: entry.role, non_elevated: true, no_persistent_ddl: true, expected_access: true });
         return client;
       }));
+      await verifyAuthenticatedPool(owner, app!, url, credentials[0]!.password);
+
       await app!.query('BEGIN');
       await app!.query("INSERT INTO public.digest_subscribers(email) VALUES ('acl-login@example.invalid')");
       const statementId = await verifyVersionTrigger(app!);

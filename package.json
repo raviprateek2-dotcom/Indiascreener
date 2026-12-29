@@ -95,6 +95,7 @@
     "screener:migrate:down": "tsx src/screener/db/migrate.ts --down",
     "screener:migrate:v2": "tsx src/screener/db/migrate_v2.ts",
     "screener:migrate:v3": "tsx src/screener/db/migrate_v3_case_studies.ts",
+    "screener:verify-runtime-roles": "tsx scripts/audit/check_screener_runtime_roles.ts",
     "screener:migrate:v10": "tsx src/screener/db/migrate_v10_runtime_schema.ts",
     "screener:migrate:v11": "tsx src/screener/db/migrate_v11_share_precision.ts",
     "screener:migrate:v12": "tsx src/screener/db/migrate_v12_listing_evidence.ts",

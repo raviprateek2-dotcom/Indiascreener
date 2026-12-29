@@ -67,7 +67,7 @@ class FreshnessWatchdogTests(unittest.TestCase):
                 patch.object(publish, "check_dataset_freshness", return_value=(True, [])), \
                 patch.object(publish, "read_json") as file:
             result = publish.build_status_json("test-db-url")
-            read.assert_called_once_with("test-db-url")
+            read.assert_called_once_with("test-db-url", expected_role="indiscreener_maintenance")
             file.assert_not_called()
             self.assertEqual(result["overall_status"], "FRESH")
 

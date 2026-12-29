@@ -244,7 +244,7 @@ export const EXPANDED_UNIVERSE_SPECS: CompanySpec[] = [
     symbol: 'DRREDDY', name: 'Dr. Reddy’s Laboratories Ltd', isin: 'INE089A01031', bseCode: '500124', nseSymbol: 'DRREDDY',
     sector: 'Healthcare & Pharmaceuticals', industry: 'Generics & Active Pharmaceutical Ingredients',
     about: 'Dr. Reddy’s is a global pharmaceutical company providing affordable and innovative medicines across global markets.',
-    website: 'https://www.drreddys.com', faceValue: 5.0, currentPrice: 1280.00, high52w: 1410.00, low52w: 1040.00,
+    website: 'https://www.drreddys.com', faceValue: 1.0, currentPrice: 1280.00, high52w: 1410.00, low52w: 1040.00,
     marketCap: 106800, sharesOutstanding: 83.4, baseSales: 28360, opmPercent: 28.2, salesGrowth5Y: 12.0, debtToEquity: 0.1, taxRate: 24.0, peMultiple: 19.4, promoterHolding: 26.7
   },
   {

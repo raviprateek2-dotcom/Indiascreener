@@ -1,5 +1,6 @@
 'use client';
 
+import { readBrowserToken } from '@/lib/browserSession';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -37,7 +38,7 @@ export default function ForumThreadPage() {
   const [reported, setReported] = useState(false);
 
   useEffect(() => {
-    setToken(localStorage.getItem('indiscreener_token'));
+    setToken(readBrowserToken());
   }, []);
 
   const q = useQuery({

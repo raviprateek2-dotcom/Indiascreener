@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card } from '@/components/Primitives';
+import { replaceBrowserSession } from '@/lib/browserSession';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -33,9 +34,8 @@ export default function LoginPage() {
       if (!r.ok) {
         setError(j.error || 'Authentication failed.');
       } else {
-        if (j.token) localStorage.setItem('indiscreener_token', j.token);
-        if (j.user) localStorage.setItem('indiscreener_user', JSON.stringify(j.user));
-        window.dispatchEvent(new Event('indiscreener-auth-changed'));
+        if (typeof j.token !== 'string' || !j.token) throw new Error('Authentication response missing session token.');
+        replaceBrowserSession(j.token);
         const params = new URLSearchParams(window.location.search);
         const rawRedirect = params.get('redirect') || '/watchlist';
         const safeRedirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/watchlist';

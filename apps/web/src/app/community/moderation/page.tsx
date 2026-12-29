@@ -1,5 +1,6 @@
 'use client';
 
+import { readBrowserToken } from '@/lib/browserSession';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
@@ -22,7 +23,7 @@ export default function CommunityModerationPage() {
   const [statusMsg, setStatusMsg] = useState('');
 
   useEffect(() => {
-    setToken(localStorage.getItem('indiscreener_token'));
+    setToken(readBrowserToken());
   }, []);
 
   const q = useQuery({

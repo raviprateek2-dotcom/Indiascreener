@@ -1,5 +1,6 @@
 'use client';
 
+import { AUTH_CHANGED, AUTH_TOKEN_KEY, readBrowserToken } from '@/lib/browserSession';
 import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { z } from 'zod';
@@ -92,6 +93,12 @@ type EvidenceItem = z.infer<typeof EvidenceSchema>;
 type ResearchTurn = { id: string; question: string; response: AskResponse };
 
 let workspaceSession: { owner: string; threads: Map<string, ResearchTurn[]> } | undefined;
+if (typeof window !== 'undefined') {
+  window.addEventListener(AUTH_CHANGED,()=>{workspaceSession=undefined;});
+  window.addEventListener('storage',event=>{
+    if(event.key===AUTH_TOKEN_KEY || event.key===null) workspaceSession=undefined;
+  });
+}
 
 function workspaceThreads(token: string | null) {
   if (!token) {
@@ -227,7 +234,7 @@ export function AskAiPanel({
       return;
     }
     const restore = () => {
-      const saved = workspaceThreads(localStorage.getItem('indiscreener_token'))?.get(scope) ?? [];
+      const saved = workspaceThreads(readBrowserToken())?.get(scope) ?? [];
       const latest = saved.at(-1)?.response;
       setTurns(saved);
       setThreadId(latest?.threadId ?? null);
@@ -312,7 +319,7 @@ export function AskAiPanel({
       setStatus('Select an available model before asking.');
       return;
     }
-    const token = typeof window !== 'undefined' ? localStorage.getItem('indiscreener_token') : null;
+    const token = readBrowserToken();
     if (!token) {
       writeResearchDraft(q);
       setNeedsAuth(true);
@@ -365,7 +372,7 @@ export function AskAiPanel({
       setThreadId(parsed.threadId);
       const nextTurns = [...(parsed.expiredThreadRecovered ? [] : turns), { id: crypto.randomUUID(), question: q, response: parsed }];
       setTurns(nextTurns);
-      if (workspace) workspaceThreads(token)?.set(scope, nextTurns);
+      if (workspace && readBrowserToken()===token) workspaceThreads(token)?.set(scope, nextTurns);
       setActiveCitation(parsed.citations[0] ?? null);
       if (!parsed.needsClarification) onDraftChange('');
       if (parsed.refundStatus === 'UNCONFIRMED') {
@@ -399,7 +406,7 @@ export function AskAiPanel({
     setLoading(false);
     setThreadId(null);
     setTurns([]);
-    if (workspace) workspaceThreads(localStorage.getItem('indiscreener_token'))?.delete(scope);
+    if (workspace) workspaceThreads(readBrowserToken())?.delete(scope);
     setActiveCitation(null);
     setStatus('');
     setCanSwitchAfterFailure(false);

@@ -1,5 +1,6 @@
 'use client';
 
+import { readBrowserToken } from '@/lib/browserSession';
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -289,7 +290,7 @@ export default function ScreensClient({ initialResults }: { initialResults?: Ini
     try {
       const saved = localStorage.getItem('indiscreener_4q_role') as AudienceModeId | null;
       if (saved) setLastRole(saved);
-      const tok = localStorage.getItem('indiscreener_token');
+      const tok = readBrowserToken();
       setSessionToken(tok);
       if (tok) {
         fetch('/api/v1/user/preferences', { headers: { Authorization: `Bearer ${tok}` } })
@@ -378,7 +379,7 @@ export default function ScreensClient({ initialResults }: { initialResults?: Ini
     setLastRole(id);
     try {
       localStorage.setItem('indiscreener_4q_role', id);
-      const tok = localStorage.getItem('indiscreener_token');
+      const tok = readBrowserToken();
       if (tok) {
         fetch('/api/v1/user/preferences', {
           method: 'PUT',
@@ -413,7 +414,7 @@ export default function ScreensClient({ initialResults }: { initialResults?: Ini
 
   const handleSaveScreen = async (e: React.FormEvent) => {
     e.preventDefault();
-    const token = typeof window !== 'undefined' ? localStorage.getItem('indiscreener_token') : null;
+    const token = readBrowserToken();
     if (!token) {
       setSaveStatus({ tone: 'err', msg: 'Sign in first to save screens and enable 20:00 IST alerts.' });
       return;

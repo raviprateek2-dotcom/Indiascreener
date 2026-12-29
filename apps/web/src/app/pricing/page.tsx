@@ -1,5 +1,6 @@
 'use client';
 
+import { readBrowserToken } from '@/lib/browserSession';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { z } from 'zod';
@@ -115,7 +116,7 @@ export default function PricingPage() {
         if (parsed.success) setAiConfig(parsed.data);
       }).catch(() => {});
 
-    const tok = localStorage.getItem('indiscreener_token');
+    const tok = readBrowserToken();
     setToken(tok);
     fetch('/api/v1/billing/config')
       .then((r) => (r.ok ? r.json() : null))

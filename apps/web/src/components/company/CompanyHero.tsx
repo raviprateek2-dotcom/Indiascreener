@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { readBrowserToken, readGuestWatchlist, writeGuestWatchlist } from '@/lib/browserSession';
 import { useAppSettings } from '@/components/Providers';
 import { CompanyBrandBadge } from '@/components/CompanyCharts';
 import { FreshnessBadge, Tag } from '@/components/Primitives';
@@ -44,29 +46,66 @@ export function CompanyHero({
 }: CompanyHeroProps) {
   const { grouping } = useAppSettings();
   const [copiedMd, setCopiedMd] = useState<'idle' | 'copied' | 'error'>('idle');
-  const [inWatchlist, setInWatchlist] = useState(false);
-
+  const [guestSaved, setGuestSaved] = useState(false);
+  const [token, setToken] = useState<string | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [watchlistBusy, setWatchlistBusy] = useState(false);
+  const [watchlistMessage, setWatchlistMessage] = useState('');
+  const queryClient = useQueryClient();
   const symbol = String(company.symbol || '');
-
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem('indiscreener_watchlist');
-      const list: string[] = raw ? JSON.parse(raw) : [];
-      setInWatchlist(list.includes(symbol));
-    } catch {
-      setInWatchlist(false);
-    }
+    const active = readBrowserToken();
+    setToken(active);
+    setGuestSaved(!active && readGuestWatchlist().includes(symbol));
+    setWatchlistMessage('');
+    setAuthReady(true);
   }, [symbol]);
 
-  const toggleWatchlist = () => {
+  const watchlists = useQuery({
+    queryKey: ['watchlists', token],
+    enabled: authReady && Boolean(token),
+    queryFn: async ({signal}) => {
+      const response = await fetch('/api/v1/watchlists', {
+        headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal,
+      });
+      if (!response.ok) throw new Error('Account watchlist unavailable');
+      return response.json() as Promise<Array<{id: number; items: Array<{id:number; symbol:string; qty?:number|null}>}>>;
+    },
+  });
+  const defaultList = watchlists.data?.[0];
+  const savedItem = token ? defaultList?.items.find(item=>item.symbol===symbol) : undefined;
+  const inWatchlist = token ? Boolean(savedItem) : guestSaved;
+
+  const toggleWatchlist = async () => {
+    if (!authReady || watchlistBusy || readBrowserToken() !== token) return;
+    setWatchlistMessage('');
+    if (!token) {
+      const list = readGuestWatchlist();
+      if (!list.includes(symbol) && list.length>=100) { setWatchlistMessage('Guest watchlist is full.'); return; }
+      const next = list.includes(symbol) ? list.filter(s=>s!==symbol) : [...list,symbol];
+      if (writeGuestWatchlist(next)) setGuestSaved(readGuestWatchlist().includes(symbol));
+      else setWatchlistMessage('Tab storage unavailable.');
+      return;
+    }
+    if (watchlists.isError) {
+      await watchlists.refetch();
+      return;
+    }
+    if (!watchlists.data) return;
+    if (savedItem && Number(savedItem.qty)>0 && !window.confirm('Remove this saved holding, including its quantity and cost, from your default watchlist?')) return;
+    setWatchlistBusy(true);
     try {
-      const raw = localStorage.getItem('indiscreener_watchlist');
-      const list: string[] = raw ? JSON.parse(raw) : [];
-      const next = list.includes(symbol) ? list.filter((s) => s !== symbol) : [...list, symbol];
-      localStorage.setItem('indiscreener_watchlist', JSON.stringify(next));
-      setInWatchlist(next.includes(symbol));
+      const response = await fetch(savedItem ? `/api/v1/watchlists/items/${savedItem.id}` : '/api/v1/watchlists/items', {
+        method: savedItem ? 'DELETE' : 'POST',
+        headers: { 'Content-Type':'application/json', Authorization:`Bearer ${token}` },
+        ...(savedItem ? {} : {body:JSON.stringify({watchlistId:defaultList?.id,companySymbol:symbol})}),
+      });
+      if (!response.ok) throw new Error('Watchlist update not confirmed');
+      if (readBrowserToken()===token) await queryClient.invalidateQueries({queryKey:['watchlists',token]});
     } catch {
-      // ignore storage errors
+      if(readBrowserToken()===token) setWatchlistMessage('Watchlist update not confirmed. Check your account before retrying.');
+    } finally {
+      setWatchlistBusy(false);
     }
   };
 
@@ -156,9 +195,12 @@ export function CompanyHero({
                 className="btn-chip"
                 onClick={toggleWatchlist}
                 aria-pressed={inWatchlist}
+                disabled={!authReady || watchlistBusy || Boolean(token && watchlists.isLoading)}
+                title={token ? 'Default account watchlist' : 'Guest watchlist for this tab'}
               >
-                {inWatchlist ? '✓ Watchlisted' : '+ Watchlist'}
+                {watchlistBusy ? 'Updating…' : token && watchlists.isError ? 'Retry watchlist' : inWatchlist ? '✓ Watchlisted' : '+ Watchlist'}
               </button>
+              {watchlistMessage && <span role="status" style={{fontSize:12,color:'var(--muted)'}}>{watchlistMessage}</span>}
             </div>
             <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-secondary)', marginTop: 4 }}>
               {company.name}

@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import type { NumberGrouping } from '@/lib/format';
+import { AUTH_CHANGED, AUTH_TOKEN_KEY, clearPrivateBrowserData, purgeLegacyPrivateStorage, rawBrowserToken, readBrowserToken, replaceBrowserSession, sessionExpiresAt } from '@/lib/browserSession';
 
 interface AppContextValue {
   theme: 'light' | 'dark';
@@ -53,6 +54,51 @@ export function Providers({ children }: { children: React.ReactNode }) {
         },
       })
   );
+  const [authRevision, setAuthRevision] = useState(0);
+  useEffect(() => {
+    purgeLegacyPrivateStorage();
+    let previous=rawBrowserToken();
+    let synchronizing=false;
+    let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+    const resetCachedState=()=>{
+      // Account-keyed React state and query/mutation cache must not survive
+      // changing identities, including when another tab changes the token.
+      clearPrivateBrowserData();
+      queryClient.clear();
+      setAuthRevision(v=>v+1);
+    };
+    const synchronize=()=>{
+      if (synchronizing) return;
+      synchronizing=true;
+      try {
+        if (expiryTimer) clearTimeout(expiryTimer);
+        const raw=rawBrowserToken(), valid=readBrowserToken();
+        if (raw && !valid) {
+          replaceBrowserSession(null);
+          if (previous !== null) resetCachedState();
+          previous=null;
+          return;
+        }
+        if(raw!==previous){ previous=raw; resetCachedState(); }
+        const expiry=sessionExpiresAt(valid);
+        if(expiry!==null) expiryTimer=setTimeout(synchronize,Math.min(Math.max(1,expiry-Date.now()),2_147_483_647));
+      } finally { synchronizing=false; }
+    };
+    const storage=(event: StorageEvent)=>{
+      if(event.key===AUTH_TOKEN_KEY || event.key===null) synchronize();
+    };
+    const change=()=>synchronize();
+    window.addEventListener(AUTH_CHANGED,change);
+    window.addEventListener('storage',storage);
+    window.addEventListener('focus',change);
+    synchronize();
+    return ()=>{
+      if(expiryTimer) clearTimeout(expiryTimer);
+      window.removeEventListener(AUTH_CHANGED,change);
+      window.removeEventListener('storage',storage);
+      window.removeEventListener('focus',change);
+    };
+  },[queryClient]);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [grouping, setGrouping] = useState<NumberGrouping>('en-IN');
 
@@ -87,7 +133,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <AppContext.Provider value={{ theme, toggleTheme, grouping, toggleGrouping }}>
         <HashRedirector />
-        {children}
+        <React.Fragment key={authRevision}>{children}</React.Fragment>
       </AppContext.Provider>
     </QueryClientProvider>
   );

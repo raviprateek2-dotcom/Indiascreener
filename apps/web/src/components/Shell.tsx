@@ -1,5 +1,6 @@
 'use client';
 
+import { readBrowserToken } from '@/lib/browserSession';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
@@ -135,7 +136,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const syncAuth = () => {
       try {
-        setAuthToken(localStorage.getItem('indiscreener_token'));
+        setAuthToken(readBrowserToken());
       } catch {}
     };
     syncAuth();
@@ -429,7 +430,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </button>
               </div>
               <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
-                Indiscreener uses strictly essential local storage for your color theme, number-grouping preference (IN/INTL), local watchlist, and—when signed in—your session auth token and profile metadata. Zero third-party ad trackers or analytics cookies are set.
+                Browser storage retains the theme, number grouping, research and audience preferences, recent companies, and the signed-in session token. Guest watchlist symbols, research drafts and page restore details use tab storage. Account profile and broker quantities or costs are not written to browser storage. Private browser caches are cleared at session changes.
               </p>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <Link href="/legal" className="btn btn-sm" onClick={() => setConsentOpen(false)}>

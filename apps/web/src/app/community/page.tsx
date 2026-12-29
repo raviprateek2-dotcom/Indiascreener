@@ -1,5 +1,6 @@
 'use client';
 
+import { readBrowserToken } from '@/lib/browserSession';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
@@ -34,7 +35,7 @@ export default function CommunityForumPage() {
   const [formErr, setFormErr] = useState('');
 
   useEffect(() => {
-    setToken(localStorage.getItem('indiscreener_token'));
+    setToken(readBrowserToken());
   }, []);
 
   const threadsQ = useQuery({

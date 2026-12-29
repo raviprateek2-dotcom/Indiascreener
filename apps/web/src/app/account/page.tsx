@@ -7,6 +7,7 @@ import { Card, EmptyState, PageHeroBand, Tag } from '@/components/Primitives';
 
 import { fetchInbox, inboxLoading, inboxResult, type InboxState } from '@/lib/accountInbox';
 import { EmailVerification } from '@/components/account/EmailVerification';
+import { readBrowserToken, replaceBrowserSession } from '@/lib/browserSession';
 
 interface ApiKeyRow {
   id: number;
@@ -28,7 +29,7 @@ interface AiUsageSummary {
 export default function AccountPage() {
   const router = useRouter();
   const [token, setToken] = useState<string | null>(null);
-  const [user, setUser] = useState<{ email?: string; full_name?: string; tier?: string } | null>(null);
+  const [user, setUser] = useState<{ email?: string; fullName?: string; tier?: string } | null>(null);
   const [statusMsg, setStatusMsg] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [inbox, setInbox] = useState<InboxState>({ status: 'loading', rows: null });
@@ -75,13 +76,21 @@ export default function AccountPage() {
   }, [loadInbox]);
 
   useEffect(() => {
-    const tok = localStorage.getItem('indiscreener_token');
+    const tok = readBrowserToken();
     setToken(tok);
-    try {
-      const raw = localStorage.getItem('indiscreener_user');
-      if (raw) setUser(JSON.parse(raw));
-    } catch {}
-    if (tok) loadExtras(tok).catch(() => {});
+    setUser(null);
+    const controller=new AbortController();
+    if (tok) {
+      fetch('/api/v1/auth/me',{headers:{Authorization:`Bearer ${tok}`},cache:'no-store',signal:controller.signal})
+        .then(async response=>{
+          if (response.status===401 && readBrowserToken()===tok) { replaceBrowserSession(null); return; }
+          if(!response.ok) throw new Error('Profile unavailable');
+          const data=await response.json() as {user?:{email?:string;fullName?:string;tier?:string}};
+          if(!controller.signal.aborted && readBrowserToken()===tok) setUser(data.user ?? null);
+        }).catch(()=>{ if (!controller.signal.aborted && readBrowserToken()===tok) setStatusMsg('Profile unavailable; retry after refreshing.'); });
+      loadExtras(tok).catch(() => {});
+    }
+    return ()=>controller.abort();
   }, [loadExtras]);
 
   const handleCreateApiKey = async (e: React.FormEvent) => {
@@ -150,9 +159,7 @@ export default function AccountPage() {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (r.ok) {
-      localStorage.removeItem('indiscreener_token');
-      localStorage.removeItem('indiscreener_user');
-      window.dispatchEvent(new Event('indiscreener-auth-changed'));
+      if (readBrowserToken()===token) replaceBrowserSession(null);
       router.push('/');
     } else {
       setStatusMsg('Failed to erase account.');
@@ -166,9 +173,7 @@ export default function AccountPage() {
         headers: { Authorization: `Bearer ${token}` },
       }).catch(() => {});
     }
-    localStorage.removeItem('indiscreener_token');
-    localStorage.removeItem('indiscreener_user');
-    window.dispatchEvent(new Event('indiscreener-auth-changed'));
+    if (readBrowserToken()===token) replaceBrowserSession(null);
     setToken(null);
     setUser(null);
   };
@@ -194,11 +199,11 @@ export default function AccountPage() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
               <div>
                 <div style={{ fontSize: 12, color: 'var(--muted)' }}>Signed in as</div>
-                <strong style={{ fontSize: 18 }}>{user?.full_name || user?.email || 'Member'}</strong>
+                <strong style={{ fontSize: 18 }}>{user?.fullName || user?.email || 'Member'}</strong>
                 <div className="mono" style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{user?.email}</div>
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <Tag tone="good">{user?.tier || 'FREE'}</Tag>
+                <Tag tone="good">{user?.tier || 'Unavailable'}</Tag>
                 <Link href="/pricing" className="btn btn-sm" style={{ textDecoration: 'none' }}>Plans</Link>
                 <button type="button" className="btn btn-sm" onClick={handleSignOut}>Sign Out</button>
               </div>

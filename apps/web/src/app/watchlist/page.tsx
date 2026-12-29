@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAppSettings } from '@/components/Providers';
 import { Card, EmptyState, PageHeroBand, Skeleton, Tag } from '@/components/Primitives';
 import { buildCsv, formatCurrencyCr, formatNumber } from '@/lib/format';
+import { readBrowserToken, readGuestWatchlist, writeGuestWatchlist } from '@/lib/browserSession';
 
 function getWatchlistHealth(it: Record<string, any>): { label: string; tone: 'good' | 'warn' | 'bad' } {
   const roe = it.roe != null ? Number(it.roe) : null;
@@ -35,6 +36,7 @@ const SAMPLE_PORTFOLIO: ParsedPosition[] = [
 export default function WatchlistPage() {
   const { grouping } = useAppSettings();
   const [token, setToken] = useState<string | null>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [localSymbols, setLocalSymbols] = useState<string[]>([]);
   const [positionsBySymbol, setPositionsBySymbol] = useState<Record<string, ParsedPosition>>({});
   const [newSymbol, setNewSymbol] = useState('');
@@ -118,25 +120,16 @@ export default function WatchlistPage() {
   };
 
   const applyImportedPositions = async (positions: ParsedPosition[], sourceLabel: string) => {
-    const syms = positions.map((p) => p.symbol);
-    const nextMap: Record<string, ParsedPosition> = { ...positionsBySymbol };
-    for (const p of positions) nextMap[p.symbol] = p;
-    setPositionsBySymbol(nextMap);
-
-    const merged = Array.from(new Set([...localSymbols, ...syms]));
-    setLocalSymbols(merged);
-    try {
-      localStorage.setItem('indiscreener_watchlist', JSON.stringify(merged));
-      localStorage.setItem('indiscreener_broker_positions', JSON.stringify(nextMap));
-    } catch {}
-
-    const activeToken = token || (typeof window !== 'undefined' ? localStorage.getItem('indiscreener_token') : null);
-    if (activeToken) {
+    if (!authReady || syncingBroker || readBrowserToken() !== token) {
+      setBrokerMsg('Session changed or import is in progress. Please retry.');
+      return;
+    }
+    if (token) {
       setSyncingBroker(true);
       try {
         const res = await fetch('/api/v1/watchlists/import-positions', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${activeToken}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
           body: JSON.stringify({
             watchlistId: wlQ.data?.[0]?.id,
             positions: positions.map((p) => ({
@@ -147,50 +140,61 @@ export default function WatchlistPage() {
             })),
           }),
         });
-        if (res.ok) {
-          const data = (await res.json()) as { importedCount?: number };
+        if (!res.ok) throw new Error('Account import could not be confirmed.');
+        const data = (await res.json()) as { importedCount?: number; skippedSymbols?: string[] };
+        if (readBrowserToken() !== token) return;
+        if (typeof data.importedCount !== 'number') throw new Error('Account import count unavailable.');
+        await wlQ.refetch();
+        const skipped = data.skippedSymbols?.length ?? 0;
+        setBrokerMsg(`Imported ${data.importedCount} holdings to your account from ${sourceLabel}.${skipped ? ` ${skipped} symbols skipped.` : ''}`);
+      } catch {
+        if (readBrowserToken() === token) {
           await wlQ.refetch();
-          setBrokerMsg(`Imported ${data.importedCount ?? syms.length} holdings from ${sourceLabel} and synced to your account.`);
-          return;
+          setBrokerMsg('Account import not confirmed. Review saved holdings before retrying. No browser backup was saved.');
         }
       } finally {
         setSyncingBroker(false);
       }
+      return;
     }
-
-    setBrokerMsg(`Imported ${syms.length} holdings from ${sourceLabel} into your Step-5 Review Watchlist.`);
+    const merged = Array.from(new Set([...localSymbols, ...positions.map(p=>p.symbol)])).slice(0,100);
+    setPositionsBySymbol(previous => Object.fromEntries(
+      Object.entries({...previous, ...Object.fromEntries(positions.map(p=>[p.symbol,p]))}).filter(([symbol])=>merged.includes(symbol))
+    ));
+    setLocalSymbols(merged);
+    const saved = writeGuestWatchlist(merged);
+    setBrokerMsg(`Imported guest holdings into this view. Quantities and costs are not saved.${saved ? ' Symbols are retained only in this tab.' : ' Browser storage is unavailable.'}`);
   };
 
   const handleBrokerFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
-    const positions = parseBrokerCsv(text);
-    if (positions.length === 0) {
-      setBrokerMsg('No valid NSE/BSE symbols found in CSV. Ensure a Symbol or Instrument column is present.');
-      return;
+    try {
+      const text = await file.text();
+      if (!authReady || readBrowserToken() !== token) return;
+      const positions = parseBrokerCsv(text);
+      if (positions.length === 0) {
+        setBrokerMsg('No valid NSE/BSE symbols found in CSV. Ensure a Symbol or Instrument column is present.');
+        return;
+      }
+      await applyImportedPositions(positions, `${selectedBroker} CSV`);
+    } catch {
+      setBrokerMsg('Unable to read the CSV.');
+    } finally {
+      e.target.value = '';
     }
-    await applyImportedPositions(positions, `${selectedBroker} CSV`);
-    e.target.value = '';
   };
 
   useEffect(() => {
-    setToken(localStorage.getItem('indiscreener_token'));
-    try {
-      const raw = localStorage.getItem('indiscreener_watchlist');
-      const arr = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(arr)) setLocalSymbols(arr);
-      const rawPos = localStorage.getItem('indiscreener_broker_positions');
-      if (rawPos) {
-        const parsedPos = JSON.parse(rawPos);
-        if (parsedPos && typeof parsedPos === 'object') setPositionsBySymbol(parsedPos);
-      }
-    } catch {}
+    const active = readBrowserToken();
+    setToken(active);
+    setLocalSymbols(active ? [] : readGuestWatchlist());
+    setAuthReady(true);
   }, []);
 
   const localQ = useQuery({
     queryKey: ['local-watchlist', localSymbols],
-    enabled: !token && localSymbols.length > 0,
+    enabled: authReady && !token && localSymbols.length > 0,
     queryFn: async () => {
       const rows = await Promise.all(
         localSymbols.map(async (sym) => {
@@ -353,8 +357,8 @@ export default function WatchlistPage() {
   };
 
   const activeWatchSymbols = React.useMemo(() => {
-    if (token && wlQ.data) {
-      return Array.from(new Set(wlQ.data.flatMap((wl) => wl.items.map((it) => String(it.symbol).toUpperCase())))).slice(0, 30);
+    if (token) {
+      return Array.from(new Set((wlQ.data ?? []).flatMap((wl) => wl.items.map((it) => String(it.symbol).toUpperCase())))).slice(0, 30);
     }
     return localSymbols.slice(0, 30);
   }, [token, wlQ.data, localSymbols]);
@@ -392,11 +396,11 @@ export default function WatchlistPage() {
   };
 
   const removeLocalSymbol = (sym: string) => {
+    if (!authReady || token || readBrowserToken()) return;
     const next = localSymbols.filter((s) => s !== sym);
     setLocalSymbols(next);
-    try {
-      localStorage.setItem('indiscreener_watchlist', JSON.stringify(next));
-    } catch {}
+    setPositionsBySymbol(previous=>Object.fromEntries(Object.entries(previous).filter(([symbol])=>symbol!==sym)));
+    writeGuestWatchlist(next);
   };
 
   const exportWatchlistCsv = (items: Array<Record<string, any>>, filename: string) => {
@@ -418,7 +422,7 @@ export default function WatchlistPage() {
       <PageHeroBand
         title="My Watchlists & Step-5 Portfolio Review"
         subtitle="Connect your broker holdings CSV (Zerodha, Groww, Upstox, Angel One, Dhan, ICICI Direct, 5paisa, CDSL) to audit thesis health and course-correct."
-        pills={['8+ Broker CSVs', 'Thesis Health Audit', 'Zero Credential Risk']}
+        pills={['8+ Broker CSVs', 'Thesis Health Audit']}
         motif="pie"
       />
 
@@ -429,18 +433,18 @@ export default function WatchlistPage() {
           <div>
             <strong style={{ fontSize: 15 }}>Connect Stock Broker Holdings (Step 5: Review &amp; Course-Correct)</strong>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-              Import your holdings CSV locally in your browser—no broker password or order-execution token stored.
+              Parse a holdings CSV in your browser. Signed-in holdings are synced to your account; guest quantities and costs stay in this view only.
             </div>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <button
+            {authReady && !token && <button
               type="button"
               className="btn btn-sm"
               disabled={syncingBroker}
               onClick={() => applyImportedPositions(SAMPLE_PORTFOLIO, 'Sample 5-Stock Portfolio')}
             >
               Try Sample Portfolio
-            </button>
+            </button>}
             <button
               type="button"
               className="btn btn-sm"
@@ -450,7 +454,7 @@ export default function WatchlistPage() {
             </button>
             <label className="btn btn-primary btn-sm" style={{ cursor: 'pointer' }}>
               {syncingBroker ? 'Syncing…' : `Upload ${selectedBroker} CSV`}
-              <input type="file" accept=".csv,text/csv" onChange={handleBrokerFile} style={{ display: 'none' }} />
+              <input type="file" accept=".csv,text/csv" disabled={!authReady || syncingBroker} onChange={handleBrokerFile} style={{ display: 'none' }} />
             </label>
           </div>
         </div>
@@ -470,6 +474,7 @@ export default function WatchlistPage() {
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
+                disabled={!authReady || syncingBroker}
                 onClick={async () => {
                   const normalized = pasteText.replace(/\t/g, ',');
                   const parsed = parseBrokerCsv(normalized);
@@ -515,14 +520,14 @@ export default function WatchlistPage() {
           const review = items.filter((it) => getWatchlistHealth(it).tone === 'warn').length;
           const risk = items.filter((it) => getWatchlistHealth(it).tone === 'bad').length;
           const totalVal = items.reduce((acc, it) => {
-            const pos = positionsBySymbol[String(it.symbol).toUpperCase()];
+            const pos = token ? undefined : positionsBySymbol[String(it.symbol).toUpperCase()];
             const qty = it.qty != null ? Number(it.qty) : pos?.qty;
             const val = pos?.currentValue ?? (qty && it.current_price ? qty * Number(it.current_price) : 0);
             return acc + val;
           }, 0);
           const overweightCount = totalVal > 0
             ? items.filter((it) => {
-                const pos = positionsBySymbol[String(it.symbol).toUpperCase()];
+                const pos = token ? undefined : positionsBySymbol[String(it.symbol).toUpperCase()];
                 const qty = it.qty != null ? Number(it.qty) : pos?.qty;
                 const val = pos?.currentValue ?? (qty && it.current_price ? qty * Number(it.current_price) : 0);
                 return (val / totalVal) * 100 > 10;
@@ -565,11 +570,11 @@ export default function WatchlistPage() {
       </Card>
       </div>
 
-      {!token ? (
+      {!authReady ? <Skeleton height={160} /> : !token ? (
         localSymbols.length > 0 ? (
           <Card>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
-              <h2 className="serif-title" style={{ margin: 0, fontSize: 20 }}>Saved Watchlist ({localSymbols.length})</h2>
+              <h2 className="serif-title" style={{ margin: 0, fontSize: 20 }}>Guest Watchlist ({localSymbols.length})</h2>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                 {localSymbols.length >= 2 && (
                   <Link
@@ -589,7 +594,7 @@ export default function WatchlistPage() {
                     Export CSV
                   </button>
                 )}
-                <Link href="/login?redirect=/watchlist" className="btn-chip" style={{ textDecoration: 'none' }}>Sign in to sync across devices →</Link>
+                <Link href="/login?redirect=/watchlist" className="btn-chip" style={{ textDecoration: 'none' }}>Sign in for account watchlists →</Link>
               </div>
             </div>
             {localQ.isLoading ? (
@@ -669,6 +674,8 @@ export default function WatchlistPage() {
         )
       ) : wlQ.isLoading ? (
         <Skeleton height={220} />
+      ) : wlQ.isError ? (
+        <EmptyState title="Account watchlists unavailable" message="Retry to load your saved holdings." action={<button className="btn-chip" onClick={()=>wlQ.refetch()}>Retry</button>} />
       ) : (
         <div style={{ display: 'grid', gap: 16 }}>
           {(wlQ.data || []).length === 0 ? (
@@ -679,9 +686,10 @@ export default function WatchlistPage() {
           ) : (
             (wlQ.data || []).map((wl) => {
               const totalVal = wl.items.reduce((acc, it) => {
-                const pos = positionsBySymbol[String(it.symbol).toUpperCase()];
-                const qty = it.qty != null ? Number(it.qty) : pos?.qty;
-                const val = pos?.currentValue ?? (qty && it.current_price ? qty * Number(it.current_price) : 0);
+                const qty = Number(it.qty) || 0;
+                const livePrice = liveQuotesQ.data?.quotes?.[String(it.symbol).toUpperCase()]?.price;
+                const price = livePrice && livePrice > 0 ? livePrice : Number(it.current_price);
+                const val = qty > 0 && price > 0 ? qty * price : 0;
                 return acc + val;
               }, 0);
               return (
@@ -740,9 +748,8 @@ export default function WatchlistPage() {
                         const sym = String(it.symbol).toUpperCase();
                         const livePrice = liveQuotesQ.data?.quotes?.[sym]?.price;
                         const effectivePrice = livePrice && livePrice > 0 ? livePrice : it.current_price;
-                        const pos = positionsBySymbol[sym];
-                        const qty = it.qty != null ? Number(it.qty) : pos?.qty;
-                        const val = pos?.currentValue ?? (qty && effectivePrice ? qty * Number(effectivePrice) : 0);
+                        const qty = Number(it.qty) || 0;
+                        const val = qty > 0 && Number(effectivePrice) > 0 ? qty * Number(effectivePrice) : 0;
                         const weightPct = totalVal > 0 && val > 0 ? (val / totalVal) * 100 : null;
                         return (
                         <tr key={it.symbol}>

@@ -1,5 +1,6 @@
 'use client';
 
+import { readBrowserToken } from '@/lib/browserSession';
 import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { z } from 'zod';
@@ -47,7 +48,7 @@ export function ResearchModelPicker({ target, onOpen }: { target: ResearchTarget
 
   async function analyze() {
     if (!target || !model || sending) return;
-    const token = localStorage.getItem('indiscreener_token');
+    const token = readBrowserToken();
     if (!token) { setNotice('Sign in to use AI research.'); return; }
     const controller = new AbortController();
     inflight.current?.abort();

@@ -21,6 +21,7 @@ import { createApp, resolveAllowedOrigins } from '../../src/screener/server/app.
 import { getJwtSecret } from '../../src/screener/server/middleware.js';
 import { cache } from '../../src/screener/cache/redis.js';
 import * as dbPool from '../../src/screener/db/pool.js';
+import * as pricePools from '../../src/screener/db/pricePool.js';
 import * as researchTools from '../../src/screener/application/researchTools.js';
 
 afterEach(() => {
@@ -226,6 +227,10 @@ describe('E66: Holiday guard and removal of synthetic flat-bar generation in syn
   });
 
   it('excludes missing and holiday ticks instead of synthesizing flat bars', async () => {
+    // This case explicitly exercises the single-store transaction. Otherwise
+    // shared Vitest module-cache resets can leave a differently instantiated
+    // pool reference in the optional shard dispatcher.
+    vi.spyOn(pricePools, 'getPricePool').mockReturnValue(dbPool.pool);
     const queries: Array<{ text: string; params: unknown[] | undefined }> = [];
     const poolQuerySpy = vi.spyOn(dbPool.pool, 'query').mockImplementation((async (text: string, params?: unknown[]) => {
       queries.push({ text, params });

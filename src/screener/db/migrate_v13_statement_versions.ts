@@ -8,6 +8,9 @@ export async function migrateStatementVersions() {
   try {
     await client.query('BEGIN');
     await client.query("SET LOCAL lock_timeout = '3s'");
+    // Owner-only baseline history can scan the full statements ledger. Keep
+    // this bounded migration budget separate from interactive API queries.
+    await client.query("SET LOCAL statement_timeout = '120s'");
     await client.query(sql);
     await client.query('COMMIT');
   } catch (err) {

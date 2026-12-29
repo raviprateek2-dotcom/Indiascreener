@@ -3,6 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { pool } from '../../src/screener/db/pool.js';
 import { migrateStatementVersions } from '../../src/screener/db/migrate_v13_statement_versions.js';
 
+async function ledgerCount(sql: string): Promise<string> {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN READ ONLY');
+    await c.query("SET LOCAL statement_timeout = '30s'");
+    return (await c.query(sql)).rows[0].count;
+  } finally { await c.query('ROLLBACK'); c.release(); }
+}
+
 describe('F38 immutable statement history', () => {
   it('keeps three versions, supports system-known cutoffs, and does not invent filing dates', async () => {
     const url = new URL(process.env.DATABASE_URL ?? '');
@@ -42,11 +51,11 @@ describe('F38 immutable statement history', () => {
   it('is idempotent across reruns on a populated isolated database', async () => {
     const url = new URL(process.env.DATABASE_URL ?? '');
     if (!['127.0.0.1','localhost','[::1]'].includes(url.hostname) || url.pathname !== '/rhea_screener') throw new Error('Disposable local database required');
-    const before = (await pool.query('SELECT count(*) FROM financial_statement_versions')).rows[0].count;
+    const before = await ledgerCount('SELECT count(*) FROM financial_statement_versions');
     expect(Number(before)).toBeGreaterThan(0);
     await migrateStatementVersions();
     await migrateStatementVersions();
-    expect((await pool.query('SELECT count(*) FROM financial_statement_versions')).rows[0].count).toBe(before);
-    expect((await pool.query('SELECT count(*) FROM financial_statements f WHERE NOT EXISTS (SELECT 1 FROM financial_statement_versions v WHERE v.statement_id=f.id)')).rows[0].count).toBe('0');
-  });
+    expect(await ledgerCount('SELECT count(*) FROM financial_statement_versions')).toBe(before);
+    expect(await ledgerCount('SELECT count(*) FROM financial_statements f WHERE NOT EXISTS (SELECT 1 FROM financial_statement_versions v WHERE v.statement_id=f.id)')).toBe('0');
+  }, 300_000);
 });

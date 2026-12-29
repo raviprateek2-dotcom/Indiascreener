@@ -65,6 +65,7 @@ jobs:
       - name: Synthetic UI guard and offline pipeline regressions
         run: |
           node scripts/audit/check_no_synthetic_ui.mjs
+          node scripts/audit/check_screener_import_cycles.mjs
           python -m unittest discover -s pipeline/tests -v
 
       - name: Verify TypeScript Types & Strict Contracts

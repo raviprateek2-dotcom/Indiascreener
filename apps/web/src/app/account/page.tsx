@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Card, EmptyState, PageHeroBand, Tag } from '@/components/Primitives';
 
 import { fetchInbox, inboxLoading, inboxResult, type InboxState } from '@/lib/accountInbox';
+import { EmailVerification } from '@/components/account/EmailVerification';
 
 interface ApiKeyRow {
   id: number;
@@ -202,6 +203,7 @@ export default function AccountPage() {
                 <button type="button" className="btn btn-sm" onClick={handleSignOut}>Sign Out</button>
               </div>
             </div>
+            <EmailVerification key={token} token={token} />
           </Card>
 
           {aiUsage && (

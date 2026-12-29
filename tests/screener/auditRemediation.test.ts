@@ -307,8 +307,12 @@ describe('F85 & F86: CORS lockdown, /metrics auth, JWT revocation, and Redis-bac
       const okCors = await fetch(`${baseUrl}/health`, { headers: { Origin: 'https://indiscreener.vercel.app' } });
       expect(okCors.headers.get('access-control-allow-origin')).toBe('https://indiscreener.vercel.app');
 
-      const jti = randomUUID();
-      const token = jwt.sign({ id: 42, email: 'test@example.com', tier: 'FREE', jti }, getJwtSecret(), { expiresIn: '1h' });
+      const login = await fetch(`${baseUrl}/api/v1/auth/login`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'investor@example.com', password: 'test_123' }),
+      });
+      expect(login.status).toBe(200);
+      const { token } = await login.json() as { token: string };
 
       const meBefore = await fetch(`${baseUrl}/api/v1/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
       expect(meBefore.status).toBe(200);
@@ -329,33 +333,7 @@ describe('F85 & F86: CORS lockdown, /metrics auth, JWT revocation, and Redis-bac
     });
   });
 
-  it('enforces single-use OTP consumption via cache store and rejects missing DATABASE_URL in production', async () => {
-    const dest = `audit-${randomUUID()}@example.com`;
-    await withServer(async (baseUrl) => {
-      const req1 = await fetch(`${baseUrl}/api/v1/auth/otp/request`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ destination: dest }),
-      });
-      expect(req1.status).toBe(200);
-      const { testOtp } = (await req1.json()) as { testOtp: string };
-
-      const verifyOk = await fetch(`${baseUrl}/api/v1/auth/otp/verify`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ destination: dest, code: testOtp }),
-      });
-      expect(verifyOk.status).toBe(200);
-
-      // Replay must fail
-      const verifyReplay = await fetch(`${baseUrl}/api/v1/auth/otp/verify`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ destination: dest, code: testOtp }),
-      });
-      expect(verifyReplay.status).toBe(400);
-    });
-
+  it('rejects missing DATABASE_URL in production', async () => {
     // F87: pool.ts fails fast in production when DATABASE_URL is absent
     try {
       vi.resetModules();

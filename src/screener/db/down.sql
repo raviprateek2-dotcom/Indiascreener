@@ -1,5 +1,6 @@
 -- Reversible Down Migration (drops all parent and child tables cleanly; F66)
 DROP FUNCTION IF EXISTS public.refresh_company_ttm_ratios();
+DROP FUNCTION IF EXISTS public.clear_email_verification_on_change() CASCADE;
 DROP MATERIALIZED VIEW IF EXISTS mv_company_ttm_ratios CASCADE;
 DROP TABLE IF EXISTS scheduler_monitor_state CASCADE;
 DROP TABLE IF EXISTS scheduler_job_runs CASCADE;

@@ -99,6 +99,7 @@
     "screener:migrate:v11": "tsx src/screener/db/migrate_v11_share_precision.ts",
     "screener:migrate:v12": "tsx src/screener/db/migrate_v12_listing_evidence.ts",
     "screener:migrate:v13": "tsx src/screener/db/migrate_v13_statement_versions.ts",
+    "screener:migrate:v14": "tsx src/screener/db/migrate_v14_account_email.ts",
     "screener:share-backfill": "tsx src/screener/ingestion/shareLedgerBackfill.ts",
     "screener:case-studies:batch": "tsx src/screener/ingestion/caseStudyBatch.ts",
     "screener:seed": "tsx src/screener/db/seed.ts",

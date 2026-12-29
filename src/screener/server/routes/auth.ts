@@ -19,6 +19,43 @@ function issueSessionToken(user: { id: number; email: string; tier: 'FREE' | 'PR
 }
 
 export const authRouter = Router();
+authRouter.use((_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
+
+function normalizeEmail(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const email = value.trim().toLowerCase();
+  return email.length <= 255 && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email) ? email : null;
+}
+
+interface AccountProfile {
+  id: number;
+  email: string;
+  tier: 'FREE' | 'PREMIUM';
+  full_name: string | null;
+  email_verified_at: Date | string | null;
+}
+
+function serializeProfile(user: AccountProfile) {
+  return { id: user.id, email: user.email, tier: user.tier, fullName: user.full_name,
+    emailVerified: user.email_verified_at != null };
+}
+
+async function findAccount(id: number): Promise<AccountProfile | undefined> {
+  const result = await pool.query<AccountProfile>(
+    'SELECT id, email, tier, full_name, email_verified_at FROM users WHERE id=$1', [id]);
+  return result.rows[0];
+}
+
+function accountEmailTarget(account: AccountProfile): string {
+  return crypto.createHmac('sha256', getJwtSecret())
+    .update(JSON.stringify(['account-email', account.id, account.email])).digest('hex');
+}
+
+function accountEmailCodeHash(target: string, code: string): string {
+  // A Redis dump alone must not permit offline enumeration of six-digit codes.
+  return crypto.createHmac('sha256', getJwtSecret())
+    .update(JSON.stringify(['account-email-code', target, code])).digest('hex');
+}
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -65,7 +102,8 @@ authRouter.post('/register', async (req: Request, res: Response) => {
     return res.status(400).json({ error: 'Valid email and password (min 8 chars) are required.' });
   }
 
-  const normalizedEmail = email.toLowerCase().trim();
+  const normalizedEmail = normalizeEmail(email);
+  if (!normalizedEmail) return res.status(400).json({ error: 'Valid email address is required.' });
   if (isDisposableEmail(normalizedEmail)) {
     return res.status(400).json({ error: 'Disposable email domains are not permitted.' });
   }
@@ -79,7 +117,7 @@ authRouter.post('/register', async (req: Request, res: Response) => {
   const inserted = await pool.query(
     `INSERT INTO users (email, password_hash, tier, full_name)
      VALUES ($1, $2, 'FREE', $3)
-     RETURNING id, email, tier, full_name`,
+     RETURNING id, email, tier, full_name, email_verified_at`,
     [normalizedEmail, passwordHash, typeof fullName === 'string' ? fullName.trim() : null]
   );
 
@@ -90,12 +128,7 @@ authRouter.post('/register', async (req: Request, res: Response) => {
 
   return res.status(201).json({
     token,
-    user: {
-      id: user.id,
-      email: user.email,
-      tier: user.tier,
-      fullName: user.full_name,
-    },
+    user: serializeProfile(user),
   });
 });
 
@@ -107,7 +140,7 @@ authRouter.post('/login', async (req: Request, res: Response) => {
   }
 
   const result = await pool.query(
-    `SELECT id, email, password_hash, tier, full_name FROM users WHERE email = $1`,
+    `SELECT id, email, password_hash, tier, full_name, email_verified_at FROM users WHERE email = $1`,
     [email.toLowerCase().trim()]
   );
 
@@ -127,21 +160,18 @@ authRouter.post('/login', async (req: Request, res: Response) => {
 
   return res.json({
     token,
-    user: {
-      id: user.id,
-      email: user.email,
-      tier: user.tier,
-      fullName: user.full_name,
-    },
+    user: serializeProfile(user),
   });
 });
 
 // Current User Profile
-authRouter.get('/me', (req: Request, res: Response) => {
+authRouter.get('/me', async (req: Request, res: Response) => {
   if (!req.user) {
     return res.status(401).json({ error: 'Unauthorized.' });
   }
-  return res.json({ user: req.user });
+  const account = await findAccount(req.user.id);
+  if (!account) return res.status(401).json({ error: 'Unauthorized.' });
+  return res.json({ user: serializeProfile(account) });
 });
 
 // Logout & server-side JWT revocation (jti denylist in Redis)
@@ -180,39 +210,65 @@ authRouter.post('/logout', async (req: Request, res: Response) => {
   return res.json({ loggedOut: true });
 });
 
-// Request 6-digit OTP (5-min expiry, 45s cooldown, Redis-backed hashed code; no user enumeration)
+// Verify only the signed-in account's current email. No arbitrary destination,
+// phone verification, development OTP disclosure, or verification in the JWT.
 authRouter.post('/otp/request', async (req: Request, res: Response) => {
-  const { destination } = req.body || {};
-  if (!destination || typeof destination !== 'string') {
-    return res.status(400).json({ error: 'Valid email or phone destination is required.' });
+  if (!req.user || req.authMethod !== 'session') {
+    return res.status(401).json({ error: 'Sign in to verify your account email.' });
   }
-  const target = destination.toLowerCase().trim();
-  if (target.includes('@') && isDisposableEmail(target)) {
-    return res.status(400).json({ error: 'Disposable email domains are not permitted.' });
+  const account = await findAccount(req.user.id);
+  if (!account) return res.status(401).json({ error: 'Unauthorized.' });
+  if (req.body?.destination !== undefined && normalizeEmail(req.body.destination) !== account.email) {
+    return res.status(400).json({ error: 'Only your current account email can be verified.' });
   }
-  const code = String(crypto.randomInt(100000, 999999));
-  const stored = await cache.storeVerificationCode('otp', sha256Hex(target), sha256Hex(code), 300, 45_000);
+  if (account.email_verified_at != null) return res.json({ alreadyVerified: true, accepted: false });
+  if (!normalizeEmail(account.email) || isDisposableEmail(account.email)) {
+    return res.status(400).json({ error: 'The current account email cannot be verified.' });
+  }
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.RESEND_FROM_EMAIL?.trim();
+  if (!resendKey || !from) return res.status(503).json({ error: 'Account email delivery is not configured.' });
+  const code = String(crypto.randomInt(100_000, 1_000_000));
+  const target = accountEmailTarget(account);
+  const stored = await cache.storeVerificationCode('account-email', target, accountEmailCodeHash(target, code), 300, 45_000);
   if (stored === 'COOLDOWN') {
     return res.status(429).json({ error: 'Please wait before requesting another verification code.' });
   }
   if (stored === 'UNAVAILABLE') {
     return res.status(503).json({ error: 'Verification service temporarily unavailable.' });
   }
-  return res.json({
-    sent: true,
-    expiresInSeconds: 300,
-    ...(process.env.NODE_ENV !== 'production' ? { testOtp: code } : {}),
-  });
+  // A provider acceptance ID is not proof of inbox delivery or ownership.
+  // Keep the cooldown even on failure/ambiguous acknowledgement to prevent
+  // spamming and avoid deleting a later concurrent verification code.
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST', signal: AbortSignal.timeout(8_000), redirect: 'error',
+      headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from, to: [account.email], subject: 'Verify your Indiscreener account email',
+        text: `Your Indiscreener email verification code is: ${code}\n\nThis code expires in 5 minutes. If you did not request it, ignore this email.` }),
+    });
+    const receipt = response.ok ? await response.json() as { id?: unknown } : null;
+    if (!receipt || typeof receipt.id !== 'string' || !receipt.id.trim()) throw new Error('Email acceptance unconfirmed');
+  } catch {
+    return res.status(502).json({ error: 'Email delivery acceptance could not be confirmed. Please wait before requesting a new code.' });
+  }
+  return res.json({ accepted: true, expiresInSeconds: 300 });
 });
 
 // Verify 6-digit OTP (max 5 attempts, atomic Redis consumption)
 authRouter.post('/otp/verify', async (req: Request, res: Response) => {
-  const { destination, code } = req.body || {};
-  if (!destination || typeof destination !== 'string' || !code || typeof code !== 'string') {
-    return res.status(400).json({ error: 'Destination and 6-digit code are required.' });
+  if (!req.user || req.authMethod !== 'session') {
+    return res.status(401).json({ error: 'Sign in to verify your account email.' });
   }
-  const target = destination.toLowerCase().trim();
-  const status = await cache.verifyAndConsumeCode('otp', sha256Hex(target), sha256Hex(code.trim()), 5);
+  const account = await findAccount(req.user.id);
+  if (!account) return res.status(401).json({ error: 'Unauthorized.' });
+  const { destination, code } = req.body || {};
+  if (typeof code !== 'string' || !/^\d{6}$/.test(code.trim()) ||
+      (destination !== undefined && normalizeEmail(destination) !== account.email) || account.email_verified_at != null) {
+    return res.status(400).json({ error: 'Verification code is invalid, expired, or already consumed.' });
+  }
+  const target = accountEmailTarget(account);
+  const status = await cache.verifyAndConsumeCode('account-email', target, accountEmailCodeHash(target, code.trim()), 5);
   if (status === 'UNAVAILABLE') {
     return res.status(503).json({ error: 'Verification service temporarily unavailable.' });
   }
@@ -222,7 +278,14 @@ authRouter.post('/otp/verify', async (req: Request, res: Response) => {
   if (status !== 'VALID') {
     return res.status(400).json({ error: 'Verification code is invalid or expired.' });
   }
-  return res.json({ verified: true, destination: target });
+  const updated = await pool.query<AccountProfile>(
+    `UPDATE users SET email_verified_at=clock_timestamp()
+     WHERE id=$1 AND email=$2 AND email_verified_at IS NULL
+     RETURNING id,email,tier,full_name,email_verified_at`, [account.id, account.email]);
+  const verified = updated.rows[0];
+  if (!verified) return res.status(409).json({ error: 'Account email state changed; request a new verification code.' });
+  await logAuditEvent(verified.id, 'EMAIL_VERIFIED', 'user', verified.id.toString(), req);
+  return res.json({ verified: true, user: serializeProfile(verified) });
 });
 
 authRouter.post('/password-reset/request', async (req: Request, res: Response) => {

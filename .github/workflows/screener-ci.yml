@@ -101,6 +101,7 @@ jobs:
           npm run screener:migrate:v11
           npm run screener:migrate:v12
           npm run screener:migrate:v13
+          npm run screener:migrate:v14
           npm run screener:seed
           npm run screener:seed:universe
 

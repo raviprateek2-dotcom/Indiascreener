@@ -30,7 +30,7 @@ end
 local attempts = tonumber(data.attempts or 0)
 local maxAttempts = tonumber(ARGV[2])
 if attempts >= maxAttempts then
-  redis.call('DEL', KEYS[1])
+  if ARGV[3] ~= 'account-email' then redis.call('DEL', KEYS[1]) end
   return 'TOO_MANY_ATTEMPTS'
 end
 if data.codeHash == ARGV[1] then
@@ -276,7 +276,7 @@ class CacheService {
   }
 
   async storeVerificationCode(
-    namespace: 'otp' | 'reset',
+    namespace: 'account-email' | 'reset',
     targetHash: string,
     codeHash: string,
     ttlSeconds: number,
@@ -309,7 +309,7 @@ class CacheService {
   }
 
   async verifyAndConsumeCode(
-    namespace: 'otp' | 'reset',
+    namespace: 'account-email' | 'reset',
     targetHash: string,
     candidateCodeHash: string,
     maxAttempts = 5,
@@ -317,7 +317,7 @@ class CacheService {
     const key = `auth:${namespace}:${targetHash}`;
     if (this.isConnected && this.client) {
       try {
-        const result = await this.client.eval(verifyCodeScript, 1, key, candidateCodeHash, maxAttempts);
+        const result = await this.client.eval(verifyCodeScript, 1, key, candidateCodeHash, maxAttempts, namespace);
         if (result === 'VALID' || result === 'INVALID' || result === 'EXPIRED' || result === 'TOO_MANY_ATTEMPTS') {
           return result;
         }
@@ -336,7 +336,7 @@ class CacheService {
       return 'EXPIRED';
     }
     if (entry.attempts >= maxAttempts) {
-      this.memVerificationCodes.delete(key);
+      if (namespace !== 'account-email') this.memVerificationCodes.delete(key);
       return 'TOO_MANY_ATTEMPTS';
     }
     if (entry.codeHash === candidateCodeHash) {
@@ -347,7 +347,7 @@ class CacheService {
     return 'INVALID';
   }
 
-  async deleteVerificationCode(namespace: 'otp' | 'reset', targetHash: string): Promise<void> {
+  async deleteVerificationCode(namespace: 'account-email' | 'reset', targetHash: string): Promise<void> {
     const key = `auth:${namespace}:${targetHash}`;
     this.memVerificationCodes.delete(key);
     if (this.isConnected && this.client) {

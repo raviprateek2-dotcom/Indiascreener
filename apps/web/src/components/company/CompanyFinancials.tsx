@@ -19,6 +19,7 @@ function StatementTable({
   symbol,
   includeTtm = false,
   showReportedPeriods = false,
+  historicalRatiosTable = false,
 }: {
   title: string;
   statements: Array<Record<string, any>>;
@@ -26,6 +27,7 @@ function StatementTable({
   symbol: string;
   includeTtm?: boolean;
   showReportedPeriods?: boolean;
+  historicalRatiosTable?: boolean;
 }) {
   const { grouping } = useAppSettings();
   const [showYoy, setShowYoy] = useState(false);
@@ -78,7 +80,7 @@ function StatementTable({
           <h3 className="serif-title" style={{ margin: 0, fontSize: 19 }}>
             {title}
           </h3>
-          <span style={{ fontSize: 12, color: 'var(--muted)' }}>₹ Cr</span>
+          <span style={{ fontSize: 12, color: 'var(--muted)' }}>{historicalRatiosTable ? 'Period-end balance basis' : '₹ Cr'}</span>
         </div>
 
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -215,7 +217,7 @@ export function CompanyFinancials({
   const ratioRows: RowSpec[] = [
     { label: 'OPM %', key: 'opmPercent', isPct: true },
     { label: 'NPM %', key: 'npmPercent', isPct: true },
-    { label: 'ROA %', key: 'roa', isPct: true },
+    { label: 'ROA % (year-end assets)', key: 'roa', isPct: true },
     { label: 'Asset Turnover', key: 'assetTurnover' },
     { label: 'Debtor Days', key: 'debtorDays' },
     { label: 'Working Capital Days', key: 'workingCapitalDays' },
@@ -257,7 +259,8 @@ export function CompanyFinancials({
       {Array.isArray(historicalRatios) && historicalRatios.length > 0 && (
         <StatementTable
           title="Historical Ratios"
-          statements={historicalRatios.map((r) => ({ ...r, period_end: r.period }))}
+          statements={historicalRatios.map((r) => ({ ...r, period_end: r.periodEnd }))}
+          historicalRatiosTable
           rows={ratioRows}
           symbol={symbol}
         />

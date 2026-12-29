@@ -1,6 +1,7 @@
 import { pool, refreshMaterializedView } from '../db/pool.js';
 import { cache } from '../cache/redis.js';
 import { resolveCanonicalSector } from '../analytics/sectors.js';
+import { ExactDecimal } from '../domain/decimal.js';
 
 export interface IndianApiSyncResult {
   symbol: string;
@@ -57,6 +58,99 @@ function pickLineItem(items: Array<Record<string, any>>, patterns: RegExp[]): nu
   }
   return null;
 }
+
+export async function upsertIndianApiStatements(companyId: number, rows: Array<Record<string, any>>, stmtType: 'annual' | 'quarterly') {
+    let count = 0;
+    for (const r of rows) {
+      if (!r.writableBasis) continue;
+      const upserted = await pool.query(
+        `INSERT INTO financial_statements (
+           company_id, statement_type, reporting_type, fiscal_year, period_end, period_name,
+           sales, expenses, material_cost, other_expenses, operating_profit, opm_percent, other_income, interest, depreciation,
+           profit_before_tax, tax_amount, tax_percent, net_profit, eps, dividend_payout_percent,
+           equity_capital, reserves, borrowings, other_liabilities, total_liabilities,
+           fixed_assets, investments, other_assets, total_assets,
+           cf_operating, cf_investing, cf_financing, cf_net, source
+         ) VALUES (
+           $1, $2, $34, $3, $4::date, $5,
+           $6, $7, $8, $9, $10, $11, $12, $13, $14,
+           $15, $16, $17, $18, $19, $20,
+           $21, $22, $23, $24, $25,
+           $26, $27, $28, $29,
+           $30, $31, $32, $33, 'INDIAN_API'
+         )
+         ON CONFLICT (company_id, statement_type, reporting_type, period_end) DO UPDATE SET
+           sales = EXCLUDED.sales,
+           expenses = EXCLUDED.expenses,
+           material_cost = EXCLUDED.material_cost,
+           other_expenses = EXCLUDED.other_expenses,
+           operating_profit = EXCLUDED.operating_profit,
+           opm_percent = EXCLUDED.opm_percent,
+           other_income = EXCLUDED.other_income,
+           interest = EXCLUDED.interest,
+           depreciation = EXCLUDED.depreciation,
+           profit_before_tax = EXCLUDED.profit_before_tax,
+           tax_amount = EXCLUDED.tax_amount,
+           tax_percent = EXCLUDED.tax_percent,
+           net_profit = EXCLUDED.net_profit,
+           eps = EXCLUDED.eps,
+           dividend_payout_percent = EXCLUDED.dividend_payout_percent,
+           equity_capital = EXCLUDED.equity_capital,
+           reserves = EXCLUDED.reserves,
+           borrowings = EXCLUDED.borrowings,
+           other_liabilities = EXCLUDED.other_liabilities,
+           total_liabilities = EXCLUDED.total_liabilities,
+           fixed_assets = EXCLUDED.fixed_assets,
+           investments = EXCLUDED.investments,
+           other_assets = EXCLUDED.other_assets,
+           total_assets = EXCLUDED.total_assets,
+           cf_operating = EXCLUDED.cf_operating,
+           cf_investing = EXCLUDED.cf_investing,
+           cf_financing = EXCLUDED.cf_financing,
+           cf_net = EXCLUDED.cf_net,
+           updated_at = CURRENT_TIMESTAMP
+         WHERE financial_statements.source = 'INDIAN_API'`,
+        [
+          companyId,
+          stmtType,
+          r.fiscalYear,
+          r.periodEnd,
+          r.periodName,
+          r.sales,
+          r.expenses,
+          r.materialCost,
+          r.otherExpenses,
+          r.operatingProfit,
+          r.opmPercent,
+          r.otherIncome,
+          r.interest,
+          r.depreciation,
+          r.pbt,
+          r.taxAmount,
+          r.taxPercent,
+          r.periodProfit,
+          r.eps,
+          r.dividendPayoutPercent,
+          r.equityCapital,
+          r.reserves,
+          r.borrowings,
+          r.otherLiabilities,
+          r.totalLiabilities,
+          r.fixedAssets,
+          r.investments,
+          r.otherAssets,
+          r.totalAssets,
+          r.cfOperating,
+          r.cfInvesting,
+          r.cfFinancing,
+          r.cfNet,
+          r.writableBasis,
+        ],
+      );
+      count += upserted.rowCount ?? 0;
+    }
+    return count;
+  }
 
 export interface ParsedIndianApiData {
   about: string | null;
@@ -173,43 +267,28 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
       if (expenses !== null && expenses < 0) expenses = Math.abs(expenses);
       materialCost = pickLineItem(inc, [/^Cost\s*of\s*Revenue/i, /^Material\s*Cost/i]);
       otherExpenses = pickLineItem(inc, [/^Selling\/General\/Admin/i, /^Other\s*Operating\s*Expenses/i]);
-      operatingProfit = pickLineItem(inc, [/^Operating\s*Income$/i, /^Operating\s*Profit$/i, /^Net\s*Interest\s*Inc\s*After\s*Loan\s*Loss\s*Prov$/i, /^EBITDA$/i]);
+      operatingProfit = pickLineItem(inc, [/^Operating\s*Income$/i, /^Operating\s*Profit$/i, /^Net\s*Interest\s*Inc\s*After\s*Loan\s*Loss\s*Prov$/i]);
       otherIncome = pickLineItem(inc, [/^Non.?Interest\s*Income\s*Bank$/i, /^Other\s*Income$/i]);
       interest = pickLineItem(inc, [/^Total\s*Interest\s*Expense$/i, /^Interest\s*Expense$/i, /^InterestInc\(Exp\)Net/i, /^Interest$/i]);
       if (interest !== null && interest < 0) interest = Math.abs(interest);
       depreciation = pickLineItem(inc, [/Depreciation/i]);
       pbt = pickLineItem(inc, [/Net\s*Income\s*Before\s*Taxes/i, /Income\s*Before\s*Tax/i, /Profit\s*Before\s*Tax/i, /^PBT$/i]);
       taxAmount = pickLineItem(inc, [/^Provision\s*for\s*Income\s*Taxes$/i, /^Income\s*Tax/i, /^Tax\s*Expense$/i]);
-      if (taxAmount !== null && taxAmount < 0) taxAmount = Math.abs(taxAmount);
-      netProfit = pickLineItem(inc, [/^Net\s*Income\s*After\s*Taxes$/i, /^Diluted\s*Net\s*Income$/i, /^Net\s*Income$/i, /^Net\s*Profit$/i]);
-      eps = pickLineItem(inc, [/Diluted\s*EPS/i, /Basic\s*EPS/i, /Diluted\s*Normalized\s*EPS/i, /^EPS$/i]);
+      netProfit = pickLineItem(inc, [/^Net\s*Income\s*After\s*Taxes$/i, /^Net\s*Income$/i, /^Net\s*Profit$/i]);
+      eps = pickLineItem(inc, [/Diluted\s*EPS/i, /Basic\s*EPS/i, /^EPS$/i]);
       dps = pickLineItem(inc, [/^DPS.?Common\s*Stock/i, /Dividend\s*Per\s*Share/i]);
 
       equityCapital = pickLineItem(bal, [/Common\s*Stock/i, /Share\s*Capital/i, /Equity\s*Capital/i]);
       reserves = pickLineItem(bal, [/Retained\s*Earnings/i, /^Reserves$/i]);
-      const totalEquity = pickLineItem(bal, [/^Total\s*Equity$/i, /Shareholders\s*Equity/i]);
-      borrowings = pickLineItem(bal, [/^Total\s*Debt$/i, /Long\s*Term\s*Debt/i, /Borrowing/i]);
-      totalLiabilities = pickLineItem(bal, [/Total\s*Liabilities\s*&\s*Shareholders/i, /^Total\s*Liabilities$/i]);
+      borrowings = pickLineItem(bal, [/^Total\s*Debt$/i, /^Total\s*Borrowings$/i]);
+      totalLiabilities = pickLineItem(bal, [/^Total\s*Liabilities\s*(?:&|and)\s*(?:Shareholders.?\s*)?Equity$/i, /^Total\s*Equity\s*and\s*Liabilities$/i]);
+      otherLiabilities = pickLineItem(bal, [/^Other\s*Liabilities$/i]);
+      otherAssets = pickLineItem(bal, [/^Other\s*Assets$/i]);
       fixedAssets = pickLineItem(bal, [/Property\/Plant\/Equipment/i, /Fixed\s*Assets/i]);
       investments = pickLineItem(bal, [/Long\s*Term\s*Investments/i, /^Investments$/i]);
       totalAssets = pickLineItem(bal, [/^Total\s*Assets$/i]);
       // Share counts must use the separately reviewed, exact-unit filing ledger.
       // Weighted-average diluted shares and undocumented financial-map units are not outstanding shares.
-      if (totalEquity !== null && totalEquity > (reserves ?? 0)) {
-        reserves = Math.round((totalEquity - (equityCapital ?? 0)) * 100) / 100;
-      }
-      if (totalAssets !== null && totalAssets > 0) {
-        totalLiabilities = totalAssets;
-        otherLiabilities = Math.max(
-          0,
-          Math.round((totalLiabilities - (equityCapital ?? 0) - (reserves ?? 0) - (borrowings ?? 0)) * 100) / 100,
-        );
-        otherAssets = Math.max(
-          0,
-          Math.round((totalAssets - (fixedAssets ?? 0) - (investments ?? 0)) * 100) / 100,
-        );
-      }
-
       cfOperating = pickLineItem(cas, [/Cash from Operating/i, /Operating Activities/i]);
       cfInvesting = pickLineItem(cas, [/Cash from Investing/i, /Investing Activities/i]);
       cfFinancing = pickLineItem(cas, [/Cash from Financing/i, /Financing Activities/i]);
@@ -224,7 +303,7 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
       netProfit = toNum(f.netProfit ?? f.net_profit);
       eps = toNum(f.eps);
       totalAssets = toNum(f.totalAssets ?? f.total_assets);
-      totalLiabilities = toNum(f.totalLiabilities ?? f.total_liabilities);
+      totalLiabilities = toNum(f.totalLiabilitiesAndEquity ?? f.total_liabilities_and_equity);
       cfOperating = toNum(f.cfOperating ?? f.cf_operating);
       cfInvesting = toNum(f.cfInvesting ?? f.cf_investing);
       cfFinancing = toNum(f.cfFinancing ?? f.cf_financing);
@@ -235,25 +314,19 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
     if (operatingProfit === null && sales !== null && expenses !== null) {
       operatingProfit = Math.round((sales - expenses) * 100) / 100;
     }
-    const clampPct = (v: number) => Math.max(-999.99, Math.min(999.99, v));
-    const opmPercent =
-      sales && sales !== 0 && operatingProfit !== null
-        ? clampPct(Math.round((operatingProfit / sales) * 10000) / 100)
-        : 0;
-    const cfNet =
-      cfOperating !== null || cfInvesting !== null || cfFinancing !== null
-        ? Math.round(((cfOperating ?? 0) + (cfInvesting ?? 0) + (cfFinancing ?? 0)) * 100) / 100
-        : 0;
-
-    const resolvedPbt = pbt ?? netProfit ?? 0;
-    const taxPercent =
-      resolvedPbt > 0 && taxAmount !== null
-        ? clampPct(Math.round((taxAmount / resolvedPbt) * 10000) / 100)
-        : 0;
-    const dividendPayoutPercent =
-      dps !== null && eps && eps > 0
-        ? Math.min(100, Math.round((dps / eps) * 10000) / 100)
-        : 0;
+    // NUMERIC(8,2) values outside the database range are unavailable, never silently clamped.
+    const percent = (n: number | null, d: number | null) => {
+      if (n === null || d === null || d <= 0) return null;
+      const pct = Math.round((n / d) * 10000) / 100;
+      return Number.isFinite(pct) && Math.abs(pct) <= 999999.99 ? pct : null;
+    };
+    const opmPercent = percent(operatingProfit, sales);
+    // Do not equate incomplete cash-flow subtotals with net change in cash.
+    const cfNet = map && Array.isArray(map.CAS)
+      ? pickLineItem(map.CAS, [/^Net\s*(?:Increase|Decrease|Change)\s*in\s*Cash(?:\s*and\s*Cash\s*Equivalents)?$/i])
+      : toNum(f.cfNet ?? f.cf_net);
+    const taxPercent = percent(taxAmount, pbt);
+    const dividendPayoutPercent = percent(dps, eps);
 
     const basis = String(f.ReportingType ?? f.Basis ?? '').trim().toLowerCase();
     const currency = String(f.Currency ?? '').trim().toUpperCase();
@@ -261,9 +334,11 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
     const periodProfit = map && Array.isArray(map.INC)
       ? pickLineItem(map.INC, [/^Profit\s*Loss\s*For\s*Period$/i, /^Total\s*Profit\s*For\s*The\s*Period$/i])
       : null;
-    const writableBasis = (basis === 'consolidated' || basis === 'standalone') &&
+    const balanceReconciled = totalAssets === null || totalLiabilities === null ||
+      ExactDecimal.from(totalAssets).round(2).equals(ExactDecimal.from(totalLiabilities).round(2));
+    const writableBasis = balanceReconciled && (basis === 'consolidated' || basis === 'standalone') &&
       currency === 'INR' && /^(crores?|cr)$/.test(unit) && periodProfit !== null &&
-      [sales, expenses, operatingProfit, pbt, eps].every(value => value !== null)
+      [sales, expenses, operatingProfit, opmPercent, pbt, eps].every(value => value !== null)
       ? basis : null;
     const row = {
       writableBasis,
@@ -271,33 +346,33 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
       fiscalYear: Number.isFinite(fiscalYear) ? fiscalYear : Number(periodEnd.slice(0, 4)),
       periodEnd,
       periodName: toPeriodName(periodEnd),
-      sales: sales ?? 0,
-      expenses: expenses ?? 0,
-      materialCost: materialCost ?? 0,
-      otherExpenses: otherExpenses ?? 0,
-      operatingProfit: operatingProfit ?? 0,
+      sales,
+      expenses,
+      materialCost,
+      otherExpenses,
+      operatingProfit,
       opmPercent,
-      otherIncome: otherIncome ?? 0,
-      interest: interest ?? 0,
-      depreciation: depreciation ?? 0,
-      pbt: resolvedPbt,
-      taxAmount: taxAmount ?? 0,
+      otherIncome,
+      interest,
+      depreciation,
+      pbt,
+      taxAmount,
       taxPercent,
-      netProfit: netProfit ?? 0,
-      eps: eps ?? 0,
+      netProfit,
+      eps,
       dividendPayoutPercent,
-      equityCapital: equityCapital ?? 0,
-      reserves: reserves ?? 0,
-      borrowings: borrowings ?? 0,
-      otherLiabilities: otherLiabilities ?? 0,
-      totalLiabilities: totalLiabilities ?? 0,
-      fixedAssets: fixedAssets ?? 0,
-      investments: investments ?? 0,
-      otherAssets: otherAssets ?? 0,
-      totalAssets: totalAssets ?? 0,
-      cfOperating: cfOperating ?? 0,
-      cfInvesting: cfInvesting ?? 0,
-      cfFinancing: cfFinancing ?? 0,
+      equityCapital,
+      reserves,
+      borrowings,
+      otherLiabilities,
+      totalLiabilities,
+      fixedAssets,
+      investments,
+      otherAssets,
+      totalAssets,
+      cfOperating,
+      cfInvesting,
+      cfFinancing,
       cfNet,
     };
 
@@ -549,101 +624,9 @@ export async function syncCompanyFromIndianApi(
     companyUpdated = true;
   }
 
-  const upsertStatements = async (rows: Array<Record<string, any>>, stmtType: 'annual' | 'quarterly') => {
-    let count = 0;
-    for (const r of rows) {
-      if (!r.writableBasis) continue;
-      const upserted = await pool.query(
-        `INSERT INTO financial_statements (
-           company_id, statement_type, reporting_type, fiscal_year, period_end, period_name,
-           sales, expenses, material_cost, other_expenses, operating_profit, opm_percent, other_income, interest, depreciation,
-           profit_before_tax, tax_amount, tax_percent, net_profit, eps, dividend_payout_percent,
-           equity_capital, reserves, borrowings, other_liabilities, total_liabilities,
-           fixed_assets, investments, other_assets, total_assets,
-           cf_operating, cf_investing, cf_financing, cf_net, source
-         ) VALUES (
-           $1, $2, $34, $3, $4::date, $5,
-           $6, $7, $8, $9, $10, $11, $12, $13, $14,
-           $15, $16, $17, $18, $19, $20,
-           $21, $22, $23, $24, $25,
-           $26, $27, $28, $29,
-           $30, $31, $32, $33, 'INDIAN_API'
-         )
-         ON CONFLICT (company_id, statement_type, reporting_type, period_end) DO UPDATE SET
-           sales = CASE WHEN EXCLUDED.sales <> 0 THEN EXCLUDED.sales ELSE financial_statements.sales END,
-           expenses = CASE WHEN EXCLUDED.expenses <> 0 THEN EXCLUDED.expenses ELSE financial_statements.expenses END,
-           material_cost = CASE WHEN EXCLUDED.material_cost <> 0 THEN EXCLUDED.material_cost ELSE financial_statements.material_cost END,
-           other_expenses = CASE WHEN EXCLUDED.other_expenses <> 0 THEN EXCLUDED.other_expenses ELSE financial_statements.other_expenses END,
-           operating_profit = CASE WHEN EXCLUDED.operating_profit <> 0 THEN EXCLUDED.operating_profit ELSE financial_statements.operating_profit END,
-           opm_percent = CASE WHEN EXCLUDED.opm_percent <> 0 THEN EXCLUDED.opm_percent ELSE financial_statements.opm_percent END,
-           other_income = CASE WHEN EXCLUDED.other_income <> 0 THEN EXCLUDED.other_income ELSE financial_statements.other_income END,
-           interest = CASE WHEN EXCLUDED.interest <> 0 THEN EXCLUDED.interest ELSE financial_statements.interest END,
-           depreciation = CASE WHEN EXCLUDED.depreciation <> 0 THEN EXCLUDED.depreciation ELSE financial_statements.depreciation END,
-           profit_before_tax = CASE WHEN EXCLUDED.profit_before_tax <> 0 THEN EXCLUDED.profit_before_tax ELSE financial_statements.profit_before_tax END,
-           tax_amount = CASE WHEN EXCLUDED.tax_amount <> 0 THEN EXCLUDED.tax_amount ELSE financial_statements.tax_amount END,
-           tax_percent = CASE WHEN EXCLUDED.tax_percent <> 0 THEN EXCLUDED.tax_percent ELSE financial_statements.tax_percent END,
-           net_profit = CASE WHEN EXCLUDED.net_profit <> 0 THEN EXCLUDED.net_profit ELSE financial_statements.net_profit END,
-           eps = CASE WHEN EXCLUDED.eps <> 0 THEN EXCLUDED.eps ELSE financial_statements.eps END,
-           dividend_payout_percent = CASE WHEN EXCLUDED.dividend_payout_percent <> 0 THEN EXCLUDED.dividend_payout_percent ELSE financial_statements.dividend_payout_percent END,
-           equity_capital = CASE WHEN EXCLUDED.equity_capital <> 0 THEN EXCLUDED.equity_capital ELSE financial_statements.equity_capital END,
-           reserves = CASE WHEN EXCLUDED.reserves <> 0 THEN EXCLUDED.reserves ELSE financial_statements.reserves END,
-           borrowings = CASE WHEN EXCLUDED.borrowings <> 0 THEN EXCLUDED.borrowings ELSE financial_statements.borrowings END,
-           other_liabilities = CASE WHEN EXCLUDED.other_liabilities <> 0 THEN EXCLUDED.other_liabilities ELSE financial_statements.other_liabilities END,
-           total_liabilities = CASE WHEN EXCLUDED.total_liabilities <> 0 THEN EXCLUDED.total_liabilities ELSE financial_statements.total_liabilities END,
-           fixed_assets = CASE WHEN EXCLUDED.fixed_assets <> 0 THEN EXCLUDED.fixed_assets ELSE financial_statements.fixed_assets END,
-           investments = CASE WHEN EXCLUDED.investments <> 0 THEN EXCLUDED.investments ELSE financial_statements.investments END,
-           other_assets = CASE WHEN EXCLUDED.other_assets <> 0 THEN EXCLUDED.other_assets ELSE financial_statements.other_assets END,
-           total_assets = CASE WHEN EXCLUDED.total_assets <> 0 THEN EXCLUDED.total_assets ELSE financial_statements.total_assets END,
-           cf_operating = CASE WHEN EXCLUDED.cf_operating <> 0 THEN EXCLUDED.cf_operating ELSE financial_statements.cf_operating END,
-           cf_investing = CASE WHEN EXCLUDED.cf_investing <> 0 THEN EXCLUDED.cf_investing ELSE financial_statements.cf_investing END,
-           cf_financing = CASE WHEN EXCLUDED.cf_financing <> 0 THEN EXCLUDED.cf_financing ELSE financial_statements.cf_financing END,
-           cf_net = CASE WHEN EXCLUDED.cf_net <> 0 THEN EXCLUDED.cf_net ELSE financial_statements.cf_net END,
-           updated_at = CURRENT_TIMESTAMP
-         WHERE financial_statements.source = 'INDIAN_API'`,
-        [
-          company.id,
-          stmtType,
-          r.fiscalYear,
-          r.periodEnd,
-          r.periodName,
-          r.sales,
-          r.expenses,
-          r.materialCost ?? 0,
-          r.otherExpenses ?? 0,
-          r.operatingProfit,
-          r.opmPercent,
-          r.otherIncome,
-          r.interest,
-          r.depreciation,
-          r.pbt,
-          r.taxAmount,
-          r.taxPercent,
-          r.periodProfit,
-          r.eps,
-          r.dividendPayoutPercent,
-          r.equityCapital,
-          r.reserves,
-          r.borrowings,
-          r.otherLiabilities,
-          r.totalLiabilities,
-          r.fixedAssets,
-          r.investments,
-          r.otherAssets,
-          r.totalAssets,
-          r.cfOperating,
-          r.cfInvesting,
-          r.cfFinancing,
-          r.cfNet,
-          r.writableBasis,
-        ],
-      );
-      count += upserted.rowCount ?? 0;
-    }
-    return count;
-  };
 
-  const annualsUpserted = await upsertStatements(parsed.annuals, 'annual');
-  const quarterliesUpserted = await upsertStatements(parsed.quarterlies, 'quarterly');
+  const annualsUpserted = await upsertIndianApiStatements(company.id, parsed.annuals, 'annual');
+  const quarterliesUpserted = await upsertIndianApiStatements(company.id, parsed.quarterlies, 'quarterly');
 
   let shareholdingUpserted = 0;
   for (const sh of parsed.shareholding) {

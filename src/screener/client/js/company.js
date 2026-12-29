@@ -601,8 +601,8 @@ function renderHistoricalRatiosTable(tableId, historicalRatios) {
   html += '</tr></thead><tbody>';
 
   const ratioDefs = [
-    { label: 'ROCE %', key: 'roce', unit: '%' },
-    { label: 'ROE %', key: 'roe', unit: '%' },
+    { label: 'ROCE % (year-end capital)', key: 'roce', unit: '%' },
+    { label: 'ROE % (year-end equity)', key: 'roe', unit: '%' },
     { label: 'Debtor Days', key: 'debtorDays', unit: ' days' },
     { label: 'Inventory Days', key: 'inventoryDays', unit: ' days' },
     { label: 'Days Payable', key: 'daysPayable', unit: ' days' },
@@ -611,7 +611,7 @@ function renderHistoricalRatiosTable(tableId, historicalRatios) {
     { label: 'Operating Profit Margin (OPM %)', key: 'opmPercent', unit: '%' },
     { label: 'Net Profit Margin (NPM %)', key: 'npmPercent', unit: '%' },
     { label: 'Asset Turnover', key: 'assetTurnover', unit: 'x' },
-    { label: 'Return on Assets (ROA %)', key: 'roa', unit: '%' },
+    { label: 'Return on Assets (year-end ROA %)', key: 'roa', unit: '%' },
   ];
 
   ratioDefs.forEach((rd) => {

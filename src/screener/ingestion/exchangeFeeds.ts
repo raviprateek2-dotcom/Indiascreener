@@ -1,4 +1,6 @@
 import { pool } from '../db/pool.js';
+import { ExactDecimal } from '../domain/decimal.js';
+import { parseXbrlFacts } from './xbrlFacts.js';
 
 const NSE_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
@@ -276,43 +278,20 @@ interface NseIntegratedFilingItem {
   xbrl?: string;
 }
 
-function extractXbrlNumber(xml: string, tag: string, ctx: string): number | null {
-  const re = new RegExp(`<[^:>\\s]+:${tag}\\s+[^>]*contextRef="${ctx}"[^>]*>([^<]+)<`, 'i');
-  const m = xml.match(re);
-  if (!m) return null;
-  const val = parseFloat(m[1]!.trim());
-  return Number.isFinite(val) ? val : null;
-}
-
-function pickQuarterContext(xml: string, periodEndIso: string): string {
-  // Prefer OneD if it matches the ~3 month period ending on periodEndIso, else search contexts
-  const ctxRe = /<xbrli:context id="([^"]+)">[\s\S]*?<xbrli:startDate>([^<]+)<\/xbrli:startDate>[\s\S]*?<xbrli:endDate>([^<]+)<\/xbrli:endDate>/g;
-  let m: RegExpExecArray | null;
-  let fallback = 'OneD';
-  while ((m = ctxRe.exec(xml)) !== null) {
-    const id = m[1]!;
-    const start = new Date(m[2]!).getTime();
-    const end = new Date(m[3]!).getTime();
-    const days = (end - start) / 86400000;
-    if (m[3] === periodEndIso && days >= 80 && days <= 100 && !id.includes('Expenses')) {
-      return id;
-    }
-    if (id === 'OneD') fallback = id;
-  }
-  return fallback;
-}
-
-async function upsertNseXbrlFiling(
+export async function upsertNseXbrlFiling(
   companyId: number,
   chosen: NseIntegratedFilingItem,
   xml: string
 ): Promise<{ periodEnd: string; updatedCount: number }> {
   const periodEnd = parseNseDate(chosen.qe_Date || '');
-  const ctx = pickQuarterContext(xml, periodEnd);
-  const salesRaw = extractXbrlNumber(xml, 'RevenueFromOperations', ctx);
-  if (salesRaw === null) return { periodEnd, updatedCount: 0 };
+  const facts = parseXbrlFacts(xml);
+  if (!facts || !chosen.qe_Date || !/^\d{1,2}-(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)-\d{4}$/i.test(chosen.qe_Date.trim()) ||
+      !['Standalone', 'Consolidated'].includes(chosen.consolidated ?? '')) return { periodEnd, updatedCount: 0 };
+  const ctx = facts.context(periodEnd, 'quarter', 'RevenueFromOperations');
+  // No fallback to a context of unknown duration or date.
+  if (!ctx) return { periodEnd, updatedCount: 0 };
 
-  const toCr = (v: number | null) => (v === null ? 0 : Math.round((v / 1e7) * 100) / 100);
+  const toCr = (v: ExactDecimal | null) => v?.divOrNull(1e7)?.round(2).toNumber() ?? null;
   const dt = new Date(periodEnd + 'T00:00:00Z');
   const month = dt.getUTCMonth() + 1;
   const yr = dt.getUTCFullYear();
@@ -324,24 +303,30 @@ async function upsertNseXbrlFiling(
   const reportingType = chosen.consolidated === 'Standalone' ? 'standalone' : 'consolidated';
 
   const extractPnL = (cRef: string) => {
-    const sales = toCr(extractXbrlNumber(xml, 'RevenueFromOperations', cRef));
-    const totalExp = toCr(extractXbrlNumber(xml, 'Expenses', cRef));
-    const otherIncome = toCr(extractXbrlNumber(xml, 'OtherIncome', cRef));
-    const employeeCost = toCr(extractXbrlNumber(xml, 'EmployeeBenefitExpense', cRef));
-    const interest = toCr(extractXbrlNumber(xml, 'FinanceCosts', cRef));
-    const depreciation = toCr(extractXbrlNumber(xml, 'DepreciationDepletionAndAmortisationExpense', cRef));
-    const pbt = toCr(extractXbrlNumber(xml, 'ProfitBeforeTax', cRef));
-    const tax = toCr(extractXbrlNumber(xml, 'TaxExpense', cRef));
-    const netProfit = toCr(extractXbrlNumber(xml, 'ProfitLossForPeriod', cRef));
-    const eps = Math.round((extractXbrlNumber(xml, 'BasicEarningsLossPerShareFromContinuingOperations', cRef) ?? 0) * 100) / 100;
-    const opExpenses = Math.max(0, Math.round((totalExp - interest - depreciation) * 100) / 100);
-    const operatingProfit = Math.round((sales - opExpenses) * 100) / 100;
-    const opmPercent = sales > 0 ? Math.round((operatingProfit / sales) * 10000) / 100 : 0;
-    const taxPercent = pbt > 0 ? Math.round((tax / pbt) * 10000) / 100 : 0;
-    return { sales, opExpenses, employeeCost, operatingProfit, opmPercent, otherIncome, interest, depreciation, pbt, tax, taxPercent, netProfit, eps };
+    const read = (tag: string) => facts.fact(tag, cRef);
+    const sales = read('RevenueFromOperations');
+    const totalExp = read('Expenses');
+    const interest = read('FinanceCosts');
+    const depreciation = read('DepreciationDepletionAndAmortisationExpense');
+    const pbt = read('ProfitBeforeTax');
+    const tax = read('TaxExpense');
+    const netProfit = read('ProfitLossForPeriod');
+    const eps = facts.fact('BasicEarningsLossPerShareFromContinuingOperations', cRef, 'eps');
+    // Required columns cannot encode unknown. Skip instead of inventing values.
+    if (!sales || !totalExp || !interest || !depreciation || !pbt || !netProfit || !eps || !sales.isPositive()) return null;
+    const opExpenses = totalExp.minus(interest).minus(depreciation);
+    const operatingProfit = sales.minus(opExpenses);
+    const opmPercent = ExactDecimal.safePercentage(operatingProfit, sales)?.round(2).toNumber() ?? null;
+    if (opmPercent === null || Math.abs(opmPercent) > 999999.99) return null;
+    const taxPercent = tax ? ExactDecimal.safePercentage(tax, pbt)?.round(2).toNumber() ?? null : null;
+    return { sales: toCr(sales), opExpenses: toCr(opExpenses), employeeCost: toCr(read('EmployeeBenefitExpense')),
+      operatingProfit: toCr(operatingProfit), opmPercent, otherIncome: toCr(read('OtherIncome')), interest: toCr(interest),
+      depreciation: toCr(depreciation), pbt: toCr(pbt), tax: toCr(tax),
+      taxPercent: taxPercent !== null && Math.abs(taxPercent) <= 999999.99 ? taxPercent : null, netProfit: toCr(netProfit), eps: eps.round(2).toNumber() };
   };
 
   const q = extractPnL(ctx);
+  if (!q) return { periodEnd, updatedCount: 0 };
   await pool.query(
     `INSERT INTO financial_statements (
        company_id, statement_type, reporting_type, fiscal_year, period_end, period_name,
@@ -372,36 +357,27 @@ async function upsertNseXbrlFiling(
     ]
   );
 
-function extractContextDurationDays(xml: string, contextId: string): number | null {
-  const ctxRe = new RegExp(`<[^>]*context[^>]*\\bid=["']${contextId}["'][^>]*>([\\s\\S]*?)</[^>]*context>`, 'i');
-  const m = ctxRe.exec(xml);
-  if (!m) return null;
-  const startM = /<[^>]*startDate[^>]*>\s*(\d{4}-\d{2}-\d{2})/i.exec(m[1]!);
-  const endM = /<[^>]*endDate[^>]*>\s*(\d{4}-\d{2}-\d{2})/i.exec(m[1]!);
-  if (!startM || !endM) return null;
-  const startMs = Date.parse(`${startM[1]}T00:00:00Z`);
-  const endMs = Date.parse(`${endM[1]}T00:00:00Z`);
-  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return null;
-  return Math.round((endMs - startMs) / 86_400_000) + 1;
-}
-
   let updatedCount = 1;
 
-  // For March FY-end filings, extract 12M Annual P&L (FourD) ONLY when duration >= 330 days (F36)
-  const fourDDays = extractContextDurationDays(xml, 'FourD');
-  const isFullAnnualPeriod = fourDDays === null || fourDDays >= 330;
-  if (periodEnd.endsWith('-03-31') && isFullAnnualPeriod && extractXbrlNumber(xml, 'RevenueFromOperations', 'FourD') !== null) {
-    const ann = extractPnL('FourD');
-    const equityCapital = toCr(extractXbrlNumber(xml, 'EquityShareCapital', 'OneI'));
-    const reserves = toCr(extractXbrlNumber(xml, 'OtherEquity', 'OneI'));
-    const borrowings = toCr(extractXbrlNumber(xml, 'Borrowings', 'OneI'));
-    const otherLiab = toCr(extractXbrlNumber(xml, 'CurrentLiabilities', 'OneI'));
-    const fixedAssets = toCr(extractXbrlNumber(xml, 'PropertyPlantAndEquipment', 'OneI'));
-    const totalLiab = Math.round((equityCapital + reserves + borrowings + otherLiab) * 100) / 100;
-    const rawFiledAssets = extractXbrlNumber(xml, 'Assets', 'OneI');
-    const totalAssets = rawFiledAssets !== null ? Math.round((rawFiledAssets / 1e7) * 100) / 100 : null;
-    const cfOperating = toCr(extractXbrlNumber(xml, 'CashFlowsFromUsedInOperatingActivities', 'FourD'));
+  // Require an explicitly verified full-year duration and an independently filed balance-sheet instant.
+  const annualContext = facts.context(periodEnd, 'annual', 'RevenueFromOperations');
+  const ann = annualContext ? extractPnL(annualContext) : null;
+  if (periodEnd.endsWith('-03-31') && annualContext && ann) {
+    const instant = facts.context(periodEnd, 'instant', 'Assets');
+    const bs = (tag: string) => instant ? toCr(facts.fact(tag, instant)) : null;
+    const equityCapital = bs('EquityShareCapital');
+    const reserves = bs('OtherEquity');
+    const borrowings = bs('Borrowings');
+    const otherLiab = bs('OtherLiabilities');
+    const fixedAssets = bs('PropertyPlantAndEquipment');
+    const totalLiab = bs('EquityAndLiabilities');
+    const totalAssets = bs('Assets');
+    const cfOperating = toCr(facts.fact('CashFlowsFromUsedInOperatingActivities', annualContext));
 
+    // A filed discrepancy must be reviewed, not forced to balance by altering either side.
+    if (totalAssets !== null && totalLiab !== null && totalAssets !== totalLiab) {
+      console.warn('[screener] Annual filing balance discrepancy; annual statement not updated', { companyId, periodEnd });
+    } else {
     await pool.query(
       `INSERT INTO financial_statements (
          company_id, statement_type, reporting_type, fiscal_year, period_end, period_name,
@@ -430,6 +406,7 @@ function extractContextDurationDays(xml: string, contextId: string): number | nu
       ]
     );
     updatedCount++;
+    }
   }
 
   // Record the official NSE Integrated Filing link in documents_and_filings (advisory-locked against concurrent duplicates F67; preserves distinct URLs F65)

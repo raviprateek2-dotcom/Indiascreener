@@ -4,6 +4,7 @@ import { pool } from '../../db/pool.js';
 import { getPricePool } from '../../db/pricePool.js';
 import { cache } from '../../cache/redis.js';
 import { generateProsAndCons } from '../../analytics/prosCons.js';
+import { historicalRatiosForStatement } from '../../analytics/historicalRatios.js';
 import {
   calculatePiotroskiScore,
   computeBeneishComponents,
@@ -678,43 +679,7 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
   }
 
   // 12. Compute 10-12 Year Historical Financial Ratios Matrix (Debtor Days, Inventory Days, CCC, ROA, ROCE)
-  const historicalRatios = annualsRes.rows.map((ann: any) => {
-    const sales = parseFloat(ann.sales) || 1;
-    const netProfit = parseFloat(ann.net_profit) || 0;
-    const netWorth = (parseFloat(ann.equity_capital) || 0) + (parseFloat(ann.reserves) || 0);
-    const borrowings = parseFloat(ann.borrowings) || 0;
-    const capitalEmployed = Math.max(netWorth + borrowings, 1);
-    const ebit = (parseFloat(ann.operating_profit) || 0) + (parseFloat(ann.other_income) || 0) - (parseFloat(ann.depreciation) || 0);
-    const totalAssets = Math.max(parseFloat(ann.total_assets) || 1, 1);
-    const matCost = Math.max(parseFloat(ann.material_cost) || (sales * 0.4), 1);
-
-    const roce = Math.round((ebit / capitalEmployed) * 10000) / 100;
-    const roe = netWorth > 0 ? Math.round((netProfit / netWorth) * 10000) / 100 : 0;
-    const debtorDays = Math.max(5, Math.round(365 * ((parseFloat(ann.other_assets) * 0.35) / sales)));
-    const inventoryDays = Math.max(8, Math.round(365 * ((parseFloat(ann.other_assets) * 0.40) / matCost)));
-    const daysPayable = Math.max(6, Math.round(365 * ((parseFloat(ann.other_liabilities) * 0.60) / matCost)));
-    const cashConversionCycle = debtorDays + inventoryDays - daysPayable;
-    const workingCapitalDays = debtorDays + inventoryDays;
-    const npmPercent = Math.round((netProfit / sales) * 10000) / 100;
-    const assetTurnover = Math.round((sales / totalAssets) * 100) / 100;
-    const roa = Math.round((netProfit / totalAssets) * 10000) / 100;
-
-    return {
-      fiscalYear: ann.fiscal_year,
-      periodName: ann.period_name,
-      roce,
-      roe,
-      debtorDays,
-      inventoryDays,
-      daysPayable,
-      cashConversionCycle,
-      workingCapitalDays,
-      opmPercent: parseFloat(ann.opm_percent) || 0,
-      npmPercent,
-      assetTurnover,
-      roa,
-    };
-  });
+  const historicalRatios = annualsRes.rows.map(historicalRatiosForStatement);
 
   // 13. Forensic Accounting Scorecard (Beneish M-Score, Altman Z, Cash Divergence — no hardcoded fallbacks)
   const isFinancialSector = /bank|nbfc|financ|insur/i.test(String(company.sector || ''));

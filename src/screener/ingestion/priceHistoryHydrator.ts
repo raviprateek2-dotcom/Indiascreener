@@ -1,3 +1,4 @@
+import { boundedFetch } from './boundedFetch.js';
 import { pool } from '../db/pool.js';
 import { getPricePool } from '../db/pricePool.js';
 
@@ -92,7 +93,7 @@ export async function hydrateCompanyPriceHistoryIfNeeded(
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 3500);
-      const res = await fetch(
+      const res = await boundedFetch(
         `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?range=1y&interval=1d`,
         { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: controller.signal }
       );

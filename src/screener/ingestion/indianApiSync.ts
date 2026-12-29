@@ -1,3 +1,4 @@
+import { boundedFetch } from './boundedFetch.js';
 import { pool, refreshMaterializedView } from '../db/pool.js';
 import { cache } from '../cache/redis.js';
 import { resolveCanonicalSector } from '../analytics/sectors.js';
@@ -537,7 +538,7 @@ export async function syncCompanyFromIndianApi(
   if (!indianApiOrigins.has(origin)) throw new Error('IndianAPI origin is not an approved plan host.');
   const url = new URL('/stock', origin);
   url.searchParams.set('symbol', apiSym);
-  const res = await fetch(url, {
+  const res = await boundedFetch(url, {
     headers: { 'X-Api-Key': apiKey, Accept: 'application/json' },
     redirect: 'error',
     signal: AbortSignal.timeout(12000),

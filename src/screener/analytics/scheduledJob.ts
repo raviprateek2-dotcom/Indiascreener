@@ -1,4 +1,5 @@
 import { pool } from '../db/pool.js';
+import { withNetworkBudget } from '../ingestion/boundedFetch.js';
 import { invalidateStatusCache, type JobOutcome } from './statusService.js';
 
 async function recordJobRunStart(input: {
@@ -85,7 +86,12 @@ export async function trackScheduledJob(
 
   let result: JobResult;
   try {
-    result = await run();
+    // Match the configured 60s ingestion schedules, reserving 15s for
+    // database completion and terminal bookkeeping. Short schedules have 30s.
+    const budget = jobName === 'daily-market-sync' || jobName === 'weekly-fundamentals-sync' ? 45_000 : 20_000;
+    const remaining = budget - (Date.now() - start);
+    if (remaining <= 0) throw new Error('Schedule consumed its network budget before dispatch');
+    result = await withNetworkBudget(remaining, run);
   } catch (error) {
     // Preserve the original execution error but never silently claim terminal evidence.
     await finish({ outcome: 'FAILED', summary: 'Job execution failed. See scheduler logs for details.' });

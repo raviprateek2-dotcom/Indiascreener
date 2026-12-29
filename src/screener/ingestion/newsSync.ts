@@ -1,3 +1,4 @@
+import { boundedFetch } from './boundedFetch.js';
 import { pool } from '../db/pool.js';
 
 const RSS_FEEDS = [
@@ -35,7 +36,7 @@ export async function syncDailyMarketNews(): Promise<{ inserted: number; failedF
   let failedFeeds = 0;
   for (const feedUrl of RSS_FEEDS) {
     try {
-      const res = await fetch(feedUrl, {
+      const res = await boundedFetch(feedUrl, {
         headers: { 'User-Agent': 'IndiScreenerBot/1.0' },
         signal: AbortSignal.timeout(8000),
       });

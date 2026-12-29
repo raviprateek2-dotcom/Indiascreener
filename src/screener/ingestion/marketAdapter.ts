@@ -1,3 +1,4 @@
+import { boundedFetch } from './boundedFetch.js';
 import zlib from 'zlib';
 import { pool, refreshMaterializedView } from '../db/pool.js';
 import { cache } from '../cache/redis.js';
@@ -167,7 +168,7 @@ export class HttpProviderAdapter implements MarketDataAdapter {
     if (!this.isConfigured()) {
       throw new Error('HTTP market provider credentials are not configured');
     }
-    const res = await fetch(this.apiUrl, {
+    const res = await boundedFetch(this.apiUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -184,7 +185,10 @@ export class HttpProviderAdapter implements MarketDataAdapter {
   }
 }
 
-function extractCsvFromZipBuffer(zipBuf: Buffer): string {
+export function extractCsvFromZipBuffer(zipBuf: Buffer): string {
+  const maxArchive = 32 * 1024 * 1024;
+  const maxCsv = 64 * 1024 * 1024;
+  if (zipBuf.length > maxArchive || zipBuf.length < 22) throw new Error('Invalid or oversized archive');
   // Locate End of Central Directory (0x06054b50) to support data-descriptor ZIPs cleanly
   let eocdOffset = -1;
   for (let i = zipBuf.length - 22; i >= Math.max(0, zipBuf.length - 65557); i--) {
@@ -196,17 +200,24 @@ function extractCsvFromZipBuffer(zipBuf: Buffer): string {
   if (eocdOffset === -1) throw new Error('Invalid ZIP archive: EOCD not found');
 
   const cdOffset = zipBuf.readUInt32LE(eocdOffset + 16);
-  if (zipBuf.readUInt32LE(cdOffset) !== 0x02014b50) {
+  if (cdOffset + 46 > eocdOffset || zipBuf.readUInt32LE(cdOffset) !== 0x02014b50) {
     throw new Error('Invalid ZIP central directory header');
   }
   const method = zipBuf.readUInt16LE(cdOffset + 10);
   const compSize = zipBuf.readUInt32LE(cdOffset + 20);
+  const uncompSize = zipBuf.readUInt32LE(cdOffset + 24);
   const localOffset = zipBuf.readUInt32LE(cdOffset + 42);
+  if (![0, 8].includes(method) || compSize > maxArchive || uncompSize > maxCsv ||
+      localOffset + 30 > cdOffset || zipBuf.readUInt32LE(localOffset) !== 0x04034b50) {
+    throw new Error('Unsupported or oversized ZIP entry');
+  }
   const nameLen = zipBuf.readUInt16LE(localOffset + 26);
   const extraLen = zipBuf.readUInt16LE(localOffset + 28);
   const dataStart = localOffset + 30 + nameLen + extraLen;
+  if (dataStart + compSize > cdOffset) throw new Error('ZIP entry exceeds archive data bounds');
   const compressed = zipBuf.subarray(dataStart, dataStart + compSize);
-  const raw = method === 0 ? compressed : zlib.inflateRawSync(compressed);
+  const raw = method === 0 ? compressed : zlib.inflateRawSync(compressed, { maxOutputLength: maxCsv });
+  if (raw.length !== uncompSize || raw.length > maxCsv) throw new Error('ZIP entry size mismatch');
   return raw.toString('utf-8');
 }
 
@@ -282,7 +293,7 @@ export class NseBhavcopyAdapter implements MarketDataAdapter {
       const d = new Date(nowIst.getTime() - lookback * 86400 * 1000);
       const ymd = d.toISOString().slice(0, 10).replace(/-/g, '');
       const url = `https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_${ymd}_F_0000.csv.zip`;
-      const res = await fetch(url, {
+      const res = await boundedFetch(url, {
         headers: {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
           Accept: '*/*',
@@ -311,7 +322,7 @@ export class NseBhavcopyAdapter implements MarketDataAdapter {
           const d = new Date(nowIst.getTime() - lookback * 86400 * 1000);
           const ymd = d.toISOString().slice(0, 10).replace(/-/g, '');
           const bseUrl = `https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_${ymd}_F_0000.CSV`;
-          const bseRes = await fetch(bseUrl, {
+          const bseRes = await boundedFetch(bseUrl, {
             headers: {
               'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
               Accept: '*/*',

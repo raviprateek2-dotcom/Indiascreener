@@ -1,3 +1,4 @@
+import { boundedFetch } from './boundedFetch.js';
 import { inflateRawSync } from 'node:zlib';
 import { pool } from '../db/pool.js';
 import { computeBlackScholesGreeks } from '../application/derivativesAndCommodities.js';
@@ -81,7 +82,7 @@ export async function syncIndexValuationSnapshot(): Promise<{ upserted: number }
     const dd = String(dt.getUTCDate()).padStart(2, '0');
     const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
     const yyyy = dt.getUTCFullYear();
-    const res = await fetch(`https://nsearchives.nseindia.com/content/indices/ind_close_all_${dd}${mm}${yyyy}.csv`, {
+    const res = await boundedFetch(`https://nsearchives.nseindia.com/content/indices/ind_close_all_${dd}${mm}${yyyy}.csv`, {
       headers: ARCHIVE_HEADERS,
       signal: AbortSignal.timeout(8000),
     });
@@ -120,7 +121,7 @@ export async function syncIndexValuationSnapshot(): Promise<{ upserted: number }
  * Syncs NSE F&O MWPL ban list from fo_secban.csv.
  */
 export async function syncFnoBanList(): Promise<{ upserted: number }> {
-  const res = await fetch('https://nsearchives.nseindia.com/content/fo/fo_secban.csv', {
+  const res = await boundedFetch('https://nsearchives.nseindia.com/content/fo/fo_secban.csv', {
     headers: ARCHIVE_HEADERS,
     signal: AbortSignal.timeout(8000),
   });
@@ -152,7 +153,7 @@ export async function syncFnoBanList(): Promise<{ upserted: number }> {
  * Syncs AMFI daily mutual fund NAVs for Direct & Regular Growth schemes.
  */
 export async function syncAmfiMutualFunds(limit = 3000): Promise<{ upserted: number }> {
-  const res = await fetch('https://www.amfiindia.com/spages/NAVAll.txt', { signal: AbortSignal.timeout(15000) });
+  const res = await boundedFetch('https://www.amfiindia.com/spages/NAVAll.txt', { signal: AbortSignal.timeout(15000) });
   if (!res.ok) return { upserted: 0 };
   const lines = (await res.text()).split(/\r?\n/);
   let curCategory = 'Open Ended';
@@ -224,7 +225,7 @@ export async function syncIndexOptionChainFromBhavcopy(): Promise<{ upserted: nu
   for (let back = 0; back < 5; back++) {
     const dt = new Date(now.getTime() - back * 86400000);
     const ymd = dt.toISOString().slice(0, 10).replace(/-/g, '');
-    const res = await fetch(`https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_${ymd}_F_0000.csv.zip`, {
+    const res = await boundedFetch(`https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_${ymd}_F_0000.csv.zip`, {
       headers: ARCHIVE_HEADERS,
       signal: AbortSignal.timeout(15000),
     });
@@ -326,7 +327,7 @@ export async function syncInstitutionalAndSectorFlows(): Promise<{ flows: number
   };
 
   try {
-    const cashHtml = await (await fetch('https://www.moneycontrol.com/markets/fii-dii-data/cash/', {
+    const cashHtml = await (await boundedFetch('https://www.moneycontrol.com/markets/fii-dii-data/cash/', {
       headers: ARCHIVE_HEADERS,
       signal: AbortSignal.timeout(10000),
     })).text();
@@ -358,7 +359,7 @@ export async function syncInstitutionalAndSectorFlows(): Promise<{ flows: number
   }
 
   try {
-    const secHtml = await (await fetch('https://www.moneycontrol.com/markets/fii-dii-data/fpi-sectoral-activity/', {
+    const secHtml = await (await boundedFetch('https://www.moneycontrol.com/markets/fii-dii-data/fpi-sectoral-activity/', {
       headers: ARCHIVE_HEADERS,
       signal: AbortSignal.timeout(10000),
     })).text();
@@ -401,7 +402,7 @@ export async function syncMtfEligibility(): Promise<{ upserted: number }> {
     const dd = String(dt.getUTCDate()).padStart(2, '0');
     const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
     const yyyy = dt.getUTCFullYear();
-    const res = await fetch(`https://nsearchives.nseindia.com/archives/nsccl/var/C_VAR1_${dd}${mm}${yyyy}_6.DAT`, {
+    const res = await boundedFetch(`https://nsearchives.nseindia.com/archives/nsccl/var/C_VAR1_${dd}${mm}${yyyy}_6.DAT`, {
       headers: ARCHIVE_HEADERS,
       signal: AbortSignal.timeout(12000),
     });
@@ -444,7 +445,7 @@ export async function syncMtfEligibility(): Promise<{ upserted: number }> {
  * Syncs NSE SLB eligible securities from slb_elg_sec.csv.
  */
 export async function syncSlbEligible(): Promise<{ upserted: number }> {
-  const res = await fetch('https://nsearchives.nseindia.com/content/slbs/slb_elg_sec.csv', {
+  const res = await boundedFetch('https://nsearchives.nseindia.com/content/slbs/slb_elg_sec.csv', {
     headers: ARCHIVE_HEADERS,
     signal: AbortSignal.timeout(10000),
   });
@@ -608,7 +609,7 @@ export async function recomputeDailyTechnicals(batchSize = 500): Promise<{ updat
  * Syncs daily India VIX history from Yahoo Finance (^INDIAVIX).
  */
 export async function syncIndiaVixSnapshot(): Promise<{ upserted: number }> {
-  const res = await fetch('https://query1.finance.yahoo.com/v8/finance/chart/%5EINDIAVIX?range=10d&interval=1d', {
+  const res = await boundedFetch('https://query1.finance.yahoo.com/v8/finance/chart/%5EINDIAVIX?range=10d&interval=1d', {
     headers: ARCHIVE_HEADERS,
     signal: AbortSignal.timeout(8000),
   });
@@ -656,7 +657,7 @@ export async function syncIposAndCommodities(): Promise<{ ipos: number; commodit
   const today = new Date().toISOString().slice(0, 10);
 
   try {
-    const ipoRes = await fetch('https://stock.indianapi.in/ipo', { headers: { 'X-Api-Key': apiKey }, signal: AbortSignal.timeout(10000) });
+    const ipoRes = await boundedFetch('https://stock.indianapi.in/ipo', { headers: { 'X-Api-Key': apiKey }, signal: AbortSignal.timeout(10000) });
     if (ipoRes.ok) {
       const payload = (await ipoRes.json()) as Record<string, Array<Record<string, unknown>>>;
       const statusMap: Record<string, string> = { listed: 'LISTED', upcoming: 'UPCOMING', closed: 'CLOSED', active: 'OPEN', pre_apply: 'UPCOMING' };
@@ -687,7 +688,7 @@ export async function syncIposAndCommodities(): Promise<{ ipos: number; commodit
   }
 
   try {
-    const commRes = await fetch('https://stock.indianapi.in/commodities', { headers: { 'X-Api-Key': apiKey }, signal: AbortSignal.timeout(10000) });
+    const commRes = await boundedFetch('https://stock.indianapi.in/commodities', { headers: { 'X-Api-Key': apiKey }, signal: AbortSignal.timeout(10000) });
     if (commRes.ok) {
       const list = (await commRes.json()) as Array<Record<string, unknown>>;
       for (const c of list) {
@@ -722,7 +723,7 @@ export async function syncIposAndCommodities(): Promise<{ ipos: number; commodit
  */
 export async function syncInsiderTrades(): Promise<{ inserted: number }> {
   try {
-    const res = await fetch('https://www.nseindia.com/api/corporates-pit?index=equities', {
+    const res = await boundedFetch('https://www.nseindia.com/api/corporates-pit?index=equities', {
       headers: { ...ARCHIVE_HEADERS, Accept: 'application/json', Referer: 'https://www.nseindia.com/' },
       signal: AbortSignal.timeout(6000),
     });
@@ -760,7 +761,7 @@ export async function syncCompanyCreditRatings(companyId: number, symbol: string
   const apiKey = process.env.INDIAN_API_KEY || process.env.INDIANAPI_KEY;
   if (!apiKey) return 0;
   try {
-    const res = await fetch(`https://analyst.indianapi.in/credit_ratings?stock_name=${encodeURIComponent(symbol)}`, {
+    const res = await boundedFetch(`https://analyst.indianapi.in/credit_ratings?stock_name=${encodeURIComponent(symbol)}`, {
       headers: { 'X-Api-Key': apiKey },
       signal: AbortSignal.timeout(8000),
     });

@@ -1,3 +1,4 @@
+import { boundedFetch } from './boundedFetch.js';
 import { pool } from '../db/pool.js';
 import { ExactDecimal } from '../domain/decimal.js';
 import { parseXbrlFacts } from './xbrlFacts.js';
@@ -55,7 +56,7 @@ export async function syncBulkAndBlockDeals(): Promise<{ inserted: number; asOf:
   let latestDate = new Date().toISOString().slice(0, 10);
 
   for (const url of urls) {
-    const res = await fetch(url, { headers: NSE_HEADERS });
+    const res = await boundedFetch(url, { headers: NSE_HEADERS });
     if (!res.ok) continue;
     const text = await res.text();
     const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
@@ -123,7 +124,7 @@ interface NseAnnouncementItem {
  * Syncs live NSE Corporate Announcements into documents_and_filings and updates dataset_freshness.
  */
 export async function syncCorporateAnnouncements(): Promise<{ inserted: number; asOf: string }> {
-  const res = await fetch('https://www.nseindia.com/api/corporate-announcements?index=equities', {
+  const res = await boundedFetch('https://www.nseindia.com/api/corporate-announcements?index=equities', {
     headers: { ...NSE_HEADERS, Accept: 'application/json' },
   });
   if (!res.ok) {
@@ -198,7 +199,7 @@ interface NseShareholdingItem {
  * Syncs live NSE Shareholding Patterns master feed into shareholding_patterns and updates dataset_freshness.
  */
 export async function syncShareholdingPatterns(): Promise<{ updated: number; asOf: string }> {
-  const res = await fetch('https://www.nseindia.com/api/corporate-share-holdings-master?index=equities', {
+  const res = await boundedFetch('https://www.nseindia.com/api/corporate-share-holdings-master?index=equities', {
     headers: { ...NSE_HEADERS, Accept: 'application/json' },
   });
   if (!res.ok) {
@@ -459,7 +460,7 @@ export async function syncFinancialResults(limit = 25, quartersPerCompany = 1): 
   const processCompany = async (comp: { id: number; symbol: string }): Promise<number> => {
     let compUpdated = 0;
     try {
-      const listRes = await fetch(
+      const listRes = await boundedFetch(
         `https://www.nseindia.com/api/integrated-filing-results?index=equities&symbol=${encodeURIComponent(comp.symbol)}`,
         { headers: { ...NSE_HEADERS, Accept: 'application/json' } }
       );
@@ -479,7 +480,7 @@ export async function syncFinancialResults(limit = 25, quartersPerCompany = 1): 
         if (seenPeriods.has(periodEnd)) continue;
         seenPeriods.add(periodEnd);
 
-        const xbrlRes = await fetch(chosen.xbrl, { headers: NSE_HEADERS });
+        const xbrlRes = await boundedFetch(chosen.xbrl, { headers: NSE_HEADERS });
         if (!xbrlRes.ok) continue;
         const xml = await xbrlRes.text();
 
@@ -539,9 +540,9 @@ interface NseFiiDiiItem {
  */
 export async function syncMarketIndicesAndFiiDii(): Promise<{ updated: number; fiiNetBuyCr: number | null; diiNetBuyCr: number | null }> {
   const [idxRes, fiiRes, sensexRes] = await Promise.allSettled([
-    fetch('https://www.nseindia.com/api/allIndices', { headers: { ...NSE_HEADERS, Accept: 'application/json' } }),
-    fetch('https://www.nseindia.com/api/fiidiiTradeReact', { headers: { ...NSE_HEADERS, Accept: 'application/json' } }),
-    fetch('https://query1.finance.yahoo.com/v8/finance/chart/%5EBSESN?range=5d&interval=1d', { headers: { 'User-Agent': 'Mozilla/5.0' } }),
+    boundedFetch('https://www.nseindia.com/api/allIndices', { headers: { ...NSE_HEADERS, Accept: 'application/json' } }),
+    boundedFetch('https://www.nseindia.com/api/fiidiiTradeReact', { headers: { ...NSE_HEADERS, Accept: 'application/json' } }),
+    boundedFetch('https://query1.finance.yahoo.com/v8/finance/chart/%5EBSESN?range=5d&interval=1d', { headers: { 'User-Agent': 'Mozilla/5.0' } }),
   ]);
 
   let updated = 0;
@@ -689,7 +690,7 @@ function classifyActionType(subject: string): 'SPLIT' | 'BONUS' | 'RIGHTS' | 'DI
  * Syncs live NSE Corporate Actions (Dividends, Splits, Bonuses, Rights) into corporate_actions.
  */
 export async function syncCorporateActions(): Promise<{ inserted: number }> {
-  const res = await fetch('https://www.nseindia.com/api/corporates-corporateActions?index=equities', {
+  const res = await boundedFetch('https://www.nseindia.com/api/corporates-corporateActions?index=equities', {
     headers: { ...NSE_HEADERS, Accept: 'application/json' },
   });
   if (!res.ok) return { inserted: 0 };
@@ -744,7 +745,7 @@ export async function hydrateCompanyFinancialsIfNeeded(
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 3500);
-    const listRes = await fetch(
+    const listRes = await boundedFetch(
       `https://www.nseindia.com/api/integrated-filing-results?index=equities&symbol=${encodeURIComponent(company.symbol)}`,
       { headers: { ...NSE_HEADERS, Accept: 'application/json' }, signal: controller.signal }
     );
@@ -766,7 +767,7 @@ export async function hydrateCompanyFinancialsIfNeeded(
       if (seenPeriods.has(periodEnd)) continue;
       seenPeriods.add(periodEnd);
 
-      const xbrlRes = await fetch(chosen.xbrl, { headers: NSE_HEADERS });
+      const xbrlRes = await boundedFetch(chosen.xbrl, { headers: NSE_HEADERS });
       if (!xbrlRes.ok) continue;
       const xml = await xbrlRes.text();
       const res = await upsertNseXbrlFiling(company.id, chosen, xml);

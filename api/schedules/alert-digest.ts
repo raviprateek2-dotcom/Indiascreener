@@ -3,12 +3,18 @@ import { pool } from '../../src/screener/db/pool.js';
 import { compileFormulaToSQL } from '../../src/screener/formula/compiler.js';
 import { evaluateBroaderAlertsForUser } from '../../src/screener/application/broaderAlerts.js';
 import { trackScheduledJob } from '../../src/screener/analytics/scheduledJob.js';
+import { reserveScreenDigest } from '../../src/screener/application/screenDigest.js';
+import { boundedFetch } from '../../src/screener/ingestion/boundedFetch.js';
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
+}
 
 async function sendResendEmail(to: string, subject: string, html: string, idempotencyKey?: string): Promise<boolean> {
   const key = process.env.RESEND_API_KEY;
   if (!key) return false;
   const from = process.env.ALERT_FROM_EMAIL || 'IndiScreener Alerts <alerts@indiscreener.in>';
-  const res = await fetch('https://api.resend.com/emails', {
+  const res = await boundedFetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${key}`,
@@ -70,29 +76,18 @@ export const POST = handleSchedule(metadata => trackScheduledJob(
 
         const topSymbols = topRes.rows.map((r) => r.symbol).join(', ');
         if (screen.user_id && count > 0) {
-          const href = `/screens/${screen.id}`;
-          const existingToday = await pool.query<{ id: number }>(
-            `SELECT id FROM user_notifications
-             WHERE user_id = $1 AND href = $2 AND created_at >= CURRENT_DATE
-             LIMIT 1`,
-            [screen.user_id, href],
-          );
-          if (existingToday.rows.length > 0) {
-            continue;
-          }
           const title = `Screen "${screen.name}": ${count} matching stocks`;
           const body = topSymbols ? `Top matches by market cap: ${topSymbols}.` : `${count} equities matched your formula.`;
-          await pool.query(
-            `INSERT INTO user_notifications (user_id, title, body, href) VALUES ($1, $2, $3, $4)`,
-            [screen.user_id, title, body, href],
-          );
+          const reservation = await reserveScreenDigest({
+            userId: screen.user_id, screenId: screen.id, scheduledAt: metadata.scheduledAt, title, body,
+          });
+          if (!reservation.inserted) continue;
           if (screen.email) {
-            const todayKey = new Date().toISOString().slice(0, 10);
             const sent = await sendResendEmail(
               screen.email,
               `[IndiScreener] ${title}`,
-              `<p><strong>${title}</strong></p><p>${body}</p><p>Educational screening alert only — non-advisory under SEBI regulations.</p>`,
-              `alert-digest-${screen.id}-${todayKey}`,
+              `<p><strong>${escapeHtml(title)}</strong></p><p>${escapeHtml(body)}</p><p>Educational screening alert only — non-advisory under SEBI regulations.</p>`,
+              reservation.emailIdempotencyKey,
             ).catch(() => false);
             if (sent) emailed++;
             else if (process.env.RESEND_API_KEY) failed++;

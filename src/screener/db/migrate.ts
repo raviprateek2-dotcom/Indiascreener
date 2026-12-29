@@ -7,7 +7,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export async function migrateUp(): Promise<void> {
-  const sql = ['schema.sql', 'company_listing_evidence.sql', 'financial_cash_flow_periods.sql', 'mcp_tokens.sql', 'mcp_filing_chunks.sql', 'runtime_schema.sql']
+  const sql = ['schema.sql', 'company_listing_evidence.sql', 'financial_statement_versions.sql', 'financial_cash_flow_periods.sql', 'mcp_tokens.sql', 'mcp_filing_chunks.sql', 'runtime_schema.sql']
     .map((file) => fs.readFileSync(path.join(__dirname, file), 'utf8'))
     .join('\n');
   console.log('[Migration UP]: Executing schema.sql...');

@@ -16,6 +16,15 @@ async function denied(client: PoolClient, sql: string) {
   }
 }
 
+async function verifyVersionTrigger(app: pg.Client): Promise<number> {
+  // A restricted writer's owner-only trigger appends a version atomically.
+  const statementId: number = (await app.query('SELECT id FROM public.financial_statements ORDER BY id LIMIT 1')).rows[0].id;
+  const previous = (await app.query('SELECT count(*)::int AS n FROM public.financial_statement_versions WHERE statement_id=$1', [statementId])).rows[0].n;
+  await app.query('UPDATE public.financial_statements SET net_profit=net_profit+1 WHERE id=$1', [statementId]);
+  expect((await app.query('SELECT count(*)::int AS n FROM public.financial_statement_versions WHERE statement_id=$1', [statementId])).rows[0].n).toBe(previous+1);
+  return statementId;
+}
+
 describe('F88 owner-only schema and least-privilege ACLs', () => {
   it('preserves existing rows and proves runtime CRUD, DDL denial and exact maintenance capability on real Postgres', async () => {
     const url = new URL(process.env.DATABASE_URL ?? '');
@@ -53,6 +62,9 @@ describe('F88 owner-only schema and least-privilege ACLs', () => {
       expect((await c.query('DELETE FROM public.digest_subscribers WHERE id = $1', [inserted.rows[0]?.id])).rowCount).toBe(1);
       await c.query('SELECT company_id FROM public.company_listing_evidence LIMIT 1');
       await denied(c, 'DELETE FROM public.company_listing_evidence');
+      await c.query('SELECT version_id FROM public.financial_statement_versions LIMIT 1');
+      await denied(c, 'DELETE FROM public.financial_statement_versions');
+      await denied(c, 'UPDATE public.financial_statement_versions SET event=event');
       await denied(c, 'CREATE TABLE public.acl_must_not_create (id INT)');
       await denied(c, 'ALTER TABLE public.digest_subscribers ADD COLUMN forbidden INT');
       await denied(c, 'DROP TABLE public.digest_subscribers');
@@ -131,8 +143,10 @@ describe('F88 owner-only schema and least-privilege ACLs', () => {
       }));
       await app!.query('BEGIN');
       await app!.query("INSERT INTO public.digest_subscribers(email) VALUES ('acl-login@example.invalid')");
+      const statementId = await verifyVersionTrigger(app!);
       await expect(app!.query('SET ROLE indiscreener_maintenance')).rejects.toMatchObject({ code: '42501' });
       await app!.query('ROLLBACK');
+      await expect(app!.query('DELETE FROM public.financial_statement_versions WHERE statement_id=$1', [statementId])).rejects.toMatchObject({ code: '42501' });
       await expect(app!.query('SELECT public.refresh_company_ttm_ratios()')).rejects.toMatchObject({ code: '42501' });
       await expect(app!.query('CREATE TABLE public.forbidden_login_ddl(id int)')).rejects.toMatchObject({ code: '42501' });
       await maintenance!.query("SET statement_timeout='60000ms'");

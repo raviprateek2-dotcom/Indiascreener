@@ -57,4 +57,6 @@ DROP TABLE IF EXISTS shareholding_patterns CASCADE;
 DROP TABLE IF EXISTS corporate_actions CASCADE;
 DROP TABLE IF EXISTS financial_cash_flow_periods CASCADE;
 DROP TABLE IF EXISTS financial_statements CASCADE;
+DROP FUNCTION IF EXISTS public.capture_financial_statement_version();
+DROP TABLE IF EXISTS financial_statement_versions CASCADE;
 DROP TABLE IF EXISTS companies CASCADE;

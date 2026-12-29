@@ -1,18 +1,11 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Card, EmptyState, PageHeroBand, Tag } from '@/components/Primitives';
 
-interface NotificationRow {
-  id: number;
-  title: string;
-  body: string;
-  href: string | null;
-  is_read: boolean;
-  created_at: string;
-}
+import { fetchInbox, inboxLoading, inboxResult, type InboxState } from '@/lib/accountInbox';
 
 interface ApiKeyRow {
   id: number;
@@ -37,49 +30,48 @@ export default function AccountPage() {
   const [user, setUser] = useState<{ email?: string; full_name?: string; tier?: string } | null>(null);
   const [statusMsg, setStatusMsg] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationRow[]>([]);
+  const [inbox, setInbox] = useState<InboxState>({ status: 'loading', rows: null });
+  const inboxRequest = useRef({ id: 0, token: '' });
+  const notifications = inbox.rows ?? [];
   const [apiKeys, setApiKeys] = useState<ApiKeyRow[]>([]);
   const [aiUsage, setAiUsage] = useState<AiUsageSummary | null>(null);
-  const [extrasError, setExtrasError] = useState<{ notifications?: string; apiKeys?: string; aiUsage?: string }>({});
+  const [extrasError, setExtrasError] = useState<{ apiKeys?: string; aiUsage?: string }>({});
   const [newKeyLabel, setNewKeyLabel] = useState('');
   const [createdRawKey, setCreatedRawKey] = useState('');
 
-  const loadExtras = useCallback(async (tok: string) => {
-    setExtrasError({});
-    try {
-      const [nRes, kRes, uRes] = await Promise.all([
-        fetch('/api/v1/user/notifications', { headers: { Authorization: `Bearer ${tok}` } }),
-        fetch('/api/v1/user/api-keys', { headers: { Authorization: `Bearer ${tok}` } }),
-        fetch('/api/v1/research-ai/usage', { headers: { Authorization: `Bearer ${tok}` } }),
-      ]);
-      const nextErr: { notifications?: string; apiKeys?: string; aiUsage?: string } = {};
-      if (nRes.ok) {
-        const nJson = (await nRes.json()) as { notifications?: NotificationRow[] };
-        setNotifications(nJson.notifications || []);
-      } else {
-        nextErr.notifications = `Alert inbox failed to load (HTTP ${nRes.status}).`;
-      }
-      if (kRes.ok) {
-        const kJson = (await kRes.json()) as { keys?: ApiKeyRow[] };
-        setApiKeys(kJson.keys || []);
-      } else {
-        nextErr.apiKeys = `API keys failed to load (HTTP ${kRes.status}).`;
-      }
-      if (uRes.ok) {
-        const uJson = (await uRes.json()) as AiUsageSummary;
-        setAiUsage(uJson);
-      } else {
-        nextErr.aiUsage = `AI usage quota failed to load (HTTP ${uRes.status}).`;
-      }
-      setExtrasError(nextErr);
-    } catch {
-      setExtrasError({
-        notifications: 'Unable to reach alert inbox.',
-        apiKeys: 'Unable to reach API keys service.',
-        aiUsage: 'Unable to reach AI usage service.',
-      });
+  const loadInbox = useCallback(async (tok: string) => {
+    const sameAccount = inboxRequest.current.token === tok;
+    const id = inboxRequest.current.id + 1;
+    inboxRequest.current = { id, token: tok };
+    setInbox(previous => sameAccount ? inboxLoading(previous) : { status: 'loading', rows: null });
+    const result = await fetchInbox(tok);
+    if (inboxRequest.current.id === id && inboxRequest.current.token === tok) {
+      setInbox(previous => inboxResult(previous, result));
     }
   }, []);
+
+  const loadExtras = useCallback(async (tok: string) => {
+    setExtrasError({});
+    // An unavailable quota/API-key endpoint must not suppress a successful inbox response.
+    const inboxLoad = loadInbox(tok);
+    const [kRes, uRes] = await Promise.allSettled([
+      fetch('/api/v1/user/api-keys', { headers: { Authorization: `Bearer ${tok}` } }),
+      fetch('/api/v1/research-ai/usage', { headers: { Authorization: `Bearer ${tok}` } }),
+    ]);
+    const nextErr: { apiKeys?: string; aiUsage?: string } = {};
+    try {
+      if (kRes.status === 'rejected' || !kRes.value.ok) throw new Error('API keys service unavailable');
+      const kJson = (await kRes.value.json()) as { keys?: ApiKeyRow[] };
+      if (!Array.isArray(kJson.keys)) throw new Error('Invalid API keys response');
+      setApiKeys(kJson.keys);
+    } catch { nextErr.apiKeys = 'API keys failed to load.'; }
+    try {
+      if (uRes.status === 'rejected' || !uRes.value.ok) throw new Error('AI usage quota unavailable');
+      setAiUsage((await uRes.value.json()) as AiUsageSummary);
+    } catch { nextErr.aiUsage = 'AI usage quota failed to load.'; }
+    setExtrasError(nextErr);
+    await inboxLoad;
+  }, [loadInbox]);
 
   useEffect(() => {
     const tok = localStorage.getItem('indiscreener_token');
@@ -121,11 +113,12 @@ export default function AccountPage() {
 
   const handleMarkRead = async () => {
     if (!token) return;
-    await fetch('/api/v1/user/notifications/read', {
+    const result = await fetch('/api/v1/user/notifications/read', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
-    });
-    loadExtras(token);
+    }).catch(() => null);
+    if (!result?.ok) { setStatusMsg('Could not mark alerts as read. Please retry.'); return; }
+    await loadInbox(token);
   };
 
   const handleExportDpdp = async () => {
@@ -243,19 +236,24 @@ export default function AccountPage() {
           <Card surface>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <h2 className="serif-title" style={{ margin: 0, fontSize: 18 }}>Alert Digest Inbox</h2>
-              {notifications.some((n) => !n.is_read) && (
+              {inbox.status !== 'ready' && inbox.status !== 'loading' && token && (
+                <button type="button" className="btn-chip" onClick={() => loadInbox(token)}>Retry inbox</button>
+              )}
+              {inbox.status === 'ready' && notifications.some((n) => !n.is_read) && (
                 <button type="button" className="btn-chip" onClick={handleMarkRead}>Mark all read</button>
               )}
             </div>
-            {extrasError.notifications ? (
+            {inbox.status === 'loading' && <p role="status" style={{ fontSize: 13, color: 'var(--muted)' }}>Loading alert inbox…</p>}
+            {(inbox.status === 'failed' || inbox.status === 'stale') && (
               <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--negative)' }}>
-                {extrasError.notifications}
+                {inbox.error}{inbox.status === 'stale' ? ' Showing the last loaded inbox; it may be out of date.' : ''}
               </p>
-            ) : notifications.length === 0 ? (
+            )}
+            {inbox.status === 'ready' && notifications.length === 0 ? (
               <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
                 No screen alert digests yet. Enable alerts on any saved screen to receive daily matches.
               </p>
-            ) : (
+            ) : notifications.length > 0 ? (
               <div style={{ display: 'grid', gap: 8 }}>
                 {notifications.map((n) => (
                   <div key={n.id} style={{ padding: 10, borderRadius: 6, border: '1px solid var(--border)', background: n.is_read ? 'transparent' : 'var(--bg)' }}>
@@ -268,7 +266,7 @@ export default function AccountPage() {
                   </div>
                 ))}
               </div>
-            )}
+            ) : null}
           </Card>
 
           <Card surface>

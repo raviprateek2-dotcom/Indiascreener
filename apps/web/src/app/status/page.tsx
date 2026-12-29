@@ -355,6 +355,14 @@ export default function StatusPage() {
           Schedule configuration &amp; raw storage inventory ({inv.data?.tables.length ?? '—'} tables)
         </summary>
         <div style={{ marginTop: 12 }}>
+          {inv.isError && inv.data && (
+            <div style={{ marginBottom: 12 }}>
+              <Banner tone="warn">
+                Showing the previous inventory snapshot. The latest refresh failed.
+                {' '}<button type="button" className="btn btn-sm" onClick={() => void inv.refetch()}>Retry inventory</button>
+              </Banner>
+            </div>
+          )}
           {inv.isLoading && !inv.data ? (
             <Skeleton height={180} />
           ) : inv.isError && !inv.data ? (
@@ -363,6 +371,10 @@ export default function StatusPage() {
               message={inv.error?.message || 'Storage inventory endpoint unreachable'}
               onRetry={() => void inv.refetch()}
             />
+          ) : !inv.data ? (
+            <Banner tone="warn">Storage inventory has not been received.</Banner>
+          ) : inventoryTables.length === 0 ? (
+            <Banner tone="info">{inv.data.tables.length === 0 ? 'The inventory returned no tables.' : 'No inventory tables match this category.'}</Banner>
           ) : (
             <DataTable
               data={inventoryTables}

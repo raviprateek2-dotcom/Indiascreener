@@ -47,6 +47,8 @@ REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM indiscreener_app, indiscreener
 GRANT USAGE ON SCHEMA public TO indiscreener_app, indiscreener_maintenance, indiscreener_watchdog;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO indiscreener_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO indiscreener_app;
+-- F06: the reviewed listing registry is not writable by runtime.
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.company_listing_evidence FROM indiscreener_app;
 
 -- Existing Python EOD publisher writes precisely these four relations; the
 -- maintenance connection has no unrestricted user-data or schema privileges.

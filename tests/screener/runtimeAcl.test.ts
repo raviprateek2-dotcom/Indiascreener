@@ -51,6 +51,8 @@ describe('F88 owner-only schema and least-privilege ACLs', () => {
         'acl-runtime-updated@example.invalid', inserted.rows[0]?.id,
       ])).rowCount).toBe(1);
       expect((await c.query('DELETE FROM public.digest_subscribers WHERE id = $1', [inserted.rows[0]?.id])).rowCount).toBe(1);
+      await c.query('SELECT company_id FROM public.company_listing_evidence LIMIT 1');
+      await denied(c, 'DELETE FROM public.company_listing_evidence');
       await denied(c, 'CREATE TABLE public.acl_must_not_create (id INT)');
       await denied(c, 'ALTER TABLE public.digest_subscribers ADD COLUMN forbidden INT');
       await denied(c, 'DROP TABLE public.digest_subscribers');

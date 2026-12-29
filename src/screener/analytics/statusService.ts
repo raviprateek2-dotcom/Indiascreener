@@ -1,5 +1,6 @@
 import { pool } from '../db/pool.js';
-import { getAllPricePools } from '../db/pricePool.js';
+import { getAllPricePools, getPricePool } from '../db/pricePool.js';
+import { assessKnownCoverage, assessPriceCoverage, priceCoverageWindow, type ListingEvidence, type PriceBarsCoverage } from './priceCoverage.js';
 import { cache } from '../cache/redis.js';
 import { indiaMarketClock, marketSessionStatus } from '../ingestion/marketCalendar.js';
 
@@ -73,7 +74,7 @@ export interface JobStatusSummary {
   state: 'HEALTHY' | 'ATTENTION' | 'NO_RUNS_OBSERVED' | 'MISSED' | 'RUNNING' | 'UNKNOWN';
 }
 
-const STATUS_CACHE_KEY = 'system:status:v3';
+const STATUS_CACHE_KEY = 'system:status:v4';
 
 function toIstDateString(date: Date): string {
   const ist = new Date(date.getTime() + 330 * 60_000);
@@ -105,12 +106,8 @@ function evaluateFreshness(
   cadence: DatasetStatusItem['cadence'],
   queryFailed: boolean,
   now: Date,
-  emptyConfirmed = false,
 ): { state: FreshnessState; reason: string } {
   if (queryFailed) return { state: 'UNAVAILABLE', reason: 'Inventory query failed.' };
-  if (!asOfDate && emptyConfirmed) {
-    return { state: 'CURRENT', reason: 'Confirmed empty publication for current session.' };
-  }
   if (!asOfDate) return { state: 'UNKNOWN', reason: 'No dated observations recorded yet.' };
 
   const targetDate = lastTradingDayIst(now);
@@ -241,7 +238,7 @@ async function loadSystemStatus() {
         }
       }),
     );
-    if (results.every((r) => !r.ok)) return { ok: false, rows: [] };
+    if (results.some((r) => !r.ok || !r.row)) return { ok: false, rows: [] };
     let total = 0;
     let maxDate: string | null = null;
     for (const r of results) {
@@ -252,41 +249,41 @@ async function loadSystemStatus() {
     return { ok: true, rows: [{ c: total, d: maxDate }] };
   };
 
-  const safePrice5yQuery = async (): Promise<{ ok: boolean; rows: Array<{ total_companies: number; full_5y: number; partial_5y: number; recent_listings: number }> }> => {
-    const pools = getAllPricePools();
-    const sql = `
-      WITH bounds AS (
-        SELECT company_id, MIN(date) AS first_bar, MAX(date) AS last_bar,
-               COUNT(*) FILTER (WHERE date >= CURRENT_DATE - INTERVAL '5 years')::int AS bars_5y
-        FROM price_history
-        GROUP BY company_id
-      )
-      SELECT
-        0::int AS total_companies,
-        COUNT(*) FILTER (WHERE first_bar <= CURRENT_DATE - INTERVAL '5 years' AND bars_5y >= 1100)::int AS full_5y,
-        COUNT(*) FILTER (WHERE first_bar <= CURRENT_DATE - INTERVAL '5 years' AND bars_5y < 1100)::int AS partial_5y,
-        COUNT(*) FILTER (WHERE first_bar > CURRENT_DATE - INTERVAL '5 years')::int AS recent_listings
-      FROM bounds
-    `;
-    const results = await Promise.all(
-      pools.map(async (p) => {
-        try {
-          const r = await p.query<{ total_companies: number; full_5y: number; partial_5y: number; recent_listings: number }>(sql);
-          return { ok: true, row: r.rows[0] };
-        } catch {
-          return { ok: false, row: undefined };
-        }
-      }),
+  const safePrice5yQuery = async () => {
+    const end = lastTradingDayIst(now);
+    const window = end ? priceCoverageWindow(end) : null;
+    const listings = await safeQuery<ListingEvidence & Record<string, unknown>>(
+      `SELECT c.id, e.listing_date::text AS listing_date FROM companies c
+         LEFT JOIN company_listing_evidence e ON e.company_id = c.id AND e.isin = c.isin
+         ORDER BY c.id`,
     );
-    if (results.every((r) => !r.ok)) return { ok: false, rows: [] };
-    const agg = { total_companies: 0, full_5y: 0, partial_5y: 0, recent_listings: 0 };
-    for (const r of results) {
-      if (!r.ok || !r.row) continue;
-      agg.full_5y += r.row.full_5y ?? 0;
-      agg.partial_5y += r.row.partial_5y ?? 0;
-      agg.recent_listings += r.row.recent_listings ?? 0;
+    if (!listings.ok) return { ok: false, total: null, assessment: null, window };
+    const assigned = new Map<ReturnType<typeof getPricePool>, number[]>();
+    for (const company of listings.rows) {
+      const owner = getPricePool(company.id);
+      const ids = assigned.get(owner) ?? [];
+      ids.push(company.id);
+      assigned.set(owner, ids);
     }
-    return { ok: true, rows: [agg] };
+    const bars = new Map<number, PriceBarsCoverage>();
+    const results = window ? await Promise.all([...assigned.entries()].map(async ([owner, ids]) => {
+      try {
+        const result = await owner.query<PriceBarsCoverage>(
+          `SELECT company_id, COUNT(DISTINCT date)::int AS bars,
+                  COUNT(DISTINCT date) FILTER (WHERE date = ANY($4::date[]))::int AS matched_sessions
+             FROM price_history
+            WHERE company_id = ANY($1::int[]) AND date BETWEEN $2::date AND $3::date
+            GROUP BY company_id`,
+          [ids, window.start, window.end, window.sessions],
+        );
+        for (const row of result.rows) bars.set(row.company_id, row);
+        return true;
+      } catch {
+        return false;
+      }
+    })) : [false];
+    const inventoryOk = results.every(Boolean);
+    return { ok: inventoryOk, total: listings.rows.length, assessment: assessPriceCoverage(listings.rows, bars, window, inventoryOk), window };
   };
 
   // Run lightweight aggregates + coverage audits in parallel
@@ -351,8 +348,7 @@ async function loadSystemStatus() {
   }
 
   const totalCos = coStats.ok ? (coStats.rows[0]?.c ?? null) : null;
-  const p5y = price5yStats.ok ? price5yStats.rows[0] : undefined;
-  const eligible5y = p5y ? p5y.full_5y + p5y.partial_5y : null;
+  const p5y = price5yStats.assessment;
 
   const dailyPriceAsOf = priceStats.ok ? (priceStats.rows[0]?.d ?? null) : null;
   const dailyPriceFresh = evaluateFreshness(dailyPriceAsOf, 'DAILY_MARKET', !priceStats.ok, now);
@@ -374,7 +370,7 @@ async function loadSystemStatus() {
 
   const banAsOf = banStats.ok ? (banStats.rows[0]?.d ?? null) : null;
   const banCount = banStats.ok ? (banStats.rows[0]?.c ?? null) : null;
-  const banFresh = evaluateFreshness(banAsOf, 'DAILY_MARKET', !banStats.ok, now, banStats.ok && banCount === 0);
+  const banFresh = evaluateFreshness(banAsOf, 'DAILY_MARKET', !banStats.ok, now);
 
   const mfAsOf = mfStats.ok ? (mfStats.rows[0]?.d ?? null) : null;
   const mfFresh = evaluateFreshness(mfAsOf, 'DAILY_MARKET', !mfStats.ok, now);
@@ -398,18 +394,16 @@ async function loadSystemStatus() {
       freshness: dailyPriceFresh.state,
       freshnessReason: dailyPriceFresh.reason,
       coverage: (() => {
-        const noBars = p5y && totalCos != null ? Math.max(0, totalCos - p5y.full_5y - p5y.partial_5y - p5y.recent_listings) : null;
-        const covState = !price5yStats.ok || !coStats.ok || !p5y || eligible5y === 0
-          ? 'UNKNOWN'
-          : (p5y.partial_5y > 0 || (noBars ?? 0) > 0 ? 'PARTIAL' : 'COMPLETE');
+        const inventoryConsistent = price5yStats.ok && totalCos !== null && totalCos === price5yStats.total;
+        const audited = inventoryConsistent && p5y;
         return {
-          numerator: p5y ? p5y.full_5y : null,
-          denominator: eligible5y,
-          percent: p5y && eligible5y && eligible5y > 0 ? Number(((p5y.full_5y / eligible5y) * 100).toFixed(1)) : null,
-          scope: 'Long-listed companies (>=5Y since first bar) with >=1,100 sessions in trailing 5Y',
-          definition: `Full 5Y: ${p5y?.full_5y ?? '—'}, Partial 5Y gaps: ${p5y?.partial_5y ?? '—'}, Recent listings (<5Y): ${p5y?.recent_listings ?? '—'}, No price bars: ${noBars ?? '—'}`,
-          asOfDate: dailyPriceAsOf,
-          state: covState,
+          numerator: audited ? p5y.numerator : null,
+          denominator: audited ? p5y.denominator : null,
+          percent: audited ? p5y.percent : null,
+          scope: 'Verified listing-date eligible companies and expected exchange sessions across their assigned price stores',
+          definition: `Known eligible: ${p5y?.eligible ?? '—'}, full 5Y: ${p5y?.full ?? '—'}, known gaps: ${p5y?.knownGap ?? '—'}, recent listings: ${p5y?.recent ?? '—'}, unknown listing age: ${p5y?.unknownAge ?? '—'}, no trailing-window bars: ${p5y?.noBars ?? '—'}, unverified session days: ${price5yStats.window?.unknownSessions ?? '—'}. Incomplete calendar or universe evidence prevents an exact completeness claim.`,
+          asOfDate: price5yStats.window?.end ?? null,
+          state: audited ? p5y.state : 'UNKNOWN',
         };
       })(),
       rowCount: priceStats.ok ? (priceStats.rows[0]?.c ?? null) : null,
@@ -430,11 +424,11 @@ async function loadSystemStatus() {
       coverage: {
         numerator: finStats.ok ? (finStats.rows[0]?.cos ?? null) : null,
         denominator: totalCos,
-        percent: finStats.ok && totalCos ? Number((((finStats.rows[0]?.cos ?? 0) / totalCos) * 100).toFixed(1)) : null,
+        percent: assessKnownCoverage(finStats.ok ? (finStats.rows[0]?.cos ?? null) : null, totalCos).percent,
         scope: 'Companies with at least 1 reported statement in financial_statements',
         definition: 'Distinct companies with financial statements / active tracked universe',
         asOfDate: finAsOf,
-        state: !finStats.ok ? 'UNKNOWN' : (totalCos && (finStats.rows[0]?.cos ?? 0) >= totalCos * 0.9 ? 'COMPLETE' : 'PARTIAL'),
+        state: assessKnownCoverage(finStats.ok ? (finStats.rows[0]?.cos ?? null) : null, totalCos).state,
       },
       rowCount: finStats.ok ? (finStats.rows[0]?.c ?? null) : null,
       queryFailed: !finStats.ok,
@@ -454,19 +448,15 @@ async function loadSystemStatus() {
       coverage: (() => {
         const totalFilings = filingsStats.ok ? (filingsStats.rows[0]?.c ?? 0) : 0;
         const indexedDocs = chunksStats.ok ? (chunksStats.rows[0]?.docs ?? 0) : 0;
-        const covState = !filingsStats.ok || !chunksStats.ok || totalFilings === 0
-          ? 'UNKNOWN'
-          : (indexedDocs >= totalFilings ? 'COMPLETE' : 'PARTIAL');
+        const coverage = assessKnownCoverage(chunksStats.ok ? indexedDocs : null, filingsStats.ok ? totalFilings : null);
         return {
           numerator: chunksStats.ok ? indexedDocs : null,
           denominator: filingsStats.ok ? totalFilings : null,
-          percent: filingsStats.ok && chunksStats.ok && totalFilings > 0
-            ? Number(((indexedDocs / totalFilings) * 100).toFixed(1))
-            : null,
+          percent: coverage.percent,
           scope: 'Indexed full-text PDF filings vs total metadata/title-only records',
           definition: 'Distinct filing_ids with full-text chunks / total documents_and_filings',
           asOfDate: filingsAsOf,
-          state: covState,
+          state: coverage.state,
         };
       })(),
       rowCount: filingsStats.ok ? (filingsStats.rows[0]?.c ?? null) : null,
@@ -491,7 +481,7 @@ async function loadSystemStatus() {
         scope: 'Recent trading-session institutional cash flow rows',
         definition: 'Stored daily FII & DII rows (denominator is rolling window)',
         asOfDate: flowsAsOf,
-        state: flowsStats.ok ? 'COMPLETE' : 'UNKNOWN',
+        state: 'UNKNOWN', // No verified eligible denominator; query success is not completeness.
       },
       rowCount: flowsStats.ok ? (flowsStats.rows[0]?.c ?? null) : null,
       queryFailed: !flowsStats.ok,
@@ -515,7 +505,7 @@ async function loadSystemStatus() {
         scope: 'Historical daily India VIX closing bars',
         definition: 'Verified VIX trading-day observations',
         asOfDate: vixAsOf,
-        state: vixStats.ok ? 'COMPLETE' : 'UNKNOWN',
+        state: 'UNKNOWN', // No verified eligible denominator; query success is not completeness.
       },
       rowCount: vixStats.ok ? (vixStats.rows[0]?.c ?? null) : null,
       queryFailed: !vixStats.ok,
@@ -539,7 +529,7 @@ async function loadSystemStatus() {
         scope: 'NIFTY & BANKNIFTY active expiry contracts',
         definition: 'Observed option-chain contract snapshots across active expiries',
         asOfDate: optAsOf,
-        state: optStats.ok ? 'COMPLETE' : 'UNKNOWN',
+        state: 'UNKNOWN', // No verified eligible denominator; query success is not completeness.
       },
       rowCount: optStats.ok ? (optStats.rows[0]?.c ?? null) : null,
       queryFailed: !optStats.ok,
@@ -556,16 +546,16 @@ async function loadSystemStatus() {
       ingestedAt: null,
       freshness: banFresh.state,
       freshnessReason: banCount === 0 && banStats.ok
-        ? 'Confirmed zero-ban publication (0 securities in MWPL ban).'
+        ? 'No stored ban observations; a dated exchange publication is required to verify a zero-ban session.'
         : banFresh.reason,
       coverage: {
         numerator: banCount,
         denominator: null,
         percent: null,
         scope: 'NSE F&O securities >= 95% MWPL ban threshold',
-        definition: 'Confirmed zero-ban count is 0; failed query returns null',
+        definition: 'Stored count only; zero rows do not verify a dated zero-ban publication. Failed query returns null.',
         asOfDate: banAsOf,
-        state: banStats.ok ? 'COMPLETE' : 'UNKNOWN',
+        state: 'UNKNOWN', // No verified eligible denominator; query success is not completeness.
       },
       rowCount: banCount,
       queryFailed: !banStats.ok,
@@ -589,7 +579,7 @@ async function loadSystemStatus() {
         scope: 'Imported AMFI Growth Direct & Regular schemes',
         definition: 'Active AMFI scheme NAV records imported',
         asOfDate: mfAsOf,
-        state: mfStats.ok ? 'COMPLETE' : 'UNKNOWN',
+        state: 'UNKNOWN', // No verified eligible denominator; query success is not completeness.
       },
       rowCount: mfStats.ok ? (mfStats.rows[0]?.c ?? null) : null,
       queryFailed: !mfStats.ok,
@@ -613,7 +603,7 @@ async function loadSystemStatus() {
         scope: 'Indian mainboard & SME IPO pipeline',
         definition: 'Tracked IPO issues with status, dates, price bands, and subscription',
         asOfDate: ipoAsOf,
-        state: ipoStats.ok ? 'COMPLETE' : 'UNKNOWN',
+        state: 'UNKNOWN', // No verified eligible denominator; query success is not completeness.
       },
       rowCount: ipoStats.ok ? (ipoStats.rows[0]?.c ?? null) : null,
       queryFailed: !ipoStats.ok,
@@ -637,7 +627,7 @@ async function loadSystemStatus() {
         scope: 'MCX active commodity futures contracts',
         definition: 'Latest observed MCX contract prices and open interest',
         asOfDate: mcxAsOf,
-        state: mcxStats.ok ? 'COMPLETE' : 'UNKNOWN',
+        state: 'UNKNOWN', // No verified eligible denominator; query success is not completeness.
       },
       rowCount: mcxStats.ok ? (mcxStats.rows[0]?.c ?? null) : null,
       queryFailed: !mcxStats.ok,
@@ -709,8 +699,8 @@ async function loadSystemStatus() {
       : 'CURRENT';
 
   const coverageSummary: CoverageState =
-    datasetsList.some(d => d.coverage.state === 'UNKNOWN') ? 'UNKNOWN'
-      : datasetsList.some(d => d.coverage.state === 'PARTIAL') ? 'PARTIAL'
+    datasetsList.some(d => d.coverage.state === 'PARTIAL') ? 'PARTIAL'
+      : datasetsList.some(d => d.coverage.state === 'UNKNOWN') ? 'UNKNOWN'
       : 'COMPLETE';
 
   const jobsSummary =

@@ -11,6 +11,7 @@ DROP TABLE IF EXISTS user_alert_preferences CASCADE;
 DROP TABLE IF EXISTS user_api_keys CASCADE;
 DROP TABLE IF EXISTS user_preferences CASCADE;
 DROP TABLE IF EXISTS company_share_history CASCADE;
+DROP TABLE IF EXISTS company_listing_evidence CASCADE;
 DROP TABLE IF EXISTS commodity_snapshots CASCADE;
 DROP TABLE IF EXISTS slb_data CASCADE;
 DROP TABLE IF EXISTS mtf_eligibility CASCADE;

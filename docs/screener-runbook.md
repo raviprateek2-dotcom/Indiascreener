@@ -22,6 +22,7 @@ npm run screener:migrate:v2
 npm run screener:migrate:v3
 npm run screener:migrate:v10
 npm run screener:migrate:v11
+npm run screener:migrate:v12
 npm run screener:seed
 npm run screener:seed:universe
 ```
@@ -77,3 +78,7 @@ npm run screener:migrate:down
 ### Restricted database role and protected-branch deployment
 
 For existing installations, the additive owner-run runtime schema migration is `npm run screener:migrate:v10`. Fresh initial migrations include the same SQL. See [F88 approval and validation sequence](screener-audit-operations.md#follow-up-f88-restricted-runtime-and-f20f25f91-protected-friendly-workflow) before provisioning production roles or deploying. Do not run schema migrations in a Vercel request. Set separate, scoped non-owner runtime, publisher/maintenance and freshness-watchdog credentials. Migration-owner credentials are reserved for controlled migrations.
+
+### Coverage evidence (F06/F07)
+
+V12 is additive and owner-run. It creates `company_listing_evidence` with no seeded or inferred listing dates. After independently verifying the listing date, security identity, source URL and source document hash, the owner may register reviewed evidence; the application role can only read it. The status service does not infer listing age from first imported bar and will report unknown coverage when a calendar year or issuer listing evidence is absent. The shipped holiday fixture covers only 2025–2026; obtain and review authoritative earlier and future exchange-session calendars before certifying five-year completeness. A known gap warrants PARTIAL; an inventory count without an eligible denominator never warrants COMPLETE. An empty ban list does not prove a zero-ban publication.

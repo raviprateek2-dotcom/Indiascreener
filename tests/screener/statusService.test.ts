@@ -21,15 +21,16 @@ describe('StatusService freshness, coverage & F&O ban semantics', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  it('keeps daily freshness CURRENT while 5Y price coverage is PARTIAL, and distinguishes confirmed zero-ban vs failed query', async () => {
+  it('keeps daily freshness CURRENT while known 5Y gaps are PARTIAL, and does not treat an empty ban table as a publication', async () => {
     const { getRichSystemStatus } = await import('../../src/screener/analytics/statusService.js');
     const today = new Date().toISOString().slice(0, 10);
 
     queryMock.mockImplementation(async (sql: string) => {
-      if (sql.startsWith('SELECT COUNT(*)::int AS c, MAX(as_of)::text AS d FROM companies')) return { rows: [{ c: 4972, d: today }] };
+      if (sql.startsWith('SELECT COUNT(*)::int AS c, MAX(as_of)::text AS d FROM companies')) return { rows: [{ c: 3, d: today }] };
       if (sql.includes('MAX(date)::text AS d FROM price_history')) return { rows: [{ c: 1122339, d: today }] };
-      if (sql.includes('WITH bounds AS')) return { rows: [{ total_companies: 4972, full_5y: 3800, partial_5y: 450, recent_listings: 722 }] };
-      if (sql.includes('FROM financial_statements')) return { rows: [{ c: 100861, cos: 4800, d: today }] };
+      if (sql.includes('LEFT JOIN company_listing_evidence')) return { rows: [{ id: 1, listing_date: '2010-01-01' }, { id: 2, listing_date: '2026-01-01' }, { id: 3, listing_date: null }] };
+      if (sql.includes('matched_sessions')) return { rows: [{ company_id: 1, bars: 20, matched_sessions: 20 }] };
+      if (sql.includes('FROM financial_statements')) return { rows: [{ c: 100861, cos: 2, d: today }] };
       if (sql.includes('FROM documents_and_filings')) return { rows: [{ c: 9599, d: today }] };
       if (sql.includes('FROM mcp_filing_chunks')) return { rows: [{ c: 2249, docs: 307, d: today }] };
       if (sql.includes('FROM institutional_flows_daily')) return { rows: [{ c: 62, d: today }] };
@@ -51,7 +52,11 @@ describe('StatusService freshness, coverage & F&O ban semantics', () => {
     expect(res.data_as_of).toBe(today);
 
     const ban = res.datasetsList.find((d: { key: string }) => d.key === 'fno_ban_list');
-    expect(ban?.freshness).toBe('CURRENT');
+    expect(ban?.freshness).toBe('UNKNOWN');
+    expect(ban?.freshnessReason).toContain('dated exchange publication');
+    expect(res.datasetsList.find(d => d.key === 'price_history')?.coverage).toMatchObject({ state: 'PARTIAL', percent: null });
+    expect(res.datasetsList.find(d => d.key === 'financial_statements')?.coverage).toMatchObject({ state: 'PARTIAL', percent: 66.7 });
+    expect(res.datasetsList.find(d => d.key === 'india_vix_history')?.coverage).toMatchObject({ state: 'UNKNOWN', percent: null });
     expect(ban?.rowCount).toBe(0);
     expect(ban?.queryFailed).toBe(false);
   });

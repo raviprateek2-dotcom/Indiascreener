@@ -262,7 +262,7 @@ export async function runIngestionSync(
       );
     }
 
-    await Promise.all(symbolsToInvalidate.map((sym) => cache.invalidateCompany(sym)));
+    await cache.invalidateCompanies(symbolsToInvalidate);
     updatedCount += ids.length;
   }
 

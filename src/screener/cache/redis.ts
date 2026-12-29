@@ -59,6 +59,21 @@ function pruneExpiringMap<K, V extends { expiresAtMs: number }>(map: Map<K, V>, 
   }
 }
 
+export function companyCacheKeys(symbolOrId: string | number): string[] {
+  const sym = String(symbolOrId).trim().toUpperCase();
+  if (!sym) return [];
+  return [
+    `company:reported-cash-flow:${sym}:consolidated`,
+    `company:reported-cash-flow:${sym}:standalone`,
+    `live_quote:v1:${sym}`,
+    `live_quote:v2:${sym}`,
+    `case_study:v1:${sym}`,
+    `case_study:v2:${sym}`,
+    `case-study:v3:${sym}`,
+    `mcp:evidence-v2:snapshot:${sym}`,
+  ];
+}
+
 class CacheService {
   private client: Redis | null = null;
   private isConnected = false;
@@ -110,20 +125,24 @@ class CacheService {
   }
 
   async invalidateCompany(symbolOrId: string | number): Promise<void> {
-    if (!this.isConnected || !this.client) return;
+    await this.invalidateCompanies([symbolOrId]);
+  }
+
+  async invalidateCompanies(symbols: Array<string | number>): Promise<void> {
+    const keys = [...new Set(symbols.flatMap(companyCacheKeys))];
+    if (!keys.length) return;
+    if (!this.isConnected || !this.client) {
+      console.warn('[screener cache] Company invalidation unavailable', { keys: keys.length });
+      return;
+    }
     try {
-      const sym = String(symbolOrId).trim().toUpperCase();
-      if (!sym) return;
-      await this.client.del(
-        `company:reported-cash-flow:${sym}:consolidated`,
-        `company:reported-cash-flow:${sym}:standalone`,
-        `live_quote:v1:${sym}`,
-        `live_quote:v2:${sym}`,
-        `case_study:v1:${sym}`,
-        `case_study:v2:${sym}`,
-      );
+      // Fixed-size commands keep the workload proportional to changed symbols,
+      // never to Redis keyspace cardinality or substring matching.
+      for (let offset = 0; offset < keys.length; offset += 500) {
+        await this.client.del(...keys.slice(offset, offset + 500));
+      }
     } catch {
-      // Graceful fallback
+      console.warn('[screener cache] Company invalidation incomplete; affected entries expire by TTL', { keys: keys.length });
     }
   }
 

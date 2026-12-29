@@ -245,7 +245,7 @@ describe('E66: Holiday guard and removal of synthetic flat-bar generation in syn
       release: vi.fn(),
     } as never);
     vi.spyOn(dbPool, 'refreshMaterializedView').mockResolvedValue(undefined);
-    vi.spyOn(cache, 'invalidateCompany').mockResolvedValue(undefined);
+    vi.spyOn(cache, 'invalidateCompanies').mockResolvedValue(undefined);
 
     const res = await runIngestionSync([
       {

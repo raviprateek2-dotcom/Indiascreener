@@ -24,7 +24,10 @@ async function sendResendEmail(to: string, subject: string, html: string, idempo
     body: JSON.stringify({ from, to: [to], subject, html }),
     signal: AbortSignal.timeout(10_000),
   });
-  return res.ok;
+  if (!res.ok) return false;
+  const receipt: unknown = await res.json().catch(() => null);
+  return typeof receipt === 'object' && receipt !== null && 'id' in receipt &&
+    typeof receipt.id === 'string' && receipt.id.trim().length > 0;
 }
 
 export const POST = handleSchedule(metadata => trackScheduledJob(
@@ -51,6 +54,8 @@ export const POST = handleSchedule(metadata => trackScheduledJob(
     let evaluated = 0;
     let totalMatches = 0;
     let emailed = 0;
+    let emailUnconfirmed = 0;
+    let reservedNotifications = 0;
     let skippedOptOut = 0;
     let failed = 0;
 
@@ -81,7 +86,13 @@ export const POST = handleSchedule(metadata => trackScheduledJob(
           const reservation = await reserveScreenDigest({
             userId: screen.user_id, screenId: screen.id, scheduledAt: metadata.scheduledAt, title, body,
           });
-          if (!reservation.inserted) continue;
+          if (!reservation.inserted) {
+            // A previous in-app reservation proves neither provider acceptance
+            // nor delivery. Never send again without a durable delivery claim.
+            if (screen.email) emailUnconfirmed++;
+            continue;
+          }
+          reservedNotifications++;
           if (screen.email) {
             const sent = await sendResendEmail(
               screen.email,
@@ -90,7 +101,7 @@ export const POST = handleSchedule(metadata => trackScheduledJob(
               reservation.emailIdempotencyKey,
             ).catch(() => false);
             if (sent) emailed++;
-            else if (process.env.RESEND_API_KEY) failed++;
+            else emailUnconfirmed++;
           }
         }
       } catch (err) {
@@ -122,9 +133,15 @@ export const POST = handleSchedule(metadata => trackScheduledJob(
       }
     }
 
+    const outcome = failed > 0 || emailUnconfirmed > 0 ? 'PARTIAL'
+      : reservedNotifications === 0 && broaderInserted === 0 ? 'SKIPPED' : 'SUCCEEDED';
     return {
-      outcome: failed > 0 ? 'PARTIAL' : 'SUCCEEDED',
-      summary: `Evaluated=${evaluated}/${screensRes.rows.length}, skipped opt-out=${skippedOptOut}, matches=${totalMatches}, emailed=${emailed}, broader=${broaderInserted}, failures=${failed}`,
+      outcome,
+      summary: `Evaluated=${evaluated}/${screensRes.rows.length}, skipped opt-out=${skippedOptOut}, matches=${totalMatches}, notifications=${reservedNotifications}, provider accepted=${emailed}, email unconfirmed=${emailUnconfirmed}, broader=${broaderInserted}, failures=${failed}`,
+      feedOutcomes: {
+        user_notifications: failed > 0 ? 'PARTIAL' : reservedNotifications + broaderInserted > 0 ? 'SUCCEEDED' : 'SKIPPED',
+        email: emailUnconfirmed > 0 ? 'PARTIAL' : emailed > 0 ? 'SUCCEEDED' : 'SKIPPED',
+      },
     };
   },
 ));

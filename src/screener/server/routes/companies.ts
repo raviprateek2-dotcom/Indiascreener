@@ -26,6 +26,12 @@ import { marketAndSectorsRouter } from './marketAndSectors.js';
 
 export const companiesRouter = Router();
 
+// An isolated audit/CI runtime must never fetch or hydrate market data on demand.
+// Keep the existing switch as the single owner of this request-time policy.
+function onDemandIngestionDisabled(): boolean {
+  return process.env.SCREENER_DISABLE_ON_DEMAND_INGESTION === '1';
+}
+
 // Search autocomplete (e.g. /api/v1/companies/search?q=tcs)
 companiesRouter.get('/search', async (req: Request, res: Response) => {
   const query = (req.query.q as string || '').trim();
@@ -58,6 +64,8 @@ companiesRouter.get('/logo/:symbol', async (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'public, max-age=86400');
     return res.status(200).send(svg);
   };
+
+  if (onDemandIngestionDisabled()) return sendMonogram();
 
   try {
     const r = await pool.query<{ website: string | null }>(`SELECT website FROM companies WHERE symbol = $1`, [sym]);
@@ -257,6 +265,9 @@ export async function getDbQuoteFallback(rawSymbol: string, marketOpen: boolean)
 }
 
 export async function getLiveQuoteForSymbol(rawSymbol: string, marketOpen: boolean): Promise<LiveQuoteResult> {
+  // Bypass the provider cache as well as the network; an isolated runtime may
+  // share a staging cache with an older deployment that has fetched live data.
+  if (onDemandIngestionDisabled()) return getDbQuoteFallback(rawSymbol, marketOpen);
   const cacheKey = `live_quote:v2:${rawSymbol}`;
   const cached = (await cache.get(cacheKey)) as LiveQuoteResult | null;
   if (cached) return cached;
@@ -390,7 +401,7 @@ companiesRouter.get('/:symbol/stream', async (req: Request, res: Response) => {
     if (closed) return;
     const marketOpen = isIndianMarketOpenNow();
     const cacheKey = `live_quote:v2:${rawSymbol}`;
-    const cached = await cache.get(cacheKey);
+    const cached = onDemandIngestionDisabled() ? null : await cache.get(cacheKey);
     if (cached) {
       res.write(`event: quote\ndata: ${JSON.stringify(cached)}\n\n`);
       return;
@@ -663,7 +674,7 @@ companiesRouter.get('/:symbol', async (req: Request, res: Response) => {
     : (ratioRes.rows[0] || {});
 
   // Hydrate 1Y daily OHLCV & quarterly XBRL financials lazily for newly seeded companies
-  const [priceHydrated, finHydrated] = process.env.SCREENER_DISABLE_ON_DEMAND_INGESTION === '1'
+  const [priceHydrated, finHydrated] = onDemandIngestionDisabled()
     ? [false, false]
     : await Promise.all([
         hydrateCompanyPriceHistoryIfNeeded(company, priceRes.rows.length),

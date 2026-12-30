@@ -377,7 +377,8 @@ export async function seedFullIndianUniverse(): Promise<void> {
     FROM companies c
     WHERE NOT EXISTS (
       SELECT 1 FROM documents_and_filings d WHERE d.company_id = c.id
-    );
+    )
+    ON CONFLICT DO NOTHING;
   `);
   } finally {
     await ingestClient.query('RESET statement_timeout').catch(() => undefined);

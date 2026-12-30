@@ -111,7 +111,7 @@ export async function seedDatabase(): Promise<void> {
     for (const doc of item.documents) {
       await pool.query(
         `INSERT INTO documents_and_filings (company_id, category, title, date, url, file_size_mb)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
+         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
         [companyId, doc.category, doc.title, doc.date, doc.url, doc.fileSizeMb]
       );
     }

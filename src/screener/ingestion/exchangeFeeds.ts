@@ -3,6 +3,7 @@ import { pool } from '../db/pool.js';
 import { ExactDecimal } from '../domain/decimal.js';
 import { parseXbrlFacts } from './xbrlFacts.js';
 import { cache } from '../cache/redis.js';
+import { insertExchangeFiling, NSE_ANNOUNCEMENTS_PORTAL } from './filingIdentity.js';
 import { NSE_SHAREHOLDING_MASTER_URL, parseShareholdingMaster, persistShareholdingMaster } from './shareholdingMaster.js';
 
 const NSE_HEADERS = {
@@ -149,24 +150,13 @@ export async function syncCorporateAnnouncements(): Promise<{ inserted: number; 
     const annDate = (item.sort_date || '').slice(0, 10) || latestDate;
     latestDate = annDate;
     const title = (item.desc || 'Exchange Announcement').slice(0, 250);
-    const url = item.attchmntFile || 'https://www.nseindia.com/companies-listing/corporate-filings-announcements';
+    const url = item.attchmntFile?.trim() || NSE_ANNOUNCEMENTS_PORTAL;
     const sizeMatch = (item.fileSize || '').match(/([\d.]+)/);
     const sizeMb = sizeMatch ? parseFloat(sizeMatch[1]!) : 0;
 
-    const ins = await pool.query(
-      `WITH vals(company_id, title, ann_date, url, size_mb) AS (
-         SELECT $1::int, $2::text, $3::date, $4::text, $5::float8
-       )
-       INSERT INTO documents_and_filings (company_id, category, title, date, url, file_size_mb, source, as_of)
-       SELECT v.company_id, 'ANNOUNCEMENT', v.title, v.ann_date, v.url, v.size_mb, 'EXCHANGE_FILINGS', v.ann_date
-       FROM vals v
-       WHERE NOT EXISTS (
-         SELECT 1 FROM documents_and_filings d
-         WHERE d.company_id = v.company_id AND d.date = v.ann_date AND d.title = v.title
-       )`,
-      [companyId, title, annDate, url, sizeMb]
-    );
-    inserted += ins.rowCount || 0;
+    inserted += await insertExchangeFiling({
+      companyId, category: 'ANNOUNCEMENT', title, date: annDate, url, sizeMb,
+    });
   }
 
   const totalAnnRes = await pool.query<{ cnt: number }>(
@@ -363,35 +353,12 @@ export async function upsertNseXbrlFiling(
     }
   }
 
-  // Record the official NSE Integrated Filing link in documents_and_filings (advisory-locked against concurrent duplicates F67; preserves distinct URLs F65)
-  const docUrl = chosen.xbrl;
+  // Both exchange paths use the same V16 database-enforced filing identity.
+  const docUrl = chosen.xbrl?.trim();
   if (docUrl && !docUrl.endsWith('/-')) {
-    const docCat = periodEnd.endsWith('-03-31') ? 'ANNUAL_REPORT' : 'ANNOUNCEMENT';
-    const docTitle = `NSE Integrated Filing - Financials (${periodName})`;
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`${companyId}|${periodEnd}|${docUrl}`]);
-      await client.query(
-        `WITH vals(company_id, category, title, dt, url) AS (
-           SELECT $1::int, $2::varchar(40), $3::text, $4::date, $5::text
-         )
-         INSERT INTO documents_and_filings (company_id, category, title, date, url, file_size_mb, source, as_of)
-         SELECT v.company_id, v.category, v.title, v.dt, v.url, 0.2, 'EXCHANGE_FILINGS', v.dt
-         FROM vals v
-         WHERE NOT EXISTS (
-           SELECT 1 FROM documents_and_filings d
-           WHERE d.company_id = v.company_id AND d.date = v.dt AND d.url = v.url
-         )`,
-        [companyId, docCat, docTitle, periodEnd, docUrl]
-      );
-      await client.query('COMMIT');
-    } catch (err) {
-      await client.query('ROLLBACK').catch(() => {});
-      throw err;
-    } finally {
-      client.release();
-    }
+    const category = periodEnd.endsWith('-03-31') ? 'ANNUAL_REPORT' : 'ANNOUNCEMENT';
+    const title = `NSE Integrated Filing - Financials (${periodName})`;
+    await insertExchangeFiling({ companyId, category, title, date: periodEnd, url: docUrl, sizeMb: null });
   }
 
   return { periodEnd, updatedCount };

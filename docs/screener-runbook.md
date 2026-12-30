@@ -26,6 +26,7 @@ npm run screener:migrate:v12
 npm run screener:migrate:v13
 npm run screener:migrate:v14
 npm run screener:migrate:v15
+npm run screener:migrate:v16
 npm run screener:seed
 npm run screener:seed:universe
 ```
@@ -101,3 +102,9 @@ Apply V14 as owner before deploying the new auth API, after approved recovery co
 V15 must precede deployment of the new ownership read and ingestion paths. It creates an empty per-measure ledger and a resolved read view; existing rows are retained, not reclassified from row-level source labels. Missing evidence is unknown, not zero. Total public is not free float and the non-institutional subset must not be added to total public. NSE master ingestion attests only promoter total and public total, with a serialized-row digest; verified filing subsets require an owner-reviewed original exchange/issuer XBRL document, a matching ISIN and period, its SHA-256 and review identity. Conflicting totals and subsets are withheld in the view. Do not infer an evidence baseline from the old values.
 
 Reconcile PKTEA, ABCIND, AEROENTER and AERONEU against original documents, then review off-quarter records (do not assume off-quarter returns are false). Retain the original evidence bytes where permitted by license. Before any production migration, rehearse on an isolated Neon branch, snapshot/branch production and obtain explicit authorization. Run runtime ACL verification and invalidate ownership caches using the application invalidation path after deployment/approved corrections. Never deploy code expecting the view before applying V15.
+
+### Filing identity (F65/F67, V16)
+
+V16 creates two unique indexes and deletes no records. The exact attachment URL per issuer and filing date identifies a document; title/category changes do not create another attachment, and distinct URLs with the same title/date remain distinct. The generic NSE announcement listing page is not an attachment: only identical issuer/date/title entries with that URL are deduplicated; distinct real document identities cannot be inferred when no attachment exists. Both writers use the indexes as the concurrency arbiter. Integrated filing byte size is unknown unless measured and is stored as NULL instead of an invented value.
+
+Before live application: count duplicate groups and review conflicts and references, rehearse on an isolated branch, obtain a fresh recovery branch and explicit owner approval, and apply V16 as migration owner before deploying the new code. A unique-index conflict or bounded timeout aborts the migration; do not silently delete historical rows or their filing chunks. Monitor lock time and long URL/index-size failures. A prior nonempty data set with duplicate identities requires separate evidence-based reconciliation.

@@ -11,6 +11,10 @@ export function withNetworkBudget<T>(budgetMs: number, task: () => Promise<T>): 
   return networkBudget.run(deadline, task);
 }
 
+export function remainingNetworkBudgetMs(): number {
+  return Math.max(0, Math.floor((networkBudget.getStore() ?? Infinity) - performance.now()));
+}
+
 export async function boundedFetch(input: Parameters<typeof fetch>[0], init?: RequestInit, options: {
   limitBytes?: number; timeoutMs?: number; request?: typeof fetch;
 } = {}): Promise<Response> {

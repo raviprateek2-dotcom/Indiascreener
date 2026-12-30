@@ -86,9 +86,11 @@ export async function trackScheduledJob(
 
   let result: JobResult;
   try {
-    // Match the configured 60s ingestion schedules, reserving 15s for
-    // database completion and terminal bookkeeping. Short schedules have 30s.
-    const budget = jobName === 'daily-market-sync' || jobName === 'weekly-fundamentals-sync' ? 45_000 : 20_000;
+    // Match the locally configured Fluid Compute limits. Reserve time for
+    // database publication, view refresh, and terminal bookkeeping. This is a
+    // network budget, not a hard deadline on database/CPU work.
+    const budget = jobName === 'daily-market-sync' || jobName === 'weekly-fundamentals-sync'
+      ? 180_000 : jobName === 'alert-digest' ? 80_000 : 20_000;
     const remaining = budget - (Date.now() - start);
     if (remaining <= 0) throw new Error('Schedule consumed its network budget before dispatch');
     result = await withNetworkBudget(remaining, run);
@@ -98,4 +100,9 @@ export async function trackScheduledJob(
     throw error;
   }
   await finish(result);
+  // The SDK returns HTTP 200 when this callback resolves. A terminal FAILED
+  // result must therefore reject after its exact ledger transition is durable.
+  // PARTIAL retains an acknowledgement until resumable side effects are
+  // implemented; the ledger, not the HTTP status, is the completion proof.
+  if (result.outcome === 'FAILED') throw new Error('Scheduled job reported a terminal failure');
 }

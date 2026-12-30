@@ -9,11 +9,13 @@
       "includeFiles": "data/fixtures/holidays.csv"
     },
     "api/schedules/sync-market.ts": {
-      "maxDuration": 60,
+      "maxDuration": 300,
+      "includeFiles": "data/fixtures/holidays.csv",
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     },
     "api/schedules/sync-fundamentals.ts": {
-      "maxDuration": 60,
+      "maxDuration": 300,
+      "includeFiles": "data/fixtures/holidays.csv",
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     },
     "api/schedules/daily-article.ts": {
@@ -21,7 +23,8 @@
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     },
     "api/schedules/alert-digest.ts": {
-      "maxDuration": 30,
+      "maxDuration": 120,
+      "includeFiles": "data/fixtures/holidays.csv",
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     }
   },

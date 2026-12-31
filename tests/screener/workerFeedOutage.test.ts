@@ -43,6 +43,15 @@ describe('provider evidence before scheduler success or freshness', () => {
     await expect(syncCorporateAnnouncements()).rejects.toThrow('no dated observations');
     expect(freshnessWrites()).toHaveLength(0);
   });
+  it('uses observed dates for a valid archive including OCT and an ISO timestamp', async () => {
+    mock.query.mockImplementation(async (sql: string) => sql.includes('SELECT id, symbol FROM companies')
+      ? { rows: [{id: 1, symbol:'TCS'}], rowCount: 1 }
+      : { rows: [], rowCount: 1 });
+    mock.fetch.mockImplementationOnce(async () => new Response('date,symbol,name,client,type,quantity,price\n30-OCT-2026,TCS,TCS,Client,BUY,10,100'))
+      .mockImplementationOnce(async () => new Response('date,symbol,name,client,type,quantity,price\n2026-10-29T15:15:00,TCS,TCS,Client,BUY,10,100'));
+    expect(await syncBulkAndBlockDeals()).toEqual({ inserted: 2, asOf: '2026-10-30' });
+    expect(freshnessWrites()[0]?.[1]?.[0]).toBe('2026-10-30');
+  });
   it('does not treat an HTTP 200 challenge or a dateless news item as successful RSS', async () => {
     mock.fetch.mockImplementationOnce(async () => new Response('<html>Access denied</html>'))
       .mockImplementationOnce(async () => new Response('<rss><channel><item><title>Test</title><link>https://example.invalid/item</link></item></channel></rss>'));

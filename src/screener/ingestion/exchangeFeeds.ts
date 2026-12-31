@@ -38,7 +38,8 @@ function parseNseDate(raw: string): string | null {
     JAN: '01', FEB: '02', MAR: '03', APR: '04', MAY: '05', JUN: '06',
     JUL: '07', AUG: '08', SEP: '09', OCT: '10', NOV: '11', DEC: '12',
   };
-  const token = raw.trim().split(/[ T]/)[0] ?? '';
+  const match = raw.trim().match(/^(\d{4}-\d{2}-\d{2})(?=$|[ T])|^(\d{1,2}-[A-Za-z]{3}-\d{4})(?=$|\s)/);
+  const token = match?.[1] ?? match?.[2] ?? '';
   const parts = token.toUpperCase().split('-');
   const iso = /^\d{4}-\d{2}-\d{2}$/.test(token) ? token
     : parts.length === 3 && months[parts[1]!] ? `${parts[2]}-${months[parts[1]!]}-${parts[0]!.padStart(2, '0')}` : '';

@@ -1,0 +1,52 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mock = vi.hoisted(() => ({ query: vi.fn(), fetch: vi.fn() }));
+vi.mock('../../src/screener/db/pool.js', () => ({ pool: { query: mock.query } }));
+vi.mock('../../src/screener/cache/redis.js', () => ({ cache: { set: vi.fn() } }));
+import { syncBulkAndBlockDeals, syncCorporateAnnouncements, syncCorporateActions, syncFinancialResults, syncMarketIndicesAndFiiDii } from '../../src/screener/ingestion/exchangeFeeds.js';
+import { syncPhaseDMarketFeeds } from '../../src/screener/ingestion/phaseDFeeds.js';
+import { syncDailyMarketNews } from '../../src/screener/ingestion/newsSync.js';
+
+function freshnessWrites() {
+  return mock.query.mock.calls.filter(([sql]) => String(sql).includes('INSERT INTO dataset_freshness'));
+}
+describe('provider evidence before scheduler success or freshness', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.stubGlobal('fetch', mock.fetch);
+    vi.stubEnv('INDIAN_API_KEY', 'never-transmitted-fixture');
+    mock.query.mockResolvedValue({ rows: [], rowCount: 0 });
+    mock.fetch.mockImplementation(async () => new Response('', { status: 503 }));
+  });
+  afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+  it('retains ambiguity in all Phase D components in a total upstream outage', async () => {
+    const result = await syncPhaseDMarketFeeds();
+    expect(result.failedFeeds.length + result.unconfirmedFeeds.length).toBe(Object.keys(result.counts).length);
+    expect(result.unconfirmedFeeds).toEqual(expect.arrayContaining(['mutualFunds','optionContracts','institutionalFlows','sectorFpi','ipos','commodities']));
+    expect(result.counts.mutualFunds).toBe(0);
+    expect(mock.fetch).toHaveBeenCalled();
+  });
+  it('does not advance existing freshness or invent an observation date on unavailable core feeds', async () => {
+    mock.query.mockResolvedValue({ rows: [{ id: 1, symbol: 'TCS', isin: 'INE467B01029' }], rowCount: 1 });
+    await expect(syncBulkAndBlockDeals()).rejects.toThrow('503');
+    await expect(syncCorporateActions()).rejects.toThrow('503');
+    await expect(syncCorporateAnnouncements()).rejects.toThrow('503');
+    expect(await syncFinancialResults(1)).toEqual({ updated: 0, asOf: null, incomplete: true });
+    expect(await syncMarketIndicesAndFiiDii()).toEqual({ updated: 0, fiiNetBuyCr: null, diiNetBuyCr: null, incomplete: true });
+    expect(freshnessWrites()).toHaveLength(0);
+  });
+  it('does not stamp fresh when the provider returns an undated CSV or announcement', async () => {
+    mock.query.mockResolvedValue({ rows: [{ id: 1, symbol: 'TCS', isin: 'INE467B01029' }], rowCount: 1 });
+    mock.fetch.mockImplementationOnce(async () => new Response('date,symbol,name,client,type,quantity,price\n31-FEB-2026,TCS,TCS,Client,BUY,10,100'));
+    await expect(syncBulkAndBlockDeals()).rejects.toThrow('no dated observations');
+    mock.fetch.mockImplementationOnce(async () => Response.json([{ symbol: 'TCS', desc: 'Missing date' }]));
+    await expect(syncCorporateAnnouncements()).rejects.toThrow('no dated observations');
+    expect(freshnessWrites()).toHaveLength(0);
+  });
+  it('does not treat an HTTP 200 challenge or a dateless news item as successful RSS', async () => {
+    mock.fetch.mockImplementationOnce(async () => new Response('<html>Access denied</html>'))
+      .mockImplementationOnce(async () => new Response('<rss><channel><item><title>Test</title><link>https://example.invalid/item</link></item></channel></rss>'));
+    expect(await syncDailyMarketNews()).toEqual({ inserted: 0, failedFeeds: 2 });
+    expect(mock.query.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO market_news'))).toBe(false);
+  });
+});

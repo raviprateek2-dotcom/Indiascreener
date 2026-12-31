@@ -3,6 +3,7 @@ import { pool, refreshMaterializedView } from '../db/pool.js';
 import { getPricePool } from '../db/pricePool.js';
 import { cache } from '../cache/redis.js';
 import { jobQueue } from '../worker/queue.js';
+import { runScheduledScreenAlerts } from '../worker/scheduledScreenAlerts.js';
 import { getActiveMarketDataAdapter, hasExactCandle, type MarketTick } from './marketAdapter.js';
 import { indiaMarketClock, marketSessionStatus } from './marketCalendar.js';
 import { syncBulkAndBlockDeals, syncCorporateActions, syncCorporateAnnouncements, syncFinancialResults, syncMarketIndicesAndFiiDii, syncShareholdingPatterns } from './exchangeFeeds.js';
@@ -21,7 +22,7 @@ interface CompanySyncRow {
 
 export async function runIngestionSync(
   ticks?: MarketTick[],
-  options: { batchSize?: number; now?: Date } = {}
+  options: { batchSize?: number; now?: Date; scheduledExecutionId?: string } = {}
 ): Promise<{ updatedCount: number; excludedCount: number; adapter: string; failedFeeds?: string[]; coverageIncomplete?: boolean; skippedReason?: 'NON_TRADING_DAY' | 'NO_VALID_TICKS' }> {
   const adapter = getActiveMarketDataAdapter();
   if (!ticks && adapter.name === 'LOCAL_DETERMINISTIC_FIXTURE' && (process.env.VERCEL === '1' || process.env.NODE_ENV === 'production')) {
@@ -274,10 +275,18 @@ export async function runIngestionSync(
   console.log('[Ingestion Sync]: Refreshing mv_company_ttm_ratios materialized view...');
   await refreshMaterializedView();
 
-  console.log('[Ingestion Sync]: Enqueuing screen alert evaluations...');
-  jobQueue.enqueue('EVALUATE_SCREEN_ALERTS', {});
-
   const failedFeeds: string[] = [];
+  if (options.scheduledExecutionId) {
+    try {
+      await runScheduledScreenAlerts(options.scheduledExecutionId);
+    } catch {
+      failedFeeds.push('screen_alert_worker');
+    }
+  } else {
+    console.log('[Ingestion Sync]: Enqueuing screen alert evaluations...');
+    jobQueue.enqueue('EVALUATE_SCREEN_ALERTS', {});
+  }
+
   if (!ticks && adapter.name === 'NSE_BHAVCOPY') {
     const feedNames = ['bulk_deals', 'announcements', 'shareholding', 'financials', 'indices', 'corp_actions'] as const;
     const settled = await Promise.allSettled([
@@ -293,6 +302,8 @@ export async function runIngestionSync(
       if (r.status === 'rejected') failedFeeds.push(feedNames[idx]!);
     });
     if (shpRes.status === 'fulfilled' && shpRes.value.excluded > 0) failedFeeds.push('shareholding:partial');
+    if (finRes.status === 'fulfilled' && finRes.value.incomplete) failedFeeds.push('financials:partial');
+    if (idxRes.status === 'fulfilled' && idxRes.value.incomplete) failedFeeds.push('indices:partial');
     console.log(
       `[Ingestion Sync]: Live feeds synced (bulk_deals=${dealsRes.status === 'fulfilled' ? dealsRes.value.inserted : 'err'}, announcements=${annsRes.status === 'fulfilled' ? annsRes.value.inserted : 'err'}, shareholding=${shpRes.status === 'fulfilled' ? shpRes.value.updated : 'err'}, financials=${finRes.status === 'fulfilled' ? finRes.value.updated : 'err'}, indices=${idxRes.status === 'fulfilled' ? idxRes.value.updated : 'err'}, corp_actions=${caRes.status === 'fulfilled' ? caRes.value.inserted : 'err'}).`
     );

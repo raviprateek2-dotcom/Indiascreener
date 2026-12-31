@@ -3,6 +3,7 @@ import { pool } from '../db/pool.js';
 import { ExactDecimal } from '../domain/decimal.js';
 import { parseXbrlFacts } from './xbrlFacts.js';
 import { cache } from '../cache/redis.js';
+import { indiaMarketClock } from './marketCalendar.js';
 import { insertExchangeFiling, NSE_ANNOUNCEMENTS_PORTAL } from './filingIdentity.js';
 import { NSE_SHAREHOLDING_MASTER_URL, parseShareholdingMaster, persistShareholdingMaster } from './shareholdingMaster.js';
 
@@ -31,17 +32,23 @@ function parseCsvLine(line: string): string[] {
   return cols;
 }
 
-function parseNseDate(raw: string): string {
+function parseNseDate(raw: string): string | null {
   // Converts "25-NOV-2026" -> "2026-11-25"
   const months: Record<string, string> = {
     JAN: '01', FEB: '02', MAR: '03', APR: '04', MAY: '05', JUN: '06',
     JUL: '07', AUG: '08', SEP: '09', OCT: '10', NOV: '11', DEC: '12',
   };
-  const parts = raw.trim().toUpperCase().split('-');
-  if (parts.length === 3 && months[parts[1]!]) {
-    return `${parts[2]}-${months[parts[1]!]}-${parts[0]!.padStart(2, '0')}`;
-  }
-  return new Date().toISOString().slice(0, 10);
+  const token = raw.trim().split(/[ T]/)[0] ?? '';
+  const parts = token.toUpperCase().split('-');
+  const iso = /^\d{4}-\d{2}-\d{2}$/.test(token) ? token
+    : parts.length === 3 && months[parts[1]!] ? `${parts[2]}-${months[parts[1]!]}-${parts[0]!.padStart(2, '0')}` : '';
+  return validObservedDate(iso) ? iso : null;
+}
+
+function validObservedDate(iso: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  const d = new Date(iso + 'T00:00:00Z');
+  return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === iso;
 }
 
 /**
@@ -56,18 +63,22 @@ export async function syncBulkAndBlockDeals(): Promise<{ inserted: number; asOf:
   const bySymbol = new Map(compRes.rows.map((r) => [r.symbol.toUpperCase(), r.id]));
 
   let inserted = 0;
-  let latestDate = new Date().toISOString().slice(0, 10);
+  let latestDate: string | null = null;
 
   for (const url of urls) {
     const res = await boundedFetch(url, { headers: NSE_HEADERS });
-    if (!res.ok) continue;
+    if (!res.ok) throw new Error(`NSE deal archive HTTP ${res.status}`);
     const text = await res.text();
     const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+    if (lines.length === 0 || parseCsvLine(lines[0]!).length < 7) throw new Error('Invalid NSE deal archive CSV');
+    let observed = 0;
     for (let i = 1; i < lines.length; i++) {
       const cols = parseCsvLine(lines[i]!);
       if (cols.length < 7) continue;
       const dealDate = parseNseDate(cols[0]!);
-      latestDate = dealDate;
+      if (!dealDate) continue;
+      observed++;
+      if (!latestDate || dealDate > latestDate) latestDate = dealDate;
       const symbol = (cols[1] || '').toUpperCase();
       const companyId = bySymbol.get(symbol);
       if (!companyId) continue;
@@ -94,7 +105,9 @@ export async function syncBulkAndBlockDeals(): Promise<{ inserted: number; asOf:
       );
       inserted += ins.rowCount || 0;
     }
+    if (observed === 0) throw new Error('NSE deal archive has no dated observations; freshness unconfirmed');
   }
+  if (!latestDate) throw new Error('NSE deals have no dated observations');
 
   const totalDealsRes = await pool.query<{ cnt: number }>(`SELECT COUNT(*)::int AS cnt FROM bulk_block_deals`);
   const totalDeals = totalDealsRes.rows[0]?.cnt ?? inserted;
@@ -107,7 +120,8 @@ export async function syncBulkAndBlockDeals(): Promise<{ inserted: number; asOf:
        as_of = EXCLUDED.as_of,
        last_updated = CURRENT_TIMESTAMP,
        status = 'FRESH',
-       row_count = EXCLUDED.row_count`,
+       row_count = EXCLUDED.row_count
+     WHERE dataset_freshness.as_of <= EXCLUDED.as_of`,
     [latestDate, totalDeals]
   );
 
@@ -139,7 +153,7 @@ export async function syncCorporateAnnouncements(): Promise<{ inserted: number; 
   const byIsin = new Map(compRes.rows.filter((r) => r.isin).map((r) => [r.isin.toUpperCase(), r.id]));
 
   let inserted = 0;
-  let latestDate = new Date().toISOString().slice(0, 10);
+  let latestDate: string | null = null;
 
   for (const item of items) {
     const sym = (item.symbol || '').trim().toUpperCase();
@@ -147,8 +161,9 @@ export async function syncCorporateAnnouncements(): Promise<{ inserted: number; 
     const companyId = bySymbol.get(sym) ?? byIsin.get(isin);
     if (!companyId) continue;
 
-    const annDate = (item.sort_date || '').slice(0, 10) || latestDate;
-    latestDate = annDate;
+    const annDate = parseNseDate(item.sort_date || '');
+    if (!annDate) continue;
+    if (!latestDate || annDate > latestDate) latestDate = annDate;
     const title = (item.desc || 'Exchange Announcement').slice(0, 250);
     const url = item.attchmntFile?.trim() || NSE_ANNOUNCEMENTS_PORTAL;
     const sizeMatch = (item.fileSize || '').match(/([\d.]+)/);
@@ -159,6 +174,7 @@ export async function syncCorporateAnnouncements(): Promise<{ inserted: number; 
     });
   }
 
+  if (!latestDate) throw new Error('NSE announcements have no dated observations; freshness unconfirmed');
   const totalAnnRes = await pool.query<{ cnt: number }>(
     `SELECT COUNT(*)::int AS cnt FROM documents_and_filings WHERE category = 'ANNOUNCEMENT'`
   );
@@ -172,7 +188,8 @@ export async function syncCorporateAnnouncements(): Promise<{ inserted: number; 
        as_of = EXCLUDED.as_of,
        last_updated = CURRENT_TIMESTAMP,
        status = 'FRESH',
-       row_count = EXCLUDED.row_count`,
+       row_count = EXCLUDED.row_count
+     WHERE dataset_freshness.as_of <= EXCLUDED.as_of`,
     [latestDate, totalAnns]
   );
 
@@ -227,9 +244,9 @@ export async function upsertNseXbrlFiling(
   chosen: NseIntegratedFilingItem,
   xml: string
 ): Promise<{ periodEnd: string; updatedCount: number }> {
-  const periodEnd = parseNseDate(chosen.qe_Date || '');
+  const periodEnd = parseNseDate(chosen.qe_Date || '') ?? '';
   const facts = parseXbrlFacts(xml);
-  if (!facts || !chosen.qe_Date || !/^\d{1,2}-(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)-\d{4}$/i.test(chosen.qe_Date.trim()) ||
+  if (!facts || !periodEnd || !chosen.qe_Date || !/^\d{1,2}-(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)-\d{4}$/i.test(chosen.qe_Date.trim()) ||
       !['Standalone', 'Consolidated'].includes(chosen.consolidated ?? '')) return { periodEnd, updatedCount: 0 };
   const ctx = facts.context(periodEnd, 'quarter', 'RevenueFromOperations');
   // No fallback to a context of unknown duration or date.
@@ -367,14 +384,15 @@ export async function upsertNseXbrlFiling(
 /**
  * Syncs live NSE Integrated Filing XBRL quarterly & annual financial results for top tracked companies.
  */
-export async function syncFinancialResults(limit = 25, quartersPerCompany = 1): Promise<{ updated: number; asOf: string }> {
+export async function syncFinancialResults(limit = 25, quartersPerCompany = 1): Promise<{ updated: number; asOf: string | null; incomplete: boolean }> {
   const compRes = await pool.query<{ id: number; symbol: string }>(
     `SELECT id, symbol FROM companies ORDER BY market_cap DESC, id ASC LIMIT $1`,
     [limit]
   );
 
   let updated = 0;
-  let latestPeriodEnd = '2026-09-30';
+  let latestPeriodEnd: string | null = null;
+  let incomplete = compRes.rows.length === 0;
   const CONCURRENCY = 6;
 
   const processCompany = async (comp: { id: number; symbol: string }): Promise<number> => {
@@ -384,7 +402,7 @@ export async function syncFinancialResults(limit = 25, quartersPerCompany = 1): 
         `https://www.nseindia.com/api/integrated-filing-results?index=equities&symbol=${encodeURIComponent(comp.symbol)}`,
         { headers: { ...NSE_HEADERS, Accept: 'application/json' } }
       );
-      if (!listRes.ok) return 0;
+      if (!listRes.ok) { incomplete = true; return 0; }
       const payload = (await listRes.json()) as { data?: NseIntegratedFilingItem[] };
       const allFilings = (payload.data || []).filter(
         (f) => f.type?.includes('Financials') && f.xbrl && !f.xbrl.endsWith('/-') && f.qe_Date
@@ -397,20 +415,22 @@ export async function syncFinancialResults(limit = 25, quartersPerCompany = 1): 
         if (seenPeriods.size >= quartersPerCompany) break;
         if (!chosen?.xbrl || !chosen.qe_Date) continue;
         const periodEnd = parseNseDate(chosen.qe_Date);
-        if (seenPeriods.has(periodEnd)) continue;
+        if (!periodEnd || seenPeriods.has(periodEnd)) continue;
         seenPeriods.add(periodEnd);
 
         const xbrlRes = await boundedFetch(chosen.xbrl, { headers: NSE_HEADERS });
-        if (!xbrlRes.ok) continue;
+        if (!xbrlRes.ok) { incomplete = true; continue; }
         const xml = await xbrlRes.text();
 
         const res = await upsertNseXbrlFiling(comp.id, chosen, xml);
-        if (res.periodEnd > latestPeriodEnd) latestPeriodEnd = res.periodEnd;
+        if (res.updatedCount > 0 && (!latestPeriodEnd || res.periodEnd > latestPeriodEnd)) latestPeriodEnd = res.periodEnd;
+        if (res.updatedCount === 0) incomplete = true;
         compUpdated += res.updatedCount;
       }
     } catch {
-      // Skip symbol on transient upstream error
+      incomplete = true;
     }
+    if (compUpdated === 0) incomplete = true;
     return compUpdated;
   };
 
@@ -420,19 +440,8 @@ export async function syncFinancialResults(limit = 25, quartersPerCompany = 1): 
     updated += counts.reduce((a, b) => a + b, 0);
   }
 
-  await pool.query(
-    `INSERT INTO dataset_freshness (dataset_key, source, as_of, last_updated, status, row_count)
-     VALUES ('financials', 'NSE_XBRL', $1::date, CURRENT_TIMESTAMP, 'FRESH', $2)
-     ON CONFLICT (dataset_key) DO UPDATE SET
-       source = EXCLUDED.source,
-       as_of = EXCLUDED.as_of,
-       last_updated = CURRENT_TIMESTAMP,
-       status = 'FRESH',
-       row_count = EXCLUDED.row_count`,
-    [latestPeriodEnd, updated]
-  );
-
-  return { updated, asOf: latestPeriodEnd };
+  // This capped issuer batch cannot certify whole-universe freshness.
+  return { updated, asOf: latestPeriodEnd, incomplete };
 }
 
 interface NseIndexItem {
@@ -458,7 +467,7 @@ interface NseFiiDiiItem {
 /**
  * Syncs live NSE market indices (allIndices) and FII/DII cash flows into market_indices & dataset_freshness.
  */
-export async function syncMarketIndicesAndFiiDii(): Promise<{ updated: number; fiiNetBuyCr: number | null; diiNetBuyCr: number | null }> {
+export async function syncMarketIndicesAndFiiDii(): Promise<{ updated: number; fiiNetBuyCr: number | null; diiNetBuyCr: number | null; incomplete: boolean }> {
   const [idxRes, fiiRes, sensexRes] = await Promise.allSettled([
     boundedFetch('https://www.nseindia.com/api/allIndices', { headers: { ...NSE_HEADERS, Accept: 'application/json' } }),
     boundedFetch('https://www.nseindia.com/api/fiidiiTradeReact', { headers: { ...NSE_HEADERS, Accept: 'application/json' } }),
@@ -466,8 +475,12 @@ export async function syncMarketIndicesAndFiiDii(): Promise<{ updated: number; f
   ]);
 
   let updated = 0;
+  let nseIndexCount = 0;
+  let indexDate: string | null = null;
+  let sensexDate: string | null = null;
   if (idxRes.status === 'fulfilled' && idxRes.value.ok) {
-    const payload = (await idxRes.value.json()) as { data?: NseIndexItem[] };
+    const payload = (await idxRes.value.json()) as { data?: NseIndexItem[]; timestamp?: string };
+    indexDate = typeof payload.timestamp === 'string' ? parseNseDate(payload.timestamp) : null;
     const items = payload.data || [];
     const symbols: string[] = [];
     const names: string[] = [];
@@ -484,7 +497,7 @@ export async function syncMarketIndicesAndFiiDii(): Promise<{ updated: number; f
 
     for (const it of items) {
       const rawName = (it.index || it.indexSymbol || '').trim();
-      if (!rawName || !Number.isFinite(it.last)) continue;
+      if (!rawName || !Number.isFinite(it.last) || (it.last ?? 0) <= 0) continue;
       const sym = rawName.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 50);
       if (!sym || seen.has(sym)) continue;
       seen.add(sym);
@@ -505,13 +518,17 @@ export async function syncMarketIndicesAndFiiDii(): Promise<{ updated: number; f
       l52.push(Math.round((it.yearLow || it.last || 0) * 100) / 100);
     }
 
+    nseIndexCount = symbols.length;
     if (sensexRes.status === 'fulfilled' && sensexRes.value.ok) {
       try {
         const sj = (await sensexRes.value.json()) as {
-          chart?: { result?: Array<{ meta?: { regularMarketPrice?: number; chartPreviousClose?: number; fiftyTwoWeekHigh?: number; fiftyTwoWeekLow?: number } }> };
+          chart?: { result?: Array<{ meta?: { regularMarketPrice?: number; regularMarketTime?: number; chartPreviousClose?: number; fiftyTwoWeekHigh?: number; fiftyTwoWeekLow?: number } }> };
         };
         const m = sj.chart?.result?.[0]?.meta;
         if (m?.regularMarketPrice && m.regularMarketPrice > 0) {
+          if (m.regularMarketTime && Number.isFinite(m.regularMarketTime)) {
+            sensexDate = indiaMarketClock(new Date(m.regularMarketTime * 1000)).date;
+          }
           const last = Math.round(m.regularMarketPrice * 100) / 100;
           const prev = m.chartPreviousClose || last;
           const pts = Math.round((last - prev) * 100) / 100;
@@ -561,19 +578,22 @@ export async function syncMarketIndicesAndFiiDii(): Promise<{ updated: number; f
 
   let fiiNetBuyCr: number | null = null;
   let diiNetBuyCr: number | null = null;
-  let fiiDate = new Date().toISOString().slice(0, 10);
+  let fiiDate: string | null = null;
+  let diiDate: string | null = null;
   if (fiiRes.status === 'fulfilled' && fiiRes.value.ok) {
     const rows = (await fiiRes.value.json()) as NseFiiDiiItem[];
     for (const r of rows) {
       const cat = (r.category || '').toUpperCase();
       const val = parseFloat(r.netValue || '');
-      if (r.date) fiiDate = parseNseDate(r.date);
-      if (cat.includes('FII') && Number.isFinite(val)) fiiNetBuyCr = Math.round(val * 100) / 100;
-      if (cat.includes('DII') && Number.isFinite(val)) diiNetBuyCr = Math.round(val * 100) / 100;
+      const date = r.date ? parseNseDate(r.date) : null;
+      if (!date || !Number.isFinite(val)) continue;
+      if (cat.includes('FII')) { fiiDate = date; fiiNetBuyCr = Math.round(val * 100) / 100; }
+      if (cat.includes('DII')) { diiDate = date; diiNetBuyCr = Math.round(val * 100) / 100; }
     }
   }
 
-  await pool.query(
+  const incomplete = nseIndexCount === 0 || updated === 0 || !indexDate || indexDate !== sensexDate || !fiiDate || fiiDate !== diiDate || fiiDate !== indexDate || fiiNetBuyCr === null || diiNetBuyCr === null;
+  if (!incomplete) await pool.query(
     `INSERT INTO dataset_freshness (dataset_key, source, as_of, last_updated, status, row_count, details)
      VALUES ('indices', 'NSE_INDICES', $1::date, CURRENT_TIMESTAMP, 'FRESH', $2, $3::jsonb)
      ON CONFLICT (dataset_key) DO UPDATE SET
@@ -582,11 +602,12 @@ export async function syncMarketIndicesAndFiiDii(): Promise<{ updated: number; f
        last_updated = CURRENT_TIMESTAMP,
        status = 'FRESH',
        row_count = EXCLUDED.row_count,
-       details = EXCLUDED.details`,
+       details = EXCLUDED.details
+     WHERE dataset_freshness.as_of <= EXCLUDED.as_of`,
     [fiiDate, updated, JSON.stringify({ fiiNetBuyCr, diiNetBuyCr })]
   );
 
-  return { updated, fiiNetBuyCr, diiNetBuyCr };
+  return { updated, fiiNetBuyCr, diiNetBuyCr, incomplete };
 }
 
 interface NseCorporateActionItem {
@@ -613,7 +634,7 @@ export async function syncCorporateActions(): Promise<{ inserted: number }> {
   const res = await boundedFetch('https://www.nseindia.com/api/corporates-corporateActions?index=equities', {
     headers: { ...NSE_HEADERS, Accept: 'application/json' },
   });
-  if (!res.ok) return { inserted: 0 };
+  if (!res.ok) throw new Error(`NSE corporate actions HTTP ${res.status}`);
 
   const items = (await res.json()) as NseCorporateActionItem[];
   const compRes = await pool.query<{ id: number; symbol: string; isin: string }>(`SELECT id, symbol, isin FROM companies`);
@@ -628,6 +649,7 @@ export async function syncCorporateActions(): Promise<{ inserted: number }> {
     if (!companyId || !it.exDate || it.exDate === '-') continue;
 
     const exDate = parseNseDate(it.exDate);
+    if (!exDate) continue;
     const recDate = it.recDate && it.recDate !== '-' ? parseNseDate(it.recDate) : null;
     const subject = (it.subject || 'Corporate Action').trim().slice(0, 500);
     const actionType = classifyActionType(subject);
@@ -684,7 +706,7 @@ export async function hydrateCompanyFinancialsIfNeeded(
     for (const chosen of poolFilings) {
       if (!chosen?.xbrl || !chosen.qe_Date) continue;
       const periodEnd = parseNseDate(chosen.qe_Date);
-      if (seenPeriods.has(periodEnd)) continue;
+      if (!periodEnd || seenPeriods.has(periodEnd)) continue;
       seenPeriods.add(periodEnd);
 
       const xbrlRes = await boundedFetch(chosen.xbrl, { headers: NSE_HEADERS });

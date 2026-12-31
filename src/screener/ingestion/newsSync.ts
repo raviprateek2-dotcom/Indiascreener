@@ -45,7 +45,13 @@ export async function syncDailyMarketNews(): Promise<{ inserted: number; failedF
         continue;
       }
       const xml = await res.text();
+      // A 200 HTML error or challenge page is not a successful empty RSS feed.
+      if (!/<rss(?:\s|>)/i.test(xml) || !/<channel(?:\s|>)/i.test(xml) || !/<\/channel\s*>/i.test(xml) || !/<\/rss\s*>/i.test(xml)) {
+        failedFeeds++;
+        continue;
+      }
       const items = xml.match(/<item>[\s\S]*?<\/item>/gi) || [];
+      let invalidItem = false;
       for (const item of items.slice(0, 25)) {
         const titleRaw = item.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || '';
         const linkRaw = item.match(/<link>([\s\S]*?)<\/link>/i)?.[1] || '';
@@ -53,10 +59,11 @@ export async function syncDailyMarketNews(): Promise<{ inserted: number; failedF
         const sourceRaw = item.match(/<source[^>]*>([\s\S]*?)<\/source>/i)?.[1] || 'Market Wire';
         const title = decodeXml(titleRaw).slice(0, 280);
         const url = decodeXml(linkRaw).slice(0, 500);
-        if (!title || !url.startsWith('http')) continue;
-
-        const parsedDate = pubRaw ? new Date(pubRaw) : new Date();
-        const publishedAt = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+        const publishedAt = new Date(pubRaw);
+        if (!title || !/^https?:\/\//i.test(url) || !Number.isFinite(publishedAt.getTime())) {
+          invalidItem = true;
+          continue;
+        }
         const category = classifyNewsCategory(title);
 
         let matchedSymbol: string | null = null;
@@ -78,6 +85,7 @@ export async function syncDailyMarketNews(): Promise<{ inserted: number; failedF
         );
         if (ins.rows.length > 0) inserted++;
       }
+      if (invalidItem) failedFeeds++;
     } catch {
       failedFeeds++;
     }

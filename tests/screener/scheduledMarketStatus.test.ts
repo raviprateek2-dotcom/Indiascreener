@@ -39,18 +39,28 @@ describe('market schedule outcomes', () => {
     fixtures.query.mockResolvedValue({ rowCount: 1, rows: [{ started_at: '2026-12-17T13:00:01.000001Z' }] });
     fixtures.syncPrices.mockResolvedValue({ updatedCount: 200, adapter: 'fixture' });
     fixtures.syncNews.mockResolvedValue({ inserted: 0, failedFeeds: 0 });
-    fixtures.syncFeeds.mockResolvedValue({ failedFeeds: [], counts: {} });
+    fixtures.syncFeeds.mockResolvedValue({ failedFeeds: [], unconfirmedFeeds: [], counts: {} });
   });
 
   it('records feed-level partial failures while still acknowledging the dispatch', async () => {
     const { POST } = await import('../../api/schedules/sync-market.js');
-    fixtures.syncFeeds.mockResolvedValue({ counts: { optionContracts: 0 }, failedFeeds: ['optionContracts'] });
+    fixtures.syncFeeds.mockResolvedValue({ counts: { optionContracts: 0 }, failedFeeds: ['optionContracts'], unconfirmedFeeds: [] });
     expect((await POST(marketDispatch())).status).toBe(200);
     expect(fixtures.query).toHaveBeenNthCalledWith(2, expect.stringContaining('UPDATE scheduler_job_runs'), [
       'daily-market-sync', 'market-occurrence', expect.any(Number), 'PARTIAL', expect.stringContaining('optionContracts'),
-      JSON.stringify({ equities: 'SUCCEEDED', news: 'SUCCEEDED', phaseD: 'PARTIAL', optionContracts: 'FAILED' }),
+      JSON.stringify({ equities: 'SUCCEEDED', news: 'SUCCEEDED', phaseD: 'PARTIAL', screen_alert_worker: 'SUCCEEDED', optionContracts: 'FAILED' }),
       '2026-12-17T13:00:01.000001Z',
     ]);
+  });
+
+  it('does not call ambiguous zero-row feeds successful and distinguishes them from rejected feeds', async () => {
+    const { POST } = await import('../../api/schedules/sync-market.js');
+    fixtures.syncFeeds.mockResolvedValue({ counts: { optionContracts: 0, sectorFpi: 0, institutionalFlows: 2 }, failedFeeds: ['optionContracts'], unconfirmedFeeds: ['sectorFpi'] });
+    expect((await POST(marketDispatch())).status).toBe(200);
+    const params = fixtures.query.mock.calls[1]?.[1];
+    expect(params?.[3]).toBe('PARTIAL');
+    expect(JSON.parse(params?.[5])).toMatchObject({ phaseD: 'PARTIAL', optionContracts: 'FAILED', sectorFpi: 'PARTIAL' });
+    expect(params?.[4]).toContain('unconfirmed: sectorFpi');
   });
 
   it('reports incomplete equity coverage as PARTIAL even when auxiliary feeds succeed', async () => {

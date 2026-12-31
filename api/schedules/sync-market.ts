@@ -8,7 +8,7 @@ export const POST = handleSchedule(metadata => trackScheduledJob(
   'daily-market-sync', metadata,
   ['price_history', 'institutional_flows_daily', 'index_option_chains', 'fno_ban_list', 'mutual_fund_schemes'],
   async () => {
-    const result = await runIngestionSync();
+    const result = await runIngestionSync(undefined, { scheduledExecutionId: metadata.executionId });
     if (result.skippedReason === 'NON_TRADING_DAY') {
       return {
         outcome: 'SKIPPED',
@@ -31,19 +31,22 @@ export const POST = handleSchedule(metadata => trackScheduledJob(
     const newsOutcome = news.status === 'rejected' ? 'FAILED'
       : news.value.failedFeeds > 0 ? 'PARTIAL' : 'SUCCEEDED';
     const phaseDOutcome = phaseD.status === 'rejected' ? 'FAILED'
-      : phaseD.value.failedFeeds.length > 0 ? 'PARTIAL' : 'SUCCEEDED';
+      : phaseD.value.failedFeeds.length > 0 || phaseD.value.unconfirmedFeeds.length > 0 ? 'PARTIAL' : 'SUCCEEDED';
     const failedFeeds = phaseD.status === 'fulfilled' ? phaseD.value.failedFeeds : [];
+    const unconfirmedFeeds = phaseD.status === 'fulfilled' ? phaseD.value.unconfirmedFeeds : [];
     const counts = phaseD.status === 'fulfilled' ? JSON.stringify(phaseD.value.counts) : 'unavailable';
     const newsCount = news.status === 'fulfilled' ? news.value.inserted : 'unavailable';
     const equitiesSucceeded = syncFailedFeeds.length === 0 && !result.coverageIncomplete && !(result.excludedCount > 0);
     const allFeedsSucceeded = equitiesSucceeded && newsOutcome === 'SUCCEEDED' && phaseDOutcome === 'SUCCEEDED';
     return {
       outcome: allFeedsSucceeded ? 'SUCCEEDED' : 'PARTIAL',
-      summary: `Synced ${result.updatedCount} companies (excluded=${result.excludedCount ?? 0}; ${result.adapter}${syncFailedFeeds.length ? `, failed: ${syncFailedFeeds.join(', ')}` : ''}); news: ${newsOutcome} (${newsCount} inserted); phase D: ${phaseDOutcome}${failedFeeds.length ? ` (${failedFeeds.join(', ')})` : ''}; counts: ${counts}.`,
+      summary: `Synced ${result.updatedCount} companies (excluded=${result.excludedCount ?? 0}; ${result.adapter}${syncFailedFeeds.length ? `, failed: ${syncFailedFeeds.join(', ')}` : ''}); news: ${newsOutcome} (${newsCount} inserted); phase D: ${phaseDOutcome}${failedFeeds.length ? ` (failed: ${failedFeeds.join(', ')})` : ''}${unconfirmedFeeds.length ? ` (unconfirmed: ${unconfirmedFeeds.join(', ')})` : ''}; counts: ${counts}.`,
       feedOutcomes: {
         equities: equitiesSucceeded ? 'SUCCEEDED' : 'PARTIAL',
         news: newsOutcome,
         phaseD: phaseDOutcome,
+        screen_alert_worker: syncFailedFeeds.includes('screen_alert_worker') ? 'FAILED' : 'SUCCEEDED',
+        ...Object.fromEntries(unconfirmedFeeds.map(feed => [feed, 'PARTIAL'])),
         ...Object.fromEntries([...syncFailedFeeds, ...failedFeeds].map(feed => [feed, 'FAILED'])),
       },
     };

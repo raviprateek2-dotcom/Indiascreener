@@ -85,6 +85,7 @@ describe('F88 owner-only schema and least-privilege ACLs', () => {
       await c.query('CREATE ROLE indiscreener_watchdog NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS');
       await c.query(readSql('runtime_acl.sql'));
       await c.query(readSql('runtime_acl.sql')); // idempotent grants
+      await c.query(readSql('digest_email_outbox.sql')); // migration after role provisioning
 
       await c.query('SET LOCAL ROLE indiscreener_app');
       expect((await c.query('SELECT current_user AS role')).rows[0]?.role).toBe('indiscreener_app');
@@ -107,6 +108,9 @@ describe('F88 owner-only schema and least-privilege ACLs', () => {
       await denied(c, 'ALTER TABLE public.digest_subscribers ADD COLUMN forbidden INT');
       await denied(c, 'DROP TABLE public.digest_subscribers');
       await denied(c, 'TRUNCATE TABLE public.digest_subscribers');
+      await c.query('SELECT notification_id FROM public.digest_email_outbox LIMIT 1');
+      expect((await c.query("SELECT has_table_privilege(current_user, 'public.digest_email_outbox', 'INSERT, UPDATE') AS allowed")).rows[0]?.allowed).toBe(true);
+      await denied(c, 'TRUNCATE TABLE public.digest_email_outbox');
       await denied(c, 'REFRESH MATERIALIZED VIEW CONCURRENTLY public.mv_company_ttm_ratios');
       await denied(c, 'SELECT public.refresh_company_ttm_ratios()');
       expect((await c.query(
@@ -123,6 +127,7 @@ describe('F88 owner-only schema and least-privilege ACLs', () => {
       expect((await c.query('SELECT current_user AS role')).rows[0]?.role).toBe('indiscreener_maintenance');
       expect((await c.query('SELECT count(*)::int AS n FROM public.companies')).rows[0]?.n).toBeGreaterThan(0);
       await denied(c, 'SELECT id FROM public.users LIMIT 1');
+      await denied(c, 'SELECT notification_id FROM public.digest_email_outbox LIMIT 1');
       await denied(c, 'ALTER TABLE public.companies ADD COLUMN forbidden INT');
       await denied(c, 'REFRESH MATERIALIZED VIEW CONCURRENTLY public.mv_company_ttm_ratios');
       // Grant/DDL verification occurs in an uncommitted transaction. A real
@@ -136,6 +141,7 @@ describe('F88 owner-only schema and least-privilege ACLs', () => {
       await c.query('SELECT * FROM public.dataset_freshness LIMIT 1');
       await denied(c, "INSERT INTO public.dataset_freshness(dataset_key, source, as_of) VALUES ('acl_probe', 'TEST', CURRENT_DATE)");
       await denied(c, 'SELECT id FROM public.users LIMIT 1');
+      await denied(c, 'SELECT notification_id FROM public.digest_email_outbox LIMIT 1');
       await denied(c, 'SELECT public.refresh_company_ttm_ratios()');
     } finally {
       try {

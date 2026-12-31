@@ -27,6 +27,7 @@ npm run screener:migrate:v13
 npm run screener:migrate:v14
 npm run screener:migrate:v15
 npm run screener:migrate:v16
+npm run screener:migrate:v17
 npm run screener:seed
 npm run screener:seed:universe
 ```
@@ -122,3 +123,6 @@ Before production reruns, verify exact deployment SHA, restricted role credentia
 For isolated audit Preview, set `SCREENER_DISABLE_ON_DEMAND_INGESTION=1` only on the test branch. This suppresses on-demand company history/statement hydration, external live-quote requests (including cached provider quotes in both the quote and streaming interfaces), and remote logo lookups; it serves stored EOD observations with their actual observation dates. It is not a global provider firewall: keep external credentials unconfigured and do not invoke live ingestion or AI provider endpoints in this environment.
 
 The daily article requires a nonempty, dated ratio-view observation and a positive-P/E denominator. Its publication date refers to the IST view refresh, not a single market or filing date. Missing sector medians are not ranked or converted to zero. An unsuccessful article upsert fails the scheduled callback. Alert digest returns SKIPPED when no new eligible notifications are created, and PARTIAL when required email acceptance is not confirmed (including absent configuration or an existing notification without a recorded delivery receipt). A provider response must contain a nonempty receipt identifier to count as accepted; this still is not mailbox delivery. The existing reservation enforces single-send safety but does not constitute a durable retryable email outbox. Implement and rehearse a delivery-state/outbox migration and retry reconciliation before claiming reliable recovered email delivery.
+
+### Alert digest durable receipt (V17)
+Run V17 as the migration owner, before deploying the updated digest worker. The in-app notification and optional exact email intent commit together. Only currently verified recipients with no digest opt-out qualify for a send; account changes are rechecked when a lease is acquired. An active 60-second lease excludes competing attempts, and at most three attempts may reuse the same stored payload/key within 23 hours of the scheduled occurrence. A 2xx response with a nonempty receipt is persisted as ACCEPTED (provider API acceptance, not inbox delivery). Ambiguous responses stay RETRYABLE or EXPIRED; legacy notifications without an intent are never reconstructed or resent. Replaying a PARTIAL occurrence while eligible may retry a pending email; there is no autonomous replay schedule and no resend beyond the safe window. Do not manually reset a lease or rebuild an email with the old key. Verify provider delivery separately, and investigate terminal EXPIRED/CANCELLED outcomes. Notification/account erasure cascades to the intent. No credentials or raw provider error bodies are stored.

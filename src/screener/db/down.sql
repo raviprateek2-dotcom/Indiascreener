@@ -10,6 +10,7 @@ DROP TABLE IF EXISTS scheduler_job_runs CASCADE;
 DROP TABLE IF EXISTS background_jobs CASCADE;
 DROP TABLE IF EXISTS digest_subscribers CASCADE;
 DROP TABLE IF EXISTS forum_reply_votes CASCADE;
+DROP TABLE IF EXISTS public.digest_email_outbox CASCADE;
 DROP TABLE IF EXISTS user_notifications CASCADE;
 DROP TABLE IF EXISTS user_alert_preferences CASCADE;
 DROP TABLE IF EXISTS user_api_keys CASCADE;

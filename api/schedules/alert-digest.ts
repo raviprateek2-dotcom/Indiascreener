@@ -3,31 +3,30 @@ import { pool } from '../../src/screener/db/pool.js';
 import { compileFormulaToSQL } from '../../src/screener/formula/compiler.js';
 import { evaluateBroaderAlertsForUser } from '../../src/screener/application/broaderAlerts.js';
 import { trackScheduledJob } from '../../src/screener/analytics/scheduledJob.js';
-import { reserveScreenDigest } from '../../src/screener/application/screenDigest.js';
-import { boundedFetch } from '../../src/screener/ingestion/boundedFetch.js';
+import { reserveScreenDigest, claimDigestEmail, finishDigestEmail, digestEmailState, type DigestEmail } from '../../src/screener/application/screenDigest.js';
+import { boundedFetch, remainingNetworkBudgetMs } from '../../src/screener/ingestion/boundedFetch.js';
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 }
 
-async function sendResendEmail(to: string, subject: string, html: string, idempotencyKey?: string): Promise<boolean> {
+async function sendResendEmail(email: DigestEmail, idempotencyKey: string): Promise<string | null> {
   const key = process.env.RESEND_API_KEY;
-  if (!key) return false;
-  const from = process.env.ALERT_FROM_EMAIL || 'IndiScreener Alerts <alerts@indiscreener.in>';
+  if (!key) return null;
   const res = await boundedFetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${key}`,
       'Content-Type': 'application/json',
-      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+      'Idempotency-Key': idempotencyKey,
     },
-    body: JSON.stringify({ from, to: [to], subject, html }),
+    body: JSON.stringify({ from: email.sender, to: [email.recipient], subject: email.subject, html: email.html }),
     signal: AbortSignal.timeout(10_000),
   });
-  if (!res.ok) return false;
+  if (!res.ok) return null;
   const receipt: unknown = await res.json().catch(() => null);
   return typeof receipt === 'object' && receipt !== null && 'id' in receipt &&
-    typeof receipt.id === 'string' && receipt.id.trim().length > 0;
+    typeof receipt.id === 'string' && receipt.id.trim().length > 0 ? receipt.id : null;
 }
 
 export const POST = handleSchedule(metadata => trackScheduledJob(
@@ -42,7 +41,7 @@ export const POST = handleSchedule(metadata => trackScheduledJob(
       email: string | null;
       digest_opt_out: boolean | null;
     }>(
-      `SELECT s.id, s.user_id, s.name, s.formula, u.email, COALESCE(p.digest_opt_out, FALSE) AS digest_opt_out
+      `SELECT s.id, s.user_id, s.name, s.formula, CASE WHEN u.email_verified_at IS NOT NULL THEN u.email END AS email, COALESCE(p.digest_opt_out, FALSE) AS digest_opt_out
        FROM saved_screens s
        LEFT JOIN users u ON u.id = s.user_id
        LEFT JOIN user_alert_preferences p ON p.user_id = s.user_id
@@ -83,25 +82,30 @@ export const POST = handleSchedule(metadata => trackScheduledJob(
         if (screen.user_id && count > 0) {
           const title = `Screen "${screen.name}": ${count} matching stocks`;
           const body = topSymbols ? `Top matches by market cap: ${topSymbols}.` : `${count} equities matched your formula.`;
+          const email = screen.email ? {
+            recipient: screen.email,
+            sender: process.env.ALERT_FROM_EMAIL || 'IndiScreener Alerts <alerts@indiscreener.in>',
+            subject: `[IndiScreener] ${title}`,
+            html: `<p><strong>${escapeHtml(title)}</strong></p><p>${escapeHtml(body)}</p><p>Educational screening alert only — non-advisory under SEBI regulations.</p>`,
+          } : undefined;
           const reservation = await reserveScreenDigest({
-            userId: screen.user_id, screenId: screen.id, scheduledAt: metadata.scheduledAt, title, body,
+            userId: screen.user_id, screenId: screen.id, scheduledAt: metadata.scheduledAt, title, body, ...(email ? { email } : {}),
           });
-          if (!reservation.inserted) {
-            // A previous in-app reservation proves neither provider acceptance
-            // nor delivery. Never send again without a durable delivery claim.
-            if (screen.email) emailUnconfirmed++;
-            continue;
-          }
-          reservedNotifications++;
-          if (screen.email) {
-            const sent = await sendResendEmail(
-              screen.email,
-              `[IndiScreener] ${title}`,
-              `<p><strong>${escapeHtml(title)}</strong></p><p>${escapeHtml(body)}</p><p>Educational screening alert only — non-advisory under SEBI regulations.</p>`,
-              reservation.emailIdempotencyKey,
-            ).catch(() => false);
-            if (sent) emailed++;
-            else emailUnconfirmed++;
+          if (reservation.inserted) reservedNotifications++;
+          if (reservation.notificationId !== null) {
+            if (process.env.RESEND_API_KEY && remainingNetworkBudgetMs() >= 12_000) {
+              const claim = await claimDigestEmail(reservation.notificationId);
+              if (claim) {
+                const receipt = await sendResendEmail(claim, claim.idempotency_key).catch(() => null);
+                await finishDigestEmail(claim, receipt);
+              }
+            }
+            const state = await digestEmailState(reservation.notificationId);
+            if (state === 'ACCEPTED') emailed++;
+            else if (state !== 'CANCELLED') emailUnconfirmed++;
+          } else if (email) {
+            // Legacy notification or changed eligibility; do not infer successful delivery.
+            emailUnconfirmed++;
           }
         }
       } catch (err) {
@@ -134,7 +138,7 @@ export const POST = handleSchedule(metadata => trackScheduledJob(
     }
 
     const outcome = failed > 0 || emailUnconfirmed > 0 ? 'PARTIAL'
-      : reservedNotifications === 0 && broaderInserted === 0 ? 'SKIPPED' : 'SUCCEEDED';
+      : reservedNotifications === 0 && broaderInserted === 0 && emailed === 0 ? 'SKIPPED' : 'SUCCEEDED';
     return {
       outcome,
       summary: `Evaluated=${evaluated}/${screensRes.rows.length}, skipped opt-out=${skippedOptOut}, matches=${totalMatches}, notifications=${reservedNotifications}, provider accepted=${emailed}, email unconfirmed=${emailUnconfirmed}, broader=${broaderInserted}, failures=${failed}`,

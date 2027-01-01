@@ -1,0 +1,41 @@
+name: Prepare isolated screener CI database
+description: Run the full additive migration sequence and seed disposable runner services
+inputs:
+  redis-container-id:
+    description: Container ID of this job's Redis service
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Migrate and seed runner-local PostgreSQL
+      shell: bash
+      env:
+        DATABASE_URL: postgresql://sportify_user:ephemeral-ci-test-password@localhost:5432/rhea_screener
+        REDIS_URL: redis://localhost:6379
+        SCREENER_DISABLE_ON_DEMAND_INGESTION: "1"
+      run: |
+        test "$GITHUB_ACTIONS" = "true"
+        npm run screener:migrate
+        npm run screener:migrate:v2
+        npm run screener:migrate:v3
+        node --import tsx src/screener/db/migrate_v3_provenance.ts
+        node --import tsx src/screener/db/migrate_v8_status_runs.ts
+        node --import tsx src/screener/db/migrate_v9_mcp_token_expiry.ts
+        npm run screener:migrate:v10
+        npm run screener:migrate:v11
+        npm run screener:migrate:v12
+        npm run screener:migrate:v13
+        npm run screener:migrate:v14
+        npm run screener:migrate:v15
+        npm run screener:migrate:v16
+        npm run screener:migrate:v17
+        npm run screener:seed
+        npm run screener:seed:universe
+    - name: Reset only this job's Redis service
+      shell: bash
+      env:
+        REDIS_CONTAINER_ID: ${{ inputs.redis-container-id }}
+      run: |
+        test "$GITHUB_ACTIONS" = "true"
+        test -n "$REDIS_CONTAINER_ID"
+        docker exec "$REDIS_CONTAINER_ID" redis-cli FLUSHALL

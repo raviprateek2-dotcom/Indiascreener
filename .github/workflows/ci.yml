@@ -106,6 +106,29 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1/4, 2/4, 3/4, 4/4]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: sportify_user
+          POSTGRES_PASSWORD: ephemeral-ci-test-password
+          POSTGRES_DB: rhea_screener
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -117,9 +140,20 @@ jobs:
         with:
           name: rea-test-runtime
           path: .
+      # The complete repository suite includes stateful screener tests. Give each
+      # runner its own migrated Postgres and Redis, rather than filtering tests
+      # out of the coverage shards or using a shared database.
+      - name: Prepare isolated screener fixtures
+        uses: ./.github/actions/prepare-screener-ci-db
+        with:
+          redis-container-id: ${{ job.services.redis.id }}
       - run: npm run test:ci:shard:run -- --shard=${{ matrix.shard }}
         env:
           REA_CI_TEST_HISTORY: .cache/ci-test-history/test-results.json
+          DATABASE_URL: postgresql://sportify_user:ephemeral-ci-test-password@localhost:5432/rhea_screener
+          REDIS_URL: redis://localhost:6379
+          JWT_SECRET: ephemeral-ci-jwt-secret-never-use-outside-ci
+          SCREENER_DISABLE_ON_DEMAND_INGESTION: "1"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

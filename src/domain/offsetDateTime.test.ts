@@ -3,8 +3,10 @@ import { z } from "zod";
 
 import { offsetDateTimeSchema } from "./offsetDateTime.js";
 
-/** The validator this schema replaces; it remains the oracle for the accepted set. */
+/** Zod 4.6 requires seconds by default; explicitly retain the old minute-only
+ * variant as well as seconds/fractions to test the public accepted set. */
 const replaced = z.string().datetime({ offset: true });
+const minuteOnly = z.string().datetime({ offset: true, precision: -1 });
 
 const ACCEPTED: readonly (readonly [string, string])[] = [
   ["a UTC timestamp", "2026-10-09T04:00:00Z"],
@@ -57,7 +59,8 @@ describe("offset datetime schema", () => {
     const divergences = CASES.filter(
       ([, value]) =>
         offsetDateTimeSchema.safeParse(value).success !==
-        replaced.safeParse(value).success,
+        (replaced.safeParse(value).success ||
+          minuteOnly.safeParse(value).success),
     ).map(([label]) => label);
     expect(divergences).toEqual([]);
   });

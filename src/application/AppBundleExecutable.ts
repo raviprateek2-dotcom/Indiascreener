@@ -265,8 +265,9 @@ const executableEntrySchema = z.looseObject({ CFBundleExecutable: z.string() });
 /** Decode a binary plist in-process, so no host plist tool is required. */
 const parseBinaryPlistExecutable = (plist: Buffer): string => {
   preflightPropertyListDecode(plist, BINARY_PLIST_DECODE_BYTES);
-  // `plist` assigns a `__proto__` key as the prototype; copying drops it, as
-  // the XML path does.
+  // plist 5.2 rejects binary prototype-pollution dictionary keys before
+  // returning a value. Fail closed; never bypass that check or resolve a
+  // nested/inherited executable. Copying also rejects inherited input.
   return executableName(omitPrototypeKeys(parseBinary(plist)).value);
 };
 

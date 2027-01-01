@@ -4,7 +4,7 @@ import {
   verifyIndianApiIdentity,
 } from "../../src/screener/ingestion/indianApiSync.js";
 
-describe("IndianAPI payload parser", () => {
+function registerIndianAPIPayloadParserCases1() {
   it("parses INC/BAL/CAS financial maps, shareholding split, and recentNews", () => {
     const sample = {
       companyName: "State Bank of India",
@@ -142,7 +142,9 @@ describe("IndianAPI payload parser", () => {
     });
     expect(parsed).not.toHaveProperty("sharesOutstanding");
   });
+}
 
+function registerIndianAPIPayloadParserCases2() {
   it("validates NSE, BSE-only, and ISIN identity and rejects mismatches", () => {
     expect(() =>
       verifyIndianApiIdentity(
@@ -194,4 +196,9 @@ describe("IndianAPI payload parser", () => {
       ),
     ).toThrow(/ISIN/);
   });
+}
+
+describe("IndianAPI payload parser", () => {
+  registerIndianAPIPayloadParserCases1();
+  registerIndianAPIPayloadParserCases2();
 });

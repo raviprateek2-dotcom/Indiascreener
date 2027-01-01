@@ -57,7 +57,7 @@ function list(
   });
 }
 
-describe("Screener MCP HTTP authentication", () => {
+function registerScreenerMCPHTTPCases1() {
   it("rejects missing and unrelated credentials before parsing JSON or touching the database", async () => {
     for (const credential of [
       undefined,
@@ -144,6 +144,9 @@ describe("Screener MCP HTTP authentication", () => {
       vi.unstubAllEnvs();
     }
   });
+}
+
+function registerScreenerMCPHTTPCases2() {
   it("serves modern stateless discovery, structured output and header validation to the SDK client", async () => {
     query.mockResolvedValue({ rowCount: 1, rows: [principal] });
     const client = new Client(
@@ -231,4 +234,9 @@ describe("Screener MCP HTTP authentication", () => {
     expect(limited.headers.get("retry-after")).toBe("12");
     expect((await list("Bearer " + token)).status).toBe(503);
   });
+}
+
+describe("Screener MCP HTTP authentication", () => {
+  registerScreenerMCPHTTPCases1();
+  registerScreenerMCPHTTPCases2();
 });

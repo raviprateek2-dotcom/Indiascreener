@@ -15,7 +15,7 @@ import {
   LocalDeterministicAdapter,
 } from "../../src/screener/ingestion/marketAdapter.js";
 
-describe("Golden Dataset Ratios & Exact Decimal Precision Tests", () => {
+function registerGoldenDatasetRatiosCases1() {
   it("verifies TCS FY24 audited financial ratios match hand-calculated benchmark values", () => {
     const tcsData = GOLDEN_DATASET.find((d) => d.company.symbol === "TCS")!;
     expect(tcsData).toBeDefined();
@@ -102,7 +102,9 @@ describe("Golden Dataset Ratios & Exact Decimal Precision Tests", () => {
     // Sales 3Yr CAGR: (240893 / 164177) ^ (1/3) - 1 = 13.63%
     expect(ratios.salesGrowth3Yr).toBe("13.63");
   });
+}
 
+function registerGoldenDatasetRatiosCases2() {
   it("calculates Piotroski F-Score for fundamentally strong bluechip", () => {
     const tcsData = GOLDEN_DATASET.find((d) => d.company.symbol === "TCS")!;
     const cur = tcsData.annuals.find((a) => a.fiscalYear === 2024)!;
@@ -230,6 +232,11 @@ describe("Golden Dataset Ratios & Exact Decimal Precision Tests", () => {
       adjustValueForCorporateActions(null, "2020-03-31", actions),
     ).toBeNull();
   });
+}
+
+describe("Golden Dataset Ratios & Exact Decimal Precision Tests", () => {
+  registerGoldenDatasetRatiosCases1();
+  registerGoldenDatasetRatiosCases2();
 });
 
 describe("Multi-Year Valuation & Market Adapter Validation", () => {

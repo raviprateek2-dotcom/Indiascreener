@@ -10,7 +10,7 @@ import {
 } from "../../src/screener/ingestion/shareLedgerBackfill.js";
 import { pool } from "../../src/screener/db/pool.js";
 
-describe("F52 exact share-count corrections", () => {
+function registerF52ExactShareCases1() {
   it("converts single shares and large integers to crores without floating point", () => {
     expect(toExactCrores("1")).toBe("0.0000001");
     expect(toExactCrores("10000001")).toBe("1.0000001");
@@ -141,6 +141,9 @@ describe("F52 exact share-count corrections", () => {
       c.release();
     }
   });
+}
+
+function registerF52ExactShareCases2() {
   it("upgrades legacy precision without losing the ratio view rows, indexes or existing grants", async () => {
     const url = new URL(process.env.DATABASE_URL ?? "");
     if (
@@ -223,4 +226,9 @@ describe("F52 exact share-count corrections", () => {
       c.release();
     }
   }, 120_000);
+}
+
+describe("F52 exact share-count corrections", () => {
+  registerF52ExactShareCases1();
+  registerF52ExactShareCases2();
 });

@@ -15,7 +15,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("Conversational Research Planner & Evidence Engine", () => {
+function registerConversationalResearchPlannerCases1() {
   it("resolves multi-company aliases, follow-up replace/add, period, and basis", async () => {
     vi.spyOn(dbPool, "queryResearch").mockImplementation((async (
       _sql: string,
@@ -131,7 +131,9 @@ describe("Conversational Research Planner & Evidence Engine", () => {
     expect(await getResearchThread(101, tid)).not.toBeNull();
     expect(await getResearchThread(202, tid)).toBeNull();
   });
+}
 
+function registerConversationalResearchPlannerCases2() {
   it("produces cited comparison table, lender NIM note, and filters invalid model evidence IDs", async () => {
     vi.stubEnv("INDISCREENER_AI_PROVIDER", "groq");
     vi.stubEnv(
@@ -263,9 +265,14 @@ describe("Conversational Research Planner & Evidence Engine", () => {
     expect(res.citations.some((c) => c.id === "E999")).toBe(false);
     expect(res.citations.length).toBeGreaterThan(0);
   });
+}
+
+describe("Conversational Research Planner & Evidence Engine", () => {
+  registerConversationalResearchPlannerCases1();
+  registerConversationalResearchPlannerCases2();
 });
 
-describe("Conversational Research Clarification & Filing Citations", () => {
+function registerConversationalResearchClarificationCases1() {
   it("asks for clarification when an ambiguous company name matches multiple listings", async () => {
     vi.stubEnv("INDISCREENER_AI_PROVIDER", "groq");
     vi.stubEnv("GROQ_API_KEY", "test-key");
@@ -295,7 +302,9 @@ describe("Conversational Research Clarification & Filing Citations", () => {
     expect(res.clarificationPrompt).toContain("TATA");
     expect(res.suggestedQueries.length).toBeGreaterThanOrEqual(2);
   });
+}
 
+function registerConversationalResearchClarificationCases2() {
   it("extracts filing-backed text and title-only citations from search_filings_and_concalls", async () => {
     vi.stubEnv("INDISCREENER_AI_PROVIDER", "groq");
     vi.stubEnv("GROQ_API_KEY", "test-key");
@@ -444,4 +453,9 @@ describe("Conversational Research Clarification & Filing Citations", () => {
     expect(titleFiling?.chunkOrdinal).toBeNull();
     expect(titleFiling?.isTitleOnly).toBe(true);
   });
+}
+
+describe("Conversational Research Clarification & Filing Citations", () => {
+  registerConversationalResearchClarificationCases1();
+  registerConversationalResearchClarificationCases2();
 });

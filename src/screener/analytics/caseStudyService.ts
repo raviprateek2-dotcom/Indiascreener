@@ -7,31 +7,18 @@ import { pool } from "../db/pool.js";
 import { cache } from "../cache/redis.js";
 import { runV3CaseStudiesMigration } from "../db/migrate_v3_case_studies.js";
 import {
-  ArchetypeSchema,
   AccountingBasisSchema,
-  FiscalBasisSchema,
-  CaseStudyMetricSchema,
-  CaseStudyBlockSchema,
   CaseStudyContentSchema,
   CompanyCaseStudyRecordSchema,
   type CompanyArchetype,
-  type CaseStudyMetric,
-  type CaseStudyFigure,
   type CaseStudyContent,
   type CompanyCaseStudyRecord,
 } from "./caseStudyTypes.js";
 
 export {
-  ArchetypeSchema,
-  AccountingBasisSchema,
-  FiscalBasisSchema,
-  CaseStudyMetricSchema,
-  CaseStudyBlockSchema,
   CaseStudyContentSchema,
   CompanyCaseStudyRecordSchema,
   type CompanyArchetype,
-  type CaseStudyMetric,
-  type CaseStudyFigure,
   type CaseStudyContent,
   type CompanyCaseStudyRecord,
 };

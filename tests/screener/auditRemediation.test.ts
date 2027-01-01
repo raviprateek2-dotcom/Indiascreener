@@ -208,25 +208,7 @@ describe("F81: resolvePeriodAndBasis precedence (E97 + controls)", () => {
   });
 });
 
-describe("F82: Numeric grounding & SEBI non-advisory guardrails (E98)", () => {
-  const e5: ResearchEvidenceItem = {
-    id: "E5",
-    symbol: "HDFCBANK",
-    metric: "roe",
-    label: "ROE",
-    value: 16.5,
-    unit: "PERCENT",
-    source: "Indiscreener normalized data",
-    sourceUrl: null,
-    asOfDate: "2026-12-11",
-    fiscalBasis: "TTM",
-    accountingBasis: "CONSOLIDATED",
-    exchange: "BOTH",
-    isProvisional: false,
-    chunkOrdinal: null,
-    isTitleOnly: false,
-  };
-
+function registerF82NumericGroundingCases1(e5: ResearchEvidenceItem) {
   it("passes valid grounded citations and blocks all 5 E98 failure modes", () => {
     const ok = validateResearchAnswer(
       "HDFC Bank reported ROE of 16.5% [E5].",
@@ -293,7 +275,9 @@ describe("F82: Numeric grounding & SEBI non-advisory guardrails (E98)", () => {
     expect(directBuy.guardrailReason).toBe("non_advisory_violation");
     expect(directBuy.followUpSuggestions).toEqual([]);
   });
+}
 
+function registerF82NumericGroundingCases2() {
   it("enforces guardrails inside runConversationalResearch for both model IDs", async () => {
     vi.stubEnv("INDISCREENER_AI_PROVIDER", "groq");
     vi.stubEnv(
@@ -368,6 +352,28 @@ describe("F82: Numeric grounding & SEBI non-advisory guardrails (E98)", () => {
       expect(res.answer).not.toContain("99.9%");
     }
   });
+}
+
+describe("F82: Numeric grounding & SEBI non-advisory guardrails (E98)", () => {
+  const e5: ResearchEvidenceItem = {
+    id: "E5",
+    symbol: "HDFCBANK",
+    metric: "roe",
+    label: "ROE",
+    value: 16.5,
+    unit: "PERCENT",
+    source: "Indiscreener normalized data",
+    sourceUrl: null,
+    asOfDate: "2026-12-11",
+    fiscalBasis: "TTM",
+    accountingBasis: "CONSOLIDATED",
+    exchange: "BOTH",
+    isProvisional: false,
+    chunkOrdinal: null,
+    isTitleOnly: false,
+  };
+  registerF82NumericGroundingCases1(e5);
+  registerF82NumericGroundingCases2();
 });
 
 describe("E66: Holiday guard and removal of synthetic flat-bar generation in sync.ts", () => {
@@ -578,7 +584,7 @@ describe("F85 & F86: CORS lockdown, /metrics auth, JWT revocation, and Redis-bac
   });
 });
 
-describe("Phase 2 P1 Remediations (F04, F39, F43, F51, F56, F60, F61, F72)", () => {
+function registerPhase2P1Cases1() {
   it("F72: classifies fabricated products as Diversified & Services while keeping Cotton Fabric in Textiles", () => {
     expect(resolveCanonicalSector("", "Misc. Fabricated Products")).toBe(
       "Diversified & Services",
@@ -712,7 +718,9 @@ describe("Phase 2 P1 Remediations (F04, F39, F43, F51, F56, F60, F61, F72)", () 
     expect(def).toContain("250");
     expect(def).toContain("300");
   });
+}
 
+function registerPhase2P1Cases2() {
   it("F37 & F33: standalone company response isolates ratios from consolidated MV and billing cancel fails on DB error", async () => {
     await withServer(async (baseUrl) => {
       const standaloneRes = await fetch(
@@ -765,6 +773,11 @@ describe("Phase 2 P1 Remediations (F04, F39, F43, F51, F56, F60, F61, F72)", () 
     expect(res.ok).toBe(true);
     expect(querySpy.mock.calls[0]?.[1]).toContain("%ZOMATO%");
   });
+}
+
+describe("Phase 2 P1 Remediations (F04, F39, F43, F51, F56, F60, F61, F72)", () => {
+  registerPhase2P1Cases1();
+  registerPhase2P1Cases2();
 });
 
 describe("Phase 2 P2/P3 Remediations (F22, F29, F30, F40, F58, F62, F70)", () => {

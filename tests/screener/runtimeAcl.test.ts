@@ -118,6 +118,88 @@ async function verifyAuthenticatedPool(
   }
 }
 
+async function verifyAppAcl(c: PoolClient) {
+  await c.query("SET LOCAL ROLE indiscreener_app");
+  expect((await c.query("SELECT current_user AS role")).rows[0]?.role).toBe(
+    "indiscreener_app",
+  );
+  expect(
+    (
+      await c.query(
+        "SELECT count(*)::int AS n FROM public.mv_company_ttm_ratios",
+      )
+    ).rows[0]?.n,
+  ).toBeGreaterThan(0);
+  const inserted = await c.query<{ id: number }>(
+    "INSERT INTO public.digest_subscribers(email) VALUES ('acl-runtime@example.invalid') RETURNING id",
+  );
+  expect(inserted.rows[0]?.id).toBeGreaterThan(0);
+  expect(
+    (
+      await c.query(
+        "UPDATE public.digest_subscribers SET email = $1 WHERE id = $2",
+        ["acl-runtime-updated@example.invalid", inserted.rows[0]?.id],
+      )
+    ).rowCount,
+  ).toBe(1);
+  expect(
+    (
+      await c.query("DELETE FROM public.digest_subscribers WHERE id = $1", [
+        inserted.rows[0]?.id,
+      ])
+    ).rowCount,
+  ).toBe(1);
+  await c.query(
+    "SELECT company_id FROM public.company_listing_evidence LIMIT 1",
+  );
+  await denied(c, "DELETE FROM public.company_listing_evidence");
+  await verifyOwnershipAcl(c);
+  await c.query(
+    "SELECT version_id FROM public.financial_statement_versions LIMIT 1",
+  );
+  await denied(c, "DELETE FROM public.financial_statement_versions");
+  await denied(c, "UPDATE public.financial_statement_versions SET event=event");
+  await denied(c, "CREATE TABLE public.acl_must_not_create (id INT)");
+  await denied(
+    c,
+    "ALTER TABLE public.digest_subscribers ADD COLUMN forbidden INT",
+  );
+  await denied(c, "DROP TABLE public.digest_subscribers");
+  await denied(c, "TRUNCATE TABLE public.digest_subscribers");
+  await c.query(
+    "SELECT notification_id FROM public.digest_email_outbox LIMIT 1",
+  );
+  expect(
+    (
+      await c.query(
+        "SELECT has_table_privilege(current_user, 'public.digest_email_outbox', 'INSERT, UPDATE') AS allowed",
+      )
+    ).rows[0]?.allowed,
+  ).toBe(true);
+  await denied(c, "TRUNCATE TABLE public.digest_email_outbox");
+  await denied(
+    c,
+    "REFRESH MATERIALIZED VIEW CONCURRENTLY public.mv_company_ttm_ratios",
+  );
+  await denied(c, "SELECT public.refresh_company_ttm_ratios()");
+  expect(
+    (
+      await c.query(
+        "SELECT has_table_privilege(current_user, 'public.digest_subscribers', 'SELECT WITH GRANT OPTION') AS can_grant",
+      )
+    ).rows[0]?.can_grant,
+  ).toBe(false);
+  // SET ROLE uses session_user (the test owner), so it is not a valid
+  // negative test on this connection. Inspect actual role membership.
+  expect(
+    (
+      await c.query(
+        "SELECT pg_has_role('indiscreener_app', 'indiscreener_maintenance', 'MEMBER') AS can_inherit",
+      )
+    ).rows[0]?.can_inherit,
+  ).toBe(false);
+}
+
 describe("F88 owner-only schema and least-privilege ACLs", () => {
   it("preserves existing rows and proves runtime CRUD, DDL denial and exact maintenance capability on real Postgres", async () => {
     const url = new URL(process.env.DATABASE_URL ?? "");
@@ -160,89 +242,7 @@ describe("F88 owner-only schema and least-privilege ACLs", () => {
       await c.query(readSql("runtime_acl.sql")); // idempotent grants
       await c.query(readSql("digest_email_outbox.sql")); // migration after role provisioning
 
-      await c.query("SET LOCAL ROLE indiscreener_app");
-      expect((await c.query("SELECT current_user AS role")).rows[0]?.role).toBe(
-        "indiscreener_app",
-      );
-      expect(
-        (
-          await c.query(
-            "SELECT count(*)::int AS n FROM public.mv_company_ttm_ratios",
-          )
-        ).rows[0]?.n,
-      ).toBeGreaterThan(0);
-      const inserted = await c.query<{ id: number }>(
-        "INSERT INTO public.digest_subscribers(email) VALUES ('acl-runtime@example.invalid') RETURNING id",
-      );
-      expect(inserted.rows[0]?.id).toBeGreaterThan(0);
-      expect(
-        (
-          await c.query(
-            "UPDATE public.digest_subscribers SET email = $1 WHERE id = $2",
-            ["acl-runtime-updated@example.invalid", inserted.rows[0]?.id],
-          )
-        ).rowCount,
-      ).toBe(1);
-      expect(
-        (
-          await c.query("DELETE FROM public.digest_subscribers WHERE id = $1", [
-            inserted.rows[0]?.id,
-          ])
-        ).rowCount,
-      ).toBe(1);
-      await c.query(
-        "SELECT company_id FROM public.company_listing_evidence LIMIT 1",
-      );
-      await denied(c, "DELETE FROM public.company_listing_evidence");
-      await verifyOwnershipAcl(c);
-      await c.query(
-        "SELECT version_id FROM public.financial_statement_versions LIMIT 1",
-      );
-      await denied(c, "DELETE FROM public.financial_statement_versions");
-      await denied(
-        c,
-        "UPDATE public.financial_statement_versions SET event=event",
-      );
-      await denied(c, "CREATE TABLE public.acl_must_not_create (id INT)");
-      await denied(
-        c,
-        "ALTER TABLE public.digest_subscribers ADD COLUMN forbidden INT",
-      );
-      await denied(c, "DROP TABLE public.digest_subscribers");
-      await denied(c, "TRUNCATE TABLE public.digest_subscribers");
-      await c.query(
-        "SELECT notification_id FROM public.digest_email_outbox LIMIT 1",
-      );
-      expect(
-        (
-          await c.query(
-            "SELECT has_table_privilege(current_user, 'public.digest_email_outbox', 'INSERT, UPDATE') AS allowed",
-          )
-        ).rows[0]?.allowed,
-      ).toBe(true);
-      await denied(c, "TRUNCATE TABLE public.digest_email_outbox");
-      await denied(
-        c,
-        "REFRESH MATERIALIZED VIEW CONCURRENTLY public.mv_company_ttm_ratios",
-      );
-      await denied(c, "SELECT public.refresh_company_ttm_ratios()");
-      expect(
-        (
-          await c.query(
-            "SELECT has_table_privilege(current_user, 'public.digest_subscribers', 'SELECT WITH GRANT OPTION') AS can_grant",
-          )
-        ).rows[0]?.can_grant,
-      ).toBe(false);
-      // SET ROLE uses session_user (the test owner), so it is not a valid
-      // negative test on this connection. Inspect actual role membership.
-      expect(
-        (
-          await c.query(
-            "SELECT pg_has_role('indiscreener_app', 'indiscreener_maintenance', 'MEMBER') AS can_inherit",
-          )
-        ).rows[0]?.can_inherit,
-      ).toBe(false);
-
+      await verifyAppAcl(c);
       await c.query("SET LOCAL ROLE NONE");
       await c.query("SET LOCAL ROLE indiscreener_maintenance");
       expect((await c.query("SELECT current_user AS role")).rows[0]?.role).toBe(

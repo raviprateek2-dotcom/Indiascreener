@@ -5,8 +5,6 @@ import type {
 } from "./caseStudyTypes.js";
 import { additionalIssuerResearch } from "./additionalIssuerCaseStudies.js";
 
-export type { IssuerResearch };
-
 const fy26 = "2026-03-31";
 
 const research: Readonly<Partial<Record<string, IssuerResearch>>> = {

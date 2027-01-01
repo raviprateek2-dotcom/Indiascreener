@@ -65,7 +65,7 @@ describe("Agent C: Beneish 8-Component, DuPont & Reverse DCF Analytics", () => {
   });
 });
 
-describe("Agent F & E: Python EOD Pipeline & Failure-Injection Tests", () => {
+function registerAgentFECases1() {
   it("passes offline alert and holiday remediation regressions", () => {
     execFileSync(
       "python",
@@ -197,7 +197,9 @@ describe("Agent F & E: Python EOD Pipeline & Failure-Injection Tests", () => {
     );
     expect(bfOut).toContain("Found 2 trading day(s)");
   });
+}
 
+function registerAgentFECases2() {
   it("parses NSE UDiFF Bhavcopy format (TckrSymb/ClsPric) cleanly", () => {
     const tmpUdiff = path.join(os.tmpdir(), `udiff_bhavcopy_${Date.now()}.csv`);
     fs.writeFileSync(
@@ -283,4 +285,9 @@ describe("Agent F & E: Python EOD Pipeline & Failure-Injection Tests", () => {
       fs.rmSync(validation, { force: true });
     }
   });
+}
+
+describe("Agent F & E: Python EOD Pipeline & Failure-Injection Tests", () => {
+  registerAgentFECases1();
+  registerAgentFECases2();
 });

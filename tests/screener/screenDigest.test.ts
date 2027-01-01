@@ -10,7 +10,7 @@ import {
   digestEmailState,
 } from "../../src/screener/application/screenDigest.js";
 
-describe("F63 daily digest idempotency", () => {
+function registerF63DailyDigestCases1() {
   it("uses scheduled IST day even when the UTC day or actual run time differs", () => {
     const scheduled = new Date("2026-12-28T20:00:00Z");
     expect(screenDigestIdentity(42, scheduled)).toEqual({
@@ -79,6 +79,9 @@ describe("F63 daily digest idempotency", () => {
       await pool.query("DELETE FROM users WHERE id=$1", [userId]);
     }
   });
+}
+
+function registerF63DailyDigestCases2() {
   it("atomically records immutable intent, denies concurrent claims, and retains real receipt across replays", async () => {
     const url = new URL(process.env.DATABASE_URL ?? "");
     if (
@@ -202,4 +205,9 @@ describe("F63 daily digest idempotency", () => {
       await pool.query("DELETE FROM users WHERE id=$1", [userId]);
     }
   });
+}
+
+describe("F63 daily digest idempotency", () => {
+  registerF63DailyDigestCases1();
+  registerF63DailyDigestCases2();
 });

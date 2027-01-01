@@ -11,16 +11,7 @@ vi.mock("../../src/screener/cache/redis.js", () => ({
   cache: { get: cacheGetMock, set: cacheSetMock },
 }));
 
-describe("StatusService freshness, coverage & F&O ban semantics", () => {
-  beforeEach(() => {
-    vi.resetModules();
-    vi.clearAllMocks();
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-17T13:40:00Z"));
-  });
-
-  afterEach(() => vi.useRealTimers());
-
+function registerStatusServiceFreshnessCoverageCases1() {
   it("keeps daily freshness CURRENT while known 5Y gaps are PARTIAL, and does not treat an empty ban table as a publication", async () => {
     const { getRichSystemStatus } =
       await import("../../src/screener/analytics/statusService.js");
@@ -159,7 +150,9 @@ describe("StatusService freshness, coverage & F&O ban semantics", () => {
       ).toMatchObject({ nextExpectedRunAt: "2026-12-28T13:00:00.000Z" });
     }
   });
+}
 
+function registerStatusServiceFreshnessCoverageCases2() {
   it("does not claim a current session when the exchange calendar has no coverage", async () => {
     vi.setSystemTime(new Date("2030-01-02T15:00:00Z"));
     const { getRichSystemStatus } =
@@ -261,6 +254,19 @@ describe("StatusService freshness, coverage & F&O ban semantics", () => {
       lastObservedRun: { outcome: "SUCCEEDED", triggerType: "RETRY" },
     });
   });
+}
+
+describe("StatusService freshness, coverage & F&O ban semantics", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-17T13:40:00Z"));
+  });
+
+  afterEach(() => vi.useRealTimers());
+  registerStatusServiceFreshnessCoverageCases1();
+  registerStatusServiceFreshnessCoverageCases2();
 });
 
 function run(outcome: string, triggerType = "SCHEDULED") {

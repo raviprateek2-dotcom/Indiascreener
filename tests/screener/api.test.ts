@@ -5,7 +5,12 @@ import path from "path";
 import type http from "http";
 import { createApp } from "../../src/screener/server/app.js";
 import { generateMultiTabExcelModel } from "../../src/screener/worker/excelModel.js";
-import { upsertFundamentalsWithProvenance } from "../../src/screener/ingestion/marketAdapter.js";
+import {
+  upsertFundamentalsWithProvenance,
+  upsertCorporateAction,
+} from "../../src/screener/ingestion/marketAdapter.js";
+import { pool } from "../../src/screener/db/pool.js";
+import { randomBytes } from "node:crypto";
 
 let server: http.Server;
 let baseUrl = "";
@@ -32,7 +37,7 @@ afterAll(async () => {
   }
 });
 
-describe("System, Market Directory & Company Analysis APIs", () => {
+function registerSystemMarketDirectoryCases1() {
   it("GET /health, /ready, and /metrics report live status and Prometheus counters", async () => {
     const healthRes = await fetch(`${baseUrl}/health`);
     expect(healthRes.status).toBe(200);
@@ -165,7 +170,9 @@ describe("System, Market Directory & Company Analysis APIs", () => {
     };
     expect(standalone.annualStatements.length).toBeGreaterThanOrEqual(10);
   });
+}
 
+function registerSystemMarketDirectoryCases2() {
   it("Market indices, 3-tier sector tree, super-investors, and bulk deals endpoints return valid data", async () => {
     const idxRes = await fetch(`${baseUrl}/api/v1/companies/market/indices`);
     expect(idxRes.status).toBe(200);
@@ -232,6 +239,11 @@ describe("System, Market Directory & Company Analysis APIs", () => {
     const deals = (await dealsRes.json()) as Array<{ symbol: string }>;
     expect(deals.length).toBeGreaterThanOrEqual(5);
   });
+}
+
+describe("System, Market Directory & Company Analysis APIs", () => {
+  registerSystemMarketDirectoryCases1();
+  registerSystemMarketDirectoryCases2();
 });
 
 describe("Auth, RBAC, Watchlists & DPDP Security", () => {
@@ -533,4 +545,49 @@ describe("Idempotent Market Ingestion & Provenance", () => {
     expect(res2.isRestated).toBe(true);
     expect(res2.companyId).toBe(res1.companyId);
   });
+});
+
+// This documented legacy adapter is retained for operator integrations rather
+// than silently deleting it as dead code. Test serial replay on a disposable DB.
+it("replays a corporate action serially without creating a duplicate", async () => {
+  const database = new URL(process.env.DATABASE_URL ?? "");
+  if (
+    !["127.0.0.1", "localhost", "[::1]"].includes(database.hostname) ||
+    database.pathname !== "/rhea_screener"
+  )
+    throw new Error("Disposable local database required");
+  const nonce = randomBytes(6).toString("hex").toUpperCase();
+  const symbol = `TESTCA${nonce}`;
+  const created = await pool.query<{ id: number }>(
+    `INSERT INTO companies(symbol,name,isin,sector,industry,current_price,high_52w,low_52w,market_cap,shares_outstanding) VALUES($1,'Corporate action fixture',$2,'TEST','TEST',1,1,1,1,1) RETURNING id`,
+    [symbol, `TEST${nonce}`],
+  );
+  const id = created.rows[0]!.id;
+  try {
+    const input = {
+      symbol,
+      actionType: "SPLIT" as const,
+      exDate: "2026-10-01",
+      adjustmentFactor: "0.5",
+      description: "fixture initial",
+    };
+    await upsertCorporateAction(input);
+    await upsertCorporateAction({
+      ...input,
+      adjustmentFactor: "0.25",
+      description: "fixture corrected",
+    });
+    expect(
+      (
+        await pool.query(
+          `SELECT adjustment_factor::text, description FROM corporate_actions WHERE company_id=$1`,
+          [id],
+        )
+      ).rows,
+    ).toEqual([
+      { adjustment_factor: "0.250000", description: "fixture corrected" },
+    ]);
+  } finally {
+    await pool.query("DELETE FROM companies WHERE id=$1", [id]);
+  }
 });

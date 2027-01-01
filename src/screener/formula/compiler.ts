@@ -1,14 +1,14 @@
-import { FormulaLexer } from './lexer.js';
-import { FormulaParser } from './parser.js';
-import type { ASTNode, ASTVisitor } from './ast.js';
+import { FormulaLexer } from "./lexer.js";
+import { FormulaParser } from "./parser.js";
+import type { ASTNode, ASTVisitor } from "./ast.js";
 import {
   BinaryOpNode,
   UnaryOpNode,
   MetricNode,
   NumberNode,
   StringNode,
-} from './ast.js';
-import { METRIC_WHITELIST } from './metrics.js';
+} from "./ast.js";
+import { METRIC_WHITELIST } from "./metrics.js";
 
 export type SqlParam = string | number | boolean | null;
 
@@ -38,14 +38,14 @@ export class ParameterizedSQLCompiler implements ASTVisitor<string> {
     const rightSql = node.right.accept(this);
 
     let op = node.operator as string;
-    if (op === 'AND' || op === 'OR') {
+    if (op === "AND" || op === "OR") {
       return `(${leftSql} ${op} ${rightSql})`;
     }
 
-    if (op === '=') {
-      op = '=';
-    } else if (op === '!=') {
-      op = '!=';
+    if (op === "=") {
+      op = "=";
+    } else if (op === "!=") {
+      op = "!=";
     }
 
     return `(${leftSql} ${op} ${rightSql})`;
@@ -53,10 +53,10 @@ export class ParameterizedSQLCompiler implements ASTVisitor<string> {
 
   visitUnaryOp(node: UnaryOpNode): string {
     const operandSql = node.operand.accept(this);
-    if (node.operator === 'NOT') {
+    if (node.operator === "NOT") {
       return `(NOT ${operandSql})`;
     }
-    if (node.operator === '-') {
+    if (node.operator === "-") {
       return `(-${operandSql})`;
     }
     throw new Error(`Unsupported unary operator '${node.operator}'`);
@@ -64,9 +64,13 @@ export class ParameterizedSQLCompiler implements ASTVisitor<string> {
 
   visitMetric(node: MetricNode): string {
     // Defense-in-depth: Ensure the column name is strictly among whitelisted columns
-    const allowedColumns = new Set(Object.values(METRIC_WHITELIST).map((m) => m.canonicalColumn));
+    const allowedColumns = new Set(
+      Object.values(METRIC_WHITELIST).map((m) => m.canonicalColumn),
+    );
     if (!allowedColumns.has(node.canonicalColumn)) {
-      throw new Error(`Security validation failure: Unauthorized column '${node.canonicalColumn}'`);
+      throw new Error(
+        `Security validation failure: Unauthorized column '${node.canonicalColumn}'`,
+      );
     }
 
     // SQL comparisons preserve unknown values instead of treating missing metrics as zero.
@@ -90,10 +94,13 @@ export interface CompileOptions {
   limit?: number;
   offset?: number;
   sortBy?: string;
-  sortOrder?: 'ASC' | 'DESC';
+  sortOrder?: "ASC" | "DESC";
 }
 
-export function compileFormulaToSQL(formula: string, options: CompileOptions = {}): CompiledQuery {
+export function compileFormulaToSQL(
+  formula: string,
+  options: CompileOptions = {},
+): CompiledQuery {
   const lexer = new FormulaLexer(formula);
   const tokens = lexer.tokenize();
   const parser = new FormulaParser(tokens);
@@ -103,18 +110,20 @@ export function compileFormulaToSQL(formula: string, options: CompileOptions = {
   const { whereClause, params } = compiler.compile(ast);
 
   // Validate sort column against whitelist
-  const allowedColumns = new Set(Object.values(METRIC_WHITELIST).map((m) => m.canonicalColumn));
-  allowedColumns.add('market_cap');
-  allowedColumns.add('current_price');
-  allowedColumns.add('name');
-  allowedColumns.add('symbol');
+  const allowedColumns = new Set(
+    Object.values(METRIC_WHITELIST).map((m) => m.canonicalColumn),
+  );
+  allowedColumns.add("market_cap");
+  allowedColumns.add("current_price");
+  allowedColumns.add("name");
+  allowedColumns.add("symbol");
 
-  let sortCol = 'market_cap';
+  let sortCol = "market_cap";
   if (options.sortBy && allowedColumns.has(options.sortBy.toLowerCase())) {
     sortCol = options.sortBy.toLowerCase();
   }
 
-  const sortOrder = options.sortOrder === 'ASC' ? 'ASC' : 'DESC';
+  const sortOrder = options.sortOrder === "ASC" ? "ASC" : "DESC";
 
   const limitParamIdx = params.length + 1;
   const offsetParamIdx = params.length + 2;
@@ -122,13 +131,13 @@ export function compileFormulaToSQL(formula: string, options: CompileOptions = {
   const limit = options.limit !== undefined ? Math.min(options.limit, 100) : 50;
   const offset = options.offset !== undefined ? Math.max(options.offset, 0) : 0;
 
-  const usesTechnicals = whereClause.includes('ct.');
+  const usesTechnicals = whereClause.includes("ct.");
   const fromClause = usesTechnicals
-    ? 'FROM mv_company_ttm_ratios LEFT JOIN company_technicals ct ON ct.company_id = mv_company_ttm_ratios.company_id'
-    : 'FROM mv_company_ttm_ratios';
+    ? "FROM mv_company_ttm_ratios LEFT JOIN company_technicals ct ON ct.company_id = mv_company_ttm_ratios.company_id"
+    : "FROM mv_company_ttm_ratios";
   const techSelect = usesTechnicals
     ? `, ct.rsi_14, ct.sma_50, ct.sma_200, ct.return_1d_pct, ct.return_1m_pct, ct.session_count AS tech_session_count, ct.as_of_date AS tech_as_of_date, ct.price_series_type`
-    : '';
+    : "";
 
   const countSql = `SELECT COUNT(*) as total ${fromClause} WHERE ${whereClause};`;
 

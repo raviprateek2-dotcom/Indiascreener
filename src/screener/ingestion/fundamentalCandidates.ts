@@ -1,4 +1,4 @@
-import { pool } from '../db/pool.js';
+import { pool } from "../db/pool.js";
 
 /**
  * A price update is not a fundamentals refresh. Use statement timestamps
@@ -6,7 +6,8 @@ import { pool } from '../db/pool.js';
  * first so unavailable or protected source rows cannot monopolize each batch.
  */
 export async function selectFundamentalCandidates(limit = 20) {
-  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new Error('Invalid fundamentals batch limit');
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100)
+    throw new Error("Invalid fundamentals batch limit");
   const { rows } = await pool.query<{ id: number; symbol: string }>(
     `WITH attempts AS (
        SELECT metadata->>'companyId' AS company_id, max(created_at) AS last_attempt
@@ -36,7 +37,7 @@ export async function recordFundamentalAttempt(input: {
   executionId: string;
   statementsWritten: number;
   ratingsWritten: number;
-  status: 'SUCCESS' | 'PARTIAL' | 'FAILED';
+  status: "SUCCESS" | "PARTIAL" | "FAILED";
 }) {
   await pool.query(
     `INSERT INTO ingestion_runs (run_date, stage, status, source, row_count, metadata)

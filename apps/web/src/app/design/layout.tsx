@@ -1,11 +1,15 @@
-import type { Metadata } from 'next';
-import React from 'react';
+import type { Metadata } from "next";
+import React from "react";
 
 export const metadata: Metadata = {
-  title: 'Design System',
-  alternates: { canonical: '/design' },
+  title: "Design System",
+  alternates: { canonical: "/design" },
 };
 
-export default function DesignLayout({ children }: { children: React.ReactNode }) {
+export default function DesignLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return children;
 }

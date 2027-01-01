@@ -1,4 +1,8 @@
-import { ownershipPeriod, verifiedOwnership, comparableOwnershipDelta } from '../domain/ownershipEvidence.js';
+import {
+  ownershipPeriod,
+  verifiedOwnership,
+  comparableOwnershipDelta,
+} from "../domain/ownershipEvidence.js";
 
 /**
  * Pure deterministic analytics for Technical Indicators, 0-100 Composite Scorecard,
@@ -24,14 +28,20 @@ export interface NormalizedBar {
   volume: number;
 }
 
-export type SignalVerdict = 'Strong Bearish' | 'Bearish' | 'Neutral' | 'Bullish' | 'Strong Bullish' | 'Insufficient Data';
-export type SimpleSignal = 'Bullish' | 'Neutral' | 'Bearish';
+export type SignalVerdict =
+  | "Strong Bearish"
+  | "Bearish"
+  | "Neutral"
+  | "Bullish"
+  | "Strong Bullish"
+  | "Insufficient Data";
+export type SimpleSignal = "Bullish" | "Neutral" | "Bearish";
 
 export interface IndicatorReading {
   name: string;
   value: number | null;
   formatted: string;
-  signal: SimpleSignal | 'Unavailable';
+  signal: SimpleSignal | "Unavailable";
 }
 
 export interface GaugeSummary {
@@ -69,19 +79,25 @@ export interface TechnicalSummary {
 }
 
 export interface ScorecardCategory {
-  key: 'quality' | 'valuation' | 'growth' | 'financial_health' | 'momentum' | 'ownership';
+  key:
+    | "quality"
+    | "valuation"
+    | "growth"
+    | "financial_health"
+    | "momentum"
+    | "ownership";
   label: string;
   subtitle: string;
   weightPercent: number;
   score: number | null;
-  rating: 'Strong' | 'Good' | 'Average' | 'Weak' | 'Insufficient Data';
+  rating: "Strong" | "Good" | "Average" | "Weak" | "Insufficient Data";
   availableSignals: number;
   totalSignals: number;
 }
 
 export interface CompositeScorecard {
   overallScore: number | null;
-  overallRating: 'Strong' | 'Good' | 'Average' | 'Weak' | 'Insufficient Data';
+  overallRating: "Strong" | "Good" | "Average" | "Weak" | "Insufficient Data";
   dataConfidence: number;
   asOf: string | null;
   categories: ScorecardCategory[];
@@ -93,7 +109,7 @@ export interface GrowthHorizons {
   cagr3Y: number | null;
   yoy1Y: number | null;
   ttmYoY: number | null;
-  status: 'ok' | 'not_meaningful_lender';
+  status: "ok" | "not_meaningful_lender";
   note?: string;
 }
 
@@ -114,29 +130,34 @@ export interface GrowthSummary {
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 function toNum(v: unknown): number | null {
-  if (v === null || v === undefined || v === '') return null;
-  const n = typeof v === 'number' ? v : Number(v);
+  if (v === null || v === undefined || v === "") return null;
+  const n = typeof v === "number" ? v : Number(v);
   return Number.isFinite(n) ? n : null;
 }
 
 export function normalizeEodBars(priceHistory: EodBarInput[]): NormalizedBar[] {
   const byDate = new Map<string, NormalizedBar>();
   for (const row of priceHistory || []) {
-    const dateStr = row.date instanceof Date
-      ? row.date.toISOString().slice(0, 10)
-      : String(row.date || '').slice(0, 10);
+    const dateStr =
+      row.date instanceof Date
+        ? row.date.toISOString().slice(0, 10)
+        : String(row.date || "").slice(0, 10);
     const close = toNum(row.close);
     if (!dateStr || close === null || close <= 0) continue;
     const o = toNum(row.open);
     const h = toNum(row.high);
     const l = toNum(row.low);
     const open = o !== null && o > 0 ? o : close;
-    const high = h !== null && h > 0 ? Math.max(h, open, close) : Math.max(open, close);
-    const low = l !== null && l > 0 ? Math.min(l, open, close) : Math.min(open, close);
+    const high =
+      h !== null && h > 0 ? Math.max(h, open, close) : Math.max(open, close);
+    const low =
+      l !== null && l > 0 ? Math.min(l, open, close) : Math.min(open, close);
     const volume = Math.max(0, toNum(row.volume) ?? 0);
     byDate.set(dateStr, { date: dateStr, open, high, low, close, volume });
   }
-  return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+  return Array.from(byDate.values()).sort((a, b) =>
+    a.date.localeCompare(b.date),
+  );
 }
 
 export function computeSma(values: number[], period: number): number | null {
@@ -242,7 +263,13 @@ function computeAtr14(bars: NormalizedBar[], period = 14): number | null {
   for (let i = 1; i < bars.length; i++) {
     const cur = bars[i]!;
     const prevClose = bars[i - 1]!.close;
-    trs.push(Math.max(cur.high - cur.low, Math.abs(cur.high - prevClose), Math.abs(cur.low - prevClose)));
+    trs.push(
+      Math.max(
+        cur.high - cur.low,
+        Math.abs(cur.high - prevClose),
+        Math.abs(cur.low - prevClose),
+      ),
+    );
   }
   let atr = trs.slice(0, period).reduce((a, b) => a + b, 0) / period;
   for (let i = period; i < trs.length; i++) {
@@ -251,29 +278,33 @@ function computeAtr14(bars: NormalizedBar[], period = 14): number | null {
   return round2(atr);
 }
 
-function classifyGauge(signals: Array<SimpleSignal | 'Unavailable'>): GaugeSummary {
+function classifyGauge(
+  signals: Array<SimpleSignal | "Unavailable">,
+): GaugeSummary {
   let bearish = 0;
   let neutral = 0;
   let bullish = 0;
   for (const s of signals) {
-    if (s === 'Bearish') bearish++;
-    else if (s === 'Neutral') neutral++;
-    else if (s === 'Bullish') bullish++;
+    if (s === "Bearish") bearish++;
+    else if (s === "Neutral") neutral++;
+    else if (s === "Bullish") bullish++;
   }
   const total = bearish + neutral + bullish;
   if (total === 0) {
-    return { bearish: 0, neutral: 0, bullish: 0, verdict: 'Insufficient Data' };
+    return { bearish: 0, neutral: 0, bullish: 0, verdict: "Insufficient Data" };
   }
   const netRatio = (bullish - bearish) / total;
-  let verdict: SignalVerdict = 'Neutral';
-  if (netRatio >= 0.45) verdict = 'Strong Bullish';
-  else if (netRatio >= 0.15) verdict = 'Bullish';
-  else if (netRatio <= -0.45) verdict = 'Strong Bearish';
-  else if (netRatio <= -0.15) verdict = 'Bearish';
+  let verdict: SignalVerdict = "Neutral";
+  if (netRatio >= 0.45) verdict = "Strong Bullish";
+  else if (netRatio >= 0.15) verdict = "Bullish";
+  else if (netRatio <= -0.45) verdict = "Strong Bearish";
+  else if (netRatio <= -0.15) verdict = "Bearish";
   return { bearish, neutral, bullish, verdict };
 }
 
-export function computeTechnicalSummary(priceHistory: EodBarInput[]): TechnicalSummary {
+export function computeTechnicalSummary(
+  priceHistory: EodBarInput[],
+): TechnicalSummary {
   const bars = normalizeEodBars(priceHistory);
   const closes = bars.map((b) => b.close);
   const latest = bars.length > 0 ? bars[bars.length - 1]! : null;
@@ -294,78 +325,106 @@ export function computeTechnicalSummary(priceHistory: EodBarInput[]): TechnicalS
   const ema200 = computeEma(closes, 200);
 
   const rsiReading: IndicatorReading = {
-    name: 'RSI (14)',
+    name: "RSI (14)",
     value: rsiVal,
-    formatted: rsiVal !== null ? rsiVal.toFixed(2) : '—',
+    formatted: rsiVal !== null ? rsiVal.toFixed(2) : "—",
     signal:
-      rsiVal === null ? 'Unavailable'
-        : rsiVal >= 70 ? 'Bearish'
-          : rsiVal <= 30 ? 'Bullish'
-            : rsiVal >= 55 ? 'Bullish'
-              : rsiVal <= 45 ? 'Bearish'
-                : 'Neutral',
+      rsiVal === null
+        ? "Unavailable"
+        : rsiVal >= 70
+          ? "Bearish"
+          : rsiVal <= 30
+            ? "Bullish"
+            : rsiVal >= 55
+              ? "Bullish"
+              : rsiVal <= 45
+                ? "Bearish"
+                : "Neutral",
   };
 
   const macdReading: IndicatorReading = {
-    name: 'MACD (12, 26, 9)',
+    name: "MACD (12, 26, 9)",
     value: macdVal ? macdVal.macdLine : null,
-    formatted: macdVal ? macdVal.macdLine.toFixed(2) : '—',
+    formatted: macdVal ? macdVal.macdLine.toFixed(2) : "—",
     signal:
-      macdVal === null ? 'Unavailable'
-        : macdVal.histogram > 0 ? 'Bullish'
-          : macdVal.histogram < 0 ? 'Bearish'
-            : 'Neutral',
+      macdVal === null
+        ? "Unavailable"
+        : macdVal.histogram > 0
+          ? "Bullish"
+          : macdVal.histogram < 0
+            ? "Bearish"
+            : "Neutral",
   };
 
   const stochReading: IndicatorReading = {
-    name: 'Stochastic %K (14)',
+    name: "Stochastic %K (14)",
     value: stochVal,
-    formatted: stochVal !== null ? stochVal.toFixed(2) : '—',
+    formatted: stochVal !== null ? stochVal.toFixed(2) : "—",
     signal:
-      stochVal === null ? 'Unavailable'
-        : stochVal > 80 ? 'Bearish'
-          : stochVal < 20 ? 'Bullish'
-            : 'Neutral',
+      stochVal === null
+        ? "Unavailable"
+        : stochVal > 80
+          ? "Bearish"
+          : stochVal < 20
+            ? "Bullish"
+            : "Neutral",
   };
 
   const cciReading: IndicatorReading = {
-    name: 'CCI (20)',
+    name: "CCI (20)",
     value: cciVal,
-    formatted: cciVal !== null ? cciVal.toFixed(2) : '—',
+    formatted: cciVal !== null ? cciVal.toFixed(2) : "—",
     signal:
-      cciVal === null ? 'Unavailable'
-        : cciVal > 100 ? 'Bullish'
-          : cciVal < -100 ? 'Bearish'
-            : 'Neutral',
+      cciVal === null
+        ? "Unavailable"
+        : cciVal > 100
+          ? "Bullish"
+          : cciVal < -100
+            ? "Bearish"
+            : "Neutral",
   };
 
   const maReading = (name: string, val: number | null): IndicatorReading => ({
     name,
     value: val,
-    formatted: val !== null ? val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—',
+    formatted:
+      val !== null
+        ? val.toLocaleString("en-IN", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })
+        : "—",
     signal:
-      val === null || latestClose === null ? 'Unavailable'
-        : latestClose > val * 1.002 ? 'Bullish'
-          : latestClose < val * 0.998 ? 'Bearish'
-            : 'Neutral',
+      val === null || latestClose === null
+        ? "Unavailable"
+        : latestClose > val * 1.002
+          ? "Bullish"
+          : latestClose < val * 0.998
+            ? "Bearish"
+            : "Neutral",
   });
 
-  const sma20R = maReading('SMA (20)', sma20);
-  const sma50R = maReading('SMA (50)', sma50);
-  const sma100R = maReading('SMA (100)', sma100);
-  const sma200R = maReading('SMA (200)', sma200);
-  const ema20R = maReading('EMA (20)', ema20);
-  const ema50R = maReading('EMA (50)', ema50);
-  const ema200R = maReading('EMA (200)', ema200);
+  const sma20R = maReading("SMA (20)", sma20);
+  const sma50R = maReading("SMA (50)", sma50);
+  const sma100R = maReading("SMA (100)", sma100);
+  const sma200R = maReading("SMA (200)", sma200);
+  const ema20R = maReading("EMA (20)", ema20);
+  const ema50R = maReading("EMA (50)", ema50);
+  const ema200R = maReading("EMA (200)", ema200);
 
   const atrReading: IndicatorReading = {
-    name: 'ATR (14)',
+    name: "ATR (14)",
     value: atrVal,
-    formatted: atrVal !== null ? atrVal.toFixed(2) : '—',
-    signal: atrVal !== null ? 'Neutral' : 'Unavailable',
+    formatted: atrVal !== null ? atrVal.toFixed(2) : "—",
+    signal: atrVal !== null ? "Neutral" : "Unavailable",
   };
 
-  const oscSignals = [rsiReading.signal, macdReading.signal, stochReading.signal, cciReading.signal];
+  const oscSignals = [
+    rsiReading.signal,
+    macdReading.signal,
+    stochReading.signal,
+    cciReading.signal,
+  ];
   const maSignals = [
     sma20R.signal,
     sma50R.signal,
@@ -435,12 +494,12 @@ function scoreLinear(val: number, bad: number, good: number): number {
   return clampScore(((val - bad) / (good - bad)) * 100);
 }
 
-function ratingFromScore(score: number | null): ScorecardCategory['rating'] {
-  if (score === null) return 'Insufficient Data';
-  if (score >= 65) return 'Strong';
-  if (score >= 55) return 'Good';
-  if (score >= 45) return 'Average';
-  return 'Weak';
+function ratingFromScore(score: number | null): ScorecardCategory["rating"] {
+  if (score === null) return "Insufficient Data";
+  if (score >= 65) return "Strong";
+  if (score >= 55) return "Good";
+  if (score >= 45) return "Average";
+  return "Weak";
 }
 
 export function computeCompositeScorecard(params: {
@@ -452,18 +511,30 @@ export function computeCompositeScorecard(params: {
   hasAnnualHistory?: boolean;
   asOf: string | null;
 }): CompositeScorecard {
-  const { ttmRatios, shareholding, forensicScorecard, technicals, isFinancialSector, asOf } = params;
+  const {
+    ttmRatios,
+    shareholding,
+    forensicScorecard,
+    technicals,
+    isFinancialSector,
+    asOf,
+  } = params;
   const hasAnnualHistory = params.hasAnnualHistory ?? true;
 
   const avgCategory = (
-    key: ScorecardCategory['key'],
+    key: ScorecardCategory["key"],
     label: string,
     subtitle: string,
     weightPercent: number,
     signals: Array<number | null>,
   ): ScorecardCategory => {
-    const valid = signals.filter((s): s is number => s !== null && Number.isFinite(s));
-    const score = valid.length > 0 ? Math.round(valid.reduce((a, b) => a + b, 0) / valid.length) : null;
+    const valid = signals.filter(
+      (s): s is number => s !== null && Number.isFinite(s),
+    );
+    const score =
+      valid.length > 0
+        ? Math.round(valid.reduce((a, b) => a + b, 0) / valid.length)
+        : null;
     return {
       key,
       label,
@@ -479,10 +550,16 @@ export function computeCompositeScorecard(params: {
   const roe = toNum(ttmRatios.roe);
   const roce = toNum(ttmRatios.roce);
   const opm = toNum(ttmRatios.opm_percent);
-  const piotroski = toNum(forensicScorecard.piotroskiFScore ?? ttmRatios.piotroski_f_score);
+  const piotroski = toNum(
+    forensicScorecard.piotroskiFScore ?? ttmRatios.piotroski_f_score,
+  );
   const qualitySignals: Array<number | null> = [
     roe !== null ? scoreLinear(roe, 4, 22) : null,
-    !isFinancialSector ? (roce !== null ? scoreLinear(roce, 6, 25) : null) : null,
+    !isFinancialSector
+      ? roce !== null
+        ? scoreLinear(roce, 6, 25)
+        : null
+      : null,
     !isFinancialSector ? (opm !== null ? scoreLinear(opm, 5, 25) : null) : null,
     piotroski !== null ? scoreLinear(piotroski, 2, 8) : null,
   ];
@@ -511,7 +588,9 @@ export function computeCompositeScorecard(params: {
   const ic = toNum(ttmRatios.interest_coverage);
   const cfoNp = toNum(forensicScorecard.cfoToPat5Yr);
   const altman = toNum(forensicScorecard.altmanZScore);
-  const dupont = forensicScorecard.dupontDecomposition as Record<string, any> | undefined;
+  const dupont = forensicScorecard.dupontDecomposition as
+    | Record<string, any>
+    | undefined;
   const eqMult = dupont ? toNum(dupont.equityMultiplier) : null;
   const eqToAssetsPct = eqMult && eqMult > 0 ? 100 / eqMult : null;
   const netMarginPct = dupont ? toNum(dupont.netMarginPercent) : null;
@@ -540,29 +619,87 @@ export function computeCompositeScorecard(params: {
     latestClose !== null && sma200 !== null && sma200 > 0
       ? scoreLinear(((latestClose - sma200) / sma200) * 100, -15, 20)
       : null,
-    rsi !== null ? (rsi >= 45 && rsi <= 70 ? scoreLinear(rsi, 35, 68) : rsi > 70 ? 60 : scoreLinear(rsi, 20, 45)) : null,
+    rsi !== null
+      ? rsi >= 45 && rsi <= 70
+        ? scoreLinear(rsi, 35, 68)
+        : rsi > 70
+          ? 60
+          : scoreLinear(rsi, 20, 45)
+      : null,
   ];
 
-  const [latestSh, prevSh] = [...shareholding].sort((a,b)=>ownershipPeriod(b.quarter_end).localeCompare(ownershipPeriod(a.quarter_end)));
-  const prom = verifiedOwnership(latestSh,'PROMOTER_TOTAL')?.value.toNumber() ?? null;
-  const pledge = verifiedOwnership(latestSh,'PROMOTER_PLEDGED_PCT_OF_PROMOTER')?.value.toNumber() ?? null;
-  const fii = verifiedOwnership(latestSh,'FII'), dii = verifiedOwnership(latestSh,'DII');
-  const curInst = fii && dii && fii.isin === dii.isin ? fii.value.plus(dii.value).toNumber() : null;
-  const fiiChange = comparableOwnershipDelta(latestSh,prevSh,'FII'), diiChange = comparableOwnershipDelta(latestSh,prevSh,'DII');
+  const [latestSh, prevSh] = [...shareholding].sort((a, b) =>
+    ownershipPeriod(b.quarter_end).localeCompare(
+      ownershipPeriod(a.quarter_end),
+    ),
+  );
+  const prom =
+    verifiedOwnership(latestSh, "PROMOTER_TOTAL")?.value.toNumber() ?? null;
+  const pledge =
+    verifiedOwnership(
+      latestSh,
+      "PROMOTER_PLEDGED_PCT_OF_PROMOTER",
+    )?.value.toNumber() ?? null;
+  const fii = verifiedOwnership(latestSh, "FII"),
+    dii = verifiedOwnership(latestSh, "DII");
+  const curInst =
+    fii && dii && fii.isin === dii.isin
+      ? fii.value.plus(dii.value).toNumber()
+      : null;
+  const fiiChange = comparableOwnershipDelta(latestSh, prevSh, "FII"),
+    diiChange = comparableOwnershipDelta(latestSh, prevSh, "DII");
   const ownershipSignals: Array<number | null> = [
     prom !== null ? scoreLinear(prom, 20, 65) : null,
     pledge !== null ? scoreLinear(pledge, 30, 0) : null,
     curInst !== null ? scoreLinear(curInst, 5, 40) : null,
-    curInst !== null && fiiChange !== null && diiChange !== null ? scoreLinear(Math.round((fiiChange + diiChange) * 1e6) / 1e6, -2, 2) : null,
+    curInst !== null && fiiChange !== null && diiChange !== null
+      ? scoreLinear(Math.round((fiiChange + diiChange) * 1e6) / 1e6, -2, 2)
+      : null,
   ];
 
   const categories: ScorecardCategory[] = [
-    avgCategory('quality', 'Quality', 'Returns, margins, earnings quality', 22, qualitySignals),
-    avgCategory('valuation', 'Valuation', 'Price multiples & cash yield', 24, valuationSignals),
-    avgCategory('growth', 'Growth', 'Sales & profit trajectory', 9, growthSignals),
-    avgCategory('financial_health', 'Financial Health', 'Solvency, leverage, coverage', 9, healthSignals),
-    avgCategory('momentum', 'Momentum', 'Trend vs moving averages & RSI', 12, momentumSignals),
-    avgCategory('ownership', 'Ownership', 'Promoter, FII & DII positioning', 24, ownershipSignals),
+    avgCategory(
+      "quality",
+      "Quality",
+      "Returns, margins, earnings quality",
+      22,
+      qualitySignals,
+    ),
+    avgCategory(
+      "valuation",
+      "Valuation",
+      "Price multiples & cash yield",
+      24,
+      valuationSignals,
+    ),
+    avgCategory(
+      "growth",
+      "Growth",
+      "Sales & profit trajectory",
+      9,
+      growthSignals,
+    ),
+    avgCategory(
+      "financial_health",
+      "Financial Health",
+      "Solvency, leverage, coverage",
+      9,
+      healthSignals,
+    ),
+    avgCategory(
+      "momentum",
+      "Momentum",
+      "Trend vs moving averages & RSI",
+      12,
+      momentumSignals,
+    ),
+    avgCategory(
+      "ownership",
+      "Ownership",
+      "Promoter, FII & DII positioning",
+      24,
+      ownershipSignals,
+    ),
   ];
 
   let weightedSum = 0;
@@ -578,8 +715,10 @@ export function computeCompositeScorecard(params: {
     }
   }
 
-  const overallScore = weightUsed > 0 ? Math.round(weightedSum / weightUsed) : null;
-  const dataConfidence = signalTotal > 0 ? Math.round((availableTotal / signalTotal) * 100) : 0;
+  const overallScore =
+    weightUsed > 0 ? Math.round(weightedSum / weightUsed) : null;
+  const dataConfidence =
+    signalTotal > 0 ? Math.round((availableTotal / signalTotal) * 100) : 0;
 
   return {
     overallScore,
@@ -590,19 +729,32 @@ export function computeCompositeScorecard(params: {
   };
 }
 
-function calcCagr(latest: number | null, earlier: number | null, years: number): number | null {
-  if (latest === null || earlier === null || latest <= 0 || earlier <= 0 || years <= 0) return null;
+function calcCagr(
+  latest: number | null,
+  earlier: number | null,
+  years: number,
+): number | null {
+  if (
+    latest === null ||
+    earlier === null ||
+    latest <= 0 ||
+    earlier <= 0 ||
+    years <= 0
+  )
+    return null;
   if (years === 1) return round2(((latest - earlier) / earlier) * 100);
   return round2((Math.pow(latest / earlier, 1 / years) - 1) * 100);
 }
 
 function toIsoDate(raw: unknown): string {
-  if (!raw) return '';
+  if (!raw) return "";
   if (raw instanceof Date) return raw.toISOString().slice(0, 10);
   const s = String(raw).trim();
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
   const parsed = new Date(s);
-  return Number.isNaN(parsed.getTime()) ? s.slice(0, 10) : parsed.toISOString().slice(0, 10);
+  return Number.isNaN(parsed.getTime())
+    ? s.slice(0, 10)
+    : parsed.toISOString().slice(0, 10);
 }
 
 export function computeGrowthRates(params: {
@@ -617,7 +769,10 @@ export function computeGrowthRates(params: {
     toIsoDate(a.period_end).localeCompare(toIsoDate(b.period_end)),
   );
 
-  const metricHorizons = (field: string, lenderDisabled = false): GrowthHorizons => {
+  const metricHorizons = (
+    field: string,
+    lenderDisabled = false,
+  ): GrowthHorizons => {
     if (lenderDisabled) {
       return {
         cagr10Y: null,
@@ -625,14 +780,17 @@ export function computeGrowthRates(params: {
         cagr3Y: null,
         yoy1Y: null,
         ttmYoY: null,
-        status: 'not_meaningful_lender',
+        status: "not_meaningful_lender",
         note: "A bank's or NBFC's operating cash flow moves with deposits and loans, so its growth says little about core profitability.",
       };
     }
 
-    const latestAnn = annuals.length >= 1 ? toNum(annuals[annuals.length - 1]![field]) : null;
+    const latestAnn =
+      annuals.length >= 1 ? toNum(annuals[annuals.length - 1]![field]) : null;
     const atOffset = (yearsBack: number) =>
-      annuals.length > yearsBack ? toNum(annuals[annuals.length - 1 - yearsBack]![field]) : null;
+      annuals.length > yearsBack
+        ? toNum(annuals[annuals.length - 1 - yearsBack]![field])
+        : null;
 
     let ttmYoY: number | null = null;
     if (quarters.length >= 8) {
@@ -646,12 +804,14 @@ export function computeGrowthRates(params: {
     }
 
     return {
-      cagr10Y: calcCagr(latestAnn, atOffset(10), 10) ?? calcCagr(latestAnn, atOffset(9), 9),
+      cagr10Y:
+        calcCagr(latestAnn, atOffset(10), 10) ??
+        calcCagr(latestAnn, atOffset(9), 9),
       cagr5Y: calcCagr(latestAnn, atOffset(5), 5),
       cagr3Y: calcCagr(latestAnn, atOffset(3), 3),
       yoy1Y: calcCagr(latestAnn, atOffset(1), 1),
       ttmYoY,
-      status: 'ok',
+      status: "ok",
     };
   };
 
@@ -666,12 +826,16 @@ export function computeGrowthRates(params: {
   const latestQuarter = quarters[quarters.length - 1];
 
   return {
-    latestAnnualPeriod: latestAnnual ? toIsoDate(latestAnnual.period_end) : null,
+    latestAnnualPeriod: latestAnnual
+      ? toIsoDate(latestAnnual.period_end)
+      : null,
     prevAnnualPeriod: prevAnnual ? toIsoDate(prevAnnual.period_end) : null,
-    latestQuarterPeriod: latestQuarter ? toIsoDate(latestQuarter.period_end) : null,
-    revenue: metricHorizons('sales'),
-    netProfit: metricHorizons('net_profit'),
-    operatingCashFlow: metricHorizons('cf_operating', params.isFinancialSector),
+    latestQuarterPeriod: latestQuarter
+      ? toIsoDate(latestQuarter.period_end)
+      : null,
+    revenue: metricHorizons("sales"),
+    netProfit: metricHorizons("net_profit"),
+    operatingCashFlow: metricHorizons("cf_operating", params.isFinancialSector),
     annualSeries,
   };
 }

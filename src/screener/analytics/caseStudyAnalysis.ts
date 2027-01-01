@@ -1,6 +1,10 @@
-import { addAbbResearch } from './abbCaseStudy.js';
-import { addIssuerResearch } from './issuerCaseStudies.js';
-import type { CaseStudyContent, CaseStudyMetric, CompanyArchetype } from './caseStudyTypes.js';
+import { addAbbResearch } from "./abbCaseStudy.js";
+import { addIssuerResearch } from "./issuerCaseStudies.js";
+import type {
+  CaseStudyContent,
+  CaseStudyMetric,
+  CompanyArchetype,
+} from "./caseStudyTypes.js";
 
 export interface AnnualCaseStudyStatement {
   period_end: string;
@@ -14,16 +18,17 @@ export interface AnnualCaseStudyStatement {
 }
 
 type Financial = number | null;
-type Basis = CaseStudyMetric['accountingBasis'];
+type Basis = CaseStudyMetric["accountingBasis"];
 
 export const CASE_STUDY_ANALYSIS_VERSION = 2;
-const UNKNOWN_SOURCE = 'Source unavailable';
-const DISCLAIMER = 'For educational research. Verify figures against the underlying filings before relying on them in an investment decision.';
-const ABB_PERIOD = '2025-12-31';
-const CROMPTON_PERIOD = '2026-03-31';
+const UNKNOWN_SOURCE = "Source unavailable";
+const DISCLAIMER =
+  "For educational research. Verify figures against the underlying filings before relying on them in an investment decision.";
+const ABB_PERIOD = "2025-12-31";
+const CROMPTON_PERIOD = "2026-03-31";
 const cromptonResults = {
-  title: 'Crompton Greaves FY2026 consolidated results',
-  url: 'https://reports.crompton.co.in/shopify/public/files/l6SJQ6lnW7_PressRelease13052026.pdf',
+  title: "Crompton Greaves FY2026 consolidated results",
+  url: "https://reports.crompton.co.in/shopify/public/files/l6SJQ6lnW7_PressRelease13052026.pdf",
 };
 function financial(value: string | null): Financial {
   if (value === null || !value.trim()) return null;
@@ -31,8 +36,14 @@ function financial(value: string | null): Financial {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function ratio(numerator: Financial, denominator: Financial, scale = 100): Financial {
-  return numerator !== null && denominator !== null && denominator > 0 ? numerator / denominator * scale : null;
+function ratio(
+  numerator: Financial,
+  denominator: Financial,
+  scale = 100,
+): Financial {
+  return numerator !== null && denominator !== null && denominator > 0
+    ? (numerator / denominator) * scale
+    : null;
 }
 
 function equity(row: AnnualCaseStudyStatement): Financial {
@@ -47,13 +58,15 @@ function calendarYears(start: string, end: string): number | null {
   return years > 0 && Math.abs(dayGap - years * 365.2425) <= 7 ? years : null;
 }
 
-const fmt = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
+const fmt = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 function signed(value: number): string {
-  return (value > 0 ? '+' : '') + fmt.format(value);
+  return (value > 0 ? "+" : "") + fmt.format(value);
 }
 
 function change(current: Financial, previous: Financial): Financial {
-  return current === null || previous === null ? null : ratio(current - previous, previous);
+  return current === null || previous === null
+    ? null
+    : ratio(current - previous, previous);
 }
 
 function difference(current: Financial, previous: Financial): Financial {
@@ -68,22 +81,44 @@ type Facts = {
 
 function readFacts(annuals: readonly AnnualCaseStudyStatement[]): Facts {
   const latest = annuals.at(-1);
-  if (!latest) throw new Error('A case study requires at least one annual financial statement.');
+  if (!latest)
+    throw new Error(
+      "A case study requires at least one annual financial statement.",
+    );
   const candidate = annuals.at(-2);
-  const prior = candidate && calendarYears(candidate.period_end, latest.period_end) === 1 ? candidate : undefined;
+  const prior =
+    candidate && calendarYears(candidate.period_end, latest.period_end) === 1
+      ? candidate
+      : undefined;
   return { latest, prior, earliest: annuals[0]! };
 }
 
-function financialMetrics({ latest, prior, earliest }: Facts, accountingBasis: Basis) {
+function financialMetrics(
+  { latest, prior, earliest }: Facts,
+  accountingBasis: Basis,
+) {
   const asOfDate = latest.period_end;
   const source = latest.source || UNKNOWN_SOURCE;
   const priorSource = prior?.source || UNKNOWN_SOURCE;
-  const comparisonSources = [...new Set([priorSource, source])].join(' / ');
-  const metric = (label: string, value: Financial, unit: string,
-    evidence?: { tooltip?: string; source?: string; fiscalBasis?: CaseStudyMetric['fiscalBasis'] },
+  const comparisonSources = [...new Set([priorSource, source])].join(" / ");
+  const metric = (
+    label: string,
+    value: Financial,
+    unit: string,
+    evidence?: {
+      tooltip?: string;
+      source?: string;
+      fiscalBasis?: CaseStudyMetric["fiscalBasis"];
+    },
   ): CaseStudyMetric => ({
-    label, value: value === null ? null : Number(value.toFixed(2)), unit, asOfDate, accountingBasis,
-    fiscalBasis: evidence?.fiscalBasis ?? 'FY', source: evidence?.source ?? source, tooltip: evidence?.tooltip ?? null,
+    label,
+    value: value === null ? null : Number(value.toFixed(2)),
+    unit,
+    asOfDate,
+    accountingBasis,
+    fiscalBasis: evidence?.fiscalBasis ?? "FY",
+    source: evidence?.source ?? source,
+    tooltip: evidence?.tooltip ?? null,
   });
   const revenue = financial(latest.sales);
   const profit = financial(latest.net_profit);
@@ -95,43 +130,79 @@ function financialMetrics({ latest, prior, earliest }: Facts, accountingBasis: B
   const priorProfit = prior ? financial(prior.net_profit) : null;
   const priorCash = prior ? financial(prior.cf_operating) : null;
   const priorEquity = prior ? equity(prior) : null;
-  const averageEquity = currentEquity !== null && priorEquity !== null && currentEquity > 0 && priorEquity > 0
-    ? (currentEquity + priorEquity) / 2 : null;
+  const averageEquity =
+    currentEquity !== null &&
+    priorEquity !== null &&
+    currentEquity > 0 &&
+    priorEquity > 0
+      ? (currentEquity + priorEquity) / 2
+      : null;
   const conversion = ratio(cash, profit);
   const years = calendarYears(earliest.period_end, asOfDate);
   const growthRatio = ratio(revenue, financial(earliest.sales), 1);
-  const cagr = years !== null && growthRatio !== null && growthRatio > 0 ? 100 * (growthRatio ** (1 / years) - 1) : null;
+  const cagr =
+    years !== null && growthRatio !== null && growthRatio > 0
+      ? 100 * (growthRatio ** (1 / years) - 1)
+      : null;
   return {
-    revenue: metric('Revenue', revenue, 'INR_CR'),
-    profit: metric('Profit after tax', profit, 'INR_CR'),
+    revenue: metric("Revenue", revenue, "INR_CR"),
+    profit: metric("Profit after tax", profit, "INR_CR"),
     priorProfit,
-    margin: metric('Reported net profit margin', margin, '%', {
-      tooltip: 'Profit after tax divided by revenue. Includes exceptional items where reported.',
+    margin: metric("Reported net profit margin", margin, "%", {
+      tooltip:
+        "Profit after tax divided by revenue. Includes exceptional items where reported.",
     }),
-    revenueYoy: metric('Revenue change YoY', change(revenue, priorRevenue), '%', {
-      tooltip: prior ? 'Compared with the year ended ' + prior.period_end + '.' : 'A comparable prior-year period is unavailable.',
+    revenueYoy: metric(
+      "Revenue change YoY",
+      change(revenue, priorRevenue),
+      "%",
+      {
+        tooltip: prior
+          ? "Compared with the year ended " + prior.period_end + "."
+          : "A comparable prior-year period is unavailable.",
+        source: comparisonSources,
+      },
+    ),
+    profitYoy: metric("Profit change YoY", change(profit, priorProfit), "%", {
+      tooltip: "Requires a positive prior-year profit.",
       source: comparisonSources,
     }),
-    profitYoy: metric('Profit change YoY', change(profit, priorProfit), '%', {
-      tooltip: 'Requires a positive prior-year profit.', source: comparisonSources,
-    }),
-    marginYoy: metric('Net profit margin change', difference(margin, ratio(priorProfit, priorRevenue)), 'pp', {
-      tooltip: 'Difference from the comparable prior year.', source: comparisonSources,
-    }),
-    roe: metric('Return on average equity', ratio(profit, averageEquity), '%', {
-      tooltip: 'Profit after tax divided by average opening and closing equity capital plus reserves. Requires both comparable balances.',
+    marginYoy: metric(
+      "Net profit margin change",
+      difference(margin, ratio(priorProfit, priorRevenue)),
+      "pp",
+      {
+        tooltip: "Difference from the comparable prior year.",
+        source: comparisonSources,
+      },
+    ),
+    roe: metric("Return on average equity", ratio(profit, averageEquity), "%", {
+      tooltip:
+        "Profit after tax divided by average opening and closing equity capital plus reserves. Requires both comparable balances.",
       source: comparisonSources,
     }),
-    cagr: metric('Revenue CAGR', cagr, '%', {
-      tooltip: cagr === null ? 'Comparable year-end dates and positive endpoint revenues are required.'
-        : fmt.format(years!) + ' elapsed years from ' + earliest.period_end + ' to ' + asOfDate + '.',
-      source: [...new Set([earliest.source || UNKNOWN_SOURCE, source])].join(' / '), fiscalBasis: 'MULTI_YEAR',
+    cagr: metric("Revenue CAGR", cagr, "%", {
+      tooltip:
+        cagr === null
+          ? "Comparable year-end dates and positive endpoint revenues are required."
+          : fmt.format(years!) +
+            " elapsed years from " +
+            earliest.period_end +
+            " to " +
+            asOfDate +
+            ".",
+      source: [...new Set([earliest.source || UNKNOWN_SOURCE, source])].join(
+        " / ",
+      ),
+      fiscalBasis: "MULTI_YEAR",
     }),
-    cash: metric('Operating cash flow', cash, 'INR_CR'),
-    conversion: metric('Operating cash flow / profit', conversion, '%', { tooltip: 'Requires positive profit after tax.' }),
+    cash: metric("Operating cash flow", cash, "INR_CR"),
+    conversion: metric("Operating cash flow / profit", conversion, "%", {
+      tooltip: "Requires positive profit after tax.",
+    }),
     cashDelta: difference(conversion, ratio(priorCash, priorProfit)),
-    debt: metric('Borrowings', debt, 'INR_CR'),
-    leverage: metric('Borrowings / equity', ratio(debt, currentEquity, 1), 'x'),
+    debt: metric("Borrowings", debt, "INR_CR"),
+    leverage: metric("Borrowings / equity", ratio(debt, currentEquity, 1), "x"),
   };
 }
 
@@ -146,32 +217,68 @@ type CaseStudyInput = {
 function describeResults(m: Metrics, isLender: boolean): string {
   const revenue = m.revenueYoy.value;
   const profit = m.profit.value;
-  const growth = typeof revenue === 'number' ? 'Revenue changed ' + signed(revenue) + '% from the prior year.'
-    : 'A comparable annual revenue growth rate is unavailable.';
-  if (m.priorProfit !== null && m.priorProfit > 0 && typeof profit === 'number' && profit < 0) {
-    return growth + ' The company moved from an annual profit to a reported loss.';
+  const growth =
+    typeof revenue === "number"
+      ? "Revenue changed " + signed(revenue) + "% from the prior year."
+      : "A comparable annual revenue growth rate is unavailable.";
+  if (
+    m.priorProfit !== null &&
+    m.priorProfit > 0 &&
+    typeof profit === "number" &&
+    profit < 0
+  ) {
+    return (
+      growth + " The company moved from an annual profit to a reported loss."
+    );
   }
   const comparison = isLender ? m.profitYoy.value : m.marginYoy.value;
-  if (typeof comparison !== 'number') return growth;
-  return growth + (isLender ? ' Profit after tax changed ' + signed(comparison) + '%.'
-    : ' Reported net profit margin moved ' + signed(comparison) + ' percentage points.');
+  if (typeof comparison !== "number") return growth;
+  return (
+    growth +
+    (isLender
+      ? " Profit after tax changed " + signed(comparison) + "%."
+      : " Reported net profit margin moved " +
+        signed(comparison) +
+        " percentage points.")
+  );
 }
 
 function describeCash(m: Metrics): string {
   const conversion = m.conversion.value;
-  if (typeof conversion !== 'number') return 'Cash conversion is unavailable for this period.';
-  const movement = m.cashDelta === null ? '.' : ', a change of ' + signed(m.cashDelta) + ' percentage points from the prior year.';
-  return 'Operating cash represented ' + fmt.format(conversion) + '% of reported profit' + movement;
+  if (typeof conversion !== "number")
+    return "Cash conversion is unavailable for this period.";
+  const movement =
+    m.cashDelta === null
+      ? "."
+      : ", a change of " +
+        signed(m.cashDelta) +
+        " percentage points from the prior year.";
+  return (
+    "Operating cash represented " +
+    fmt.format(conversion) +
+    "% of reported profit" +
+    movement
+  );
 }
 
 function describeBusiness(about: string | null): string {
-  if (!about?.trim()) return 'A detailed business description is unavailable in the company profile.';
+  if (!about?.trim())
+    return "A detailed business description is unavailable in the company profile.";
   const words = about.trim().split(/\s+/);
-  return words.length > 75 ? words.slice(0, 75).join(' ').replace(/[.,;:]$/, '') + '…' : words.join(' ');
+  return words.length > 75
+    ? words
+        .slice(0, 75)
+        .join(" ")
+        .replace(/[.,;:]$/, "") + "…"
+    : words.join(" ");
 }
 
-function baselineContent(input: CaseStudyInput, m: Metrics, asOfDate: string): CaseStudyContent {
-  const lender = input.archetype === 'FINANCIAL_LENDER';
+function baselineContent(
+  input: CaseStudyInput,
+  m: Metrics,
+  asOfDate: string,
+): CaseStudyContent {
+  const lender = input.archetype === "FINANCIAL_LENDER";
   const results = describeResults(m, lender);
   return {
     analysisVersion: CASE_STUDY_ANALYSIS_VERSION,
@@ -182,46 +289,74 @@ function baselineContent(input: CaseStudyInput, m: Metrics, asOfDate: string): C
     ],
     blocks: {
       coreThesis: {
-        id: 'coreThesis', title: 'Business and investment question',
-        summary: input.company.name + ' through ' + asOfDate + '. ' + results,
-        bullets: ['Read growth and profitability together. The figures below compare annual periods on the same reporting basis.'],
+        id: "coreThesis",
+        title: "Business and investment question",
+        summary: input.company.name + " through " + asOfDate + ". " + results,
+        bullets: [
+          "Read growth and profitability together. The figures below compare annual periods on the same reporting basis.",
+        ],
         metrics: [m.revenue, m.profit, m.profitYoy],
       },
       valueChain: {
-        id: 'valueChain', title: 'What the business sells',
+        id: "valueChain",
+        title: "What the business sells",
         summary: describeBusiness(input.company.about),
-        bullets: ['Use segment disclosures in the annual report to check which products and customer groups contribute most to sales.'],
+        bullets: [
+          "Use segment disclosures in the annual report to check which products and customer groups contribute most to sales.",
+        ],
         metrics: [m.revenue],
       },
       unitEconomics: {
-        id: 'unitEconomics', title: 'Profitability and capital', summary: results,
-        bullets: [lender
-          ? 'Read return on equity alongside credit costs and regulatory capital disclosures before deciding what drove the result.'
-          : 'Check filings for exceptional items, pricing, product mix and changes in costs before attributing the change.'],
+        id: "unitEconomics",
+        title: "Profitability and capital",
+        summary: results,
+        bullets: [
+          lender
+            ? "Read return on equity alongside credit costs and regulatory capital disclosures before deciding what drove the result."
+            : "Check filings for exceptional items, pricing, product mix and changes in costs before attributing the change.",
+        ],
         metrics: lender ? [m.roe, m.profitYoy] : [m.margin, m.marginYoy, m.roe],
       },
       cashEngine: {
-        id: 'cashEngine', title: lender ? 'Earnings and funding' : 'Cash conversion',
-        summary: lender ? 'Profitability and funding need to be read alongside lending and deposit flows.' : describeCash(m),
-        bullets: [lender
-          ? 'Use deposit, funding-cost and asset-quality disclosures to interpret funding changes.'
-          : 'A decline in conversion can reflect working capital, tax timing or other items. Check the cash-flow reconciliation before attributing a cause.'],
+        id: "cashEngine",
+        title: lender ? "Earnings and funding" : "Cash conversion",
+        summary: lender
+          ? "Profitability and funding need to be read alongside lending and deposit flows."
+          : describeCash(m),
+        bullets: [
+          lender
+            ? "Use deposit, funding-cost and asset-quality disclosures to interpret funding changes."
+            : "A decline in conversion can reflect working capital, tax timing or other items. Check the cash-flow reconciliation before attributing a cause.",
+        ],
         metrics: lender ? [m.profit, m.debt] : [m.cash, m.conversion, m.cagr],
       },
       competitiveMoat: {
-        id: 'competitiveMoat', title: 'Competitive position',
-        summary: 'Durable competitive advantage requires evidence about customers, suppliers and peers beyond the income statement.',
-        bullets: ['Use segment and peer disclosures to test whether customer retention, pricing, market share or switching costs support the reported returns.'],
+        id: "competitiveMoat",
+        title: "Competitive position",
+        summary:
+          "Durable competitive advantage requires evidence about customers, suppliers and peers beyond the income statement.",
+        bullets: [
+          "Use segment and peer disclosures to test whether customer retention, pricing, market share or switching costs support the reported returns.",
+        ],
         metrics: [m.roe, m.cagr],
       },
       thesisBreakers: {
-        id: 'thesisBreakers', title: 'What would change the view',
-        summary: lender ? 'The next credit cycle tests whether current earnings and returns are repeatable.'
-          : 'The next filing can show whether sales growth is reaching profits and translating into operating cash.',
-        bullets: [lender ? 'Watch for weaker asset quality or rising funding costs alongside falling returns.'
-          : 'Watch for margin and cash conversion falling together, especially when revenue is still growing.',
-        'Compare the next annual filing with the year ended ' + asOfDate + ' on the same reporting basis.'],
-        metrics: lender ? [m.roe, m.profitYoy, m.debt] : [m.marginYoy, m.conversion, m.leverage],
+        id: "thesisBreakers",
+        title: "What would change the view",
+        summary: lender
+          ? "The next credit cycle tests whether current earnings and returns are repeatable."
+          : "The next filing can show whether sales growth is reaching profits and translating into operating cash.",
+        bullets: [
+          lender
+            ? "Watch for weaker asset quality or rising funding costs alongside falling returns."
+            : "Watch for margin and cash conversion falling together, especially when revenue is still growing.",
+          "Compare the next annual filing with the year ended " +
+            asOfDate +
+            " on the same reporting basis.",
+        ],
+        metrics: lender
+          ? [m.roe, m.profitYoy, m.debt]
+          : [m.marginYoy, m.conversion, m.leverage],
       },
     },
     disclaimer: DISCLAIMER,
@@ -230,22 +365,39 @@ function baselineContent(input: CaseStudyInput, m: Metrics, asOfDate: string): C
 
 function addCromptonResearch(content: CaseStudyContent) {
   const block = content.blocks;
-  block.coreThesis = { ...block.coreThesis,
-    summary: 'Crompton Greaves grew revenue by 2.9% in FY2026, but reported a loss after impairing its investment in Butterfly Gandhimathi. EBITDA margin also fell, from 11.5% to 10.2%.',
-    bullets: ['Measure the underlying operating trend with the reported EBITDA comparison. Use the annual results to reconcile that trend to the statutory loss and exceptional items.'],
-    sources: [cromptonResults] };
-  block.thesisBreakers = { ...block.thesisBreakers,
-    summary: 'Watch whether EBITDA margin recovers and whether Butterfly’s operating performance supports the remaining investment value.',
-    sources: [cromptonResults] };
+  block.coreThesis = {
+    ...block.coreThesis,
+    summary:
+      "Crompton Greaves grew revenue by 2.9% in FY2026, but reported a loss after impairing its investment in Butterfly Gandhimathi. EBITDA margin also fell, from 11.5% to 10.2%.",
+    bullets: [
+      "Measure the underlying operating trend with the reported EBITDA comparison. Use the annual results to reconcile that trend to the statutory loss and exceptional items.",
+    ],
+    sources: [cromptonResults],
+  };
+  block.thesisBreakers = {
+    ...block.thesisBreakers,
+    summary:
+      "Watch whether EBITDA margin recovers and whether Butterfly’s operating performance supports the remaining investment value.",
+    sources: [cromptonResults],
+  };
 }
 
-export function buildCaseStudyAnalysis(input: CaseStudyInput): { asOfDate: string; source: string; content: CaseStudyContent } {
+export function buildCaseStudyAnalysis(input: CaseStudyInput): {
+  asOfDate: string;
+  source: string;
+  content: CaseStudyContent;
+} {
   const facts = readFacts(input.annuals);
   const asOfDate = facts.latest.period_end;
   const metrics = financialMetrics(facts, input.accountingBasis);
   const content = baselineContent(input, metrics, asOfDate);
-  if (input.company.symbol === 'ABB' && asOfDate === ABB_PERIOD) addAbbResearch(content, input.accountingBasis);
-  if (input.company.symbol === 'CROMPTON' && asOfDate === CROMPTON_PERIOD && input.accountingBasis === 'CONSOLIDATED') {
+  if (input.company.symbol === "ABB" && asOfDate === ABB_PERIOD)
+    addAbbResearch(content, input.accountingBasis);
+  if (
+    input.company.symbol === "CROMPTON" &&
+    asOfDate === CROMPTON_PERIOD &&
+    input.accountingBasis === "CONSOLIDATED"
+  ) {
     addCromptonResearch(content);
   }
   addIssuerResearch(content, input.company.symbol, asOfDate);

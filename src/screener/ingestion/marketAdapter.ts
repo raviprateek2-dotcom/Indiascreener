@@ -1,8 +1,8 @@
-import { boundedFetch } from './boundedFetch.js';
-import zlib from 'zlib';
-import { pool, refreshMaterializedView } from '../db/pool.js';
-import { cache } from '../cache/redis.js';
-import { ExactDecimal } from '../domain/decimal.js';
+import { boundedFetch } from "./boundedFetch.js";
+import zlib from "zlib";
+import { pool, refreshMaterializedView } from "../db/pool.js";
+import { cache } from "../cache/redis.js";
+import { ExactDecimal } from "../domain/decimal.js";
 
 export interface MarketTick {
   symbol: string;
@@ -18,22 +18,40 @@ export interface MarketTick {
 
 // Reject missing and malformed numeric data instead of coercing blanks/null to zero.
 function finiteNumber(value: unknown): number {
-  if (typeof value !== 'number' && (typeof value !== 'string' || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value.trim()))) return NaN;
+  if (
+    typeof value !== "number" &&
+    (typeof value !== "string" ||
+      !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value.trim()))
+  )
+    return NaN;
   return Number(value);
 }
 
 export function hasExactCandle(tick: MarketTick): boolean {
-  const { exactOpen: o, exactHigh: h, exactLow: l, exactClose: c, volume } = tick;
-  return o !== undefined && h !== undefined && l !== undefined && c !== undefined
-    && [o, h, l, c].every(n => Number.isFinite(n) && n > 0)
-    && h >= Math.max(o, c) && l <= Math.min(o, c)
-    && Number.isSafeInteger(volume) && volume >= 0;
+  const {
+    exactOpen: o,
+    exactHigh: h,
+    exactLow: l,
+    exactClose: c,
+    volume,
+  } = tick;
+  return (
+    o !== undefined &&
+    h !== undefined &&
+    l !== undefined &&
+    c !== undefined &&
+    [o, h, l, c].every((n) => Number.isFinite(n) && n > 0) &&
+    h >= Math.max(o, c) &&
+    l <= Math.min(o, c) &&
+    Number.isSafeInteger(volume) &&
+    volume >= 0
+  );
 }
 
 export interface FundamentalStatementInput {
   symbol: string;
-  statementType: 'annual' | 'quarterly';
-  reportingType: 'consolidated' | 'standalone';
+  statementType: "annual" | "quarterly";
+  reportingType: "consolidated" | "standalone";
   fiscalYear: number;
   periodEnd: string; // YYYY-MM-DD
   periodName: string;
@@ -50,7 +68,7 @@ export interface FundamentalStatementInput {
 
 export interface CorporateActionInput {
   symbol: string;
-  actionType: 'SPLIT' | 'BONUS' | 'RIGHTS' | 'DIVIDEND';
+  actionType: "SPLIT" | "BONUS" | "RIGHTS" | "DIVIDEND";
   exDate: string;
   adjustmentFactor: string;
   description: string;
@@ -66,14 +84,14 @@ export interface MarketDataAdapter {
  * Deterministic local fallback adapter used when external licensed market data API keys are absent.
  */
 export class LocalDeterministicAdapter implements MarketDataAdapter {
-  readonly name = 'LOCAL_DETERMINISTIC_FIXTURE';
+  readonly name = "LOCAL_DETERMINISTIC_FIXTURE";
 
   isConfigured(): boolean {
     return true;
   }
 
   async fetchDailyTicks(symbols: string[]): Promise<MarketTick[]> {
-    const today = new Date().toISOString().split('T')[0];
+    const today = new Date().toISOString().split("T")[0];
     return symbols.map((symbol, idx) => {
       const seed = (symbol.charCodeAt(0) + idx) % 11;
       const delta = Number(((seed - 5) * 0.25).toFixed(2));
@@ -92,7 +110,7 @@ export class LocalDeterministicAdapter implements MarketDataAdapter {
  * Structured CSV/JSON feed adapter with strict runtime schema validation.
  */
 export class CsvJsonFeedAdapter implements MarketDataAdapter {
-  readonly name = 'LICENSED_CSV_JSON_FEED';
+  readonly name = "LICENSED_CSV_JSON_FEED";
 
   constructor(private readonly rawRecords: unknown[]) {}
 
@@ -101,11 +119,12 @@ export class CsvJsonFeedAdapter implements MarketDataAdapter {
   }
 
   static validateTick(item: unknown): MarketTick {
-    if (!item || typeof item !== 'object') {
-      throw new Error('Invalid tick record: expected object');
+    if (!item || typeof item !== "object") {
+      throw new Error("Invalid tick record: expected object");
     }
     const rec = item as Record<string, unknown>;
-    const symbol = typeof rec.symbol === 'string' ? rec.symbol.trim().toUpperCase() : '';
+    const symbol =
+      typeof rec.symbol === "string" ? rec.symbol.trim().toUpperCase() : "";
     if (!/^[A-Z0-9._-]{1,20}$/.test(symbol)) {
       throw new Error(`Invalid ticker symbol: '${String(rec.symbol)}'`);
     }
@@ -126,13 +145,18 @@ export class CsvJsonFeedAdapter implements MarketDataAdapter {
       priceDeltaPercent: delta,
       volume,
       deliveryPercent: delivery,
-      tradeDate: typeof rec.tradeDate === 'string' ? rec.tradeDate.trim() : undefined,
+      tradeDate:
+        typeof rec.tradeDate === "string" ? rec.tradeDate.trim() : undefined,
       exactOpen: finiteNumber(rec.exactOpen),
       exactHigh: finiteNumber(rec.exactHigh),
       exactLow: finiteNumber(rec.exactLow),
       exactClose: finiteNumber(rec.exactClose),
     };
-    if (!tick.tradeDate || !/^\d{4}-\d{2}-\d{2}$/.test(tick.tradeDate) || !hasExactCandle(tick)) {
+    if (
+      !tick.tradeDate ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(tick.tradeDate) ||
+      !hasExactCandle(tick)
+    ) {
       throw new Error(`Missing or invalid exact daily candle for ${symbol}`);
     }
     return tick;
@@ -156,9 +180,9 @@ export class CsvJsonFeedAdapter implements MarketDataAdapter {
  * Rejects missing credentials rather than manufacturing market data.
  */
 export class HttpProviderAdapter implements MarketDataAdapter {
-  readonly name = 'EXTERNAL_HTTP_MARKET_FEED';
-  private readonly apiUrl = process.env.MARKET_DATA_API_URL || '';
-  private readonly apiKey = process.env.MARKET_DATA_API_KEY || '';
+  readonly name = "EXTERNAL_HTTP_MARKET_FEED";
+  private readonly apiUrl = process.env.MARKET_DATA_API_URL || "";
+  private readonly apiKey = process.env.MARKET_DATA_API_KEY || "";
 
   isConfigured(): boolean {
     return Boolean(this.apiUrl && this.apiKey);
@@ -166,12 +190,12 @@ export class HttpProviderAdapter implements MarketDataAdapter {
 
   async fetchDailyTicks(symbols: string[]): Promise<MarketTick[]> {
     if (!this.isConfigured()) {
-      throw new Error('HTTP market provider credentials are not configured');
+      throw new Error("HTTP market provider credentials are not configured");
     }
     const res = await boundedFetch(this.apiUrl, {
-      method: 'POST',
+      method: "POST",
       headers: {
-        'Content-Type': 'application/json',
+        "Content-Type": "application/json",
         Authorization: `Bearer ${this.apiKey}`,
       },
       body: JSON.stringify({ symbols }),
@@ -188,68 +212,103 @@ export class HttpProviderAdapter implements MarketDataAdapter {
 export function extractCsvFromZipBuffer(zipBuf: Buffer): string {
   const maxArchive = 32 * 1024 * 1024;
   const maxCsv = 64 * 1024 * 1024;
-  if (zipBuf.length > maxArchive || zipBuf.length < 22) throw new Error('Invalid or oversized archive');
+  if (zipBuf.length > maxArchive || zipBuf.length < 22)
+    throw new Error("Invalid or oversized archive");
   // Locate End of Central Directory (0x06054b50) to support data-descriptor ZIPs cleanly
   let eocdOffset = -1;
-  for (let i = zipBuf.length - 22; i >= Math.max(0, zipBuf.length - 65557); i--) {
+  for (
+    let i = zipBuf.length - 22;
+    i >= Math.max(0, zipBuf.length - 65557);
+    i--
+  ) {
     if (zipBuf.readUInt32LE(i) === 0x06054b50) {
       eocdOffset = i;
       break;
     }
   }
-  if (eocdOffset === -1) throw new Error('Invalid ZIP archive: EOCD not found');
+  if (eocdOffset === -1) throw new Error("Invalid ZIP archive: EOCD not found");
 
   const cdOffset = zipBuf.readUInt32LE(eocdOffset + 16);
-  if (cdOffset + 46 > eocdOffset || zipBuf.readUInt32LE(cdOffset) !== 0x02014b50) {
-    throw new Error('Invalid ZIP central directory header');
+  if (
+    cdOffset + 46 > eocdOffset ||
+    zipBuf.readUInt32LE(cdOffset) !== 0x02014b50
+  ) {
+    throw new Error("Invalid ZIP central directory header");
   }
   const method = zipBuf.readUInt16LE(cdOffset + 10);
   const compSize = zipBuf.readUInt32LE(cdOffset + 20);
   const uncompSize = zipBuf.readUInt32LE(cdOffset + 24);
   const localOffset = zipBuf.readUInt32LE(cdOffset + 42);
-  if (![0, 8].includes(method) || compSize > maxArchive || uncompSize > maxCsv ||
-      localOffset + 30 > cdOffset || zipBuf.readUInt32LE(localOffset) !== 0x04034b50) {
-    throw new Error('Unsupported or oversized ZIP entry');
+  if (
+    ![0, 8].includes(method) ||
+    compSize > maxArchive ||
+    uncompSize > maxCsv ||
+    localOffset + 30 > cdOffset ||
+    zipBuf.readUInt32LE(localOffset) !== 0x04034b50
+  ) {
+    throw new Error("Unsupported or oversized ZIP entry");
   }
   const nameLen = zipBuf.readUInt16LE(localOffset + 26);
   const extraLen = zipBuf.readUInt16LE(localOffset + 28);
   const dataStart = localOffset + 30 + nameLen + extraLen;
-  if (dataStart + compSize > cdOffset) throw new Error('ZIP entry exceeds archive data bounds');
+  if (dataStart + compSize > cdOffset)
+    throw new Error("ZIP entry exceeds archive data bounds");
   const compressed = zipBuf.subarray(dataStart, dataStart + compSize);
-  const raw = method === 0 ? compressed : zlib.inflateRawSync(compressed, { maxOutputLength: maxCsv });
-  if (raw.length !== uncompSize || raw.length > maxCsv) throw new Error('ZIP entry size mismatch');
-  return raw.toString('utf-8');
+  const raw =
+    method === 0
+      ? compressed
+      : zlib.inflateRawSync(compressed, { maxOutputLength: maxCsv });
+  if (raw.length !== uncompSize || raw.length > maxCsv)
+    throw new Error("ZIP entry size mismatch");
+  return raw.toString("utf-8");
 }
 
 export function parseUdiffBhavcopyCsv(
   csvText: string,
   wanted: Set<string>,
-  allowedSeries: Set<string> | null
+  allowedSeries: Set<string> | null,
 ): MarketTick[] {
   const lines = csvText.split(/\r?\n/).filter((l) => l.trim().length > 0);
-  if (lines.length === 0) throw new Error('Empty UDiFF Bhavcopy archive');
-  const headers = lines[0]!.replace(/^\uFEFF/, '').split(',').map((h) => h.trim());
+  if (lines.length === 0) throw new Error("Empty UDiFF Bhavcopy archive");
+  const headers = lines[0]!
+    .replace(/^\uFEFF/, "")
+    .split(",")
+    .map((h) => h.trim());
   const idx = (name: string) => headers.indexOf(name);
-  const iSym = idx('TckrSymb');
-  const iSrs = idx('SctySrs');
-  const iOpen = idx('OpnPric');
-  const iHigh = idx('HghPric');
-  const iLow = idx('LwPric');
-  const iClose = idx('ClsPric');
-  const iPrev = idx('PrvsClsgPric');
-  const iVol = idx('TtlTradgVol');
-  const iDate = idx('TradDt');
+  const iSym = idx("TckrSymb");
+  const iSrs = idx("SctySrs");
+  const iOpen = idx("OpnPric");
+  const iHigh = idx("HghPric");
+  const iLow = idx("LwPric");
+  const iClose = idx("ClsPric");
+  const iPrev = idx("PrvsClsgPric");
+  const iVol = idx("TtlTradgVol");
+  const iDate = idx("TradDt");
 
-  const required = ['TckrSymb', 'OpnPric', 'HghPric', 'LwPric', 'ClsPric', 'TtlTradgVol', 'TradDt', ...(allowedSeries ? ['SctySrs'] : [])];
-  const missing = required.filter(name => headers.filter(h => h === name).length !== 1);
-  if (missing.length > 0) throw new Error(`Invalid UDiFF Bhavcopy schema: missing or duplicate required columns: ${missing.join(', ')}`);
+  const required = [
+    "TckrSymb",
+    "OpnPric",
+    "HghPric",
+    "LwPric",
+    "ClsPric",
+    "TtlTradgVol",
+    "TradDt",
+    ...(allowedSeries ? ["SctySrs"] : []),
+  ];
+  const missing = required.filter(
+    (name) => headers.filter((h) => h === name).length !== 1,
+  );
+  if (missing.length > 0)
+    throw new Error(
+      `Invalid UDiFF Bhavcopy schema: missing or duplicate required columns: ${missing.join(", ")}`,
+    );
 
   const ticks: MarketTick[] = [];
   for (let r = 1; r < lines.length; r++) {
-    const cols = lines[r]!.split(',');
-    const series = (cols[iSrs] || '').trim().toUpperCase();
+    const cols = lines[r]!.split(",");
+    const series = (cols[iSrs] || "").trim().toUpperCase();
     if (allowedSeries && !allowedSeries.has(series)) continue;
-    const symbol = (cols[iSym] || '').trim().toUpperCase();
+    const symbol = (cols[iSym] || "").trim().toUpperCase();
     if (!symbol || (wanted.size > 0 && !wanted.has(symbol))) continue;
     const close = finiteNumber(cols[iClose]);
     const prev = finiteNumber(cols[iPrev]);
@@ -259,7 +318,7 @@ export function parseUdiffBhavcopyCsv(
       priceDeltaPercent: Math.round(delta * 100) / 100,
       volume: finiteNumber(cols[iVol]),
       deliveryPercent: 0,
-      tradeDate: (cols[iDate] || '').trim(),
+      tradeDate: (cols[iDate] || "").trim(),
       exactClose: close,
       exactOpen: finiteNumber(cols[iOpen]),
       exactHigh: finiteNumber(cols[iHigh]),
@@ -278,7 +337,7 @@ export function parseUdiffBhavcopyCsv(
  * Live NSE + BSE UDiFF Bhavcopy adapter fetching official EOD archives.
  */
 export class NseBhavcopyAdapter implements MarketDataAdapter {
-  readonly name = 'NSE_BHAVCOPY';
+  readonly name = "NSE_BHAVCOPY";
 
   isConfigured(): boolean {
     return true;
@@ -291,13 +350,14 @@ export class NseBhavcopyAdapter implements MarketDataAdapter {
 
     for (let lookback = 0; lookback <= 4; lookback++) {
       const d = new Date(nowIst.getTime() - lookback * 86400 * 1000);
-      const ymd = d.toISOString().slice(0, 10).replace(/-/g, '');
+      const ymd = d.toISOString().slice(0, 10).replace(/-/g, "");
       const url = `https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_${ymd}_F_0000.csv.zip`;
       const res = await boundedFetch(url, {
         headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-          Accept: '*/*',
-          Referer: 'https://www.nseindia.com/all-reports',
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+          Accept: "*/*",
+          Referer: "https://www.nseindia.com/all-reports",
         },
         signal: AbortSignal.timeout(12_000),
       });
@@ -309,10 +369,14 @@ export class NseBhavcopyAdapter implements MarketDataAdapter {
     }
 
     if (!nseCsv) {
-      throw new Error('Unable to fetch recent NSE UDiFF Bhavcopy archive');
+      throw new Error("Unable to fetch recent NSE UDiFF Bhavcopy archive");
     }
 
-    const nseTicks = parseUdiffBhavcopyCsv(nseCsv, wanted, new Set(['EQ', 'BE', 'BZ', 'SM', 'ST', 'BL']));
+    const nseTicks = parseUdiffBhavcopyCsv(
+      nseCsv,
+      wanted,
+      new Set(["EQ", "BE", "BZ", "SM", "ST", "BL"]),
+    );
     const matched = new Set(nseTicks.map((t) => t.symbol));
     const missing = new Set([...wanted].filter((s) => !matched.has(s)));
 
@@ -320,20 +384,23 @@ export class NseBhavcopyAdapter implements MarketDataAdapter {
       try {
         for (let lookback = 0; lookback <= 4; lookback++) {
           const d = new Date(nowIst.getTime() - lookback * 86400 * 1000);
-          const ymd = d.toISOString().slice(0, 10).replace(/-/g, '');
+          const ymd = d.toISOString().slice(0, 10).replace(/-/g, "");
           const bseUrl = `https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_${ymd}_F_0000.CSV`;
           const bseRes = await boundedFetch(bseUrl, {
             headers: {
-              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-              Accept: '*/*',
-              Referer: 'https://www.bseindia.com/',
+              "User-Agent":
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+              Accept: "*/*",
+              Referer: "https://www.bseindia.com/",
             },
             signal: AbortSignal.timeout(12_000),
           });
           if (bseRes.ok) {
-            const contentType = (bseRes.headers.get('content-type') || '').toLowerCase();
+            const contentType = (
+              bseRes.headers.get("content-type") || ""
+            ).toLowerCase();
             const bseCsv = await bseRes.text();
-            if (contentType.includes('text/html') || /^\s*</.test(bseCsv)) {
+            if (contentType.includes("text/html") || /^\s*</.test(bseCsv)) {
               continue;
             }
             const bseTicks = parseUdiffBhavcopyCsv(bseCsv, missing, null);
@@ -345,9 +412,12 @@ export class NseBhavcopyAdapter implements MarketDataAdapter {
           }
         }
       } catch (err) {
-        if (err instanceof Error && err.message.includes('UDiFF Bhavcopy')) throw err;
+        if (err instanceof Error && err.message.includes("UDiFF Bhavcopy"))
+          throw err;
         // A network failure leaves missing symbols; sync reports incomplete coverage.
-        console.warn('[MarketDataAdapter]: BSE fallback failed; coverage incomplete.');
+        console.warn(
+          "[MarketDataAdapter]: BSE fallback failed; coverage incomplete.",
+        );
       }
     }
 
@@ -356,16 +426,23 @@ export class NseBhavcopyAdapter implements MarketDataAdapter {
 }
 
 export function getActiveMarketDataAdapter(): MarketDataAdapter {
-  const provider = (process.env.MARKET_DATA_PROVIDER || '').toLowerCase();
-  if (provider === 'http') {
+  const provider = (process.env.MARKET_DATA_PROVIDER || "").toLowerCase();
+  if (provider === "http") {
     const httpAdapter = new HttpProviderAdapter();
     if (httpAdapter.isConfigured()) {
       return httpAdapter;
     }
-    console.warn('[MarketDataAdapter]: MARKET_DATA_PROVIDER=http requested without credentials; using NSE Bhavcopy.');
+    console.warn(
+      "[MarketDataAdapter]: MARKET_DATA_PROVIDER=http requested without credentials; using NSE Bhavcopy.",
+    );
     return new NseBhavcopyAdapter();
   }
-  if (provider === 'nse' || (!provider && !process.env.VITEST && (process.env.VERCEL === '1' || process.env.NODE_ENV === 'production'))) {
+  if (
+    provider === "nse" ||
+    (!provider &&
+      !process.env.VITEST &&
+      (process.env.VERCEL === "1" || process.env.NODE_ENV === "production"))
+  ) {
     return new NseBhavcopyAdapter();
   }
   return new LocalDeterministicAdapter();
@@ -377,10 +454,13 @@ export function getActiveMarketDataAdapter(): MarketDataAdapter {
  */
 export async function upsertFundamentalsWithProvenance(
   input: FundamentalStatementInput,
-  options: { refreshMv?: boolean } = {}
+  options: { refreshMv?: boolean } = {},
 ): Promise<{ companyId: number; periodEnd: string; isRestated: boolean }> {
   const symbol = input.symbol.trim().toUpperCase();
-  const compRes = await pool.query<{ id: number }>(`SELECT id FROM companies WHERE symbol = $1`, [symbol]);
+  const compRes = await pool.query<{ id: number }>(
+    `SELECT id FROM companies WHERE symbol = $1`,
+    [symbol],
+  );
   const company = compRes.rows[0];
   if (!company) {
     throw new Error(`Cannot ingest fundamentals: unknown symbol '${symbol}'`);
@@ -431,7 +511,7 @@ export async function upsertFundamentalsWithProvenance(
       eps,
       input.source,
       isRestated,
-    ]
+    ],
   );
 
   await cache.invalidateCompany(symbol);
@@ -445,28 +525,45 @@ export async function upsertFundamentalsWithProvenance(
 /**
  * Idempotently records a corporate action (SPLIT / BONUS / RIGHTS / DIVIDEND).
  */
-export async function upsertCorporateAction(action: CorporateActionInput): Promise<void> {
+export async function upsertCorporateAction(
+  action: CorporateActionInput,
+): Promise<void> {
   const symbol = action.symbol.trim().toUpperCase();
-  const compRes = await pool.query<{ id: number }>(`SELECT id FROM companies WHERE symbol = $1`, [symbol]);
+  const compRes = await pool.query<{ id: number }>(
+    `SELECT id FROM companies WHERE symbol = $1`,
+    [symbol],
+  );
   const company = compRes.rows[0];
   if (!company) {
-    throw new Error(`Cannot ingest corporate action: unknown symbol '${symbol}'`);
+    throw new Error(
+      `Cannot ingest corporate action: unknown symbol '${symbol}'`,
+    );
   }
 
   const existing = await pool.query(
     `SELECT id FROM corporate_actions WHERE company_id = $1 AND action_type = $2 AND ex_date = $3`,
-    [company.id, action.actionType, action.exDate]
+    [company.id, action.actionType, action.exDate],
   );
   if (existing.rows.length > 0) {
     await pool.query(
       `UPDATE corporate_actions SET adjustment_factor = $1, description = $2 WHERE id = $3`,
-      [ExactDecimal.from(action.adjustmentFactor).toFixed(6), action.description, existing.rows[0].id]
+      [
+        ExactDecimal.from(action.adjustmentFactor).toFixed(6),
+        action.description,
+        existing.rows[0].id,
+      ],
     );
   } else {
     await pool.query(
       `INSERT INTO corporate_actions (company_id, action_type, ex_date, adjustment_factor, description)
        VALUES ($1, $2, $3, $4, $5)`,
-      [company.id, action.actionType, action.exDate, ExactDecimal.from(action.adjustmentFactor).toFixed(6), action.description]
+      [
+        company.id,
+        action.actionType,
+        action.exDate,
+        ExactDecimal.from(action.adjustmentFactor).toFixed(6),
+        action.description,
+      ],
     );
   }
   await cache.invalidateCompany(symbol);

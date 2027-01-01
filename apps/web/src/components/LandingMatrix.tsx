@@ -1,9 +1,9 @@
-'use client';
+"use client";
 
-import { useEffect, useRef, useState } from 'react';
-import styles from './LandingMatrix.module.css';
+import { useEffect, useRef, useState } from "react";
+import styles from "./LandingMatrix.module.css";
 
-const SYMBOLS = '00112233445566778899%+−×÷=₹<>[]{}∑Δ';
+const SYMBOLS = "00112233445566778899%+−×÷=₹<>[]{}∑Δ";
 const FRAME_INTERVAL = 1000 / 30;
 
 let prngState = 0x5f3759df;
@@ -23,10 +23,10 @@ export function LandingMatrix() {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const context = canvas?.getContext('2d');
+    const context = canvas?.getContext("2d");
     if (!canvas || !context) return;
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let width = 0;
     let height = 0;
     let lineHeight = 0;
@@ -34,7 +34,13 @@ export function LandingMatrix() {
     let lastFrame: number | undefined;
     let manuallyPaused = false;
 
-    type Stream = { x: number; y: number; speed: number; age: number; glyphs: string[] };
+    type Stream = {
+      x: number;
+      y: number;
+      speed: number;
+      age: number;
+      glyphs: string[];
+    };
     let streams: Stream[] = [];
 
     const draw = (elapsed: number) => {
@@ -72,17 +78,24 @@ export function LandingMatrix() {
       const fontSize = width < 640 ? 13 : 15;
       const columnWidth = Math.max(width < 640 ? 22 : 28, width / 100);
       lineHeight = fontSize * 1.4;
-      context.font = "500 " + fontSize + "px 'JetBrains Mono', ui-monospace, monospace";
-      context.textBaseline = 'middle';
-      context.textAlign = 'center';
-      context.fillStyle = '#2dd4aa';
-      streams = Array.from({ length: Math.ceil(width / columnWidth) }, (_, column) => ({
-        x: (column + 0.3 + nextUnit() * 0.4) * columnWidth,
-        y: nextUnit() * (height + lineHeight * 10),
-        speed: 34 + nextUnit() * 63,
-        age: nextUnit() * 0.16,
-        glyphs: Array.from({ length: 7 + Math.floor(nextUnit() * 13) }, randomSymbol),
-      }));
+      context.font =
+        "500 " + fontSize + "px 'JetBrains Mono', ui-monospace, monospace";
+      context.textBaseline = "middle";
+      context.textAlign = "center";
+      context.fillStyle = "#2dd4aa";
+      streams = Array.from(
+        { length: Math.ceil(width / columnWidth) },
+        (_, column) => ({
+          x: (column + 0.3 + nextUnit() * 0.4) * columnWidth,
+          y: nextUnit() * (height + lineHeight * 10),
+          speed: 34 + nextUnit() * 63,
+          age: nextUnit() * 0.16,
+          glyphs: Array.from(
+            { length: 7 + Math.floor(nextUnit() * 13) },
+            randomSymbol,
+          ),
+        }),
+      );
       draw(0);
     };
 
@@ -109,17 +122,17 @@ export function LandingMatrix() {
       syncPlayback();
     };
 
-    window.addEventListener('resize', resize);
-    document.addEventListener('visibilitychange', syncPlayback);
-    reducedMotion.addEventListener('change', syncPlayback);
+    window.addEventListener("resize", resize);
+    document.addEventListener("visibilitychange", syncPlayback);
+    reducedMotion.addEventListener("change", syncPlayback);
     resize();
     syncPlayback();
 
     return () => {
       window.cancelAnimationFrame(frame);
-      window.removeEventListener('resize', resize);
-      document.removeEventListener('visibilitychange', syncPlayback);
-      reducedMotion.removeEventListener('change', syncPlayback);
+      window.removeEventListener("resize", resize);
+      document.removeEventListener("visibilitychange", syncPlayback);
+      reducedMotion.removeEventListener("change", syncPlayback);
       updatePlayback.current = null;
     };
   }, []);
@@ -135,7 +148,7 @@ export function LandingMatrix() {
           setPaused(!paused);
         }}
       >
-        {paused ? 'Play background' : 'Pause background'}
+        {paused ? "Play background" : "Pause background"}
       </button>
     </>
   );

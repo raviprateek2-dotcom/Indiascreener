@@ -1,15 +1,15 @@
-import { describe, expect, it } from 'vitest';
-import { compileFormulaToSQL } from '../../src/screener/formula/compiler.js';
+import { describe, expect, it } from "vitest";
+import { compileFormulaToSQL } from "../../src/screener/formula/compiler.js";
 import {
   HNI_COUNTER_GUIDANCE,
   PRIMARY_SCREEN_FILTERS,
   SCREENER_4Q_PROFILES,
   calculatePositionSizing,
   evaluateScreenerRowSafety,
-} from '../../src/screener/domain/screener4q.js';
+} from "../../src/screener/domain/screener4q.js";
 
-describe('4-Question Screener Profiles & Guardrails', () => {
-  it('maps every audience profile to 2-3 questions and valid compilable AST formulas', () => {
+describe("4-Question Screener Profiles & Guardrails", () => {
+  it("maps every audience profile to 2-3 questions and valid compilable AST formulas", () => {
     expect(SCREENER_4Q_PROFILES.length).toBe(4);
     for (const profile of SCREENER_4Q_PROFILES) {
       expect(profile.questionsAnswered.length).toBeGreaterThanOrEqual(2);
@@ -17,14 +17,19 @@ describe('4-Question Screener Profiles & Guardrails', () => {
       expect(profile.exitRules.length).toBeGreaterThan(0);
       const filters = PRIMARY_SCREEN_FILTERS[profile.id];
       expect(filters).toHaveLength(4);
-      for (const filter of filters) expect(() => compileFormulaToSQL('(' + profile.defaultFormula + ') AND (' + filter.clause + ')')).not.toThrow();
+      for (const filter of filters)
+        expect(() =>
+          compileFormulaToSQL(
+            "(" + profile.defaultFormula + ") AND (" + filter.clause + ")",
+          ),
+        ).not.toThrow();
       const compiled = compileFormulaToSQL(profile.defaultFormula);
-      expect(compiled.sql).toContain('FROM mv_company_ttm_ratios');
+      expect(compiled.sql).toContain("FROM mv_company_ttm_ratios");
     }
-    expect(HNI_COUNTER_GUIDANCE.stance).toContain('Out of Scope');
+    expect(HNI_COUNTER_GUIDANCE.stance).toContain("Out of Scope");
   });
 
-  it('computes bounded position sizing and respects max position caps', () => {
+  it("computes bounded position sizing and respects max position caps", () => {
     const res = calculatePositionSizing({
       portfolioValueInr: 1_000_000,
       riskPct: 1,
@@ -43,7 +48,7 @@ describe('4-Question Screener Profiles & Guardrails', () => {
     expect(res.perTrancheInr).toBe(16_667);
   });
 
-  it('handles zero portfolio and edge-case P/E and lender rows safely', () => {
+  it("handles zero portfolio and edge-case P/E and lender rows safely", () => {
     const zeroRes = calculatePositionSizing({
       portfolioValueInr: 0,
       riskPct: 1,
@@ -53,14 +58,22 @@ describe('4-Question Screener Profiles & Guardrails', () => {
     expect(zeroRes.recommendedAllocationInr).toBe(0);
     expect(zeroRes.estimatedShares).toBeNull();
 
-    const negPe = evaluateScreenerRowSafety({ pe_ratio: -12.4, roce: 18.2, sector: 'Information Technology' });
+    const negPe = evaluateScreenerRowSafety({
+      pe_ratio: -12.4,
+      roce: 18.2,
+      sector: "Information Technology",
+    });
     expect(negPe.isNegativeOrNullPe).toBe(true);
-    expect(negPe.peDisplay).toBe('N/M');
-    expect(negPe.roceDisplay).toBe('18.2%');
+    expect(negPe.peDisplay).toBe("N/M");
+    expect(negPe.roceDisplay).toBe("18.2%");
 
-    const lender = evaluateScreenerRowSafety({ pe_ratio: 16.5, roce: 12.1, sector: 'Financial Services' });
+    const lender = evaluateScreenerRowSafety({
+      pe_ratio: 16.5,
+      roce: 12.1,
+      sector: "Financial Services",
+    });
     expect(lender.isLender).toBe(true);
-    expect(lender.peDisplay).toBe('16.50');
-    expect(lender.roceDisplay).toBe('n/m');
+    expect(lender.peDisplay).toBe("16.50");
+    expect(lender.roceDisplay).toBe("n/m");
   });
 });

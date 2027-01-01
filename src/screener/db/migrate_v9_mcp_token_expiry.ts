@@ -1,5 +1,5 @@
-import { fileURLToPath } from 'node:url';
-import { pool } from './pool.js';
+import { fileURLToPath } from "node:url";
+import { pool } from "./pool.js";
 
 export async function migrateV9McpTokenExpiry(): Promise<void> {
   await pool.query(`
@@ -13,11 +13,13 @@ export async function migrateV9McpTokenExpiry(): Promise<void> {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   migrateV9McpTokenExpiry()
     .then(() => {
-      console.log('[Migration V9]: Applied mcp_tokens.expires_at column and index.');
+      console.log(
+        "[Migration V9]: Applied mcp_tokens.expires_at column and index.",
+      );
       process.exit(0);
     })
     .catch((err) => {
-      console.error('[Migration V9 Error]:', err);
+      console.error("[Migration V9 Error]:", err);
       process.exit(1);
     });
 }

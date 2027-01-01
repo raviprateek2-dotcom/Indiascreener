@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 const numStr = z.union([z.number(), z.string()]).nullable().optional();
 
@@ -7,23 +7,37 @@ const CaseStudyMetricSchema = z.object({
   value: z.union([z.number(), z.string()]).nullable(),
   unit: z.string(),
   asOfDate: z.string().nullable(),
-  accountingBasis: z.enum(['CONSOLIDATED', 'STANDALONE']),
-  fiscalBasis: z.enum(['FY', 'TTM', 'QTR', 'MULTI_YEAR']),
+  accountingBasis: z.enum(["CONSOLIDATED", "STANDALONE"]),
+  fiscalBasis: z.enum(["FY", "TTM", "QTR", "MULTI_YEAR"]),
   source: z.string(),
   tooltip: z.string().nullable().optional(),
 });
 
-const CaseStudyFigureSchema = z.discriminatedUnion('kind', [
+const CaseStudyFigureSchema = z.discriminatedUnion("kind", [
   z.object({
-    kind: z.literal('flow'), title: z.string().min(1), note: z.string().min(1),
-    entries: z.array(z.object({ label: z.string().min(1), detail: z.string().min(1) })).min(2).max(8),
+    kind: z.literal("flow"),
+    title: z.string().min(1),
+    note: z.string().min(1),
+    entries: z
+      .array(z.object({ label: z.string().min(1), detail: z.string().min(1) }))
+      .min(2)
+      .max(8),
   }),
   z.object({
-    kind: z.literal('bars'), title: z.string().min(1), note: z.string().min(1),
-    unit: z.enum(['INR_CR', '%']),
-    entries: z.array(z.object({
-      label: z.string().min(1), value: z.number().finite().nonnegative(), detail: z.string().min(1).optional(),
-    })).min(2).max(8),
+    kind: z.literal("bars"),
+    title: z.string().min(1),
+    note: z.string().min(1),
+    unit: z.enum(["INR_CR", "%"]),
+    entries: z
+      .array(
+        z.object({
+          label: z.string().min(1),
+          value: z.number().finite().nonnegative(),
+          detail: z.string().min(1).optional(),
+        }),
+      )
+      .min(2)
+      .max(8),
   }),
 ]);
 
@@ -36,18 +50,28 @@ const CaseStudyBlockSchema = z.object({
   bullets: z.array(z.string()),
   metrics: z.array(CaseStudyMetricSchema),
   figures: z.array(CaseStudyFigureSchema).max(4).optional(),
-  sources: z.array(z.object({ title: z.string(), url: z.string().url().startsWith('https://') })).optional(),
+  sources: z
+    .array(
+      z.object({
+        title: z.string(),
+        url: z.string().url().startsWith("https://"),
+      }),
+    )
+    .optional(),
 });
 
 const CaseStudySchema = z.object({
   symbol: z.string(),
   companyName: z.string(),
   asOfDate: z.string(),
-  accountingBasis: z.enum(['CONSOLIDATED', 'STANDALONE']),
+  accountingBasis: z.enum(["CONSOLIDATED", "STANDALONE"]),
   source: z.string(),
   content: z.object({
     analysisVersion: z.literal(2).optional(),
-    briefingThrough: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    briefingThrough: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
     executiveSnapshot: z.array(CaseStudyMetricSchema),
     blocks: z.object({
       coreThesis: CaseStudyBlockSchema,
@@ -63,10 +87,13 @@ const CaseStudySchema = z.object({
 
 export type CaseStudyMetric = z.infer<typeof CaseStudyMetricSchema>;
 
-export const CompanyCaseStudyResponseSchema = z.discriminatedUnion('published', [
-  z.object({ published: z.literal(true), caseStudy: CaseStudySchema }),
-  z.object({ published: z.literal(false), caseStudy: z.null() }),
-]);
+export const CompanyCaseStudyResponseSchema = z.discriminatedUnion(
+  "published",
+  [
+    z.object({ published: z.literal(true), caseStudy: CaseStudySchema }),
+    z.object({ published: z.literal(false), caseStudy: z.null() }),
+  ],
+);
 
 export const DatasetEntrySchema = z.object({
   source: z.string(),
@@ -105,49 +132,61 @@ export const StatusResponseSchema = z.object({
   generated_at: z.string(),
   data_as_of: z.string().nullable().optional(),
   overall_status: z.string(),
-  dimensions: z.object({
-    freshness: z.string(),
-    coverage: z.string(),
-    jobs: z.string(),
-  }).optional(),
+  dimensions: z
+    .object({
+      freshness: z.string(),
+      coverage: z.string(),
+      jobs: z.string(),
+    })
+    .optional(),
   monitoringStartedAt: z.string().nullable().optional(),
-  needsAttention: z.array(z.object({
-    id: z.string(),
-    datasetKey: z.string(),
-    dimension: z.string(),
-    severity: z.string(),
-    title: z.string(),
-    asOfDate: z.string().nullable(),
-    impact: z.string(),
-    actionLabel: z.string(),
-    actionHref: z.string(),
-  })).optional(),
+  needsAttention: z
+    .array(
+      z.object({
+        id: z.string(),
+        datasetKey: z.string(),
+        dimension: z.string(),
+        severity: z.string(),
+        title: z.string(),
+        asOfDate: z.string().nullable(),
+        impact: z.string(),
+        actionLabel: z.string(),
+        actionHref: z.string(),
+      }),
+    )
+    .optional(),
   datasetsList: z.array(RichDatasetSchema).optional(),
-  jobs: z.array(z.object({
-    name: z.string(),
-    label: z.string(),
-    cron: z.string(),
-    timeIst: z.string(),
-    fn: z.string(),
-    scope: z.string(),
-    nextExpectedRunAt: z.string(),
-    lastObservedRun: z.object({
-      executionId: z.string(),
-      triggerType: z.string(),
-      scheduledFor: z.string(),
-      startedAt: z.string(),
-      finishedAt: z.string().nullable(),
-      durationMs: z.number().nullable(),
-      outcome: z.string(),
-      summary: z.string().nullable(),
-      feedOutcomes: z.record(z.string(), z.string()),
-    }).nullable(),
-    lastSuccessAt: z.string().nullable(),
-    missedRunDetected: z.boolean(),
-    missedRunAt: z.string().nullable().optional(),
-    unfinishedRun: z.boolean().optional(),
-    state: z.string(),
-  })).optional(),
+  jobs: z
+    .array(
+      z.object({
+        name: z.string(),
+        label: z.string(),
+        cron: z.string(),
+        timeIst: z.string(),
+        fn: z.string(),
+        scope: z.string(),
+        nextExpectedRunAt: z.string(),
+        lastObservedRun: z
+          .object({
+            executionId: z.string(),
+            triggerType: z.string(),
+            scheduledFor: z.string(),
+            startedAt: z.string(),
+            finishedAt: z.string().nullable(),
+            durationMs: z.number().nullable(),
+            outcome: z.string(),
+            summary: z.string().nullable(),
+            feedOutcomes: z.record(z.string(), z.string()),
+          })
+          .nullable(),
+        lastSuccessAt: z.string().nullable(),
+        missedRunDetected: z.boolean(),
+        missedRunAt: z.string().nullable().optional(),
+        unfinishedRun: z.boolean().optional(),
+        state: z.string(),
+      }),
+    )
+    .optional(),
   datasets: z.record(z.string(), DatasetEntrySchema),
 });
 
@@ -161,14 +200,16 @@ export const CompanySearchItemSchema = z.object({
 });
 
 export const MarketIndicesResponseSchema = z.object({
-  indices: z.array(z.object({
-    symbol: z.string(),
-    name: z.string(),
-    value: z.number(),
-    change: z.number(),
-    percentChange: z.number(),
-    status: z.string(),
-  })),
+  indices: z.array(
+    z.object({
+      symbol: z.string(),
+      name: z.string(),
+      value: z.number(),
+      change: z.number(),
+      percentChange: z.number(),
+      status: z.string(),
+    }),
+  ),
   marketOverview: z.object({
     totalListedTracked: z.number(),
     totalMarketCapCr: z.number(),
@@ -250,60 +291,101 @@ export const CompanyDetailResponseSchema = z.object({
     data_source: z.string().nullable().optional(),
     as_of: z.string().nullable().optional(),
   }),
-  sectorProfile: z.object({
-    isFinancialSector: z.boolean(),
-    lenderNote: z.string().nullable().optional(),
-  }).optional(),
+  sectorProfile: z
+    .object({
+      isFinancialSector: z.boolean(),
+      lenderNote: z.string().nullable().optional(),
+    })
+    .optional(),
   ttmRatios: z.record(z.string(), z.any()).optional().default({}),
   annualStatements: z.array(z.record(z.string(), z.any())).default([]),
   quarterlyStatements: z.array(z.record(z.string(), z.any())).default([]),
-  cashFlowPeriods: z.array(z.object({
-    period_start: z.string(),
-    period_end: z.string(),
-    cf_operating: z.string().nullable(),
-    cf_investing: z.string().nullable(),
-    cf_financing: z.string().nullable(),
-    cf_net: z.string().nullable(),
-    reporting_standard: z.string(),
-    source_url: z.string().url(),
-  })).default([]),
-  shareholding: z.array(z.object({
-    quarter_end: z.string(),
-    public_holding: numStr,
-    public_total_holding: numStr,
-    public_non_institutional_holding: numStr,
-    promoter_holding: numStr,
-    promoter_pledged: numStr,
-    fii_holding: numStr,
-    dii_holding: numStr,
-    government_holding: numStr,
-    public_ownership_conflict: z.boolean().optional(),
-    ownership_evidence: z.record(z.string(), z.object({
-      holding_percent: z.union([z.number(), z.string()]), period_end: z.string(),
-      security_isin: z.string().min(1), source: z.enum(['NSE_SHP_MASTER','ISSUER_SHP_XBRL','NSE_SHP_XBRL']),
-      source_url: z.string().url(), source_sha256: z.string().regex(/^[a-f0-9]{64}$/),
-      digest_kind: z.enum(['SERIALIZED_SOURCE_ROW','ORIGINAL_DOCUMENT']),
-    }).passthrough()).optional(),
-    legacy_reported: z.object({basis:z.literal('UNVERIFIED_LEGACY')}).passthrough().optional(),
-  }).passthrough()).default([]),
-  corporateActions: z.array(z.record(z.string(), z.any())).optional().default([]),
+  cashFlowPeriods: z
+    .array(
+      z.object({
+        period_start: z.string(),
+        period_end: z.string(),
+        cf_operating: z.string().nullable(),
+        cf_investing: z.string().nullable(),
+        cf_financing: z.string().nullable(),
+        cf_net: z.string().nullable(),
+        reporting_standard: z.string(),
+        source_url: z.string().url(),
+      }),
+    )
+    .default([]),
+  shareholding: z
+    .array(
+      z
+        .object({
+          quarter_end: z.string(),
+          public_holding: numStr,
+          public_total_holding: numStr,
+          public_non_institutional_holding: numStr,
+          promoter_holding: numStr,
+          promoter_pledged: numStr,
+          fii_holding: numStr,
+          dii_holding: numStr,
+          government_holding: numStr,
+          public_ownership_conflict: z.boolean().optional(),
+          ownership_evidence: z
+            .record(
+              z.string(),
+              z
+                .object({
+                  holding_percent: z.union([z.number(), z.string()]),
+                  period_end: z.string(),
+                  security_isin: z.string().min(1),
+                  source: z.enum([
+                    "NSE_SHP_MASTER",
+                    "ISSUER_SHP_XBRL",
+                    "NSE_SHP_XBRL",
+                  ]),
+                  source_url: z.string().url(),
+                  source_sha256: z.string().regex(/^[a-f0-9]{64}$/),
+                  digest_kind: z.enum([
+                    "SERIALIZED_SOURCE_ROW",
+                    "ORIGINAL_DOCUMENT",
+                  ]),
+                })
+                .passthrough(),
+            )
+            .optional(),
+          legacy_reported: z
+            .object({ basis: z.literal("UNVERIFIED_LEGACY") })
+            .passthrough()
+            .optional(),
+        })
+        .passthrough(),
+    )
+    .default([]),
+  corporateActions: z
+    .array(z.record(z.string(), z.any()))
+    .optional()
+    .default([]),
   documents: z.array(z.record(z.string(), z.any())).default([]),
   peers: z.array(z.record(z.string(), z.any())).default([]),
-  prosAndCons: z.object({
-    pros: z.array(z.string()).default([]),
-    cons: z.array(z.string()).default([]),
-  }).optional(),
-  priceHistory: z.array(z.object({
-    date: z.string(),
-    open: numStr,
-    high: numStr,
-    low: numStr,
-    close: numStr,
-    volume: numStr,
-    delivery_volume: numStr,
-    delivery_percentage: numStr,
-    pe_ratio: numStr,
-  })).default([]),
+  prosAndCons: z
+    .object({
+      pros: z.array(z.string()).default([]),
+      cons: z.array(z.string()).default([]),
+    })
+    .optional(),
+  priceHistory: z
+    .array(
+      z.object({
+        date: z.string(),
+        open: numStr,
+        high: numStr,
+        low: numStr,
+        close: numStr,
+        volume: numStr,
+        delivery_volume: numStr,
+        delivery_percentage: numStr,
+        pe_ratio: numStr,
+      }),
+    )
+    .default([]),
   forensicScorecard: z.record(z.string(), z.any()).optional(),
   reverseDcf: z.record(z.string(), z.any()).optional(),
   analystConsensus: z.record(z.string(), z.any()).nullable().optional(),

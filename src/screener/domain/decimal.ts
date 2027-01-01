@@ -1,4 +1,4 @@
-import { Decimal } from 'decimal.js';
+import { Decimal } from "decimal.js";
 
 // Configure high precision arithmetic (30 significant digits, ROUND_HALF_UP)
 Decimal.set({ precision: 30, rounding: Decimal.ROUND_HALF_UP });
@@ -11,30 +11,35 @@ export class ExactDecimal {
       this.val = value.val;
     } else if (value instanceof Decimal) {
       this.val = value;
-    } else if (typeof value === 'number') {
+    } else if (typeof value === "number") {
       this.val = new Decimal(value.toString());
     } else {
-      this.val = new Decimal(value || '0');
+      this.val = new Decimal(value || "0");
     }
   }
 
-  static from(value: number | string | Decimal | ExactDecimal | null | undefined): ExactDecimal {
-    if (value === null || value === undefined) return new ExactDecimal('0');
+  static from(
+    value: number | string | Decimal | ExactDecimal | null | undefined,
+  ): ExactDecimal {
+    if (value === null || value === undefined) return new ExactDecimal("0");
     return new ExactDecimal(value);
   }
 
   plus(other: ExactDecimal | string | number): ExactDecimal {
-    const o = other instanceof ExactDecimal ? other.val : new Decimal(other.toString());
+    const o =
+      other instanceof ExactDecimal ? other.val : new Decimal(other.toString());
     return new ExactDecimal(this.val.plus(o));
   }
 
   minus(other: ExactDecimal | string | number): ExactDecimal {
-    const o = other instanceof ExactDecimal ? other.val : new Decimal(other.toString());
+    const o =
+      other instanceof ExactDecimal ? other.val : new Decimal(other.toString());
     return new ExactDecimal(this.val.minus(o));
   }
 
   times(other: ExactDecimal | string | number): ExactDecimal {
-    const o = other instanceof ExactDecimal ? other.val : new Decimal(other.toString());
+    const o =
+      other instanceof ExactDecimal ? other.val : new Decimal(other.toString());
     return new ExactDecimal(this.val.times(o));
   }
 
@@ -42,7 +47,10 @@ export class ExactDecimal {
    * Safe division: returns null if denominator is zero
    */
   divOrNull(denominator: ExactDecimal | string | number): ExactDecimal | null {
-    const den = denominator instanceof ExactDecimal ? denominator.val : new Decimal(denominator.toString());
+    const den =
+      denominator instanceof ExactDecimal
+        ? denominator.val
+        : new Decimal(denominator.toString());
     if (den.isZero()) {
       return null;
     }
@@ -56,10 +64,16 @@ export class ExactDecimal {
   static safePercentage(
     numerator: ExactDecimal | string | number,
     denominator: ExactDecimal | string | number,
-    requirePositiveDenominator = true
+    requirePositiveDenominator = true,
   ): ExactDecimal | null {
-    const num = numerator instanceof ExactDecimal ? numerator.val : new Decimal(numerator.toString());
-    const den = denominator instanceof ExactDecimal ? denominator.val : new Decimal(denominator.toString());
+    const num =
+      numerator instanceof ExactDecimal
+        ? numerator.val
+        : new Decimal(numerator.toString());
+    const den =
+      denominator instanceof ExactDecimal
+        ? denominator.val
+        : new Decimal(denominator.toString());
 
     if (den.isZero()) return null;
     if (requirePositiveDenominator && den.isNegative()) return null;
@@ -75,12 +89,24 @@ export class ExactDecimal {
   static safeCAGR(
     startVal: ExactDecimal | string | number,
     endVal: ExactDecimal | string | number,
-    years: number
+    years: number,
   ): ExactDecimal | null {
-    const s = startVal instanceof ExactDecimal ? startVal.val : new Decimal(startVal.toString());
-    const e = endVal instanceof ExactDecimal ? endVal.val : new Decimal(endVal.toString());
+    const s =
+      startVal instanceof ExactDecimal
+        ? startVal.val
+        : new Decimal(startVal.toString());
+    const e =
+      endVal instanceof ExactDecimal
+        ? endVal.val
+        : new Decimal(endVal.toString());
 
-    if (years <= 0 || s.isZero() || s.isNegative() || e.isZero() || e.isNegative()) {
+    if (
+      years <= 0 ||
+      s.isZero() ||
+      s.isNegative() ||
+      e.isZero() ||
+      e.isNegative()
+    ) {
       return null;
     }
 
@@ -104,27 +130,33 @@ export class ExactDecimal {
   }
 
   gt(other: ExactDecimal | string | number): boolean {
-    const o = other instanceof ExactDecimal ? other.val : new Decimal(other.toString());
+    const o =
+      other instanceof ExactDecimal ? other.val : new Decimal(other.toString());
     return this.val.gt(o);
   }
 
   lt(other: ExactDecimal | string | number): boolean {
-    const o = other instanceof ExactDecimal ? other.val : new Decimal(other.toString());
+    const o =
+      other instanceof ExactDecimal ? other.val : new Decimal(other.toString());
     return this.val.lt(o);
   }
 
   gte(other: ExactDecimal | string | number): boolean {
-    const o = other instanceof ExactDecimal ? other.val : new Decimal(other.toString());
+    const o =
+      other instanceof ExactDecimal ? other.val : new Decimal(other.toString());
     return this.val.gte(o);
   }
 
   equals(other: ExactDecimal | string | number): boolean {
-    const o = other instanceof ExactDecimal ? other.val : new Decimal(other.toString());
+    const o =
+      other instanceof ExactDecimal ? other.val : new Decimal(other.toString());
     return this.val.equals(o);
   }
 
   round(decimalPlaces = 2): ExactDecimal {
-    return new ExactDecimal(this.val.toDecimalPlaces(decimalPlaces, Decimal.ROUND_HALF_UP));
+    return new ExactDecimal(
+      this.val.toDecimalPlaces(decimalPlaces, Decimal.ROUND_HALF_UP),
+    );
   }
 
   toFixed(decimalPlaces = 2): string {

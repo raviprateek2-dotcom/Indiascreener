@@ -1,5 +1,5 @@
-export type StatementType = 'quarterly' | 'annual';
-export type ReportingType = 'consolidated' | 'standalone';
+export type StatementType = "quarterly" | "annual";
+export type ReportingType = "consolidated" | "standalone";
 
 export interface Company {
   id: number;
@@ -76,7 +76,7 @@ export interface FinancialStatementRow {
 export interface CorporateAction {
   id?: number;
   companyId: number;
-  actionType: 'SPLIT' | 'BONUS' | 'RIGHTS' | 'DIVIDEND';
+  actionType: "SPLIT" | "BONUS" | "RIGHTS" | "DIVIDEND";
   exDate: string;
   recordDate?: string;
   ratioNumerator: string;
@@ -114,7 +114,12 @@ export interface PricePoint {
 export interface DocumentFiling {
   id?: number;
   companyId: number;
-  category: 'ANNUAL_REPORT' | 'INVESTOR_PRESENTATION' | 'CONCALL_TRANSCRIPT' | 'CREDIT_RATING' | 'ANNOUNCEMENT';
+  category:
+    | "ANNUAL_REPORT"
+    | "INVESTOR_PRESENTATION"
+    | "CONCALL_TRANSCRIPT"
+    | "CREDIT_RATING"
+    | "ANNOUNCEMENT";
   title: string;
   date: string;
   url: string;

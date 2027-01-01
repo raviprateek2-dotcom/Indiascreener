@@ -1,12 +1,23 @@
-import { fileURLToPath } from 'url';
-import { pool, refreshMaterializedView } from '../db/pool.js';
-import { getPricePool } from '../db/pricePool.js';
-import { cache } from '../cache/redis.js';
-import { jobQueue } from '../worker/queue.js';
-import { runScheduledScreenAlerts } from '../worker/scheduledScreenAlerts.js';
-import { getActiveMarketDataAdapter, hasExactCandle, type MarketTick } from './marketAdapter.js';
-import { indiaMarketClock, marketSessionStatus } from './marketCalendar.js';
-import { syncBulkAndBlockDeals, syncCorporateActions, syncCorporateAnnouncements, syncFinancialResults, syncMarketIndicesAndFiiDii, syncShareholdingPatterns } from './exchangeFeeds.js';
+import { fileURLToPath } from "url";
+import { pool, refreshMaterializedView } from "../db/pool.js";
+import { getPricePool } from "../db/pricePool.js";
+import { cache } from "../cache/redis.js";
+import { jobQueue } from "../worker/queue.js";
+import { runScheduledScreenAlerts } from "../worker/scheduledScreenAlerts.js";
+import {
+  getActiveMarketDataAdapter,
+  hasExactCandle,
+  type MarketTick,
+} from "./marketAdapter.js";
+import { indiaMarketClock, marketSessionStatus } from "./marketCalendar.js";
+import {
+  syncBulkAndBlockDeals,
+  syncCorporateActions,
+  syncCorporateAnnouncements,
+  syncFinancialResults,
+  syncMarketIndicesAndFiiDii,
+  syncShareholdingPatterns,
+} from "./exchangeFeeds.js";
 
 export type { MarketTick };
 
@@ -22,31 +33,66 @@ interface CompanySyncRow {
 
 export async function runIngestionSync(
   ticks?: MarketTick[],
-  options: { batchSize?: number; now?: Date; scheduledExecutionId?: string } = {}
-): Promise<{ updatedCount: number; excludedCount: number; adapter: string; failedFeeds?: string[]; coverageIncomplete?: boolean; skippedReason?: 'NON_TRADING_DAY' | 'NO_VALID_TICKS' }> {
+  options: {
+    batchSize?: number;
+    now?: Date;
+    scheduledExecutionId?: string;
+  } = {},
+): Promise<{
+  updatedCount: number;
+  excludedCount: number;
+  adapter: string;
+  failedFeeds?: string[];
+  coverageIncomplete?: boolean;
+  skippedReason?: "NON_TRADING_DAY" | "NO_VALID_TICKS";
+}> {
   const adapter = getActiveMarketDataAdapter();
-  if (!ticks && adapter.name === 'LOCAL_DETERMINISTIC_FIXTURE' && (process.env.VERCEL === '1' || process.env.NODE_ENV === 'production')) {
-    console.log('[Ingestion Sync]: Skipping synthetic LOCAL_DETERMINISTIC_FIXTURE in production to preserve real NSE_BHAVCOPY prices.');
-    return { updatedCount: 0, excludedCount: 0, adapter: adapter.name, skippedReason: 'NO_VALID_TICKS' };
+  if (
+    !ticks &&
+    adapter.name === "LOCAL_DETERMINISTIC_FIXTURE" &&
+    (process.env.VERCEL === "1" || process.env.NODE_ENV === "production")
+  ) {
+    console.log(
+      "[Ingestion Sync]: Skipping synthetic LOCAL_DETERMINISTIC_FIXTURE in production to preserve real NSE_BHAVCOPY prices.",
+    );
+    return {
+      updatedCount: 0,
+      excludedCount: 0,
+      adapter: adapter.name,
+      skippedReason: "NO_VALID_TICKS",
+    };
   }
   const clock = indiaMarketClock(options.now);
   if (!ticks) {
     const session = marketSessionStatus(clock.date);
-    if (session === 'UNKNOWN') throw new Error(`Exchange calendar unavailable for ${clock.date}; market sync blocked.`);
-    if (session === 'NON_TRADING') {
-      console.log(`[Ingestion Sync]: Skipping sync on non-trading day ${clock.date} (${clock.weekday ?? 'holiday'}).`);
-      return { updatedCount: 0, excludedCount: 0, adapter: adapter.name, skippedReason: 'NON_TRADING_DAY' };
+    if (session === "UNKNOWN")
+      throw new Error(
+        `Exchange calendar unavailable for ${clock.date}; market sync blocked.`,
+      );
+    if (session === "NON_TRADING") {
+      console.log(
+        `[Ingestion Sync]: Skipping sync on non-trading day ${clock.date} (${clock.weekday ?? "holiday"}).`,
+      );
+      return {
+        updatedCount: 0,
+        excludedCount: 0,
+        adapter: adapter.name,
+        skippedReason: "NON_TRADING_DAY",
+      };
     }
   }
   const batchSize = Math.max(1, options.batchSize ?? DEFAULT_BATCH_SIZE);
-  console.log(`[Ingestion Sync]: Initiating batched sync via adapter '${adapter.name}'...`);
+  console.log(
+    `[Ingestion Sync]: Initiating batched sync via adapter '${adapter.name}'...`,
+  );
 
   const companiesRes = await pool.query<CompanySyncRow>(
-    `SELECT id, symbol, current_price, high_52w, low_52w FROM companies ORDER BY id ASC`
+    `SELECT id, symbol, current_price, high_52w, low_52w FROM companies ORDER BY id ASC`,
   );
   const allCompanies = companiesRes.rows;
-  const resolvedTicks = ticks ?? (await adapter.fetchDailyTicks(allCompanies.map((r) => r.symbol)));
-  const fixture = !ticks && adapter.name === 'LOCAL_DETERMINISTIC_FIXTURE';
+  const resolvedTicks =
+    ticks ?? (await adapter.fetchDailyTicks(allCompanies.map((r) => r.symbol)));
+  const fixture = !ticks && adapter.name === "LOCAL_DETERMINISTIC_FIXTURE";
   const tickMap = new Map<string, MarketTick>();
   const duplicates = new Set<string>();
   for (const tick of resolvedTicks) {
@@ -89,45 +135,79 @@ export async function runIngestionSync(
         excludedCount++;
         continue;
       }
-      if (tradeDate > clock.date || marketSessionStatus(tradeDate) !== 'TRADING' || (!fixture && !hasExactCandle(tick))) {
+      if (
+        tradeDate > clock.date ||
+        marketSessionStatus(tradeDate) !== "TRADING" ||
+        (!fixture && !hasExactCandle(tick))
+      ) {
         excludedCount++;
         continue;
       }
 
       const curPrice = parseFloat(c.current_price);
-      const rawClose = tick.exactClose !== undefined
-        ? tick.exactClose
-        : (Number.isFinite(curPrice) && curPrice > 0 && Number.isFinite(tick.priceDeltaPercent)
-          ? curPrice * (1 + tick.priceDeltaPercent / 100)
-          : NaN);
+      const rawClose =
+        tick.exactClose !== undefined
+          ? tick.exactClose
+          : Number.isFinite(curPrice) &&
+              curPrice > 0 &&
+              Number.isFinite(tick.priceDeltaPercent)
+            ? curPrice * (1 + tick.priceDeltaPercent / 100)
+            : NaN;
       const newPrice = Math.round(rawClose * 100) / 100;
       if (!Number.isFinite(newPrice) || newPrice <= 0) {
         excludedCount++;
         continue;
       }
 
-      const rawOpen = tick.exactOpen !== undefined && Number.isFinite(tick.exactOpen) && tick.exactOpen > 0
-        ? tick.exactOpen
-        : newPrice;
+      const rawOpen =
+        tick.exactOpen !== undefined &&
+        Number.isFinite(tick.exactOpen) &&
+        tick.exactOpen > 0
+          ? tick.exactOpen
+          : newPrice;
       const openPrice = Math.round(rawOpen * 100) / 100;
-      const rawHigh = tick.exactHigh !== undefined && Number.isFinite(tick.exactHigh) && tick.exactHigh > 0
-        ? tick.exactHigh
-        : newPrice;
-      const rawLow = tick.exactLow !== undefined && Number.isFinite(tick.exactLow) && tick.exactLow > 0
-        ? tick.exactLow
-        : newPrice;
-      const candleHigh = Math.round(Math.max(openPrice, newPrice, rawHigh) * 100) / 100;
-      const candleLow = Math.round(Math.min(openPrice, newPrice, rawLow) * 100) / 100;
+      const rawHigh =
+        tick.exactHigh !== undefined &&
+        Number.isFinite(tick.exactHigh) &&
+        tick.exactHigh > 0
+          ? tick.exactHigh
+          : newPrice;
+      const rawLow =
+        tick.exactLow !== undefined &&
+        Number.isFinite(tick.exactLow) &&
+        tick.exactLow > 0
+          ? tick.exactLow
+          : newPrice;
+      const candleHigh =
+        Math.round(Math.max(openPrice, newPrice, rawHigh) * 100) / 100;
+      const candleLow =
+        Math.round(Math.min(openPrice, newPrice, rawLow) * 100) / 100;
 
-      const volume = Number.isFinite(tick.volume) && tick.volume >= 0 ? Math.round(tick.volume) : 0;
-      const hasDelivery = Number.isFinite(tick.deliveryPercent) && tick.deliveryPercent > 0 && tick.deliveryPercent <= 100;
-      const delPercent = hasDelivery ? Math.round(tick.deliveryPercent * 100) / 100 : null;
-      const delVol = hasDelivery ? Math.round(volume * (tick.deliveryPercent / 100)) : null;
+      const volume =
+        Number.isFinite(tick.volume) && tick.volume >= 0
+          ? Math.round(tick.volume)
+          : 0;
+      const hasDelivery =
+        Number.isFinite(tick.deliveryPercent) &&
+        tick.deliveryPercent > 0 &&
+        tick.deliveryPercent <= 100;
+      const delPercent = hasDelivery
+        ? Math.round(tick.deliveryPercent * 100) / 100
+        : null;
+      const delVol = hasDelivery
+        ? Math.round(volume * (tick.deliveryPercent / 100))
+        : null;
 
       const prevHigh52 = parseFloat(c.high_52w);
       const prevLow52 = parseFloat(c.low_52w);
-      const newHigh = Number.isFinite(prevHigh52) && prevHigh52 > 0 ? Math.max(prevHigh52, candleHigh) : candleHigh;
-      const newLow = Number.isFinite(prevLow52) && prevLow52 > 0 ? Math.min(prevLow52, candleLow) : candleLow;
+      const newHigh =
+        Number.isFinite(prevHigh52) && prevHigh52 > 0
+          ? Math.max(prevHigh52, candleHigh)
+          : candleHigh;
+      const newLow =
+        Number.isFinite(prevLow52) && prevLow52 > 0
+          ? Math.min(prevLow52, candleLow)
+          : candleLow;
 
       observedTradeDates.add(tradeDate);
       if (!latestTradeDate || tradeDate > latestTradeDate) {
@@ -163,7 +243,7 @@ export async function runIngestionSync(
     // Atomic transaction for master + primary price_history pool (F10)
     const masterClient = await pool.connect();
     try {
-      await masterClient.query('BEGIN');
+      await masterClient.query("BEGIN");
       await masterClient.query(
         `UPDATE companies AS c
          SET current_price = u.current_price,
@@ -179,7 +259,7 @@ export async function runIngestionSync(
          FROM UNNEST($1::int[], $2::numeric[], $3::numeric[], $4::numeric[], $5::date[])
            AS u(id, current_price, high_52w, low_52w, as_of)
          WHERE c.id = u.id AND (c.as_of IS NULL OR c.as_of <= u.as_of)`,
-        [ids, newPrices, newHighs, newLows, tradeDates, adapter.name]
+        [ids, newPrices, newHighs, newLows, tradeDates, adapter.name],
       );
 
       const primaryIndices = byPool.get(pool);
@@ -226,9 +306,9 @@ export async function runIngestionSync(
           [primaryIds],
         );
       }
-      await masterClient.query('COMMIT');
+      await masterClient.query("COMMIT");
     } catch (err) {
-      await masterClient.query('ROLLBACK').catch(() => {});
+      await masterClient.query("ROLLBACK").catch(() => {});
       throw err;
     } finally {
       masterClient.release();
@@ -268,11 +348,20 @@ export async function runIngestionSync(
   }
 
   if (updatedCount === 0 || !latestTradeDate) {
-    console.warn(`[Ingestion Sync]: Zero valid trading-day ticks written (excluded=${excludedCount}); skipping MV refresh and FRESH stamp.`);
-    return { updatedCount: 0, excludedCount, adapter: adapter.name, skippedReason: 'NO_VALID_TICKS' };
+    console.warn(
+      `[Ingestion Sync]: Zero valid trading-day ticks written (excluded=${excludedCount}); skipping MV refresh and FRESH stamp.`,
+    );
+    return {
+      updatedCount: 0,
+      excludedCount,
+      adapter: adapter.name,
+      skippedReason: "NO_VALID_TICKS",
+    };
   }
 
-  console.log('[Ingestion Sync]: Refreshing mv_company_ttm_ratios materialized view...');
+  console.log(
+    "[Ingestion Sync]: Refreshing mv_company_ttm_ratios materialized view...",
+  );
   await refreshMaterializedView();
 
   const failedFeeds: string[] = [];
@@ -280,15 +369,22 @@ export async function runIngestionSync(
     try {
       await runScheduledScreenAlerts(options.scheduledExecutionId);
     } catch {
-      failedFeeds.push('screen_alert_worker');
+      failedFeeds.push("screen_alert_worker");
     }
   } else {
-    console.log('[Ingestion Sync]: Enqueuing screen alert evaluations...');
-    jobQueue.enqueue('EVALUATE_SCREEN_ALERTS', {});
+    console.log("[Ingestion Sync]: Enqueuing screen alert evaluations...");
+    jobQueue.enqueue("EVALUATE_SCREEN_ALERTS", {});
   }
 
-  if (!ticks && adapter.name === 'NSE_BHAVCOPY') {
-    const feedNames = ['bulk_deals', 'announcements', 'shareholding', 'financials', 'indices', 'corp_actions'] as const;
+  if (!ticks && adapter.name === "NSE_BHAVCOPY") {
+    const feedNames = [
+      "bulk_deals",
+      "announcements",
+      "shareholding",
+      "financials",
+      "indices",
+      "corp_actions",
+    ] as const;
     const settled = await Promise.allSettled([
       syncBulkAndBlockDeals(),
       syncCorporateAnnouncements(),
@@ -299,27 +395,37 @@ export async function runIngestionSync(
     ]);
     const [dealsRes, annsRes, shpRes, finRes, idxRes, caRes] = settled;
     settled.forEach((r, idx) => {
-      if (r.status === 'rejected') failedFeeds.push(feedNames[idx]!);
+      if (r.status === "rejected") failedFeeds.push(feedNames[idx]!);
     });
-    if (shpRes.status === 'fulfilled' && shpRes.value.excluded > 0) failedFeeds.push('shareholding:partial');
-    if (finRes.status === 'fulfilled' && finRes.value.incomplete) failedFeeds.push('financials:partial');
-    if (idxRes.status === 'fulfilled' && idxRes.value.incomplete) failedFeeds.push('indices:partial');
+    if (shpRes.status === "fulfilled" && shpRes.value.excluded > 0)
+      failedFeeds.push("shareholding:partial");
+    if (finRes.status === "fulfilled" && finRes.value.incomplete)
+      failedFeeds.push("financials:partial");
+    if (idxRes.status === "fulfilled" && idxRes.value.incomplete)
+      failedFeeds.push("indices:partial");
     console.log(
-      `[Ingestion Sync]: Live feeds synced (bulk_deals=${dealsRes.status === 'fulfilled' ? dealsRes.value.inserted : 'err'}, announcements=${annsRes.status === 'fulfilled' ? annsRes.value.inserted : 'err'}, shareholding=${shpRes.status === 'fulfilled' ? shpRes.value.updated : 'err'}, financials=${finRes.status === 'fulfilled' ? finRes.value.updated : 'err'}, indices=${idxRes.status === 'fulfilled' ? idxRes.value.updated : 'err'}, corp_actions=${caRes.status === 'fulfilled' ? caRes.value.inserted : 'err'}).`
+      `[Ingestion Sync]: Live feeds synced (bulk_deals=${dealsRes.status === "fulfilled" ? dealsRes.value.inserted : "err"}, announcements=${annsRes.status === "fulfilled" ? annsRes.value.inserted : "err"}, shareholding=${shpRes.status === "fulfilled" ? shpRes.value.updated : "err"}, financials=${finRes.status === "fulfilled" ? finRes.value.updated : "err"}, indices=${idxRes.status === "fulfilled" ? idxRes.value.updated : "err"}, corp_actions=${caRes.status === "fulfilled" ? caRes.value.inserted : "err"}).`,
     );
-    if (finRes.status === 'fulfilled' && finRes.value.updated > 0) {
+    if (finRes.status === "fulfilled" && finRes.value.updated > 0) {
       await refreshMaterializedView();
     }
   }
 
-  const coverageIncomplete = excludedCount > 0 || observedTradeDates.size !== 1 || latestTradeDate !== clock.date;
+  const coverageIncomplete =
+    excludedCount > 0 ||
+    observedTradeDates.size !== 1 ||
+    latestTradeDate !== clock.date;
   const incomplete = coverageIncomplete || failedFeeds.length > 0;
   // Preserve the prior whole-dataset freshness date when a run lacks coverage.
   // Record the exact observed date range and exclusions, and do not swallow provenance failures.
   const provenance = await pool.connect();
   try {
-    await provenance.query('BEGIN');
-    const details = JSON.stringify({ observedTradeDates: [...observedTradeDates].sort(), excludedCount, failedFeeds });
+    await provenance.query("BEGIN");
+    const details = JSON.stringify({
+      observedTradeDates: [...observedTradeDates].sort(),
+      excludedCount,
+      failedFeeds,
+    });
     if (!incomplete) {
       await provenance.query(
         `INSERT INTO dataset_freshness (dataset_key, source, as_of, last_updated, status, row_count, details)
@@ -328,31 +434,53 @@ export async function runIngestionSync(
            source = EXCLUDED.source, as_of = EXCLUDED.as_of, last_updated = CURRENT_TIMESTAMP,
            status = EXCLUDED.status, row_count = EXCLUDED.row_count, details = EXCLUDED.details
          WHERE dataset_freshness.as_of <= EXCLUDED.as_of`,
-        [adapter.name, latestTradeDate, updatedCount, details]
+        [adapter.name, latestTradeDate, updatedCount, details],
       );
     }
     await provenance.query(
       `INSERT INTO ingestion_runs (run_date, stage, status, source, row_count, message, metadata)
        VALUES ($1::date, 'PUBLISH', $2, $3, $4, $5, $6::jsonb)`,
-      [clock.date, incomplete ? 'PARTIAL' : 'SUCCESS', adapter.name, updatedCount,
-        `Batched market sync completed (excluded=${excludedCount})`, details]
+      [
+        clock.date,
+        incomplete ? "PARTIAL" : "SUCCESS",
+        adapter.name,
+        updatedCount,
+        `Batched market sync completed (excluded=${excludedCount})`,
+        details,
+      ],
     );
-    await provenance.query('COMMIT');
+    await provenance.query("COMMIT");
   } catch (err) {
-    await provenance.query('ROLLBACK').catch(() => {});
+    await provenance.query("ROLLBACK").catch(() => {});
     throw err;
   } finally {
     provenance.release();
   }
-  console.log(`[Ingestion Sync]: ${incomplete ? 'Partially synchronized' : 'Successfully synchronized'} ${updatedCount} companies (excluded=${excludedCount}, failedFeeds=${failedFeeds.length}).`);
-  return { updatedCount, excludedCount, adapter: adapter.name, coverageIncomplete, ...(failedFeeds.length > 0 ? { failedFeeds } : {}) };
+  console.log(
+    `[Ingestion Sync]: ${incomplete ? "Partially synchronized" : "Successfully synchronized"} ${updatedCount} companies (excluded=${excludedCount}, failedFeeds=${failedFeeds.length}).`,
+  );
+  return {
+    updatedCount,
+    excludedCount,
+    adapter: adapter.name,
+    coverageIncomplete,
+    ...(failedFeeds.length > 0 ? { failedFeeds } : {}),
+  };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   runIngestionSync()
-    .then(result => process.exit(result.coverageIncomplete || result.failedFeeds?.length || result.skippedReason === 'NO_VALID_TICKS' ? 1 : 0))
+    .then((result) =>
+      process.exit(
+        result.coverageIncomplete ||
+          result.failedFeeds?.length ||
+          result.skippedReason === "NO_VALID_TICKS"
+          ? 1
+          : 0,
+      ),
+    )
     .catch((err) => {
-      console.error('[Ingestion Sync Error]:', err);
+      console.error("[Ingestion Sync Error]:", err);
       process.exit(1);
     });
 }

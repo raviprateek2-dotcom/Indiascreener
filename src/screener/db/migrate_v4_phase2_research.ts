@@ -1,5 +1,5 @@
-import { fileURLToPath } from 'node:url';
-import { pool } from './pool.js';
+import { fileURLToPath } from "node:url";
+import { pool } from "./pool.js";
 
 export async function runV4Phase2Migration(): Promise<void> {
   await pool.query(`
@@ -66,11 +66,11 @@ export async function runV4Phase2Migration(): Promise<void> {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   runV4Phase2Migration()
     .then(() => {
-      console.log('[Migration V4]: Phase 2 tables applied successfully.');
+      console.log("[Migration V4]: Phase 2 tables applied successfully.");
       process.exit(0);
     })
     .catch((err) => {
-      console.error('[Migration V4 Error]:', err);
+      console.error("[Migration V4 Error]:", err);
       process.exit(1);
     });
 }

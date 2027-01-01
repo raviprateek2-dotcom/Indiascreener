@@ -11,13 +11,18 @@ export interface QuoteObservation {
 }
 
 export function hasObservedPrice(quote?: QuoteObservation | null): boolean {
-  return Boolean(quote && quote.available !== false && typeof quote.price === 'number'
-    && Number.isFinite(quote.price) && quote.price > 0);
+  return Boolean(
+    quote &&
+    quote.available !== false &&
+    typeof quote.price === "number" &&
+    Number.isFinite(quote.price) &&
+    quote.price > 0,
+  );
 }
 
 export function quoteObservationLabel(quote?: QuoteObservation | null): string {
-  if (!hasObservedPrice(quote)) return 'Quote unavailable';
-  const date = quote?.asOfDate || 'date unreported';
-  if (quote?.source === 'DB EOD Fallback') return `EOD · ${date}`;
+  if (!hasObservedPrice(quote)) return "Quote unavailable";
+  const date = quote?.asOfDate || "date unreported";
+  if (quote?.source === "DB EOD Fallback") return `EOD · ${date}`;
   return `Provider quote · ${date}`;
 }

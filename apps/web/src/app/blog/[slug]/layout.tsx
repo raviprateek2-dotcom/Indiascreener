@@ -1,6 +1,6 @@
-import type { Metadata } from 'next';
-import React from 'react';
-import { RESEARCH_ARTICLES } from '@/content/articles';
+import type { Metadata } from "next";
+import React from "react";
+import { RESEARCH_ARTICLES } from "@/content/articles";
 
 export async function generateMetadata({
   params,
@@ -21,10 +21,15 @@ export async function generateMetadata({
   }
   return {
     title: `Research Pulse: ${slug} | Indiscreener`,
-    description: 'Daily NSE/BSE market mood, breadth, and pictorial equity research playbooks.',
+    description:
+      "Daily NSE/BSE market mood, breadth, and pictorial equity research playbooks.",
   };
 }
 
-export default function BlogSlugLayout({ children }: { children: React.ReactNode }) {
+export default function BlogSlugLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return children;
 }

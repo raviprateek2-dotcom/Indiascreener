@@ -1,24 +1,34 @@
-import { boundedFetch } from './boundedFetch.js';
-import { inflateRawSync } from 'node:zlib';
-import { pool } from '../db/pool.js';
-import { computeBlackScholesGreeks } from '../application/derivativesAndCommodities.js';
+import { boundedFetch } from "./boundedFetch.js";
+import { inflateRawSync } from "node:zlib";
+import { pool } from "../db/pool.js";
+import { computeBlackScholesGreeks } from "../application/derivativesAndCommodities.js";
 
-const ARCHIVE_HEADERS = { 'User-Agent': 'Mozilla/5.0' };
+const ARCHIVE_HEADERS = { "User-Agent": "Mozilla/5.0" };
 const MONTHS_UPPER: Record<string, string> = {
-  JAN: '01', FEB: '02', MAR: '03', APR: '04', MAY: '05', JUN: '06',
-  JUL: '07', AUG: '08', SEP: '09', OCT: '10', NOV: '11', DEC: '12',
+  JAN: "01",
+  FEB: "02",
+  MAR: "03",
+  APR: "04",
+  MAY: "05",
+  JUN: "06",
+  JUL: "07",
+  AUG: "08",
+  SEP: "09",
+  OCT: "10",
+  NOV: "11",
+  DEC: "12",
 };
 
 function parseCsvLine(line: string): string[] {
   const cols: string[] = [];
-  let cur = '';
+  let cur = "";
   let inQuotes = false;
   for (let i = 0; i < line.length; i++) {
     const ch = line[i]!;
     if (ch === '"') inQuotes = !inQuotes;
-    else if (ch === ',' && !inQuotes) {
+    else if (ch === "," && !inQuotes) {
       cols.push(cur.trim());
-      cur = '';
+      cur = "";
     } else {
       cur += ch;
     }
@@ -37,15 +47,27 @@ function unzipFirstFileText(buf: Buffer): string | null {
   const nameLen = buf.readUInt16LE(26);
   const extraLen = buf.readUInt16LE(28);
   const dataStart = 30 + nameLen + extraLen;
-  const slice = compressedSize > 0 ? buf.subarray(dataStart, dataStart + compressedSize) : buf.subarray(dataStart);
-  if (method === 0) return slice.toString('utf8');
-  if (method === 8) return inflateRawSync(slice).toString('utf8');
+  const slice =
+    compressedSize > 0
+      ? buf.subarray(dataStart, dataStart + compressedSize)
+      : buf.subarray(dataStart);
+  if (method === 0) return slice.toString("utf8");
+  if (method === 8) return inflateRawSync(slice).toString("utf8");
   return null;
 }
 
-function solveImpliedVolPct(spot: number, strike: number, tYears: number, marketPrice: number, optionType: 'CE' | 'PE'): number | null {
+function solveImpliedVolPct(
+  spot: number,
+  strike: number,
+  tYears: number,
+  marketPrice: number,
+  optionType: "CE" | "PE",
+): number | null {
   if (spot <= 0 || strike <= 0 || tYears <= 0 || marketPrice <= 0) return null;
-  const intrinsic = Math.max(0, optionType === 'CE' ? spot - strike : strike - spot);
+  const intrinsic = Math.max(
+    0,
+    optionType === "CE" ? spot - strike : strike - spot,
+  );
   if (marketPrice <= intrinsic + 0.05) return null;
   const r = 0.065;
   let lo = 0.02;
@@ -54,17 +76,23 @@ function solveImpliedVolPct(spot: number, strike: number, tYears: number, market
   const normCdf = (x: number): number => {
     const t = 1 / (1 + 0.2316419 * Math.abs(x));
     const d = 0.3989423 * Math.exp((-x * x) / 2);
-    const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+    const p =
+      d *
+      t *
+      (0.3193815 +
+        t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
     return x > 0 ? 1 - p : p;
   };
   for (let i = 0; i < 28; i++) {
     iv = (lo + hi) / 2;
     const sqrtT = Math.sqrt(tYears);
-    const d1 = (Math.log(spot / strike) + (r + 0.5 * iv * iv) * tYears) / (iv * sqrtT);
+    const d1 =
+      (Math.log(spot / strike) + (r + 0.5 * iv * iv) * tYears) / (iv * sqrtT);
     const d2 = d1 - iv * sqrtT;
-    const price = optionType === 'CE'
-      ? spot * normCdf(d1) - strike * Math.exp(-r * tYears) * normCdf(d2)
-      : strike * Math.exp(-r * tYears) * normCdf(-d2) - spot * normCdf(-d1);
+    const price =
+      optionType === "CE"
+        ? spot * normCdf(d1) - strike * Math.exp(-r * tYears) * normCdf(d2)
+        : strike * Math.exp(-r * tYears) * normCdf(-d2) - spot * normCdf(-d1);
     if (price > marketPrice) hi = iv;
     else lo = iv;
   }
@@ -74,32 +102,45 @@ function solveImpliedVolPct(spot: number, strike: number, tYears: number, market
 /**
  * Syncs latest NSE index valuations (P/E, P/B, Div Yield) for key indices from NSE archives.
  */
-export async function syncIndexValuationSnapshot(): Promise<{ upserted: number }> {
-  const TARGETS = new Set(['NIFTY 50', 'NIFTY BANK', 'NIFTY IT', 'NIFTY NEXT 50', 'NIFTY MIDCAP 100', 'NIFTY SMALLCAP 100']);
+export async function syncIndexValuationSnapshot(): Promise<{
+  upserted: number;
+}> {
+  const TARGETS = new Set([
+    "NIFTY 50",
+    "NIFTY BANK",
+    "NIFTY IT",
+    "NIFTY NEXT 50",
+    "NIFTY MIDCAP 100",
+    "NIFTY SMALLCAP 100",
+  ]);
   const now = new Date();
   for (let back = 0; back < 5; back++) {
     const dt = new Date(now.getTime() - back * 86400000);
-    const dd = String(dt.getUTCDate()).padStart(2, '0');
-    const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getUTCDate()).padStart(2, "0");
+    const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
     const yyyy = dt.getUTCFullYear();
-    const res = await boundedFetch(`https://nsearchives.nseindia.com/content/indices/ind_close_all_${dd}${mm}${yyyy}.csv`, {
-      headers: ARCHIVE_HEADERS,
-      signal: AbortSignal.timeout(8000),
-    });
+    const res = await boundedFetch(
+      `https://nsearchives.nseindia.com/content/indices/ind_close_all_${dd}${mm}${yyyy}.csv`,
+      {
+        headers: ARCHIVE_HEADERS,
+        signal: AbortSignal.timeout(8000),
+      },
+    );
     if (!res.ok) continue;
     const text = await res.text();
-    if (!text.includes('Index Name')) continue;
+    if (!text.includes("Index Name")) continue;
     const lines = text.split(/\r?\n/).filter(Boolean);
     let upserted = 0;
     for (let i = 1; i < lines.length; i++) {
       const c = parseCsvLine(lines[i]!);
       if (c.length < 13) continue;
-      const idxName = (c[0] || '').trim().toUpperCase();
+      const idxName = (c[0] || "").trim().toUpperCase();
       if (!TARGETS.has(idxName)) continue;
-      const dm = (c[1] || '').trim().match(/^(\d{2})-(\d{2})-(\d{4})$/);
+      const dm = (c[1] || "").trim().match(/^(\d{2})-(\d{2})-(\d{4})$/);
       if (!dm) continue;
       const obsDate = `${dm[3]}-${dm[2]}-${dm[1]}`;
-      const num = (v?: string) => (v && v !== '-' && Number.isFinite(parseFloat(v)) ? parseFloat(v) : null);
+      const num = (v?: string) =>
+        v && v !== "-" && Number.isFinite(parseFloat(v)) ? parseFloat(v) : null;
       const resUp = await pool.query(
         `INSERT INTO index_valuation_history (index_symbol, obs_date, close_value, pe_ratio, pb_ratio, dividend_yield, source)
          VALUES ($1, $2::date, $3, $4, $5, $6, 'NSE_INDEX_VALUATION')
@@ -108,7 +149,7 @@ export async function syncIndexValuationSnapshot(): Promise<{ upserted: number }
            pe_ratio = COALESCE(EXCLUDED.pe_ratio, index_valuation_history.pe_ratio),
            pb_ratio = COALESCE(EXCLUDED.pb_ratio, index_valuation_history.pb_ratio),
            dividend_yield = COALESCE(EXCLUDED.dividend_yield, index_valuation_history.dividend_yield)`,
-        [idxName, obsDate, num(c[5]), num(c[10]), num(c[11]), num(c[12])]
+        [idxName, obsDate, num(c[5]), num(c[10]), num(c[11]), num(c[12])],
       );
       upserted += resUp.rowCount || 0;
     }
@@ -121,12 +162,18 @@ export async function syncIndexValuationSnapshot(): Promise<{ upserted: number }
  * Syncs NSE F&O MWPL ban list from fo_secban.csv.
  */
 export async function syncFnoBanList(): Promise<{ upserted: number }> {
-  const res = await boundedFetch('https://nsearchives.nseindia.com/content/fo/fo_secban.csv', {
-    headers: ARCHIVE_HEADERS,
-    signal: AbortSignal.timeout(8000),
-  });
+  const res = await boundedFetch(
+    "https://nsearchives.nseindia.com/content/fo/fo_secban.csv",
+    {
+      headers: ARCHIVE_HEADERS,
+      signal: AbortSignal.timeout(8000),
+    },
+  );
   if (!res.ok) return { upserted: 0 };
-  const lines = (await res.text()).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = (await res.text())
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
   if (lines.length < 2) return { upserted: 0 };
   let banDate = new Date().toISOString().slice(0, 10);
   const dm = lines[0]!.match(/(\d{2})-([A-Za-z]{3})-(\d{4})/);
@@ -135,14 +182,14 @@ export async function syncFnoBanList(): Promise<{ upserted: number }> {
   }
   let upserted = 0;
   for (let i = 1; i < lines.length; i++) {
-    const parts = lines[i]!.split(',');
-    const sym = (parts[1] || parts[0] || '').trim().toUpperCase();
+    const parts = lines[i]!.split(",");
+    const sym = (parts[1] || parts[0] || "").trim().toUpperCase();
     if (!/^[A-Z0-9&-]{2,20}$/.test(sym)) continue;
     const r = await pool.query(
       `INSERT INTO fno_ban_list (exchange_date, symbol, mwpl_pct, status, source)
        VALUES ($1::date, $2, NULL, 'BAN', 'NSE_MWPL_BAN')
        ON CONFLICT (exchange_date, symbol) DO UPDATE SET status = 'BAN', source = 'NSE_MWPL_BAN'`,
-      [banDate, sym]
+      [banDate, sym],
     );
     upserted += r.rowCount || 0;
   }
@@ -152,25 +199,38 @@ export async function syncFnoBanList(): Promise<{ upserted: number }> {
 /**
  * Syncs AMFI daily mutual fund NAVs for Direct & Regular Growth schemes.
  */
-export async function syncAmfiMutualFunds(limit = 3000): Promise<{ upserted: number }> {
-  const res = await boundedFetch('https://www.amfiindia.com/spages/NAVAll.txt', { signal: AbortSignal.timeout(15000) });
+export async function syncAmfiMutualFunds(
+  limit = 3000,
+): Promise<{ upserted: number }> {
+  const res = await boundedFetch(
+    "https://www.amfiindia.com/spages/NAVAll.txt",
+    { signal: AbortSignal.timeout(15000) },
+  );
   if (!res.ok) return { upserted: 0 };
   const lines = (await res.text()).split(/\r?\n/);
-  let curCategory = 'Open Ended';
-  let curAmc = 'Mutual Fund';
+  let curCategory = "Open Ended";
+  let curAmc = "Mutual Fund";
   const rows: Array<{
-    code: string; name: string; amc: string; cat: string; plan: string; nav: number; navDate: string;
+    code: string;
+    name: string;
+    amc: string;
+    cat: string;
+    plan: string;
+    nav: number;
+    navDate: string;
   }> = [];
 
   for (const line of lines) {
     const t = line.trim();
-    if (!t || t.startsWith('Scheme Code;')) continue;
-    if (!t.includes(';')) {
-      if (t.includes('Schemes(')) curCategory = t.replace(/^.*?\((.*?)\).*$/, '$1').slice(0, 80) || 'Open Ended';
+    if (!t || t.startsWith("Scheme Code;")) continue;
+    if (!t.includes(";")) {
+      if (t.includes("Schemes("))
+        curCategory =
+          t.replace(/^.*?\((.*?)\).*$/, "$1").slice(0, 80) || "Open Ended";
       else curAmc = t.slice(0, 120);
       continue;
     }
-    const cols = t.split(';');
+    const cols = t.split(";");
     if (cols.length < 6) continue;
     const code = cols[0]!.trim();
     if (!/^\d{5,8}$/.test(code)) continue;
@@ -183,13 +243,13 @@ export async function syncAmfiMutualFunds(limit = 3000): Promise<{ upserted: num
     if (!dm || !MONTHS_UPPER[dm[2]!.toUpperCase()]) continue;
     const navDate = `${dm[3]}-${MONTHS_UPPER[dm[2]!.toUpperCase()]}-${dm[1]}`;
     const lower = name.toLowerCase();
-    if (!lower.includes('growth')) continue;
+    if (!lower.includes("growth")) continue;
     rows.push({
       code,
       name,
       amc: curAmc,
       cat: curCategory,
-      plan: lower.includes('direct') ? 'Direct' : 'Regular',
+      plan: lower.includes("direct") ? "Direct" : "Regular",
       nav,
       navDate,
     });
@@ -210,7 +270,15 @@ export async function syncAmfiMutualFunds(limit = 3000): Promise<{ upserted: num
          nav = EXCLUDED.nav,
          nav_date = EXCLUDED.nav_date,
          source = EXCLUDED.source`,
-      [b.map((x) => x.code), b.map((x) => x.name), b.map((x) => x.amc), b.map((x) => x.cat), b.map((x) => x.plan), b.map((x) => x.nav), b.map((x) => x.navDate)]
+      [
+        b.map((x) => x.code),
+        b.map((x) => x.name),
+        b.map((x) => x.amc),
+        b.map((x) => x.cat),
+        b.map((x) => x.plan),
+        b.map((x) => x.nav),
+        b.map((x) => x.navDate),
+      ],
     );
     upserted += r.rowCount || 0;
   }
@@ -220,29 +288,45 @@ export async function syncAmfiMutualFunds(limit = 3000): Promise<{ upserted: num
 /**
  * Syncs latest NIFTY & BANKNIFTY option chain snapshots from NSE F&O UDiFF Bhavcopy.
  */
-export async function syncIndexOptionChainFromBhavcopy(): Promise<{ upserted: number }> {
+export async function syncIndexOptionChainFromBhavcopy(): Promise<{
+  upserted: number;
+}> {
   const now = new Date();
   for (let back = 0; back < 5; back++) {
     const dt = new Date(now.getTime() - back * 86400000);
-    const ymd = dt.toISOString().slice(0, 10).replace(/-/g, '');
-    const res = await boundedFetch(`https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_${ymd}_F_0000.csv.zip`, {
-      headers: ARCHIVE_HEADERS,
-      signal: AbortSignal.timeout(15000),
-    });
+    const ymd = dt.toISOString().slice(0, 10).replace(/-/g, "");
+    const res = await boundedFetch(
+      `https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_${ymd}_F_0000.csv.zip`,
+      {
+        headers: ARCHIVE_HEADERS,
+        signal: AbortSignal.timeout(15000),
+      },
+    );
     if (!res.ok) continue;
     const csv = unzipFirstFileText(Buffer.from(await res.arrayBuffer()));
-    if (!csv || !csv.includes('FinInstrmTp')) continue;
+    if (!csv || !csv.includes("FinInstrmTp")) continue;
     const lines = csv.split(/\r?\n/);
-    const bySymExp = new Map<string, Array<{
-      sym: string; exp: string; strike: number; optType: 'CE' | 'PE'; ltp: number; spot: number; oi: number; oiChg: number; vol: number;
-    }>>();
+    const bySymExp = new Map<
+      string,
+      Array<{
+        sym: string;
+        exp: string;
+        strike: number;
+        optType: "CE" | "PE";
+        ltp: number;
+        spot: number;
+        oi: number;
+        oiChg: number;
+        vol: number;
+      }>
+    >();
 
     for (let i = 1; i < lines.length; i++) {
-      const c = lines[i]!.split(',');
-      if (c.length < 25 || c[4] !== 'IDO') continue;
+      const c = lines[i]!.split(",");
+      if (c.length < 25 || c[4] !== "IDO") continue;
       const sym = c[7]!;
-      if (sym !== 'NIFTY' && sym !== 'BANKNIFTY') continue;
-      const optType = c[12] === 'CE' ? 'CE' : c[12] === 'PE' ? 'PE' : null;
+      if (sym !== "NIFTY" && sym !== "BANKNIFTY") continue;
+      const optType = c[12] === "CE" ? "CE" : c[12] === "PE" ? "PE" : null;
       if (!optType) continue;
       const strike = parseFloat(c[11]!);
       const ltp = parseFloat(c[17]!);
@@ -251,31 +335,76 @@ export async function syncIndexOptionChainFromBhavcopy(): Promise<{ upserted: nu
       const key = `${sym}|${c[9]}`;
       const arr = bySymExp.get(key) || [];
       arr.push({
-        sym, exp: c[9]!, strike, optType, ltp: Number.isFinite(ltp) ? ltp : 0, spot,
-        oi: parseInt(c[22]!, 10) || 0, oiChg: parseInt(c[23]!, 10) || 0, vol: parseInt(c[24]!, 10) || 0,
+        sym,
+        exp: c[9]!,
+        strike,
+        optType,
+        ltp: Number.isFinite(ltp) ? ltp : 0,
+        spot,
+        oi: parseInt(c[22]!, 10) || 0,
+        oiChg: parseInt(c[23]!, 10) || 0,
+        vol: parseInt(c[24]!, 10) || 0,
       });
       bySymExp.set(key, arr);
     }
 
     const snapTs = `${dt.toISOString().slice(0, 10)}T10:00:00Z`;
     const selected: Array<{
-      sym: string; exp: string; strike: number; optType: 'CE' | 'PE'; ltp: number; oi: number; oiChg: number; vol: number;
-      ivPct: number | null; delta: number | null; gamma: number | null; theta: number | null; vega: number | null;
+      sym: string;
+      exp: string;
+      strike: number;
+      optType: "CE" | "PE";
+      ltp: number;
+      oi: number;
+      oiChg: number;
+      vol: number;
+      ivPct: number | null;
+      delta: number | null;
+      gamma: number | null;
+      theta: number | null;
+      vega: number | null;
     }> = [];
 
-    for (const idx of ['NIFTY', 'BANKNIFTY']) {
-      const exps = Array.from(bySymExp.keys()).filter((k) => k.startsWith(`${idx}|`)).map((k) => k.split('|')[1]!).sort().slice(0, 2);
+    for (const idx of ["NIFTY", "BANKNIFTY"]) {
+      const exps = Array.from(bySymExp.keys())
+        .filter((k) => k.startsWith(`${idx}|`))
+        .map((k) => k.split("|")[1]!)
+        .sort()
+        .slice(0, 2);
       for (const exp of exps) {
         const all = bySymExp.get(`${idx}|${exp}`) || [];
         const spot = all[0]?.spot || 0;
-        const strikes = new Set(Array.from(new Set(all.map((r) => r.strike))).sort((a, b) => Math.abs(a - spot) - Math.abs(b - spot)).slice(0, 25));
-        const tYears = Math.max(1 / 365, (new Date(`${exp}T10:00:00Z`).getTime() - new Date(snapTs).getTime()) / (365 * 86400000));
+        const strikes = new Set(
+          Array.from(new Set(all.map((r) => r.strike)))
+            .sort((a, b) => Math.abs(a - spot) - Math.abs(b - spot))
+            .slice(0, 25),
+        );
+        const tYears = Math.max(
+          1 / 365,
+          (new Date(`${exp}T10:00:00Z`).getTime() -
+            new Date(snapTs).getTime()) /
+            (365 * 86400000),
+        );
         for (const r of all) {
           if (!strikes.has(r.strike)) continue;
-          const ivPct = solveImpliedVolPct(r.spot, r.strike, tYears, r.ltp, r.optType);
-          const greeks = ivPct !== null
-            ? computeBlackScholesGreeks({ spot: r.spot, strike: r.strike, timeYears: tYears, rate: 0.065, ivDecimal: ivPct / 100, optionType: r.optType })
-            : null;
+          const ivPct = solveImpliedVolPct(
+            r.spot,
+            r.strike,
+            tYears,
+            r.ltp,
+            r.optType,
+          );
+          const greeks =
+            ivPct !== null
+              ? computeBlackScholesGreeks({
+                  spot: r.spot,
+                  strike: r.strike,
+                  timeYears: tYears,
+                  rate: 0.065,
+                  ivDecimal: ivPct / 100,
+                  optionType: r.optType,
+                })
+              : null;
           selected.push({
             ...r,
             ivPct,
@@ -302,10 +431,21 @@ export async function syncIndexOptionChainFromBhavcopy(): Promise<{ upserted: nu
            implied_vol_pct = EXCLUDED.implied_vol_pct, delta = EXCLUDED.delta, gamma = EXCLUDED.gamma, theta = EXCLUDED.theta, vega = EXCLUDED.vega,
            snapshot_time = EXCLUDED.snapshot_time, source = EXCLUDED.source`,
         [
-          b.map((x) => x.sym), b.map((x) => x.exp), b.map((x) => x.strike), b.map((x) => x.optType), b.map((x) => x.ltp),
-          b.map((x) => x.oi), b.map((x) => x.oiChg), b.map((x) => x.vol), b.map((x) => x.ivPct),
-          b.map((x) => x.delta), b.map((x) => x.gamma), b.map((x) => x.theta), b.map((x) => x.vega), snapTs,
-        ]
+          b.map((x) => x.sym),
+          b.map((x) => x.exp),
+          b.map((x) => x.strike),
+          b.map((x) => x.optType),
+          b.map((x) => x.ltp),
+          b.map((x) => x.oi),
+          b.map((x) => x.oiChg),
+          b.map((x) => x.vol),
+          b.map((x) => x.ivPct),
+          b.map((x) => x.delta),
+          b.map((x) => x.gamma),
+          b.map((x) => x.theta),
+          b.map((x) => x.vega),
+          snapTs,
+        ],
       );
       upserted += r.rowCount || 0;
     }
@@ -317,28 +457,54 @@ export async function syncIndexOptionChainFromBhavcopy(): Promise<{ upserted: nu
 /**
  * Syncs daily FII/DII cash flows and fortnightly sector FPI flows.
  */
-export async function syncInstitutionalAndSectorFlows(): Promise<{ flows: number; sectors: number }> {
+export async function syncInstitutionalAndSectorFlows(): Promise<{
+  flows: number;
+  sectors: number;
+}> {
   let flows = 0;
   let sectors = 0;
   const parseNum = (v: unknown): number | null => {
     if (v === null || v === undefined) return null;
-    const n = parseFloat(String(v).replace(/,/g, ''));
+    const n = parseFloat(String(v).replace(/,/g, ""));
     return Number.isFinite(n) ? n : null;
   };
 
   try {
-    const cashHtml = await (await boundedFetch('https://www.moneycontrol.com/markets/fii-dii-data/cash/', {
-      headers: ARCHIVE_HEADERS,
-      signal: AbortSignal.timeout(10000),
-    })).text();
-    const m = cashHtml.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+    const cashHtml = await (
+      await boundedFetch(
+        "https://www.moneycontrol.com/markets/fii-dii-data/cash/",
+        {
+          headers: ARCHIVE_HEADERS,
+          signal: AbortSignal.timeout(10000),
+        },
+      )
+    ).text();
+    const m = cashHtml.match(
+      /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/,
+    );
     if (m) {
-      const j = JSON.parse(m[1]!) as { props?: { pageProps?: { FiiDiiData?: { fiiDiiData?: Array<Record<string, string>> } } } };
+      const j = JSON.parse(m[1]!) as {
+        props?: {
+          pageProps?: {
+            FiiDiiData?: { fiiDiiData?: Array<Record<string, string>> };
+          };
+        };
+      };
       for (const d of j?.props?.pageProps?.FiiDiiData?.fiiDiiData || []) {
         if (!d.date || !/^\d{4}-\d{2}-\d{2}$/.test(d.date)) continue;
         for (const [cat, buy, sell, net] of [
-          ['FII', parseNum(d.fiiPurchase), parseNum(d.fiiSales), parseNum(d.fiiNet)],
-          ['DII', parseNum(d.diiPurchase), parseNum(d.diiSale), parseNum(d.diiNet)],
+          [
+            "FII",
+            parseNum(d.fiiPurchase),
+            parseNum(d.fiiSales),
+            parseNum(d.fiiNet),
+          ],
+          [
+            "DII",
+            parseNum(d.diiPurchase),
+            parseNum(d.diiSale),
+            parseNum(d.diiNet),
+          ],
         ] as const) {
           if (net === null) continue;
           const r = await pool.query(
@@ -348,7 +514,7 @@ export async function syncInstitutionalAndSectorFlows(): Promise<{ flows: number
                gross_buy_cr = COALESCE(EXCLUDED.gross_buy_cr, institutional_flows_daily.gross_buy_cr),
                gross_sell_cr = COALESCE(EXCLUDED.gross_sell_cr, institutional_flows_daily.gross_sell_cr),
                net_flow_cr = EXCLUDED.net_flow_cr, as_of = EXCLUDED.as_of`,
-            [d.date, cat, buy, sell, net]
+            [d.date, cat, buy, sell, net],
           );
           flows += r.rowCount || 0;
         }
@@ -359,28 +525,48 @@ export async function syncInstitutionalAndSectorFlows(): Promise<{ flows: number
   }
 
   try {
-    const secHtml = await (await boundedFetch('https://www.moneycontrol.com/markets/fii-dii-data/fpi-sectoral-activity/', {
-      headers: ARCHIVE_HEADERS,
-      signal: AbortSignal.timeout(10000),
-    })).text();
-    const m = secHtml.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+    const secHtml = await (
+      await boundedFetch(
+        "https://www.moneycontrol.com/markets/fii-dii-data/fpi-sectoral-activity/",
+        {
+          headers: ARCHIVE_HEADERS,
+          signal: AbortSignal.timeout(10000),
+        },
+      )
+    ).text();
+    const m = secHtml.match(
+      /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/,
+    );
     if (m) {
-      const j = JSON.parse(m[1]!) as { props?: { pageProps?: { FiiDiiData?: { fiiDiiData?: Array<{ sector?: string; fpiData?: Array<{ value?: number; fdate?: string }> }> } } } };
+      const j = JSON.parse(m[1]!) as {
+        props?: {
+          pageProps?: {
+            FiiDiiData?: {
+              fiiDiiData?: Array<{
+                sector?: string;
+                fpiData?: Array<{ value?: number; fdate?: string }>;
+              }>;
+            };
+          };
+        };
+      };
       const yr = String(new Date().getUTCFullYear());
       for (const s of j?.props?.pageProps?.FiiDiiData?.fiiDiiData || []) {
-        const sectorName = (s.sector || '').trim().slice(0, 120);
+        const sectorName = (s.sector || "").trim().slice(0, 120);
         if (!sectorName) continue;
         for (const fp of s.fpiData || []) {
-          const dm = (fp.fdate || '').trim().match(/^(\d{1,2})\s+([A-Za-z]{3})$/);
+          const dm = (fp.fdate || "")
+            .trim()
+            .match(/^(\d{1,2})\s+([A-Za-z]{3})$/);
           if (!dm || !MONTHS_UPPER[dm[2]!.toUpperCase()]) continue;
-          const periodEnd = `${yr}-${MONTHS_UPPER[dm[2]!.toUpperCase()]}-${dm[1]!.padStart(2, '0')}`;
+          const periodEnd = `${yr}-${MONTHS_UPPER[dm[2]!.toUpperCase()]}-${dm[1]!.padStart(2, "0")}`;
           const net = parseNum(fp.value);
           if (net === null) continue;
           const r = await pool.query(
             `INSERT INTO sector_fpi_flows (period_end, period_type, sector_name, net_flow_cr, unit, definition_note, source)
              VALUES ($1::date, 'FORTNIGHTLY', $2, $3, 'INR_CR', 'Fortnightly net FPI equity investment by sector', 'NSDL_FPI_SECTOR')
              ON CONFLICT (period_end, period_type, sector_name) DO UPDATE SET net_flow_cr = EXCLUDED.net_flow_cr`,
-            [periodEnd, sectorName, net]
+            [periodEnd, sectorName, net],
           );
           sectors += r.rowCount || 0;
         }
@@ -399,27 +585,42 @@ export async function syncMtfEligibility(): Promise<{ upserted: number }> {
   const now = new Date();
   for (let back = 0; back < 5; back++) {
     const dt = new Date(now.getTime() - back * 86400000);
-    const dd = String(dt.getUTCDate()).padStart(2, '0');
-    const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getUTCDate()).padStart(2, "0");
+    const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
     const yyyy = dt.getUTCFullYear();
-    const res = await boundedFetch(`https://nsearchives.nseindia.com/archives/nsccl/var/C_VAR1_${dd}${mm}${yyyy}_6.DAT`, {
-      headers: ARCHIVE_HEADERS,
-      signal: AbortSignal.timeout(12000),
-    });
+    const res = await boundedFetch(
+      `https://nsearchives.nseindia.com/archives/nsccl/var/C_VAR1_${dd}${mm}${yyyy}_6.DAT`,
+      {
+        headers: ARCHIVE_HEADERS,
+        signal: AbortSignal.timeout(12000),
+      },
+    );
     if (!res.ok) continue;
     const lines = (await res.text()).split(/\r?\n/);
-    const rawDate = (lines[0] || '').split(',')[1] || `${dd}${mm}${yyyy}`;
+    const rawDate = (lines[0] || "").split(",")[1] || `${dd}${mm}${yyyy}`;
     const effDate = `${rawDate.slice(4, 8)}-${rawDate.slice(2, 4)}-${rawDate.slice(0, 2)}`;
-    const bySym = new Map<string, { sym: string; eligible: boolean; haircut: number }>();
+    const bySym = new Map<
+      string,
+      { sym: string; eligible: boolean; haircut: number }
+    >();
     for (let i = 1; i < lines.length; i++) {
-      const c = lines[i]!.split(',');
-      if (c[0] !== '20' || c.length < 10) continue;
-      const sym = (c[1] || '').trim().toUpperCase();
-      const series = (c[2] || '').trim().toUpperCase();
+      const c = lines[i]!.split(",");
+      if (c[0] !== "20" || c.length < 10) continue;
+      const sym = (c[1] || "").trim().toUpperCase();
+      const series = (c[2] || "").trim().toUpperCase();
       const haircut = parseFloat(c[9]!);
-      if (!sym || !['EQ', 'BE', 'BZ', 'SM', 'ST'].includes(series) || !Number.isFinite(haircut)) continue;
-      if (!bySym.has(sym) || series === 'EQ') {
-        bySym.set(sym, { sym, eligible: series === 'EQ' && haircut <= 35, haircut });
+      if (
+        !sym ||
+        !["EQ", "BE", "BZ", "SM", "ST"].includes(series) ||
+        !Number.isFinite(haircut)
+      )
+        continue;
+      if (!bySym.has(sym) || series === "EQ") {
+        bySym.set(sym, {
+          sym,
+          eligible: series === "EQ" && haircut <= 35,
+          haircut,
+        });
       }
     }
     const rows = Array.from(bySym.values());
@@ -432,7 +633,12 @@ export async function syncMtfEligibility(): Promise<{ upserted: number }> {
          FROM UNNEST($2::varchar[], $3::boolean[], $4::numeric[]) AS u(s, el, hc)
          ON CONFLICT (effective_date, symbol, exchange) DO UPDATE SET
            eligible = EXCLUDED.eligible, haircut_pct = EXCLUDED.haircut_pct, source = EXCLUDED.source`,
-        [effDate, b.map((x) => x.sym), b.map((x) => x.eligible), b.map((x) => x.haircut)]
+        [
+          effDate,
+          b.map((x) => x.sym),
+          b.map((x) => x.eligible),
+          b.map((x) => x.haircut),
+        ],
       );
       upserted += r.rowCount || 0;
     }
@@ -445,17 +651,25 @@ export async function syncMtfEligibility(): Promise<{ upserted: number }> {
  * Syncs NSE SLB eligible securities from slb_elg_sec.csv.
  */
 export async function syncSlbEligible(): Promise<{ upserted: number }> {
-  const res = await boundedFetch('https://nsearchives.nseindia.com/content/slbs/slb_elg_sec.csv', {
-    headers: ARCHIVE_HEADERS,
-    signal: AbortSignal.timeout(10000),
-  });
+  const res = await boundedFetch(
+    "https://nsearchives.nseindia.com/content/slbs/slb_elg_sec.csv",
+    {
+      headers: ARCHIVE_HEADERS,
+      signal: AbortSignal.timeout(10000),
+    },
+  );
   if (!res.ok) return { upserted: 0 };
   const lines = (await res.text()).split(/\r?\n/);
   const syms = new Set<string>();
   for (let i = 1; i < lines.length; i++) {
-    const c = lines[i]!.split(',');
-    const sym = (c[1] || '').trim().toUpperCase();
-    if (c.length >= 4 && sym && (c[3] || '').trim().toUpperCase() === 'E' && /^[A-Z0-9&-]{2,20}$/.test(sym)) {
+    const c = lines[i]!.split(",");
+    const sym = (c[1] || "").trim().toUpperCase();
+    if (
+      c.length >= 4 &&
+      sym &&
+      (c[3] || "").trim().toUpperCase() === "E" &&
+      /^[A-Z0-9&-]{2,20}$/.test(sym)
+    ) {
       syms.add(sym);
     }
   }
@@ -469,7 +683,7 @@ export async function syncSlbEligible(): Promise<{ upserted: number }> {
        SELECT $1::date, 'NSE', u.s, '1M', NULL, NULL, 'SHARES', 'NSE_SLB_ELIGIBLE'
        FROM UNNEST($2::varchar[]) AS u(s)
        ON CONFLICT (obs_date, venue, instrument, tenor) DO UPDATE SET source = EXCLUDED.source`,
-      [obsDate, b]
+      [obsDate, b],
     );
     upserted += r.rowCount || 0;
   }
@@ -480,8 +694,12 @@ export async function syncSlbEligible(): Promise<{ upserted: number }> {
  * Recomputes daily technical indicators (RSI-14, SMA-50, SMA-200, MACD, 1D/1M returns, 20D avg volume)
  * from price_history into company_technicals.
  */
-export async function recomputeDailyTechnicals(batchSize = 500): Promise<{ updated: number }> {
-  const compRes = await pool.query<{ id: number }>(`SELECT id FROM companies ORDER BY id ASC`);
+export async function recomputeDailyTechnicals(
+  batchSize = 500,
+): Promise<{ updated: number }> {
+  const compRes = await pool.query<{ id: number }>(
+    `SELECT id FROM companies ORDER BY id ASC`,
+  );
   const allIds = compRes.rows.map((r) => r.id);
   let updated = 0;
 
@@ -497,7 +715,12 @@ export async function recomputeDailyTechnicals(batchSize = 500): Promise<{ updat
 
   for (let i = 0; i < allIds.length; i += batchSize) {
     const chunk = allIds.slice(i, i + batchSize);
-    const phRes = await pool.query<{ company_id: number; date: string; close: string; volume: string }>(
+    const phRes = await pool.query<{
+      company_id: number;
+      date: string;
+      close: string;
+      volume: string;
+    }>(
       `SELECT company_id, date::text, close::text, volume::text
        FROM (
          SELECT company_id, date, close, volume,
@@ -507,10 +730,13 @@ export async function recomputeDailyTechnicals(batchSize = 500): Promise<{ updat
        ) t
        WHERE rn <= 260
        ORDER BY company_id ASC, date ASC`,
-      [chunk]
+      [chunk],
     );
 
-    const byCo = new Map<number, Array<{ date: string; close: number; volume: number }>>();
+    const byCo = new Map<
+      number,
+      Array<{ date: string; close: number; volume: number }>
+    >();
     for (const r of phRes.rows) {
       const close = parseFloat(r.close);
       if (!Number.isFinite(close) || close <= 0) continue;
@@ -536,7 +762,12 @@ export async function recomputeDailyTechnicals(batchSize = 500): Promise<{ updat
       if (n === 0) continue;
       const closes = bars.map((b) => b.close);
       const last = closes[n - 1]!;
-      const sma = (len: number) => (n >= len ? Math.round((closes.slice(n - len).reduce((a, b) => a + b, 0) / len) * 100) / 100 : null);
+      const sma = (len: number) =>
+        n >= len
+          ? Math.round(
+              (closes.slice(n - len).reduce((a, b) => a + b, 0) / len) * 100,
+            ) / 100
+          : null;
 
       let rsi14: number | null = null;
       if (n >= 15) {
@@ -554,7 +785,10 @@ export async function recomputeDailyTechnicals(batchSize = 500): Promise<{ updat
           avgG = (avgG * 13 + (diff > 0 ? diff : 0)) / 14;
           avgL = (avgL * 13 + (diff < 0 ? -diff : 0)) / 14;
         }
-        rsi14 = avgL === 0 ? 100 : Math.round((100 - 100 / (1 + avgG / avgL)) * 100) / 100;
+        rsi14 =
+          avgL === 0
+            ? 100
+            : Math.round((100 - 100 / (1 + avgG / avgL)) * 100) / 100;
       }
 
       let macdLine: number | null = null;
@@ -568,9 +802,21 @@ export async function recomputeDailyTechnicals(batchSize = 500): Promise<{ updat
         macdSig = Math.round(sigSeries[n - 1]! * 100) / 100;
       }
 
-      const r1d = n >= 2 && closes[n - 2]! > 0 ? Math.round(((last - closes[n - 2]!) / closes[n - 2]!) * 10000) / 100 : null;
-      const r1m = n >= 22 && closes[n - 22]! > 0 ? Math.round(((last - closes[n - 22]!) / closes[n - 22]!) * 10000) / 100 : null;
-      const v20 = n >= 20 ? Math.round(bars.slice(n - 20).reduce((a, b) => a + b.volume, 0) / 20) : null;
+      const r1d =
+        n >= 2 && closes[n - 2]! > 0
+          ? Math.round(((last - closes[n - 2]!) / closes[n - 2]!) * 10000) / 100
+          : null;
+      const r1m =
+        n >= 22 && closes[n - 22]! > 0
+          ? Math.round(((last - closes[n - 22]!) / closes[n - 22]!) * 10000) /
+            100
+          : null;
+      const v20 =
+        n >= 20
+          ? Math.round(
+              bars.slice(n - 20).reduce((a, b) => a + b.volume, 0) / 20,
+            )
+          : null;
 
       ids.push(cid);
       dates.push(bars[n - 1]!.date);
@@ -597,7 +843,7 @@ export async function recomputeDailyTechnicals(batchSize = 500): Promise<{ updat
            sma_50 = EXCLUDED.sma_50, sma_200 = EXCLUDED.sma_200, macd_line = EXCLUDED.macd_line, macd_signal = EXCLUDED.macd_signal,
            return_1d_pct = EXCLUDED.return_1d_pct, return_1m_pct = EXCLUDED.return_1m_pct, volume_20d_avg = EXCLUDED.volume_20d_avg,
            updated_at = CURRENT_TIMESTAMP`,
-        [ids, dates, sess, rsis, s50s, s200s, macds, sigs, r1ds, r1ms, v20s]
+        [ids, dates, sess, rsis, s50s, s200s, macds, sigs, r1ds, r1ms, v20s],
       );
       updated += r.rowCount || 0;
     }
@@ -609,13 +855,28 @@ export async function recomputeDailyTechnicals(batchSize = 500): Promise<{ updat
  * Syncs daily India VIX history from Yahoo Finance (^INDIAVIX).
  */
 export async function syncIndiaVixSnapshot(): Promise<{ upserted: number }> {
-  const res = await boundedFetch('https://query1.finance.yahoo.com/v8/finance/chart/%5EINDIAVIX?range=10d&interval=1d', {
-    headers: ARCHIVE_HEADERS,
-    signal: AbortSignal.timeout(8000),
-  });
+  const res = await boundedFetch(
+    "https://query1.finance.yahoo.com/v8/finance/chart/%5EINDIAVIX?range=10d&interval=1d",
+    {
+      headers: ARCHIVE_HEADERS,
+      signal: AbortSignal.timeout(8000),
+    },
+  );
   if (!res.ok) return { upserted: 0 };
   const j = (await res.json()) as {
-    chart?: { result?: Array<{ timestamp?: number[]; indicators?: { quote?: Array<{ open?: number[]; high?: number[]; low?: number[]; close?: number[] }> } }> };
+    chart?: {
+      result?: Array<{
+        timestamp?: number[];
+        indicators?: {
+          quote?: Array<{
+            open?: number[];
+            high?: number[];
+            low?: number[];
+            close?: number[];
+          }>;
+        };
+      }>;
+    };
   };
   const r0 = j.chart?.result?.[0];
   const ts = r0?.timestamp || [];
@@ -626,9 +887,13 @@ export async function syncIndiaVixSnapshot(): Promise<{ upserted: number }> {
   let prevClose: number | null = null;
   for (let i = 0; i < ts.length; i++) {
     const close = q.close?.[i];
-    if (typeof close !== 'number' || !Number.isFinite(close) || close <= 0) continue;
+    if (typeof close !== "number" || !Number.isFinite(close) || close <= 0)
+      continue;
     const obsDate = new Date(ts[i]! * 1000).toISOString().slice(0, 10);
-    const chgPct = prevClose && prevClose > 0 ? Math.round(((close - prevClose) / prevClose) * 10000) / 100 : null;
+    const chgPct =
+      prevClose && prevClose > 0
+        ? Math.round(((close - prevClose) / prevClose) * 10000) / 100
+        : null;
     const r = await pool.query(
       `INSERT INTO india_vix_history (obs_date, open_value, high_value, low_value, close_value, prev_close, change_pct, cadence, source)
        VALUES ($1::date, $2, $3, $4, $5, $6, $7, 'DAILY_EOD', 'YAHOO_INDIAVIX')
@@ -638,7 +903,15 @@ export async function syncIndiaVixSnapshot(): Promise<{ upserted: number }> {
          low_value = COALESCE(EXCLUDED.low_value, india_vix_history.low_value),
          close_value = EXCLUDED.close_value, prev_close = COALESCE(EXCLUDED.prev_close, india_vix_history.prev_close),
          change_pct = COALESCE(EXCLUDED.change_pct, india_vix_history.change_pct)`,
-      [obsDate, q.open?.[i] ?? null, q.high?.[i] ?? null, q.low?.[i] ?? null, close, prevClose, chgPct]
+      [
+        obsDate,
+        q.open?.[i] ?? null,
+        q.high?.[i] ?? null,
+        q.low?.[i] ?? null,
+        close,
+        prevClose,
+        chgPct,
+      ],
     );
     upserted += r.rowCount || 0;
     prevClose = close;
@@ -649,7 +922,10 @@ export async function syncIndiaVixSnapshot(): Promise<{ upserted: number }> {
 /**
  * Syncs live IPO tracker and MCX commodities via IndianAPI when INDIAN_API_KEY is configured.
  */
-export async function syncIposAndCommodities(): Promise<{ ipos: number; commodities: number }> {
+export async function syncIposAndCommodities(): Promise<{
+  ipos: number;
+  commodities: number;
+}> {
   const apiKey = process.env.INDIAN_API_KEY || process.env.INDIANAPI_KEY;
   if (!apiKey) return { ipos: 0, commodities: 0 };
   let ipos = 0;
@@ -657,15 +933,38 @@ export async function syncIposAndCommodities(): Promise<{ ipos: number; commodit
   const today = new Date().toISOString().slice(0, 10);
 
   try {
-    const ipoRes = await boundedFetch('https://stock.indianapi.in/ipo', { headers: { 'X-Api-Key': apiKey }, signal: AbortSignal.timeout(10000) });
+    const ipoRes = await boundedFetch("https://stock.indianapi.in/ipo", {
+      headers: { "X-Api-Key": apiKey },
+      signal: AbortSignal.timeout(10000),
+    });
     if (ipoRes.ok) {
-      const payload = (await ipoRes.json()) as Record<string, Array<Record<string, unknown>>>;
-      const statusMap: Record<string, string> = { listed: 'LISTED', upcoming: 'UPCOMING', closed: 'CLOSED', active: 'OPEN', pre_apply: 'UPCOMING' };
-      for (const bucket of ['listed', 'upcoming', 'closed', 'active', 'pre_apply']) {
+      const payload = (await ipoRes.json()) as Record<
+        string,
+        Array<Record<string, unknown>>
+      >;
+      const statusMap: Record<string, string> = {
+        listed: "LISTED",
+        upcoming: "UPCOMING",
+        closed: "CLOSED",
+        active: "OPEN",
+        pre_apply: "UPCOMING",
+      };
+      for (const bucket of [
+        "listed",
+        "upcoming",
+        "closed",
+        "active",
+        "pre_apply",
+      ]) {
         for (const item of payload[bucket] || []) {
-          const sym = String(item.symbol || item.name || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 24);
+          const sym = String(item.symbol || item.name || "")
+            .replace(/[^A-Za-z0-9]/g, "")
+            .toUpperCase()
+            .slice(0, 24);
           if (!sym) continue;
-          const yr = String(item.listing_date || item.bidding_start_date || today).slice(0, 4);
+          const yr = String(
+            item.listing_date || item.bidding_start_date || today,
+          ).slice(0, 4);
           const slug = `${sym.toLowerCase()}-${yr}`.slice(0, 80);
           const r = await pool.query(
             `INSERT INTO ipo_tracker (slug, company_name, symbol, status, open_date, close_date, listing_date, price_band_low, price_band_high, lot_size, listing_price, source, as_of)
@@ -673,11 +972,19 @@ export async function syncIposAndCommodities(): Promise<{ ipos: number; commodit
              ON CONFLICT (slug) DO UPDATE SET
                status = EXCLUDED.status, listing_price = COALESCE(EXCLUDED.listing_price, ipo_tracker.listing_price), as_of = EXCLUDED.as_of`,
             [
-              slug, String(item.name || sym).slice(0, 160), String(item.symbol || sym).slice(0, 30),
-              statusMap[bucket] || 'UPCOMING', item.bidding_start_date || null, item.bidding_end_date || null,
-              item.listing_date || null, item.min_price ?? null, item.max_price ?? item.issue_price ?? null,
-              item.lot_size ?? null, item.listing_price ?? null, today,
-            ]
+              slug,
+              String(item.name || sym).slice(0, 160),
+              String(item.symbol || sym).slice(0, 30),
+              statusMap[bucket] || "UPCOMING",
+              item.bidding_start_date || null,
+              item.bidding_end_date || null,
+              item.listing_date || null,
+              item.min_price ?? null,
+              item.max_price ?? item.issue_price ?? null,
+              item.lot_size ?? null,
+              item.listing_price ?? null,
+              today,
+            ],
           );
           ipos += r.rowCount || 0;
         }
@@ -688,26 +995,40 @@ export async function syncIposAndCommodities(): Promise<{ ipos: number; commodit
   }
 
   try {
-    const commRes = await boundedFetch('https://stock.indianapi.in/commodities', { headers: { 'X-Api-Key': apiKey }, signal: AbortSignal.timeout(10000) });
+    const commRes = await boundedFetch(
+      "https://stock.indianapi.in/commodities",
+      { headers: { "X-Api-Key": apiKey }, signal: AbortSignal.timeout(10000) },
+    );
     if (commRes.ok) {
       const list = (await commRes.json()) as Array<Record<string, unknown>>;
       for (const c of list) {
         if (c.option_type) continue;
-        const sym = String(c.product || '').trim().toUpperCase().slice(0, 40);
-        const ltp = parseFloat(String(c.last_traded_price ?? ''));
-        const em = String(c.expiry || '').match(/^(\d{2})\s+([A-Za-z]{3})\s+(\d{4})$/);
+        const sym = String(c.product || "")
+          .trim()
+          .toUpperCase()
+          .slice(0, 40);
+        const ltp = parseFloat(String(c.last_traded_price ?? ""));
+        const em = String(c.expiry || "").match(
+          /^(\d{2})\s+([A-Za-z]{3})\s+(\d{4})$/,
+        );
         const mon = em ? MONTHS_UPPER[em[2]!.toUpperCase()] : undefined;
         if (!sym || !Number.isFinite(ltp) || ltp <= 0 || !em || !mon) continue;
         const expDate = `${em[3]}-${mon}-${em[1]}`;
-        const unit = c.price_quotation_unit ? `INR/${String(c.price_quotation_unit)}`.slice(0, 30) : 'INR/UNIT';
-        const oi = parseInt(String(c.open_interest ?? ''), 10);
-        const obsTime = c.last_traded_time ? new Date(String(c.last_traded_time).replace(' ', 'T') + '+05:30').toISOString() : new Date().toISOString();
+        const unit = c.price_quotation_unit
+          ? `INR/${String(c.price_quotation_unit)}`.slice(0, 30)
+          : "INR/UNIT";
+        const oi = parseInt(String(c.open_interest ?? ""), 10);
+        const obsTime = c.last_traded_time
+          ? new Date(
+              String(c.last_traded_time).replace(" ", "T") + "+05:30",
+            ).toISOString()
+          : new Date().toISOString();
         const r = await pool.query(
           `INSERT INTO commodity_snapshots (exchange, contract_symbol, expiry_date, ltp, unit, open_interest, obs_time, source)
            VALUES ('MCX', $1, $2::date, $3, $4, $5, $6::timestamptz, 'INDIANAPI_MCX')
            ON CONFLICT (exchange, contract_symbol, expiry_date) DO UPDATE SET
              ltp = EXCLUDED.ltp, open_interest = EXCLUDED.open_interest, obs_time = EXCLUDED.obs_time`,
-          [sym, expDate, ltp, unit, Number.isFinite(oi) ? oi : null, obsTime]
+          [sym, expDate, ltp, unit, Number.isFinite(oi) ? oi : null, obsTime],
         );
         commodities += r.rowCount || 0;
       }
@@ -723,20 +1044,36 @@ export async function syncIposAndCommodities(): Promise<{ ipos: number; commodit
  */
 export async function syncInsiderTrades(): Promise<{ inserted: number }> {
   try {
-    const res = await boundedFetch('https://www.nseindia.com/api/corporates-pit?index=equities', {
-      headers: { ...ARCHIVE_HEADERS, Accept: 'application/json', Referer: 'https://www.nseindia.com/' },
-      signal: AbortSignal.timeout(6000),
-    });
+    const res = await boundedFetch(
+      "https://www.nseindia.com/api/corporates-pit?index=equities",
+      {
+        headers: {
+          ...ARCHIVE_HEADERS,
+          Accept: "application/json",
+          Referer: "https://www.nseindia.com/",
+        },
+        signal: AbortSignal.timeout(6000),
+      },
+    );
     if (!res.ok) return { inserted: 0 };
-    const payload = (await res.json()) as { data?: Array<Record<string, string>> };
-    const compRes = await pool.query<{ id: number; symbol: string }>(`SELECT id, symbol FROM companies`);
-    const bySym = new Map(compRes.rows.map((r) => [r.symbol.toUpperCase(), r.id]));
+    const payload = (await res.json()) as {
+      data?: Array<Record<string, string>>;
+    };
+    const compRes = await pool.query<{ id: number; symbol: string }>(
+      `SELECT id, symbol FROM companies`,
+    );
+    const bySym = new Map(
+      compRes.rows.map((r) => [r.symbol.toUpperCase(), r.id]),
+    );
     let inserted = 0;
     for (const it of payload.data || []) {
-      const cid = bySym.get((it.symbol || '').trim().toUpperCase());
+      const cid = bySym.get((it.symbol || "").trim().toUpperCase());
       if (!cid || !it.date) continue;
-      const shares = parseInt((it.secAcq || '0').replace(/,/g, ''), 10) || 0;
-      const valCr = Math.round(((parseFloat((it.secVal || '0').replace(/,/g, '')) || 0) / 1e7) * 100) / 100;
+      const shares = parseInt((it.secAcq || "0").replace(/,/g, ""), 10) || 0;
+      const valCr =
+        Math.round(
+          ((parseFloat((it.secVal || "0").replace(/,/g, "")) || 0) / 1e7) * 100,
+        ) / 100;
       if (shares <= 0) continue;
       const ins = await pool.query(
         `INSERT INTO insider_trades (company_id, person_name, category, transaction_type, num_shares, value_cr, date)
@@ -744,7 +1081,15 @@ export async function syncInsiderTrades(): Promise<{ inserted: number }> {
          WHERE NOT EXISTS (
            SELECT 1 FROM insider_trades WHERE company_id = $1 AND person_name = $2 AND date = $7::date AND num_shares = $5
          )`,
-        [cid, (it.acqName || 'Insider').slice(0, 200), (it.personCategory || 'Promoter').slice(0, 80), (it.tdpTransactionType || 'Buy').slice(0, 40), shares, valCr, it.date.slice(0, 10)]
+        [
+          cid,
+          (it.acqName || "Insider").slice(0, 200),
+          (it.personCategory || "Promoter").slice(0, 80),
+          (it.tdpTransactionType || "Buy").slice(0, 40),
+          shares,
+          valCr,
+          it.date.slice(0, 10),
+        ],
       );
       inserted += ins.rowCount || 0;
     }
@@ -757,23 +1102,38 @@ export async function syncInsiderTrades(): Promise<{ inserted: number }> {
 /**
  * Refreshes structured credit rating actions for a single company from IndianAPI /credit_ratings.
  */
-export async function syncCompanyCreditRatings(companyId: number, symbol: string): Promise<number> {
+export async function syncCompanyCreditRatings(
+  companyId: number,
+  symbol: string,
+): Promise<number> {
   const apiKey = process.env.INDIAN_API_KEY || process.env.INDIANAPI_KEY;
-  if (!apiKey) throw new Error('IndianAPI credit ratings credentials unavailable');
-  const res = await boundedFetch(`https://analyst.indianapi.in/credit_ratings?stock_name=${encodeURIComponent(symbol)}`, {
-    headers: { 'X-Api-Key': apiKey },
-    signal: AbortSignal.timeout(8000),
-  });
+  if (!apiKey)
+    throw new Error("IndianAPI credit ratings credentials unavailable");
+  const res = await boundedFetch(
+    `https://analyst.indianapi.in/credit_ratings?stock_name=${encodeURIComponent(symbol)}`,
+    {
+      headers: { "X-Api-Key": apiKey },
+      signal: AbortSignal.timeout(8000),
+    },
+  );
   if (!res.ok) throw new Error(`IndianAPI credit ratings HTTP ${res.status}`);
   const rows = (await res.json()) as Array<Record<string, unknown>>;
-  if (!Array.isArray(rows)) throw new Error('Invalid IndianAPI credit ratings response');
+  if (!Array.isArray(rows))
+    throw new Error("Invalid IndianAPI credit ratings response");
   if (rows.length === 0) return 0;
   let inserted = 0;
   for (const r of rows) {
-    const agency = String(r.agency || r.rating_agency || '').trim().slice(0, 80);
-    const effDate = String(r.effective_date || r.date || '').slice(0, 10);
-    const title = String(r.publication_title || r.title || r.instrument || 'Credit Rating Action').trim().slice(0, 500);
-    if (!agency || !/^\d{4}-\d{2}-\d{2}$/.test(effDate)) throw new Error('Invalid IndianAPI credit rating row');
+    const agency = String(r.agency || r.rating_agency || "")
+      .trim()
+      .slice(0, 80);
+    const effDate = String(r.effective_date || r.date || "").slice(0, 10);
+    const title = String(
+      r.publication_title || r.title || r.instrument || "Credit Rating Action",
+    )
+      .trim()
+      .slice(0, 500);
+    if (!agency || !/^\d{4}-\d{2}-\d{2}$/.test(effDate))
+      throw new Error("Invalid IndianAPI credit rating row");
     const ins = await pool.query(
       `INSERT INTO credit_rating_actions
          (company_id, agency, instrument, rating_scope, action, old_grade, new_grade, outlook, effective_date, publication_title, publication_url, source, as_of)
@@ -791,7 +1151,7 @@ export async function syncCompanyCreditRatings(companyId: number, symbol: string
         effDate,
         title,
         r.publication_url ? String(r.publication_url).slice(0, 500) : null,
-      ]
+      ],
     );
     inserted += ins.rowCount || 0;
   }
@@ -801,8 +1161,24 @@ export async function syncCompanyCreditRatings(companyId: number, symbol: string
 /**
  * Orchestrates daily Phase D + gap-closure refreshers (non-fatal per feed).
  */
-export async function syncPhaseDMarketFeeds(): Promise<{ counts: Record<string, number>; failedFeeds: string[]; unconfirmedFeeds: string[] }> {
-  const [valRes, banRes, mfRes, ocRes, flowRes, mtfRes, slbRes, techRes, vixRes, icRes, pitRes] = await Promise.allSettled([
+export async function syncPhaseDMarketFeeds(): Promise<{
+  counts: Record<string, number>;
+  failedFeeds: string[];
+  unconfirmedFeeds: string[];
+}> {
+  const [
+    valRes,
+    banRes,
+    mfRes,
+    ocRes,
+    flowRes,
+    mtfRes,
+    slbRes,
+    techRes,
+    vixRes,
+    icRes,
+    pitRes,
+  ] = await Promise.allSettled([
     syncIndexValuationSnapshot(),
     syncFnoBanList(),
     syncAmfiMutualFunds(3000),
@@ -816,25 +1192,38 @@ export async function syncPhaseDMarketFeeds(): Promise<{ counts: Record<string, 
     syncInsiderTrades(),
   ]);
   const feeds = {
-    indexValuations: valRes, fnoBan: banRes, mutualFunds: mfRes, optionContracts: ocRes,
-    institutionalFlows: flowRes, sectorFpi: flowRes, mtfEligibility: mtfRes, slbEligible: slbRes, technicals: techRes,
-    indiaVix: vixRes, ipos: icRes, commodities: icRes, insiderTrades: pitRes,
+    indexValuations: valRes,
+    fnoBan: banRes,
+    mutualFunds: mfRes,
+    optionContracts: ocRes,
+    institutionalFlows: flowRes,
+    sectorFpi: flowRes,
+    mtfEligibility: mtfRes,
+    slbEligible: slbRes,
+    technicals: techRes,
+    indiaVix: vixRes,
+    ipos: icRes,
+    commodities: icRes,
+    insiderTrades: pitRes,
   };
-  const failedFeeds = Object.entries(feeds).filter(([, result]) => result.status === 'rejected').map(([name]) => name);
+  const failedFeeds = Object.entries(feeds)
+    .filter(([, result]) => result.status === "rejected")
+    .map(([name]) => name);
   const counts = {
-      indexValuations: valRes.status === 'fulfilled' ? valRes.value.upserted : 0,
-      fnoBan: banRes.status === 'fulfilled' ? banRes.value.upserted : 0,
-      mutualFunds: mfRes.status === 'fulfilled' ? mfRes.value.upserted : 0,
-      optionContracts: ocRes.status === 'fulfilled' ? ocRes.value.upserted : 0,
-      institutionalFlows: flowRes.status === 'fulfilled' ? flowRes.value.flows : 0,
-      sectorFpi: flowRes.status === 'fulfilled' ? flowRes.value.sectors : 0,
-      mtfEligibility: mtfRes.status === 'fulfilled' ? mtfRes.value.upserted : 0,
-      slbEligible: slbRes.status === 'fulfilled' ? slbRes.value.upserted : 0,
-      technicals: techRes.status === 'fulfilled' ? techRes.value.updated : 0,
-      indiaVix: vixRes.status === 'fulfilled' ? vixRes.value.upserted : 0,
-      ipos: icRes.status === 'fulfilled' ? icRes.value.ipos : 0,
-      commodities: icRes.status === 'fulfilled' ? icRes.value.commodities : 0,
-      insiderTrades: pitRes.status === 'fulfilled' ? pitRes.value.inserted : 0,
+    indexValuations: valRes.status === "fulfilled" ? valRes.value.upserted : 0,
+    fnoBan: banRes.status === "fulfilled" ? banRes.value.upserted : 0,
+    mutualFunds: mfRes.status === "fulfilled" ? mfRes.value.upserted : 0,
+    optionContracts: ocRes.status === "fulfilled" ? ocRes.value.upserted : 0,
+    institutionalFlows:
+      flowRes.status === "fulfilled" ? flowRes.value.flows : 0,
+    sectorFpi: flowRes.status === "fulfilled" ? flowRes.value.sectors : 0,
+    mtfEligibility: mtfRes.status === "fulfilled" ? mtfRes.value.upserted : 0,
+    slbEligible: slbRes.status === "fulfilled" ? slbRes.value.upserted : 0,
+    technicals: techRes.status === "fulfilled" ? techRes.value.updated : 0,
+    indiaVix: vixRes.status === "fulfilled" ? vixRes.value.upserted : 0,
+    ipos: icRes.status === "fulfilled" ? icRes.value.ipos : 0,
+    commodities: icRes.status === "fulfilled" ? icRes.value.commodities : 0,
+    insiderTrades: pitRes.status === "fulfilled" ? pitRes.value.inserted : 0,
   };
   // The legacy feeders return zero for both valid empty/replayed data and
   // missing credentials, blocked transport or unrecognized payloads.

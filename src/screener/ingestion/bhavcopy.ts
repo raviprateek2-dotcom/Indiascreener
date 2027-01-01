@@ -1,5 +1,5 @@
-import { pool } from '../db/pool.js';
-import { getPricePool } from '../db/pricePool.js';
+import { pool } from "../db/pool.js";
+import { getPricePool } from "../db/pricePool.js";
 
 export interface BhavcopyRecord {
   symbol: string;
@@ -21,15 +21,22 @@ export interface BhavcopyRecord {
  * Parses NSE/BSE End-of-Day Bhavcopy and synchronizes prices, volumes, and delivery %
  * Supports both CSV and JSON formats from NSE/BSE exchange archives
  */
-export async function syncBhavcopyData(records: BhavcopyRecord[]): Promise<{ updatedCount: number; errors: number }> {
-  console.log(`[Bhavcopy]: Ingesting ${records.length} records into company price history...`);
+export async function syncBhavcopyData(
+  records: BhavcopyRecord[],
+): Promise<{ updatedCount: number; errors: number }> {
+  console.log(
+    `[Bhavcopy]: Ingesting ${records.length} records into company price history...`,
+  );
   let updatedCount = 0;
   let errors = 0;
 
   for (const r of records) {
     try {
       // Find company by symbol
-      const compRes = await pool.query(`SELECT id, current_price, high_52w, low_52w FROM companies WHERE symbol = $1`, [r.symbol]);
+      const compRes = await pool.query(
+        `SELECT id, current_price, high_52w, low_52w FROM companies WHERE symbol = $1`,
+        [r.symbol],
+      );
       const comp = compRes.rows[0];
       if (!comp) continue;
 
@@ -41,7 +48,7 @@ export async function syncBhavcopyData(records: BhavcopyRecord[]): Promise<{ upd
         `UPDATE companies
          SET current_price = $1, high_52w = $2, low_52w = $3, updated_at = CURRENT_TIMESTAMP
          WHERE id = $4`,
-        [r.close, newHigh, newLow, comp.id]
+        [r.close, newHigh, newLow, comp.id],
       );
 
       // 2. Insert into price_history
@@ -52,7 +59,17 @@ export async function syncBhavcopyData(records: BhavcopyRecord[]): Promise<{ upd
            close = EXCLUDED.close,
            volume = EXCLUDED.volume,
            delivery_percentage = EXCLUDED.delivery_percentage`,
-        [comp.id, r.tradeDate, r.open, r.high, r.low, r.close, r.totalTradedQty, r.deliveryQty, r.deliveryPercent]
+        [
+          comp.id,
+          r.tradeDate,
+          r.open,
+          r.high,
+          r.low,
+          r.close,
+          r.totalTradedQty,
+          r.deliveryQty,
+          r.deliveryPercent,
+        ],
       );
 
       updatedCount++;
@@ -61,6 +78,8 @@ export async function syncBhavcopyData(records: BhavcopyRecord[]): Promise<{ upd
     }
   }
 
-  console.log(`[Bhavcopy]: Ingestion complete. Updated: ${updatedCount}, Errors/Unmatched: ${errors}`);
+  console.log(
+    `[Bhavcopy]: Ingestion complete. Updated: ${updatedCount}, Errors/Unmatched: ${errors}`,
+  );
   return { updatedCount, errors };
 }

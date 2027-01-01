@@ -1,4 +1,4 @@
-import { pool } from '../db/pool.js';
+import { pool } from "../db/pool.js";
 
 export interface PortfolioHoldingResult {
   symbol: string;
@@ -8,7 +8,7 @@ export interface PortfolioHoldingResult {
   avgPrice: number | null;
   currentPrice: number | null;
   priceAsOf: string | null;
-  exchange: 'NSE' | 'BSE' | 'BOTH';
+  exchange: "NSE" | "BSE" | "BOTH";
   marketValueInr: number | null;
   weightPct: number | null;
   unrealizedPnlPct: number | null;
@@ -21,13 +21,20 @@ export interface PortfolioResearchResult {
   totalMarketValueInr: number;
   top1ConcentrationPct: number | null;
   top3ConcentrationPct: number | null;
-  sectorWeights: Array<{ sector: string; weightPct: number; marketValueInr: number }>;
+  sectorWeights: Array<{
+    sector: string;
+    weightPct: number;
+    marketValueInr: number;
+  }>;
   holdings: PortfolioHoldingResult[];
   answer: string;
   privateFieldsRedacted: true;
 }
 
-export async function analyzeUserPortfolio(userId: number, question: string): Promise<PortfolioResearchResult> {
+export async function analyzeUserPortfolio(
+  userId: number,
+  question: string,
+): Promise<PortfolioResearchResult> {
   const res = await pool.query<{
     symbol: string;
     name: string;
@@ -50,30 +57,37 @@ export async function analyzeUserPortfolio(userId: number, question: string): Pr
   );
 
   // Aggregate duplicate symbols across watchlists deterministically
-  const bySymbol = new Map<string, {
-    symbol: string;
-    name: string;
-    sector: string;
-    qty: number;
-    costBasisSum: number;
-    costQtySum: number;
-    currentPrice: number | null;
-    priceAsOf: string | null;
-    exchange: 'NSE' | 'BSE' | 'BOTH';
-  }>();
+  const bySymbol = new Map<
+    string,
+    {
+      symbol: string;
+      name: string;
+      sector: string;
+      qty: number;
+      costBasisSum: number;
+      costQtySum: number;
+      currentPrice: number | null;
+      priceAsOf: string | null;
+      exchange: "NSE" | "BSE" | "BOTH";
+    }
+  >();
 
   for (const r of res.rows) {
     const qty = Number(r.qty);
     if (!Number.isFinite(qty) || qty <= 0) continue;
     const avg = r.avg_price != null ? Number(r.avg_price) : null;
-    const cur = r.current_price != null && Number(r.current_price) > 0 ? Number(r.current_price) : null;
-    const exchange: 'NSE' | 'BSE' | 'BOTH' = r.nse_symbol && r.bse_code ? 'BOTH' : r.bse_code ? 'BSE' : 'NSE';
+    const cur =
+      r.current_price != null && Number(r.current_price) > 0
+        ? Number(r.current_price)
+        : null;
+    const exchange: "NSE" | "BSE" | "BOTH" =
+      r.nse_symbol && r.bse_code ? "BOTH" : r.bse_code ? "BSE" : "NSE";
     const existing = bySymbol.get(r.symbol);
     if (!existing) {
       bySymbol.set(r.symbol, {
         symbol: r.symbol,
         name: r.name,
-        sector: r.sector || 'Unknown',
+        sector: r.sector || "Unknown",
         qty,
         costBasisSum: avg != null && Number.isFinite(avg) ? qty * avg : 0,
         costQtySum: avg != null && Number.isFinite(avg) ? qty : 0,
@@ -93,16 +107,23 @@ export async function analyzeUserPortfolio(userId: number, question: string): Pr
   let totalValue = 0;
   let valuedCount = 0;
   const preliminary = Array.from(bySymbol.values()).map((h) => {
-    const mv = h.currentPrice != null ? Math.round(h.qty * h.currentPrice * 100) / 100 : null;
+    const mv =
+      h.currentPrice != null
+        ? Math.round(h.qty * h.currentPrice * 100) / 100
+        : null;
     if (mv != null) {
       totalValue += mv;
       valuedCount++;
     }
-    const hasCompleteCost = h.costQtySum > 0 && Math.abs(h.costQtySum - h.qty) < 1e-6;
-    const avgPrice = hasCompleteCost ? Math.round((h.costBasisSum / h.costQtySum) * 100) / 100 : null;
-    const pnlPct = avgPrice != null && avgPrice > 0 && h.currentPrice != null
-      ? Math.round(((h.currentPrice - avgPrice) / avgPrice) * 10000) / 100
+    const hasCompleteCost =
+      h.costQtySum > 0 && Math.abs(h.costQtySum - h.qty) < 1e-6;
+    const avgPrice = hasCompleteCost
+      ? Math.round((h.costBasisSum / h.costQtySum) * 100) / 100
       : null;
+    const pnlPct =
+      avgPrice != null && avgPrice > 0 && h.currentPrice != null
+        ? Math.round(((h.currentPrice - avgPrice) / avgPrice) * 10000) / 100
+        : null;
     return {
       symbol: h.symbol,
       name: h.name,
@@ -120,37 +141,48 @@ export async function analyzeUserPortfolio(userId: number, question: string): Pr
   const holdings: PortfolioHoldingResult[] = preliminary
     .map((h) => ({
       ...h,
-      weightPct: h.marketValueInr != null && totalValue > 0
-        ? Math.round((h.marketValueInr / totalValue) * 10000) / 100
-        : null,
+      weightPct:
+        h.marketValueInr != null && totalValue > 0
+          ? Math.round((h.marketValueInr / totalValue) * 10000) / 100
+          : null,
     }))
     .sort((a, b) => (b.weightPct ?? -1) - (a.weightPct ?? -1));
 
-  const valuedWeights = holdings.map(h => h.weightPct).filter((w): w is number => w != null);
-  const top1ConcentrationPct = valuedWeights.length > 0 ? valuedWeights[0]! : null;
-  const top3ConcentrationPct = valuedWeights.length > 0
-    ? Math.round(valuedWeights.slice(0, 3).reduce((s, w) => s + w, 0) * 100) / 100
-    : null;
+  const valuedWeights = holdings
+    .map((h) => h.weightPct)
+    .filter((w): w is number => w != null);
+  const top1ConcentrationPct =
+    valuedWeights.length > 0 ? valuedWeights[0]! : null;
+  const top3ConcentrationPct =
+    valuedWeights.length > 0
+      ? Math.round(valuedWeights.slice(0, 3).reduce((s, w) => s + w, 0) * 100) /
+        100
+      : null;
 
   const sectorMap = new Map<string, number>();
   for (const h of holdings) {
     if (h.marketValueInr != null) {
-      sectorMap.set(h.sector, (sectorMap.get(h.sector) ?? 0) + h.marketValueInr);
+      sectorMap.set(
+        h.sector,
+        (sectorMap.get(h.sector) ?? 0) + h.marketValueInr,
+      );
     }
   }
   const sectorWeights = Array.from(sectorMap.entries())
     .map(([sector, mv]) => ({
       sector,
       marketValueInr: Math.round(mv * 100) / 100,
-      weightPct: totalValue > 0 ? Math.round((mv / totalValue) * 10000) / 100 : 0,
+      weightPct:
+        totalValue > 0 ? Math.round((mv / totalValue) * 10000) / 100 : 0,
     }))
     .sort((a, b) => b.weightPct - a.weightPct);
 
-  const answer = holdings.length === 0
-    ? 'No portfolio holdings with positive quantities were found for your account.'
-    : valuedCount === 0
-      ? `Portfolio summary across ${holdings.length} holdings: current market prices are unavailable for valuation.`
-      : `Portfolio summary across ${holdings.length} holdings (valued total ₹${totalValue.toFixed(2)}): top holding is ${holdings[0]!.symbol} at ${top1ConcentrationPct ?? 0}% weight; top 3 concentration is ${top3ConcentrationPct ?? 0}%.`;
+  const answer =
+    holdings.length === 0
+      ? "No portfolio holdings with positive quantities were found for your account."
+      : valuedCount === 0
+        ? `Portfolio summary across ${holdings.length} holdings: current market prices are unavailable for valuation.`
+        : `Portfolio summary across ${holdings.length} holdings (valued total ₹${totalValue.toFixed(2)}): top holding is ${holdings[0]!.symbol} at ${top1ConcentrationPct ?? 0}% weight; top 3 concentration is ${top3ConcentrationPct ?? 0}%.`;
 
   return {
     question,

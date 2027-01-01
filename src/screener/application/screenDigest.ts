@@ -1,17 +1,41 @@
-import { pool } from '../db/pool.js';
-import { indiaMarketClock } from '../ingestion/marketCalendar.js';
+import { pool } from "../db/pool.js";
+import { indiaMarketClock } from "../ingestion/marketCalendar.js";
 
 export function screenDigestIdentity(screenId: number, scheduledAt: Date) {
-  if (!Number.isSafeInteger(screenId) || screenId <= 0 || !Number.isFinite(scheduledAt.getTime())) throw new Error('Invalid digest identity');
+  if (
+    !Number.isSafeInteger(screenId) ||
+    screenId <= 0 ||
+    !Number.isFinite(scheduledAt.getTime())
+  )
+    throw new Error("Invalid digest identity");
   const day = indiaMarketClock(scheduledAt).date;
-  return { day, dedupKey: `alert-digest:${screenId}:${day}`, emailIdempotencyKey: `alert-digest-${screenId}-${day}` };
+  return {
+    day,
+    dedupKey: `alert-digest:${screenId}:${day}`,
+    emailIdempotencyKey: `alert-digest-${screenId}-${day}`,
+  };
 }
 
-export type DigestEmail = { recipient: string; sender: string; subject: string; html: string };
+export type DigestEmail = {
+  recipient: string;
+  sender: string;
+  subject: string;
+  html: string;
+};
 
 /** One SQL statement commits the notification and immutable email intent together. */
-export async function reserveScreenDigest(input: { userId: number; screenId: number; scheduledAt: Date; title: string; body: string; email?: DigestEmail }) {
-  const { day, dedupKey, emailIdempotencyKey } = screenDigestIdentity(input.screenId, input.scheduledAt);
+export async function reserveScreenDigest(input: {
+  userId: number;
+  screenId: number;
+  scheduledAt: Date;
+  title: string;
+  body: string;
+  email?: DigestEmail;
+}) {
+  const { day, dedupKey, emailIdempotencyKey } = screenDigestIdentity(
+    input.screenId,
+    input.scheduledAt,
+  );
   const href = `/screens/${input.screenId}`;
   const result = await pool.query<{ id: number; queued: boolean }>(
     `WITH inserted AS (
@@ -35,24 +59,58 @@ export async function reserveScreenDigest(input: { userId: number; screenId: num
      )
      SELECT inserted.id, queued.notification_id IS NOT NULL AS queued
      FROM inserted LEFT JOIN queued ON queued.notification_id=inserted.id`,
-    [input.userId, input.title, input.body, href, dedupKey, day, emailIdempotencyKey, input.scheduledAt,
-      input.email?.recipient ?? null, input.email?.sender ?? null, input.email?.subject ?? null, input.email?.html ?? null],
+    [
+      input.userId,
+      input.title,
+      input.body,
+      href,
+      dedupKey,
+      day,
+      emailIdempotencyKey,
+      input.scheduledAt,
+      input.email?.recipient ?? null,
+      input.email?.sender ?? null,
+      input.email?.subject ?? null,
+      input.email?.html ?? null,
+    ],
   );
-  if (result.rows[0]) return { inserted: true, emailIdempotencyKey, notificationId: result.rows[0].queued ? result.rows[0].id : null };
+  if (result.rows[0])
+    return {
+      inserted: true,
+      emailIdempotencyKey,
+      notificationId: result.rows[0].queued ? result.rows[0].id : null,
+    };
   // A legacy notification without intent is never reconstructed or resent.
   const existing = await pool.query<{ notification_id: number }>(
     `SELECT o.notification_id FROM digest_email_outbox o
      JOIN user_notifications n ON n.id=o.notification_id
-     WHERE n.user_id=$1 AND n.dedup_key=$2`, [input.userId, dedupKey],
+     WHERE n.user_id=$1 AND n.dedup_key=$2`,
+    [input.userId, dedupKey],
   );
-  return { inserted: false, emailIdempotencyKey, notificationId: existing.rows[0]?.notification_id ?? null };
+  return {
+    inserted: false,
+    emailIdempotencyKey,
+    notificationId: existing.rows[0]?.notification_id ?? null,
+  };
 }
 
-type Claim = DigestEmail & { notification_id: number; attempts: number; idempotency_key: string };
-type State = 'PENDING' | 'IN_FLIGHT' | 'RETRYABLE' | 'ACCEPTED' | 'EXPIRED' | 'CANCELLED';
+type Claim = DigestEmail & {
+  notification_id: number;
+  attempts: number;
+  idempotency_key: string;
+};
+type State =
+  | "PENDING"
+  | "IN_FLIGHT"
+  | "RETRYABLE"
+  | "ACCEPTED"
+  | "EXPIRED"
+  | "CANCELLED";
 
 /** The lease exceeds the bounded provider request; retries reuse the exact request and key. */
-export async function claimDigestEmail(notificationId: number): Promise<Claim | null> {
+export async function claimDigestEmail(
+  notificationId: number,
+): Promise<Claim | null> {
   const { rows } = await pool.query<Claim>(
     `UPDATE digest_email_outbox o SET status='IN_FLIGHT', attempts=attempts+1, claimed_at=clock_timestamp()
      FROM user_notifications n, users u
@@ -62,13 +120,17 @@ export async function claimDigestEmail(notificationId: number): Promise<Claim | 
        AND o.attempts<3 AND o.scheduled_at <= clock_timestamp()
        AND o.scheduled_at > clock_timestamp() - interval '23 hours'
        AND (o.status IN ('PENDING','RETRYABLE') OR (o.status='IN_FLIGHT' AND o.claimed_at < clock_timestamp() - interval '60 seconds'))
-     RETURNING o.notification_id,o.attempts,o.idempotency_key,o.recipient,o.sender,o.subject,o.html`, [notificationId],
+     RETURNING o.notification_id,o.attempts,o.idempotency_key,o.recipient,o.sender,o.subject,o.html`,
+    [notificationId],
   );
   return rows[0] ?? null;
 }
 
 /** No raw provider error or credentials are stored; an exact attempt owns its receipt. */
-export async function finishDigestEmail(claim: Claim, receipt: string | null): Promise<void> {
+export async function finishDigestEmail(
+  claim: Claim,
+  receipt: string | null,
+): Promise<void> {
   const result = await pool.query(
     `UPDATE digest_email_outbox SET status=CASE WHEN $3::text IS NOT NULL THEN 'ACCEPTED'
              WHEN attempts>=3 THEN 'EXPIRED' ELSE 'RETRYABLE' END,
@@ -76,11 +138,14 @@ export async function finishDigestEmail(claim: Claim, receipt: string | null): P
      WHERE notification_id=$1 AND attempts=$2 AND status='IN_FLIGHT'`,
     [claim.notification_id, claim.attempts, receipt],
   );
-  if (result.rowCount !== 1) throw new Error('Digest email claim was superseded');
+  if (result.rowCount !== 1)
+    throw new Error("Digest email claim was superseded");
 }
 
 /** Persist terminal non-delivery states when no active provider attempt can still finish. */
-export async function digestEmailState(notificationId: number): Promise<State | null> {
+export async function digestEmailState(
+  notificationId: number,
+): Promise<State | null> {
   await pool.query(
     `UPDATE digest_email_outbox o SET status=CASE
        WHEN NOT EXISTS (SELECT 1 FROM user_notifications n JOIN users u ON u.id=n.user_id
@@ -95,6 +160,9 @@ export async function digestEmailState(notificationId: number): Promise<State | 
            AND NOT EXISTS (SELECT 1 FROM user_alert_preferences p WHERE p.user_id=u.id AND p.digest_opt_out)))`,
     [notificationId],
   );
-  const { rows } = await pool.query<{status: State}>('SELECT status FROM digest_email_outbox WHERE notification_id=$1',[notificationId]);
+  const { rows } = await pool.query<{ status: State }>(
+    "SELECT status FROM digest_email_outbox WHERE notification_id=$1",
+    [notificationId],
+  );
   return rows[0]?.status ?? null;
 }

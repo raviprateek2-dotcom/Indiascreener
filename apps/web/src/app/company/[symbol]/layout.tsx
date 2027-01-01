@@ -1,5 +1,5 @@
-import type { Metadata } from 'next';
-import React from 'react';
+import type { Metadata } from "next";
+import React from "react";
 
 export async function generateMetadata({
   params,
@@ -7,7 +7,7 @@ export async function generateMetadata({
   params: Promise<{ symbol: string }>;
 }): Promise<Metadata> {
   const { symbol } = await params;
-  const clean = decodeURIComponent(symbol || '').toUpperCase();
+  const clean = decodeURIComponent(symbol || "").toUpperCase();
   return {
     title: `${clean} Share Price, Financials, Peers & Forensic Score | Indiscreener`,
     description: `Analyze ${clean} end-of-day price, 10-year XBRL quarterly & annual statements, DuPont ROE, shareholding pattern, and sector peer valuation on Indiscreener.`,
@@ -18,6 +18,10 @@ export async function generateMetadata({
   };
 }
 
-export default function CompanyLayout({ children }: { children: React.ReactNode }) {
+export default function CompanyLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return children;
 }

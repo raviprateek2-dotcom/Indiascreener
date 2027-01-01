@@ -1,5 +1,5 @@
-import type { Metadata } from 'next';
-import React from 'react';
+import type { Metadata } from "next";
+import React from "react";
 
 export async function generateMetadata({
   params,
@@ -13,6 +13,10 @@ export async function generateMetadata({
   };
 }
 
-export default function CommunityThreadLayout({ children }: { children: React.ReactNode }) {
+export default function CommunityThreadLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return children;
 }

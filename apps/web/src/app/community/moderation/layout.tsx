@@ -1,11 +1,15 @@
-import type { Metadata } from 'next';
-import React from 'react';
+import type { Metadata } from "next";
+import React from "react";
 
 export const metadata: Metadata = {
-  title: 'Community Moderation',
-  alternates: { canonical: '/community/moderation' },
+  title: "Community Moderation",
+  alternates: { canonical: "/community/moderation" },
 };
 
-export default function CommunityModerationLayout({ children }: { children: React.ReactNode }) {
+export default function CommunityModerationLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return children;
 }

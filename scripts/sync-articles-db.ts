@@ -1,8 +1,11 @@
-import { RESEARCH_ARTICLES } from '../apps/web/src/content/articles.js';
-import { Pool } from 'pg';
+import { RESEARCH_ARTICLES } from "../apps/web/src/content/articles.js";
+import { Pool } from "pg";
 
 async function main() {
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+  const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: { rejectUnauthorized: false },
+  });
   for (const a of RESEARCH_ARTICLES) {
     await pool.query(
       `INSERT INTO research_articles (slug, title, category, mood, read_time, published_at, summary, key_takeaways, sections, chart_data, cta_links, is_daily_mood)
@@ -31,7 +34,11 @@ async function main() {
       ],
     );
   }
-  console.log('Synced', RESEARCH_ARTICLES.length, 'articles into research_articles!');
+  console.log(
+    "Synced",
+    RESEARCH_ARTICLES.length,
+    "articles into research_articles!",
+  );
   await pool.end();
 }
 

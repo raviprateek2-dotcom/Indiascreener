@@ -1,6 +1,9 @@
-import type { PoolClient } from 'pg';
+import type { PoolClient } from "pg";
 
-export type RuntimeRole = 'indiscreener_app' | 'indiscreener_maintenance' | 'indiscreener_watchdog';
+export type RuntimeRole =
+  | "indiscreener_app"
+  | "indiscreener_maintenance"
+  | "indiscreener_watchdog";
 
 export interface RoleAttestation {
   current_role: string;
@@ -67,17 +70,26 @@ FROM pg_catalog.pg_roles r WHERE r.rolname=current_user
 `;
 
 export async function attestRuntimeRole(
-  client: Pick<PoolClient, 'query'>,
+  client: Pick<PoolClient, "query">,
   expectedRole: RuntimeRole,
   expectedDatabase?: string,
 ): Promise<RoleAttestation> {
-  const { rows } = await client.query<RoleAttestation>(ROLE_ATTESTATION_SQL, [expectedRole]);
+  const { rows } = await client.query<RoleAttestation>(ROLE_ATTESTATION_SQL, [
+    expectedRole,
+  ]);
   const row = rows.length === 1 ? rows[0] : undefined;
-  if (!row || row.current_role !== expectedRole || row.session_role !== expectedRole ||
-      (expectedDatabase !== undefined && row.database_name !== expectedDatabase) ||
-      row.non_elevated !== true || row.no_persistent_ddl !== true || row.expected_access !== true) {
+  if (
+    !row ||
+    row.current_role !== expectedRole ||
+    row.session_role !== expectedRole ||
+    (expectedDatabase !== undefined &&
+      row.database_name !== expectedDatabase) ||
+    row.non_elevated !== true ||
+    row.no_persistent_ddl !== true ||
+    row.expected_access !== true
+  ) {
     // Deliberately omit actual username, hostname and connection details.
-    throw new Error('Restricted database role attestation failed');
+    throw new Error("Restricted database role attestation failed");
   }
   return row;
 }
@@ -86,7 +98,7 @@ export function runtimeRoleVerifier(role: RuntimeRole) {
   return (client: PoolClient, done: (error?: Error) => void): void => {
     void attestRuntimeRole(client, role).then(
       () => done(),
-      () => done(new Error('Restricted database role attestation failed')),
+      () => done(new Error("Restricted database role attestation failed")),
     );
   };
 }

@@ -1,5 +1,5 @@
-import type { Metadata } from 'next';
-import React from 'react';
+import type { Metadata } from "next";
+import React from "react";
 
 export async function generateMetadata({
   params,
@@ -7,10 +7,10 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const label = decodeURIComponent(slug || '')
-    .split('-')
-    .map((w) => (w === 'and' ? '&' : w.charAt(0).toUpperCase() + w.slice(1)))
-    .join(' ');
+  const label = decodeURIComponent(slug || "")
+    .split("-")
+    .map((w) => (w === "and" ? "&" : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(" ");
   return {
     title: `${label} Sector Study, Median P/E & Top Stocks | Indiscreener`,
     description: `Explore ${label} market-cap share, outlier-filtered median P/E, P/B, ROE, and top listed Indian equity leaders.`,
@@ -21,6 +21,10 @@ export async function generateMetadata({
   };
 }
 
-export default function SectorLayout({ children }: { children: React.ReactNode }) {
+export default function SectorLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return children;
 }

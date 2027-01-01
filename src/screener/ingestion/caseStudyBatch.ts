@@ -1,6 +1,6 @@
-import { pool } from '../db/pool.js';
-import { runV3CaseStudiesMigration } from '../db/migrate_v3_case_studies.js';
-import { CaseStudyService } from '../analytics/caseStudyService.js';
+import { pool } from "../db/pool.js";
+import { runV3CaseStudiesMigration } from "../db/migrate_v3_case_studies.js";
+import { CaseStudyService } from "../analytics/caseStudyService.js";
 
 export interface BatchOptions {
   symbol?: string;
@@ -12,12 +12,12 @@ export function parseBatchArgs(argv: readonly string[]): BatchOptions {
   const opts: BatchOptions = {};
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === '--symbol' && argv[i + 1]) {
+    if (arg === "--symbol" && argv[i + 1]) {
       opts.symbol = argv[++i]!.trim().toUpperCase();
-    } else if (arg === '--limit' && argv[i + 1]) {
+    } else if (arg === "--limit" && argv[i + 1]) {
       const n = Number(argv[++i]);
       if (Number.isFinite(n) && n > 0) opts.limit = Math.floor(n);
-    } else if (arg === '--stale-only') {
+    } else if (arg === "--stale-only") {
       opts.staleOnly = true;
     }
   }
@@ -29,7 +29,13 @@ export async function runCaseStudyBatch(opts: BatchOptions) {
 
   if (opts.symbol) {
     const record = await CaseStudyService.buildAndPublishFromDb(opts.symbol);
-    return { processed: 1, succeeded: 1, skipped: 0, failed: 0, symbols: [record.symbol] };
+    return {
+      processed: 1,
+      succeeded: 1,
+      skipped: 0,
+      failed: 0,
+      symbols: [record.symbol],
+    };
   }
 
   const limit = opts.limit ?? 50;
@@ -64,7 +70,10 @@ export async function runCaseStudyBatch(opts: BatchOptions) {
       symbols.push(row.symbol);
     } catch (err) {
       failed++;
-      console.error(`[CaseStudyBatch] Failed ${row.symbol}:`, err instanceof Error ? err.message : err);
+      console.error(
+        `[CaseStudyBatch] Failed ${row.symbol}:`,
+        err instanceof Error ? err.message : err,
+      );
     }
   }
 
@@ -77,7 +86,10 @@ export async function runCaseStudyBatch(opts: BatchOptions) {
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('caseStudyBatch.ts')) {
+if (
+  import.meta.url === `file://${process.argv[1]}` ||
+  process.argv[1]?.endsWith("caseStudyBatch.ts")
+) {
   const opts = parseBatchArgs(process.argv.slice(2));
   runCaseStudyBatch(opts)
     .then((summary) => {
@@ -85,7 +97,7 @@ if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith
       process.exit(summary.failed > 0 ? 1 : 0);
     })
     .catch((err) => {
-      console.error('[CaseStudyBatch] Fatal error:', err);
+      console.error("[CaseStudyBatch] Fatal error:", err);
       process.exit(1);
     });
 }

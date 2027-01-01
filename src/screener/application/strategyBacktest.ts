@@ -1,5 +1,5 @@
-import { pool } from '../db/pool.js';
-import { ExactDecimal } from '../domain/decimal.js';
+import { pool } from "../db/pool.js";
+import { ExactDecimal } from "../domain/decimal.js";
 
 export interface BacktestBar {
   date: string;
@@ -17,9 +17,9 @@ export interface BacktestTrade {
 }
 
 export interface BacktestResult {
-  status: 'COMPLETED' | 'UNSUPPORTED_PERIOD';
+  status: "COMPLETED" | "UNSUPPORTED_PERIOD";
   symbol: string;
-  strategy: 'SMA_CROSSOVER';
+  strategy: "SMA_CROSSOVER";
   fastPeriod: number;
   slowPeriod: number;
   initialCapitalInr: number;
@@ -49,24 +49,37 @@ export interface BacktestResult {
 export function simulateSmaCrossover(
   symbol: string,
   bars: BacktestBar[],
-  options: { fastPeriod?: number; slowPeriod?: number; initialCapitalInr?: number; costBpsRoundTrip?: number; substitutedOpenCount?: number } = {},
+  options: {
+    fastPeriod?: number;
+    slowPeriod?: number;
+    initialCapitalInr?: number;
+    costBpsRoundTrip?: number;
+    substitutedOpenCount?: number;
+  } = {},
 ): BacktestResult {
-  const fastPeriod = Math.max(2, Math.min(50, Math.round(options.fastPeriod ?? 10)));
-  const slowPeriod = Math.max(fastPeriod + 1, Math.min(200, Math.round(options.slowPeriod ?? 20)));
+  const fastPeriod = Math.max(
+    2,
+    Math.min(50, Math.round(options.fastPeriod ?? 10)),
+  );
+  const slowPeriod = Math.max(
+    fastPeriod + 1,
+    Math.min(200, Math.round(options.slowPeriod ?? 20)),
+  );
   const initialCapitalInr = options.initialCapitalInr ?? 100_000;
   const costBpsRoundTrip = options.costBpsRoundTrip ?? 20; // 20 bps round-trip brokerage+STT+slippage
   const substitutedOpenCount = options.substitutedOpenCount ?? 0;
-  const fillRule = substitutedOpenCount > 0
-    ? `Signal at close[t], fill at open[t+1] (substituted close[t+1] for ${substitutedOpenCount} session(s) missing open)`
-    : 'Signal at close[t], fill at open[t+1] (T+1 next-session open)';
+  const fillRule =
+    substitutedOpenCount > 0
+      ? `Signal at close[t], fill at open[t+1] (substituted close[t+1] for ${substitutedOpenCount} session(s) missing open)`
+      : "Signal at close[t], fill at open[t+1] (T+1 next-session open)";
 
   const sorted = [...bars].sort((a, b) => a.date.localeCompare(b.date));
   const minRequired = slowPeriod + 5;
   if (sorted.length < minRequired) {
     return {
-      status: 'UNSUPPORTED_PERIOD',
+      status: "UNSUPPORTED_PERIOD",
       symbol,
-      strategy: 'SMA_CROSSOVER',
+      strategy: "SMA_CROSSOVER",
       fastPeriod,
       slowPeriod,
       initialCapitalInr,
@@ -82,7 +95,8 @@ export function simulateSmaCrossover(
         fillRule,
         costBpsRoundTrip,
         lookAheadFree: true,
-        corporateActionNote: 'Raw verified exchange OHLC; split-unadjusted unless adjusted series is supplied.',
+        corporateActionNote:
+          "Raw verified exchange OHLC; split-unadjusted unless adjusted series is supplied.",
         informationalOnly: true,
       },
       unsupportedReason: `Insufficient verified OHLC sessions: found ${sorted.length}, require at least ${minRequired} for SMA(${fastPeriod}/${slowPeriod}).`,
@@ -90,9 +104,9 @@ export function simulateSmaCrossover(
     };
   }
 
-  const zero = new ExactDecimal('0');
-  const one = new ExactDecimal('1');
-  const hundred = new ExactDecimal('100');
+  const zero = new ExactDecimal("0");
+  const one = new ExactDecimal("1");
+  const hundred = new ExactDecimal("100");
   const capital = new ExactDecimal(initialCapitalInr.toString());
   const costBps = new ExactDecimal(costBpsRoundTrip.toString());
   const halfCostFactor = one.minus(costBps.divOrNull(20_000) ?? zero);
@@ -102,14 +116,16 @@ export function simulateSmaCrossover(
   // Prefix sums of exact Decimal closes avoid both float drift and repeating-decimal division errors
   const closePrefix: ExactDecimal[] = [zero];
   for (const bar of sorted) {
-    closePrefix.push(closePrefix[closePrefix.length - 1]!.plus(bar.close.toString()));
+    closePrefix.push(
+      closePrefix[closePrefix.length - 1]!.plus(bar.close.toString()),
+    );
   }
   const sumSlice = (endIdx: number, len: number): ExactDecimal =>
     closePrefix[endIdx + 1]!.minus(closePrefix[endIdx + 1 - len]!);
 
   let cash = capital;
   let shares = zero;
-  let entryDate = '';
+  let entryDate = "";
   let entryPrice = zero;
   let entryCostBasis = zero;
   let peakEquity = capital;
@@ -134,10 +150,25 @@ export function simulateSmaCrossover(
         entryDate = nextBar.date;
         entryPrice = fillPrice;
       }
-    } else if (shares.isPositive() && fastCross.lt(slowCross) && entryPrice.isPositive() && entryCostBasis.isPositive()) {
+    } else if (
+      shares.isPositive() &&
+      fastCross.lt(slowCross) &&
+      entryPrice.isPositive() &&
+      entryCostBasis.isPositive()
+    ) {
       const proceeds = shares.times(fillPrice).times(halfCostFactor);
-      const grossRet = ExactDecimal.safePercentage(fillPrice.minus(entryPrice), entryPrice, true) ?? zero;
-      const netRet = ExactDecimal.safePercentage(proceeds.minus(entryCostBasis), entryCostBasis, true) ?? zero;
+      const grossRet =
+        ExactDecimal.safePercentage(
+          fillPrice.minus(entryPrice),
+          entryPrice,
+          true,
+        ) ?? zero;
+      const netRet =
+        ExactDecimal.safePercentage(
+          proceeds.minus(entryCostBasis),
+          entryCostBasis,
+          true,
+        ) ?? zero;
       trades.push({
         entryDate,
         entryPrice: entryPrice.round(2).toNumber(),
@@ -153,26 +184,41 @@ export function simulateSmaCrossover(
 
     const equity = cash.plus(shares.times(nextClose));
     if (equity.gt(peakEquity)) peakEquity = equity;
-    const dd = ExactDecimal.safePercentage(peakEquity.minus(equity), peakEquity, true) ?? zero;
+    const dd =
+      ExactDecimal.safePercentage(peakEquity.minus(equity), peakEquity, true) ??
+      zero;
     if (dd.gt(maxDdPct)) maxDdPct = dd;
   }
 
   // Mark-to-market at final bar if still in position
-  const lastClose = new ExactDecimal(sorted[sorted.length - 1]!.close.toString());
+  const lastClose = new ExactDecimal(
+    sorted[sorted.length - 1]!.close.toString(),
+  );
   const finalCapitalExact = cash.plus(shares.times(lastClose)).round(2);
   const finalCapitalInr = finalCapitalExact.toNumber();
-  const totalReturnPct = (ExactDecimal.safePercentage(finalCapitalExact.minus(capital), capital, true) ?? zero)
+  const totalReturnPct = (
+    ExactDecimal.safePercentage(
+      finalCapitalExact.minus(capital),
+      capital,
+      true,
+    ) ?? zero
+  )
     .round(2)
     .toNumber();
-  const wins = trades.filter(tr => tr.netReturnPct > 0).length;
-  const winRatePct = trades.length > 0
-    ? new ExactDecimal(wins).times(hundred).divOrNull(trades.length)?.round(2).toNumber() ?? null
-    : null;
+  const wins = trades.filter((tr) => tr.netReturnPct > 0).length;
+  const winRatePct =
+    trades.length > 0
+      ? (new ExactDecimal(wins)
+          .times(hundred)
+          .divOrNull(trades.length)
+          ?.round(2)
+          .toNumber() ?? null)
+      : null;
 
   return {
-    status: 'COMPLETED',
+    status: "COMPLETED",
     symbol,
-    strategy: 'SMA_CROSSOVER',
+    strategy: "SMA_CROSSOVER",
     fastPeriod,
     slowPeriod,
     initialCapitalInr: capital.round(2).toNumber(),
@@ -188,7 +234,8 @@ export function simulateSmaCrossover(
       fillRule,
       costBpsRoundTrip,
       lookAheadFree: true,
-      corporateActionNote: 'Raw verified exchange OHLC; split-unadjusted unless adjusted series is supplied.',
+      corporateActionNote:
+        "Raw verified exchange OHLC; split-unadjusted unless adjusted series is supplied.",
       informationalOnly: true,
     },
     unsupportedReason: null,
@@ -205,7 +252,12 @@ export async function runBacktestForSymbol(params: {
   costBpsRoundTrip?: number;
 }): Promise<BacktestResult> {
   const sym = params.symbol.trim().toUpperCase();
-  const clauses = [`c.symbol = $1`, `p.source IN ('NSE_BHAVCOPY', 'BSE_BHAVCOPY', 'YAHOO_1Y_EOD')`, `p.low > 0`, `p.close BETWEEN p.low AND p.high`];
+  const clauses = [
+    `c.symbol = $1`,
+    `p.source IN ('NSE_BHAVCOPY', 'BSE_BHAVCOPY', 'YAHOO_1Y_EOD')`,
+    `p.low > 0`,
+    `p.close BETWEEN p.low AND p.high`,
+  ];
   const values: unknown[] = [sym];
   if (params.fromDate && /^\d{4}-\d{2}-\d{2}$/.test(params.fromDate)) {
     values.push(params.fromDate);
@@ -220,13 +272,13 @@ export async function runBacktestForSymbol(params: {
     `SELECT p.date::text, p.open::text, p.close::text
      FROM price_history p
      JOIN companies c ON c.id = p.company_id
-     WHERE ${clauses.join(' AND ')}
+     WHERE ${clauses.join(" AND ")}
      ORDER BY p.date ASC`,
     values,
   );
 
   let substitutedOpenCount = 0;
-  const bars: BacktestBar[] = res.rows.map(r => {
+  const bars: BacktestBar[] = res.rows.map((r) => {
     const openVal = Number(r.open);
     const closeVal = Number(r.close);
     if (!(openVal > 0)) substitutedOpenCount++;
@@ -238,9 +290,15 @@ export async function runBacktestForSymbol(params: {
   });
 
   return simulateSmaCrossover(sym, bars, {
-    ...(params.fastPeriod !== undefined ? { fastPeriod: params.fastPeriod } : {}),
-    ...(params.slowPeriod !== undefined ? { slowPeriod: params.slowPeriod } : {}),
-    ...(params.costBpsRoundTrip !== undefined ? { costBpsRoundTrip: params.costBpsRoundTrip } : {}),
+    ...(params.fastPeriod !== undefined
+      ? { fastPeriod: params.fastPeriod }
+      : {}),
+    ...(params.slowPeriod !== undefined
+      ? { slowPeriod: params.slowPeriod }
+      : {}),
+    ...(params.costBpsRoundTrip !== undefined
+      ? { costBpsRoundTrip: params.costBpsRoundTrip }
+      : {}),
     substitutedOpenCount,
   });
 }

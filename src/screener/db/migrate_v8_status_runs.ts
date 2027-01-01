@@ -1,4 +1,4 @@
-import { pool } from './pool.js';
+import { pool } from "./pool.js";
 
 export async function runV8StatusRunsMigration(): Promise<void> {
   await pool.query(`
@@ -33,14 +33,17 @@ export async function runV8StatusRunsMigration(): Promise<void> {
   `);
 }
 
-if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('migrate_v8_status_runs.ts')) {
+if (
+  import.meta.url === `file://${process.argv[1]}` ||
+  process.argv[1]?.endsWith("migrate_v8_status_runs.ts")
+) {
   runV8StatusRunsMigration()
     .then(() => {
-      console.log('[Migration V8]: scheduler_job_runs ready.');
+      console.log("[Migration V8]: scheduler_job_runs ready.");
       process.exit(0);
     })
     .catch((err) => {
-      console.error('[Migration V8] Failed:', err);
+      console.error("[Migration V8] Failed:", err);
       process.exit(1);
     });
 }

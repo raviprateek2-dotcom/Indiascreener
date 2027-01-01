@@ -1,20 +1,24 @@
-import { createHash } from 'node:crypto';
+import { createHash } from "node:crypto";
 
-export const MCP_TOKEN_PREFIX = 'indis_mcp_';
+export const MCP_TOKEN_PREFIX = "indis_mcp_";
 export const MCP_BURST_LIMIT = 20;
 export const MCP_BURST_SECONDS = 60;
 
 export function hashMcpToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
+  return createHash("sha256").update(token).digest("hex");
 }
 
 export function mcpLimits(tier: string) {
   switch (tier) {
-    case 'POWER': return { tier: 'POWER', daily: null, monthly: 10_000, companies: 500 };
-    case 'PRO':
-    case 'PREMIUM': return { tier: 'PRO', daily: null, monthly: 1500, companies: 150 };
-    case 'STARTER': return { tier: 'STARTER', daily: 50, monthly: null, companies: 15 };
-    default: return { tier: 'FREE', daily: 50, monthly: null, companies: 15 };
+    case "POWER":
+      return { tier: "POWER", daily: null, monthly: 10_000, companies: 500 };
+    case "PRO":
+    case "PREMIUM":
+      return { tier: "PRO", daily: null, monthly: 1500, companies: 150 };
+    case "STARTER":
+      return { tier: "STARTER", daily: 50, monthly: null, companies: 15 };
+    default:
+      return { tier: "FREE", daily: 50, monthly: null, companies: 15 };
   }
 }
 

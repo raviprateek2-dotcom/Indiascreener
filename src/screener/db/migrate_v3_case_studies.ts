@@ -1,7 +1,7 @@
-import { pool } from './pool.js';
+import { pool } from "./pool.js";
 
 export async function runV3CaseStudiesMigration(): Promise<void> {
-  console.log('[Migration V3]: Ensuring company_case_studies table exists...');
+  console.log("[Migration V3]: Ensuring company_case_studies table exists...");
   await pool.query(`
     CREATE TABLE IF NOT EXISTS company_case_studies (
       id SERIAL PRIMARY KEY,
@@ -22,14 +22,17 @@ export async function runV3CaseStudiesMigration(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_case_studies_symbol ON company_case_studies(symbol);
     CREATE INDEX IF NOT EXISTS idx_case_studies_status ON company_case_studies(status, updated_at DESC);
   `);
-  console.log('[Migration V3]: company_case_studies ready.');
+  console.log("[Migration V3]: company_case_studies ready.");
 }
 
-if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('migrate_v3_case_studies.ts')) {
+if (
+  import.meta.url === `file://${process.argv[1]}` ||
+  process.argv[1]?.endsWith("migrate_v3_case_studies.ts")
+) {
   runV3CaseStudiesMigration()
     .then(() => process.exit(0))
     .catch((err) => {
-      console.error('[Migration V3] Failed:', err);
+      console.error("[Migration V3] Failed:", err);
       process.exit(1);
     });
 }

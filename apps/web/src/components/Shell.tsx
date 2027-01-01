@@ -162,29 +162,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
   });
   const unreadCount = unreadQ.data ?? 0;
 
-  const [marketOpenNow, setMarketOpenNow] = useState(false);
-  useEffect(() => {
-    const checkIst = () => {
-      try {
-        const parts = new Intl.DateTimeFormat('en-US', {
-          timeZone: 'Asia/Kolkata',
-          weekday: 'short',
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: false,
-        }).formatToParts(new Date());
-        const wd = parts.find((p) => p.type === 'weekday')?.value || '';
-        const h = Number(parts.find((p) => p.type === 'hour')?.value || '0');
-        const m = Number(parts.find((p) => p.type === 'minute')?.value || '0');
-        const mins = h * 60 + m;
-        setMarketOpenNow(wd !== 'Sat' && wd !== 'Sun' && mins >= 9 * 60 + 15 && mins <= 15 * 60 + 30);
-      } catch {}
-    };
-    checkIst();
-    const id = setInterval(checkIst, 60_000);
-    return () => clearInterval(id);
-  }, []);
-
   const asOf = statusData?.data_as_of ?? statusData?.datasets?.price_history?.as_of ?? statusData?.datasets?.prices?.as_of ?? 'Unavailable';
   const overall = statusData?.overall_status ?? 'UNKNOWN';
 
@@ -213,12 +190,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 fontWeight: 700,
                 padding: '2px 7px',
                 borderRadius: 999,
-                background: marketOpenNow ? 'rgba(21, 128, 61, 0.25)' : 'rgba(148, 163, 184, 0.16)',
-                color: marketOpenNow ? '#86EFAC' : '#F1F5F9',
-                border: marketOpenNow ? '1px solid rgba(74, 222, 128, 0.45)' : '1px solid rgba(148, 163, 184, 0.28)',
+                background: 'rgba(148, 163, 184, 0.16)',
+                color: '#F1F5F9',
+                border: '1px solid rgba(148, 163, 184, 0.28)',
               }}
             >
-              {marketOpenNow ? '● LIVE' : 'EOD'}
+              EOD
             </span>
           </Link>
 

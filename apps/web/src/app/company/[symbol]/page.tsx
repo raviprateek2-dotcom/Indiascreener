@@ -188,7 +188,7 @@ export default function CompanyDetailPage() {
         symbol={symbol}
         priceHistory={data.priceHistory || []}
         corporateActions={data.corporateActions || []}
-        source={liveQuoteQ.data?.marketOpen ? (liveQuoteQ.data.source || c.data_source || 'NSE Live Quote') : (c.data_source || 'NSE / BSE EOD Bhavcopy')}
+        source={c.data_source || 'Stored EOD price observations'}
         asOf={asOf}
         liveQuote={liveQuoteQ.data}
       />

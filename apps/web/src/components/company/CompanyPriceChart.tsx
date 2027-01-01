@@ -162,7 +162,7 @@ export function CompanyPriceChart({
   }, [liveQuote]);
 
   const bars = useMemo(() => {
-    if (range === '1D' && intradayBars.length > 0) return intradayBars;
+    if (range === '1D') return intradayBars;
     if (allBars.length === 0) return allBars;
     const calDays: Record<RangeKey, number | null> = {
       '1D': 1,
@@ -180,7 +180,7 @@ export function CompanyPriceChart({
     const cutoffIso = new Date(latestMs - days * 86_400_000).toISOString().slice(0, 10);
     const filtered = allBars.filter((b) => b.time >= cutoffIso);
     return filtered.length >= 2 ? filtered : allBars.slice(-Math.min(allBars.length, RANGE_DAYS[range] || allBars.length));
-  }, [allBars, range]);
+  }, [allBars, intradayBars, range]);
 
   const stats = useMemo(() => {
     if (bars.length === 0) return null;
@@ -196,10 +196,10 @@ export function CompanyPriceChart({
         ? `${new Date((last.time - 19800) * 1000).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false })} IST`
         : String(last.time);
     return { startPrice: first.close, endPrice: last.close, endDate, diff, pct, avgDelivery, latestDelivery };
-  }, [bars]);
+  }, [bars, range]);
 
   const takeaway = useMemo(() => {
-    if (!stats) return 'End-of-day OHLCV price history.';
+    if (!stats) return range === '1D' ? 'No provider observations available.' : 'End-of-day OHLCV price history.';
     const sign = stats.diff >= 0 ? '▲ +' : '▼ ';
     return `${range} move: ${sign}₹${Math.abs(stats.diff).toFixed(2)} (${stats.pct >= 0 ? '+' : ''}${stats.pct.toFixed(2)}%) · Start ₹${formatNumber(stats.startPrice, grouping, 2)} → Close ₹${formatNumber(stats.endPrice, grouping, 2)} (${stats.endDate})`;
   }, [stats, range, grouping]);
@@ -225,8 +225,10 @@ export function CompanyPriceChart({
       timeScale: { borderVisible: false, timeVisible: range === '1D', secondsVisible: false },
     });
 
+    // The provider response contains only closes, not real OHLC candles.
+    const closeOnly = range === '1D' || mode === 'area';
     const mainSeries =
-      mode === 'area'
+      closeOnly
         ? chart.addBaselineSeries({
             baseValue: { type: 'price', price: bars[0]!.close },
             topLineColor: isDark ? '#4ADE80' : '#0F766E',
@@ -245,7 +247,7 @@ export function CompanyPriceChart({
             wickDownColor: '#B91C1C',
           });
 
-    if (mode === 'area') {
+    if (closeOnly) {
       mainSeries.setData(bars.map((b) => ({ time: b.time, value: b.close })));
     } else {
       mainSeries.setData(bars.map(({ time, open, high, low, close }) => ({ time, open, high, low, close })));
@@ -340,13 +342,15 @@ export function CompanyPriceChart({
 
   return (
     <ChartFrame
-      title={`${symbol} ${range === '1D' ? '1D Live' : 'EOD'} Price & Volume`}
+      title={`${symbol} ${range === '1D' ? 'Intraday Provider Close' : 'EOD Price'} & Volume`}
       takeaway={takeaway}
-      source={source}
-      asOf={asOf}
-      csvFilename={`${symbol}_eod_${range}.csv`}
-      headers={['Date', 'Open', 'High', 'Low', 'Close', 'Volume', 'Delivery %']}
-      rows={[...bars].reverse().map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume, b.deliveryPct ?? ''])}
+      source={range === '1D' ? (liveQuote?.source || 'Provider close observations') : source}
+      asOf={range === '1D' ? (intradayBars.length > 0 ? new Date((Number(intradayBars[intradayBars.length - 1]!.time) - 19800) * 1000).toISOString() : 'Unavailable') : asOf}
+      csvFilename={`${symbol}_${range === '1D' ? 'provider_close' : 'eod'}_${range}.csv`}
+      headers={range === '1D' ? ['Observation time (UTC)', 'Close', 'Volume'] : ['Date', 'Open', 'High', 'Low', 'Close', 'Volume', 'Delivery %']}
+      rows={[...bars].reverse().map((b) => range === '1D'
+        ? [new Date((Number(b.time) - 19800) * 1000).toISOString(), b.close, b.volume]
+        : [b.time, b.open, b.high, b.low, b.close, b.volume, b.deliveryPct ?? ''])}
     >
       <div className="company-chart-toolbar">
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -360,21 +364,23 @@ export function CompanyPriceChart({
                 className={`btn-chip ${range === r ? 'active' : ''}`}
                 onClick={() => setRange(r)}
               >
-                {r === '1D' ? '1D Live' : r}
+                {r === '1D' ? '1D Provider' : r}
               </button>
             ))}
           </div>
           <div style={{ display: 'flex', gap: 4 }}>
             <button
               type="button"
-              className={`btn-chip ${mode === 'area' ? 'active' : ''}`}
+              className={`btn-chip ${range === '1D' || mode === 'area' ? 'active' : ''}`}
               onClick={() => setMode('area')}
             >
               Area
             </button>
             <button
               type="button"
-              className={`btn-chip ${mode === 'candles' ? 'active' : ''}`}
+              className={`btn-chip ${range !== '1D' && mode === 'candles' ? 'active' : ''}`}
+              disabled={range === '1D'}
+              title={range === '1D' ? 'Provider supplies closes, not OHLC candles' : undefined}
               onClick={() => setMode('candles')}
             >
               Candles

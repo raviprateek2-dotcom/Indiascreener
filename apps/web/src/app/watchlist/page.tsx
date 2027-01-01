@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAppSettings } from '@/components/Providers';
 import { Card, EmptyState, PageHeroBand, Skeleton, Tag } from '@/components/Primitives';
 import { buildCsv, formatCurrencyCr, formatNumber } from '@/lib/format';
+import { hasObservedPrice, quoteObservationLabel, type QuoteObservation } from '@/lib/quotePresentation';
 import { readBrowserToken, readGuestWatchlist, writeGuestWatchlist } from '@/lib/browserSession';
 
 function getWatchlistHealth(it: Record<string, any>): { label: string; tone: 'good' | 'warn' | 'bad' } {
@@ -371,7 +372,7 @@ export default function WatchlistPage() {
       if (!r.ok) return null;
       return r.json() as Promise<{
         marketOpen: boolean;
-        quotes: Record<string, { price: number; changePct: number | null }>;
+        quotes: Record<string, QuoteObservation>;
       }>;
     },
     refetchInterval: (q) => (q.state.data?.marketOpen ? 15_000 : 60_000),
@@ -542,9 +543,7 @@ export default function WatchlistPage() {
                 {overweightCount > 0 && (
                   <Tag tone="warn">Concentration &gt;10%: {overweightCount}</Tag>
                 )}
-                {liveQuotesQ.data?.marketOpen && (
-                  <Tag tone="good">● LIVE · 15s</Tag>
-                )}
+                <Tag tone="neutral">Prices: source and date per row</Tag>
               </div>
               {token && (
                 <button
@@ -627,7 +626,8 @@ export default function WatchlistPage() {
                     {items.map((it) => {
                       const health = getWatchlistHealth(it);
                       const sym = String(it.symbol).toUpperCase();
-                      const livePrice = liveQuotesQ.data?.quotes?.[sym]?.price;
+                      const quote = liveQuotesQ.data?.quotes?.[sym];
+                      const livePrice = hasObservedPrice(quote) ? quote?.price : null;
                       const effectivePrice = livePrice && livePrice > 0 ? livePrice : it.current_price;
                       const pos = positionsBySymbol[sym];
                       const val = pos?.currentValue ?? (pos?.qty && effectivePrice ? pos.qty * Number(effectivePrice) : 0);
@@ -636,7 +636,10 @@ export default function WatchlistPage() {
                       <tr key={it.symbol}>
                         <td><Link href={`/company/${it.symbol}`} className="mono" style={{ fontWeight: 700, color: 'var(--accent)' }}>{it.symbol}</Link></td>
                         <td>{it.name}</td>
-                        <td className="num mono">{formatNumber(effectivePrice, grouping, 2)}</td>
+                        <td className="num mono">
+                          {formatNumber(Number(effectivePrice) > 0 ? effectivePrice : null, grouping, 2)}
+                          <div style={{ fontSize: 10, color: 'var(--muted)' }}>{hasObservedPrice(quote) ? quoteObservationLabel(quote) : Number(effectivePrice) > 0 ? 'Stored EOD · date unreported' : 'Quote unavailable'}</div>
+                        </td>
                         <td className="num mono" style={{ color: weightPct !== null && weightPct > 10 ? 'var(--warning)' : undefined, fontWeight: weightPct !== null && weightPct > 10 ? 700 : undefined }}>
                           {weightPct !== null ? `${weightPct.toFixed(1)}%` : '—'}
                         </td>
@@ -687,7 +690,8 @@ export default function WatchlistPage() {
             (wlQ.data || []).map((wl) => {
               const totalVal = wl.items.reduce((acc, it) => {
                 const qty = Number(it.qty) || 0;
-                const livePrice = liveQuotesQ.data?.quotes?.[String(it.symbol).toUpperCase()]?.price;
+                const quote = liveQuotesQ.data?.quotes?.[String(it.symbol).toUpperCase()];
+                const livePrice = hasObservedPrice(quote) ? quote?.price : null;
                 const price = livePrice && livePrice > 0 ? livePrice : Number(it.current_price);
                 const val = qty > 0 && price > 0 ? qty * price : 0;
                 return acc + val;
@@ -746,7 +750,8 @@ export default function WatchlistPage() {
                       {wl.items.map((it) => {
                         const health = getWatchlistHealth(it);
                         const sym = String(it.symbol).toUpperCase();
-                        const livePrice = liveQuotesQ.data?.quotes?.[sym]?.price;
+                        const quote = liveQuotesQ.data?.quotes?.[sym];
+                        const livePrice = hasObservedPrice(quote) ? quote?.price : null;
                         const effectivePrice = livePrice && livePrice > 0 ? livePrice : it.current_price;
                         const qty = Number(it.qty) || 0;
                         const val = qty > 0 && Number(effectivePrice) > 0 ? qty * Number(effectivePrice) : 0;
@@ -755,7 +760,10 @@ export default function WatchlistPage() {
                         <tr key={it.symbol}>
                           <td><Link href={`/company/${it.symbol}`} className="mono" style={{ fontWeight: 700, color: 'var(--accent)' }}>{it.symbol}</Link></td>
                           <td>{it.name}</td>
-                          <td className="num mono">{formatNumber(effectivePrice, grouping, 2)}</td>
+                          <td className="num mono">
+                            {formatNumber(Number(effectivePrice) > 0 ? effectivePrice : null, grouping, 2)}
+                            <div style={{ fontSize: 10, color: 'var(--muted)' }}>{hasObservedPrice(quote) ? quoteObservationLabel(quote) : Number(effectivePrice) > 0 ? 'Stored EOD · date unreported' : 'Quote unavailable'}</div>
+                          </td>
                           <td className="num mono" style={{ color: weightPct !== null && weightPct > 10 ? 'var(--warning)' : undefined, fontWeight: weightPct !== null && weightPct > 10 ? 700 : undefined }}>
                             {weightPct !== null ? `${weightPct.toFixed(1)}%` : '—'}
                           </td>

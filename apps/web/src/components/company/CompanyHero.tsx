@@ -6,7 +6,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { readBrowserToken, readGuestWatchlist, writeGuestWatchlist } from '@/lib/browserSession';
 import { useAppSettings } from '@/components/Providers';
 import { CompanyBrandBadge } from '@/components/CompanyCharts';
-import { FreshnessBadge, Tag } from '@/components/Primitives';
+import { Tag } from '@/components/Primitives';
+import { quoteObservationLabel } from '@/lib/quotePresentation';
 import { buildCsv, formatCurrencyCr, formatNumber } from '@/lib/format';
 import { RESEARCH_PATH } from '@/lib/research-entry';
 
@@ -127,10 +128,7 @@ export function CompanyHero({
       ? rawDelta
       : (dayPct !== null && priceNum > 0 ? (priceNum * dayPct) / (100 + dayPct) : null);
   const isUp = (dayPct ?? dayDelta ?? 0) >= 0;
-  const todayIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-  const isLiveSession = Boolean(liveQuote?.marketOpen && hasLivePrice && liveQuote.exchangeTime
-    && liveQuote.asOfDate === todayIst && liveQuote.source?.includes('Live Quote'));
-  const asOf = String(company.as_of || latestBar?.date || '').slice(0, 10) || 'EOD';
+  const asOf = String(company.as_of || latestBar?.date || '').slice(0, 10) || 'unreported';
 
   const mcapCr = company.market_cap ? Number(company.market_cap) : null;
   const pe = ttmRatios.pe_ratio;
@@ -155,7 +153,7 @@ export function CompanyHero({
       [
         ['Symbol', symbol, 'NSE/BSE', asOf],
         ['Company', company.name, 'NSE/BSE', asOf],
-        ['EOD Price (INR)', priceNum || '', 'Bhavcopy', asOf],
+        ['EOD Price (INR)', Number(company.current_price || latestBar?.close) > 0 ? Number(company.current_price || latestBar?.close) : '', company.data_source || 'Stored EOD', asOf],
         ['Market Cap (Cr)', mcapCr !== null ? mcapCr.toFixed(2) : '', 'Derived', asOf],
         ['P/E (TTM)', pe ?? '', 'XBRL + EOD', asOf],
         ['P/B', ttmRatios.price_to_book ?? '', 'XBRL + EOD', asOf],
@@ -230,7 +228,7 @@ export function CompanyHero({
                   NSE Quote ↗
                 </a>
               )}
-              <FreshnessBadge status="FRESH" asOf={asOf} />
+              <Link href="/status" className="pill" title="Company EOD observation date; inspect pipeline freshness">EOD, as of {asOf}</Link>
             </div>
           </div>
         </div>
@@ -252,8 +250,8 @@ export function CompanyHero({
               >
                 {isUp ? '▲ +' : '▼ '}
                 {Math.abs(dayDelta).toFixed(2)} ({dayPct >= 0 ? '+' : ''}{dayPct.toFixed(2)}%){' '}
-                <span style={{ color: isLiveSession ? 'var(--positive)' : 'var(--muted)' }}>
-                  {isLiveSession ? '● QUOTE · 15s' : 'EOD / last available'}
+                <span style={{ color: 'var(--muted)' }}>
+                  {hasLivePrice ? quoteObservationLabel({ ...liveQuote, price: priceNum }) : `Stored EOD · ${asOf}`}
                 </span>
               </div>
             ) : (

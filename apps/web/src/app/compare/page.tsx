@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { hasObservedPrice, quoteObservationLabel, type QuoteObservation } from '@/lib/quotePresentation';
 import { useAppSettings } from '@/components/Providers';
 import { buildCsv, formatCurrencyCr, formatNumber } from '@/lib/format';
 import { Card, EmptyState, PageHeroBand, Skeleton, Tag } from '@/components/Primitives';
@@ -73,7 +74,7 @@ function CompareInner() {
       if (!r.ok) return null;
       return r.json() as Promise<{
         marketOpen: boolean;
-        quotes: Record<string, { price: number; changePct: number | null }>;
+        quotes: Record<string, QuoteObservation>;
       }>;
     },
     refetchInterval: (q) => (q.state.data?.marketOpen ? 15_000 : 60_000),
@@ -130,17 +131,17 @@ function CompareInner() {
         <div className="section-gap" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
           {symbols.map((sym) => {
             const lq = liveQuotesQ.data?.quotes?.[sym];
-            const chg = lq?.changePct ?? null;
+            const chg = hasObservedPrice(lq) ? lq?.changePct ?? null : null;
             return (
               <Card key={sym} surface>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Link href={`/company/${sym}`} className="mono" style={{ fontWeight: 700, color: 'var(--accent)', textDecoration: 'none' }}>{sym}</Link>
-                  <span className="mono" style={{ fontSize: 10, fontWeight: 700, color: liveQuotesQ.data?.marketOpen ? 'var(--positive)' : 'var(--muted)' }}>
-                    {liveQuotesQ.data?.marketOpen ? '● LIVE' : 'EOD'}
+                  <span className="mono" style={{ fontSize: 10, fontWeight: 700, color: 'var(--muted)' }}>
+                    {quoteObservationLabel(lq)}
                   </span>
                 </div>
                 <div className="mono num" style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>
-                  {lq?.price ? `₹${formatNumber(lq.price, grouping, 2)}` : '—'}
+                  {hasObservedPrice(lq) ? `₹${formatNumber(lq?.price, grouping, 2)}` : '—'}
                 </div>
                 {chg !== null && (
                   <div className="mono num" style={{ fontSize: 12, fontWeight: 700, color: chg >= 0 ? 'var(--positive)' : 'var(--negative)' }}>

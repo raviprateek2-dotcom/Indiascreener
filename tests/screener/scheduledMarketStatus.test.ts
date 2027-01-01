@@ -40,26 +40,26 @@ function marketDispatch() {
   });
 }
 
-describe("market schedule outcomes", () => {
-  beforeEach(() => {
-    vi.resetModules();
-    vi.resetAllMocks();
-    fixtures.query.mockResolvedValue({
-      rowCount: 1,
-      rows: [{ started_at: "2026-12-17T13:00:01.000001Z" }],
-    });
-    fixtures.syncPrices.mockResolvedValue({
-      updatedCount: 200,
-      adapter: "fixture",
-    });
-    fixtures.syncNews.mockResolvedValue({ inserted: 0, failedFeeds: 0 });
-    fixtures.syncFeeds.mockResolvedValue({
-      failedFeeds: [],
-      unconfirmedFeeds: [],
-      counts: {},
-    });
+beforeEach(() => {
+  vi.resetModules();
+  vi.resetAllMocks();
+  fixtures.query.mockResolvedValue({
+    rowCount: 1,
+    rows: [{ started_at: "2026-12-17T13:00:01.000001Z" }],
   });
+  fixtures.syncPrices.mockResolvedValue({
+    updatedCount: 200,
+    adapter: "fixture",
+  });
+  fixtures.syncNews.mockResolvedValue({ inserted: 0, failedFeeds: 0 });
+  fixtures.syncFeeds.mockResolvedValue({
+    failedFeeds: [],
+    unconfirmedFeeds: [],
+    counts: {},
+  });
+});
 
+describe("market schedule outcomes", () => {
   it("records feed-level partial failures while still acknowledging the dispatch", async () => {
     const { POST } = await import("../../api/schedules/sync-market.js");
     fixtures.syncFeeds.mockResolvedValue({
@@ -107,6 +107,28 @@ describe("market schedule outcomes", () => {
     expect(params?.[4]).toContain("unconfirmed: sectorFpi");
   });
 
+  it("records IndianAPI failure categories without demoting successful equities", async () => {
+    const { POST } = await import("../../api/schedules/sync-market.js");
+    fixtures.syncFeeds.mockResolvedValue({
+      counts: { ipos: 0, commodities: 0 },
+      failedFeeds: ["ipos", "commodities"],
+      unconfirmedFeeds: [],
+      failureReasons: {
+        ipos: "AUTHENTICATION_REJECTED_HTTP_401",
+        commodities: "PAYMENT_REQUIRED_HTTP_402",
+      },
+    });
+    expect((await POST(marketDispatch())).status).toBe(200);
+    const params = fixtures.query.mock.calls[1]?.[1];
+    expect(params?.[3]).toBe("PARTIAL");
+    expect(params?.[4]).toContain("AUTHENTICATION_REJECTED_HTTP_401");
+    expect(params?.[4]).toContain("PAYMENT_REQUIRED_HTTP_402");
+    expect(JSON.parse(params?.[5])).toMatchObject({
+      equities: "SUCCEEDED",
+      ipos: "FAILED",
+      commodities: "FAILED",
+    });
+  });
   it("reports incomplete equity coverage as PARTIAL even when auxiliary feeds succeed", async () => {
     const { POST } = await import("../../api/schedules/sync-market.js");
     fixtures.syncPrices.mockResolvedValue({

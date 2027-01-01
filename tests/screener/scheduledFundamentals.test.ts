@@ -46,6 +46,7 @@ describe("fundamentals worker evidence", () => {
     vi.resetModules();
     vi.resetAllMocks();
     vi.stubEnv("INDIAN_API_KEY", "local-fixture");
+    vi.stubEnv("INDIANAPI_KEY", "");
     fixtures.query.mockResolvedValue({
       rowCount: 1,
       rows: [{ started_at: "2026-12-27T02:30:00Z" }],
@@ -98,6 +99,27 @@ describe("fundamentals worker evidence", () => {
     });
     expect(fixtures.attempt.mock.calls[0]?.[0]?.status).toBe("PARTIAL");
     expect(fixtures.refresh).toHaveBeenCalledTimes(1);
+  });
+  it("stops an issuer batch after a real classified provider access denial with deferred issuers", async () => {
+    const { POST } = await import("../../api/schedules/sync-fundamentals.js");
+    const { IndianApiAccessError } =
+      await import("../../src/screener/ingestion/indianApiAccess.js");
+    fixtures.candidates.mockResolvedValue([
+      { id: 1, symbol: "FIXTURE" },
+      { id: 2, symbol: "SECOND" },
+    ]);
+    fixtures.sync.mockRejectedValueOnce(new IndianApiAccessError("stock", 402));
+    await expect(POST(dispatch())).rejects.toThrow("terminal failure");
+    expect(fixtures.sync).toHaveBeenCalledTimes(1);
+    expect(fixtures.ratings).not.toHaveBeenCalled();
+    expect(fixtures.attempt.mock.calls[0]?.[0]).toMatchObject({
+      status: "FAILED",
+      failureReason: "PAYMENT_REQUIRED_HTTP_402",
+    });
+    const params = fixtures.query.mock.calls[1]?.[1];
+    expect(params?.[3]).toBe("FAILED");
+    expect(params?.[4]).toContain("PAYMENT_REQUIRED_HTTP_402");
+    expect(params?.[4]).toContain("deferred=1");
   });
   it("marks missing credentials failed without contacting the provider", async () => {
     vi.stubEnv("INDIAN_API_KEY", "");

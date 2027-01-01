@@ -63,6 +63,12 @@ export const POST = handleSchedule((metadata) =>
         phaseD.status === "fulfilled" ? phaseD.value.failedFeeds : [];
       const unconfirmedFeeds =
         phaseD.status === "fulfilled" ? phaseD.value.unconfirmedFeeds : [];
+      const providerFailures =
+        phaseD.status === "fulfilled"
+          ? Object.entries(phaseD.value.failureReasons ?? {})
+              .map(([feed, reason]) => feed + "=" + reason)
+              .join(", ")
+          : "";
       const counts =
         phaseD.status === "fulfilled"
           ? JSON.stringify(phaseD.value.counts)
@@ -79,7 +85,7 @@ export const POST = handleSchedule((metadata) =>
         phaseDOutcome === "SUCCEEDED";
       return {
         outcome: allFeedsSucceeded ? "SUCCEEDED" : "PARTIAL",
-        summary: `Synced ${result.updatedCount} companies (excluded=${result.excludedCount ?? 0}; ${result.adapter}${syncFailedFeeds.length ? `, failed: ${syncFailedFeeds.join(", ")}` : ""}); news: ${newsOutcome} (${newsCount} inserted); phase D: ${phaseDOutcome}${failedFeeds.length ? ` (failed: ${failedFeeds.join(", ")})` : ""}${unconfirmedFeeds.length ? ` (unconfirmed: ${unconfirmedFeeds.join(", ")})` : ""}; counts: ${counts}.`,
+        summary: `${providerFailures ? "IndianAPI: " + providerFailures + "; " : ""}Synced ${result.updatedCount} companies (excluded=${result.excludedCount ?? 0}; ${result.adapter}${syncFailedFeeds.length ? `, failed: ${syncFailedFeeds.join(", ")}` : ""}); news: ${newsOutcome} (${newsCount} inserted); phase D: ${phaseDOutcome}${failedFeeds.length ? ` (failed: ${failedFeeds.join(", ")})` : ""}${unconfirmedFeeds.length ? ` (unconfirmed: ${unconfirmedFeeds.join(", ")})` : ""}; counts: ${counts}.`,
         feedOutcomes: {
           equities: equitiesSucceeded ? "SUCCEEDED" : "PARTIAL",
           news: newsOutcome,

@@ -38,6 +38,7 @@ export async function recordFundamentalAttempt(input: {
   statementsWritten: number;
   ratingsWritten: number;
   status: "SUCCESS" | "PARTIAL" | "FAILED";
+  failureReason?: string;
 }) {
   await pool.query(
     `INSERT INTO ingestion_runs (run_date, stage, status, source, row_count, metadata)

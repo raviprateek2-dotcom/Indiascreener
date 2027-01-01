@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { siteOrigin } from "@/lib/siteMetadata";
 import { RESEARCH_ARTICLES } from "@/content/articles";
 
 const SECTOR_SLUGS = [
@@ -18,9 +19,7 @@ const SECTOR_SLUGS = [
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = (
-    process.env.NEXT_PUBLIC_SITE_URL || "https://indiscreener.vercel.app"
-  ).replace(/\/$/, "");
+  const base = siteOrigin();
   const staticRoutes = [
     "",
     "/screens",

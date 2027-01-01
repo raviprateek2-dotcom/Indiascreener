@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/google";
 import "@/styles/globals.css";
 import { Providers } from "@/components/Providers";
 import { Shell } from "@/components/Shell";
+import { siteOrigin } from "@/lib/siteMetadata";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -21,12 +22,13 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteOrigin()),
   title: {
     default: "Indiscreener | Read the numbers behind the numbers",
     template: "%s | Indiscreener",
   },
   description:
-    "Forensic scores, reverse DCF and 10 years of Indian filings, end-of-day data from NSE and BSE.",
+    "Explore Indian-equity research, filings and end-of-day market observations with source and freshness information.",
 };
 
 export default function RootLayout({

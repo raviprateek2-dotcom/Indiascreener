@@ -1,9 +1,8 @@
 import type { MetadataRoute } from "next";
+import { siteOrigin } from "@/lib/siteMetadata";
 
 export default function robots(): MetadataRoute.Robots {
-  const base = (
-    process.env.NEXT_PUBLIC_SITE_URL || "https://indiscreener.vercel.app"
-  ).replace(/\/$/, "");
+  const base = siteOrigin();
   return {
     rules: { userAgent: "*", allow: "/" },
     sitemap: `${base}/sitemap.xml`,

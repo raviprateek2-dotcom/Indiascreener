@@ -1,4 +1,8 @@
 import { boundedFetch } from "./boundedFetch.js";
+import {
+  configuredIndianApiKey,
+  IndianApiAccessError,
+} from "./indianApiAccess.js";
 import { pool, refreshMaterializedView } from "../db/pool.js";
 import { cache } from "../cache/redis.js";
 import { resolveCanonicalSector } from "../analytics/sectors.js";
@@ -734,10 +738,8 @@ export async function syncCompanyFromIndianApi(
   symbol: string,
   options: { probeOnly?: boolean; skipMvRefresh?: boolean } = {},
 ): Promise<IndianApiSyncResult> {
-  const apiKey = (process.env.INDIAN_API_KEY || "").trim();
-  if (!apiKey || apiKey === "[SENSITIVE]") {
-    throw new Error("INDIAN_API_KEY is not configured in environment.");
-  }
+  const apiKey = configuredIndianApiKey();
+  if (!apiKey) throw new IndianApiAccessError("stock", null);
 
   const cleanSym = symbol.trim().toUpperCase();
   const apiSym = INDIAN_API_SYMBOL_ALIASES[cleanSym] || cleanSym;
@@ -773,7 +775,7 @@ export async function syncCompanyFromIndianApi(
     redirect: "error",
     signal: AbortSignal.timeout(12000),
   });
-  if (!res.ok) throw new Error(`IndianAPI HTTP ${res.status}`);
+  if (!res.ok) throw new IndianApiAccessError("stock", res.status);
   const result: unknown = await res.json();
   if (
     !result ||

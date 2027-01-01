@@ -1,4 +1,9 @@
 import { boundedFetch } from "./boundedFetch.js";
+import {
+  configuredIndianApiKey,
+  IndianApiAccessError,
+  indianApiFailureReason,
+} from "./indianApiAccess.js";
 import { inflateRawSync } from "node:zlib";
 import { pool } from "../db/pool.js";
 import { computeBlackScholesGreeks } from "../application/derivativesAndCommodities.js";
@@ -925,9 +930,19 @@ export async function syncIndiaVixSnapshot(): Promise<{ upserted: number }> {
 export async function syncIposAndCommodities(): Promise<{
   ipos: number;
   commodities: number;
+  failureReasons: Partial<Record<"ipos" | "commodities", string>>;
 }> {
-  const apiKey = process.env.INDIAN_API_KEY || process.env.INDIANAPI_KEY;
-  if (!apiKey) return { ipos: 0, commodities: 0 };
+  const apiKey = configuredIndianApiKey();
+  const failureReasons: Partial<Record<"ipos" | "commodities", string>> = {};
+  if (!apiKey)
+    return {
+      ipos: 0,
+      commodities: 0,
+      failureReasons: {
+        ipos: "CREDENTIALS_MISSING",
+        commodities: "CREDENTIALS_MISSING",
+      },
+    };
   let ipos = 0;
   let commodities = 0;
   const today = new Date().toISOString().slice(0, 10);
@@ -935,9 +950,11 @@ export async function syncIposAndCommodities(): Promise<{
   try {
     const ipoRes = await boundedFetch("https://stock.indianapi.in/ipo", {
       headers: { "X-Api-Key": apiKey },
+      redirect: "error",
       signal: AbortSignal.timeout(10000),
     });
-    if (ipoRes.ok) {
+    if (!ipoRes.ok) throw new IndianApiAccessError("ipo", ipoRes.status);
+    {
       const payload = (await ipoRes.json()) as Record<
         string,
         Array<Record<string, unknown>>
@@ -990,16 +1007,22 @@ export async function syncIposAndCommodities(): Promise<{
         }
       }
     }
-  } catch {
-    // Non-fatal
+  } catch (error) {
+    failureReasons.ipos = indianApiFailureReason(error);
   }
 
   try {
     const commRes = await boundedFetch(
       "https://stock.indianapi.in/commodities",
-      { headers: { "X-Api-Key": apiKey }, signal: AbortSignal.timeout(10000) },
+      {
+        headers: { "X-Api-Key": apiKey },
+        redirect: "error",
+        signal: AbortSignal.timeout(10000),
+      },
     );
-    if (commRes.ok) {
+    if (!commRes.ok)
+      throw new IndianApiAccessError("commodities", commRes.status);
+    {
       const list = (await commRes.json()) as Array<Record<string, unknown>>;
       for (const c of list) {
         if (c.option_type) continue;
@@ -1033,10 +1056,10 @@ export async function syncIposAndCommodities(): Promise<{
         commodities += r.rowCount || 0;
       }
     }
-  } catch {
-    // Non-fatal
+  } catch (error) {
+    failureReasons.commodities = indianApiFailureReason(error);
   }
-  return { ipos, commodities };
+  return { ipos, commodities, failureReasons };
 }
 
 /**
@@ -1106,17 +1129,17 @@ export async function syncCompanyCreditRatings(
   companyId: number,
   symbol: string,
 ): Promise<number> {
-  const apiKey = process.env.INDIAN_API_KEY || process.env.INDIANAPI_KEY;
-  if (!apiKey)
-    throw new Error("IndianAPI credit ratings credentials unavailable");
+  const apiKey = configuredIndianApiKey();
+  if (!apiKey) throw new IndianApiAccessError("credit ratings", null);
   const res = await boundedFetch(
     `https://analyst.indianapi.in/credit_ratings?stock_name=${encodeURIComponent(symbol)}`,
     {
       headers: { "X-Api-Key": apiKey },
+      redirect: "error",
       signal: AbortSignal.timeout(8000),
     },
   );
-  if (!res.ok) throw new Error(`IndianAPI credit ratings HTTP ${res.status}`);
+  if (!res.ok) throw new IndianApiAccessError("credit ratings", res.status);
   const rows = (await res.json()) as Array<Record<string, unknown>>;
   if (!Array.isArray(rows))
     throw new Error("Invalid IndianAPI credit ratings response");
@@ -1165,6 +1188,7 @@ export async function syncPhaseDMarketFeeds(): Promise<{
   counts: Record<string, number>;
   failedFeeds: string[];
   unconfirmedFeeds: string[];
+  failureReasons: Partial<Record<"ipos" | "commodities", string>>;
 }> {
   const [
     valRes,
@@ -1209,6 +1233,9 @@ export async function syncPhaseDMarketFeeds(): Promise<{
   const failedFeeds = Object.entries(feeds)
     .filter(([, result]) => result.status === "rejected")
     .map(([name]) => name);
+  const failureReasons =
+    icRes.status === "fulfilled" ? icRes.value.failureReasons : {};
+  failedFeeds.push(...Object.keys(failureReasons));
   const counts = {
     indexValuations: valRes.status === "fulfilled" ? valRes.value.upserted : 0,
     fnoBan: banRes.status === "fulfilled" ? banRes.value.upserted : 0,
@@ -1232,5 +1259,5 @@ export async function syncPhaseDMarketFeeds(): Promise<{
   const unconfirmedFeeds = Object.entries(counts)
     .filter(([name, count]) => count <= 0 && !failedFeeds.includes(name))
     .map(([name]) => name);
-  return { counts, failedFeeds, unconfirmedFeeds };
+  return { counts, failedFeeds, unconfirmedFeeds, failureReasons };
 }

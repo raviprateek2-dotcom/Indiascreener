@@ -6,6 +6,7 @@ import {
   usesTrustedPreviewApi,
 } from "@/lib/trustedPreview.server";
 import ScreensClient from "./ScreensClient";
+import { StructuredData } from "@/components/StructuredData";
 
 function firstValue(value?: string | string[]) {
   return (Array.isArray(value) ? value[0] : value) ?? null;
@@ -50,5 +51,14 @@ export default async function ScreensPage({
   const initialResults = selection.hasSelection
     ? await readInitialResults(selection.formula)
     : undefined;
-  return <ScreensClient initialResults={initialResults} />;
+  return (
+    <>
+      <StructuredData
+        path="/screens"
+        name="Stock Screener"
+        kind="CollectionPage"
+      />
+      <ScreensClient initialResults={initialResults} />
+    </>
+  );
 }

@@ -14,7 +14,10 @@ import {
   syncFinancialResults,
   syncMarketIndicesAndFiiDii,
 } from "../../src/screener/ingestion/exchangeFeeds.js";
-import { syncPhaseDMarketFeeds } from "../../src/screener/ingestion/phaseDFeeds.js";
+import {
+  syncIposAndCommodities,
+  syncPhaseDMarketFeeds,
+} from "../../src/screener/ingestion/phaseDFeeds.js";
 import { syncDailyMarketNews } from "../../src/screener/ingestion/newsSync.js";
 
 function freshnessWrites() {
@@ -22,20 +25,20 @@ function freshnessWrites() {
     String(sql).includes("INSERT INTO dataset_freshness"),
   );
 }
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubGlobal("fetch", mock.fetch);
+  vi.stubEnv("INDIAN_API_KEY", "never-transmitted-fixture");
+  vi.stubEnv("INDIANAPI_KEY", "");
+  mock.query.mockResolvedValue({ rows: [], rowCount: 0 });
+  mock.fetch.mockImplementation(async () => new Response("", { status: 503 }));
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
 describe("provider evidence before scheduler success or freshness", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    vi.stubGlobal("fetch", mock.fetch);
-    vi.stubEnv("INDIAN_API_KEY", "never-transmitted-fixture");
-    mock.query.mockResolvedValue({ rows: [], rowCount: 0 });
-    mock.fetch.mockImplementation(
-      async () => new Response("", { status: 503 }),
-    );
-  });
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.unstubAllEnvs();
-  });
   it("retains ambiguity in all Phase D components in a total upstream outage", async () => {
     const result = await syncPhaseDMarketFeeds();
     expect(result.failedFeeds.length + result.unconfirmedFeeds.length).toBe(
@@ -47,11 +50,51 @@ describe("provider evidence before scheduler success or freshness", () => {
         "optionContracts",
         "institutionalFlows",
         "sectorFpi",
-        "ipos",
-        "commodities",
       ]),
     );
+    expect(result.failedFeeds).toEqual(
+      expect.arrayContaining(["ipos", "commodities"]),
+    );
+    expect(result.failureReasons).toEqual({
+      ipos: "PROVIDER_HTTP_FAILURE_HTTP_503",
+      commodities: "PROVIDER_HTTP_FAILURE_HTTP_503",
+    });
     expect(result.counts.mutualFunds).toBe(0);
+    expect(mock.fetch).toHaveBeenCalled();
+  });
+  it("records sanitized independent provider denials without treating denial as expiry or writing data", async () => {
+    mock.fetch
+      .mockResolvedValueOnce(
+        new Response("secret provider response", { status: 401 }),
+      )
+      .mockResolvedValueOnce(new Response("secret", { status: 402 }));
+    const result = await syncIposAndCommodities();
+    expect(result).toEqual({
+      ipos: 0,
+      commodities: 0,
+      failureReasons: {
+        ipos: "AUTHENTICATION_REJECTED_HTTP_401",
+        commodities: "PAYMENT_REQUIRED_HTTP_402",
+      },
+    });
+    expect(mock.query).not.toHaveBeenCalled();
+    expect(JSON.stringify(result)).not.toContain("secret");
+  });
+  it("does not call IndianAPI without configured credentials and does not block other feeds", async () => {
+    vi.stubEnv("INDIAN_API_KEY", "");
+    const result = await syncPhaseDMarketFeeds();
+    expect(result.failureReasons).toEqual({
+      ipos: "CREDENTIALS_MISSING",
+      commodities: "CREDENTIALS_MISSING",
+    });
+    expect(result.failedFeeds).toEqual(
+      expect.arrayContaining(["ipos", "commodities"]),
+    );
+    expect(
+      mock.fetch.mock.calls.some(([url]) =>
+        String(url).includes("indianapi.in"),
+      ),
+    ).toBe(false);
     expect(mock.fetch).toHaveBeenCalled();
   });
   it("does not advance existing freshness or invent an observation date on unavailable core feeds", async () => {

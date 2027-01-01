@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import React from "react";
+import { StructuredData } from "@/components/StructuredData";
 
 export const metadata: Metadata = {
   title: "Pricing & Entitlements",
@@ -11,5 +12,14 @@ export default function PricingLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return children;
+  return (
+    <>
+      <StructuredData
+        path="/pricing"
+        name="Pricing & Entitlements"
+        kind="WebPage"
+      />
+      {children}
+    </>
+  );
 }

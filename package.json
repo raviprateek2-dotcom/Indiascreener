@@ -349,6 +349,9 @@
     "zod": "4.6.7"
   },
   "overrides": {
+    "@electron/asar": {
+      "glob": "15.0.14"
+    },
     "vite": "8.3.7",
     "vitepress": {
       "vite": "6.4.6"

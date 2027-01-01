@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { build, buildBinary } from "plist";
 import { decodeKeyedArchiveBytes } from "./KeyedArchiveReader.js";
+import { estimateBinaryPlistExpansion } from "./InterfaceBuilderDecodeBudget.js";
 
 const archive = {
   $archiver: "NSKeyedArchiver",
@@ -38,7 +39,7 @@ describe("inert keyed archive decoding", () => {
       offset: 1,
       limit: 1,
     });
-    expect(graph.roots).toEqual({ root: { UID: 1 } });
+    expect(graph.roots).toEqual({ root: { CF$UID: 1 } });
     expect(graph.objects.map(({ id }) => id)).toEqual([1]);
     expect(graph.next_offset).toBe(2);
     expect(graph.references).toContainEqual(
@@ -65,7 +66,7 @@ describe("inert keyed archive decoding", () => {
       "1 dictionary entry keyed __proto__ was omitted because REA results cannot represent that key.",
     );
   });
-  it("reports a binary archive dictionary keyed __proto__ as omitted", () => {
+  it("rejects a binary archive dictionary keyed __proto__", () => {
     const placeholder = "proto_key";
     const encoded = Buffer.from(
       buildBinary({
@@ -79,10 +80,9 @@ describe("inert keyed archive decoding", () => {
     expect(encoded.indexOf(placeholder, start + placeholder.length)).toBe(-1);
     Buffer.from("__proto__").copy(encoded, start);
 
-    const graph = decodeKeyedArchiveBytes(encoded, { offset: 0, limit: 2 });
-    expect(graph.limitations).toContain(
-      "Dictionary entries keyed __proto__ were omitted because REA results cannot represent that key.",
-    );
+    expect(() =>
+      decodeKeyedArchiveBytes(encoded, { offset: 0, limit: 2 }),
+    ).toThrow(/prototype pollution/u);
   });
   it("does not report a binary __proto__ value as an omitted key", () => {
     const graph = decodeKeyedArchiveBytes(
@@ -237,23 +237,24 @@ describe("binary plist reference preflight", () => {
   });
 
   it("recognizes a shared key object used by separate dictionaries", () => {
-    const graph = decodeKeyedArchiveBytes(
-      keyedRoot([
-        plistArray([9, 12]),
-        Buffer.from([0xd1, 0, 10, 0, 11]),
-        plistString("__proto__"),
-        plistString("first"),
-        Buffer.from([0xd1, 0, 10, 0, 13]),
-        plistString("second"),
-      ]),
-      selection,
-    );
-    expect(graph.limitations).toContain(
-      "Dictionary entries keyed __proto__ were omitted because REA results cannot represent that key.",
+    const bytes = keyedRoot([
+      plistArray([9, 12]),
+      Buffer.from([0xd1, 0, 10, 0, 11]),
+      plistString("__proto__"),
+      plistString("first"),
+      Buffer.from([0xd1, 0, 10, 0, 13]),
+      plistString("second"),
+    ]);
+    expect(
+      estimateBinaryPlistExpansion(bytes, 512 * 1024 * 1024)
+        .binaryPrototypeKeyObserved,
+    ).toBe(true);
+    expect(() => decodeKeyedArchiveBytes(bytes, selection)).toThrow(
+      /prototype pollution/u,
     );
   });
 
-  it("reports binary omission presence without claiming a count", () => {
+  it("rejects nested and shadowed prototype keys without claiming decoded content", () => {
     const placeholder = "proto_key";
     const nested = Buffer.from(
       buildBinary({
@@ -267,9 +268,8 @@ describe("binary plist reference preflight", () => {
       Buffer.from("__proto__").copy(nested, index);
       index = nested.indexOf(placeholder, index + placeholder.length);
     }
-    const nestedGraph = decodeKeyedArchiveBytes(nested, selection);
-    expect(nestedGraph.limitations).toContain(
-      "Dictionary entries keyed __proto__ were omitted because REA results cannot represent that key.",
+    expect(() => decodeKeyedArchiveBytes(nested, selection)).toThrow(
+      /prototype pollution/u,
     );
 
     const shadowedValue = keyedRoot([
@@ -284,42 +284,40 @@ describe("binary plist reference preflight", () => {
     const keyOffset = shadowedValue.indexOf(Buffer.from(placeholder));
     expect(keyOffset).toBeGreaterThanOrEqual(0);
     Buffer.from("__proto__").copy(shadowedValue, keyOffset);
-    const shadowedGraph = decodeKeyedArchiveBytes(shadowedValue, selection);
-    expect(shadowedGraph.limitations).toContain(
-      "Dictionary entries keyed __proto__ were omitted because REA results cannot represent that key.",
-    );
-    expect(shadowedGraph.limitations).not.toContain(
-      "1 dictionary entry keyed __proto__ was omitted because REA results cannot represent that key.",
+    expect(() => decodeKeyedArchiveBytes(shadowedValue, selection)).toThrow(
+      /prototype pollution/u,
     );
   });
 
   it("detects UTF-16 binary dictionary keys", () => {
-    const graph = decodeKeyedArchiveBytes(
-      keyedRoot([
-        plistArray([9]),
-        Buffer.from([0xd1, 0, 10, 0, 11]),
-        plistUtf16String("__proto__"),
-        plistString("hidden"),
-      ]),
-      selection,
-    );
-    expect(graph.limitations).toContain(
-      "Dictionary entries keyed __proto__ were omitted because REA results cannot represent that key.",
+    const bytes = keyedRoot([
+      plistArray([9]),
+      Buffer.from([0xd1, 0, 10, 0, 11]),
+      plistUtf16String("__proto__"),
+      plistString("hidden"),
+    ]);
+    expect(
+      estimateBinaryPlistExpansion(bytes, 512 * 1024 * 1024)
+        .binaryPrototypeKeyObserved,
+    ).toBe(true);
+    expect(() => decodeKeyedArchiveBytes(bytes, selection)).toThrow(
+      /prototype pollution/u,
     );
   });
 
   it("detects extended-length UTF-16 binary dictionary keys", () => {
-    const graph = decodeKeyedArchiveBytes(
-      keyedRoot([
-        plistArray([9]),
-        Buffer.from([0xd1, 0, 10, 0, 11]),
-        plistExtendedUtf16String("__proto__"),
-        plistString("hidden"),
-      ]),
-      selection,
-    );
-    expect(graph.limitations).toContain(
-      "Dictionary entries keyed __proto__ were omitted because REA results cannot represent that key.",
+    const bytes = keyedRoot([
+      plistArray([9]),
+      Buffer.from([0xd1, 0, 10, 0, 11]),
+      plistExtendedUtf16String("__proto__"),
+      plistString("hidden"),
+    ]);
+    expect(
+      estimateBinaryPlistExpansion(bytes, 512 * 1024 * 1024)
+        .binaryPrototypeKeyObserved,
+    ).toBe(true);
+    expect(() => decodeKeyedArchiveBytes(bytes, selection)).toThrow(
+      /prototype pollution/u,
     );
   });
 });

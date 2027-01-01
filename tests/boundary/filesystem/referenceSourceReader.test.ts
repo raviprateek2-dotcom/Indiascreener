@@ -176,7 +176,7 @@ describe("readReferenceSource failures and exclusions", () => {
     });
 
     if (!result.ok) throw result.error;
-    expect(checked).toEqual([
+    expect(checked.toSorted(([a], [b]) => a.localeCompare(b))).toEqual([
       ["ignored", "directory"],
       ["kept", "file"],
     ]);

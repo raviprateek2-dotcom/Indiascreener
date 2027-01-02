@@ -29,6 +29,7 @@ runs:
         npm run screener:migrate:v15
         npm run screener:migrate:v16
         npm run screener:migrate:v17
+        npm run screener:migrate:v18
         npm run screener:seed
         npm run screener:seed:universe
     - name: Reset only this job's Redis service

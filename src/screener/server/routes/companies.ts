@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import { pool } from "../../db/pool.js";
 import { getPricePool } from "../../db/pricePool.js";
 import { cache } from "../../cache/redis.js";
+import { ExactDecimal } from "../../domain/decimal.js";
 import { comparableOwnershipDelta } from "../../domain/ownershipEvidence.js";
 import { generateProsAndCons } from "../../analytics/prosCons.js";
 import { historicalRatiosForStatement } from "../../analytics/historicalRatios.js";
@@ -208,6 +209,7 @@ companiesRouter.get("/", async (req: Request, res: Response) => {
       m.pe_ratio,
       m.roce,
       m.roe,
+      m.roe_profit_basis, m.roe_profit_period_end, m.roe_equity_period_end,
       m.dividend_yield,
       m.debt_to_equity,
       m.opm_percent,
@@ -687,13 +689,26 @@ companiesRouter.get("/:symbol", async (req: Request, res: Response) => {
       ? "standalone"
       : "consolidated";
 
-  const cacheKey = `company:ownership-v2:${symbol}:${reportingType}`;
-  const cachedData = await cache.get(cacheKey);
-  if (cachedData) {
-    res.setHeader(
-      "Cache-Control",
-      "public, s-maxage=300, stale-while-revalidate=600",
-    );
+  const cacheKey = `company:ratios-v3:${symbol}:${reportingType}`;
+  // Read the actual published snapshot before consulting Redis. Old cached
+  // detail values must not disagree with a newly refreshed screener view.
+  const ratioRes =
+    reportingType === "consolidated"
+      ? await pool.query(
+          "SELECT * FROM mv_company_ttm_ratios WHERE symbol = $1",
+          [symbol],
+        )
+      : { rows: [] };
+  const published = ratioRes.rows[0];
+  const cachedData = await cache.get<Record<string, any>>(cacheKey);
+  if (
+    cachedData &&
+    (reportingType === "standalone" ||
+      (published?.refreshed_at &&
+        cachedData.ttmRatios?.refreshed_at ===
+          new Date(published.refreshed_at).toISOString()))
+  ) {
+    res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
     return res.json({ ...cachedData, fromCache: true });
   }
 
@@ -712,7 +727,6 @@ companiesRouter.get("/:symbol", async (req: Request, res: Response) => {
 
   // 2–11. Fetch all company detail facets in parallel (eliminates 10x sequential round-trip latency)
   const [
-    ratioRes,
     annualsRes,
     quartersRes,
     cashFlowsRes,
@@ -726,17 +740,14 @@ companiesRouter.get("/:symbol", async (req: Request, res: Response) => {
     analystConsensusRes,
     creditRatingsRes,
   ] = await Promise.all([
-    pool.query(`SELECT * FROM mv_company_ttm_ratios WHERE symbol = $1`, [
-      symbol,
-    ]),
     pool.query(
-      `SELECT * FROM financial_statements
+      `SELECT *, period_end::text AS ratio_period_end FROM financial_statements
        WHERE company_id = $1 AND statement_type = 'annual' AND reporting_type = $2
        ORDER BY period_end ASC`,
       [company.id, reportingType],
     ),
     pool.query(
-      `SELECT * FROM financial_statements
+      `SELECT *, period_end::text AS ratio_period_end FROM financial_statements
        WHERE company_id = $1 AND statement_type = 'quarterly' AND reporting_type = $2
        ORDER BY period_end ASC`,
       [company.id, reportingType],
@@ -851,11 +862,18 @@ companiesRouter.get("/:symbol", async (req: Request, res: Response) => {
           opm_percent: null as string | null,
           debt_to_equity: null as string | null,
           eps: null as string | null,
-          dividend_yield: ratioRes.rows[0]?.dividend_yield ?? null,
+          dividend_yield: null as string | null,
+          ttm_eps: null as string | null,
+          ttm_sales: null as string | null,
+          ttm_net_profit: null as string | null,
+          reporting_basis: "standalone",
+          roe_profit_basis: null as string | null,
+          roe_profit_period_end: null as string | null,
+          roe_equity_period_end: null as string | null,
           sales_growth_5yr: null as string | null,
           profit_growth_5yr: null as string | null,
         }
-      : ratioRes.rows[0] || {};
+      : { ...published, eps: published?.ttm_eps ?? null };
 
   // Hydrate 1Y daily OHLCV & quarterly XBRL financials lazily for newly seeded companies
   const [priceHydrated, finHydrated] = onDemandIngestionDisabled()
@@ -870,12 +888,42 @@ companiesRouter.get("/:symbol", async (req: Request, res: Response) => {
   }
   if (finHydrated) {
     const refreshedQuarters = await pool.query(
-      `SELECT * FROM financial_statements
+      `SELECT *, period_end::text AS ratio_period_end FROM financial_statements
        WHERE company_id = $1 AND statement_type = 'quarterly' AND reporting_type = $2
        ORDER BY period_end ASC`,
       [company.id, reportingType],
     );
     quartersRes.rows = refreshedQuarters.rows;
+  }
+
+  if (reportingType === "standalone") {
+    const rows = quartersRes.rows.slice(-4);
+    const days = rows.map(
+      (row) => Date.parse(row.ratio_period_end) / 86_400_000,
+    );
+    if (
+      rows.length === 4 &&
+      days.slice(1).every((day, i) => {
+        const gap = day - days[i]!;
+        return gap >= 75 && gap <= 110;
+      }) &&
+      days[3]! - days[0]! >= 250 &&
+      days[3]! - days[0]! <= 300
+    ) {
+      const sum = (key: "eps" | "sales" | "net_profit") =>
+        rows.every((row) => row[key] != null)
+          ? rows
+              .reduce(
+                (total, row) => total.plus(ExactDecimal.from(row[key])),
+                ExactDecimal.from(0),
+              )
+              .toFixed(2)
+          : null;
+      ttmRatios.ttm_eps = sum("eps");
+      ttmRatios.eps = ttmRatios.ttm_eps;
+      ttmRatios.ttm_sales = sum("sales");
+      ttmRatios.ttm_net_profit = sum("net_profit");
+    }
   }
 
   // 12. Compute 10-12 Year Historical Financial Ratios Matrix (Debtor Days, Inventory Days, CCC, ROA, ROCE)
@@ -1128,109 +1176,69 @@ companiesRouter.get("/:symbol", async (req: Request, res: Response) => {
     isFinancialSector,
   });
 
-  // Keep ttmRatios strictly aligned with the requested reportingType (F05 / F37)
+  // Consolidated detail, screens and alerts use the same published ratio
+  // snapshot, without annual fallback or inverse calculations in this route.
+  // Standalone ROE is explicitly annual, based on standalone closing equity.
   if (reportingType === "standalone") {
-    const standaloneQtrs = quartersRes.rows.slice(-4);
-    if (standaloneQtrs.length === 4) {
-      const minD = Date.parse(String(standaloneQtrs[0]?.period_end ?? ""));
-      const maxD = Date.parse(String(standaloneQtrs[3]?.period_end ?? ""));
-      const spanDays =
-        Number.isFinite(minD) && Number.isFinite(maxD)
-          ? (maxD - minD) / 86_400_000
-          : 0;
-      if (spanDays >= 250 && spanDays <= 300) {
-        const standaloneEps = standaloneQtrs.reduce(
-          (acc: number, q: any) => acc + (parseFloat(q.eps) || 0),
-          0,
-        );
-        if (standaloneEps > 0) {
-          ttmRatios.eps = standaloneEps.toFixed(2);
-          if (authoritativePrice > 0)
-            ttmRatios.pe_ratio = (authoritativePrice / standaloneEps).toFixed(
-              2,
-            );
-        }
-      }
+    const price = ExactDecimal.from(company.current_price);
+    const eps =
+      ttmRatios.ttm_eps != null ? ExactDecimal.from(ttmRatios.ttm_eps) : null;
+    if (price.isPositive() && eps?.isPositive()) {
+      ttmRatios.pe_ratio = price.divOrNull(eps)?.toFixed(2) ?? null;
     }
     if (latestAnnual) {
-      if (latestAnnual.opm_percent != null)
-        ttmRatios.opm_percent = String(latestAnnual.opm_percent);
-      const shares = parseFloat(company.shares_outstanding) || 0;
-      const eq =
-        (parseFloat(latestAnnual.equity_capital) || 0) +
-        (parseFloat(latestAnnual.reserves) || 0);
-      const borrowings = parseFloat(latestAnnual.borrowings) || 0;
-      const capEmp = eq + borrowings;
-      const op = parseFloat(latestAnnual.operating_profit) || 0;
-      const dep = parseFloat(latestAnnual.depreciation) || 0;
-      const oi = parseFloat(latestAnnual.other_income) || 0;
-      if (capEmp > 0)
-        ttmRatios.roce = (((op - dep + oi) / capEmp) * 100).toFixed(2);
-      if (eq > 0) {
-        ttmRatios.debt_to_equity = (borrowings / eq).toFixed(2);
-        const np = parseFloat(latestAnnual.net_profit) || 0;
-        ttmRatios.roe = ((np / eq) * 100).toFixed(2);
-        if (shares > 0) {
-          const bv = eq / shares;
-          ttmRatios.book_value = bv.toFixed(2);
-          if (authoritativePrice > 0)
-            ttmRatios.price_to_book = (authoritativePrice / bv).toFixed(2);
+      const number = (key: string) =>
+        latestAnnual[key] == null ? null : ExactDecimal.from(latestAnnual[key]);
+      const equity = number("equity_capital");
+      const reserves = number("reserves");
+      const eq = equity && reserves ? equity.plus(reserves) : null;
+      const np = number("net_profit");
+      const debt = number("borrowings");
+      const op = number("operating_profit");
+      const dep = number("depreciation");
+      const sales = number("sales");
+      const employed = eq && debt ? eq.plus(debt) : null;
+      const shares = ExactDecimal.from(company.shares_outstanding);
+      if (sales?.isPositive() && op) {
+        ttmRatios.opm_percent =
+          ExactDecimal.safePercentage(op, sales)?.toFixed(2) ?? null;
+      }
+      if (employed?.isPositive() && op && dep) {
+        ttmRatios.roce =
+          ExactDecimal.safePercentage(op.minus(dep), employed)?.toFixed(2) ??
+          null;
+      }
+      if (eq?.isPositive()) {
+        if (debt)
+          ttmRatios.debt_to_equity = debt.divOrNull(eq)?.toFixed(2) ?? null;
+        if (np) {
+          ttmRatios.roe =
+            ExactDecimal.safePercentage(np, eq)?.toFixed(2) ?? null;
+          ttmRatios.roe_profit_basis = "ANNUAL";
+          ttmRatios.roe_profit_period_end = latestAnnual.ratio_period_end;
+          ttmRatios.roe_equity_period_end = latestAnnual.ratio_period_end;
+        }
+        if (shares.isPositive()) {
+          const bv = eq.divOrNull(shares);
+          ttmRatios.book_value = bv?.toFixed(2) ?? null;
+          if (bv?.isPositive() && price.isPositive())
+            ttmRatios.price_to_book = price.divOrNull(bv)?.toFixed(2) ?? null;
         }
       }
-    }
-  } else {
-    if (growth.revenue.cagr5Y !== null) {
-      ttmRatios.sales_growth_5yr = growth.revenue.cagr5Y.toFixed(2);
-    }
-    if (growth.netProfit.cagr5Y !== null) {
-      ttmRatios.profit_growth_5yr = growth.netProfit.cagr5Y.toFixed(2);
-    }
-    if (latestAnnual) {
-      if (ttmRatios.opm_percent == null && latestAnnual.opm_percent != null) {
-        ttmRatios.opm_percent = String(latestAnnual.opm_percent);
-      }
-      const shares = parseFloat(company.shares_outstanding) || 0;
-      const eq =
-        (parseFloat(latestAnnual.equity_capital) || 0) +
-        (parseFloat(latestAnnual.reserves) || 0);
-      if (shares > 0 && eq > 0) {
-        const bv = eq / shares;
-        ttmRatios.book_value = bv.toFixed(2);
-        if (authoritativePrice > 0)
-          ttmRatios.price_to_book = (authoritativePrice / bv).toFixed(2);
-        if (ttmRatios.roe == null) {
-          const np = parseFloat(latestAnnual.net_profit) || 0;
-          if (np !== 0) ttmRatios.roe = ((np / eq) * 100).toFixed(2);
-        }
+      const payout = number("dividend_payout_percent");
+      const annualEps = number("eps");
+      if (payout?.isZero()) ttmRatios.dividend_yield = "0.00";
+      else if (
+        payout?.isPositive() &&
+        annualEps?.isPositive() &&
+        price.isPositive()
+      ) {
+        ttmRatios.dividend_yield =
+          annualEps.times(payout).divOrNull(price)?.toFixed(2) ?? null;
       }
     }
-  }
-  if (
-    (ttmRatios.eps === null || ttmRatios.eps === undefined) &&
-    authoritativePrice > 0 &&
-    parseFloat(ttmRatios.pe_ratio) > 0
-  ) {
-    ttmRatios.eps = (
-      authoritativePrice / parseFloat(ttmRatios.pe_ratio)
-    ).toFixed(2);
-  }
-  if (
-    (ttmRatios.dividend_yield === null ||
-      ttmRatios.dividend_yield === undefined ||
-      parseFloat(ttmRatios.dividend_yield) <= 0) &&
-    latestAnnual &&
-    latestAnnual.dividend_payout_percent != null &&
-    authoritativePrice > 0
-  ) {
-    const annEps =
-      parseFloat(latestAnnual.eps) || parseFloat(ttmRatios.eps) || 0;
-    const payoutPct = parseFloat(latestAnnual.dividend_payout_percent) || 0;
-    if (annEps > 0 && payoutPct > 0) {
-      const dps = (annEps * payoutPct) / 100;
-      ttmRatios.dividend_yield = ((dps / authoritativePrice) * 100).toFixed(2);
-    } else if (payoutPct === 0) {
-      ttmRatios.dividend_yield = "0.00";
-    }
+    ttmRatios.sales_growth_5yr = growth.revenue.cagr5Y?.toFixed(2) ?? null;
+    ttmRatios.profit_growth_5yr = growth.netProfit.cagr5Y?.toFixed(2) ?? null;
   }
   if (!hasAnnualHistory && forensicScorecard) {
     forensicScorecard.beneishMScore = null;
@@ -1317,10 +1325,7 @@ companiesRouter.get("/:symbol", async (req: Request, res: Response) => {
   // Cache in Redis for 5 minutes
   await cache.set(cacheKey, responsePayload, 300);
 
-  res.setHeader(
-    "Cache-Control",
-    "public, s-maxage=300, stale-while-revalidate=600",
-  );
+  res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
   return res.json(responsePayload);
 });
 

@@ -101,6 +101,7 @@ jobs:
           DATABASE_URL: postgresql://sportify_user:ephemeral-ci-test-password@localhost:5432/rhea_screener
           REDIS_URL: redis://localhost:6379
           JWT_SECRET: ephemeral-ci-jwt-secret-never-use-outside-ci
+          SCREENER_DISABLE_ON_DEMAND_INGESTION: "1"
         run: npm run screener:test -- --no-file-parallelism
 
       - name: Install web dependencies

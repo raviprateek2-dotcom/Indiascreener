@@ -104,6 +104,7 @@
     "screener:migrate:v15": "tsx src/screener/db/migrate_v15_shareholding_evidence.ts",
     "screener:migrate:v16": "node --import tsx src/screener/db/migrate_v16_filing_identity.ts",
     "screener:migrate:v17": "node --import tsx src/screener/db/migrate_v17_digest_email_outbox.ts",
+    "screener:migrate:v18": "node --import tsx src/screener/db/migrate_v18_ratio_basis.ts",
     "screener:share-backfill": "tsx src/screener/ingestion/shareLedgerBackfill.ts",
     "screener:case-studies:batch": "tsx src/screener/ingestion/caseStudyBatch.ts",
     "screener:seed": "tsx src/screener/db/seed.ts",

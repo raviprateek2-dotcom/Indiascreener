@@ -28,6 +28,7 @@ npm run screener:migrate:v14
 npm run screener:migrate:v15
 npm run screener:migrate:v16
 npm run screener:migrate:v17
+npm run screener:migrate:v18
 npm run screener:seed
 npm run screener:seed:universe
 ```
@@ -159,3 +160,7 @@ IPO and commodity feed failures are tracked independently without converting a v
 ### Public SEO origin
 
 The existing sitemap origin, `https://indiscreener.vercel.app`, is the default (verified web project alias). Set `NEXT_PUBLIC_SITE_URL` to an explicitly verified public HTTPS web origin if changing the canonical domain. The web build, initial HTML metadata, sitemap, robots and structured data use the same origin; previews must not substitute their temporary deployment hostname. The homepage, main screener, company, markets and pricing routes expose truthful WebSite/WebPage/CollectionPage JSON-LD without invented stock metrics or offers. Verify the five original raw SSR HTML routes and sitemap/robots on the exact deployed web project, not the API project.
+
+### Published ratio consistency (V18)
+
+Run V18 as the migration owner before merging/deploying code that selects the added ROE period fields. Rehearse against an isolated copy of production and take a fresh recovery point before production; the transactional rebuild preserves existing view index definitions and grants, uses RESTRICT rather than CASCADE, and aborts if catalog metadata is unexpected or the company row count changes. The consolidated detail, formula screener, directory and scheduled-alert worker read the published consolidated view. ROE uses four consecutive quarterly net profits (when available) divided by the latest positive annual closing equity; otherwise it uses annual net profit and annual closing equity, with explicit period dates and no zero-profit suppression. Standalone ROE uses only the selected standalone annual statement and is labelled ANNUAL. TTM sales, net profit and EPS require four distinct adjacent quarters with complete values; they are NULL when the window is missing or irregular, not relabelled annual or partial sums. Detail Redis cache is rejected when the consolidated view refresh timestamp changes. Source systems that previously converted missing data to zero still require original filing verification; zero values alone cannot prove completeness. This migration changes derived ratios only, not stored source financial statements.

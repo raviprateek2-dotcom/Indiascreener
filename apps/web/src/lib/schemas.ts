@@ -240,6 +240,9 @@ export const DirectoryCompanySchema = z.object({
   pe_ratio: numStr,
   roce: numStr,
   roe: numStr,
+  roe_profit_basis: z.enum(["TTM", "ANNUAL"]).nullable().optional(),
+  roe_profit_period_end: z.string().nullable().optional(),
+  roe_equity_period_end: z.string().nullable().optional(),
   debt_to_equity: numStr,
 });
 

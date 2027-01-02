@@ -70,6 +70,8 @@ export function companyCacheKeys(symbolOrId: string | number): string[] {
     `company:reported-cash-flow:${sym}:standalone`,
     `company:ownership-v2:${sym}:consolidated`,
     `company:ownership-v2:${sym}:standalone`,
+    `company:ratios-v3:${sym}:consolidated`,
+    `company:ratios-v3:${sym}:standalone`,
     `live_quote:v1:${sym}`,
     `live_quote:v2:${sym}`,
     `case_study:v1:${sym}`,

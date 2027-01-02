@@ -107,7 +107,7 @@ export function CompanyDocumentsAndInfo({
     },
     {
       q: `What is the Return on Equity (ROE) and Dividend Yield of ${symbol}?`,
-      a: `Trailing ROE is ${formatPercent(ttmRatios.roe)} and Dividend Yield is ${formatPercent(ttmRatios.dividend_yield)}.`,
+      a: `ROE${ttmRatios.roe_profit_basis ? ` (${ttmRatios.roe_profit_basis})` : ""} is ${formatPercent(ttmRatios.roe)} and Dividend Yield is ${formatPercent(ttmRatios.dividend_yield)}.`,
     },
   ];
 

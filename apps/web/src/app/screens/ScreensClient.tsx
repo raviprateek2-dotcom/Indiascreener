@@ -2193,7 +2193,7 @@ export default function ScreensClient({
                           {audienceMode === "mature_trader"
                             ? formatNumber(row.profit_growth_3yr, grouping)
                             : safety.isLender
-                              ? `ROE ${formatNumber(row.roe, grouping)}`
+                              ? `ROE ${formatNumber(row.roe, grouping)}${row.roe_profit_basis ? ` (${row.roe_profit_basis})` : ""}`
                               : formatNumber(row.roce, grouping)}
                         </span>
                       );

@@ -125,7 +125,19 @@ export function CompanyFundamentals({
           </div>
         </div>
         <div>
-          <div className="fund-label">ROE</div>
+          <div
+            className="fund-label"
+            title={
+              ttmRatios.roe_equity_period_end
+                ? `Closing equity as of ${ttmRatios.roe_equity_period_end}`
+                : undefined
+            }
+          >
+            ROE
+            {ttmRatios.roe_profit_basis
+              ? ` (${ttmRatios.roe_profit_basis})`
+              : ""}
+          </div>
           <div className="fund-val mono num">{formatPercent(roe)}</div>
         </div>
 

@@ -77,7 +77,8 @@ export function CompanyVerdictStrip({
   ].join(",");
 
   const peNum = Number(ttmRatios.pe_ratio);
-  const roeNum = Number(ttmRatios.roe);
+  const roeNum =
+    ttmRatios.roe == null || ttmRatios.roe === "" ? NaN : Number(ttmRatios.roe);
   const peerMedianPe = medianVal((peers || []).map((p) => Number(p.pe_ratio)));
   const peDiscountPct =
     Number.isFinite(peNum) && peNum > 0 && peerMedianPe && peerMedianPe > 0
@@ -230,14 +231,16 @@ export function CompanyVerdictStrip({
 
         <div className="verdict-tile">
           <div className="verdict-label">
-            Profitability (
-            {latestAnn ? String(latestAnn.period_end).slice(0, 7) : "Annual"})
+            Profitability
+            {ttmRatios.roe_profit_basis
+              ? ` (ROE ${ttmRatios.roe_profit_basis})`
+              : ""}
           </div>
           <div className="verdict-val mono num">
             ROE {formatPercent(ttmRatios.roe)}
           </div>
           <div className="verdict-sub">
-            Net Profit:{" "}
+            Latest annual net profit:{" "}
             <strong className="mono">
               {latestAnn
                 ? formatCurrencyCr(latestAnn.net_profit, grouping)

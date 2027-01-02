@@ -99,6 +99,7 @@
   },
   "ignorePatterns": [
     "dist",
+    "dist/**",
     "build",
     "node_modules",
     "docs/api",

@@ -58,6 +58,10 @@ export async function runScheduledScreenAlerts(
         company_id: number;
         symbol: string;
         current_price: string;
+        roe: string | null;
+        roe_profit_basis: string | null;
+        roe_profit_period_end: string | null;
+        roe_equity_period_end: string | null;
       }>(compiled.sql, compiled.params);
       for (const row of result.rows) {
         await client.query(
@@ -70,6 +74,10 @@ export async function runScheduledScreenAlerts(
             JSON.stringify({
               symbol: row.symbol,
               price: row.current_price,
+              roe: row.roe,
+              roeProfitBasis: row.roe_profit_basis,
+              roeProfitPeriodEnd: row.roe_profit_period_end,
+              roeEquityPeriodEnd: row.roe_equity_period_end,
               scheduledExecutionId: executionId,
             }),
           ],

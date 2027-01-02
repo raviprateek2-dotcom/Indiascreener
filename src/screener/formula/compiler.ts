@@ -145,6 +145,7 @@ export function compileFormulaToSQL(
     SELECT
       mv_company_ttm_ratios.company_id, symbol, name, sector, industry, current_price, market_cap,
       pe_ratio, price_to_book, book_value, roce, roe, opm_percent,
+      roe_profit_basis, roe_profit_period_end, roe_equity_period_end, reporting_basis,
       debt_to_equity, total_debt, interest_coverage, sales_growth_3yr,
       sales_growth_5yr, profit_growth_3yr, profit_growth_5yr, dividend_yield,
       ev_to_ebitda, peg_ratio, ttm_sales, ttm_net_profit, ttm_eps${techSelect}

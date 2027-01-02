@@ -18,6 +18,7 @@ export const POST = handleSchedule((metadata) =>
     async () => {
       const result = await runIngestionSync(undefined, {
         scheduledExecutionId: metadata.executionId,
+        now: metadata.scheduledAt,
       });
       if (result.skippedReason === "NON_TRADING_DAY") {
         return {
@@ -30,7 +31,10 @@ export const POST = handleSchedule((metadata) =>
           },
         };
       }
-      if (result.skippedReason === "NO_VALID_TICKS") {
+      if (
+        result.skippedReason === "NO_VALID_TICKS" &&
+        result.adapter === "LOCAL_DETERMINISTIC_FIXTURE"
+      ) {
         return {
           outcome: "PARTIAL",
           summary: `No valid trading-day ticks written (${result.adapter}, excluded=${result.excludedCount ?? 0}); freshness unchanged.`,
@@ -76,23 +80,35 @@ export const POST = handleSchedule((metadata) =>
       const newsCount =
         news.status === "fulfilled" ? news.value.inserted : "unavailable";
       const equitiesSucceeded =
-        syncFailedFeeds.length === 0 &&
+        result.updatedCount > 0 &&
+        !result.skippedReason &&
         !result.coverageIncomplete &&
+        !syncFailedFeeds.some(
+          (feed) => feed === "nse_equities" || feed === "bse_equities",
+        ) &&
         !(result.excludedCount > 0);
       const allFeedsSucceeded =
         equitiesSucceeded &&
+        syncFailedFeeds.length === 0 &&
         newsOutcome === "SUCCEEDED" &&
         phaseDOutcome === "SUCCEEDED";
       return {
         outcome: allFeedsSucceeded ? "SUCCEEDED" : "PARTIAL",
         summary: `${providerFailures ? "IndianAPI: " + providerFailures + "; " : ""}Synced ${result.updatedCount} companies (excluded=${result.excludedCount ?? 0}; ${result.adapter}${syncFailedFeeds.length ? `, failed: ${syncFailedFeeds.join(", ")}` : ""}); news: ${newsOutcome} (${newsCount} inserted); phase D: ${phaseDOutcome}${failedFeeds.length ? ` (failed: ${failedFeeds.join(", ")})` : ""}${unconfirmedFeeds.length ? ` (unconfirmed: ${unconfirmedFeeds.join(", ")})` : ""}; counts: ${counts}.`,
         feedOutcomes: {
-          equities: equitiesSucceeded ? "SUCCEEDED" : "PARTIAL",
+          equities: equitiesSucceeded
+            ? "SUCCEEDED"
+            : result.updatedCount === 0
+              ? "FAILED"
+              : "PARTIAL",
           news: newsOutcome,
           phaseD: phaseDOutcome,
-          screen_alert_worker: syncFailedFeeds.includes("screen_alert_worker")
-            ? "FAILED"
-            : "SUCCEEDED",
+          screen_alert_worker:
+            result.updatedCount === 0
+              ? "SKIPPED"
+              : syncFailedFeeds.includes("screen_alert_worker")
+                ? "FAILED"
+                : "SUCCEEDED",
           ...Object.fromEntries(
             unconfirmedFeeds.map((feed) => [feed, "PARTIAL"]),
           ),

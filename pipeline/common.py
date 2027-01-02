@@ -26,7 +26,10 @@ def to_decimal(value: Any, field: str = "value") -> Decimal:
     if value is None or str(value).strip() == "":
         raise ValueError(f"Missing required decimal field: {field}")
     try:
-        return Decimal(str(value).strip())
+        result = Decimal(str(value).strip())
+        if not result.is_finite():
+            raise ValueError(f"Non-finite decimal for {field}")
+        return result
     except (InvalidOperation, ValueError) as exc:
         raise ValueError(f"Invalid decimal for {field}: {value!r}") from exc
 

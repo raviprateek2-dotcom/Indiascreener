@@ -400,11 +400,18 @@ describe("E66: Holiday guard and removal of synthetic flat-bar generation in syn
     expect(querySpy).not.toHaveBeenCalled();
   });
 
+  it("fails before any data read or write when independent price shards are configured", async () => {
+    vi.spyOn(pricePools, "getPriceShardCount").mockReturnValue(2);
+    const query = vi.spyOn(dbPool.pool, "query");
+    await expect(
+      runIngestionSync([], { now: new Date("2026-12-24T13:05:00Z") }),
+    ).rejects.toThrow("Price shard publication requires");
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("excludes missing and holiday ticks instead of synthesizing flat bars", async () => {
-    // This case explicitly exercises the single-store transaction. Otherwise
-    // shared Vitest module-cache resets can leave a differently instantiated
-    // pool reference in the optional shard dispatcher.
-    vi.spyOn(pricePools, "getPricePool").mockReturnValue(dbPool.pool);
+    // This case explicitly exercises the verified single-store transaction.
+    vi.spyOn(pricePools, "getPriceShardCount").mockReturnValue(0);
     const queries: Array<{ text: string; params: unknown[] | undefined }> = [];
     const poolQuerySpy = vi
       .spyOn(dbPool.pool, "query")
@@ -437,6 +444,12 @@ describe("E66: Holiday guard and removal of synthetic flat-bar generation in syn
             ],
           };
         }
+        if (text.includes("ORDER BY c.id FOR UPDATE OF c"))
+          return { rows: [{ id: 1 }], rowCount: 1 };
+        if (text.includes("INSERT INTO price_history"))
+          return { rows: [{ company_id: 1 }], rowCount: 1 };
+        if (text.includes("SET current_price"))
+          return { rows: [], rowCount: 1 };
         return { rows: [] };
       }) as never);
     vi.spyOn(dbPool.pool, "connect").mockResolvedValue({

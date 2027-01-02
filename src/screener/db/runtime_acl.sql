@@ -57,6 +57,7 @@ REVOKE ALL ON SEQUENCE public.financial_statement_versions_version_id_seq FROM i
 -- maintenance connection has no unrestricted user-data or schema privileges.
 GRANT SELECT, INSERT, UPDATE ON public.companies, public.price_history,
   public.dataset_freshness, public.ingestion_runs TO indiscreener_maintenance;
+GRANT USAGE ON SEQUENCE public.price_history_id_seq TO indiscreener_maintenance;
 GRANT USAGE, SELECT ON SEQUENCE public.ingestion_runs_id_seq TO indiscreener_maintenance;
 REVOKE ALL ON FUNCTION public.refresh_company_ttm_ratios() FROM PUBLIC, indiscreener_app;
 GRANT EXECUTE ON FUNCTION public.refresh_company_ttm_ratios() TO indiscreener_maintenance;

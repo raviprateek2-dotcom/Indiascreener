@@ -3,6 +3,7 @@ import zlib from "zlib";
 import { pool, refreshMaterializedView } from "../db/pool.js";
 import { cache } from "../cache/redis.js";
 import { ExactDecimal } from "../domain/decimal.js";
+import { indiaMarketClock } from "./marketCalendar.js";
 
 export interface MarketTick {
   symbol: string;
@@ -10,6 +11,10 @@ export interface MarketTick {
   volume: number;
   deliveryPercent: number;
   tradeDate?: string | undefined;
+  exchangeSource?: "NSE_BHAVCOPY" | "BSE_BHAVCOPY";
+  isin?: string;
+  deliveryVolume?: number;
+  deliveryPercentObserved?: boolean;
   exactClose?: number | undefined;
   exactOpen?: number | undefined;
   exactHigh?: number | undefined;
@@ -40,7 +45,10 @@ export function hasExactCandle(tick: MarketTick): boolean {
     h !== undefined &&
     l !== undefined &&
     c !== undefined &&
-    [o, h, l, c].every((n) => Number.isFinite(n) && n > 0) &&
+    [o, h, l, c].every(
+      (n) =>
+        Number.isFinite(n) && n > 0 && n < 1e12 && Number(n.toFixed(2)) === n,
+    ) &&
     h >= Math.max(o, c) &&
     l <= Math.min(o, c) &&
     Number.isSafeInteger(volume) &&
@@ -74,10 +82,27 @@ export interface CorporateActionInput {
   description: string;
 }
 
+export interface ExchangeSessionContext {
+  sessionDate: string;
+  identities: ReadonlyMap<string, string>;
+}
+
+export interface MarketTickBatch {
+  ticks: MarketTick[];
+  failedFeeds: string[];
+}
+
 export interface MarketDataAdapter {
   readonly name: string;
   isConfigured(): boolean;
-  fetchDailyTicks(symbols: string[]): Promise<MarketTick[]>;
+  fetchDailyTicks(
+    symbols: string[],
+    context?: ExchangeSessionContext,
+  ): Promise<MarketTick[]>;
+  fetchDailyBatch?(
+    symbols: string[],
+    context: ExchangeSessionContext,
+  ): Promise<MarketTickBatch>;
 }
 
 /**
@@ -90,8 +115,11 @@ export class LocalDeterministicAdapter implements MarketDataAdapter {
     return true;
   }
 
-  async fetchDailyTicks(symbols: string[]): Promise<MarketTick[]> {
-    const today = new Date().toISOString().split("T")[0];
+  async fetchDailyTicks(
+    symbols: string[],
+    context?: ExchangeSessionContext,
+  ): Promise<MarketTick[]> {
+    const today = context?.sessionDate ?? indiaMarketClock().date;
     return symbols.map((symbol, idx) => {
       const seed = (symbol.charCodeAt(0) + idx) % 11;
       const delta = Number(((seed - 5) * 0.25).toFixed(2));
@@ -140,8 +168,21 @@ export class CsvJsonFeedAdapter implements MarketDataAdapter {
     if (!Number.isFinite(delivery) || delivery < 0 || delivery > 100) {
       throw new Error(`Invalid deliveryPercent for ${symbol}`);
     }
+    const deliveryVolume =
+      rec.deliveryVolume === undefined || rec.deliveryVolume === null
+        ? undefined
+        : finiteNumber(rec.deliveryVolume);
+    if (
+      deliveryVolume !== undefined &&
+      (!Number.isSafeInteger(deliveryVolume) ||
+        deliveryVolume < 0 ||
+        deliveryVolume > volume)
+    ) {
+      throw new Error("Invalid delivery volume for " + symbol);
+    }
     const tick: MarketTick = {
       symbol,
+      ...(deliveryVolume === undefined ? {} : { deliveryVolume }),
       priceDeltaPercent: delta,
       volume,
       deliveryPercent: delivery,
@@ -263,17 +304,64 @@ export function extractCsvFromZipBuffer(zipBuf: Buffer): string {
   return raw.toString("utf-8");
 }
 
+/** Strict CSV records: preserve quoted commas/newlines and reject ambiguous quotes. */
+function parseArchiveCsv(csv: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [],
+    value = "";
+  let quoted = false,
+    closed = false;
+  const field = () => {
+    row.push(value);
+    value = "";
+    closed = false;
+  };
+  const record = () => {
+    field();
+    if (row.some((part) => part.trim() !== "")) rows.push(row);
+    row = [];
+  };
+  for (let i = 0; i < csv.length; i++) {
+    const ch = csv[i]!;
+    if (quoted) {
+      if (ch === '"') {
+        if (csv[i + 1] === '"') {
+          value += '"';
+          i++;
+        } else {
+          quoted = false;
+          closed = true;
+        }
+      } else value += ch;
+    } else if (ch === "," || ch === "\n" || ch === "\r") {
+      if (ch === ",") field();
+      else {
+        if (ch === "\r" && csv[i + 1] === "\n") i++;
+        record();
+      }
+    } else if (closed) {
+      throw new Error("Malformed quoted UDiFF Bhavcopy field");
+    } else if (ch === '"') {
+      if (value !== "") throw new Error("Malformed UDiFF Bhavcopy quote");
+      quoted = true;
+    } else value += ch;
+  }
+  if (quoted) throw new Error("Unterminated UDiFF Bhavcopy quote");
+  if (row.length > 0 || value !== "" || closed) record();
+  return rows;
+}
+
 export function parseUdiffBhavcopyCsv(
   csvText: string,
   wanted: Set<string>,
   allowedSeries: Set<string> | null,
+  context?: ExchangeSessionContext & {
+    exchangeSource: "NSE_BHAVCOPY" | "BSE_BHAVCOPY";
+  },
 ): MarketTick[] {
-  const lines = csvText.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  const lines = parseArchiveCsv(csvText.replace(/^\uFEFF/, ""));
   if (lines.length === 0) throw new Error("Empty UDiFF Bhavcopy archive");
-  const headers = lines[0]!
-    .replace(/^\uFEFF/, "")
-    .split(",")
-    .map((h) => h.trim());
+  const headers = lines[0]!.map((h) => h.trim());
   const idx = (name: string) => headers.indexOf(name);
   const iSym = idx("TckrSymb");
   const iSrs = idx("SctySrs");
@@ -284,6 +372,9 @@ export function parseUdiffBhavcopyCsv(
   const iPrev = idx("PrvsClsgPric");
   const iVol = idx("TtlTradgVol");
   const iDate = idx("TradDt");
+  const iIsin = idx("ISIN");
+  const iDeliveryQty = idx("DELIVERY_QTY");
+  const iDeliveryPct = idx("DELIVERY_PCT");
 
   const required = [
     "TckrSymb",
@@ -291,9 +382,11 @@ export function parseUdiffBhavcopyCsv(
     "HghPric",
     "LwPric",
     "ClsPric",
+    "PrvsClsgPric",
     "TtlTradgVol",
     "TradDt",
     ...(allowedSeries ? ["SctySrs"] : []),
+    ...(context ? ["ISIN"] : []),
   ];
   const missing = required.filter(
     (name) => headers.filter((h) => h === name).length !== 1,
@@ -305,20 +398,47 @@ export function parseUdiffBhavcopyCsv(
 
   const ticks: MarketTick[] = [];
   for (let r = 1; r < lines.length; r++) {
-    const cols = lines[r]!.split(",");
+    const cols = lines[r]!;
+    if (cols.length !== headers.length)
+      throw new Error("UDiFF Bhavcopy row width mismatch");
     const series = (cols[iSrs] || "").trim().toUpperCase();
     if (allowedSeries && !allowedSeries.has(series)) continue;
     const symbol = (cols[iSym] || "").trim().toUpperCase();
     if (!symbol || (wanted.size > 0 && !wanted.has(symbol))) continue;
+    const tradeDate = (cols[iDate] || "").trim();
+    const isin = (cols[iIsin] || "").trim().toUpperCase();
+    if (
+      context &&
+      (tradeDate !== context.sessionDate ||
+        !/^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(isin) ||
+        context.identities.get(symbol) !== isin)
+    )
+      continue;
     const close = finiteNumber(cols[iClose]);
     const prev = finiteNumber(cols[iPrev]);
-    const delta = prev > 0 ? ((close - prev) / prev) * 100 : 0;
+    if (!Number.isFinite(prev) || prev <= 0) continue;
+    const delta = ((close - prev) / prev) * 100;
+    const volume = finiteNumber(cols[iVol]);
+    const deliveryVolume = finiteNumber(cols[iDeliveryQty]);
+    const deliveryPct = finiteNumber(cols[iDeliveryPct]);
+    const validDeliveryVolume =
+      Number.isSafeInteger(deliveryVolume) &&
+      deliveryVolume >= 0 &&
+      deliveryVolume <= volume;
+    const validDeliveryPct =
+      Number.isFinite(deliveryPct) &&
+      deliveryPct >= 0 &&
+      deliveryPct <= 100 &&
+      Number(deliveryPct.toFixed(2)) === deliveryPct;
     const tick: MarketTick = {
       symbol,
       priceDeltaPercent: Math.round(delta * 100) / 100,
-      volume: finiteNumber(cols[iVol]),
-      deliveryPercent: 0,
-      tradeDate: (cols[iDate] || "").trim(),
+      volume,
+      deliveryPercent: validDeliveryPct ? deliveryPct : 0,
+      ...(validDeliveryVolume ? { deliveryVolume } : {}),
+      ...(validDeliveryPct ? { deliveryPercentObserved: true } : {}),
+      tradeDate,
+      ...(context ? { exchangeSource: context.exchangeSource, isin } : {}),
       exactClose: close,
       exactOpen: finiteNumber(cols[iOpen]),
       exactHigh: finiteNumber(cols[iHigh]),
@@ -343,15 +463,36 @@ export class NseBhavcopyAdapter implements MarketDataAdapter {
     return true;
   }
 
-  async fetchDailyTicks(symbols: string[]): Promise<MarketTick[]> {
-    const wanted = new Set(symbols.map((s) => s.toUpperCase()));
-    const nowIst = new Date(Date.now() + 5.5 * 3600 * 1000);
-    let nseCsv: string | null = null;
+  async fetchDailyTicks(
+    symbols: string[],
+    context?: ExchangeSessionContext,
+  ): Promise<MarketTick[]> {
+    if (!context)
+      throw new Error(
+        "Exchange ingestion requires a verified session and security identities",
+      );
+    return (await this.fetchDailyBatch(symbols, context)).ticks;
+  }
 
-    for (let lookback = 0; lookback <= 4; lookback++) {
-      const d = new Date(nowIst.getTime() - lookback * 86400 * 1000);
-      const ymd = d.toISOString().slice(0, 10).replace(/-/g, "");
-      const url = `https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_${ymd}_F_0000.csv.zip`;
+  async fetchDailyBatch(
+    symbols: string[],
+    context: ExchangeSessionContext,
+  ): Promise<MarketTickBatch> {
+    const wanted = new Set(symbols.map((s) => s.toUpperCase()));
+    const { sessionDate } = context;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(sessionDate))
+      throw new Error("Invalid exchange session date");
+    const ymd = sessionDate.replace(/-/g, "");
+    const failedFeeds: string[] = [];
+    let nseTicks: MarketTick[] = [];
+    // Never turn an older archive into a successful current occurrence. Each
+    // exchange is independently attempted once for the exact session.
+    if (wanted.size === 0) return { ticks: [], failedFeeds };
+    try {
+      const url =
+        "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_" +
+        ymd +
+        "_F_0000.csv.zip";
       const res = await boundedFetch(url, {
         headers: {
           "User-Agent":
@@ -361,67 +502,60 @@ export class NseBhavcopyAdapter implements MarketDataAdapter {
         },
         signal: AbortSignal.timeout(12_000),
       });
-      if (res.ok) {
-        const buf = Buffer.from(await res.arrayBuffer());
-        nseCsv = extractCsvFromZipBuffer(buf);
-        break;
-      }
+      if (!res.ok) throw new Error("NSE archive unavailable");
+      const csv = extractCsvFromZipBuffer(Buffer.from(await res.arrayBuffer()));
+      nseTicks = parseUdiffBhavcopyCsv(
+        csv,
+        wanted,
+        new Set(["EQ", "BE", "BZ", "SM"]),
+        {
+          ...context,
+          exchangeSource: "NSE_BHAVCOPY",
+        },
+      );
+      if (nseTicks.length === 0) failedFeeds.push("nse_equities");
+    } catch {
+      failedFeeds.push("nse_equities");
     }
 
-    if (!nseCsv) {
-      throw new Error("Unable to fetch recent NSE UDiFF Bhavcopy archive");
-    }
-
-    const nseTicks = parseUdiffBhavcopyCsv(
-      nseCsv,
-      wanted,
-      new Set(["EQ", "BE", "BZ", "SM", "ST", "BL"]),
-    );
     const matched = new Set(nseTicks.map((t) => t.symbol));
     const missing = new Set([...wanted].filter((s) => !matched.has(s)));
-
     if (missing.size > 0) {
       try {
-        for (let lookback = 0; lookback <= 4; lookback++) {
-          const d = new Date(nowIst.getTime() - lookback * 86400 * 1000);
-          const ymd = d.toISOString().slice(0, 10).replace(/-/g, "");
-          const bseUrl = `https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_${ymd}_F_0000.CSV`;
-          const bseRes = await boundedFetch(bseUrl, {
-            headers: {
-              "User-Agent":
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-              Accept: "*/*",
-              Referer: "https://www.bseindia.com/",
-            },
-            signal: AbortSignal.timeout(12_000),
-          });
-          if (bseRes.ok) {
-            const contentType = (
-              bseRes.headers.get("content-type") || ""
-            ).toLowerCase();
-            const bseCsv = await bseRes.text();
-            if (contentType.includes("text/html") || /^\s*</.test(bseCsv)) {
-              continue;
-            }
-            const bseTicks = parseUdiffBhavcopyCsv(bseCsv, missing, null);
-            if (bseTicks.length === 0) {
-              continue;
-            }
-            nseTicks.push(...bseTicks);
-            break;
-          }
+        const url =
+          "https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_" +
+          ymd +
+          "_F_0000.CSV";
+        const res = await boundedFetch(url, {
+          headers: {
+            "User-Agent":
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            Accept: "*/*",
+            Referer: "https://www.bseindia.com/",
+          },
+          signal: AbortSignal.timeout(12_000),
+        });
+        if (!res.ok) throw new Error("BSE archive unavailable");
+        const csv = await res.text();
+        if (
+          (res.headers.get("content-type") || "")
+            .toLowerCase()
+            .includes("text/html") ||
+          /^\s*</.test(csv)
+        ) {
+          throw new Error("BSE archive was not CSV");
         }
-      } catch (err) {
-        if (err instanceof Error && err.message.includes("UDiFF Bhavcopy"))
-          throw err;
-        // A network failure leaves missing symbols; sync reports incomplete coverage.
-        console.warn(
-          "[MarketDataAdapter]: BSE fallback failed; coverage incomplete.",
-        );
+        const bseTicks = parseUdiffBhavcopyCsv(csv, missing, null, {
+          ...context,
+          exchangeSource: "BSE_BHAVCOPY",
+        });
+        if (bseTicks.length === 0) failedFeeds.push("bse_equities");
+        nseTicks.push(...bseTicks);
+      } catch {
+        failedFeeds.push("bse_equities");
       }
     }
-
-    return nseTicks;
+    return { ticks: nseTicks, failedFeeds };
   }
 }
 
@@ -432,10 +566,9 @@ export function getActiveMarketDataAdapter(): MarketDataAdapter {
     if (httpAdapter.isConfigured()) {
       return httpAdapter;
     }
-    console.warn(
-      "[MarketDataAdapter]: MARKET_DATA_PROVIDER=http requested without credentials; using NSE Bhavcopy.",
+    throw new Error(
+      "MARKET_DATA_PROVIDER=http requires configured credentials",
     );
-    return new NseBhavcopyAdapter();
   }
   if (
     provider === "nse" ||

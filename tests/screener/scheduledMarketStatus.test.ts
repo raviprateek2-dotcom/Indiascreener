@@ -144,6 +144,32 @@ describe("market schedule outcomes", () => {
     );
   });
 
+  it("keeps news and other independent feeds running when the exact equity archive is unavailable", async () => {
+    const { POST } = await import("../../api/schedules/sync-market.js");
+    fixtures.syncPrices.mockResolvedValue({
+      updatedCount: 0,
+      excludedCount: 2,
+      adapter: "NSE_BHAVCOPY",
+      skippedReason: "NO_VALID_TICKS",
+      failedFeeds: ["nse_equities", "bse_equities"],
+    });
+    expect((await POST(marketDispatch())).status).toBe(200);
+    expect(fixtures.syncNews).toHaveBeenCalledTimes(1);
+    expect(fixtures.syncFeeds).toHaveBeenCalledTimes(1);
+    const params = fixtures.query.mock.calls[1]?.[1];
+    expect(params?.[3]).toBe("PARTIAL");
+    expect(JSON.parse(params?.[5])).toMatchObject({
+      equities: "FAILED",
+      news: "SUCCEEDED",
+      phaseD: "SUCCEEDED",
+      nse_equities: "FAILED",
+      bse_equities: "FAILED",
+      screen_alert_worker: "SKIPPED",
+    });
+  });
+});
+
+describe("market schedule lifecycle", () => {
   it("records an intentional holiday skip as SKIPPED", async () => {
     const { POST } = await import("../../api/schedules/sync-market.js");
     fixtures.syncPrices.mockResolvedValue({

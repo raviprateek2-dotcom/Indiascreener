@@ -108,7 +108,6 @@
     "screener:case-studies:batch": "tsx src/screener/ingestion/caseStudyBatch.ts",
     "screener:seed": "tsx src/screener/db/seed.ts",
     "screener:seed:universe": "tsx src/screener/ingestion/fullUniverse.ts",
-    "screener:bhavcopy": "tsx src/screener/ingestion/bhavcopy.ts",
     "screener:sync": "tsx src/screener/ingestion/sync.ts",
     "screener:test": "node scripts/sync-screener-profiles.mjs --check && vitest run tests/screener",
     "screener:sync-profiles": "node scripts/sync-screener-profiles.mjs",

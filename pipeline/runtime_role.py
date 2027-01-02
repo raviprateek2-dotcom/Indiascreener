@@ -27,6 +27,8 @@ SELECT current_user::text, session_user::text,
            pg_catalog.has_table_privilege(r.oid,to_regclass('public.companies'),'UPDATE')
            AND pg_catalog.has_table_privilege(r.oid,to_regclass('public.price_history'),'INSERT')
            AND pg_catalog.has_table_privilege(r.oid,to_regclass('public.price_history'),'UPDATE')
+           AND pg_catalog.has_sequence_privilege(r.oid,to_regclass('public.price_history_id_seq'),'USAGE')
+           AND pg_catalog.has_sequence_privilege(r.oid,to_regclass('public.ingestion_runs_id_seq'),'USAGE')
            AND NOT pg_catalog.has_table_privilege(r.oid,to_regclass('public.price_history'),'DELETE,TRUNCATE')
            AND pg_catalog.has_function_privilege(r.oid,to_regprocedure('public.refresh_company_ttm_ratios()'),'EXECUTE')
          WHEN 'indiscreener_watchdog' THEN

@@ -7,9 +7,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from common import FIXTURES_DIR, STAGING_DIR, is_trading_day, read_json, read_json_with_digest, to_decimal, write_json
-
-REQUIRED_RECORD_FIELDS = ("symbol", "close", "prev_close", "volume", "trade_date", "source", "as_of")
+from common import FIXTURES_DIR, STAGING_DIR, is_trading_day, now_ist, read_json, read_json_with_digest, to_decimal, write_json
+from bhavcopy_contract import validate_records
 
 
 def validate_staging(
@@ -27,6 +26,8 @@ def validate_staging(
         session = date.fromisoformat(expected_date)
         if session.isoformat() != expected_date:
             raise ValueError("Expected ISO trade date (YYYY-MM-DD)")
+        if session > now_ist().date():
+            raise ValueError("Future exchange session")
         trading_day, reason = is_trading_day(session)
     except (OSError, ValueError) as exc:
         return False, [f"Cannot verify exchange session: {exc}"]
@@ -38,8 +39,12 @@ def validate_staging(
     if status != "INGESTED" or not trading_day:
         return False, [f"Expected ingested data for a trading day ({reason})"]
 
-    if not records:
-        errors.append("No records in staging payload")
+    errors.extend(validate_records(records, expected_date, staging_payload.get("source")))
+    if staging_payload.get("as_of") != expected_date:
+        errors.append("Staging as_of must match the archive trade_date")
+    if not isinstance(records, list) or staging_payload.get("row_count") != len(records):
+        errors.append("Staging row_count does not match the actual records")
+    if errors:
         return False, errors
 
     # 1. Row count within 5% of prior day (when prior_row_count provided)
@@ -50,33 +55,14 @@ def validate_staging(
                 f"Row count drift {diff_ratio:.2%} exceeds 5% threshold (current={len(records)}, prior={prior_row_count})"
             )
 
-    # 2. Required fields non-null, trade date match, and no unexplained move > 20%
-    by_symbol: dict[str, dict[str, Any]] = {}
-    for idx, rec in enumerate(records):
-        for field in REQUIRED_RECORD_FIELDS:
-            val = rec.get(field)
-            if val is None or str(val).strip() == "":
-                errors.append(f"Record {idx} ({rec.get('symbol', '?')}): null/empty required field '{field}'")
-
-        sym = str(rec.get("symbol") or "").upper()
-        if sym:
-            by_symbol[sym] = rec
-
-        rec_date = str(rec.get("trade_date") or "")
-        if expected_date and rec_date != expected_date:
-            errors.append(f"{sym}: trade_date {rec_date} != expected {expected_date}")
-
-        try:
-            close = to_decimal(rec.get("close"), f"close@{sym}")
-            prev_close = to_decimal(rec.get("prev_close"), f"prev_close@{sym}")
-            if close <= 0 or prev_close <= 0:
-                errors.append(f"{sym}: non-positive price close={close}, prev_close={prev_close}")
-            else:
-                move = abs(close - prev_close) / prev_close
-                if move > Decimal("0.20") and not rec.get("corporate_action_adjusted"):
-                    errors.append(f"{sym}: unexplained daily move {move:.2%} > 20% limit")
-        except ValueError as exc:
-            errors.append(str(exc))
+    # 2. Require a single, exact candle and no unexplained move > 20%.
+    by_symbol = {rec["symbol"]: rec for rec in records}
+    for sym, rec in by_symbol.items():
+        close = to_decimal(rec["close"], f"close@{sym}")
+        prev_close = to_decimal(rec["prev_close"], f"prev_close@{sym}")
+        move = abs(close - prev_close) / prev_close
+        if move > Decimal("0.20") and rec.get("corporate_action_adjusted") is not True:
+            errors.append(f"{sym}: unexplained daily move {move:.2%} > 20% limit")
 
     # 3. Fixture spot-checks (10 Nifty stocks, shares * price = market_cap, index close)
     fx_path = fixture_path or (FIXTURES_DIR / "nifty10_verified.json")

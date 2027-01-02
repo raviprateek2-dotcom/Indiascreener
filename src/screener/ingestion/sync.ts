@@ -1,6 +1,6 @@
 import { fileURLToPath } from "url";
 import { pool, refreshMaterializedView } from "../db/pool.js";
-import { getPricePool } from "../db/pricePool.js";
+import { getPriceShardCount } from "../db/pricePool.js";
 import { cache } from "../cache/redis.js";
 import { jobQueue } from "../worker/queue.js";
 import { runScheduledScreenAlerts } from "../worker/scheduledScreenAlerts.js";
@@ -27,8 +27,7 @@ interface CompanySyncRow {
   id: number;
   symbol: string;
   current_price: string;
-  high_52w: string;
-  low_52w: string;
+  isin: string;
 }
 
 export async function runIngestionSync(
@@ -48,12 +47,11 @@ export async function runIngestionSync(
 }> {
   const adapter = getActiveMarketDataAdapter();
   if (
-    !ticks &&
-    adapter.name === "LOCAL_DETERMINISTIC_FIXTURE" &&
+    (ticks || adapter.name === "LOCAL_DETERMINISTIC_FIXTURE") &&
     (process.env.VERCEL === "1" || process.env.NODE_ENV === "production")
   ) {
     console.log(
-      "[Ingestion Sync]: Skipping synthetic LOCAL_DETERMINISTIC_FIXTURE in production to preserve real NSE_BHAVCOPY prices.",
+      "[Ingestion Sync]: Explicit or synthetic test ticks are blocked in production.",
     );
     return {
       updatedCount: 0,
@@ -63,6 +61,15 @@ export async function runIngestionSync(
     };
   }
   const clock = indiaMarketClock(options.now);
+  if (
+    options.scheduledExecutionId &&
+    !ticks &&
+    clock.date !== indiaMarketClock().date
+  ) {
+    throw new Error(
+      "Late market occurrence requires an explicit historical replay",
+    );
+  }
   if (!ticks) {
     const session = marketSessionStatus(clock.date);
     if (session === "UNKNOWN")
@@ -81,17 +88,38 @@ export async function runIngestionSync(
       };
     }
   }
+  // Until there is a reconciled cross-store commit protocol, never advance a
+  // master whose price history would be written to an independent shard.
+  if (getPriceShardCount() > 0) {
+    throw new Error(
+      "Price shard publication requires an atomic reconciliation protocol; no writes performed",
+    );
+  }
   const batchSize = Math.max(1, options.batchSize ?? DEFAULT_BATCH_SIZE);
   console.log(
     `[Ingestion Sync]: Initiating batched sync via adapter '${adapter.name}'...`,
   );
 
   const companiesRes = await pool.query<CompanySyncRow>(
-    `SELECT id, symbol, current_price, high_52w, low_52w FROM companies ORDER BY id ASC`,
+    `SELECT id, symbol, isin, current_price FROM companies ORDER BY id ASC`,
   );
   const allCompanies = companiesRes.rows;
-  const resolvedTicks =
-    ticks ?? (await adapter.fetchDailyTicks(allCompanies.map((r) => r.symbol)));
+  const symbols = allCompanies.map((r) => r.symbol);
+  const context = {
+    sessionDate: clock.date,
+    identities: new Map(
+      allCompanies.map((r) => [r.symbol.toUpperCase(), r.isin]),
+    ),
+  };
+  const fetched =
+    !ticks && adapter.fetchDailyBatch
+      ? await adapter.fetchDailyBatch(symbols, context)
+      : {
+          ticks: ticks ?? (await adapter.fetchDailyTicks(symbols, context)),
+          failedFeeds: [],
+        };
+  const resolvedTicks = fetched.ticks;
+  const failedFeeds = [...fetched.failedFeeds];
   const fixture = !ticks && adapter.name === "LOCAL_DETERMINISTIC_FIXTURE";
   const tickMap = new Map<string, MarketTick>();
   const duplicates = new Set<string>();
@@ -103,17 +131,19 @@ export async function runIngestionSync(
   for (const symbol of duplicates) tickMap.delete(symbol);
   let updatedCount = 0;
   let excludedCount = 0;
+  let newerMasterCount = 0;
   let latestTradeDate: string | null = null;
   const observedTradeDates = new Set<string>();
+  const observedSources = new Set<string>();
 
   for (let i = 0; i < allCompanies.length; i += batchSize) {
     const batch = allCompanies.slice(i, i + batchSize);
 
     const ids: number[] = [];
     const symbolsToInvalidate: string[] = [];
+    const identityIsins: Array<string | null> = [];
     const newPrices: number[] = [];
-    const newHighs: number[] = [];
-    const newLows: number[] = [];
+    const sources: string[] = [];
     const tradeDates: string[] = [];
     const openPrices: number[] = [];
     const candleHighs: number[] = [];
@@ -138,7 +168,12 @@ export async function runIngestionSync(
       if (
         tradeDate > clock.date ||
         marketSessionStatus(tradeDate) !== "TRADING" ||
-        (!fixture && !hasExactCandle(tick))
+        (!fixture && !hasExactCandle(tick)) ||
+        (!ticks &&
+          adapter.name === "NSE_BHAVCOPY" &&
+          (tradeDate !== clock.date ||
+            !tick.exchangeSource ||
+            tick.isin !== c.isin))
       ) {
         excludedCount++;
         continue;
@@ -189,26 +224,26 @@ export async function runIngestionSync(
           : 0;
       const hasDelivery =
         Number.isFinite(tick.deliveryPercent) &&
-        tick.deliveryPercent > 0 &&
+        tick.deliveryPercent >= 0 &&
+        (tick.deliveryPercent > 0 ||
+          tick.deliveryPercentObserved === true ||
+          (!ticks && adapter.name === "EXTERNAL_HTTP_MARKET_FEED")) &&
         tick.deliveryPercent <= 100;
       const delPercent = hasDelivery
         ? Math.round(tick.deliveryPercent * 100) / 100
         : null;
-      const delVol = hasDelivery
-        ? Math.round(volume * (tick.deliveryPercent / 100))
-        : null;
+      // Do not derive delivered shares from an already rounded percentage.
+      const delVol =
+        Number.isSafeInteger(tick.deliveryVolume) &&
+        tick.deliveryVolume! >= 0 &&
+        tick.deliveryVolume! <= volume
+          ? tick.deliveryVolume!
+          : null;
 
-      const prevHigh52 = parseFloat(c.high_52w);
-      const prevLow52 = parseFloat(c.low_52w);
-      const newHigh =
-        Number.isFinite(prevHigh52) && prevHigh52 > 0
-          ? Math.max(prevHigh52, candleHigh)
-          : candleHigh;
-      const newLow =
-        Number.isFinite(prevLow52) && prevLow52 > 0
-          ? Math.min(prevLow52, candleLow)
-          : candleLow;
-
+      const source = ticks
+        ? "EXPLICIT_TEST_TICKS"
+        : (tick.exchangeSource ?? adapter.name);
+      observedSources.add(source);
       observedTradeDates.add(tradeDate);
       if (!latestTradeDate || tradeDate > latestTradeDate) {
         latestTradeDate = tradeDate;
@@ -216,12 +251,12 @@ export async function runIngestionSync(
 
       ids.push(c.id);
       symbolsToInvalidate.push(c.symbol);
+      identityIsins.push(c.isin ?? null);
       openPrices.push(openPrice);
       candleHighs.push(candleHigh);
       candleLows.push(candleLow);
       newPrices.push(newPrice);
-      newHighs.push(newHigh);
-      newLows.push(newLow);
+      sources.push(source);
       tradeDates.push(tradeDate);
       volumes.push(volume);
       delVolumes.push(delVol);
@@ -232,69 +267,85 @@ export async function runIngestionSync(
       continue;
     }
 
-    const byPool = new Map<typeof pool, number[]>();
-    for (let k = 0; k < ids.length; k++) {
-      const targetPool = getPricePool(ids[k]!);
-      const list = byPool.get(targetPool) || [];
-      list.push(k);
-      byPool.set(targetPool, list);
-    }
-
-    // Atomic transaction for master + primary price_history pool (F10)
+    // Single-store transaction for each bounded batch. The exact row source and
+    // date accompany the candle; historical replay cannot regress the master.
     const masterClient = await pool.connect();
+    let writtenIds: number[] = [];
     try {
       await masterClient.query("BEGIN");
-      await masterClient.query(
-        `UPDATE companies AS c
-         SET current_price = u.current_price,
-             high_52w = u.high_52w,
-             low_52w = u.low_52w,
-             market_cap = CASE
-               WHEN c.shares_outstanding > 0 THEN ROUND(c.shares_outstanding * u.current_price, 2)
-               ELSE c.market_cap
-             END,
-             data_source = $6,
-             as_of = u.as_of::date,
-             updated_at = CURRENT_TIMESTAMP
-         FROM UNNEST($1::int[], $2::numeric[], $3::numeric[], $4::numeric[], $5::date[])
-           AS u(id, current_price, high_52w, low_52w, as_of)
-         WHERE c.id = u.id AND (c.as_of IS NULL OR c.as_of <= u.as_of)`,
-        [ids, newPrices, newHighs, newLows, tradeDates, adapter.name],
+      const locked = await masterClient.query(
+        `SELECT c.id FROM companies c
+         JOIN UNNEST($1::int[], $2::text[], $3::text[]) AS expected(id, symbol, isin)
+           ON c.id=expected.id AND c.symbol=expected.symbol
+            AND c.isin IS NOT DISTINCT FROM expected.isin
+         ORDER BY c.id FOR UPDATE OF c`,
+        [ids, symbolsToInvalidate, identityIsins],
       );
-
-      const primaryIndices = byPool.get(pool);
-      if (primaryIndices && primaryIndices.length > 0) {
-        await masterClient.query(
-          `INSERT INTO price_history (company_id, date, open, high, low, close, volume, delivery_volume, delivery_percentage, source)
-           SELECT *, $10::varchar FROM UNNEST($1::int[], $2::date[], $3::numeric[], $4::numeric[], $5::numeric[], $6::numeric[], $7::bigint[], $8::bigint[], $9::numeric[])
-           ON CONFLICT (company_id, date) DO UPDATE SET
-             open = EXCLUDED.open,
-             close = EXCLUDED.close,
-             high = EXCLUDED.high,
-             low = EXCLUDED.low,
-             volume = EXCLUDED.volume,
-             delivery_volume = EXCLUDED.delivery_volume,
-             delivery_percentage = EXCLUDED.delivery_percentage,
-             source = EXCLUDED.source`,
+      if (locked.rowCount !== ids.length) {
+        throw new Error("Issuer identity changed before price publication");
+      }
+      const publication = await masterClient.query<{ company_id: number }>(
+        `INSERT INTO price_history (company_id, date, open, high, low, close, volume, delivery_volume, delivery_percentage, source, as_of)
+         SELECT u.*, u.date FROM UNNEST($1::int[], $2::date[], $3::numeric[], $4::numeric[], $5::numeric[], $6::numeric[], $7::bigint[], $8::bigint[], $9::numeric[], $10::varchar[])
+           AS u(company_id, date, open, high, low, close, volume, delivery_volume, delivery_percentage, source)
+         ON CONFLICT (company_id, date) DO UPDATE SET
+           open = EXCLUDED.open,
+           close = EXCLUDED.close,
+           high = EXCLUDED.high,
+           low = EXCLUDED.low,
+           volume = EXCLUDED.volume,
+           delivery_volume = EXCLUDED.delivery_volume,
+           delivery_percentage = EXCLUDED.delivery_percentage,
+           source = EXCLUDED.source,
+           as_of = EXCLUDED.as_of
+         WHERE NOT (price_history.source = 'NSE_BHAVCOPY' AND EXCLUDED.source = 'BSE_BHAVCOPY')
+         RETURNING company_id`,
+        [
+          ids,
+          tradeDates,
+          openPrices,
+          candleHighs,
+          candleLows,
+          newPrices,
+          volumes,
+          delVolumes,
+          delPercents,
+          sources,
+        ],
+      );
+      writtenIds = publication.rows.map((r) => r.company_id);
+      const published = new Set(writtenIds);
+      if (
+        writtenIds.length !== published.size ||
+        writtenIds.some((id) => !ids.includes(id))
+      ) {
+        throw new Error(
+          "Price publication returned an unexpected company identity",
+        );
+      }
+      excludedCount += ids.length - writtenIds.length;
+      if (writtenIds.length > 0) {
+        const master = await masterClient.query(
+          `UPDATE companies AS c
+           SET current_price = p.close,
+               market_cap = CASE WHEN c.shares_outstanding > 0
+                 THEN ROUND(c.shares_outstanding * p.close, 2) ELSE c.market_cap END,
+               data_source = p.source,
+               as_of = p.date,
+               updated_at = CURRENT_TIMESTAMP
+           FROM price_history p
+           JOIN UNNEST($1::int[], $2::date[]) AS u(id, as_of)
+             ON p.company_id = u.id AND p.date = u.as_of
+           WHERE c.id = p.company_id AND (c.as_of IS NULL OR c.as_of <= u.as_of)`,
           [
-            primaryIndices.map((k) => ids[k]!),
-            primaryIndices.map((k) => tradeDates[k]!),
-            primaryIndices.map((k) => openPrices[k]!),
-            primaryIndices.map((k) => candleHighs[k]!),
-            primaryIndices.map((k) => candleLows[k]!),
-            primaryIndices.map((k) => newPrices[k]!),
-            primaryIndices.map((k) => volumes[k]!),
-            primaryIndices.map((k) => delVolumes[k]!),
-            primaryIndices.map((k) => delPercents[k]!),
-            adapter.name,
+            ids.filter((id) => published.has(id)),
+            tradeDates.filter((_, i) => published.has(ids[i]!)),
           ],
         );
-        // Recompute rolling 52W high/low from trailing 365 days so expired peaks/troughs roll off (F19)
-        const primaryIds = primaryIndices.map((k) => ids[k]!);
+        newerMasterCount += writtenIds.length - (master.rowCount ?? 0);
         await masterClient.query(
           `UPDATE companies AS c
-           SET high_52w = COALESCE(s.h52, c.high_52w),
-               low_52w = COALESCE(s.l52, c.low_52w)
+           SET high_52w = s.h52, low_52w = s.l52
            FROM (
              SELECT p.company_id, MAX(p.high) AS h52, MIN(p.low) AS l52
              FROM price_history p JOIN companies current_master ON current_master.id = p.company_id
@@ -303,7 +354,7 @@ export async function runIngestionSync(
              GROUP BY p.company_id
            ) AS s
            WHERE c.id = s.company_id`,
-          [primaryIds],
+          [writtenIds],
         );
       }
       await masterClient.query("COMMIT");
@@ -314,37 +365,9 @@ export async function runIngestionSync(
       masterClient.release();
     }
 
-    for (const [targetPool, indices] of byPool.entries()) {
-      if (targetPool === pool) continue;
-      await targetPool.query(
-        `INSERT INTO price_history (company_id, date, open, high, low, close, volume, delivery_volume, delivery_percentage, source)
-         SELECT *, $10::varchar FROM UNNEST($1::int[], $2::date[], $3::numeric[], $4::numeric[], $5::numeric[], $6::numeric[], $7::bigint[], $8::bigint[], $9::numeric[])
-         ON CONFLICT (company_id, date) DO UPDATE SET
-           open = EXCLUDED.open,
-           close = EXCLUDED.close,
-           high = EXCLUDED.high,
-           low = EXCLUDED.low,
-           volume = EXCLUDED.volume,
-           delivery_volume = EXCLUDED.delivery_volume,
-           delivery_percentage = EXCLUDED.delivery_percentage,
-           source = EXCLUDED.source`,
-        [
-          indices.map((k) => ids[k]!),
-          indices.map((k) => tradeDates[k]!),
-          indices.map((k) => openPrices[k]!),
-          indices.map((k) => candleHighs[k]!),
-          indices.map((k) => candleLows[k]!),
-          indices.map((k) => newPrices[k]!),
-          indices.map((k) => volumes[k]!),
-          indices.map((k) => delVolumes[k]!),
-          indices.map((k) => delPercents[k]!),
-          adapter.name,
-        ],
-      );
-    }
-
-    await cache.invalidateCompanies(symbolsToInvalidate);
-    updatedCount += ids.length;
+    if (writtenIds.length > 0)
+      await cache.invalidateCompanies(symbolsToInvalidate);
+    updatedCount += writtenIds.length;
   }
 
   if (updatedCount === 0 || !latestTradeDate) {
@@ -356,6 +379,7 @@ export async function runIngestionSync(
       excludedCount,
       adapter: adapter.name,
       skippedReason: "NO_VALID_TICKS",
+      ...(failedFeeds.length ? { failedFeeds } : {}),
     };
   }
 
@@ -364,7 +388,6 @@ export async function runIngestionSync(
   );
   await refreshMaterializedView();
 
-  const failedFeeds: string[] = [];
   if (options.scheduledExecutionId) {
     try {
       await runScheduledScreenAlerts(options.scheduledExecutionId);
@@ -411,11 +434,17 @@ export async function runIngestionSync(
     }
   }
 
-  const coverageIncomplete =
+  let coverageIncomplete =
+    Boolean(ticks) ||
+    fixture ||
+    newerMasterCount > 0 ||
     excludedCount > 0 ||
     observedTradeDates.size !== 1 ||
-    latestTradeDate !== clock.date;
-  const incomplete = coverageIncomplete || failedFeeds.length > 0;
+    latestTradeDate !== clock.date ||
+    fetched.failedFeeds.length > 0;
+  let incomplete = coverageIncomplete || failedFeeds.length > 0;
+  const publicationSource =
+    observedSources.size === 1 ? [...observedSources][0]! : "NSE_BSE_BHAVCOPY";
   // Preserve the prior whole-dataset freshness date when a run lacks coverage.
   // Record the exact observed date range and exclusions, and do not swallow provenance failures.
   const provenance = await pool.connect();
@@ -423,19 +452,25 @@ export async function runIngestionSync(
     await provenance.query("BEGIN");
     const details = JSON.stringify({
       observedTradeDates: [...observedTradeDates].sort(),
+      observedSources: [...observedSources].sort(),
       excludedCount,
+      newerMasterCount,
       failedFeeds,
     });
-    if (!incomplete) {
-      await provenance.query(
+    if (!coverageIncomplete) {
+      const stamp = await provenance.query(
         `INSERT INTO dataset_freshness (dataset_key, source, as_of, last_updated, status, row_count, details)
          VALUES ('prices', $1, $2::date, CURRENT_TIMESTAMP, 'FRESH', $3, $4::jsonb)
          ON CONFLICT (dataset_key) DO UPDATE SET
            source = EXCLUDED.source, as_of = EXCLUDED.as_of, last_updated = CURRENT_TIMESTAMP,
            status = EXCLUDED.status, row_count = EXCLUDED.row_count, details = EXCLUDED.details
          WHERE dataset_freshness.as_of <= EXCLUDED.as_of`,
-        [adapter.name, latestTradeDate, updatedCount, details],
+        [publicationSource, latestTradeDate, updatedCount, details],
       );
+      if (stamp.rowCount !== 1) {
+        coverageIncomplete = true;
+        incomplete = true;
+      }
     }
     await provenance.query(
       `INSERT INTO ingestion_runs (run_date, stage, status, source, row_count, message, metadata)
@@ -443,7 +478,7 @@ export async function runIngestionSync(
       [
         clock.date,
         incomplete ? "PARTIAL" : "SUCCESS",
-        adapter.name,
+        publicationSource,
         updatedCount,
         `Batched market sync completed (excluded=${excludedCount})`,
         details,

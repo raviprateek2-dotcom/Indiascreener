@@ -91,6 +91,11 @@ jobs:
         with:
           redis-container-id: ${{ job.services.redis.id }}
 
+      - name: Rehearse Python EOD publisher using restricted login and cloned runner database
+        env:
+          SCREENER_PUBLISH_TEST_DSN: postgresql://sportify_user:ephemeral-ci-test-password@localhost:5432/rhea_screener
+        run: python pipeline/tests/publisher_postgres_integration.py
+
       - name: Run Full Screener Test Suite (Formula AST, Golden Dataset, API, DPDP)
         env:
           DATABASE_URL: postgresql://sportify_user:ephemeral-ci-test-password@localhost:5432/rhea_screener

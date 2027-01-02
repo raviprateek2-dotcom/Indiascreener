@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   CsvJsonFeedAdapter,
+  NseBhavcopyAdapter,
   parseUdiffBhavcopyCsv,
 } from "../../src/screener/ingestion/marketAdapter.js";
 
@@ -74,5 +75,126 @@ describe("F01/F02/F21: fail-closed provider candles", () => {
     expect(() =>
       CsvJsonFeedAdapter.validateTick({ ...exact, ...patch }),
     ).toThrow();
+  });
+});
+
+describe("exact-session NSE/BSE archives and source provenance", () => {
+  const context = {
+    sessionDate: "2026-12-24",
+    identities: new Map([
+      ["TCS", "INE467B01029"],
+      ["INFY", "INE009A01021"],
+    ]),
+  };
+  const liveHeader = header + ",ISIN,FinInstrmNm";
+  const nseRow = row + ',INE467B01029,"Tata, Consultancy"';
+  const bseRow =
+    'INFY,EQ,200,210,190,205,200,1235,2026-12-24,INE009A01021,"Infosys"';
+
+  function zipFixture(csv: string) {
+    const name = Buffer.from("prices.csv");
+    const content = Buffer.from(csv);
+    const local = Buffer.alloc(30);
+    const central = Buffer.alloc(46);
+    const end = Buffer.alloc(22);
+    local.writeUInt32LE(0x04034b50);
+    local.writeUInt16LE(name.length, 26);
+    central.writeUInt32LE(0x02014b50);
+    central.writeUInt32LE(content.length, 20);
+    central.writeUInt32LE(content.length, 24);
+    central.writeUInt16LE(name.length, 28);
+    end.writeUInt32LE(0x06054b50);
+    end.writeUInt32LE(local.length + name.length + content.length, 16);
+    return new Uint8Array(
+      Buffer.concat([local, name, content, central, name, end]),
+    );
+  }
+
+  it("parses quoted CSV safely and excludes wrong date/ISIN/precision", () => {
+    const scoped = { ...context, exchangeSource: "NSE_BHAVCOPY" as const };
+    expect(
+      parseUdiffBhavcopyCsv(liveHeader + "\n" + nseRow, wanted, series, scoped),
+    ).toMatchObject([
+      {
+        symbol: "TCS",
+        isin: "INE467B01029",
+        exchangeSource: "NSE_BHAVCOPY",
+        tradeDate: context.sessionDate,
+        exactOpen: 100,
+      },
+    ]);
+    for (const malformed of [
+      nseRow.replace("2026-12-24", "2026-12-23"),
+      nseRow.replace("INE467B01029", "INE009A01021"),
+      nseRow.replace(",100,", ",100.001,"),
+    ]) {
+      expect(
+        parseUdiffBhavcopyCsv(
+          liveHeader + "\n" + malformed,
+          wanted,
+          series,
+          scoped,
+        ),
+      ).toEqual([]);
+    }
+    expect(() =>
+      parseUdiffBhavcopyCsv(
+        liveHeader + "\n" + nseRow.slice(0, -1),
+        wanted,
+        series,
+        scoped,
+      ),
+    ).toThrow(/quote/i);
+    expect(() =>
+      parseUdiffBhavcopyCsv(header + "\n" + row, wanted, series, scoped),
+    ).toThrow(/ISIN/);
+  });
+
+  it("keeps NSE and BSE source identity separate, never fetches an earlier session", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(zipFixture(liveHeader + "\n" + nseRow)),
+      )
+      .mockResolvedValueOnce(new Response(liveHeader + "\n" + bseRow));
+    vi.stubGlobal("fetch", fetch);
+    try {
+      const result = await new NseBhavcopyAdapter().fetchDailyBatch(
+        ["TCS", "INFY"],
+        context,
+      );
+      expect(result.failedFeeds).toEqual([]);
+      expect(
+        result.ticks.map((tick) => [tick.symbol, tick.exchangeSource]),
+      ).toEqual([
+        ["TCS", "NSE_BHAVCOPY"],
+        ["INFY", "BSE_BHAVCOPY"],
+      ]);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      for (const [url] of fetch.mock.calls) expect(url).toContain("20261224");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("attempts BSE independently after NSE rejection and preserves the failure reason", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("", { status: 403 }))
+      .mockResolvedValueOnce(new Response(liveHeader + "\n" + bseRow));
+    vi.stubGlobal("fetch", fetch);
+    try {
+      const result = await new NseBhavcopyAdapter().fetchDailyBatch(
+        ["TCS", "INFY"],
+        context,
+      );
+      expect(result.failedFeeds).toEqual(["nse_equities"]);
+      expect(result.ticks).toMatchObject([
+        { symbol: "INFY", exchangeSource: "BSE_BHAVCOPY" },
+      ]);
+      expect(fetch).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

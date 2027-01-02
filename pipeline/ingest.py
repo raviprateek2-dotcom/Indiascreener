@@ -9,6 +9,7 @@ import sys
 import urllib.request
 import zipfile
 from datetime import date
+from hashlib import sha256
 from pathlib import Path
 
 from common import (
@@ -22,6 +23,11 @@ from common import (
     to_decimal,
     write_json,
 )
+
+from bhavcopy_contract import EQUITY_SERIES, normalize_archive_date, quantity, validate_records
+
+MAX_ARCHIVE_BYTES = 32 * 1024 * 1024
+MAX_CSV_BYTES = 64 * 1024 * 1024
 
 
 def download_nse_udiff_bhavcopy(target_date: date, dest_dir: Path) -> Path:
@@ -41,15 +47,21 @@ def download_nse_udiff_bhavcopy(target_date: date, dest_dir: Path) -> Path:
     with urllib.request.urlopen(req, timeout=30) as resp:
         if resp.status >= 400:
             raise RuntimeError(f"NSE Bhavcopy download failed: HTTP {resp.status}")
-        raw_bytes = resp.read()
+        raw_bytes = resp.read(MAX_ARCHIVE_BYTES + 1)
+    if len(raw_bytes) > MAX_ARCHIVE_BYTES:
+        raise ValueError("NSE archive exceeds bounded download limit")
     zip_path.write_bytes(raw_bytes)
     with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
-        csv_names = [n for n in zf.namelist() if n.lower().endswith(".csv")]
-        if not csv_names:
-            raise ValueError(f"No CSV found inside {zip_path.name}")
-        csv_name = csv_names[0]
-        extracted = dest_dir / Path(csv_name).name
-        extracted.write_bytes(zf.read(csv_name))
+        csv_entries = [entry for entry in zf.infolist() if not entry.is_dir() and entry.filename.lower().endswith(".csv")]
+        if len(csv_entries) != 1 or csv_entries[0].file_size > MAX_CSV_BYTES:
+            raise ValueError("Expected one bounded CSV in the NSE archive")
+        entry = csv_entries[0]
+        extracted = dest_dir / Path(entry.filename).name
+        with zf.open(entry) as csv_file:
+            csv_bytes = csv_file.read(MAX_CSV_BYTES + 1)
+        if len(csv_bytes) > MAX_CSV_BYTES or len(csv_bytes) != entry.file_size:
+            raise ValueError("Invalid or oversized extracted CSV")
+        extracted.write_bytes(csv_bytes)
         return extracted
 
 
@@ -60,42 +72,58 @@ def _pick(row: dict[str, str], *keys: str) -> str:
     return ""
 
 
-def parse_bhavcopy_csv(csv_path: Path, expected_date: str, source: str) -> list[dict[str, str | None]]:
-    if not csv_path.exists():
-        raise FileNotFoundError(f"Bhavcopy file not found: {csv_path}")
+def read_archive_csv(csv_path: Path) -> bytes:
+    with csv_path.open("rb") as f:
+        content = f.read(MAX_CSV_BYTES + 1)
+    if len(content) > MAX_CSV_BYTES:
+        raise ValueError("CSV exceeds bounded archive limit")
+    return content
 
+
+def parse_bhavcopy_csv(csv_path: Path, expected_date: str, source: str, *,
+                       content: bytes | None = None) -> list[dict[str, str | None]]:
+    raw = read_archive_csv(csv_path) if content is None else content
+    if len(raw) > MAX_CSV_BYTES:
+        raise ValueError("CSV exceeds bounded archive limit")
     records: list[dict[str, str | None]] = []
-    with csv_path.open("r", encoding="utf-8", newline="") as f:
+    with io.StringIO(raw.decode("utf-8-sig"), newline="") as f:
         reader = csv.DictReader(f)
         fields = set(reader.fieldnames or [])
         legacy_req = {"SYMBOL", "SERIES", "OPEN", "HIGH", "LOW", "CLOSE", "PREVCLOSE", "TOTTRDQTY", "TIMESTAMP"}
         udiff_req = {"TckrSymb", "SctySrs", "OpnPric", "HghPric", "LwPric", "ClsPric", "PrvsClsgPric", "TtlTradgVol", "TradDt"}
+        if len(fields) != len(reader.fieldnames or []):
+            raise ValueError("Duplicate bhavcopy CSV column names")
         if not fields or (not legacy_req.issubset(fields) and not udiff_req.issubset(fields)):
             raise ValueError(f"Corrupt bhavcopy CSV — unrecognized or missing columns in {csv_path.name}")
 
         for idx, row in enumerate(reader, start=2):
+            if None in row or any(value is None for value in row.values()):
+                raise ValueError(f"Row {idx}: inconsistent CSV column count")
             series = _pick(row, "SERIES", "SctySrs").upper()
-            if series and series not in ("EQ", "BE", "BZ", "SM"):
+            if not series:
+                raise ValueError(f"Row {idx}: missing exchange series")
+            if series not in EQUITY_SERIES:
                 continue
             symbol = _pick(row, "SYMBOL", "TckrSymb").upper()
             trade_date = _pick(row, "TIMESTAMP", "TradDt")
             if not symbol or not trade_date:
                 raise ValueError(f"Row {idx}: missing SYMBOL/TckrSymb or TIMESTAMP/TradDt")
+            trade_date = normalize_archive_date(trade_date)
             delivery_qty = _pick(row, "DELIVERY_QTY")
             delivery_pct = _pick(row, "DELIVERY_PCT")
 
             records.append(
                 {
                     "symbol": symbol,
-                    "series": series or "EQ",
-                    "isin": _pick(row, "ISIN", "ISIN"),
+                    "series": series,
+                    "isin": _pick(row, "ISIN").upper(),
                     "open": str(to_decimal(_pick(row, "OPEN", "OpnPric"), f"OPEN@{symbol}")),
                     "high": str(to_decimal(_pick(row, "HIGH", "HghPric"), f"HIGH@{symbol}")),
                     "low": str(to_decimal(_pick(row, "LOW", "LwPric"), f"LOW@{symbol}")),
                     "close": str(to_decimal(_pick(row, "CLOSE", "ClsPric"), f"CLOSE@{symbol}")),
                     "prev_close": str(to_decimal(_pick(row, "PREVCLOSE", "PrvsClsgPric"), f"PREVCLOSE@{symbol}")),
-                    "volume": str(int(to_decimal(_pick(row, "TOTTRDQTY", "TtlTradgVol"), f"TOTTRDQTY@{symbol}"))),
-                    "delivery_qty": str(int(to_decimal(delivery_qty, f"DELIVERY_QTY@{symbol}"))) if delivery_qty else None,
+                    "volume": str(quantity(_pick(row, "TOTTRDQTY", "TtlTradgVol"), f"TOTTRDQTY@{symbol}")),
+                    "delivery_qty": str(quantity(delivery_qty, f"DELIVERY_QTY@{symbol}")) if delivery_qty else None,
                     "delivery_pct": str(to_decimal(delivery_pct, f"DELIVERY_PCT@{symbol}")) if delivery_pct else None,
                     "trade_date": trade_date,
                     "source": source,
@@ -103,8 +131,9 @@ def parse_bhavcopy_csv(csv_path: Path, expected_date: str, source: str) -> list[
                 }
             )
 
-    if not records:
-        raise ValueError(f"No equity records parsed from {csv_path}")
+    errors = validate_records(records, expected_date, source)
+    if errors:
+        raise ValueError(errors[0])
     return records
 
 
@@ -147,13 +176,15 @@ def run_ingest(
         shutil.copy2(src_csv, raw_dest)
         source = "MOCK_BHAVCOPY_FIXTURE"
 
-    records = parse_bhavcopy_csv(raw_dest, expected_date=target_date.isoformat(), source=source)
+    raw_content = read_archive_csv(raw_dest)
+    records = parse_bhavcopy_csv(raw_dest, expected_date=target_date.isoformat(), source=source, content=raw_content)
     payload = {
         "status": "INGESTED",
         "trade_date": target_date.isoformat(),
         "source": source,
         "as_of": target_date.isoformat(),
         "raw_archive": str(raw_dest.relative_to(RAW_DIR.parent.parent)),
+        "raw_sha256": sha256(raw_content).hexdigest(),
         "row_count": len(records),
         "records": records,
     }

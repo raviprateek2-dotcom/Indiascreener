@@ -1,13 +1,15 @@
-import { createRequire } from 'node:module';
-import path from 'node:path';
+import { createRequire } from "node:module";
+import path from "node:path";
 
-const require = createRequire(path.resolve('package.json'));
-require('dotenv').config();
-require('dotenv').config({ path: '.env.local', override: true });
-const pg = require('pg');
+const require = createRequire(path.resolve("package.json"));
+require("dotenv").config();
+require("dotenv").config({ path: ".env.local", override: true });
+const pg = require("pg");
 
-const { RESEARCH_ARTICLES } = await import('../apps/web/src/content/articles.ts');
-const { generateDailyMarketMoodArticle } = await import('../api/schedules/daily-article.ts');
+const { RESEARCH_ARTICLES } =
+  await import("../apps/web/src/content/articles.ts");
+const { generateDailyMarketMoodArticle } =
+  await import("../api/schedules/daily-article.ts");
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 
@@ -43,5 +45,7 @@ for (const a of RESEARCH_ARTICLES) {
 }
 
 const moodOut = await generateDailyMarketMoodArticle();
-console.log(`Seeded ${count} research articles + generated daily mood article: ${moodOut.slug} (${moodOut.mood})`);
+console.log(
+  `Seeded ${count} research articles + generated daily mood article: ${moodOut.slug} (${moodOut.mood})`,
+);
 await pool.end();

@@ -1,6 +1,12 @@
-import { pool, refreshMaterializedView } from '../db/pool.js';
-import { cache } from '../cache/redis.js';
-import { resolveCanonicalSector } from '../analytics/sectors.js';
+import { boundedFetch } from "./boundedFetch.js";
+import {
+  configuredIndianApiKey,
+  IndianApiAccessError,
+} from "./indianApiAccess.js";
+import { pool, refreshMaterializedView } from "../db/pool.js";
+import { cache } from "../cache/redis.js";
+import { resolveCanonicalSector } from "../analytics/sectors.js";
+import { ExactDecimal } from "../domain/decimal.js";
 
 export interface IndianApiSyncResult {
   symbol: string;
@@ -19,10 +25,16 @@ export interface IndianApiSyncResult {
 }
 
 function toNum(v: unknown): number | null {
-  if (v === null || v === undefined || v === '') return null;
-  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
-  const cleaned = String(v).replace(/,/g, '').replace(/%$/, '').trim();
-  if (!cleaned || cleaned === '—' || cleaned === '-' || /^n\/?a$/i.test(cleaned)) return null;
+  if (v === null || v === undefined || v === "") return null;
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  const cleaned = String(v).replace(/,/g, "").replace(/%$/, "").trim();
+  if (
+    !cleaned ||
+    cleaned === "—" ||
+    cleaned === "-" ||
+    /^n\/?a$/i.test(cleaned)
+  )
+    return null;
   const n = Number(cleaned);
   return Number.isFinite(n) ? n : null;
 }
@@ -37,17 +49,33 @@ function toIsoDate(raw: unknown): string | null {
 }
 
 function toPeriodName(isoDate: string): string {
-  const [y, m] = isoDate.split('-');
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const [y, m] = isoDate.split("-");
+  const months = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ];
   const idx = Number(m) - 1;
   return idx >= 0 && idx < 12 ? `${months[idx]} ${y}` : isoDate;
 }
 
-function pickLineItem(items: Array<Record<string, any>>, patterns: RegExp[]): number | null {
+function pickLineItem(
+  items: Array<Record<string, any>>,
+  patterns: RegExp[],
+): number | null {
   for (const pat of patterns) {
     const found = items.find((it) => {
-      const k = String(it.key || '').replace(/[\s_-]+/g, '');
-      const d = String(it.displayName || it.name || '').trim();
+      const k = String(it.key || "").replace(/[\s_-]+/g, "");
+      const d = String(it.displayName || it.name || "").trim();
       return pat.test(k) || pat.test(d);
     });
     if (found) {
@@ -56,6 +84,103 @@ function pickLineItem(items: Array<Record<string, any>>, patterns: RegExp[]): nu
     }
   }
   return null;
+}
+
+export async function upsertIndianApiStatements(
+  companyId: number,
+  rows: Array<Record<string, any>>,
+  stmtType: "annual" | "quarterly",
+) {
+  let count = 0;
+  for (const r of rows) {
+    if (!r.writableBasis) continue;
+    const upserted = await pool.query(
+      `INSERT INTO financial_statements (
+           company_id, statement_type, reporting_type, fiscal_year, period_end, period_name,
+           sales, expenses, material_cost, other_expenses, operating_profit, opm_percent, other_income, interest, depreciation,
+           profit_before_tax, tax_amount, tax_percent, net_profit, eps, dividend_payout_percent,
+           equity_capital, reserves, borrowings, other_liabilities, total_liabilities,
+           fixed_assets, investments, other_assets, total_assets,
+           cf_operating, cf_investing, cf_financing, cf_net, source
+         ) VALUES (
+           $1, $2, $34, $3, $4::date, $5,
+           $6, $7, $8, $9, $10, $11, $12, $13, $14,
+           $15, $16, $17, $18, $19, $20,
+           $21, $22, $23, $24, $25,
+           $26, $27, $28, $29,
+           $30, $31, $32, $33, 'INDIAN_API'
+         )
+         ON CONFLICT (company_id, statement_type, reporting_type, period_end) DO UPDATE SET
+           sales = EXCLUDED.sales,
+           expenses = EXCLUDED.expenses,
+           material_cost = EXCLUDED.material_cost,
+           other_expenses = EXCLUDED.other_expenses,
+           operating_profit = EXCLUDED.operating_profit,
+           opm_percent = EXCLUDED.opm_percent,
+           other_income = EXCLUDED.other_income,
+           interest = EXCLUDED.interest,
+           depreciation = EXCLUDED.depreciation,
+           profit_before_tax = EXCLUDED.profit_before_tax,
+           tax_amount = EXCLUDED.tax_amount,
+           tax_percent = EXCLUDED.tax_percent,
+           net_profit = EXCLUDED.net_profit,
+           eps = EXCLUDED.eps,
+           dividend_payout_percent = EXCLUDED.dividend_payout_percent,
+           equity_capital = EXCLUDED.equity_capital,
+           reserves = EXCLUDED.reserves,
+           borrowings = EXCLUDED.borrowings,
+           other_liabilities = EXCLUDED.other_liabilities,
+           total_liabilities = EXCLUDED.total_liabilities,
+           fixed_assets = EXCLUDED.fixed_assets,
+           investments = EXCLUDED.investments,
+           other_assets = EXCLUDED.other_assets,
+           total_assets = EXCLUDED.total_assets,
+           cf_operating = EXCLUDED.cf_operating,
+           cf_investing = EXCLUDED.cf_investing,
+           cf_financing = EXCLUDED.cf_financing,
+           cf_net = EXCLUDED.cf_net,
+           updated_at = CURRENT_TIMESTAMP
+         WHERE financial_statements.source = 'INDIAN_API'`,
+      [
+        companyId,
+        stmtType,
+        r.fiscalYear,
+        r.periodEnd,
+        r.periodName,
+        r.sales,
+        r.expenses,
+        r.materialCost,
+        r.otherExpenses,
+        r.operatingProfit,
+        r.opmPercent,
+        r.otherIncome,
+        r.interest,
+        r.depreciation,
+        r.pbt,
+        r.taxAmount,
+        r.taxPercent,
+        r.periodProfit,
+        r.eps,
+        r.dividendPayoutPercent,
+        r.equityCapital,
+        r.reserves,
+        r.borrowings,
+        r.otherLiabilities,
+        r.totalLiabilities,
+        r.fixedAssets,
+        r.investments,
+        r.otherAssets,
+        r.totalAssets,
+        r.cfOperating,
+        r.cfInvesting,
+        r.cfFinancing,
+        r.cfNet,
+        r.writableBasis,
+      ],
+    );
+    count += upserted.rowCount ?? 0;
+  }
+  return count;
 }
 
 export interface ParsedIndianApiData {
@@ -68,7 +193,6 @@ export interface ParsedIndianApiData {
   high52w: number | null;
   low52w: number | null;
   marketCap: number | null;
-  sharesOutstanding: number | null;
   annuals: Array<Record<string, any>>;
   quarterlies: Array<Record<string, any>>;
   shareholding: Array<{
@@ -81,7 +205,7 @@ export interface ParsedIndianApiData {
     pub: number;
   }>;
   corporateActions: Array<{
-    actionType: 'BONUS' | 'DIVIDEND' | 'RIGHTS' | 'SPLIT';
+    actionType: "BONUS" | "DIVIDEND" | "RIGHTS" | "SPLIT";
     exDate: string;
     recordDate: string | null;
     description: string;
@@ -91,52 +215,81 @@ export interface ParsedIndianApiData {
   sampleShareholdingKeys: string[];
 }
 
-export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndianApiData {
+export function parseIndianApiPayload(
+  payload: Record<string, any>,
+): ParsedIndianApiData {
   const profile = (payload.companyProfile || {}) as Record<string, any>;
   const about =
-    typeof profile.companyDescription === 'string' && profile.companyDescription.trim().length > 20
+    typeof profile.companyDescription === "string" &&
+    profile.companyDescription.trim().length > 20
       ? profile.companyDescription.trim()
-      : typeof payload.description === 'string' && payload.description.trim().length > 20
+      : typeof payload.description === "string" &&
+          payload.description.trim().length > 20
         ? payload.description.trim()
         : null;
 
   const industry =
-    typeof payload.industry === 'string' && payload.industry.trim()
+    typeof payload.industry === "string" && payload.industry.trim()
       ? payload.industry.trim()
-      : typeof profile.mgIndustry === 'string' && profile.mgIndustry.trim()
+      : typeof profile.mgIndustry === "string" && profile.mgIndustry.trim()
         ? profile.mgIndustry.trim()
         : null;
 
-  const rawSite = profile.website || profile.companyWebsite || payload.website || null;
-  const website = typeof rawSite === 'string' && rawSite.trim().length > 4 ? rawSite.trim() : null;
+  const rawSite =
+    profile.website || profile.companyWebsite || payload.website || null;
+  const website =
+    typeof rawSite === "string" && rawSite.trim().length > 4
+      ? rawSite.trim()
+      : null;
 
-  const bseCode = typeof profile.exchangeCodeBse === 'string' && profile.exchangeCodeBse.trim()
-    ? profile.exchangeCodeBse.trim()
-    : null;
-  const nseSymbol = typeof profile.exchangeCodeNse === 'string' && profile.exchangeCodeNse.trim()
-    ? profile.exchangeCodeNse.trim().toUpperCase()
-    : null;
+  const bseCode =
+    typeof profile.exchangeCodeBse === "string" &&
+    profile.exchangeCodeBse.trim()
+      ? profile.exchangeCodeBse.trim()
+      : null;
+  const nseSymbol =
+    typeof profile.exchangeCodeNse === "string" &&
+    profile.exchangeCodeNse.trim()
+      ? profile.exchangeCodeNse.trim().toUpperCase()
+      : null;
 
-  const reusable = (payload.stockDetailsReusableData || {}) as Record<string, any>;
+  const reusable = (payload.stockDetailsReusableData || {}) as Record<
+    string,
+    any
+  >;
   const curPriceObj = (payload.currentPrice || {}) as Record<string, any>;
-  const currentPrice = toNum(curPriceObj.NSE ?? curPriceObj.BSE ?? payload.currentPrice ?? reusable.price);
+  const currentPrice = toNum(
+    curPriceObj.NSE ??
+      curPriceObj.BSE ??
+      payload.currentPrice ??
+      reusable.price,
+  );
   const high52w = toNum(payload.yearHigh ?? reusable.yhigh);
   const low52w = toNum(payload.yearLow ?? reusable.ylow);
   const marketCap = toNum(reusable.marketCap);
-  let sharesOutstanding: number | null = null;
 
   const annuals: Array<Record<string, any>> = [];
   const quarterlies: Array<Record<string, any>> = [];
-  const rawFinancials = Array.isArray(payload.financials) ? payload.financials : [];
-  const sampleFinancialKeys = rawFinancials[0] ? Object.keys(rawFinancials[0]) : [];
+  const rawFinancials = Array.isArray(payload.financials)
+    ? payload.financials
+    : [];
+  const sampleFinancialKeys = rawFinancials[0]
+    ? Object.keys(rawFinancials[0])
+    : [];
 
   for (const f of rawFinancials) {
-    const typeStr = String(f.Type || f.type || f.statementType || '').toLowerCase();
+    const typeStr = String(
+      f.Type || f.type || f.statementType || "",
+    ).toLowerCase();
     const isQuarterly = /interim|quarter|qtr/i.test(typeStr);
-    const periodEnd = toIsoDate(f.EndDate || f.endDate || f.periodEnd || f.period_end || f.date);
+    const periodEnd = toIsoDate(
+      f.EndDate || f.endDate || f.periodEnd || f.period_end || f.date,
+    );
     if (!periodEnd) continue;
 
-    const fiscalYear = Number(f.FiscalYear || f.fiscalYear || periodEnd.slice(0, 4));
+    const fiscalYear = Number(
+      f.FiscalYear || f.fiscalYear || periodEnd.slice(0, 4),
+    );
     const map = f.stockFinancialMap || f.financialMap || null;
 
     let sales: number | null = null;
@@ -165,58 +318,117 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
     let cfInvesting: number | null = null;
     let cfFinancing: number | null = null;
 
-    if (map && typeof map === 'object') {
-      const inc: Array<Record<string, any>> = Array.isArray(map.INC) ? map.INC : [];
-      const bal: Array<Record<string, any>> = Array.isArray(map.BAL) ? map.BAL : [];
-      const cas: Array<Record<string, any>> = Array.isArray(map.CAS) ? map.CAS : [];
+    if (map && typeof map === "object") {
+      const inc: Array<Record<string, any>> = Array.isArray(map.INC)
+        ? map.INC
+        : [];
+      const bal: Array<Record<string, any>> = Array.isArray(map.BAL)
+        ? map.BAL
+        : [];
+      const cas: Array<Record<string, any>> = Array.isArray(map.CAS)
+        ? map.CAS
+        : [];
 
-      sales = pickLineItem(inc, [/^Total\s*Revenue$/i, /^Interest\s*Income\s*Bank$/i, /^Net\s*Interest\s*Income$/i, /^Revenue$/i, /^Sales$/i]);
-      expenses = pickLineItem(inc, [/^Total\s*Operating\s*Expense$/i, /^Non.?Interest\s*Expense\s*Bank$/i, /^Operating\s*Expense$/i, /^Expenses$/i]);
+      sales = pickLineItem(inc, [
+        /^Total\s*Revenue$/i,
+        /^Interest\s*Income\s*Bank$/i,
+        /^Net\s*Interest\s*Income$/i,
+        /^Revenue$/i,
+        /^Sales$/i,
+      ]);
+      expenses = pickLineItem(inc, [
+        /^Total\s*Operating\s*Expense$/i,
+        /^Non.?Interest\s*Expense\s*Bank$/i,
+        /^Operating\s*Expense$/i,
+        /^Expenses$/i,
+      ]);
       if (expenses !== null && expenses < 0) expenses = Math.abs(expenses);
-      materialCost = pickLineItem(inc, [/^Cost\s*of\s*Revenue/i, /^Material\s*Cost/i]);
-      otherExpenses = pickLineItem(inc, [/^Selling\/General\/Admin/i, /^Other\s*Operating\s*Expenses/i]);
-      operatingProfit = pickLineItem(inc, [/^Operating\s*Income$/i, /^Operating\s*Profit$/i, /^Net\s*Interest\s*Inc\s*After\s*Loan\s*Loss\s*Prov$/i, /^EBITDA$/i]);
-      otherIncome = pickLineItem(inc, [/^Non.?Interest\s*Income\s*Bank$/i, /^Other\s*Income$/i]);
-      interest = pickLineItem(inc, [/^Total\s*Interest\s*Expense$/i, /^Interest\s*Expense$/i, /^InterestInc\(Exp\)Net/i, /^Interest$/i]);
+      materialCost = pickLineItem(inc, [
+        /^Cost\s*of\s*Revenue/i,
+        /^Material\s*Cost/i,
+      ]);
+      otherExpenses = pickLineItem(inc, [
+        /^Selling\/General\/Admin/i,
+        /^Other\s*Operating\s*Expenses/i,
+      ]);
+      operatingProfit = pickLineItem(inc, [
+        /^Operating\s*Income$/i,
+        /^Operating\s*Profit$/i,
+        /^Net\s*Interest\s*Inc\s*After\s*Loan\s*Loss\s*Prov$/i,
+      ]);
+      otherIncome = pickLineItem(inc, [
+        /^Non.?Interest\s*Income\s*Bank$/i,
+        /^Other\s*Income$/i,
+      ]);
+      interest = pickLineItem(inc, [
+        /^Total\s*Interest\s*Expense$/i,
+        /^Interest\s*Expense$/i,
+        /^InterestInc\(Exp\)Net/i,
+        /^Interest$/i,
+      ]);
       if (interest !== null && interest < 0) interest = Math.abs(interest);
       depreciation = pickLineItem(inc, [/Depreciation/i]);
-      pbt = pickLineItem(inc, [/Net\s*Income\s*Before\s*Taxes/i, /Income\s*Before\s*Tax/i, /Profit\s*Before\s*Tax/i, /^PBT$/i]);
-      taxAmount = pickLineItem(inc, [/^Provision\s*for\s*Income\s*Taxes$/i, /^Income\s*Tax/i, /^Tax\s*Expense$/i]);
-      if (taxAmount !== null && taxAmount < 0) taxAmount = Math.abs(taxAmount);
-      netProfit = pickLineItem(inc, [/^Net\s*Income\s*After\s*Taxes$/i, /^Diluted\s*Net\s*Income$/i, /^Net\s*Income$/i, /^Net\s*Profit$/i]);
-      eps = pickLineItem(inc, [/Diluted\s*EPS/i, /Basic\s*EPS/i, /Diluted\s*Normalized\s*EPS/i, /^EPS$/i]);
-      dps = pickLineItem(inc, [/^DPS.?Common\s*Stock/i, /Dividend\s*Per\s*Share/i]);
+      pbt = pickLineItem(inc, [
+        /Net\s*Income\s*Before\s*Taxes/i,
+        /Income\s*Before\s*Tax/i,
+        /Profit\s*Before\s*Tax/i,
+        /^PBT$/i,
+      ]);
+      taxAmount = pickLineItem(inc, [
+        /^Provision\s*for\s*Income\s*Taxes$/i,
+        /^Income\s*Tax/i,
+        /^Tax\s*Expense$/i,
+      ]);
+      netProfit = pickLineItem(inc, [
+        /^Net\s*Income\s*After\s*Taxes$/i,
+        /^Net\s*Income$/i,
+        /^Net\s*Profit$/i,
+      ]);
+      eps = pickLineItem(inc, [/Diluted\s*EPS/i, /Basic\s*EPS/i, /^EPS$/i]);
+      dps = pickLineItem(inc, [
+        /^DPS.?Common\s*Stock/i,
+        /Dividend\s*Per\s*Share/i,
+      ]);
 
-      equityCapital = pickLineItem(bal, [/Common\s*Stock/i, /Share\s*Capital/i, /Equity\s*Capital/i]);
+      equityCapital = pickLineItem(bal, [
+        /Common\s*Stock/i,
+        /Share\s*Capital/i,
+        /Equity\s*Capital/i,
+      ]);
       reserves = pickLineItem(bal, [/Retained\s*Earnings/i, /^Reserves$/i]);
-      const totalEquity = pickLineItem(bal, [/^Total\s*Equity$/i, /Shareholders\s*Equity/i]);
-      borrowings = pickLineItem(bal, [/^Total\s*Debt$/i, /Long\s*Term\s*Debt/i, /Borrowing/i]);
-      totalLiabilities = pickLineItem(bal, [/Total\s*Liabilities\s*&\s*Shareholders/i, /^Total\s*Liabilities$/i]);
-      fixedAssets = pickLineItem(bal, [/Property\/Plant\/Equipment/i, /Fixed\s*Assets/i]);
-      investments = pickLineItem(bal, [/Long\s*Term\s*Investments/i, /^Investments$/i]);
+      borrowings = pickLineItem(bal, [
+        /^Total\s*Debt$/i,
+        /^Total\s*Borrowings$/i,
+      ]);
+      totalLiabilities = pickLineItem(bal, [
+        /^Total\s*Liabilities\s*(?:&|and)\s*(?:Shareholders.?\s*)?Equity$/i,
+        /^Total\s*Equity\s*and\s*Liabilities$/i,
+      ]);
+      otherLiabilities = pickLineItem(bal, [/^Other\s*Liabilities$/i]);
+      otherAssets = pickLineItem(bal, [/^Other\s*Assets$/i]);
+      fixedAssets = pickLineItem(bal, [
+        /Property\/Plant\/Equipment/i,
+        /Fixed\s*Assets/i,
+      ]);
+      investments = pickLineItem(bal, [
+        /Long\s*Term\s*Investments/i,
+        /^Investments$/i,
+      ]);
       totalAssets = pickLineItem(bal, [/^Total\s*Assets$/i]);
-      if (sharesOutstanding === null) {
-        const sh = pickLineItem(bal, [/Total\s*Common\s*Shares\s*Outstanding/i, /Diluted\s*Weighted\s*Average\s*Shares/i]);
-        if (sh !== null && sh > 0) sharesOutstanding = sh;
-      }
-      if (totalEquity !== null && totalEquity > (reserves ?? 0)) {
-        reserves = Math.round((totalEquity - (equityCapital ?? 0)) * 100) / 100;
-      }
-      if (totalAssets !== null && totalAssets > 0) {
-        totalLiabilities = totalAssets;
-        otherLiabilities = Math.max(
-          0,
-          Math.round((totalLiabilities - (equityCapital ?? 0) - (reserves ?? 0) - (borrowings ?? 0)) * 100) / 100,
-        );
-        otherAssets = Math.max(
-          0,
-          Math.round((totalAssets - (fixedAssets ?? 0) - (investments ?? 0)) * 100) / 100,
-        );
-      }
-
-      cfOperating = pickLineItem(cas, [/Cash from Operating/i, /Operating Activities/i]);
-      cfInvesting = pickLineItem(cas, [/Cash from Investing/i, /Investing Activities/i]);
-      cfFinancing = pickLineItem(cas, [/Cash from Financing/i, /Financing Activities/i]);
+      // Share counts must use the separately reviewed, exact-unit filing ledger.
+      // Weighted-average diluted shares and undocumented financial-map units are not outstanding shares.
+      cfOperating = pickLineItem(cas, [
+        /Cash from Operating/i,
+        /Operating Activities/i,
+      ]);
+      cfInvesting = pickLineItem(cas, [
+        /Cash from Investing/i,
+        /Investing Activities/i,
+      ]);
+      cfFinancing = pickLineItem(cas, [
+        /Cash from Financing/i,
+        /Financing Activities/i,
+      ]);
     } else {
       sales = toNum(f.sales ?? f.revenue);
       expenses = toNum(f.expenses);
@@ -228,7 +440,9 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
       netProfit = toNum(f.netProfit ?? f.net_profit);
       eps = toNum(f.eps);
       totalAssets = toNum(f.totalAssets ?? f.total_assets);
-      totalLiabilities = toNum(f.totalLiabilities ?? f.total_liabilities);
+      totalLiabilities = toNum(
+        f.totalLiabilitiesAndEquity ?? f.total_liabilities_and_equity,
+      );
       cfOperating = toNum(f.cfOperating ?? f.cf_operating);
       cfInvesting = toNum(f.cfInvesting ?? f.cf_investing);
       cfFinancing = toNum(f.cfFinancing ?? f.cf_financing);
@@ -239,69 +453,91 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
     if (operatingProfit === null && sales !== null && expenses !== null) {
       operatingProfit = Math.round((sales - expenses) * 100) / 100;
     }
-    const clampPct = (v: number) => Math.max(-999.99, Math.min(999.99, v));
-    const opmPercent =
-      sales && sales !== 0 && operatingProfit !== null
-        ? clampPct(Math.round((operatingProfit / sales) * 10000) / 100)
-        : 0;
+    // NUMERIC(8,2) values outside the database range are unavailable, never silently clamped.
+    const percent = (n: number | null, d: number | null) => {
+      if (n === null || d === null || d <= 0) return null;
+      const pct = Math.round((n / d) * 10000) / 100;
+      return Number.isFinite(pct) && Math.abs(pct) <= 999999.99 ? pct : null;
+    };
+    const opmPercent = percent(operatingProfit, sales);
+    // Do not equate incomplete cash-flow subtotals with net change in cash.
     const cfNet =
-      cfOperating !== null || cfInvesting !== null || cfFinancing !== null
-        ? Math.round(((cfOperating ?? 0) + (cfInvesting ?? 0) + (cfFinancing ?? 0)) * 100) / 100
-        : 0;
+      map && Array.isArray(map.CAS)
+        ? pickLineItem(map.CAS, [
+            /^Net\s*(?:Increase|Decrease|Change)\s*in\s*Cash(?:\s*and\s*Cash\s*Equivalents)?$/i,
+          ])
+        : toNum(f.cfNet ?? f.cf_net);
+    const taxPercent = percent(taxAmount, pbt);
+    const dividendPayoutPercent = percent(dps, eps);
 
-    const resolvedPbt = pbt ?? netProfit ?? 0;
-    const taxPercent =
-      resolvedPbt > 0 && taxAmount !== null
-        ? clampPct(Math.round((taxAmount / resolvedPbt) * 10000) / 100)
-        : 0;
-    const dividendPayoutPercent =
-      dps !== null && eps && eps > 0
-        ? Math.min(100, Math.round((dps / eps) * 10000) / 100)
-        : 0;
-
-    const basis = String(f.ReportingType ?? f.Basis ?? '').trim().toLowerCase();
-    const currency = String(f.Currency ?? '').trim().toUpperCase();
-    const unit = String(f.Unit ?? '').trim().toLowerCase();
-    const periodProfit = map && Array.isArray(map.INC)
-      ? pickLineItem(map.INC, [/^Profit\s*Loss\s*For\s*Period$/i, /^Total\s*Profit\s*For\s*The\s*Period$/i])
-      : null;
-    const writableBasis = (basis === 'consolidated' || basis === 'standalone') &&
-      currency === 'INR' && /^(crores?|cr)$/.test(unit) && periodProfit !== null &&
-      [sales, expenses, operatingProfit, pbt, eps].every(value => value !== null)
-      ? basis : null;
+    const basis = String(f.ReportingType ?? f.Basis ?? "")
+      .trim()
+      .toLowerCase();
+    const currency = String(f.Currency ?? "")
+      .trim()
+      .toUpperCase();
+    const unit = String(f.Unit ?? "")
+      .trim()
+      .toLowerCase();
+    const periodProfit =
+      map && Array.isArray(map.INC)
+        ? pickLineItem(map.INC, [
+            /^Profit\s*Loss\s*For\s*Period$/i,
+            /^Total\s*Profit\s*For\s*The\s*Period$/i,
+          ])
+        : null;
+    const balanceReconciled =
+      totalAssets === null ||
+      totalLiabilities === null ||
+      ExactDecimal.from(totalAssets)
+        .round(2)
+        .equals(ExactDecimal.from(totalLiabilities).round(2));
+    const writableBasis =
+      balanceReconciled &&
+      (basis === "consolidated" || basis === "standalone") &&
+      currency === "INR" &&
+      /^(crores?|cr)$/.test(unit) &&
+      periodProfit !== null &&
+      [sales, expenses, operatingProfit, opmPercent, pbt, eps].every(
+        (value) => value !== null,
+      )
+        ? basis
+        : null;
     const row = {
       writableBasis,
       periodProfit,
-      fiscalYear: Number.isFinite(fiscalYear) ? fiscalYear : Number(periodEnd.slice(0, 4)),
+      fiscalYear: Number.isFinite(fiscalYear)
+        ? fiscalYear
+        : Number(periodEnd.slice(0, 4)),
       periodEnd,
       periodName: toPeriodName(periodEnd),
-      sales: sales ?? 0,
-      expenses: expenses ?? 0,
-      materialCost: materialCost ?? 0,
-      otherExpenses: otherExpenses ?? 0,
-      operatingProfit: operatingProfit ?? 0,
+      sales,
+      expenses,
+      materialCost,
+      otherExpenses,
+      operatingProfit,
       opmPercent,
-      otherIncome: otherIncome ?? 0,
-      interest: interest ?? 0,
-      depreciation: depreciation ?? 0,
-      pbt: resolvedPbt,
-      taxAmount: taxAmount ?? 0,
+      otherIncome,
+      interest,
+      depreciation,
+      pbt,
+      taxAmount,
       taxPercent,
-      netProfit: netProfit ?? 0,
-      eps: eps ?? 0,
+      netProfit,
+      eps,
       dividendPayoutPercent,
-      equityCapital: equityCapital ?? 0,
-      reserves: reserves ?? 0,
-      borrowings: borrowings ?? 0,
-      otherLiabilities: otherLiabilities ?? 0,
-      totalLiabilities: totalLiabilities ?? 0,
-      fixedAssets: fixedAssets ?? 0,
-      investments: investments ?? 0,
-      otherAssets: otherAssets ?? 0,
-      totalAssets: totalAssets ?? 0,
-      cfOperating: cfOperating ?? 0,
-      cfInvesting: cfInvesting ?? 0,
-      cfFinancing: cfFinancing ?? 0,
+      equityCapital,
+      reserves,
+      borrowings,
+      otherLiabilities,
+      totalLiabilities,
+      fixedAssets,
+      investments,
+      otherAssets,
+      totalAssets,
+      cfOperating,
+      cfInvesting,
+      cfFinancing,
       cfNet,
     };
 
@@ -312,16 +548,27 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
   // Shareholding parsing
   const rawSh = Array.isArray(payload.shareholding) ? payload.shareholding : [];
   const sampleShareholdingKeys = rawSh[0] ? Object.keys(rawSh[0]) : [];
-  const byQuarter = new Map<string, { promoter: number; fii: number; dii: number; govt: number; pub: number }>();
+  const byQuarter = new Map<
+    string,
+    { promoter: number; fii: number; dii: number; govt: number; pub: number }
+  >();
 
   for (const cat of rawSh) {
-    const catName = String(cat.categoryName || cat.displayName || cat.name || '').toLowerCase();
+    const catName = String(
+      cat.categoryName || cat.displayName || cat.name || "",
+    ).toLowerCase();
     const entries = Array.isArray(cat.categories) ? cat.categories : [cat];
     for (const ent of entries) {
       const qEnd = toIsoDate(ent.holdingDate || ent.quarterEnd || ent.date);
       const pct = toNum(ent.percentage ?? ent.value);
       if (!qEnd || pct === null) continue;
-      const cur = byQuarter.get(qEnd) || { promoter: 0, fii: 0, dii: 0, govt: 0, pub: 0 };
+      const cur = byQuarter.get(qEnd) || {
+        promoter: 0,
+        fii: 0,
+        dii: 0,
+        govt: 0,
+        pub: 0,
+      };
       if (/promot/i.test(catName)) cur.promoter = pct;
       else if (/fii|foreign/i.test(catName)) cur.fii = pct;
       else if (/dii|domestic|mutual/i.test(catName)) cur.dii = pct;
@@ -345,22 +592,47 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
     .slice(0, 10)
     .map((n: any) => ({
       title: String(n.headline || n.title).slice(0, 300),
-      date: toIsoDate(n.date || n.publishedAt) || new Date().toISOString().slice(0, 10),
-      url: String(n.url || n.link || ''),
+      date:
+        toIsoDate(n.date || n.publishedAt) ||
+        new Date().toISOString().slice(0, 10),
+      url: String(n.url || n.link || ""),
     }));
 
-  const rawCorp = (payload.stockCorporateActionData || {}) as Record<string, any>;
-  const corporateActions: ParsedIndianApiData['corporateActions'] = [];
-  const corpTypes: Array<{ key: string; type: 'BONUS' | 'DIVIDEND' | 'RIGHTS' | 'SPLIT'; dateKeys: string[] }> = [
-    { key: 'bonus', type: 'BONUS', dateKeys: ['xbDate', 'sortDate', 'recordDate'] },
-    { key: 'dividend', type: 'DIVIDEND', dateKeys: ['xdDate', 'sortDate', 'recordDate'] },
-    { key: 'rights', type: 'RIGHTS', dateKeys: ['xrDate', 'exDate', 'sortDate', 'recordDate'] },
-    { key: 'splits', type: 'SPLIT', dateKeys: ['xsDate', 'exDate', 'sortDate', 'recordDate'] },
+  const rawCorp = (payload.stockCorporateActionData || {}) as Record<
+    string,
+    any
+  >;
+  const corporateActions: ParsedIndianApiData["corporateActions"] = [];
+  const corpTypes: Array<{
+    key: string;
+    type: "BONUS" | "DIVIDEND" | "RIGHTS" | "SPLIT";
+    dateKeys: string[];
+  }> = [
+    {
+      key: "bonus",
+      type: "BONUS",
+      dateKeys: ["xbDate", "sortDate", "recordDate"],
+    },
+    {
+      key: "dividend",
+      type: "DIVIDEND",
+      dateKeys: ["xdDate", "sortDate", "recordDate"],
+    },
+    {
+      key: "rights",
+      type: "RIGHTS",
+      dateKeys: ["xrDate", "exDate", "sortDate", "recordDate"],
+    },
+    {
+      key: "splits",
+      type: "SPLIT",
+      dateKeys: ["xsDate", "exDate", "sortDate", "recordDate"],
+    },
   ];
   for (const ct of corpTypes) {
     const list = Array.isArray(rawCorp[ct.key]) ? rawCorp[ct.key] : [];
     for (const item of list.slice(0, 20)) {
-      if (!item || typeof item !== 'object') continue;
+      if (!item || typeof item !== "object") continue;
       let exDate: string | null = null;
       for (const dk of ct.dateKeys) {
         exDate = toIsoDate(item[dk]);
@@ -368,8 +640,15 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
       }
       if (!exDate) continue;
       const recordDate = toIsoDate(item.recordDate);
-      const description = String(item.remarks || item.interimOrFinal || ct.type).trim().slice(0, 500);
-      corporateActions.push({ actionType: ct.type, exDate, recordDate, description });
+      const description = String(item.remarks || item.interimOrFinal || ct.type)
+        .trim()
+        .slice(0, 500);
+      corporateActions.push({
+        actionType: ct.type,
+        exDate,
+        recordDate,
+        description,
+      });
     }
   }
 
@@ -383,7 +662,6 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
     high52w,
     low52w,
     marketCap,
-    sharesOutstanding,
     annuals,
     quarterlies,
     shareholding,
@@ -395,42 +673,64 @@ export function parseIndianApiPayload(payload: Record<string, any>): ParsedIndia
 }
 
 const indianApiOrigins = new Set([
-  'https://stock.indianapi.in', 'https://dev.indianapi.in',
-  'https://analyst.indianapi.in', 'https://pro.indianapi.in',
+  "https://stock.indianapi.in",
+  "https://dev.indianapi.in",
+  "https://analyst.indianapi.in",
+  "https://pro.indianapi.in",
 ]);
 
 const INDIAN_API_SYMBOL_ALIASES: Record<string, string> = {
-  ZOMATO: 'ETERNAL',
+  ZOMATO: "ETERNAL",
 };
 
 export function verifyIndianApiIdentity(
-  company: { nse_symbol: string | null; bse_code: string | null; isin: string | null },
+  company: {
+    nse_symbol: string | null;
+    bse_code: string | null;
+    isin: string | null;
+  },
   apiSym: string,
   payload: Record<string, unknown>,
 ): void {
-  const profile = (payload.companyProfile && typeof payload.companyProfile === 'object'
-    ? payload.companyProfile
-    : null) as Record<string, unknown> | null;
-  const providerNse = profile ? String(profile.exchangeCodeNse ?? '').trim().toUpperCase() : '';
-  const providerBse = profile ? String(profile.exchangeCodeBse ?? '').trim() : '';
-  const providerIsin = profile ? String(profile.isInId ?? profile.isin ?? '').trim().toUpperCase() : '';
-  const expectedNse = company.nse_symbol ? company.nse_symbol.trim().toUpperCase() : '';
-  const expectedBse = company.bse_code ? company.bse_code.trim() : '';
-  const expectedIsin = company.isin ? company.isin.trim().toUpperCase() : '';
+  const profile = (
+    payload.companyProfile && typeof payload.companyProfile === "object"
+      ? payload.companyProfile
+      : null
+  ) as Record<string, unknown> | null;
+  const providerNse = profile
+    ? String(profile.exchangeCodeNse ?? "")
+        .trim()
+        .toUpperCase()
+    : "";
+  const providerBse = profile
+    ? String(profile.exchangeCodeBse ?? "").trim()
+    : "";
+  const providerIsin = profile
+    ? String(profile.isInId ?? profile.isin ?? "")
+        .trim()
+        .toUpperCase()
+    : "";
+  const expectedNse = company.nse_symbol
+    ? company.nse_symbol.trim().toUpperCase()
+    : "";
+  const expectedBse = company.bse_code ? company.bse_code.trim() : "";
+  const expectedIsin = company.isin ? company.isin.trim().toUpperCase() : "";
 
   if (expectedNse) {
     if (providerNse !== apiSym && providerNse !== expectedNse) {
-      throw new Error('IndianAPI did not confirm the requested NSE symbol.');
+      throw new Error("IndianAPI did not confirm the requested NSE symbol.");
     }
   } else if (expectedBse) {
     if (providerBse !== expectedBse) {
-      throw new Error('IndianAPI did not confirm the requested BSE code.');
+      throw new Error("IndianAPI did not confirm the requested BSE code.");
     }
   } else {
-    throw new Error('Company has neither NSE symbol nor BSE code for identity verification.');
+    throw new Error(
+      "Company has neither NSE symbol nor BSE code for identity verification.",
+    );
   }
   if (expectedIsin && providerIsin && providerIsin !== expectedIsin) {
-    throw new Error('IndianAPI ISIN did not match company ISIN.');
+    throw new Error("IndianAPI ISIN did not match company ISIN.");
   }
 }
 
@@ -438,10 +738,8 @@ export async function syncCompanyFromIndianApi(
   symbol: string,
   options: { probeOnly?: boolean; skipMvRefresh?: boolean } = {},
 ): Promise<IndianApiSyncResult> {
-  const apiKey = (process.env.INDIAN_API_KEY || '').trim();
-  if (!apiKey || apiKey === '[SENSITIVE]') {
-    throw new Error('INDIAN_API_KEY is not configured in environment.');
-  }
+  const apiKey = configuredIndianApiKey();
+  if (!apiKey) throw new IndianApiAccessError("stock", null);
 
   const cleanSym = symbol.trim().toUpperCase();
   const apiSym = INDIAN_API_SYMBOL_ALIASES[cleanSym] || cleanSym;
@@ -463,19 +761,29 @@ export async function syncCompanyFromIndianApi(
   }
   const company = compRes.rows[0]!;
 
-  const origin = (process.env.INDIAN_API_BASE_URL || 'https://stock.indianapi.in').trim().replace(/\/$/, '');
-  if (!indianApiOrigins.has(origin)) throw new Error('IndianAPI origin is not an approved plan host.');
-  const url = new URL('/stock', origin);
-  url.searchParams.set('symbol', apiSym);
-  const res = await fetch(url, {
-    headers: { 'X-Api-Key': apiKey, Accept: 'application/json' },
-    redirect: 'error',
+  const origin = (
+    process.env.INDIAN_API_BASE_URL || "https://stock.indianapi.in"
+  )
+    .trim()
+    .replace(/\/$/, "");
+  if (!indianApiOrigins.has(origin))
+    throw new Error("IndianAPI origin is not an approved plan host.");
+  const url = new URL("/stock", origin);
+  url.searchParams.set("symbol", apiSym);
+  const res = await boundedFetch(url, {
+    headers: { "X-Api-Key": apiKey, Accept: "application/json" },
+    redirect: "error",
     signal: AbortSignal.timeout(12000),
   });
-  if (!res.ok) throw new Error(`IndianAPI HTTP ${res.status}`);
+  if (!res.ok) throw new IndianApiAccessError("stock", res.status);
   const result: unknown = await res.json();
-  if (!result || typeof result !== 'object' || Array.isArray(result) || 'error' in result) {
-    throw new Error('IndianAPI did not return company data.');
+  if (
+    !result ||
+    typeof result !== "object" ||
+    Array.isArray(result) ||
+    "error" in result
+  ) {
+    throw new Error("IndianAPI did not return company data.");
   }
   const payload = result as Record<string, unknown>;
   verifyIndianApiIdentity(company, apiSym, payload);
@@ -483,8 +791,12 @@ export async function syncCompanyFromIndianApi(
   const parsed = parseIndianApiPayload(payload);
 
   if (options.probeOnly) {
-    const firstFin = Array.isArray(payload.financials) ? payload.financials[0] : null;
-    const firstInc = Array.isArray(firstFin?.stockFinancialMap?.INC) ? firstFin.stockFinancialMap.INC.slice(0, 12) : [];
+    const firstFin = Array.isArray(payload.financials)
+      ? payload.financials[0]
+      : null;
+    const firstInc = Array.isArray(firstFin?.stockFinancialMap?.INC)
+      ? firstFin.stockFinancialMap.INC.slice(0, 12)
+      : [];
     return {
       symbol: cleanSym,
       companyId: company.id,
@@ -497,20 +809,25 @@ export async function syncCompanyFromIndianApi(
       companyUpdated: false,
       sampleFinancialKeys: parsed.sampleFinancialKeys,
       sampleShareholdingKeys: parsed.sampleShareholdingKeys,
-      ...(firstFin ? {
-        debugFirstFin: {
-          Type: firstFin.Type,
-          FiscalYear: firstFin.FiscalYear,
-          EndDate: firstFin.EndDate,
-          StatementDate: firstFin.StatementDate,
-          incSample: firstInc,
-        },
-      } : {}),
+      ...(firstFin
+        ? {
+            debugFirstFin: {
+              Type: firstFin.Type,
+              FiscalYear: firstFin.FiscalYear,
+              EndDate: firstFin.EndDate,
+              StatementDate: firstFin.StatementDate,
+              incSample: firstInc,
+            },
+          }
+        : {}),
     } as IndianApiSyncResult;
   }
 
   let companyUpdated = false;
-  const resolvedSector = resolveCanonicalSector(company.sector, parsed.industry || company.industry);
+  const resolvedSector = resolveCanonicalSector(
+    company.sector,
+    parsed.industry || company.industry,
+  );
   if (
     parsed.about ||
     parsed.industry ||
@@ -521,7 +838,6 @@ export async function syncCompanyFromIndianApi(
     (parsed.high52w !== null && parsed.high52w > 0) ||
     (parsed.low52w !== null && parsed.low52w > 0) ||
     (parsed.marketCap !== null && parsed.marketCap > 0) ||
-    (parsed.sharesOutstanding !== null && parsed.sharesOutstanding > 0) ||
     resolvedSector !== company.sector
   ) {
     await pool.query(
@@ -536,7 +852,6 @@ export async function syncCompanyFromIndianApi(
            high_52w = CASE WHEN $9::numeric > 0 THEN GREATEST(high_52w, $9::numeric) ELSE high_52w END,
            low_52w = CASE WHEN $10::numeric > 0 AND (low_52w <= 0 OR $10::numeric < low_52w) THEN $10::numeric ELSE low_52w END,
            market_cap = CASE WHEN $11::numeric > 0 AND (market_cap IS NULL OR market_cap <= 0) THEN $11::numeric ELSE market_cap END,
-           shares_outstanding = CASE WHEN $12::numeric > 0 AND (shares_outstanding IS NULL OR shares_outstanding <= 0) THEN $12::numeric ELSE shares_outstanding END,
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $1`,
       [
@@ -551,141 +866,69 @@ export async function syncCompanyFromIndianApi(
         parsed.high52w,
         parsed.low52w,
         parsed.marketCap,
-        parsed.sharesOutstanding,
       ],
     );
     companyUpdated = true;
   }
 
-  const upsertStatements = async (rows: Array<Record<string, any>>, stmtType: 'annual' | 'quarterly') => {
-    let count = 0;
-    for (const r of rows) {
-      if (!r.writableBasis) continue;
-      const upserted = await pool.query(
-        `INSERT INTO financial_statements (
-           company_id, statement_type, reporting_type, fiscal_year, period_end, period_name,
-           sales, expenses, material_cost, other_expenses, operating_profit, opm_percent, other_income, interest, depreciation,
-           profit_before_tax, tax_amount, tax_percent, net_profit, eps, dividend_payout_percent,
-           equity_capital, reserves, borrowings, other_liabilities, total_liabilities,
-           fixed_assets, investments, other_assets, total_assets,
-           cf_operating, cf_investing, cf_financing, cf_net, source
-         ) VALUES (
-           $1, $2, $34, $3, $4::date, $5,
-           $6, $7, $8, $9, $10, $11, $12, $13, $14,
-           $15, $16, $17, $18, $19, $20,
-           $21, $22, $23, $24, $25,
-           $26, $27, $28, $29,
-           $30, $31, $32, $33, 'INDIAN_API'
-         )
-         ON CONFLICT (company_id, statement_type, reporting_type, period_end) DO UPDATE SET
-           sales = CASE WHEN EXCLUDED.sales <> 0 THEN EXCLUDED.sales ELSE financial_statements.sales END,
-           expenses = CASE WHEN EXCLUDED.expenses <> 0 THEN EXCLUDED.expenses ELSE financial_statements.expenses END,
-           material_cost = CASE WHEN EXCLUDED.material_cost <> 0 THEN EXCLUDED.material_cost ELSE financial_statements.material_cost END,
-           other_expenses = CASE WHEN EXCLUDED.other_expenses <> 0 THEN EXCLUDED.other_expenses ELSE financial_statements.other_expenses END,
-           operating_profit = CASE WHEN EXCLUDED.operating_profit <> 0 THEN EXCLUDED.operating_profit ELSE financial_statements.operating_profit END,
-           opm_percent = CASE WHEN EXCLUDED.opm_percent <> 0 THEN EXCLUDED.opm_percent ELSE financial_statements.opm_percent END,
-           other_income = CASE WHEN EXCLUDED.other_income <> 0 THEN EXCLUDED.other_income ELSE financial_statements.other_income END,
-           interest = CASE WHEN EXCLUDED.interest <> 0 THEN EXCLUDED.interest ELSE financial_statements.interest END,
-           depreciation = CASE WHEN EXCLUDED.depreciation <> 0 THEN EXCLUDED.depreciation ELSE financial_statements.depreciation END,
-           profit_before_tax = CASE WHEN EXCLUDED.profit_before_tax <> 0 THEN EXCLUDED.profit_before_tax ELSE financial_statements.profit_before_tax END,
-           tax_amount = CASE WHEN EXCLUDED.tax_amount <> 0 THEN EXCLUDED.tax_amount ELSE financial_statements.tax_amount END,
-           tax_percent = CASE WHEN EXCLUDED.tax_percent <> 0 THEN EXCLUDED.tax_percent ELSE financial_statements.tax_percent END,
-           net_profit = CASE WHEN EXCLUDED.net_profit <> 0 THEN EXCLUDED.net_profit ELSE financial_statements.net_profit END,
-           eps = CASE WHEN EXCLUDED.eps <> 0 THEN EXCLUDED.eps ELSE financial_statements.eps END,
-           dividend_payout_percent = CASE WHEN EXCLUDED.dividend_payout_percent <> 0 THEN EXCLUDED.dividend_payout_percent ELSE financial_statements.dividend_payout_percent END,
-           equity_capital = CASE WHEN EXCLUDED.equity_capital <> 0 THEN EXCLUDED.equity_capital ELSE financial_statements.equity_capital END,
-           reserves = CASE WHEN EXCLUDED.reserves <> 0 THEN EXCLUDED.reserves ELSE financial_statements.reserves END,
-           borrowings = CASE WHEN EXCLUDED.borrowings <> 0 THEN EXCLUDED.borrowings ELSE financial_statements.borrowings END,
-           other_liabilities = CASE WHEN EXCLUDED.other_liabilities <> 0 THEN EXCLUDED.other_liabilities ELSE financial_statements.other_liabilities END,
-           total_liabilities = CASE WHEN EXCLUDED.total_liabilities <> 0 THEN EXCLUDED.total_liabilities ELSE financial_statements.total_liabilities END,
-           fixed_assets = CASE WHEN EXCLUDED.fixed_assets <> 0 THEN EXCLUDED.fixed_assets ELSE financial_statements.fixed_assets END,
-           investments = CASE WHEN EXCLUDED.investments <> 0 THEN EXCLUDED.investments ELSE financial_statements.investments END,
-           other_assets = CASE WHEN EXCLUDED.other_assets <> 0 THEN EXCLUDED.other_assets ELSE financial_statements.other_assets END,
-           total_assets = CASE WHEN EXCLUDED.total_assets <> 0 THEN EXCLUDED.total_assets ELSE financial_statements.total_assets END,
-           cf_operating = CASE WHEN EXCLUDED.cf_operating <> 0 THEN EXCLUDED.cf_operating ELSE financial_statements.cf_operating END,
-           cf_investing = CASE WHEN EXCLUDED.cf_investing <> 0 THEN EXCLUDED.cf_investing ELSE financial_statements.cf_investing END,
-           cf_financing = CASE WHEN EXCLUDED.cf_financing <> 0 THEN EXCLUDED.cf_financing ELSE financial_statements.cf_financing END,
-           cf_net = CASE WHEN EXCLUDED.cf_net <> 0 THEN EXCLUDED.cf_net ELSE financial_statements.cf_net END,
-           updated_at = CURRENT_TIMESTAMP
-         WHERE financial_statements.source = 'INDIAN_API'`,
-        [
-          company.id,
-          stmtType,
-          r.fiscalYear,
-          r.periodEnd,
-          r.periodName,
-          r.sales,
-          r.expenses,
-          r.materialCost ?? 0,
-          r.otherExpenses ?? 0,
-          r.operatingProfit,
-          r.opmPercent,
-          r.otherIncome,
-          r.interest,
-          r.depreciation,
-          r.pbt,
-          r.taxAmount,
-          r.taxPercent,
-          r.periodProfit,
-          r.eps,
-          r.dividendPayoutPercent,
-          r.equityCapital,
-          r.reserves,
-          r.borrowings,
-          r.otherLiabilities,
-          r.totalLiabilities,
-          r.fixedAssets,
-          r.investments,
-          r.otherAssets,
-          r.totalAssets,
-          r.cfOperating,
-          r.cfInvesting,
-          r.cfFinancing,
-          r.cfNet,
-          r.writableBasis,
-        ],
-      );
-      count += upserted.rowCount ?? 0;
-    }
-    return count;
-  };
-
-  const annualsUpserted = await upsertStatements(parsed.annuals, 'annual');
-  const quarterliesUpserted = await upsertStatements(parsed.quarterlies, 'quarterly');
+  const annualsUpserted = await upsertIndianApiStatements(
+    company.id,
+    parsed.annuals,
+    "annual",
+  );
+  const quarterliesUpserted = await upsertIndianApiStatements(
+    company.id,
+    parsed.quarterlies,
+    "quarterly",
+  );
 
   let shareholdingUpserted = 0;
   for (const sh of parsed.shareholding) {
     if (sh.fii <= 0 && sh.dii <= 0 && sh.promoter <= 0) continue;
-    await pool.query(
+    // The provider's public-category semantics are not verified. Preserve a
+    // separately labelled raw row only when no quarter record exists. Never
+    // merge positive components into an exchange/issuer record or evidence.
+    const inserted = await pool.query(
       `INSERT INTO shareholding_patterns (
          company_id, quarter_end, quarter_name,
-         promoter_holding, fii_holding, dii_holding, government_holding, public_holding
-       ) VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8)
-       ON CONFLICT (company_id, quarter_end) DO UPDATE SET
-         promoter_holding = CASE WHEN EXCLUDED.promoter_holding > 0 THEN EXCLUDED.promoter_holding ELSE shareholding_patterns.promoter_holding END,
-         fii_holding = CASE WHEN EXCLUDED.fii_holding > 0 THEN EXCLUDED.fii_holding ELSE shareholding_patterns.fii_holding END,
-         dii_holding = CASE WHEN EXCLUDED.dii_holding > 0 THEN EXCLUDED.dii_holding ELSE shareholding_patterns.dii_holding END,
-         government_holding = CASE WHEN EXCLUDED.government_holding > 0 THEN EXCLUDED.government_holding ELSE shareholding_patterns.government_holding END,
-         public_holding = CASE WHEN EXCLUDED.public_holding > 0 THEN EXCLUDED.public_holding ELSE shareholding_patterns.public_holding END`,
-      [company.id, sh.quarterEnd, sh.quarterName, sh.promoter, sh.fii, sh.dii, sh.govt, sh.pub],
+         promoter_holding, fii_holding, dii_holding, government_holding, public_holding,source,as_of
+       ) VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8,'INDIANAPI_UNVERIFIED',$2::date)
+       ON CONFLICT (company_id, quarter_end) DO NOTHING`,
+      [
+        company.id,
+        sh.quarterEnd,
+        sh.quarterName,
+        sh.promoter,
+        sh.fii,
+        sh.dii,
+        sh.govt,
+        sh.pub,
+      ],
     );
-    shareholdingUpserted++;
+    shareholdingUpserted += inserted.rowCount || 0;
   }
 
   let documentsInserted = 0;
   // Remove any previously inserted relative-path URLs that cannot resolve externally
-  await pool.query(`DELETE FROM documents_and_filings WHERE company_id = $1 AND url NOT LIKE 'http%'`, [company.id]);
+  await pool.query(
+    `DELETE FROM documents_and_filings WHERE company_id = $1 AND url NOT LIKE 'http%'`,
+    [company.id],
+  );
   const hasMarketNews = Boolean(
-    (await pool.query<{ ok: boolean }>(`SELECT to_regclass('public.market_news') IS NOT NULL AS ok`)).rows[0]?.ok,
+    (
+      await pool.query<{ ok: boolean }>(
+        `SELECT to_regclass('public.market_news') IS NOT NULL AS ok`,
+      )
+    ).rows[0]?.ok,
   );
   if (hasMarketNews) {
     for (const n of parsed.news) {
       if (!n.url || !/^https?:\/\//i.test(n.url)) continue;
       const cat = /result|q[1-4]|quarter|earnings|profit|revenue/i.test(n.title)
-        ? 'EARNINGS'
+        ? "EARNINGS"
         : /dividend|split|bonus|buyback|board|agm|merger|acquir/i.test(n.title)
-          ? 'CORPORATE_ACTION'
-          : 'MARKET';
+          ? "CORPORATE_ACTION"
+          : "MARKET";
       const ins = await pool.query(
         `INSERT INTO market_news (company_id, symbol, category, title, source_name, published_at, url)
          VALUES ($1, $2, $3, $4, 'INDIAN_API', $5::date, $6)

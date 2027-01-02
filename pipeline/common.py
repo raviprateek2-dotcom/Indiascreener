@@ -26,7 +26,10 @@ def to_decimal(value: Any, field: str = "value") -> Decimal:
     if value is None or str(value).strip() == "":
         raise ValueError(f"Missing required decimal field: {field}")
     try:
-        return Decimal(str(value).strip())
+        result = Decimal(str(value).strip())
+        if not result.is_finite():
+            raise ValueError(f"Non-finite decimal for {field}")
+        return result
     except (InvalidOperation, ValueError) as exc:
         raise ValueError(f"Invalid decimal for {field}: {value!r}") from exc
 
@@ -34,13 +37,19 @@ def to_decimal(value: Any, field: str = "value") -> Decimal:
 def load_holidays(holidays_path: Path | None = None) -> dict[str, str]:
     path = holidays_path or (FIXTURES_DIR / "holidays.csv")
     holidays: dict[str, str] = {}
-    if not path.exists():
-        return holidays
+    if not path.is_file():
+        raise FileNotFoundError(f"Exchange holiday calendar is unavailable: {path.name}")
     with path.open("r", encoding="utf-8", newline="") as f:
-        for row in csv.DictReader(f):
+        reader = csv.DictReader(f)
+        if not {"date", "holiday_name"}.issubset(reader.fieldnames or []):
+            raise ValueError("Exchange holiday calendar has invalid columns")
+        for row in reader:
             d = (row.get("date") or "").strip()
-            if d:
-                holidays[d] = (row.get("holiday_name") or "Exchange Holiday").strip()
+            if not d or date.fromisoformat(d).isoformat() != d:
+                raise ValueError("Exchange holiday calendar contains an invalid date")
+            holidays[d] = (row.get("holiday_name") or "Exchange Holiday").strip() or "Exchange Holiday"
+    if not holidays:
+        raise ValueError("Exchange holiday calendar is empty")
     return holidays
 
 
@@ -49,6 +58,8 @@ def is_trading_day(target_date: date, holidays: dict[str, str] | None = None) ->
         return False, f"Weekend ({target_date.strftime('%A')})"
     hols = holidays if holidays is not None else load_holidays()
     iso = target_date.isoformat()
+    if not any(day.startswith(f"{target_date.year:04d}-") for day in hols):
+        raise ValueError(f"Exchange holiday calendar has no entries for {target_date.year}")
     if iso in hols:
         return False, f"Exchange Holiday: {hols[iso]}"
     return True, "Trading Day"

@@ -14,23 +14,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
       - run: pip install -r pipeline/requirements.txt
       - id: freshness
         continue-on-error: true
-        run: python pipeline/check_freshness.py
+        run: python pipeline/check_freshness.py --database
+        env:
+          FRESHNESS_DATABASE_URL: ${{ secrets.FRESHNESS_DATABASE_URL }}
       - if: steps.freshness.outcome == 'failure'
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           script: |
             await github.rest.issues.create({
               owner: context.repo.owner,
               repo: context.repo.repo,
               title: `[Data Watchdog] Stale dataset detected (${new Date().toISOString().slice(0, 10)})`,
-              body: 'Automated freshness check at 21:30 IST failed. Inspect `src/screener/client/status.json` and `daily-update.yml` logs.',
+              body: 'Automated freshness check at 21:30 IST failed. Inspect the live database freshness registry and `daily-update.yml` logs/artifact.',
               labels: ['data-alert']
             });
       - if: steps.freshness.outcome == 'failure'

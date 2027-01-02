@@ -54,7 +54,11 @@ const failCloseUntilAllowed = (
 
 const createPackedRefRepository = async () => {
   const root = await createTestTempDirectory("rea-reference-packed-owner-");
-  await execFileOutput("git", ["init", "--initial-branch=main"], { cwd: root });
+  await execFileOutput(
+    "git",
+    ["-c", "init.defaultRefFormat=files", "init", "--initial-branch=main"],
+    { cwd: root },
+  );
   await writeFile(join(root, "main.ts"), "export const value = 1;\n");
   await execFileOutput(
     "git",
@@ -128,9 +132,13 @@ it("preserves Git metadata cleanup failure and the completed source read", async
   const repository = join(root, "repository");
   const sourceRoot = join(root, "source");
   await Promise.all([mkdir(repository), mkdir(sourceRoot)]);
-  await execFileOutput("git", ["init", "--initial-branch=main"], {
-    cwd: repository,
-  });
+  await execFileOutput(
+    "git",
+    ["-c", "init.defaultRefFormat=files", "init", "--initial-branch=main"],
+    {
+      cwd: repository,
+    },
+  );
   const source = join(sourceRoot, "main.ts");
   const bytes = "export const value = 1;\n";
   await writeFile(source, bytes);
@@ -178,7 +186,7 @@ it("preserves Git metadata cleanup failure and the completed source read", async
   expect(close.calls()).toBe(3);
 });
 
-it("retains later packed-ref cleanup after an earlier loose-ref read failure", async () => {
+it("retains packed-ref cleanup alongside a loose-ref read failure", async () => {
   const { root, looseRef, packedRefs } = await createPackedRefRepository();
 
   const resources = new ArtifactResourceScope();
@@ -234,7 +242,7 @@ it("retains later packed-ref cleanup after an earlier loose-ref read failure", a
   );
 });
 
-it("keeps a later packed-ref read error primary over earlier loose-ref cleanup", async () => {
+it("keeps a packed-ref read error primary over loose-ref cleanup", async () => {
   const { root, looseRef, packedRefs } = await createPackedRefRepository();
   const resources = new ArtifactResourceScope();
   let allowClose = false;

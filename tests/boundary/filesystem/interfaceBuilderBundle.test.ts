@@ -775,7 +775,7 @@ cliTest(
 );
 
 describe("binary Interface Builder archive omissions", () => {
-  it("reports omitted __proto__ entries as partial decoding", async () => {
+  it("reports rejected binary prototype keys as incomplete archive decoding", async () => {
     const placeholder = "proto_key";
     const encoded = Buffer.from(
       buildBinary({
@@ -805,11 +805,15 @@ describe("binary Interface Builder archive omissions", () => {
       expect.objectContaining({
         facet: "archive_decode",
         status: "partial",
-        reason: "dictionary_entries_omitted",
+        reason: "one_or_more_archives_invalid",
       }),
     );
-    expect(result.limitations).toContain(
-      "Contents/Resources/Prototype.nib: Dictionary entries keyed __proto__ were omitted because REA results cannot represent that key.",
+    expect(result.documents).toHaveLength(0);
+    expect(result.limitations).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("Contents/Resources/Prototype.nib"),
+        expect.stringContaining("prototype pollution"),
+      ]),
     );
   });
 });

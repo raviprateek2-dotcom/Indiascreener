@@ -43,15 +43,12 @@ const fixture = async (scenario: (typeof scenarios)[number]) => {
     );
     const trailer = bytes.length - 32;
     // Add one unreachable offset entry backed by the first trailer byte. The
-    // locked primary decoder accepts it; supplemental pre-trailer capacity does not.
+    // security-patched primary decoder rejects this malformed offset table.
     bytes.writeBigUInt64BE(
       bytes.readBigUInt64BE(trailer + 8) + 1n,
       trailer + 8,
     );
-    const original = parseBinary(bytes);
-    expect(original).toMatchObject({
-      $objects: ["$null", { real: 9007199254740992 }],
-    });
+    expect(() => parseBinary(bytes)).toThrow(/bad trailer/u);
   } else {
     let xml = build(source)
       .replace(
@@ -132,25 +129,37 @@ const verify = (
   }
 };
 it.each(scenarios)(
-  "filesystem retains numeric meaning for %s",
+  "filesystem preserves numeric meaning or rejects malformed data for %s",
   async (scenario) => {
     const item = await fixture(scenario);
-    const result = await inspectBundleKeyedArchive({
+    const inspection = inspectBundleKeyedArchive({
       bundlePath: item.root,
       targetSha256: item.digest,
       parameters: { path: "archive.plist", limit: 100 },
     });
-    verify(result, scenario, item.digest);
+    if (scenario === "supplemental-binary-table") {
+      await expect(inspection).rejects.toMatchObject({
+        reason: "format",
+        message: expect.stringContaining("bad trailer"),
+      });
+      return;
+    }
+    verify(await inspection, scenario, item.digest);
   },
 );
 cliTest.for(scenarios)(
-  "built CLI retains numeric meaning for %s",
+  "built CLI preserves numeric meaning or rejects malformed data for %s",
   async (scenario, { cli }) => {
     const item = await fixture(scenario);
     const output = await cli.run({
       arguments: ["inspect-keyed-archive", item.path, "--json"],
       environment: { REA_LOG_LEVEL: "silent", REA_ANALYSIS_PROVIDER: "auto" },
     });
+    if (scenario === "supplemental-binary-table") {
+      expect(output.exitCode).not.toBe(0);
+      expect(JSON.stringify(output.json)).toContain("bad trailer");
+      return;
+    }
     expect(output.exitCode).toBe(0);
     verify(
       keyedArchiveResultSchema.parse(

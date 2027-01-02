@@ -1,5 +1,5 @@
-import { fileURLToPath } from 'node:url';
-import { pool } from './pool.js';
+import { fileURLToPath } from "node:url";
+import { pool } from "./pool.js";
 
 export async function runV7Phase5Migration(): Promise<void> {
   await pool.query(`
@@ -70,11 +70,13 @@ export async function runV7Phase5Migration(): Promise<void> {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   runV7Phase5Migration()
     .then(() => {
-      console.log('[Migration V7]: Phase 5 derivatives & commodities tables applied successfully.');
+      console.log(
+        "[Migration V7]: Phase 5 derivatives & commodities tables applied successfully.",
+      );
       process.exit(0);
     })
     .catch((err) => {
-      console.error('[Migration V7 Error]:', err);
+      console.error("[Migration V7 Error]:", err);
       process.exit(1);
     });
 }

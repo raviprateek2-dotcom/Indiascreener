@@ -1,5 +1,5 @@
-import { ExactDecimal } from '../domain/decimal.js';
-import type { FinancialStatementRow } from '../domain/types.js';
+import { ExactDecimal } from "../domain/decimal.js";
+import type { FinancialStatementRow } from "../domain/types.js";
 
 export interface RatioInputs {
   currentPrice: string;
@@ -14,7 +14,15 @@ export interface RatioInputs {
 }
 
 export function calculateFinancialRatios(inputs: RatioInputs) {
-  const { currentPrice, sharesOutstanding, marketCap, latestAnnual, previousAnnual, annual3YrAgo, annual5YrAgo, ttmQuarterRows } = inputs;
+  const {
+    currentPrice,
+    sharesOutstanding,
+    marketCap,
+    latestAnnual,
+    annual3YrAgo,
+    annual5YrAgo,
+    ttmQuarterRows,
+  } = inputs;
 
   const priceDec = ExactDecimal.from(currentPrice);
   const sharesDec = ExactDecimal.from(sharesOutstanding);
@@ -26,14 +34,16 @@ export function calculateFinancialRatios(inputs: RatioInputs) {
   const netWorthDec = equityDec.plus(reservesDec);
 
   // Book Value per Share
-  const bookValuePerShare = sharesDec.isPositive() && netWorthDec.isPositive()
-    ? netWorthDec.divOrNull(sharesDec)
-    : null;
+  const bookValuePerShare =
+    sharesDec.isPositive() && netWorthDec.isPositive()
+      ? netWorthDec.divOrNull(sharesDec)
+      : null;
 
   // Price to Book
-  const priceToBook = bookValuePerShare && bookValuePerShare.isPositive()
-    ? priceDec.divOrNull(bookValuePerShare)
-    : null;
+  const priceToBook =
+    bookValuePerShare && bookValuePerShare.isPositive()
+      ? priceDec.divOrNull(bookValuePerShare)
+      : null;
 
   // Debt & Capital Employed
   const borrowingsDec = ExactDecimal.from(latestAnnual.borrowings);
@@ -79,9 +89,7 @@ export function calculateFinancialRatios(inputs: RatioInputs) {
     : null;
 
   // P/E Ratio
-  const peRatio = ttmEps.isPositive()
-    ? priceDec.divOrNull(ttmEps)
-    : null;
+  const peRatio = ttmEps.isPositive() ? priceDec.divOrNull(ttmEps) : null;
 
   // Operating Margin %
   const opm = ttmSales.isPositive()
@@ -117,9 +125,10 @@ export function calculateFinancialRatios(inputs: RatioInputs) {
     : null;
 
   // PEG Ratio
-  const pegRatio = peRatio && profit3YrCAGR && profit3YrCAGR.isPositive()
-    ? peRatio.divOrNull(profit3YrCAGR)
-    : null;
+  const pegRatio =
+    peRatio && profit3YrCAGR && profit3YrCAGR.isPositive()
+      ? peRatio.divOrNull(profit3YrCAGR)
+      : null;
 
   return {
     currentPrice: priceDec.toFixed(2),
@@ -147,14 +156,17 @@ export function calculateFinancialRatios(inputs: RatioInputs) {
 /**
  * Piotroski F-Score (0 to 9 integer score for financial strength)
  */
-export function calculatePiotroskiScore(current: FinancialStatementRow, previous?: FinancialStatementRow): number {
+export function calculatePiotroskiScore(
+  current: FinancialStatementRow,
+  previous?: FinancialStatementRow,
+): number {
   if (!previous) return 5;
   let score = 0;
 
   const currentNP = parseFloat(current.netProfit);
-  const currentAssets = parseFloat(current.totalAssets || '1');
-  const previousAssets = parseFloat(previous.totalAssets || '1');
-  const currentCFO = parseFloat(current.cfOperating || '0');
+  const currentAssets = parseFloat(current.totalAssets || "1");
+  const previousAssets = parseFloat(previous.totalAssets || "1");
+  const currentCFO = parseFloat(current.cfOperating || "0");
 
   // 1. Positive Net Income
   if (currentNP > 0) score++;
@@ -171,20 +183,31 @@ export function calculatePiotroskiScore(current: FinancialStatementRow, previous
   if (currentCFO > currentNP) score++;
 
   // 5. Lower Long-term Debt ratio
-  const currDebtRatio = parseFloat(current.borrowings || '0') / (currentAssets || 1);
-  const prevDebtRatio = parseFloat(previous.borrowings || '0') / (previousAssets || 1);
+  const currDebtRatio =
+    parseFloat(current.borrowings || "0") / (currentAssets || 1);
+  const prevDebtRatio =
+    parseFloat(previous.borrowings || "0") / (previousAssets || 1);
   if (currDebtRatio <= prevDebtRatio) score++;
 
   // 6. Higher Current Ratio (approximate from liabilities)
-  const currLiab = parseFloat(current.otherLiabilities || '1');
-  const prevLiab = parseFloat(previous.otherLiabilities || '1');
-  if (parseFloat(current.otherAssets || '0') / (currLiab || 1) > parseFloat(previous.otherAssets || '0') / (prevLiab || 1)) score++;
+  const currLiab = parseFloat(current.otherLiabilities || "1");
+  const prevLiab = parseFloat(previous.otherLiabilities || "1");
+  if (
+    parseFloat(current.otherAssets || "0") / (currLiab || 1) >
+    parseFloat(previous.otherAssets || "0") / (prevLiab || 1)
+  )
+    score++;
 
   // 7. No Dilution (Shares outstanding or equity capital did not increase)
-  if (parseFloat(current.equityCapital || '0') <= parseFloat(previous.equityCapital || '0')) score++;
+  if (
+    parseFloat(current.equityCapital || "0") <=
+    parseFloat(previous.equityCapital || "0")
+  )
+    score++;
 
   // 8. Higher Gross / Operating Margin
-  if (parseFloat(current.opmPercent) >= parseFloat(previous.opmPercent)) score++;
+  if (parseFloat(current.opmPercent) >= parseFloat(previous.opmPercent))
+    score++;
 
   // 9. Higher Asset Turnover (Sales / Assets)
   const currTurnover = parseFloat(current.sales) / (currentAssets || 1);
@@ -195,7 +218,7 @@ export function calculatePiotroskiScore(current: FinancialStatementRow, previous
 }
 
 export interface CorporateActionAdjustment {
-  actionType: 'SPLIT' | 'BONUS' | 'RIGHTS' | 'DIVIDEND' | string;
+  actionType: "SPLIT" | "BONUS" | "RIGHTS" | "DIVIDEND" | string;
   exDate: string;
   adjustmentFactor: string | number;
 }
@@ -207,14 +230,14 @@ export interface CorporateActionAdjustment {
 export function adjustValueForCorporateActions(
   value: string | number | null | undefined,
   recordDate: string,
-  actions: CorporateActionAdjustment[]
+  actions: CorporateActionAdjustment[],
 ): string | null {
-  if (value === null || value === undefined || value === '') {
+  if (value === null || value === undefined || value === "") {
     return null;
   }
   let adjusted = ExactDecimal.from(value);
   for (const action of actions) {
-    if (action.actionType !== 'SPLIT' && action.actionType !== 'BONUS') {
+    if (action.actionType !== "SPLIT" && action.actionType !== "BONUS") {
       continue;
     }
     if (action.exDate > recordDate) {
@@ -265,9 +288,15 @@ export interface StatementLike {
   cf_operating?: string | number | null;
 }
 
-const pickNum = (row: StatementLike, camel: keyof StatementLike, snake: keyof StatementLike, fallback = 0): number => {
+const pickNum = (
+  row: StatementLike,
+  camel: keyof StatementLike,
+  snake: keyof StatementLike,
+  fallback = 0,
+): number => {
   const raw = row[camel] ?? row[snake];
-  const parsed = raw !== undefined && raw !== null ? parseFloat(String(raw)) : NaN;
+  const parsed =
+    raw !== undefined && raw !== null ? parseFloat(String(raw)) : NaN;
   return Number.isFinite(parsed) ? parsed : fallback;
 };
 
@@ -276,38 +305,66 @@ const pickNum = (row: StatementLike, camel: keyof StatementLike, snake: keyof St
  */
 export function computeBeneishComponents(
   current: StatementLike | undefined,
-  previous: StatementLike | undefined
+  previous: StatementLike | undefined,
 ): BeneishComponentsResult {
   if (!current || !previous) {
-    return { dsri: 1.0, gmi: 1.0, aqi: 1.0, sgi: 1.0, depi: 1.0, sgai: 1.0, lvgi: 1.0, tata: 0.0, mScore: -2.5 };
+    return {
+      dsri: 1.0,
+      gmi: 1.0,
+      aqi: 1.0,
+      sgi: 1.0,
+      depi: 1.0,
+      sgai: 1.0,
+      lvgi: 1.0,
+      tata: 0.0,
+      mScore: -2.5,
+    };
   }
-  const safeDiv = (num: number, den: number, fallback = 1.0) => (den > 0 ? num / den : fallback);
-  const cSales = pickNum(current, 'sales', 'sales', 1) || 1;
-  const pSales = pickNum(previous, 'sales', 'sales', 1) || 1;
-  const cAssets = pickNum(current, 'totalAssets', 'total_assets', 1) || 1;
-  const pAssets = pickNum(previous, 'totalAssets', 'total_assets', 1) || 1;
-  const cRec = pickNum(current, 'otherAssets', 'other_assets') * 0.4;
-  const pRec = pickNum(previous, 'otherAssets', 'other_assets') * 0.4;
+  const safeDiv = (num: number, den: number, fallback = 1.0) =>
+    den > 0 ? num / den : fallback;
+  const cSales = pickNum(current, "sales", "sales", 1) || 1;
+  const pSales = pickNum(previous, "sales", "sales", 1) || 1;
+  const cAssets = pickNum(current, "totalAssets", "total_assets", 1) || 1;
+  const pAssets = pickNum(previous, "totalAssets", "total_assets", 1) || 1;
+  const cRec = pickNum(current, "otherAssets", "other_assets") * 0.4;
+  const pRec = pickNum(previous, "otherAssets", "other_assets") * 0.4;
   const dsri = safeDiv(cRec / cSales, pRec / pSales);
-  const cGm = (cSales - pickNum(current, 'materialCost', 'material_cost')) / cSales;
-  const pGm = (pSales - pickNum(previous, 'materialCost', 'material_cost')) / pSales;
+  const cGm =
+    (cSales - pickNum(current, "materialCost", "material_cost")) / cSales;
+  const pGm =
+    (pSales - pickNum(previous, "materialCost", "material_cost")) / pSales;
   const gmi = safeDiv(pGm, cGm);
-  const cNonCurr = (pickNum(current, 'fixedAssets', 'fixed_assets') + pickNum(current, 'investments', 'investments')) / cAssets;
-  const pNonCurr = (pickNum(previous, 'fixedAssets', 'fixed_assets') + pickNum(previous, 'investments', 'investments')) / pAssets;
+  const cNonCurr =
+    (pickNum(current, "fixedAssets", "fixed_assets") +
+      pickNum(current, "investments", "investments")) /
+    cAssets;
+  const pNonCurr =
+    (pickNum(previous, "fixedAssets", "fixed_assets") +
+      pickNum(previous, "investments", "investments")) /
+    pAssets;
   const aqi = safeDiv(1 - cNonCurr, 1 - pNonCurr);
   const sgi = safeDiv(cSales, pSales);
-  const cDep = pickNum(current, 'depreciation', 'depreciation');
-  const pDep = pickNum(previous, 'depreciation', 'depreciation');
-  const cFa = pickNum(current, 'fixedAssets', 'fixed_assets', 1) || 1;
-  const pFa = pickNum(previous, 'fixedAssets', 'fixed_assets', 1) || 1;
+  const cDep = pickNum(current, "depreciation", "depreciation");
+  const pDep = pickNum(previous, "depreciation", "depreciation");
+  const cFa = pickNum(current, "fixedAssets", "fixed_assets", 1) || 1;
+  const pFa = pickNum(previous, "fixedAssets", "fixed_assets", 1) || 1;
   const depi = safeDiv(pDep / (pDep + pFa), cDep / (cDep + cFa));
-  const cSga = pickNum(current, 'otherExpenses', 'other_expenses') / cSales;
-  const pSga = pickNum(previous, 'otherExpenses', 'other_expenses') / pSales;
+  const cSga = pickNum(current, "otherExpenses", "other_expenses") / cSales;
+  const pSga = pickNum(previous, "otherExpenses", "other_expenses") / pSales;
   const sgai = safeDiv(cSga, pSga);
-  const cLev = (pickNum(current, 'borrowings', 'borrowings') + pickNum(current, 'otherLiabilities', 'other_liabilities')) / cAssets;
-  const pLev = (pickNum(previous, 'borrowings', 'borrowings') + pickNum(previous, 'otherLiabilities', 'other_liabilities')) / pAssets;
+  const cLev =
+    (pickNum(current, "borrowings", "borrowings") +
+      pickNum(current, "otherLiabilities", "other_liabilities")) /
+    cAssets;
+  const pLev =
+    (pickNum(previous, "borrowings", "borrowings") +
+      pickNum(previous, "otherLiabilities", "other_liabilities")) /
+    pAssets;
   const lvgi = safeDiv(cLev, pLev);
-  const tata = (pickNum(current, 'netProfit', 'net_profit') - pickNum(current, 'cfOperating', 'cf_operating')) / cAssets;
+  const tata =
+    (pickNum(current, "netProfit", "net_profit") -
+      pickNum(current, "cfOperating", "cf_operating")) /
+    cAssets;
   const mScore =
     -4.84 +
     0.92 * dsri +
@@ -342,17 +399,34 @@ export interface DupontDecomposition {
 /**
  * Computes 3-step DuPont ROE decomposition using ExactDecimal.
  */
-export function computeDupontDecomposition(stmt: StatementLike | undefined): DupontDecomposition {
+export function computeDupontDecomposition(
+  stmt: StatementLike | undefined,
+): DupontDecomposition {
   if (!stmt) {
-    return { netProfitMarginPct: 0, assetTurnover: 0, equityMultiplier: 1, roePct: 0 };
+    return {
+      netProfitMarginPct: 0,
+      assetTurnover: 0,
+      equityMultiplier: 1,
+      roePct: 0,
+    };
   }
-  const sales = ExactDecimal.from(stmt.sales ?? '0');
-  const np = ExactDecimal.from(stmt.netProfit ?? stmt.net_profit ?? '0');
-  const assets = ExactDecimal.from(stmt.totalAssets ?? stmt.total_assets ?? '0');
-  const equity = ExactDecimal.from(stmt.equityCapital ?? stmt.equity_capital ?? '0').plus(stmt.reserves ?? '0');
-  const npm = sales.isPositive() ? (np.divOrNull(sales)?.times(100) ?? ExactDecimal.from(0)) : ExactDecimal.from(0);
-  const at = assets.isPositive() ? (sales.divOrNull(assets) ?? ExactDecimal.from(0)) : ExactDecimal.from(0);
-  const em = equity.isPositive() ? (assets.divOrNull(equity) ?? ExactDecimal.from(1)) : ExactDecimal.from(1);
+  const sales = ExactDecimal.from(stmt.sales ?? "0");
+  const np = ExactDecimal.from(stmt.netProfit ?? stmt.net_profit ?? "0");
+  const assets = ExactDecimal.from(
+    stmt.totalAssets ?? stmt.total_assets ?? "0",
+  );
+  const equity = ExactDecimal.from(
+    stmt.equityCapital ?? stmt.equity_capital ?? "0",
+  ).plus(stmt.reserves ?? "0");
+  const npm = sales.isPositive()
+    ? (np.divOrNull(sales)?.times(100) ?? ExactDecimal.from(0))
+    : ExactDecimal.from(0);
+  const at = assets.isPositive()
+    ? (sales.divOrNull(assets) ?? ExactDecimal.from(0))
+    : ExactDecimal.from(0);
+  const em = equity.isPositive()
+    ? (assets.divOrNull(equity) ?? ExactDecimal.from(1))
+    : ExactDecimal.from(1);
   const roe = npm.times(at).times(em);
   const round2 = (v: number) => Math.round(v * 100) / 100;
   return {
@@ -374,7 +448,7 @@ export interface ReverseDcfSensitivityMatrix {
  */
 export function computeReverseDcfSensitivity(
   baseEps: number,
-  terminalMultiple = 18
+  terminalMultiple = 18,
 ): ReverseDcfSensitivityMatrix {
   const waccRates = [10, 11, 12, 13, 14];
   const growthRates = [4, 8, 12, 16, 20];
@@ -387,7 +461,8 @@ export function computeReverseDcfSensitivity(
       for (let yr = 1; yr <= 5; yr++) {
         pv += (eps * Math.pow(1 + g, yr)) / Math.pow(1 + r, yr);
       }
-      const terminalVal = (eps * Math.pow(1 + g, 5) * terminalMultiple) / Math.pow(1 + r, 5);
+      const terminalVal =
+        (eps * Math.pow(1 + g, 5) * terminalMultiple) / Math.pow(1 + r, 5);
       return Math.round((pv + terminalVal) * 100) / 100;
     });
   });

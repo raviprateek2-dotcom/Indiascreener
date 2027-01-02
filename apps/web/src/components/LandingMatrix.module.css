@@ -21,7 +21,7 @@ body:has(.page)::before {
   opacity: 0.56;
 }
 
-:global([data-theme='dark']) .canvas {
+:global([data-theme="dark"]) .canvas {
   filter: none;
   opacity: 0.49;
 }
@@ -42,7 +42,11 @@ body:has(.page)::before {
 }
 
 .page :global(.band-digest) {
-  background: linear-gradient(120deg, rgb(15 118 110 / 96%), rgb(8 51 46 / 92%));
+  background: linear-gradient(
+    120deg,
+    rgb(15 118 110 / 96%),
+    rgb(8 51 46 / 92%)
+  );
   animation: none;
 }
 
@@ -68,5 +72,7 @@ body:has(.page)::before {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .control { display: none; }
+  .control {
+    display: none;
+  }
 }

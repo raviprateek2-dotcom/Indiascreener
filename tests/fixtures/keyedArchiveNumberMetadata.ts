@@ -31,7 +31,17 @@ export const archiveNumberMetadataCases = [
     name: element,
     source: { first: "__INTEGER__", other: "__OTHER__" },
     element,
-    expected: { first: ROUNDED, other: ROUNDED },
+    // plist 5.2 includes CDATA nodes in real values, while mixed source
+    // elements still cannot establish an exact integer/real association.
+    expected: {
+      first: ROUNDED,
+      other:
+        element === "<real>9007199254740992<![CDATA[0]]></real>"
+          ? Number("90071992547409920")
+          : element === "<real><![CDATA[1]]>9007199254740992</real>"
+            ? Number("19007199254740992")
+            : ROUNDED,
+    },
     incomplete: true,
     malformedReference: false,
   })),

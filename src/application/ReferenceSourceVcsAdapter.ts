@@ -168,7 +168,17 @@ const resolveSourceHead = async (
           if (cause instanceof ArtifactReaderFailure) {
             cleanupFailures.push(cause);
           } else if (errorCode(cause) !== "ENOENT") failedRead ??= { cause };
-          throw cause;
+          // isomorphic-git now stops on non-ENOENT reads. Preserve the exact
+          // failure above, but permit the remaining ref probes so any other
+          // owned handle failures can be retained. readRef rejects the final
+          // result whenever a non-missing read or cleanup failed.
+          if (isAborted(signal) || errorCode(cause) === "ENOENT") throw cause;
+          throw Object.assign(
+            new Error("Recorded Git metadata probe failure"),
+            {
+              code: "ENOENT",
+            },
+          );
         }
       },
     },

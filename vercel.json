@@ -9,11 +9,13 @@
       "includeFiles": "data/fixtures/holidays.csv"
     },
     "api/schedules/sync-market.ts": {
-      "maxDuration": 60,
+      "maxDuration": 300,
+      "includeFiles": "data/fixtures/holidays.csv",
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     },
     "api/schedules/sync-fundamentals.ts": {
-      "maxDuration": 60,
+      "maxDuration": 300,
+      "includeFiles": "data/fixtures/holidays.csv",
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     },
     "api/schedules/daily-article.ts": {
@@ -21,7 +23,8 @@
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     },
     "api/schedules/alert-digest.ts": {
-      "maxDuration": 30,
+      "maxDuration": 120,
+      "includeFiles": "data/fixtures/holidays.csv",
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     }
   },
@@ -50,38 +53,125 @@
   "rewrites": [
     { "source": "/api/v1/(.*)", "destination": "/api/index.ts" },
     { "source": "/mcp", "destination": "/api/index.ts" },
-    { "source": "/.well-known/oauth-protected-resource", "destination": "/api/index.ts" },
-    { "source": "/.well-known/oauth-protected-resource/mcp", "destination": "/api/index.ts" },
-    { "source": "/.well-known/oauth-authorization-server", "destination": "/api/index.ts" },
+    {
+      "source": "/.well-known/oauth-protected-resource",
+      "destination": "/api/index.ts"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/mcp",
+      "destination": "/api/index.ts"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server",
+      "destination": "/api/index.ts"
+    },
     { "source": "/health", "destination": "/api/index.ts" },
     { "source": "/ready", "destination": "/api/index.ts" },
     { "source": "/metrics", "destination": "/api/index.ts" },
-    { "source": "/_next/(.*)", "destination": "https://web-ten-weld-19.vercel.app/_next/$1" },
-    { "source": "/company/(.*)", "destination": "https://web-ten-weld-19.vercel.app/company/$1" },
-    { "source": "/companies", "destination": "https://web-ten-weld-19.vercel.app/companies" },
-    { "source": "/screens", "destination": "https://web-ten-weld-19.vercel.app/screens" },
-    { "source": "/screens/(.*)", "destination": "https://web-ten-weld-19.vercel.app/screens/$1" },
-    { "source": "/compare", "destination": "https://web-ten-weld-19.vercel.app/compare" },
-    { "source": "/markets", "destination": "https://web-ten-weld-19.vercel.app/markets" },
-    { "source": "/sectors", "destination": "https://web-ten-weld-19.vercel.app/sectors" },
-    { "source": "/sectors/(.*)", "destination": "https://web-ten-weld-19.vercel.app/sectors/$1" },
-    { "source": "/news", "destination": "https://web-ten-weld-19.vercel.app/news" },
-    { "source": "/blog", "destination": "https://web-ten-weld-19.vercel.app/blog" },
-    { "source": "/blog/(.*)", "destination": "https://web-ten-weld-19.vercel.app/blog/$1" },
-    { "source": "/community", "destination": "https://web-ten-weld-19.vercel.app/community" },
-    { "source": "/community/(.*)", "destination": "https://web-ten-weld-19.vercel.app/community/$1" },
-    { "source": "/login", "destination": "https://web-ten-weld-19.vercel.app/login" },
-    { "source": "/account", "destination": "https://web-ten-weld-19.vercel.app/account" },
-    { "source": "/watchlist", "destination": "https://web-ten-weld-19.vercel.app/watchlist" },
-    { "source": "/status", "destination": "https://web-ten-weld-19.vercel.app/status" },
-    { "source": "/glossary", "destination": "https://web-ten-weld-19.vercel.app/glossary" },
-    { "source": "/pricing", "destination": "https://web-ten-weld-19.vercel.app/pricing" },
-    { "source": "/legal", "destination": "https://web-ten-weld-19.vercel.app/legal" },
-    { "source": "/design", "destination": "https://web-ten-weld-19.vercel.app/design" },
-    { "source": "/learn", "destination": "https://web-ten-weld-19.vercel.app/learn" },
-    { "source": "/methodology", "destination": "https://web-ten-weld-19.vercel.app/methodology" },
-    { "source": "/sitemap.xml", "destination": "https://web-ten-weld-19.vercel.app/sitemap.xml" },
-    { "source": "/robots.txt", "destination": "https://web-ten-weld-19.vercel.app/robots.txt" },
+    {
+      "source": "/_next/(.*)",
+      "destination": "https://web-ten-weld-19.vercel.app/_next/$1"
+    },
+    {
+      "source": "/company/(.*)",
+      "destination": "https://web-ten-weld-19.vercel.app/company/$1"
+    },
+    {
+      "source": "/companies",
+      "destination": "https://web-ten-weld-19.vercel.app/companies"
+    },
+    {
+      "source": "/screens",
+      "destination": "https://web-ten-weld-19.vercel.app/screens"
+    },
+    {
+      "source": "/screens/(.*)",
+      "destination": "https://web-ten-weld-19.vercel.app/screens/$1"
+    },
+    {
+      "source": "/compare",
+      "destination": "https://web-ten-weld-19.vercel.app/compare"
+    },
+    {
+      "source": "/markets",
+      "destination": "https://web-ten-weld-19.vercel.app/markets"
+    },
+    {
+      "source": "/sectors",
+      "destination": "https://web-ten-weld-19.vercel.app/sectors"
+    },
+    {
+      "source": "/sectors/(.*)",
+      "destination": "https://web-ten-weld-19.vercel.app/sectors/$1"
+    },
+    {
+      "source": "/news",
+      "destination": "https://web-ten-weld-19.vercel.app/news"
+    },
+    {
+      "source": "/blog",
+      "destination": "https://web-ten-weld-19.vercel.app/blog"
+    },
+    {
+      "source": "/blog/(.*)",
+      "destination": "https://web-ten-weld-19.vercel.app/blog/$1"
+    },
+    {
+      "source": "/community",
+      "destination": "https://web-ten-weld-19.vercel.app/community"
+    },
+    {
+      "source": "/community/(.*)",
+      "destination": "https://web-ten-weld-19.vercel.app/community/$1"
+    },
+    {
+      "source": "/login",
+      "destination": "https://web-ten-weld-19.vercel.app/login"
+    },
+    {
+      "source": "/account",
+      "destination": "https://web-ten-weld-19.vercel.app/account"
+    },
+    {
+      "source": "/watchlist",
+      "destination": "https://web-ten-weld-19.vercel.app/watchlist"
+    },
+    {
+      "source": "/status",
+      "destination": "https://web-ten-weld-19.vercel.app/status"
+    },
+    {
+      "source": "/glossary",
+      "destination": "https://web-ten-weld-19.vercel.app/glossary"
+    },
+    {
+      "source": "/pricing",
+      "destination": "https://web-ten-weld-19.vercel.app/pricing"
+    },
+    {
+      "source": "/legal",
+      "destination": "https://web-ten-weld-19.vercel.app/legal"
+    },
+    {
+      "source": "/design",
+      "destination": "https://web-ten-weld-19.vercel.app/design"
+    },
+    {
+      "source": "/learn",
+      "destination": "https://web-ten-weld-19.vercel.app/learn"
+    },
+    {
+      "source": "/methodology",
+      "destination": "https://web-ten-weld-19.vercel.app/methodology"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "https://web-ten-weld-19.vercel.app/sitemap.xml"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "https://web-ten-weld-19.vercel.app/robots.txt"
+    },
     { "source": "/", "destination": "https://web-ten-weld-19.vercel.app/" }
   ]
 }

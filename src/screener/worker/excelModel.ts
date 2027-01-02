@@ -1,6 +1,6 @@
-import { pool } from '../db/pool.js';
-import fs from 'fs';
-import path from 'path';
+import { pool } from "../db/pool.js";
+import fs from "fs";
+import path from "path";
 
 interface CompanySummaryRow {
   id: number;
@@ -57,13 +57,16 @@ interface FinancialStatementModelRow {
  * Generates an institutional-grade, multi-tab financial model in Microsoft Excel XML (SpreadsheetML) format.
  * Features 5 distinct worksheets with live formulas, valuation modeling, and forensic scorecards.
  */
-export async function generateMultiTabExcelModel(symbol: string, outputDir?: string): Promise<string> {
+export async function generateMultiTabExcelModel(
+  symbol: string,
+  outputDir?: string,
+): Promise<string> {
   const compRes = await pool.query<CompanySummaryRow>(
     `SELECT c.*, mv.roce, mv.roe, mv.pe_ratio, mv.price_to_book, mv.debt_to_equity, mv.current_price, mv.market_cap, mv.sales_growth_3yr, mv.profit_growth_3yr
      FROM companies c
      LEFT JOIN mv_company_ttm_ratios mv ON mv.company_id = c.id
      WHERE c.symbol = $1`,
-    [symbol.toUpperCase()]
+    [symbol.toUpperCase()],
   );
 
   const company = compRes.rows[0];
@@ -78,19 +81,22 @@ export async function generateMultiTabExcelModel(symbol: string, outputDir?: str
      FROM financial_statements
      WHERE company_id = $1 AND statement_type = 'annual'
      ORDER BY period_end ASC`,
-    [company.id]
+    [company.id],
   );
 
   const annuals = stmtRes.rows;
   const balanceSheets = stmtRes.rows;
   const cashFlows = stmtRes.rows;
 
-  const outDir = outputDir || path.join(process.cwd(), '.cache');
+  const outDir = outputDir || path.join(process.cwd(), ".cache");
   if (!fs.existsSync(outDir)) {
     fs.mkdirSync(outDir, { recursive: true });
   }
 
-  const filePath = path.join(outDir, `${symbol.toUpperCase()}_institutional_model.xls`);
+  const filePath = path.join(
+    outDir,
+    `${symbol.toUpperCase()}_institutional_model.xls`,
+  );
 
   // Build Excel XML SpreadsheetML
   let xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -151,13 +157,13 @@ export async function generateMultiTabExcelModel(symbol: string, outputDir?: str
    <Row><Cell><Data ss:Type="String"></Data></Cell></Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">Sector</Data></Cell>
-    <Cell><Data ss:Type="String">${escapeXml(company.sector || 'N/A')}</Data></Cell>
+    <Cell><Data ss:Type="String">${escapeXml(company.sector || "N/A")}</Data></Cell>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">Market Cap (₹ Cr)</Data></Cell>
     <Cell ss:StyleID="Currency"><Data ss:Type="Number">${company.market_cap || 0}</Data></Cell>
    </Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">Industry</Data></Cell>
-    <Cell><Data ss:Type="String">${escapeXml(company.industry || 'N/A')}</Data></Cell>
+    <Cell><Data ss:Type="String">${escapeXml(company.industry || "N/A")}</Data></Cell>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">Current Price (₹)</Data></Cell>
     <Cell ss:StyleID="Currency"><Data ss:Type="Number">${company.current_price || 0}</Data></Cell>
    </Row>
@@ -211,51 +217,51 @@ export async function generateMultiTabExcelModel(symbol: string, outputDir?: str
    <Column ss:Width="160"/>
    <Row ss:Height="24">
     <Cell ss:StyleID="Header"><Data ss:Type="String">Line Item (₹ Cr)</Data></Cell>
-    ${annuals.map((a) => `<Cell ss:StyleID="Header"><Data ss:Type="String">${escapeXml(a.period_name)}</Data></Cell>`).join('')}
+    ${annuals.map((a) => `<Cell ss:StyleID="Header"><Data ss:Type="String">${escapeXml(a.period_name)}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">Sales</Data></Cell>
-    ${annuals.map((a) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${a.sales || 0}</Data></Cell>`).join('')}
+    ${annuals.map((a) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${a.sales || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">Expenses</Data></Cell>
-    ${annuals.map((a) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${a.expenses || 0}</Data></Cell>`).join('')}
+    ${annuals.map((a) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${a.expenses || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="CurrencyBold"><Data ss:Type="String">Operating Profit</Data></Cell>
-    ${annuals.map((a) => `<Cell ss:StyleID="CurrencyBold"><Data ss:Type="Number">${a.operating_profit || 0}</Data></Cell>`).join('')}
+    ${annuals.map((a) => `<Cell ss:StyleID="CurrencyBold"><Data ss:Type="Number">${a.operating_profit || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">OPM %</Data></Cell>
-    ${annuals.map((a) => `<Cell><Data ss:Type="Number">${a.opm_percent || 0}</Data></Cell>`).join('')}
+    ${annuals.map((a) => `<Cell><Data ss:Type="Number">${a.opm_percent || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">Other Income</Data></Cell>
-    ${annuals.map((a) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${a.other_income || 0}</Data></Cell>`).join('')}
+    ${annuals.map((a) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${a.other_income || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">Depreciation</Data></Cell>
-    ${annuals.map((a) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${a.depreciation || 0}</Data></Cell>`).join('')}
+    ${annuals.map((a) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${a.depreciation || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">Interest</Data></Cell>
-    ${annuals.map((a) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${a.interest || 0}</Data></Cell>`).join('')}
+    ${annuals.map((a) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${a.interest || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="CurrencyBold"><Data ss:Type="String">Profit before tax</Data></Cell>
-    ${annuals.map((a) => `<Cell ss:StyleID="CurrencyBold"><Data ss:Type="Number">${a.profit_before_tax || 0}</Data></Cell>`).join('')}
+    ${annuals.map((a) => `<Cell ss:StyleID="CurrencyBold"><Data ss:Type="Number">${a.profit_before_tax || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">Tax %</Data></Cell>
-    ${annuals.map((a) => `<Cell><Data ss:Type="Number">${a.tax_percent || 0}</Data></Cell>`).join('')}
+    ${annuals.map((a) => `<Cell><Data ss:Type="Number">${a.tax_percent || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="CurrencyBold"><Data ss:Type="String">Net Profit</Data></Cell>
-    ${annuals.map((a) => `<Cell ss:StyleID="CurrencyBold"><Data ss:Type="Number">${a.net_profit || 0}</Data></Cell>`).join('')}
+    ${annuals.map((a) => `<Cell ss:StyleID="CurrencyBold"><Data ss:Type="Number">${a.net_profit || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">EPS in Rs</Data></Cell>
-    ${annuals.map((a) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${a.eps || 0}</Data></Cell>`).join('')}
+    ${annuals.map((a) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${a.eps || 0}</Data></Cell>`).join("")}
    </Row>
   </Table>
  </Worksheet>
@@ -267,47 +273,47 @@ export async function generateMultiTabExcelModel(symbol: string, outputDir?: str
    <Column ss:Width="160"/>
    <Row ss:Height="24">
     <Cell ss:StyleID="Header"><Data ss:Type="String">Balance Sheet (₹ Cr)</Data></Cell>
-    ${balanceSheets.map((b) => `<Cell ss:StyleID="Header"><Data ss:Type="String">${escapeXml(b.period_name)}</Data></Cell>`).join('')}
+    ${balanceSheets.map((b) => `<Cell ss:StyleID="Header"><Data ss:Type="String">${escapeXml(b.period_name)}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">Equity Capital</Data></Cell>
-    ${balanceSheets.map((b) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${b.equity_capital || 0}</Data></Cell>`).join('')}
+    ${balanceSheets.map((b) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${b.equity_capital || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">Reserves</Data></Cell>
-    ${balanceSheets.map((b) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${b.reserves || 0}</Data></Cell>`).join('')}
+    ${balanceSheets.map((b) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${b.reserves || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">Borrowings</Data></Cell>
-    ${balanceSheets.map((b) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${b.borrowings || 0}</Data></Cell>`).join('')}
+    ${balanceSheets.map((b) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${b.borrowings || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">Other Liabilities</Data></Cell>
-    ${balanceSheets.map((b) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${b.other_liabilities || 0}</Data></Cell>`).join('')}
+    ${balanceSheets.map((b) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${b.other_liabilities || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="CurrencyBold"><Data ss:Type="String">Total Liabilities</Data></Cell>
-    ${balanceSheets.map((b) => `<Cell ss:StyleID="CurrencyBold"><Data ss:Type="Number">${b.total_liabilities || 0}</Data></Cell>`).join('')}
+    ${balanceSheets.map((b) => `<Cell ss:StyleID="CurrencyBold"><Data ss:Type="Number">${b.total_liabilities || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">Fixed Assets</Data></Cell>
-    ${balanceSheets.map((b) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${b.fixed_assets || 0}</Data></Cell>`).join('')}
+    ${balanceSheets.map((b) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${b.fixed_assets || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">CWIP</Data></Cell>
-    ${balanceSheets.map((b) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${b.cwip || 0}</Data></Cell>`).join('')}
+    ${balanceSheets.map((b) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${b.cwip || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">Investments</Data></Cell>
-    ${balanceSheets.map((b) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${b.investments || 0}</Data></Cell>`).join('')}
+    ${balanceSheets.map((b) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${b.investments || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">Other Assets</Data></Cell>
-    ${balanceSheets.map((b) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${b.other_assets || 0}</Data></Cell>`).join('')}
+    ${balanceSheets.map((b) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${b.other_assets || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="CurrencyBold"><Data ss:Type="String">Total Assets</Data></Cell>
-    ${balanceSheets.map((b) => `<Cell ss:StyleID="CurrencyBold"><Data ss:Type="Number">${b.total_assets || 0}</Data></Cell>`).join('')}
+    ${balanceSheets.map((b) => `<Cell ss:StyleID="CurrencyBold"><Data ss:Type="Number">${b.total_assets || 0}</Data></Cell>`).join("")}
    </Row>
   </Table>
  </Worksheet>
@@ -319,23 +325,23 @@ export async function generateMultiTabExcelModel(symbol: string, outputDir?: str
    <Column ss:Width="160"/>
    <Row ss:Height="24">
     <Cell ss:StyleID="Header"><Data ss:Type="String">Cash Flow (₹ Cr)</Data></Cell>
-    ${cashFlows.map((c) => `<Cell ss:StyleID="Header"><Data ss:Type="String">${escapeXml(c.period_name)}</Data></Cell>`).join('')}
+    ${cashFlows.map((c) => `<Cell ss:StyleID="Header"><Data ss:Type="String">${escapeXml(c.period_name)}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">Cash from Operating Activity</Data></Cell>
-    ${cashFlows.map((c) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${c.cf_operating || 0}</Data></Cell>`).join('')}
+    ${cashFlows.map((c) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${c.cf_operating || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">Cash from Investing Activity</Data></Cell>
-    ${cashFlows.map((c) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${c.cf_investing || 0}</Data></Cell>`).join('')}
+    ${cashFlows.map((c) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${c.cf_investing || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="BoldText"><Data ss:Type="String">Cash from Financing Activity</Data></Cell>
-    ${cashFlows.map((c) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${c.cf_financing || 0}</Data></Cell>`).join('')}
+    ${cashFlows.map((c) => `<Cell ss:StyleID="Currency"><Data ss:Type="Number">${c.cf_financing || 0}</Data></Cell>`).join("")}
    </Row>
    <Row>
     <Cell ss:StyleID="CurrencyBold"><Data ss:Type="String">Net Cash Flow</Data></Cell>
-    ${cashFlows.map((c) => `<Cell ss:StyleID="CurrencyBold"><Data ss:Type="Number">${c.cf_net || 0}</Data></Cell>`).join('')}
+    ${cashFlows.map((c) => `<Cell ss:StyleID="CurrencyBold"><Data ss:Type="Number">${c.cf_net || 0}</Data></Cell>`).join("")}
    </Row>
   </Table>
  </Worksheet>
@@ -445,16 +451,16 @@ export async function generateMultiTabExcelModel(symbol: string, outputDir?: str
  </Worksheet>
 </Workbook>`;
 
-  fs.writeFileSync(filePath, xml, 'utf8');
+  fs.writeFileSync(filePath, xml, "utf8");
   return filePath;
 }
 
 function escapeXml(unsafe: string): string {
-  if (!unsafe) return '';
+  if (!unsafe) return "";
   return unsafe
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
 }

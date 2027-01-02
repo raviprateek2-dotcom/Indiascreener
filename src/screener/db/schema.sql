@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS companies (
     high_52w NUMERIC(14, 2) NOT NULL,
     low_52w NUMERIC(14, 2) NOT NULL,
     market_cap NUMERIC(18, 2) NOT NULL, -- in ₹ Crores
-    shares_outstanding NUMERIC(18, 2) NOT NULL, -- in Crores
+    shares_outstanding NUMERIC(23, 7) NOT NULL, -- in Crores; exact to one share
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
@@ -197,6 +197,7 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash VARCHAR(255) NOT NULL,
     tier VARCHAR(20) NOT NULL DEFAULT 'FREE', -- 'FREE' | 'PREMIUM'
     full_name VARCHAR(255),
+    email_verified_at TIMESTAMPTZ,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
@@ -358,23 +359,33 @@ annual_5yr_ago AS (
       AND period_end <= (CURRENT_DATE - INTERVAL '5 years')
     ORDER BY company_id, period_end DESC
 ),
-ttm_quarters AS (
-    SELECT 
+quarter_totals AS (
+    SELECT
         company_id,
-        SUM(sales) AS ttm_sales,
-        SUM(operating_profit) AS ttm_op,
-        SUM(net_profit) AS ttm_np,
-        SUM(eps) AS ttm_eps,
-        SUM(interest) AS ttm_interest,
-        COUNT(*) AS qtr_count
+        CASE WHEN COUNT(sales) = 4 THEN SUM(sales) END AS ttm_sales,
+        CASE WHEN COUNT(operating_profit) = 4 THEN SUM(operating_profit) END AS ttm_op,
+        CASE WHEN COUNT(net_profit) = 4 THEN SUM(net_profit) END AS ttm_np,
+        CASE WHEN COUNT(eps) = 4 THEN SUM(eps) END AS ttm_eps,
+        CASE WHEN COUNT(interest) = 4 THEN SUM(interest) END AS ttm_interest,
+        COUNT(*) AS qtr_count,
+        COUNT(*) FILTER (WHERE next_older_gap BETWEEN 75 AND 110 AND rn < 4) AS consecutive_gaps,
+        MIN(period_end) AS min_qtr_end,
+        MAX(period_end) AS max_qtr_end
     FROM (
-        SELECT company_id, sales, operating_profit, net_profit, eps, interest,
-               ROW_NUMBER() OVER (PARTITION BY company_id ORDER BY period_end DESC) as rn
+        SELECT company_id, sales, operating_profit, net_profit, eps, interest, period_end,
+               ROW_NUMBER() OVER (PARTITION BY company_id ORDER BY period_end DESC) as rn,
+               period_end - LEAD(period_end) OVER (PARTITION BY company_id ORDER BY period_end DESC) AS next_older_gap
         FROM financial_statements
         WHERE statement_type = 'quarterly' AND reporting_type = 'consolidated'
     ) q
     WHERE q.rn <= 4
     GROUP BY company_id
+),
+ttm_quarters AS (
+    -- All three adjacent quarter gaps must be plausible; span alone is insufficient.
+    SELECT * FROM quarter_totals
+    WHERE qtr_count = 4 AND consecutive_gaps = 3
+      AND (max_qtr_end - min_qtr_end) BETWEEN 250 AND 300
 )
 SELECT
     c.id AS company_id,
@@ -387,92 +398,103 @@ SELECT
     c.high_52w,
     c.low_52w,
     c.face_value,
-    -- Valuation Ratios
-    CASE 
-        WHEN COALESCE(tq.ttm_eps, 0) > 0 THEN ROUND((c.current_price / tq.ttm_eps)::numeric, 2)
-        ELSE NULL 
+    -- Valuation Ratios (require 4 consecutive quarters spanning 250-300 days; F04)
+    CASE
+        WHEN tq.ttm_eps > 0 AND c.current_price > 0 THEN ROUND((c.current_price / tq.ttm_eps)::numeric, 2)
+        ELSE NULL
     END AS pe_ratio,
-    
-    CASE 
-        WHEN COALESCE(la.net_worth, 0) > 0 AND c.shares_outstanding > 0 THEN 
+
+    CASE
+        WHEN COALESCE(la.net_worth, 0) > 0 AND c.shares_outstanding > 0 THEN
             ROUND((c.current_price / (la.net_worth / c.shares_outstanding))::numeric, 2)
-        ELSE NULL 
+        ELSE NULL
     END AS price_to_book,
-    
-    CASE 
-        WHEN COALESCE(la.net_worth, 0) > 0 AND c.shares_outstanding > 0 THEN 
+
+    CASE
+        WHEN COALESCE(la.net_worth, 0) > 0 AND c.shares_outstanding > 0 THEN
             ROUND((la.net_worth / c.shares_outstanding)::numeric, 2)
-        ELSE 0.00 
+        ELSE 0.00
     END AS book_value,
-    
+
     -- Profitability Ratios
     -- ROCE: EBIT / Capital Employed * 100
-    CASE 
-        WHEN COALESCE(la.capital_employed, 0) > 0 THEN 
+    CASE
+        WHEN COALESCE(la.capital_employed, 0) > 0 THEN
             ROUND(((la.ebit / la.capital_employed) * 100)::numeric, 2)
-        ELSE NULL 
+        ELSE NULL
     END AS roce,
-    
+
     -- ROE: Net Profit / Net Worth * 100 (handles negative equity safely)
-    CASE 
-        WHEN COALESCE(la.net_worth, 0) > 0 THEN 
-            ROUND(((COALESCE(tq.ttm_np, la.annual_np) / la.net_worth) * 100)::numeric, 2)
-        ELSE NULL 
+    CASE
+        WHEN COALESCE(la.net_worth, 0) > 0 THEN
+            ROUND(((
+              CASE WHEN tq.company_id IS NOT NULL
+                   THEN tq.ttm_np ELSE la.annual_np END
+              / la.net_worth) * 100)::numeric, 2)
+        ELSE NULL
     END AS roe,
-    
-    -- Operating Margin %
-    CASE 
-        WHEN COALESCE(tq.ttm_sales, la.annual_sales, 0) > 0 THEN
-            ROUND(((COALESCE(tq.ttm_op, la.annual_op) / COALESCE(tq.ttm_sales, la.annual_sales)) * 100)::numeric, 2)
-        ELSE 0.00 
+
+    -- Operating Margin % (NULL when sales <= 0 or missing; F56)
+    CASE
+        WHEN COALESCE(
+          CASE WHEN tq.company_id IS NOT NULL
+               THEN tq.ttm_sales ELSE la.annual_sales END, 0
+        ) > 0 THEN
+            ROUND(((
+              CASE WHEN tq.company_id IS NOT NULL
+                   THEN tq.ttm_op ELSE la.annual_op END
+              / CASE WHEN tq.company_id IS NOT NULL
+                     THEN tq.ttm_sales ELSE la.annual_sales END
+            ) * 100)::numeric, 2)
+        ELSE NULL
     END AS opm_percent,
-    
+
     -- Leverage
-    CASE 
-        WHEN COALESCE(la.net_worth, 0) > 0 THEN 
+    CASE
+        WHEN COALESCE(la.net_worth, 0) > 0 THEN
             ROUND((la.total_debt / la.net_worth)::numeric, 2)
-        ELSE NULL 
+        ELSE NULL
     END AS debt_to_equity,
-    
+
     COALESCE(la.total_debt, 0) AS total_debt,
-    
+
     -- Interest Coverage
-    CASE 
+    CASE
         WHEN COALESCE(tq.ttm_interest, 0) > 0 THEN
             ROUND((la.ebit / tq.ttm_interest)::numeric, 2)
-        ELSE 99.99 
+        ELSE 99.99
     END AS interest_coverage,
-    
+
     -- Absolute Fundamentals
-    COALESCE(tq.ttm_sales, la.annual_sales, 0) AS ttm_sales,
-    COALESCE(tq.ttm_np, la.annual_np, 0) AS ttm_net_profit,
-    COALESCE(tq.ttm_eps, 0) AS ttm_eps,
-    
+    tq.ttm_sales AS ttm_sales,
+    tq.ttm_np AS ttm_net_profit,
+    tq.ttm_eps AS ttm_eps,
+
     -- Growth CAGRs
-    CASE 
+    CASE
         WHEN COALESCE(a3.sales_3yr, 0) > 0 AND COALESCE(la.annual_sales, 0) > 0 THEN
             ROUND((((POWER((la.annual_sales / a3.sales_3yr)::float, (1.0/3.0)) - 1.0) * 100))::numeric, 2)
-        ELSE 0.00 
+        ELSE 0.00
     END AS sales_growth_3yr,
-    
-    CASE 
+
+    CASE
         WHEN COALESCE(a5.sales_5yr, 0) > 0 AND COALESCE(la.annual_sales, 0) > 0 THEN
             ROUND((((POWER((la.annual_sales / a5.sales_5yr)::float, (1.0/5.0)) - 1.0) * 100))::numeric, 2)
-        ELSE 0.00 
+        ELSE 0.00
     END AS sales_growth_5yr,
-    
-    CASE 
+
+    CASE
         WHEN COALESCE(a3.np_3yr, 0) > 0 AND COALESCE(la.annual_np, 0) > 0 THEN
             ROUND((((POWER((la.annual_np / a3.np_3yr)::float, (1.0/3.0)) - 1.0) * 100))::numeric, 2)
-        ELSE 0.00 
+        ELSE 0.00
     END AS profit_growth_3yr,
-    
-    CASE 
+
+    CASE
         WHEN COALESCE(a5.np_5yr, 0) > 0 AND COALESCE(la.annual_np, 0) > 0 THEN
             ROUND((((POWER((la.annual_np / a5.np_5yr)::float, (1.0/5.0)) - 1.0) * 100))::numeric, 2)
-        ELSE 0.00 
+        ELSE 0.00
     END AS profit_growth_5yr,
-    
+
     -- Dividend Yield %
     CASE
         WHEN COALESCE(la.dividend_payout_percent, 0) > 0 AND COALESCE(la.annual_eps, tq.ttm_eps, 0) > 0 AND COALESCE(c.current_price, 0) > 0 THEN
@@ -480,18 +502,27 @@ SELECT
         WHEN la.dividend_payout_percent = 0 THEN 0.00
         ELSE NULL
     END AS dividend_yield,
-    
+
     -- EV / EBITDA
     ROUND(((c.market_cap + COALESCE(la.total_debt, 0)) / GREATEST(COALESCE(tq.ttm_op, la.annual_op, 1), 1))::numeric, 2) AS ev_to_ebitda,
-    
+
     -- PEG Ratio
-    CASE 
+    CASE
         WHEN COALESCE(a3.np_3yr, 0) > 0 AND COALESCE(la.annual_np, 0) > 0 AND (POWER((la.annual_np / a3.np_3yr)::float, (1.0/3.0)) - 1.0) > 0.01 AND COALESCE(tq.ttm_eps, 0) > 0 THEN
             ROUND(((c.current_price / tq.ttm_eps) / (((POWER((la.annual_np / a3.np_3yr)::float, (1.0/3.0)) - 1.0) * 100)))::numeric, 2)
-        ELSE NULL 
+        ELSE NULL
     END AS peg_ratio,
-    
-    CURRENT_TIMESTAMP AS refreshed_at
+
+    CURRENT_TIMESTAMP AS refreshed_at,
+    'consolidated'::text AS reporting_basis,
+    CASE WHEN la.net_worth > 0 AND tq.company_id IS NOT NULL AND tq.ttm_np IS NOT NULL THEN 'TTM'
+         WHEN la.net_worth > 0 AND tq.company_id IS NULL AND la.annual_np IS NOT NULL THEN 'ANNUAL'
+         ELSE NULL END::text AS roe_profit_basis,
+    CASE WHEN la.net_worth > 0 AND tq.company_id IS NOT NULL AND tq.ttm_np IS NOT NULL THEN tq.max_qtr_end
+         WHEN la.net_worth > 0 AND tq.company_id IS NULL AND la.annual_np IS NOT NULL THEN la.annual_period_end
+         ELSE NULL END::text AS roe_profit_period_end,
+    CASE WHEN la.net_worth > 0 AND (CASE WHEN tq.company_id IS NOT NULL THEN tq.ttm_np ELSE la.annual_np END) IS NOT NULL
+         THEN la.annual_period_end ELSE NULL END::text AS roe_equity_period_end
 
 FROM companies c
 LEFT JOIN latest_annual la ON la.company_id = c.id
@@ -746,4 +777,19 @@ CREATE TABLE IF NOT EXISTS commodity_snapshots (
   obs_time TIMESTAMPTZ NOT NULL,
   source VARCHAR(80) NOT NULL,
   PRIMARY KEY (exchange, contract_symbol, expiry_date)
+);
+
+-- Historical Share-Count Ledger (F53)
+CREATE TABLE IF NOT EXISTS company_share_history (
+  company_id INT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  as_of_date DATE NOT NULL,
+  shares_outstanding NUMERIC(23, 7) NOT NULL, -- in Crores; exact to one share
+  source VARCHAR(80) NOT NULL,
+  source_url TEXT,
+  source_sha256 CHAR(64),
+  filing_reference TEXT,
+  reviewed_by TEXT,
+  reviewed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (company_id, as_of_date)
 );

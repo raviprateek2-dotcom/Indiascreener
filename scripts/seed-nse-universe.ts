@@ -8,20 +8,20 @@
  * Usage:  npx tsx --env-file=.env.local scripts/seed-nse-universe.ts
  */
 
-import { pool, refreshMaterializedView } from '../src/screener/db/pool.js';
-import { NseBhavcopyAdapter } from '../src/screener/ingestion/marketAdapter.js';
+import { pool, refreshMaterializedView } from "../src/screener/db/pool.js";
+import { NseBhavcopyAdapter } from "../src/screener/ingestion/marketAdapter.js";
 
 const NSE_HEADERS = {
-  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-  Accept: '*/*',
-  Referer: 'https://www.nseindia.com/',
+  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+  Accept: "*/*",
+  Referer: "https://www.nseindia.com/",
 };
 
 const BSE_HEADERS = {
-  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-  Accept: 'application/json, text/plain, */*',
-  Referer: 'https://www.bseindia.com/',
-  Origin: 'https://www.bseindia.com',
+  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+  Accept: "application/json, text/plain, */*",
+  Referer: "https://www.bseindia.com/",
+  Origin: "https://www.bseindia.com",
 };
 
 interface SeedCompany {
@@ -55,15 +55,15 @@ interface BseTick {
 
 function parseCsvLine(line: string): string[] {
   const cols: string[] = [];
-  let cur = '';
+  let cur = "";
   let inQuotes = false;
   for (let i = 0; i < line.length; i++) {
     const ch = line[i]!;
     if (ch === '"') {
       inQuotes = !inQuotes;
-    } else if (ch === ',' && !inQuotes) {
+    } else if (ch === "," && !inQuotes) {
       cols.push(cur.trim());
-      cur = '';
+      cur = "";
     } else {
       cur += ch;
     }
@@ -74,18 +74,89 @@ function parseCsvLine(line: string): string[] {
 
 function guessSector(name: string): string {
   const n = name.toUpperCase();
-  if (n.includes('BANK') || n.includes('FINANCE') || n.includes('NBFC') || n.includes('CAPITAL') || n.includes('SECURITIES') || n.includes('INVEST')) return 'Financial Services';
-  if (n.includes('TECH') || n.includes('INFOTECH') || n.includes('SOFTWARE') || n.includes('DIGITAL') || n.includes('SYSTEMS')) return 'Technology';
-  if (n.includes('PHARMA') || n.includes('DRUG') || n.includes('MEDIC') || n.includes('HEALTH') || n.includes('HOSPITAL')) return 'Healthcare';
-  if (n.includes('ENERGY') || n.includes('POWER') || n.includes('SOLAR') || n.includes('WIND') || n.includes('PETROLEUM') || n.includes('GAS')) return 'Energy';
-  if (n.includes('INFRA') || n.includes('CONSTRUCT') || n.includes('CEMENT') || n.includes('REALTY') || n.includes('HOUSING') || n.includes('ENGINEERING')) return 'Infrastructure';
-  if (n.includes('AUTO') || n.includes('MOTOR') || n.includes('VEHICLE') || n.includes('TYRE')) return 'Automobile';
-  if (n.includes('FMCG') || n.includes('CONSUMER') || n.includes('FOOD') || n.includes('BEVERAGE') || n.includes('SUGAR') || n.includes('TEA')) return 'Consumer Goods';
-  if (n.includes('METAL') || n.includes('STEEL') || n.includes('ALUMINIUM') || n.includes('COPPER') || n.includes('MINING')) return 'Metals & Mining';
-  if (n.includes('CHEMICAL') || n.includes('PETRO') || n.includes('FERTILISER') || n.includes('AGRO')) return 'Chemicals';
-  if (n.includes('TELECOM') || n.includes('COMMUN')) return 'Telecom';
-  if (n.includes('TEXTILE') || n.includes('SPINNING') || n.includes('APPAREL') || n.includes('GARMENT')) return 'Textiles';
-  return 'Diversified';
+  if (
+    n.includes("BANK") ||
+    n.includes("FINANCE") ||
+    n.includes("NBFC") ||
+    n.includes("CAPITAL") ||
+    n.includes("SECURITIES") ||
+    n.includes("INVEST")
+  )
+    return "Financial Services";
+  if (
+    n.includes("TECH") ||
+    n.includes("INFOTECH") ||
+    n.includes("SOFTWARE") ||
+    n.includes("DIGITAL") ||
+    n.includes("SYSTEMS")
+  )
+    return "Technology";
+  if (
+    n.includes("PHARMA") ||
+    n.includes("DRUG") ||
+    n.includes("MEDIC") ||
+    n.includes("HEALTH") ||
+    n.includes("HOSPITAL")
+  )
+    return "Healthcare";
+  if (
+    n.includes("ENERGY") ||
+    n.includes("POWER") ||
+    n.includes("SOLAR") ||
+    n.includes("WIND") ||
+    n.includes("PETROLEUM") ||
+    n.includes("GAS")
+  )
+    return "Energy";
+  if (
+    n.includes("INFRA") ||
+    n.includes("CONSTRUCT") ||
+    n.includes("CEMENT") ||
+    n.includes("REALTY") ||
+    n.includes("HOUSING") ||
+    n.includes("ENGINEERING")
+  )
+    return "Infrastructure";
+  if (
+    n.includes("AUTO") ||
+    n.includes("MOTOR") ||
+    n.includes("VEHICLE") ||
+    n.includes("TYRE")
+  )
+    return "Automobile";
+  if (
+    n.includes("FMCG") ||
+    n.includes("CONSUMER") ||
+    n.includes("FOOD") ||
+    n.includes("BEVERAGE") ||
+    n.includes("SUGAR") ||
+    n.includes("TEA")
+  )
+    return "Consumer Goods";
+  if (
+    n.includes("METAL") ||
+    n.includes("STEEL") ||
+    n.includes("ALUMINIUM") ||
+    n.includes("COPPER") ||
+    n.includes("MINING")
+  )
+    return "Metals & Mining";
+  if (
+    n.includes("CHEMICAL") ||
+    n.includes("PETRO") ||
+    n.includes("FERTILISER") ||
+    n.includes("AGRO")
+  )
+    return "Chemicals";
+  if (n.includes("TELECOM") || n.includes("COMMUN")) return "Telecom";
+  if (
+    n.includes("TEXTILE") ||
+    n.includes("SPINNING") ||
+    n.includes("APPAREL") ||
+    n.includes("GARMENT")
+  )
+    return "Textiles";
+  return "Diversified";
 }
 
 async function fetchBseBhavcopyByIsin(): Promise<Map<string, BseTick>> {
@@ -93,32 +164,33 @@ async function fetchBseBhavcopyByIsin(): Promise<Map<string, BseTick>> {
   const nowIst = new Date(Date.now() + 5.5 * 3600 * 1000);
   for (let lookback = 0; lookback <= 4; lookback++) {
     const d = new Date(nowIst.getTime() - lookback * 86400 * 1000);
-    const ymd = d.toISOString().slice(0, 10).replace(/-/g, '');
+    const ymd = d.toISOString().slice(0, 10).replace(/-/g, "");
     const url = `https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_${ymd}_F_0000.CSV`;
     const res = await fetch(url, { headers: BSE_HEADERS });
     if (!res.ok) continue;
     const text = await res.text();
     const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
     if (lines.length < 2) continue;
-    const headers = lines[0]!.split(',').map((h) => h.trim());
-    const iIsin = headers.indexOf('ISIN');
-    const iSym = headers.indexOf('TckrSymb');
-    const iHigh = headers.indexOf('HghPric');
-    const iLow = headers.indexOf('LwPric');
-    const iClose = headers.indexOf('ClsPric');
-    const iDate = headers.indexOf('TradDt');
+    const headers = lines[0]!.split(",").map((h) => h.trim());
+    const iIsin = headers.indexOf("ISIN");
+    const iSym = headers.indexOf("TckrSymb");
+    const iHigh = headers.indexOf("HghPric");
+    const iLow = headers.indexOf("LwPric");
+    const iClose = headers.indexOf("ClsPric");
+    const iDate = headers.indexOf("TradDt");
     for (let r = 1; r < lines.length; r++) {
-      const cols = lines[r]!.split(',');
-      const isin = (cols[iIsin] || '').trim().toUpperCase();
-      const close = parseFloat(cols[iClose] || '0');
+      const cols = lines[r]!.split(",");
+      const isin = (cols[iIsin] || "").trim().toUpperCase();
+      const close = parseFloat(cols[iClose] || "0");
       if (!isin || !Number.isFinite(close) || close <= 0) continue;
       map.set(isin, {
         isin,
-        symbol: (cols[iSym] || '').trim().toUpperCase(),
+        symbol: (cols[iSym] || "").trim().toUpperCase(),
         close,
         high: parseFloat(cols[iHigh] || String(close)) || close,
         low: parseFloat(cols[iLow] || String(close)) || close,
-        tradeDate: (cols[iDate] || '').trim() || new Date().toISOString().slice(0, 10),
+        tradeDate:
+          (cols[iDate] || "").trim() || new Date().toISOString().slice(0, 10),
       });
     }
     console.log(`Loaded ${map.size} ISIN prices from BSE Bhavcopy (${ymd})`);
@@ -129,9 +201,17 @@ async function fetchBseBhavcopyByIsin(): Promise<Map<string, BseTick>> {
 
 async function main(): Promise<void> {
   const [eqRes, smeRes, bseRes, bseBhav] = await Promise.all([
-    fetch('https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv', { headers: NSE_HEADERS }),
-    fetch('https://nsearchives.nseindia.com/content/equities/SME_EQUITY_L.csv', { headers: NSE_HEADERS }),
-    fetch('https://api.bseindia.com/BseIndiaAPI/api/ListofScripData/w?Group=&Scripcode=&industry=&segment=Equity&status=Active', { headers: BSE_HEADERS }),
+    fetch("https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv", {
+      headers: NSE_HEADERS,
+    }),
+    fetch(
+      "https://nsearchives.nseindia.com/content/equities/SME_EQUITY_L.csv",
+      { headers: NSE_HEADERS },
+    ),
+    fetch(
+      "https://api.bseindia.com/BseIndiaAPI/api/ListofScripData/w?Group=&Scripcode=&industry=&segment=Equity&status=Active",
+      { headers: BSE_HEADERS },
+    ),
     fetchBseBhavcopyByIsin(),
   ]);
 
@@ -140,7 +220,9 @@ async function main(): Promise<void> {
 
   const ingestNseCsv = async (res: Response) => {
     if (!res.ok) return;
-    const lines = (await res.text()).split(/\r?\n/).filter((l) => l.trim().length > 0);
+    const lines = (await res.text())
+      .split(/\r?\n/)
+      .filter((l) => l.trim().length > 0);
     for (let i = 1; i < lines.length; i++) {
       const cols = parseCsvLine(lines[i]!);
       if (cols.length < 8) continue;
@@ -148,8 +230,16 @@ async function main(): Promise<void> {
       const name = cols[1]!.trim().slice(0, 255);
       const isin = cols[6]!.trim().toUpperCase().slice(0, 20);
       const faceValue = parseFloat(cols[7]!) || 10;
-      if (!symbol || !isin.startsWith('INE') || byIsin.has(isin)) continue;
-      byIsin.set(isin, { symbol, name, isin, nseSymbol: symbol, bseCode: null, faceValue, bseMktCap: 0 });
+      if (!symbol || !isin.startsWith("INE") || byIsin.has(isin)) continue;
+      byIsin.set(isin, {
+        symbol,
+        name,
+        isin,
+        nseSymbol: symbol,
+        bseCode: null,
+        faceValue,
+        bseMktCap: 0,
+      });
       usedSymbols.add(symbol);
     }
   };
@@ -161,13 +251,19 @@ async function main(): Promise<void> {
   if (bseRes.ok) {
     const bseList = (await bseRes.json()) as BseScripItem[];
     for (const item of bseList) {
-      const isin = (item.ISIN_NUMBER || '').trim().toUpperCase().slice(0, 20);
-      const bseCode = (item.SCRIP_CD || '').trim().slice(0, 20);
-      const rawId = (item.scrip_id || '').trim().toUpperCase().replace(/[^A-Z0-9._-]/g, '').slice(0, 30);
-      const name = (item.Issuer_Name || item.Scrip_Name || '').trim().slice(0, 255);
-      const faceValue = parseFloat(item.FACE_VALUE || '10') || 10;
-      const mktCap = parseFloat(item.Mktcap || '0') || 0;
-      if (!isin.startsWith('INE') || !bseCode) continue;
+      const isin = (item.ISIN_NUMBER || "").trim().toUpperCase().slice(0, 20);
+      const bseCode = (item.SCRIP_CD || "").trim().slice(0, 20);
+      const rawId = (item.scrip_id || "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9._-]/g, "")
+        .slice(0, 30);
+      const name = (item.Issuer_Name || item.Scrip_Name || "")
+        .trim()
+        .slice(0, 255);
+      const faceValue = parseFloat(item.FACE_VALUE || "10") || 10;
+      const mktCap = parseFloat(item.Mktcap || "0") || 0;
+      if (!isin.startsWith("INE") || !bseCode) continue;
 
       const existing = byIsin.get(isin);
       if (existing) {
@@ -194,32 +290,48 @@ async function main(): Promise<void> {
   console.log(`Combined NSE + BSE unique INE equities: ${byIsin.size}`);
 
   // Fetch NSE Bhavcopy ticks for NSE-listed symbols
-  const nseSymbols = [...byIsin.values()].filter((c) => c.nseSymbol).map((c) => c.symbol);
+  const nseSymbols = [...byIsin.values()]
+    .filter((c) => c.nseSymbol)
+    .map((c) => c.symbol);
   const nseTicks = await new NseBhavcopyAdapter().fetchDailyTicks(nseSymbols);
-  const nseTickBySym = new Map(nseTicks.map((t) => [t.symbol.toUpperCase(), t]));
+  const nseTickBySym = new Map(
+    nseTicks.map((t) => [t.symbol.toUpperCase(), t]),
+  );
 
   // Load existing DB rows
-  const existingDb = await pool.query<{ id: number; symbol: string; isin: string }>(
-    `SELECT id, symbol, isin FROM companies`
-  );
+  const existingDb = await pool.query<{
+    id: number;
+    symbol: string;
+    isin: string;
+  }>(`SELECT id, symbol, isin FROM companies`);
   const dbIsins = new Set(existingDb.rows.map((r) => r.isin.toUpperCase()));
   const dbSymbols = new Set(existingDb.rows.map((r) => r.symbol.toUpperCase()));
 
   // Backfill bse_code & shares_outstanding/market_cap on existing companies where missing
-  const existingUpdates: Array<{ isin: string; bseCode: string; mktCap: number }> = [];
+  const existingUpdates: Array<{
+    isin: string;
+    bseCode: string;
+    mktCap: number;
+  }> = [];
   const toInsert: SeedCompany[] = [];
 
   for (const c of byIsin.values()) {
     if (dbIsins.has(c.isin) || dbSymbols.has(c.symbol)) {
       if (c.bseCode && c.bseMktCap > 0) {
-        existingUpdates.push({ isin: c.isin, bseCode: c.bseCode, mktCap: c.bseMktCap });
+        existingUpdates.push({
+          isin: c.isin,
+          bseCode: c.bseCode,
+          mktCap: c.bseMktCap,
+        });
       }
     } else {
       toInsert.push(c);
     }
   }
 
-  console.log(`Backfilling BSE code & Mktcap for ${existingUpdates.length} existing companies...`);
+  console.log(
+    `Backfilling BSE code & Mktcap for ${existingUpdates.length} existing companies...`,
+  );
   const BATCH = 250;
   for (let i = 0; i < existingUpdates.length; i += BATCH) {
     const batch = existingUpdates.slice(i, i + BATCH);
@@ -234,7 +346,11 @@ async function main(): Promise<void> {
            END
        FROM UNNEST($1::varchar[], $2::varchar[], $3::numeric[]) AS u(isin, bse_code, mkt_cap)
        WHERE c.isin = u.isin`,
-      [batch.map((b) => b.isin), batch.map((b) => b.bseCode), batch.map((b) => b.mktCap)]
+      [
+        batch.map((b) => b.isin),
+        batch.map((b) => b.bseCode),
+        batch.map((b) => b.mktCap),
+      ],
     );
   }
 
@@ -260,13 +376,27 @@ async function main(): Promise<void> {
     for (const r of batch) {
       const nTick = r.nseSymbol ? nseTickBySym.get(r.symbol) : undefined;
       const bTick = bseBhav.get(r.isin);
-      const close = Math.round(((nTick?.exactClose ?? bTick?.close ?? 0) || 0) * 100) / 100;
-      const high = Math.round(((nTick?.exactHigh ?? bTick?.high ?? close) || close) * 100) / 100;
-      const low = Math.round(((nTick?.exactLow ?? bTick?.low ?? close) || close) * 100) / 100;
+      const close =
+        Math.round(((nTick?.exactClose ?? bTick?.close ?? 0) || 0) * 100) / 100;
+      const high =
+        Math.round(
+          ((nTick?.exactHigh ?? bTick?.high ?? close) || close) * 100,
+        ) / 100;
+      const low =
+        Math.round(((nTick?.exactLow ?? bTick?.low ?? close) || close) * 100) /
+        100;
       const mktCap = Math.round((r.bseMktCap || 0) * 100) / 100;
-      const sharesCr = close > 0 && mktCap > 0 ? Math.round((mktCap / close) * 100) / 100 : 0;
-      const asOf = nTick?.tradeDate || bTick?.tradeDate || new Date().toISOString().slice(0, 10);
-      const source = nTick ? 'NSE_BHAVCOPY' : bTick ? 'BSE_BHAVCOPY' : 'BSE_SCRIP_MASTER';
+      const sharesCr =
+        close > 0 && mktCap > 0 ? Math.round((mktCap / close) * 100) / 100 : 0;
+      const asOf =
+        nTick?.tradeDate ||
+        bTick?.tradeDate ||
+        new Date().toISOString().slice(0, 10);
+      const source = nTick
+        ? "NSE_BHAVCOPY"
+        : bTick
+          ? "BSE_BHAVCOPY"
+          : "BSE_SCRIP_MASTER";
 
       symbols.push(r.symbol);
       names.push(r.name);
@@ -297,20 +427,39 @@ async function main(): Promise<void> {
          $13::varchar[], $14::date[]
        ) AS u(symbol, name, isin, nse_symbol, bse_code, sector, face_value, current_price, high_52w, low_52w, market_cap, shares_outstanding, data_source, as_of)
        ON CONFLICT DO NOTHING`,
-      [symbols, names, isins, nseSyms, bseCodes, sectors, faceValues, prices, highs, lows, mktCaps, shares, sources, asOfs]
+      [
+        symbols,
+        names,
+        isins,
+        nseSyms,
+        bseCodes,
+        sectors,
+        faceValues,
+        prices,
+        highs,
+        lows,
+        mktCaps,
+        shares,
+        sources,
+        asOfs,
+      ],
     );
     inserted += resIns.rowCount || 0;
   }
 
-  console.log(`Inserted ${inserted} new companies. Refreshing mv_company_ttm_ratios...`);
+  console.log(
+    `Inserted ${inserted} new companies. Refreshing mv_company_ttm_ratios...`,
+  );
   await refreshMaterializedView();
 
-  const totalRes = await pool.query<{ cnt: string }>(`SELECT COUNT(*)::text AS cnt FROM companies`);
+  const totalRes = await pool.query<{ cnt: string }>(
+    `SELECT COUNT(*)::text AS cnt FROM companies`,
+  );
   console.log(`Done! Total real companies in DB: ${totalRes.rows[0]?.cnt}`);
   await pool.end();
 }
 
 main().catch((e) => {
-  console.error('Fatal:', e);
+  console.error("Fatal:", e);
   process.exit(1);
 });

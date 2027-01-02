@@ -1,5 +1,5 @@
-import { fileURLToPath } from 'node:url';
-import { pool } from './pool.js';
+import { fileURLToPath } from "node:url";
+import { pool } from "./pool.js";
 
 export async function runV5Phase3Migration(): Promise<void> {
   await pool.query(`
@@ -72,11 +72,13 @@ export async function runV5Phase3Migration(): Promise<void> {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   runV5Phase3Migration()
     .then(() => {
-      console.log('[Migration V5]: Phase 3 market context tables applied successfully.');
+      console.log(
+        "[Migration V5]: Phase 3 market context tables applied successfully.",
+      );
       process.exit(0);
     })
     .catch((err) => {
-      console.error('[Migration V5 Error]:', err);
+      console.error("[Migration V5 Error]:", err);
       process.exit(1);
     });
 }

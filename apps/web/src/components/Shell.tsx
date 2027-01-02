@@ -1,91 +1,100 @@
-'use client';
+"use client";
 
-import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api';
-import { useAppSettings } from './Providers';
-import { FreshnessBadge, SearchBox } from './Primitives';
-import { ToolPickerModal, type ToolPickerTarget } from './ToolPickerModal';
+import { readBrowserToken } from "@/lib/browserSession";
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { useAppSettings } from "./Providers";
+import { FreshnessBadge, SearchBox } from "./Primitives";
+import { ToolPickerModal, type ToolPickerTarget } from "./ToolPickerModal";
 
 const MEGA_MENUS = [
   {
-    label: 'Screens',
+    label: "Screens",
     links: [
-      { label: 'Formula Screener', href: '/screens' },
-      { label: 'High-ROCE Compounders', href: '/screens/1' },
-      { label: 'Equities Directory', href: '/companies' },
-      { label: 'My Watchlist', href: '/watchlist' },
+      { label: "Formula Screener", href: "/screens" },
+      { label: "High-ROCE Compounders", href: "/screens/1" },
+      { label: "Equities Directory", href: "/companies" },
+      { label: "My Watchlist", href: "/watchlist" },
     ],
     featured: {
-      tag: 'Featured Screen',
-      title: 'High-ROCE Compounders',
-      desc: 'Filter 4,900+ Indian equities using AST-validated formulas and exact NUMERIC ratios.',
-      href: '/screens',
-      cta: 'Run a screen →',
+      tag: "Featured Screen",
+      title: "High-ROCE Compounders",
+      desc: "Filter 4,900+ Indian equities using AST-validated formulas and exact NUMERIC ratios.",
+      href: "/screens",
+      cta: "Run a screen →",
     },
   },
   {
-    label: 'Companies',
+    label: "Companies",
     links: [
-      { label: 'All Listed Equities (4,900+)', href: '/companies' },
-      { label: 'Peer Compare Basket', href: '/compare' },
-      { label: 'TCS Company Teardown', href: '/company/TCS' },
-      { label: 'ABB India Analysis', href: '/company/ABB' },
+      { label: "All Listed Equities (4,900+)", href: "/companies" },
+      { label: "Peer Compare Basket", href: "/compare" },
+      { label: "TCS Company Teardown", href: "/company/TCS" },
+      { label: "ABB India Analysis", href: "/company/ABB" },
     ],
     featured: {
-      tag: 'Featured Teardown',
-      title: 'Tata Consultancy Services (TCS)',
-      desc: 'XBRL quarterly & annual filings, TradingView EOD chart, and Reverse DCF.',
-      href: '/company/TCS',
-      cta: 'Inspect TCS →',
+      tag: "Featured Teardown",
+      title: "Tata Consultancy Services (TCS)",
+      desc: "XBRL quarterly & annual filings, TradingView EOD chart, and Reverse DCF.",
+      href: "/company/TCS",
+      cta: "Inspect TCS →",
     },
   },
   {
-    label: 'Forensics',
+    label: "Forensics",
     links: [
-      { label: 'Beneish M-Score Scorecard', toolHash: 'score', desc: 'Beneish 8-component M-Score, Altman Z, and Piotroski F-Score.' },
-      { label: 'Reverse DCF Sensitivity', toolHash: 'forensics', desc: 'See what 10-year growth rate the current share price implies.' },
-      { label: 'Case Files', href: '/#case-files' },
+      {
+        label: "Beneish M-Score Scorecard",
+        toolHash: "score",
+        desc: "Beneish 8-component M-Score, Altman Z, and Piotroski F-Score.",
+      },
+      {
+        label: "Reverse DCF Sensitivity",
+        toolHash: "forensics",
+        desc: "See what 10-year growth rate the current share price implies.",
+      },
+      { label: "Case Files", href: "/#case-files" },
     ],
     featured: {
-      tag: 'Case File',
-      title: 'Cash Flow vs. Reported Profit',
-      desc: 'Documented public filing divergence studies before restatements.',
-      href: '/#case-files',
-      cta: 'Read Case Files →',
+      tag: "Case File",
+      title: "Cash Flow vs. Reported Profit",
+      desc: "Documented public filing divergence studies before restatements.",
+      href: "/#case-files",
+      cta: "Read Case Files →",
     },
   },
   {
-    label: 'Markets',
+    label: "Markets",
     links: [
-      { label: 'Sectoral Heatmaps & Study', href: '/sectors' },
-      { label: 'Market & Company News', href: '/news' },
-      { label: 'Market dashboard', href: '/markets' },
-      { label: 'Data Freshness (/status)', href: '/status' },
+      { label: "Sectoral Heatmaps & Study", href: "/sectors" },
+      { label: "Market & Company News", href: "/news" },
+      { label: "Market dashboard", href: "/markets" },
+      { label: "Data Freshness (/status)", href: "/status" },
     ],
     featured: {
-      tag: 'Sector Intelligence',
-      title: '13 Canonical Sector Heatmaps',
-      desc: 'True outlier-filtered medians, market-cap share tiles, and deep sector constituent studies.',
-      href: '/sectors',
-      cta: 'Open heatmaps →',
+      tag: "Sector Intelligence",
+      title: "13 Canonical Sector Heatmaps",
+      desc: "True outlier-filtered medians, market-cap share tiles, and deep sector constituent studies.",
+      href: "/sectors",
+      cta: "Open heatmaps →",
     },
   },
   {
-    label: 'Learn',
+    label: "Learn",
     links: [
-      { label: 'Research Blog & Daily Mood', href: '/blog' },
-      { label: 'Community Forum', href: '/community' },
-      { label: 'How We Calculate', href: '/methodology' },
-      { label: 'Reading the Filings', href: '/learn' },
+      { label: "Research Blog & Daily Mood", href: "/blog" },
+      { label: "Community Forum", href: "/community" },
+      { label: "How We Calculate", href: "/methodology" },
+      { label: "Reading the Filings", href: "/learn" },
     ],
     featured: {
-      tag: 'Research & Mood',
-      title: '50+ Pictorial Playbooks & Daily Mood',
-      desc: 'Daily market breadth pulse plus sector, forensic, and valuation breakdowns.',
-      href: '/blog',
-      cta: 'Read articles →',
+      tag: "Research & Mood",
+      title: "50+ Pictorial Playbooks & Daily Mood",
+      desc: "Daily market breadth pulse plus sector, forensic, and valuation breakdowns.",
+      href: "/blog",
+      cta: "Read articles →",
     },
   },
 ];
@@ -96,23 +105,38 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [consentOpen, setConsentOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [toolPicker, setToolPicker] = useState<ToolPickerTarget | null>(null);
+  const cmdTriggerRef = useRef<HTMLElement | null>(null);
+  const wasCmdOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (cmdOpen && !wasCmdOpenRef.current) {
+      cmdTriggerRef.current = document.activeElement as HTMLElement | null;
+    } else if (!cmdOpen && wasCmdOpenRef.current) {
+      const target = cmdTriggerRef.current;
+      cmdTriggerRef.current = null;
+      if (target && typeof target.focus === "function") {
+        requestAnimationFrame(() => target.focus());
+      }
+    }
+    wasCmdOpenRef.current = cmdOpen;
+  }, [cmdOpen]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setCmdOpen((v) => !v);
-      } else if (e.key === 'Escape') {
+      } else if (e.key === "Escape") {
         setCmdOpen(false);
         setConsentOpen(false);
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   const { data: statusData } = useQuery({
-    queryKey: ['global-status'],
+    queryKey: ["global-status"],
     queryFn: api.getStatus,
   });
 
@@ -120,57 +144,40 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const syncAuth = () => {
       try {
-        setAuthToken(localStorage.getItem('indiscreener_token'));
+        setAuthToken(readBrowserToken());
       } catch {}
     };
     syncAuth();
-    window.addEventListener('indiscreener-auth-changed', syncAuth);
-    window.addEventListener('storage', syncAuth);
+    window.addEventListener("indiscreener-auth-changed", syncAuth);
+    window.addEventListener("storage", syncAuth);
     return () => {
-      window.removeEventListener('indiscreener-auth-changed', syncAuth);
-      window.removeEventListener('storage', syncAuth);
+      window.removeEventListener("indiscreener-auth-changed", syncAuth);
+      window.removeEventListener("storage", syncAuth);
     };
   }, []);
 
   const unreadQ = useQuery({
-    queryKey: ['header-unread-notifications', authToken],
+    queryKey: ["header-unread-notifications", authToken],
     enabled: Boolean(authToken),
     queryFn: async () => {
-      const r = await fetch('/api/v1/user/notifications', {
+      const r = await fetch("/api/v1/user/notifications", {
         headers: { Authorization: `Bearer ${authToken}` },
       });
       if (!r.ok) return 0;
-      const j = (await r.json()) as { notifications?: Array<{ is_read?: boolean }> };
+      const j = (await r.json()) as {
+        notifications?: Array<{ is_read?: boolean }>;
+      };
       return (j.notifications || []).filter((n) => !n.is_read).length;
     },
   });
   const unreadCount = unreadQ.data ?? 0;
 
-  const [marketOpenNow, setMarketOpenNow] = useState(false);
-  useEffect(() => {
-    const checkIst = () => {
-      try {
-        const parts = new Intl.DateTimeFormat('en-US', {
-          timeZone: 'Asia/Kolkata',
-          weekday: 'short',
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: false,
-        }).formatToParts(new Date());
-        const wd = parts.find((p) => p.type === 'weekday')?.value || '';
-        const h = Number(parts.find((p) => p.type === 'hour')?.value || '0');
-        const m = Number(parts.find((p) => p.type === 'minute')?.value || '0');
-        const mins = h * 60 + m;
-        setMarketOpenNow(wd !== 'Sat' && wd !== 'Sun' && mins >= 9 * 60 + 15 && mins <= 15 * 60 + 30);
-      } catch {}
-    };
-    checkIst();
-    const id = setInterval(checkIst, 60_000);
-    return () => clearInterval(id);
-  }, []);
-
-  const asOf = statusData?.data_as_of ?? statusData?.datasets?.price_history?.as_of ?? statusData?.datasets?.prices?.as_of ?? 'Unavailable';
-  const overall = statusData?.overall_status ?? 'UNKNOWN';
+  const asOf =
+    statusData?.data_as_of ??
+    statusData?.datasets?.price_history?.as_of ??
+    statusData?.datasets?.prices?.as_of ??
+    "Unavailable";
+  const overall = statusData?.overall_status ?? "UNKNOWN";
 
   return (
     <>
@@ -181,12 +188,58 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <header className="site-header">
         <div className="header-inner">
           <Link href="/" className="brand">
-            <svg className="brand-logo-svg" width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-              <rect x="2" y="2" width="28" height="28" rx="7" fill="rgba(45, 212, 191, 0.14)" stroke="#2DD4BF" strokeWidth="1.5" />
-              <rect className="brand-bar brand-bar-1" x="7" y="16" width="4" height="9" rx="1.5" fill="#99F6E4" />
-              <rect className="brand-bar brand-bar-2" x="14" y="11" width="4" height="14" rx="1.5" fill="#2DD4BF" />
-              <rect className="brand-bar brand-bar-3" x="21" y="7" width="4" height="18" rx="1.5" fill="#FFFFFF" />
-              <circle className="brand-pulse-dot" cx="23" cy="6.5" r="2.2" fill="#2DD4BF" />
+            <svg
+              className="brand-logo-svg"
+              width="28"
+              height="28"
+              viewBox="0 0 32 32"
+              fill="none"
+              aria-hidden="true"
+            >
+              <rect
+                x="2"
+                y="2"
+                width="28"
+                height="28"
+                rx="7"
+                fill="rgba(45, 212, 191, 0.14)"
+                stroke="#2DD4BF"
+                strokeWidth="1.5"
+              />
+              <rect
+                className="brand-bar brand-bar-1"
+                x="7"
+                y="16"
+                width="4"
+                height="9"
+                rx="1.5"
+                fill="#99F6E4"
+              />
+              <rect
+                className="brand-bar brand-bar-2"
+                x="14"
+                y="11"
+                width="4"
+                height="14"
+                rx="1.5"
+                fill="#2DD4BF"
+              />
+              <rect
+                className="brand-bar brand-bar-3"
+                x="21"
+                y="7"
+                width="4"
+                height="18"
+                rx="1.5"
+                fill="#FFFFFF"
+              />
+              <circle
+                className="brand-pulse-dot"
+                cx="23"
+                cy="6.5"
+                r="2.2"
+                fill="#2DD4BF"
+              />
             </svg>
             INDI<span>SCREENER</span>
             <span className="tag">NSE/BSE</span>
@@ -195,19 +248,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
               style={{
                 fontSize: 10,
                 fontWeight: 700,
-                padding: '2px 7px',
+                padding: "2px 7px",
                 borderRadius: 999,
-                background: marketOpenNow ? 'rgba(21, 128, 61, 0.25)' : 'rgba(148, 163, 184, 0.16)',
-                color: marketOpenNow ? '#86EFAC' : '#F1F5F9',
-                border: marketOpenNow ? '1px solid rgba(74, 222, 128, 0.45)' : '1px solid rgba(148, 163, 184, 0.28)',
+                background: "rgba(148, 163, 184, 0.16)",
+                color: "#F1F5F9",
+                border: "1px solid rgba(148, 163, 184, 0.28)",
               }}
             >
-              {marketOpenNow ? '● LIVE' : 'EOD'}
+              EOD
             </span>
           </Link>
 
           <nav aria-label="Primary navigation">
-            <ul className={`nav-list ${mobileOpen ? 'mobile-open' : ''}`}>
+            <ul className={`nav-list ${mobileOpen ? "mobile-open" : ""}`}>
               {MEGA_MENUS.map((menu) => (
                 <li key={menu.label} className="nav-item">
                   <button type="button" className="nav-trigger">
@@ -216,29 +269,37 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   <div className="mega-panel">
                     <div className="mega-links">
                       {menu.links.map((lnk) =>
-                        'toolHash' in lnk && lnk.toolHash ? (
+                        "toolHash" in lnk && lnk.toolHash ? (
                           <button
                             key={lnk.label}
                             type="button"
                             onClick={() => {
                               setMobileOpen(false);
-                              setToolPicker({ title: lnk.label, desc: lnk.desc, hash: lnk.toolHash });
+                              setToolPicker({
+                                title: lnk.label,
+                                desc: lnk.desc,
+                                hash: lnk.toolHash,
+                              });
                             }}
                             style={{
-                              background: 'none',
-                              border: 'none',
-                              padding: '6px 0',
-                              textAlign: 'left',
-                              cursor: 'pointer',
-                              color: 'inherit',
-                              font: 'inherit',
-                              width: '100%',
+                              background: "none",
+                              border: "none",
+                              padding: "6px 0",
+                              textAlign: "left",
+                              cursor: "pointer",
+                              color: "inherit",
+                              font: "inherit",
+                              width: "100%",
                             }}
                           >
                             {lnk.label}
                           </button>
                         ) : (
-                          <Link key={lnk.label} href={lnk.href!} onClick={() => setMobileOpen(false)}>
+                          <Link
+                            key={lnk.label}
+                            href={lnk.href!}
+                            onClick={() => setMobileOpen(false)}
+                          >
                             {lnk.label}
                           </Link>
                         ),
@@ -248,7 +309,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       <span className="tag">{menu.featured.tag}</span>
                       <h4>{menu.featured.title}</h4>
                       <p>{menu.featured.desc}</p>
-                      <Link href={menu.featured.href} onClick={() => setMobileOpen(false)}>
+                      <Link
+                        href={menu.featured.href}
+                        onClick={() => setMobileOpen(false)}
+                      >
                         {menu.featured.cta}
                       </Link>
                     </div>
@@ -256,9 +320,27 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </li>
               ))}
               <li className="mobile-drawer-actions">
-                <Link href="/watchlist" className="btn btn-sm" onClick={() => setMobileOpen(false)}>Watchlist</Link>
-                <Link href="/account" className="btn btn-sm" onClick={() => setMobileOpen(false)}>Account</Link>
-                <Link href="/login" className="btn btn-primary btn-sm" onClick={() => setMobileOpen(false)}>Sign In</Link>
+                <Link
+                  href="/watchlist"
+                  className="btn btn-sm"
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Watchlist
+                </Link>
+                <Link
+                  href="/account"
+                  className="btn btn-sm"
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Account
+                </Link>
+                <Link
+                  href="/login"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Sign In
+                </Link>
               </li>
             </ul>
           </nav>
@@ -267,14 +349,27 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link
               href="/watchlist"
               className="btn btn-sm header-action-desktop"
-              style={{ background: 'rgba(11,18,32,0.45)', color: '#E2E8F0', borderColor: 'rgba(255,255,255,0.22)', textDecoration: 'none' }}
+              style={{
+                background: "rgba(11,18,32,0.45)",
+                color: "#E2E8F0",
+                borderColor: "rgba(255,255,255,0.22)",
+                textDecoration: "none",
+              }}
             >
               Watchlist
             </Link>
             <Link
               href="/account"
               className="btn btn-sm header-action-desktop"
-              style={{ background: 'rgba(11,18,32,0.45)', color: '#E2E8F0', borderColor: 'rgba(255,255,255,0.22)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              style={{
+                background: "rgba(11,18,32,0.45)",
+                color: "#E2E8F0",
+                borderColor: "rgba(255,255,255,0.22)",
+                textDecoration: "none",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+              }}
             >
               Account
               {unreadCount > 0 && (
@@ -283,10 +378,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   style={{
                     fontSize: 10,
                     fontWeight: 700,
-                    padding: '1px 5px',
+                    padding: "1px 5px",
                     borderRadius: 999,
-                    background: '#2DD4BF',
-                    color: '#0B1220',
+                    background: "#2DD4BF",
+                    color: "#0B1220",
                   }}
                 >
                   {unreadCount}
@@ -296,14 +391,24 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link
               href="/login"
               className="btn btn-sm header-action-desktop"
-              style={{ background: '#FFFFFF', color: '#0F766E', borderColor: '#FFFFFF', textDecoration: 'none', fontWeight: 700 }}
+              style={{
+                background: "#FFFFFF",
+                color: "#0F766E",
+                borderColor: "#FFFFFF",
+                textDecoration: "none",
+                fontWeight: 700,
+              }}
             >
               Sign In
             </Link>
             <button
               type="button"
               className="btn btn-sm"
-              style={{ background: 'rgba(11,18,32,0.5)', color: '#E2E8F0', borderColor: 'rgba(255,255,255,0.28)' }}
+              style={{
+                background: "rgba(11,18,32,0.5)",
+                color: "#E2E8F0",
+                borderColor: "rgba(255,255,255,0.28)",
+              }}
               onClick={() => setCmdOpen(true)}
               aria-label="Open quick search (Ctrl+K)"
               title="Quick search (Ctrl+K)"
@@ -313,7 +418,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               className="btn btn-sm mobile-nav-btn"
-              style={{ background: 'rgba(11,18,32,0.5)', color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.3)' }}
+              style={{
+                background: "rgba(11,18,32,0.5)",
+                color: "#FFFFFF",
+                borderColor: "rgba(255,255,255,0.3)",
+              }}
               aria-label="Toggle navigation menu"
               aria-expanded={mobileOpen}
               onClick={() => setMobileOpen((v) => !v)}
@@ -335,22 +444,45 @@ export function Shell({ children }: { children: React.ReactNode }) {
           }}
         >
           <div className="cmd-modal card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <strong className="serif-title" style={{ fontSize: 18 }}>Quick Jump (Ctrl+K)</strong>
-              <button type="button" className="btn btn-sm" onClick={() => setCmdOpen(false)} aria-label="Close quick search">
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: 12,
+              }}
+            >
+              <strong className="serif-title" style={{ fontSize: 18 }}>
+                Quick Jump (Ctrl+K)
+              </strong>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setCmdOpen(false)}
+                aria-label="Close quick search"
+              >
                 Esc
               </button>
             </div>
             <SearchBox autoFocus onNavigate={() => setCmdOpen(false)} />
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+            <div
+              style={{
+                display: "flex",
+                gap: 6,
+                flexWrap: "wrap",
+                marginTop: 12,
+                paddingTop: 10,
+                borderTop: "1px solid var(--border)",
+              }}
+            >
               {[
-                { label: 'Formula Screener', href: '/screens' },
-                { label: 'All Companies', href: '/companies' },
-                { label: 'Sector Heatmaps', href: '/sectors' },
-                { label: 'Peer Compare', href: '/compare' },
-                { label: 'Market dashboard', href: '/markets' },
-                { label: 'Watchlist', href: '/watchlist' },
-                { label: 'Data Status', href: '/status' },
+                { label: "Formula Screener", href: "/screens" },
+                { label: "All Companies", href: "/companies" },
+                { label: "Sector Heatmaps", href: "/sectors" },
+                { label: "Peer Compare", href: "/compare" },
+                { label: "Market dashboard", href: "/markets" },
+                { label: "Watchlist", href: "/watchlist" },
+                { label: "Data Status", href: "/status" },
               ].map((q) => (
                 <Link
                   key={q.href}
@@ -377,8 +509,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <FreshnessBadge status={overall} asOf={asOf} />
           </div>
           <div className="utility-group">
-            <button type="button" className="utility-link" onClick={toggleGrouping}>
-              Grouping: {grouping === 'en-IN' ? 'IN' : 'INTL'}
+            <button
+              type="button"
+              className="utility-link"
+              onClick={toggleGrouping}
+            >
+              Grouping: {grouping === "en-IN" ? "IN" : "INTL"}
             </button>
             <Link className="utility-link" href="/design">
               Design system
@@ -386,11 +522,20 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link className="utility-link" href="/methodology">
               How we calculate
             </Link>
-            <button type="button" className="utility-link" onClick={() => setConsentOpen((v) => !v)}>
+            <button
+              type="button"
+              className="utility-link"
+              onClick={() => setConsentOpen((v) => !v)}
+            >
               Cookie &amp; DPDP preferences
             </button>
-            <button type="button" className="btn btn-sm utility-theme-btn" onClick={toggleTheme} aria-label="Toggle color theme">
-              {theme === 'dark' ? '☀️ Light' : '🌙 Dark'}
+            <button
+              type="button"
+              className="btn btn-sm utility-theme-btn"
+              onClick={toggleTheme}
+              aria-label="Toggle color theme"
+            >
+              {theme === "dark" ? "☀️ Light" : "🌙 Dark"}
             </button>
           </div>
         </div>
@@ -405,22 +550,56 @@ export function Shell({ children }: { children: React.ReactNode }) {
             }}
           >
             <div className="cmd-modal card" style={{ maxWidth: 540 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: 10,
+                }}
+              >
                 <strong className="serif-title" style={{ fontSize: 18 }}>
                   Cookie &amp; DPDP Act (2023) Preferences
                 </strong>
-                <button type="button" className="btn btn-sm" onClick={() => setConsentOpen(false)} aria-label="Close privacy preferences">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setConsentOpen(false)}
+                  aria-label="Close privacy preferences"
+                >
                   Esc
                 </button>
               </div>
-              <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
-                Indiscreener uses strictly essential local storage only for your color theme, number-grouping preference (IN/INTL), and local watchlist. Zero third-party ad trackers or analytics cookies are set.
+              <p
+                style={{
+                  margin: "0 0 14px",
+                  fontSize: 13,
+                  color: "var(--text-secondary)",
+                  lineHeight: 1.55,
+                }}
+              >
+                Browser storage retains the theme, number grouping, research and
+                audience preferences, recent companies, and the signed-in
+                session token. Guest watchlist symbols, research drafts and page
+                restore details use tab storage. Account profile and broker
+                quantities or costs are not written to browser storage. Private
+                browser caches are cleared at session changes.
               </p>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                <Link href="/legal" className="btn btn-sm" onClick={() => setConsentOpen(false)}>
+              <div
+                style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}
+              >
+                <Link
+                  href="/legal"
+                  className="btn btn-sm"
+                  onClick={() => setConsentOpen(false)}
+                >
                   Read DPDP Policy
                 </Link>
-                <button type="button" className="btn btn-primary btn-sm" onClick={() => setConsentOpen(false)}>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => setConsentOpen(false)}
+                >
                   Save &amp; Close
                 </button>
               </div>
@@ -429,11 +608,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
         )}
       </div>
 
-      <ToolPickerModal target={toolPicker} onClose={() => setToolPicker(null)} />
+      <ToolPickerModal
+        target={toolPicker}
+        onClose={() => setToolPicker(null)}
+      />
 
       <div className="sebi-banner-bottom">
         <div className="container">
-          <strong>SEBI Non-Advisory Disclosure:</strong> Algorithmic research terminal for informational purposes only; not investment advice under SEBI (Research Analysts) Regulations, 2014.
+          <strong>SEBI Non-Advisory Disclosure:</strong> Algorithmic research
+          terminal for informational purposes only; not investment advice under
+          SEBI (Research Analysts) Regulations, 2014.
         </div>
       </div>
 
@@ -466,16 +650,53 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/pricing">Plans &amp; Entitlements</Link>
             <Link href="/legal">Legal, DPDP &amp; SEBI Disclosure</Link>
             <a href="mailto:grievance@indiscreener.in">Grievance Contact</a>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
-              <a href="https://x.com/indiscreener" target="_blank" rel="noopener noreferrer" aria-label="Indiscreener on X (Twitter)">X / Twitter</a>
-              <a href="https://youtube.com/@indiscreener" target="_blank" rel="noopener noreferrer" aria-label="Indiscreener on YouTube">YouTube</a>
-              <a href="https://linkedin.com/company/indiscreener" target="_blank" rel="noopener noreferrer" aria-label="Indiscreener on LinkedIn">LinkedIn</a>
-              <a href="https://t.me/indiscreener" target="_blank" rel="noopener noreferrer" aria-label="Indiscreener on Telegram">Telegram</a>
+            <div
+              style={{
+                display: "flex",
+                gap: 10,
+                flexWrap: "wrap",
+                marginTop: 8,
+              }}
+            >
+              <a
+                href="https://x.com/indiscreener"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Indiscreener on X (Twitter)"
+              >
+                X / Twitter
+              </a>
+              <a
+                href="https://youtube.com/@indiscreener"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Indiscreener on YouTube"
+              >
+                YouTube
+              </a>
+              <a
+                href="https://linkedin.com/company/indiscreener"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Indiscreener on LinkedIn"
+              >
+                LinkedIn
+              </a>
+              <a
+                href="https://t.me/indiscreener"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Indiscreener on Telegram"
+              >
+                Telegram
+              </a>
             </div>
           </div>
         </div>
         <div className="footer-meta">
-          © 2026 Indiscreener. Educational analysis of public NSE and BSE end-of-day filings; not investment advice under SEBI (Research Analysts) Regulations, 2014.
+          © 2026 Indiscreener. Educational analysis of public NSE and BSE
+          end-of-day filings; not investment advice under SEBI (Research
+          Analysts) Regulations, 2014.
         </div>
       </footer>
     </>

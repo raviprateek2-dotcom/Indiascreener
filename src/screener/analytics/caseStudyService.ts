@@ -1,98 +1,44 @@
-import { z } from 'zod';
-import { buildCaseStudyAnalysis, type AnnualCaseStudyStatement } from './caseStudyAnalysis.js';
-import { pool } from '../db/pool.js';
-import { cache } from '../cache/redis.js';
-import { runV3CaseStudiesMigration } from '../db/migrate_v3_case_studies.js';
+import { z } from "zod";
+import {
+  buildCaseStudyAnalysis,
+  type AnnualCaseStudyStatement,
+} from "./caseStudyAnalysis.js";
+import { pool } from "../db/pool.js";
+import { cache } from "../cache/redis.js";
+import { runV3CaseStudiesMigration } from "../db/migrate_v3_case_studies.js";
+import {
+  AccountingBasisSchema,
+  CaseStudyContentSchema,
+  CompanyCaseStudyRecordSchema,
+  type CompanyArchetype,
+  type CaseStudyContent,
+  type CompanyCaseStudyRecord,
+} from "./caseStudyTypes.js";
 
-export const ArchetypeSchema = z.enum(['NON_FINANCIAL_OPERATING', 'FINANCIAL_LENDER']);
-export type CompanyArchetype = z.infer<typeof ArchetypeSchema>;
-
-export const AccountingBasisSchema = z.enum(['CONSOLIDATED', 'STANDALONE']);
-export const FiscalBasisSchema = z.enum(['FY', 'TTM', 'QTR', 'MULTI_YEAR']);
-
-export const CaseStudyMetricSchema = z.object({
-  label: z.string().min(1),
-  value: z.union([z.number(), z.string(), z.null()]),
-  unit: z.string().min(1),
-  asOfDate: z.string().nullable(),
-  accountingBasis: AccountingBasisSchema,
-  fiscalBasis: FiscalBasisSchema,
-  source: z.string().min(1),
-  tooltip: z.string().nullable().optional(),
-});
-export type CaseStudyMetric = z.infer<typeof CaseStudyMetricSchema>;
-
-const CaseStudyFigureSchema = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('flow'), title: z.string().min(1), note: z.string().min(1),
-    entries: z.array(z.object({ label: z.string().min(1), detail: z.string().min(1) })).min(2).max(8),
-  }),
-  z.object({
-    kind: z.literal('bars'), title: z.string().min(1), note: z.string().min(1),
-    unit: z.enum(['INR_CR', '%']),
-    entries: z.array(z.object({
-      label: z.string().min(1), value: z.number().finite().nonnegative(), detail: z.string().min(1).optional(),
-    })).min(2).max(8),
-  }),
-]);
-
-export type CaseStudyFigure = z.infer<typeof CaseStudyFigureSchema>;
-
-export const CaseStudyBlockSchema = z.object({
-  id: z.string().min(1),
-  title: z.string().min(1),
-  summary: z.string().min(1),
-  bullets: z.array(z.string().min(1)).min(1).max(6),
-  metrics: z.array(CaseStudyMetricSchema).min(1).max(6),
-  figures: z.array(CaseStudyFigureSchema).max(4).optional(),
-  sources: z.array(z.object({
-    title: z.string().min(1),
-    url: z.string().url().startsWith('https://'),
-  })).max(6).optional(),
-});
-
-export const CaseStudyContentSchema = z.object({
-  analysisVersion: z.literal(2).optional(),
-  briefingThrough: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  executiveSnapshot: z.array(CaseStudyMetricSchema).length(3),
-  blocks: z.object({
-    coreThesis: CaseStudyBlockSchema,
-    valueChain: CaseStudyBlockSchema,
-    unitEconomics: CaseStudyBlockSchema,
-    cashEngine: CaseStudyBlockSchema,
-    competitiveMoat: CaseStudyBlockSchema,
-    thesisBreakers: CaseStudyBlockSchema,
-  }),
-  disclaimer: z.string().min(1),
-});
-export type CaseStudyContent = z.infer<typeof CaseStudyContentSchema>;
-
-export const CompanyCaseStudyRecordSchema = z.object({
-  symbol: z.string().min(1),
-  companyName: z.string().min(1),
-  sector: z.string(),
-  industry: z.string(),
-  archetype: ArchetypeSchema,
-  status: z.enum(['DRAFT', 'PUBLISHED']),
-  asOfDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  accountingBasis: AccountingBasisSchema,
-  fiscalBasis: FiscalBasisSchema,
-  source: z.string().min(1),
-  content: CaseStudyContentSchema,
-  generatedAt: z.string(),
-  updatedAt: z.string(),
-});
-export type CompanyCaseStudyRecord = z.infer<typeof CompanyCaseStudyRecordSchema>;
+export {
+  CaseStudyContentSchema,
+  CompanyCaseStudyRecordSchema,
+  type CompanyArchetype,
+  type CaseStudyContent,
+  type CompanyCaseStudyRecord,
+};
 
 export const EDUCATIONAL_DISCLAIMER =
-  'Educational MBA-style business & financial case study derived from reported filings. Not investment advice or a buy/sell recommendation.';
+  "Educational MBA-style business & financial case study derived from reported filings. Not investment advice or a buy/sell recommendation.";
 
-export function detectCompanyArchetype(sector: string | null | undefined, industry: string | null | undefined): CompanyArchetype {
-  const hay = `${sector ?? ''} ${industry ?? ''}`.toLowerCase();
-  if (/\b(bank|banks|banking|nbfc|financial services|lender|housing finance|microfinance|insurance)\b/.test(hay)) {
-    return 'FINANCIAL_LENDER';
+export function detectCompanyArchetype(
+  sector: string | null | undefined,
+  industry: string | null | undefined,
+): CompanyArchetype {
+  const hay = `${sector ?? ""} ${industry ?? ""}`.toLowerCase();
+  if (
+    /\b(bank|banks|banking|nbfc|financial services|lender|housing finance|microfinance|insurance)\b/.test(
+      hay,
+    )
+  ) {
+    return "FINANCIAL_LENDER";
   }
-  return 'NON_FINANCIAL_OPERATING';
+  return "NON_FINANCIAL_OPERATING";
 }
 
 function caseStudyCacheKey(symbol: string): string {
@@ -102,11 +48,21 @@ function caseStudyCacheKey(symbol: string): string {
 export class CaseStudyService {
   static async getBySymbol(symbol: string): Promise<
     | { foundCompany: false; published: false; caseStudy: null }
-    | { foundCompany: true; published: false; caseStudy: null; symbol: string; companyName: string; archetype: CompanyArchetype; disclaimer: string }
+    | {
+        foundCompany: true;
+        published: false;
+        caseStudy: null;
+        symbol: string;
+        companyName: string;
+        archetype: CompanyArchetype;
+        disclaimer: string;
+      }
     | { foundCompany: true; published: true; caseStudy: CompanyCaseStudyRecord }
   > {
     const cleanSymbol = symbol.trim().toUpperCase();
-    const cached = await cache.get<CompanyCaseStudyRecord>(caseStudyCacheKey(cleanSymbol));
+    const cached = await cache.get<CompanyCaseStudyRecord>(
+      caseStudyCacheKey(cleanSymbol),
+    );
     if (cached) {
       return { foundCompany: true, published: true, caseStudy: cached };
     }
@@ -119,10 +75,10 @@ export class CaseStudyService {
         sector: string;
         industry: string;
         archetype: CompanyArchetype;
-        status: 'DRAFT' | 'PUBLISHED';
+        status: "DRAFT" | "PUBLISHED";
         as_of_date: string;
-        accounting_basis: 'CONSOLIDATED' | 'STANDALONE';
-        fiscal_basis: 'FY' | 'TTM' | 'QTR' | 'MULTI_YEAR';
+        accounting_basis: "CONSOLIDATED" | "STANDALONE";
+        fiscal_basis: "FY" | "TTM" | "QTR" | "MULTI_YEAR";
         source: string;
         content: unknown;
         generated_at: string;
@@ -138,8 +94,11 @@ export class CaseStudyService {
         [cleanSymbol],
       );
     } catch (err: unknown) {
-      const code = err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code) : '';
-      if (code === '42P01') {
+      const code =
+        err && typeof err === "object" && "code" in err
+          ? String((err as { code?: unknown }).code)
+          : "";
+      if (code === "42P01") {
         await runV3CaseStudiesMigration();
         return CaseStudyService.getBySymbol(cleanSymbol);
       }
@@ -150,7 +109,7 @@ export class CaseStudyService {
     if (!row) {
       return { foundCompany: false, published: false, caseStudy: null };
     }
-    if (!row.status || row.status !== 'PUBLISHED' || !row.content) {
+    if (!row.status || row.status !== "PUBLISHED" || !row.content) {
       return {
         foundCompany: true,
         published: false,
@@ -186,15 +145,15 @@ export class CaseStudyService {
     companyId: number;
     symbol: string;
     archetype: CompanyArchetype;
-    status?: 'DRAFT' | 'PUBLISHED';
+    status?: "DRAFT" | "PUBLISHED";
     asOfDate: string;
-    accountingBasis: 'CONSOLIDATED' | 'STANDALONE';
-    fiscalBasis: 'FY' | 'TTM' | 'QTR' | 'MULTI_YEAR';
+    accountingBasis: "CONSOLIDATED" | "STANDALONE";
+    fiscalBasis: "FY" | "TTM" | "QTR" | "MULTI_YEAR";
     source: string;
     content: CaseStudyContent;
   }): Promise<void> {
     const validatedContent = CaseStudyContentSchema.parse(input.content);
-    const status = input.status ?? 'PUBLISHED';
+    const status = input.status ?? "PUBLISHED";
     await pool.query(
       `INSERT INTO company_case_studies
         (company_id, symbol, archetype, status, as_of_date, accounting_basis, fiscal_basis, source, content, generated_at, updated_at)
@@ -240,10 +199,15 @@ export class CaseStudyService {
       [cleanSymbol],
     );
     const comp = compRes.rows[0];
-    if (!comp) throw new Error(`Company ${cleanSymbol} not found in companies table.`);
+    if (!comp)
+      throw new Error(`Company ${cleanSymbol} not found in companies table.`);
 
     const archetype = detectCompanyArchetype(comp.sector, comp.industry);
-    const annRes = await pool.query<AnnualCaseStudyStatement & { reporting_type: 'standalone' | 'consolidated' }>(
+    const annRes = await pool.query<
+      AnnualCaseStudyStatement & {
+        reporting_type: "standalone" | "consolidated";
+      }
+    >(
       `WITH preferred AS (
          SELECT LOWER(reporting_type) AS basis
          FROM financial_statements
@@ -261,8 +225,12 @@ export class CaseStudyService {
       [comp.id],
     );
     const latest = annRes.rows.at(-1);
-    if (!latest) throw new Error('No annual financial statements found for ' + comp.symbol + '.');
-    const accountingBasis: z.infer<typeof AccountingBasisSchema> = latest.reporting_type === 'standalone' ? 'STANDALONE' : 'CONSOLIDATED';
+    if (!latest)
+      throw new Error(
+        "No annual financial statements found for " + comp.symbol + ".",
+      );
+    const accountingBasis: z.infer<typeof AccountingBasisSchema> =
+      latest.reporting_type === "standalone" ? "STANDALONE" : "CONSOLIDATED";
     const { asOfDate, source, content } = buildCaseStudyAnalysis({
       company: comp,
       accountingBasis,
@@ -276,17 +244,23 @@ export class CaseStudyService {
       archetype,
       asOfDate,
       accountingBasis,
-      fiscalBasis: 'MULTI_YEAR' as const,
+      fiscalBasis: "MULTI_YEAR" as const,
       source,
       content: CaseStudyContentSchema.parse(content),
     };
   }
 
-  static async buildAndPublishFromDb(symbol: string): Promise<CompanyCaseStudyRecord> {
+  static async buildAndPublishFromDb(
+    symbol: string,
+  ): Promise<CompanyCaseStudyRecord> {
     const generated = await CaseStudyService.buildFromDb(symbol);
-    await CaseStudyService.upsertCaseStudy({ ...generated, status: 'PUBLISHED' });
+    await CaseStudyService.upsertCaseStudy({
+      ...generated,
+      status: "PUBLISHED",
+    });
     const saved = await CaseStudyService.getBySymbol(generated.symbol);
-    if (!saved.published) throw new Error('Case study failed post-upsert readback.');
+    if (!saved.published)
+      throw new Error("Case study failed post-upsert readback.");
     return saved.caseStudy;
   }
 }

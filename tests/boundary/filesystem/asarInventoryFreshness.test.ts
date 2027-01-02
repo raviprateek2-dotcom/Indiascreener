@@ -88,7 +88,7 @@ describe("ASAR path boundary", () => {
   );
 
   it.skipIf(process.platform === "win32")(
-    "preserves literal backslashes in POSIX ASAR filenames",
+    "rejects ASAR entries with nonportable backslash names without aliasing paths",
     async () => {
       const root = await createTestTempDirectory("rea-asar-backslash-");
       const source = join(root, "source");
@@ -99,13 +99,14 @@ describe("ASAR path boundary", () => {
       const reader = new AsarArtifactReader(archive);
 
       try {
-        const entries = [];
-        for await (const entry of reader.entries()) entries.push(entry);
-        const file = entries.find(({ path }) => path === "literal\\name.js");
-        if (!file) throw new Error("Expected literal-backslash ASAR entry");
-        expect((await buffer(await reader.open(file))).toString()).toBe(
-          CONTENT,
-        );
+        // The patched ASAR parser treats backslashes as invalid archive entry
+        // names, even on POSIX. Do not normalize, extract or bypass rejection.
+        await expect(
+          reader.entries()[Symbol.asyncIterator]().next(),
+        ).rejects.toMatchObject({
+          reason: "format",
+          message: expect.stringContaining("Malformed ASAR"),
+        });
       } finally {
         await reader.close();
       }

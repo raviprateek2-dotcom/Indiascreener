@@ -95,10 +95,20 @@
     "screener:migrate:down": "tsx src/screener/db/migrate.ts --down",
     "screener:migrate:v2": "tsx src/screener/db/migrate_v2.ts",
     "screener:migrate:v3": "tsx src/screener/db/migrate_v3_case_studies.ts",
+    "screener:verify-runtime-roles": "node --import tsx scripts/audit/check_screener_runtime_roles.ts",
+    "screener:migrate:v10": "tsx src/screener/db/migrate_v10_runtime_schema.ts",
+    "screener:migrate:v11": "tsx src/screener/db/migrate_v11_share_precision.ts",
+    "screener:migrate:v12": "tsx src/screener/db/migrate_v12_listing_evidence.ts",
+    "screener:migrate:v13": "tsx src/screener/db/migrate_v13_statement_versions.ts",
+    "screener:migrate:v14": "tsx src/screener/db/migrate_v14_account_email.ts",
+    "screener:migrate:v15": "tsx src/screener/db/migrate_v15_shareholding_evidence.ts",
+    "screener:migrate:v16": "node --import tsx src/screener/db/migrate_v16_filing_identity.ts",
+    "screener:migrate:v17": "node --import tsx src/screener/db/migrate_v17_digest_email_outbox.ts",
+    "screener:migrate:v18": "node --import tsx src/screener/db/migrate_v18_ratio_basis.ts",
+    "screener:share-backfill": "tsx src/screener/ingestion/shareLedgerBackfill.ts",
     "screener:case-studies:batch": "tsx src/screener/ingestion/caseStudyBatch.ts",
     "screener:seed": "tsx src/screener/db/seed.ts",
     "screener:seed:universe": "tsx src/screener/ingestion/fullUniverse.ts",
-    "screener:bhavcopy": "tsx src/screener/ingestion/bhavcopy.ts",
     "screener:sync": "tsx src/screener/ingestion/sync.ts",
     "screener:test": "node scripts/sync-screener-profiles.mjs --check && vitest run tests/screener",
     "screener:sync-profiles": "node scripts/sync-screener-profiles.mjs",
@@ -291,7 +301,7 @@
     "@babel/parser": "8.0.4",
     "@babel/types": "8.0.4",
     "@clack/prompts": "1.7.0",
-    "@electron/asar": "4.2.0",
+    "@electron/asar": "4.3.4",
     "@jridgewell/trace-mapping": "0.3.31",
     "@lydell/node-pty": "1.1.0",
     "@modelcontextprotocol/client": "2.3.1",
@@ -309,7 +319,7 @@
     "ajv-formats": "3.0.1",
     "canonicalize": "3.0.0",
     "cors": "^2.8.6",
-    "cross-spawn": "7.0.6",
+    "cross-spawn": "7.1.2",
     "decimal.js": "^10.6.0",
     "diff": "9.0.0",
     "dotenv": "^18.0.10",
@@ -319,28 +329,35 @@
     "ignore": "7.0.6",
     "incur": "0.6.1",
     "ioredis": "^6.1.0",
-    "isomorphic-git": "1.38.7",
+    "isomorphic-git": "1.46.0",
     "jose": "6.2.3",
     "jsonc-parser": "3.3.1",
     "jsonwebtoken": "^9.0.3",
     "lossless-json": "4.3.1",
-    "parse5": "8.0.1",
+    "parse5": "8.1.1",
     "pg": "^8.23.1",
     "pino": "10.4.0",
     "playwright-core": "1.58.2",
-    "plist": "5.0.0",
-    "semver": "7.8.5",
+    "plist": "5.2.2",
+    "semver": "7.8.6",
     "smol-toml": "1.9.0",
     "stream-chain": "4.2.6",
     "stream-json": "3.7.0",
     "write-file-atomic": "7.0.0",
-    "ws": "8.21.0",
+    "ws": "8.23.4",
     "yaml": "2.9.0",
-    "zod": "4.4.3"
+    "zod": "4.6.7"
   },
   "overrides": {
+    "@electron/asar": {
+      "glob": "15.0.14"
+    },
+    "vite": "8.3.7",
     "vitepress": {
-      "vite": "6.4.4"
+      "vite": "6.4.6"
+    },
+    "@vercel/cli-config": {
+      "zod": "4.6.7"
     }
   },
   "devDependencies": {

@@ -1,18 +1,21 @@
-import pg from 'pg';
-import { pool } from './pool.js';
+import pg from "pg";
+import { pool } from "./pool.js";
 
-const statementTimeout = parseInt(process.env.STATEMENT_TIMEOUT_MS || '3000', 10);
+const statementTimeout = parseInt(
+  process.env.STATEMENT_TIMEOUT_MS || "3000",
+  10,
+);
 
 function collectShardUrls(): string[] {
   const urls: string[] = [];
   if (process.env.PRICE_DB_URLS) {
-    for (const part of process.env.PRICE_DB_URLS.split(',')) {
+    for (const part of process.env.PRICE_DB_URLS.split(",")) {
       const trimmed = part.trim();
       if (trimmed) urls.push(trimmed);
     }
   }
   for (let i = 1; i <= 8; i++) {
-    const val = (process.env[`PRICE_DB_URL_${i}`] || '').trim();
+    const val = (process.env[`PRICE_DB_URL_${i}`] || "").trim();
     if (val && !urls.includes(val)) urls.push(val);
   }
   return urls;
@@ -28,7 +31,7 @@ const shardPools: pg.Pool[] = shardUrls.map((connectionString, idx) => {
     connectionTimeoutMillis: 5000,
     statement_timeout: statementTimeout,
   });
-  p.on('error', (err) => {
+  p.on("error", (err) => {
     console.error(`[Price Shard ${idx + 1} Pool Error]:`, err.message);
   });
   return p;

@@ -132,7 +132,12 @@ const TEST_PROJECTS = [
     include: ["tests/screener/**/*.test.ts"],
     pool: "threads" as const,
     maxWorkers: MAX_TEST_WORKERS,
-    isolate: false,
+    // These files mock shared DB/cache and provider modules. Reusing the
+    // module graph allows earlier fixtures to redirect later query assertions.
+    isolate: true,
+    // Stateful fixture tests share one database and cache per CI service.
+    // Other projects can run concurrently; screener files must remain serial.
+    fileParallelism: false,
   },
   {
     name: "evaluation",

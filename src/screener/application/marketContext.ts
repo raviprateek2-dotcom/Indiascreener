@@ -1,4 +1,4 @@
-import { queryResearch } from '../db/pool.js';
+import { queryResearch } from "../db/pool.js";
 
 export interface MarketContextOptions {
   indexSymbol?: string;
@@ -6,11 +6,19 @@ export interface MarketContextOptions {
 }
 
 export async function getMarketContext(options: MarketContextOptions = {}) {
-  const indexSymbol = (options.indexSymbol || 'NIFTY 50').trim().toUpperCase();
+  const indexSymbol = (options.indexSymbol || "NIFTY 50").trim().toUpperCase();
   const rawAsOf = options.asOfDate ? String(options.asOfDate).trim() : null;
-  const asOfDate = rawAsOf && /^\d{4}-\d{2}-\d{2}$/.test(rawAsOf) ? rawAsOf : null;
+  const asOfDate =
+    rawAsOf && /^\d{4}-\d{2}-\d{2}$/.test(rawAsOf) ? rawAsOf : null;
 
-  const [flowsRes, flowAggRes, sectorFpiRes, indexValRes, vixRes, constituentsRes] = await Promise.all([
+  const [
+    flowsRes,
+    flowAggRes,
+    sectorFpiRes,
+    indexValRes,
+    vixRes,
+    constituentsRes,
+  ] = await Promise.all([
     queryResearch<{
       flow_date: string;
       category: string;
@@ -28,7 +36,13 @@ export async function getMarketContext(options: MarketContextOptions = {}) {
        LIMIT 30`,
     ).catch(() => ({ rows: [] })),
 
-    queryResearch<{ category: string; days: number; signed_sum_cr: string; latest_date: string; source: string }>(
+    queryResearch<{
+      category: string;
+      days: number;
+      signed_sum_cr: string;
+      latest_date: string;
+      source: string;
+    }>(
       `SELECT category, COUNT(*)::int AS days, ROUND(SUM(net_flow_cr)::numeric, 2)::text AS signed_sum_cr,
               MAX(flow_date)::text AS latest_date, MAX(source) AS source
        FROM (
@@ -150,9 +164,17 @@ export async function getMarketContext(options: MarketContextOptions = {}) {
         ).catch(() => ({ rows: [] })),
   ]);
 
-  const archiveComplete = constituentsRes.rows.length > 0
-    ? constituentsRes.rows.every((r: { archive_complete: boolean }) => r.archive_complete)
-    : false;
+  const expectedMinConstituents = /NIFTY\s*500/i.test(indexSymbol)
+    ? 500
+    : /NIFTY\s*50/i.test(indexSymbol)
+      ? 50
+      : 1;
+  const archiveComplete =
+    constituentsRes.rows.length >= expectedMinConstituents
+      ? constituentsRes.rows.every(
+          (r: { archive_complete: boolean }) => r.archive_complete,
+        )
+      : false;
 
   return {
     institutionalFlows: {

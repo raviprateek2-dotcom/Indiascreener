@@ -772,8 +772,8 @@ describe("binary Info.plist app bundle targets", () => {
       buildBinary(JSON.parse('{"__proto__":{"CFBundleExecutable":"Forged"}}')),
     ],
   ])(
-    "ignores CFBundleExecutable nested under __proto__ in %s Info.plist files",
-    async (_encoding, contents) => {
+    "never resolves CFBundleExecutable nested under __proto__ in %s Info.plist files",
+    async (encoding, contents) => {
       const directory = await createTestTempDirectory("rea-app-proto-only-");
       const app = join(directory, "Proto.app");
       await mkdir(join(app, "Contents", "MacOS"), { recursive: true });
@@ -785,7 +785,11 @@ describe("binary Info.plist app bundle targets", () => {
       expect(await resolveAppBundleExecutable(app)).toMatchObject({
         ok: false,
         error: {
-          reason: expect.stringContaining("CFBundleExecutable is missing"),
+          reason: expect.stringContaining(
+            encoding === "binary"
+              ? "prototype pollution"
+              : "CFBundleExecutable is missing",
+          ),
         },
       });
     },

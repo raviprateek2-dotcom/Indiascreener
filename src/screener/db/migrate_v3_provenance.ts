@@ -1,8 +1,10 @@
-import { fileURLToPath } from 'url';
-import { pool } from './pool.js';
+import { fileURLToPath } from "url";
+import { pool } from "./pool.js";
 
 export async function runV3ProvenanceMigration(): Promise<void> {
-  console.log('[Migration V3]: Applying provenance, freshness, and ingestion audit schema...');
+  console.log(
+    "[Migration V3]: Applying provenance, freshness, and ingestion audit schema...",
+  );
 
   await pool.query(`
     -- 1. Provenance columns on core market/filings tables
@@ -48,14 +50,16 @@ export async function runV3ProvenanceMigration(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_ingestion_runs_date_stage ON ingestion_runs(run_date DESC, stage);
   `);
 
-  console.log('[Migration V3]: Provenance & freshness schema applied successfully.');
+  console.log(
+    "[Migration V3]: Provenance & freshness schema applied successfully.",
+  );
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   runV3ProvenanceMigration()
     .then(() => process.exit(0))
     .catch((err) => {
-      console.error('[Migration V3 Error]:', err);
+      console.error("[Migration V3 Error]:", err);
       process.exit(1);
     });
 }

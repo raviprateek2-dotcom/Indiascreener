@@ -84,3 +84,6 @@ data/raw/
 data/staging/
 
 audit/raw/
+
+# TypeScript incremental compiler cache (generated locally)
+*.tsbuildinfo

@@ -1,7 +1,7 @@
-import { pool } from './pool.js';
+import { pool } from "./pool.js";
 
 export async function runV2Migration(): Promise<void> {
-  console.log('[Migration V2]: Running V2 schema migrations...');
+  console.log("[Migration V2]: Running V2 schema migrations...");
 
   await pool.query(`
     -- 1. Extend Companies Table
@@ -97,14 +97,18 @@ export async function runV2Migration(): Promise<void> {
     );
   `);
 
-  console.log('[Migration V2]: Successfully migrated database schema to V2!');
+  console.log("[Migration V2]: Successfully migrated database schema to V2!");
 }
 
-if (process.argv[1] && (process.argv[1].endsWith('migrate_v2.ts') || process.argv[1].endsWith('migrate_v2.js'))) {
+if (
+  process.argv[1] &&
+  (process.argv[1].endsWith("migrate_v2.ts") ||
+    process.argv[1].endsWith("migrate_v2.js"))
+) {
   runV2Migration()
     .then(() => process.exit(0))
     .catch((err) => {
-      console.error('[Migration V2 Error]:', err);
+      console.error("[Migration V2 Error]:", err);
       process.exit(1);
     });
 }

@@ -144,13 +144,18 @@ class CacheService {
     await this.invalidateCompanies([symbolOrId]);
   }
 
-  async invalidateCompanies(symbols: Array<string | number>): Promise<void> {
+  async invalidateCompanies(
+    symbols: Array<string | number>,
+    options: { required?: boolean } = {},
+  ): Promise<void> {
     const keys = [...new Set(symbols.flatMap(companyCacheKeys))];
     if (!keys.length) return;
     if (!this.isConnected || !this.client) {
       console.warn("[screener cache] Company invalidation unavailable", {
         keys: keys.length,
       });
+      if (options.required)
+        throw new Error("Company cache invalidation unavailable");
       return;
     }
     try {
@@ -164,6 +169,8 @@ class CacheService {
         "[screener cache] Company invalidation incomplete; affected entries expire by TTL",
         { keys: keys.length },
       );
+      if (options.required)
+        throw new Error("Company cache invalidation incomplete");
     }
   }
 

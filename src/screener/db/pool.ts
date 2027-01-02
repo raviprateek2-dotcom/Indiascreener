@@ -94,28 +94,22 @@ function getMaintenancePool(): pg.Pool {
   return maintenancePool;
 }
 
-export async function refreshMaterializedView(): Promise<void> {
-  // Publication/seed refreshes operate over the full universe, not a single
-  // interactive request. Scope a separate bounded budget to this transaction
-  // so the API pool retains its normal 3s query budget on release.
-  const timeout = Number(
-    process.env.MATERIALIZED_VIEW_REFRESH_TIMEOUT_MS ?? "60000",
-  );
-  if (!Number.isInteger(timeout) || timeout < 1000 || timeout > 300000) {
-    throw new Error(
-      "MATERIALIZED_VIEW_REFRESH_TIMEOUT_MS must be an integer between 1000 and 300000",
-    );
-  }
+export async function queryMaintenance<
+  T extends pg.QueryResultRow = Record<string, unknown>,
+>(text: string, params: unknown[] = []): Promise<pg.QueryResult<T>> {
+  return getMaintenancePool().query<T>(text, params);
+}
+
+export async function withMaintenanceTransaction<T>(
+  work: (client: pg.PoolClient) => Promise<T>,
+): Promise<T> {
   const client = await getMaintenancePool().connect();
   let broken = false;
   try {
     await client.query("BEGIN");
-    await client.query("SELECT set_config($1, $2, true)", [
-      "statement_timeout",
-      `${timeout}ms`,
-    ]);
-    await client.query("SELECT public.refresh_company_ttm_ratios()");
+    const result = await work(client);
     await client.query("COMMIT");
+    return result;
   } catch (error) {
     try {
       await client.query("ROLLBACK");
@@ -126,6 +120,38 @@ export async function refreshMaterializedView(): Promise<void> {
   } finally {
     client.release(broken);
   }
+}
+
+function refreshTimeout(): number {
+  const timeout = Number(
+    process.env.MATERIALIZED_VIEW_REFRESH_TIMEOUT_MS ?? "60000",
+  );
+  if (!Number.isInteger(timeout) || timeout < 1000 || timeout > 300000) {
+    throw new Error(
+      "MATERIALIZED_VIEW_REFRESH_TIMEOUT_MS must be an integer between 1000 and 300000",
+    );
+  }
+  return timeout;
+}
+
+// The caller may include this refresh in the same transaction as publication.
+// Scope the longer statement budget locally, never to the interactive pool.
+export async function refreshMaterializedViewInTransaction(
+  client: pg.PoolClient,
+  timeout = refreshTimeout(),
+): Promise<void> {
+  await client.query("SELECT set_config($1, $2, true)", [
+    "statement_timeout",
+    `${timeout}ms`,
+  ]);
+  await client.query("SELECT public.refresh_company_ttm_ratios()");
+}
+
+export async function refreshMaterializedView(): Promise<void> {
+  const timeout = refreshTimeout();
+  await withMaintenanceTransaction((client) =>
+    refreshMaterializedViewInTransaction(client, timeout),
+  );
 }
 
 export async function checkDatabaseHealth(): Promise<boolean> {

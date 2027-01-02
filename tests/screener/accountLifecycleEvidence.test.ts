@@ -13,9 +13,16 @@ import {
 async function useServer(run: (base: string) => Promise<void>) {
   const db = new URL(process.env.DATABASE_URL ?? "");
   if (
-    db.hostname !== "127.0.0.1" ||
-    db.port !== "5433" ||
-    db.pathname !== "/rhea_screener"
+    process.env.NODE_ENV !== "test" ||
+    db.pathname !== "/rhea_screener" ||
+    !(
+      (db.hostname === "127.0.0.1" && db.port === "5433") ||
+      (process.env.GITHUB_ACTIONS === "true" &&
+        process.env.CI === "true" &&
+        db.hostname === "localhost" &&
+        db.port === "5432" &&
+        db.username === "sportify_user")
+    )
   )
     throw new Error("Disposable database required");
   const server = await new Promise<http.Server>((resolve) => {

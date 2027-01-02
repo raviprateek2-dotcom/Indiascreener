@@ -3,7 +3,8 @@ import type { Request, Response } from "express";
 import crypto from "crypto";
 import { pool } from "../../db/pool.js";
 import { deleteUserResearchThreads } from "../../application/researchChat.js";
-import { logAuditEvent } from "../middleware.js";
+import { getJwtSecret, logAuditEvent } from "../middleware.js";
+import { cache } from "../../cache/redis.js";
 
 export const dpdpRouter = Router();
 
@@ -113,30 +114,115 @@ dpdpRouter.get("/export-data", async (req: Request, res: Response) => {
  * Allows the Data Principal to delete their account and personal information.
  */
 dpdpRouter.post("/delete-account", async (req: Request, res: Response) => {
+  res.set("Cache-Control", "no-store");
   const userId = req.user?.id;
-  if (!userId) {
+  if (!userId || req.authMethod !== "session") {
     return res.status(401).json({
-      error: "Authentication required to exercise DPDP erasure right.",
+      error: "A signed-in account session is required to request erasure.",
     });
   }
 
-  await deleteUserResearchThreads(userId);
-  await logAuditEvent(
-    userId,
-    "DPDP_ACCOUNT_ERASURE_INITIATED",
-    "user",
-    userId.toString(),
-    req,
-  );
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const account = (
+      await client.query<{ email: string }>(
+        "SELECT email FROM users WHERE id=$1 FOR UPDATE",
+        [userId],
+      )
+    ).rows[0];
+    if (!account) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Account no longer exists." });
+    }
 
-  // Cascades and deletes watchlists, saved screens, alerts
-  await pool.query(`DELETE FROM users WHERE id = $1`, [userId]);
+    // Fail closed before deleting the account if the known active cache
+    // stores cannot acknowledge their cleanup. Retrying is safe; the
+    // relational account is not removed on a cache failure.
+    const resetTarget = crypto
+      .createHash("sha256")
+      .update(account.email)
+      .digest("hex");
+    const emailTarget = crypto
+      .createHmac("sha256", getJwtSecret())
+      .update(JSON.stringify(["account-email", userId, account.email]))
+      .digest("hex");
+    try {
+      await deleteUserResearchThreads(userId, true);
+      await cache.deleteByPrefix(`search-ai:quota:{user:${userId}}:`, true);
+      await cache.deleteByPrefix(`mcp:quota:{user:${userId}}:`, true);
+      await cache.deleteVerificationCode("reset", resetTarget, true);
+      await cache.deleteVerificationCode("account-email", emailTarget, true);
+    } catch {
+      await client.query("ROLLBACK");
+      return res.status(503).json({
+        error:
+          "Account not deleted; active cache cleanup was incomplete. Retry the request.",
+        accountDeleted: false,
+      });
+    }
 
-  return res.json({
-    success: true,
-    message:
-      "Your personal data and account have been permanently erased in compliance with DPDP Act, 2023.",
-  });
+    // Audit evidence is a separate, intentionally retained store. Avoid
+    // putting the email or IP into the erasure event itself.
+    await client.query(
+      `INSERT INTO audit_logs(user_id,action,resource_type,resource_id,metadata)
+       VALUES ($1,'DPDP_ACTIVE_ACCOUNT_DELETED','user',$2,$3::jsonb)`,
+      [
+        userId,
+        String(userId),
+        JSON.stringify({
+          scope: "active_account_and_cascading_records",
+          externalErasureVerified: false,
+        }),
+      ],
+    );
+    // The public newsletter table has no user foreign key. Remove exactly
+    // the account email; never touch unrelated subscription rows.
+    await client.query("DELETE FROM digest_subscribers WHERE email=$1", [
+      account.email,
+    ]);
+    const deleted = await client.query(
+      "DELETE FROM users WHERE id=$1 RETURNING id",
+      [userId],
+    );
+    if (deleted.rowCount !== 1)
+      throw new Error("Account deletion not confirmed");
+    await client.query("COMMIT");
+
+    return res.json({
+      success: true,
+      accountDeleted: true,
+      erasureStatus: "ACTIVE_ACCOUNT_DELETED",
+      fullErasureVerified: false,
+      scope: {
+        deleted: [
+          "active account",
+          "account-linked relational records",
+          "matching local digest subscription",
+          "current instance research memory",
+          "known shared research and account quota caches",
+          "account verification and reset codes",
+        ],
+        retainedOrUnverified: [
+          "security, audit and billing evidence",
+          "emails already delivered",
+          "other instance memory and in-flight requests",
+          "external processors and provider records",
+          "backups and restore copies",
+        ],
+      },
+      message:
+        "Your active account and linked data were deleted. Audit or billing evidence and other unverified processor, backup and in-flight copies are not certified erased.",
+    });
+  } catch {
+    await client.query("ROLLBACK").catch(() => {});
+    return res.status(500).json({
+      error:
+        "Could not confirm deletion of the active account. No complete erasure is claimed.",
+    });
+  } finally {
+    client.release();
+  }
 });
 
 dpdpRouter.get("/notifications", async (req: Request, res: Response) => {

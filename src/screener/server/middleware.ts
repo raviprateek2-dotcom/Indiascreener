@@ -218,7 +218,17 @@ export async function authMiddleware(
     ) {
       return next();
     }
-    req.user = { id: decoded.id, email: decoded.email, tier: decoded.tier };
+    // A signed JWT proves issuance, not current account existence or entitlement.
+    // Read the authoritative row on every authenticated request; deleting an
+    // account or changing tier must invalidate the stale token's claims.
+    if (!Number.isSafeInteger(decoded.id) || decoded.id <= 0) return next();
+    const current = await pool.query<AuthenticatedUser>(
+      "SELECT id,email,tier FROM users WHERE id=$1",
+      [decoded.id],
+    );
+    const account = current.rows[0];
+    if (!account) return next();
+    req.user = account;
     req.authMethod = "session";
   } catch {
     // Invalid, expired, or unverifiable token — proceed unauthenticated (fail closed)

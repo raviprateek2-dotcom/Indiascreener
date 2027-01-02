@@ -442,20 +442,27 @@ class CacheService {
   async deleteVerificationCode(
     namespace: "account-email" | "reset",
     targetHash: string,
+    required = false,
   ): Promise<void> {
     const key = `auth:${namespace}:${targetHash}`;
     this.memVerificationCodes.delete(key);
+    if (required && (!this.isConnected || !this.client))
+      throw new Error("Verification storage unavailable");
     if (this.isConnected && this.client) {
       try {
         await this.client.del(key);
       } catch {
-        // Best effort cleanup
+        if (required)
+          throw new Error("Verification storage cleanup incomplete");
       }
     }
   }
 
-  async deleteByPrefix(prefix: string): Promise<void> {
-    if (!this.isConnected || !this.client) return;
+  async deleteByPrefix(prefix: string, required = false): Promise<void> {
+    if (!this.isConnected || !this.client) {
+      if (required) throw new Error("Account cache cleanup unavailable");
+      return;
+    }
     let cursor = "0";
     do {
       const [nextCursor, keys] = await this.client.scan(

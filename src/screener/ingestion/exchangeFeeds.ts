@@ -350,16 +350,30 @@ export async function upsertNseXbrlFiling(
     !["Standalone", "Consolidated"].includes(chosen.consolidated ?? "")
   )
     return { periodEnd, updatedCount: 0 };
-  const ctx = facts.context(periodEnd, "quarter", "RevenueFromOperations");
-  // No fallback to a context of unknown duration or date.
-  if (!ctx) return { periodEnd, updatedCount: 0 };
+  const calendar = facts.fiscalCalendar(periodEnd);
+  // No inferred March calendar, annual label, or rolling period fallback.
+  if (!calendar) return { periodEnd, updatedCount: 0 };
+  const ctx = facts.context(
+    periodEnd,
+    "quarter",
+    "RevenueFromOperations",
+    undefined,
+    calendar.start,
+  );
+  const annualContext =
+    calendar.fullYear && calendar.end === periodEnd
+      ? facts.context(
+          periodEnd,
+          "annual",
+          "RevenueFromOperations",
+          calendar.start,
+        )
+      : null;
+  if (!ctx && !annualContext) return { periodEnd, updatedCount: 0 };
 
   const toCr = (v: ExactDecimal | null) =>
     v?.divOrNull(1e7)?.round(2).toNumber() ?? null;
-  const dt = new Date(periodEnd + "T00:00:00Z");
-  const month = dt.getUTCMonth() + 1;
-  const yr = dt.getUTCFullYear();
-  const fiscalYear = month <= 3 ? yr : yr + 1;
+  const fiscalYear = calendar.year;
   const qParts = (chosen.qe_Date || "").trim().split("-");
   const periodName =
     qParts.length === 3
@@ -424,10 +438,11 @@ export async function upsertNseXbrlFiling(
     };
   };
 
-  const q = extractPnL(ctx);
-  if (!q) return { periodEnd, updatedCount: 0 };
-  await pool.query(
-    `INSERT INTO financial_statements (
+  let updatedCount = 0;
+  const q = ctx ? extractPnL(ctx) : null;
+  if (q) {
+    await pool.query(
+      `INSERT INTO financial_statements (
        company_id, statement_type, reporting_type, fiscal_year, period_end, period_name,
        sales, expenses, employee_cost, operating_profit, opm_percent, other_income,
        interest, depreciation, profit_before_tax, tax_amount, tax_percent, net_profit, eps,
@@ -435,6 +450,7 @@ export async function upsertNseXbrlFiling(
      )
      VALUES ($1, 'quarterly', $2, $3, $4::date, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 'NSE_XBRL', FALSE)
      ON CONFLICT (company_id, statement_type, reporting_type, period_end) DO UPDATE SET
+       fiscal_year = EXCLUDED.fiscal_year, period_name = EXCLUDED.period_name,
        sales = EXCLUDED.sales, expenses = EXCLUDED.expenses, employee_cost = EXCLUDED.employee_cost,
        operating_profit = EXCLUDED.operating_profit, opm_percent = EXCLUDED.opm_percent,
        other_income = EXCLUDED.other_income, interest = EXCLUDED.interest, depreciation = EXCLUDED.depreciation,
@@ -449,38 +465,34 @@ export async function upsertNseXbrlFiling(
          OR financial_statements.eps IS DISTINCT FROM EXCLUDED.eps
        ),
        updated_at = CURRENT_TIMESTAMP`,
-    [
-      companyId,
-      reportingType,
-      fiscalYear,
-      periodEnd,
-      periodName,
-      q.sales,
-      q.opExpenses,
-      q.employeeCost,
-      q.operatingProfit,
-      q.opmPercent,
-      q.otherIncome,
-      q.interest,
-      q.depreciation,
-      q.pbt,
-      q.tax,
-      q.taxPercent,
-      q.netProfit,
-      q.eps,
-    ],
-  );
+      [
+        companyId,
+        reportingType,
+        fiscalYear,
+        periodEnd,
+        periodName,
+        q.sales,
+        q.opExpenses,
+        q.employeeCost,
+        q.operatingProfit,
+        q.opmPercent,
+        q.otherIncome,
+        q.interest,
+        q.depreciation,
+        q.pbt,
+        q.tax,
+        q.taxPercent,
+        q.netProfit,
+        q.eps,
+      ],
+    );
 
-  let updatedCount = 1;
+    updatedCount++;
+  }
 
-  // Require an explicitly verified full-year duration and an independently filed balance-sheet instant.
-  const annualContext = facts.context(
-    periodEnd,
-    "annual",
-    "RevenueFromOperations",
-  );
+  // Full-year issuer calendar and an exact matching duration, not month labels.
   const ann = annualContext ? extractPnL(annualContext) : null;
-  if (periodEnd.endsWith("-03-31") && annualContext && ann) {
+  if (annualContext && ann) {
     const instant = facts.context(periodEnd, "instant", "Assets");
     const bs = (tag: string) =>
       instant ? toCr(facts.fact(tag, instant)) : null;
@@ -517,7 +529,8 @@ export async function upsertNseXbrlFiling(
        VALUES ($1, 'annual', $2, $3, $4::date, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
                $19, $20, $21, $22, $23, $24, $25, $26, 'NSE_XBRL', FALSE)
        ON CONFLICT (company_id, statement_type, reporting_type, period_end) DO UPDATE SET
-         sales = EXCLUDED.sales, expenses = EXCLUDED.expenses, employee_cost = EXCLUDED.employee_cost,
+         fiscal_year = EXCLUDED.fiscal_year, period_name = EXCLUDED.period_name,
+       sales = EXCLUDED.sales, expenses = EXCLUDED.expenses, employee_cost = EXCLUDED.employee_cost,
          operating_profit = EXCLUDED.operating_profit, opm_percent = EXCLUDED.opm_percent,
          other_income = EXCLUDED.other_income, interest = EXCLUDED.interest, depreciation = EXCLUDED.depreciation,
          profit_before_tax = EXCLUDED.profit_before_tax, tax_amount = EXCLUDED.tax_amount,
@@ -559,12 +572,11 @@ export async function upsertNseXbrlFiling(
     }
   }
 
+  if (!updatedCount) return { periodEnd, updatedCount };
   // Both exchange paths use the same V16 database-enforced filing identity.
   const docUrl = chosen.xbrl?.trim();
   if (docUrl && !docUrl.endsWith("/-")) {
-    const category = periodEnd.endsWith("-03-31")
-      ? "ANNUAL_REPORT"
-      : "ANNOUNCEMENT";
+    const category = annualContext && ann ? "ANNUAL_REPORT" : "ANNOUNCEMENT";
     const title = `NSE Integrated Filing - Financials (${periodName})`;
     await insertExchangeFiling({
       companyId,

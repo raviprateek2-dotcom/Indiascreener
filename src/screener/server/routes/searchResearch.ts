@@ -16,6 +16,7 @@ import {
   AskResearchInput,
   getResearchThread,
   runConversationalResearch,
+  saveActiveResearchThread,
 } from "../../application/researchChat.js";
 import { logStructuredJson } from "../middleware.js";
 import {
@@ -352,6 +353,7 @@ searchResearchRouter.post("/ask", async (req, res) => {
         abortController.signal,
         fetch,
         modelMeta,
+        saveActiveResearchThread,
       );
       let refundStatus: "CONFIRMED" | "UNCONFIRMED" | "NOT_REQUIRED" =
         "NOT_REQUIRED";

@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Card, EmptyState, PageHeroBand, Tag } from "@/components/Primitives";
 
 import {
@@ -32,7 +31,6 @@ interface AiUsageSummary {
 }
 
 export default function AccountPage() {
-  const router = useRouter();
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<{
     email?: string;
@@ -217,10 +215,22 @@ export default function AccountPage() {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (r.ok) {
-      if (readBrowserToken() === token) replaceBrowserSession(null);
-      router.push("/");
+      if (readBrowserToken() !== token) return;
+      replaceBrowserSession(null);
+      // Do not imply all downstream/backup copies were erased. Show a
+      // scoped receipt before navigating away.
+      setToken(null);
+      setUser(null);
+      setApiKeys([]);
+      setCreatedRawKey("");
+      setAiUsage(null);
+      setInbox({ status: "loading", rows: null });
+      setStatusMsg(
+        "Active account deleted. Audit/billing evidence, processors, backups and in-flight copies may remain.",
+      );
     } else {
-      setStatusMsg("Failed to erase account.");
+      const body = await r.json().catch(() => null);
+      setStatusMsg(body?.error || "Could not confirm account deletion.");
     }
   };
 
@@ -248,6 +258,7 @@ export default function AccountPage() {
         motif="shield"
       />
 
+      {!token && statusMsg && <p role="status">{statusMsg}</p>}
       {!token ? (
         <EmptyState
           title="Not signed in"
@@ -633,8 +644,10 @@ export default function AccountPage() {
                 color: "var(--text-secondary)",
               }}
             >
-              Permanently delete your account, watchlists, and saved screens
-              under DPDP Act §12. This action cannot be undone.
+              Delete your active account, watchlists, saved screens and linked
+              records. This action cannot be undone. Audit or billing evidence,
+              provider records, delivered emails and backups may remain; full
+              downstream erasure is not confirmed.
             </p>
             {!confirmDelete ? (
               <button

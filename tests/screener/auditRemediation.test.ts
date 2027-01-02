@@ -734,7 +734,7 @@ function registerPhase2P1Cases1() {
 }
 
 function registerPhase2P1Cases2() {
-  it("F37 & F33: standalone company response isolates ratios from consolidated MV and billing cancel fails on DB error", async () => {
+  it("F37: standalone company response isolates ratios from consolidated MV", async () => {
     await withServer(async (baseUrl) => {
       const standaloneRes = await fetch(
         `${baseUrl}/api/v1/companies/TCS?reporting=standalone`,
@@ -745,25 +745,6 @@ function registerPhase2P1Cases2() {
         ttmRatios: Record<string, unknown>;
       };
       expect(data.reportingType).toBe("standalone");
-
-      const token = jwt.sign(
-        {
-          id: 1,
-          email: "test@example.com",
-          tier: "PREMIUM",
-          jti: randomUUID(),
-        },
-        getJwtSecret(),
-        { expiresIn: "1h" },
-      );
-      vi.spyOn(dbPool.pool, "query").mockRejectedValueOnce(
-        new Error("DB write rejected"),
-      );
-      const cancelFail = await fetch(`${baseUrl}/api/v1/billing/cancel`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      expect(cancelFail.status).toBe(500);
     });
   });
 

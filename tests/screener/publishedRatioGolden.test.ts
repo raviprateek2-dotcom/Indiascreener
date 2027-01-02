@@ -43,6 +43,9 @@ function registerMigrationGolden() {
     const c = await pool.connect();
     try {
       await c.query("BEGIN");
+      // This disposable test rebuilds the full seeded universe twice.
+      // Keep the application statement timeout unchanged outside this transaction.
+      await c.query("SET LOCAL statement_timeout = '120s'");
       const indexes = (
         await c.query(
           "SELECT pg_get_indexdef(indexrelid) AS def FROM pg_index WHERE indrelid='public.mv_company_ttm_ratios'::regclass ORDER BY indexrelid",

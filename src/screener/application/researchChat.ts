@@ -1,7 +1,7 @@
 import { ExactDecimal } from "../domain/decimal.js";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { queryResearch } from "../db/pool.js";
+import { pool, queryResearch } from "../db/pool.js";
 import { cache } from "../cache/redis.js";
 import { evaluateScreenerRowSafety } from "../domain/screener4q.js";
 import type {
@@ -197,12 +197,38 @@ export async function saveResearchThread(
   await cache.set(key, state, THREAD_TTL_SECONDS);
 }
 
-export async function deleteUserResearchThreads(userId: number): Promise<void> {
+/** Prevent an already-started request from recreating research memory after
+ * erasure. Use the same account lock as the erasure transaction. */
+export async function saveActiveResearchThread(
+  state: ResearchThreadState,
+): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const user = await client.query(
+      "SELECT id FROM users WHERE id=$1 FOR KEY SHARE",
+      [state.userId],
+    );
+    if (!user.rows.length) throw new Error("Account no longer active");
+    await saveResearchThread(state);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function deleteUserResearchThreads(
+  userId: number,
+  required = false,
+): Promise<void> {
   const prefix = `ai:thread:${userId}:`;
   for (const key of memThreads.keys()) {
     if (key.startsWith(prefix)) memThreads.delete(key);
   }
-  await cache.deleteByPrefix(prefix).catch(() => {});
+  await cache.deleteByPrefix(prefix, required);
 }
 
 const ENTITY_ALIASES: Record<string, string> = {
@@ -1465,6 +1491,7 @@ export async function runConversationalResearch(
   signal?: AbortSignal,
   fetcher = fetch,
   modelMeta?: ResearchModelMeta,
+  persistThread = saveResearchThread,
 ): Promise<AskResearchResult> {
   const config = resolveProviderRequestConfig(input.model);
   if (!config || !configuredResearchModels().includes(input.model)) {
@@ -2122,7 +2149,7 @@ export async function runConversationalResearch(
       ].slice(-6),
       updatedAt: new Date().toISOString(),
     };
-    await saveResearchThread(nextState);
+    await persistThread(nextState);
   }
 
   const usage = researchUsage(completion.usage, modelMeta?.costPer1kTokensUsd);

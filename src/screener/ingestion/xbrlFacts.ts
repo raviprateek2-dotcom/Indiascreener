@@ -102,6 +102,8 @@ export function parseXbrlFacts(xml: string) {
     periodEnd: string,
     kind: "quarter" | "annual" | "instant",
     requiredTag: string,
+    periodStart?: string,
+    minPeriodStart?: string,
   ): string | null {
     const end = validDate(periodEnd);
     if (end === null) return null;
@@ -124,7 +126,14 @@ export function parseXbrlFacts(xml: string) {
           fact(requiredTag, id) !== null
         );
       const start = validDate(singleText(c, "startDate"));
-      if (start === null || singleText(c, "endDate") !== periodEnd)
+      if (
+        start === null ||
+        singleText(c, "endDate") !== periodEnd ||
+        (periodStart !== undefined &&
+          singleText(c, "startDate") !== periodStart) ||
+        (minPeriodStart !== undefined &&
+          singleText(c, "startDate")! < minPeriodStart)
+      )
         return false;
       const days = (end - start) / 86400000 + 1;
       const fits =
@@ -135,5 +144,52 @@ export function parseXbrlFacts(xml: string) {
     });
     return candidates.length === 1 ? candidates[0]!.getAttribute("id") : null;
   }
-  return { fact, context };
+  // Read explicitly declared issuer fiscal year dates only from unsegmented
+  // contexts belonging to this reporting end. Conflicting or invalid facts
+  // are not a calendar. A 12-month rolling comparison is not proof of FY.
+  function fiscalCalendar(
+    periodEnd: string,
+  ): { start: string; end: string; year: number; fullYear: boolean } | null {
+    const observed = validDate(periodEnd);
+    if (observed === null) return null;
+    const scoped = contexts.filter(
+      (c) =>
+        !!c.getAttribute("id") &&
+        contexts.filter((o) => o.getAttribute("id") === c.getAttribute("id"))
+          .length === 1 &&
+        !elements(c, XBRL, "segment").length &&
+        !elements(c, XBRL, "scenario").length &&
+        (singleText(c, "endDate") === periodEnd ||
+          singleText(c, "instant") === periodEnd),
+    );
+    const dateFact = (tags: string[]): string | null => {
+      const values = tags
+        .flatMap((tag) => elements(root!, "*", tag))
+        .filter((n) =>
+          scoped.some(
+            (c) => c.getAttribute("id") === n.getAttribute("contextRef"),
+          ),
+        )
+        .map((n) =>
+          n.getAttributeNS(XSI, "nil") === "true" ||
+          n.getAttributeNS(XSI, "nil") === "1"
+            ? ""
+            : (n.textContent?.trim() ?? ""),
+        );
+      return values.length &&
+        values.every((v) => v === values[0] && validDate(v) !== null)
+        ? values[0]!
+        : null;
+    };
+    const start = dateFact(["DateOfStartOfFinancialYear"]);
+    const end = dateFact(["DateOfEndOfFinancialYear"]);
+    if (!start || !end || start > periodEnd || periodEnd > end) return null;
+    const startMs = validDate(start)!;
+    const endMs = validDate(end)!;
+    const anniversary = new Date(startMs);
+    anniversary.setUTCFullYear(anniversary.getUTCFullYear() + 1);
+    const fullYear = anniversary.getTime() - 86400000 === endMs;
+    return { start, end, year: Number(end.slice(0, 4)), fullYear };
+  }
+  return { fact, context, fiscalCalendar };
 }

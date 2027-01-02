@@ -121,9 +121,11 @@ billingRouter.post("/verify", async (req: Request, res: Response) => {
     .digest("hex");
 
   if (
+    typeof razorpay_signature !== "string" ||
+    !/^[a-f0-9]{64}$/.test(razorpay_signature) ||
     !crypto.timingSafeEqual(
       Buffer.from(expected),
-      Buffer.from(String(razorpay_signature)),
+      Buffer.from(razorpay_signature),
     )
   ) {
     return res.status(400).json({ error: "Invalid payment signature." });
@@ -152,63 +154,122 @@ billingRouter.get("/status", async (req: Request, res: Response) => {
   const user = userRes.rows[0];
   if (!user) return res.status(404).json({ error: "User not found." });
 
-  const logsRes = await pool
-    .query<{ action: string; resource_id: string; timestamp: string }>(
+  // Audit entries are evidence of a request, not of a provider agreement
+  // or period end. Old "scheduled" entries also lack confirmation.
+  const [logsRes, requested] = await Promise.all([
+    pool.query<{ action: string; resource_id: string; timestamp: string }>(
       `SELECT action, resource_id, timestamp::text
-     FROM audit_logs
-     WHERE user_id = $1 AND action LIKE 'BILLING_%'
-     ORDER BY timestamp DESC
-     LIMIT 10`,
+       FROM audit_logs WHERE user_id=$1 AND action LIKE 'BILLING_%'
+       ORDER BY timestamp DESC,id DESC LIMIT 10`,
       [userId],
-    )
-    .catch(() => ({ rows: [] }));
+    ),
+    pool.query<{ timestamp: string }>(
+      `SELECT timestamp::text FROM audit_logs WHERE user_id=$1
+       AND action IN ('BILLING_CANCEL_REQUESTED','BILLING_CANCEL_SCHEDULED')
+       ORDER BY timestamp DESC,id DESC LIMIT 1`,
+      [userId],
+    ),
+  ]);
 
-  const latest = logsRes.rows[0];
-  const isPaid =
-    user.tier === "PREMIUM" || user.tier === "PRO" || user.tier === "POWER";
-  const cancelScheduled = latest?.action === "BILLING_CANCEL_SCHEDULED";
-
+  const isPaid = paidTier(user.tier);
+  const cancellation = isPaid ? requested.rows[0] : undefined;
   return res.json({
     tier: user.tier,
-    subscriptionStatus: isPaid
-      ? cancelScheduled
-        ? "CANCEL_AT_PERIOD_END"
-        : "ACTIVE"
-      : "FREE",
-    cancelAtPeriodEnd: cancelScheduled,
+    subscriptionStatus: !isPaid
+      ? "FREE"
+      : cancellation
+        ? "CANCELLATION_REQUESTED"
+        : "PAID_ACCESS_UNVERIFIED",
+    cancellationRequested: Boolean(cancellation),
+    cancellationRequestedAt: cancellation?.timestamp ?? null,
+    cancelAtPeriodEnd: false,
+    periodEndsAt: null,
+    providerConfirmed: false,
     events: logsRes.rows,
   });
 });
 
-billingRouter.post("/cancel", async (req: Request, res: Response) => {
-  const userId = req.user?.id;
-  if (!userId)
-    return res.status(401).json({ error: "Authentication required." });
+function paidTier(tier: string): boolean {
+  return ["PREMIUM", "PRO", "POWER"].includes(tier);
+}
 
-  const ip = req.ip || req.socket.remoteAddress || "unknown";
+billingRouter.post("/cancel", async (req: Request, res: Response) => {
+  res.set("Cache-Control", "no-store");
+  const userId = req.user?.id;
+  if (!userId || req.authMethod !== "session")
+    return res.status(401).json({ error: "An account session is required." });
+
+  // Public checkout currently creates one-off orders, not durable provider
+  // subscription identities and paid-through dates. Never infer a recurring
+  // mandate, expiry or downgrade from an audit log timestamp.
+  const client = await pool.connect();
   try {
-    const inserted = await pool.query<{ timestamp: string }>(
-      `INSERT INTO audit_logs (user_id, action, resource_type, resource_id, ip_address)
-       VALUES ($1, 'BILLING_CANCEL_SCHEDULED', 'billing', $2, $3)
-       RETURNING timestamp::text AS timestamp`,
-      [userId, String(userId), ip],
-    );
-    if (!inserted.rows[0]) {
-      return res
-        .status(500)
-        .json({ error: "Could not persist cancellation request." });
+    await client.query("BEGIN");
+    const user = (
+      await client.query<{ tier: string }>(
+        "SELECT tier FROM users WHERE id=$1 FOR UPDATE",
+        [userId],
+      )
+    ).rows[0];
+    if (!user) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "User not found." });
     }
-    return res.json({
+    if (!paidTier(user.tier)) {
+      await client.query("ROLLBACK");
+      return res
+        .status(409)
+        .json({
+          error: "No paid access is recorded for this account.",
+          cancelAtPeriodEnd: false,
+        });
+    }
+    // The user row lock serializes retries. Historical false promises are
+    // not proof of provider confirmation, but a new strict request can be
+    // recorded and re-read even if unrelated audit events intervene.
+    const prior = (
+      await client.query<{ timestamp: string }>(
+        `SELECT timestamp::text FROM audit_logs WHERE user_id=$1
+       AND action='BILLING_CANCEL_REQUESTED'
+       ORDER BY timestamp DESC,id DESC LIMIT 1`,
+        [userId],
+      )
+    ).rows[0];
+    const recorded =
+      prior ??
+      (
+        await client.query<{ timestamp: string }>(
+          `INSERT INTO audit_logs (user_id,action,resource_type,resource_id,metadata)
+       VALUES ($1,'BILLING_CANCEL_REQUESTED','billing',$2,$3::jsonb)
+       RETURNING timestamp::text AS timestamp`,
+          [
+            userId,
+            String(userId),
+            JSON.stringify({ providerConfirmed: false, periodEndsAt: null }),
+          ],
+        )
+      ).rows[0];
+    if (!recorded) throw new Error("Cancellation request not recorded");
+    await client.query("COMMIT");
+    return res.status(202).json({
       ok: true,
-      cancelAtPeriodEnd: true,
-      recordedAt: inserted.rows[0].timestamp,
+      cancellationRequested: true,
+      cancelAtPeriodEnd: false,
+      providerConfirmed: false,
+      periodEndsAt: null,
+      recordedAt: recorded.timestamp,
       message:
-        "Cancellation scheduled for the end of the current billing period.",
+        "Cancellation request recorded. Provider cancellation and the end of paid access are not yet confirmed.",
     });
   } catch {
+    await client.query("ROLLBACK").catch(() => {});
     return res
       .status(500)
-      .json({ error: "Failed to persist billing cancellation. Please retry." });
+      .json({
+        error: "Failed to persist billing cancellation request. Please retry.",
+      });
+  } finally {
+    client.release();
   }
 });
 
@@ -278,33 +339,4 @@ billingRouter.post("/webhook", async (req: Request, res: Response) => {
     }
   }
   return res.json({ ok: true, eventType });
-});
-
-billingRouter.post("/webhook", async (req: Request, res: Response) => {
-  const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
-  const sig = String(req.headers["x-razorpay-signature"] || "");
-  if (!webhookSecret || !sig) {
-    return res
-      .status(400)
-      .json({ error: "Missing webhook signature or secret." });
-  }
-
-  const expected = crypto
-    .createHmac("sha256", webhookSecret)
-    .update(JSON.stringify(req.body || {}))
-    .digest("hex");
-
-  if (!crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sig))) {
-    return res.status(400).json({ error: "Invalid webhook signature." });
-  }
-
-  const event = String(req.body?.event || "");
-  const userIdRaw = req.body?.payload?.payment?.entity?.notes?.userId;
-  const userId = parseInt(String(userIdRaw || ""), 10);
-  if (event === "payment.captured" && Number.isFinite(userId) && userId > 0) {
-    await pool.query(`UPDATE users SET tier = 'PREMIUM' WHERE id = $1`, [
-      userId,
-    ]);
-  }
-  return res.json({ received: true });
 });
